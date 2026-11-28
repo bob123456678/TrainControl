@@ -631,7 +631,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                seen.put("startItem", itemSays(menu[0], I18n.t("autolayout.ui.menuStartAutonomy")));
+                seen.put("startItem", itemSays(menu[0], I18n.t("autolayout.ui.menuSimulateAutonomy")));
                 seen.put("homeItem", itemSays(menu[0], I18n.t("autolayout.ui.menuReturnToHome")));
 
             });

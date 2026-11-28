@@ -464,6 +464,13 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.3
+    - New Features
+        - Interface
+            - The lower right of the main window shows a small dot in green, yellow or red beside the Central Station's answer time, which now shows in full past one second (for example `4500 ms`) and as `>10 s` past ten seconds.
+            - When the Central Station stops answering, a red triangle says `Connection Lost`; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.
+            - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
+    - Notes
+        - For developers: a simulation started from code with `MarklinControlStation.init` is now always a debug session.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy

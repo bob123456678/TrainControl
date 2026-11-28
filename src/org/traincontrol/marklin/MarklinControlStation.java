@@ -5277,6 +5277,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     public static MarklinControlStation init(String initIP, boolean simulate, boolean showUI, boolean autoPowerOn, boolean debug) throws UnknownHostException, IOException, InterruptedException
     {        
+        // Every simulation is a debug session (FR-267)
+        debug = debug || simulate;
+
         System.out.println(I18n.f("app.starting", I18n.f("app.title", MarklinControlStation.versionForDisplay())));
         
         // User interface - only initialize if needed

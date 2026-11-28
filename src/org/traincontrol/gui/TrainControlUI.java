@@ -4834,6 +4834,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // Once the model says which mode this is.
         layoutMenus.mountDebugMenu();
+        labelTheStart();
                 
         DragToScroll scrollListener = new DragToScroll(InnerLayoutPanel);
         LayoutArea.getViewport().addMouseMotionListener(scrollListener);
@@ -5345,53 +5346,71 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("^v?(\\d+(?:\\.\\d+)*)");
     // The latest latency answered, null before the first answer
     private Double lastLatency;
-    // The pill's {fill, text} by band: gray while waiting, then the Go button's green, the tile highlight's yellow and the
-    // Stop button's red (FR-248)
-    private static final Color[] PILL_GRAY = {new Color(215, 215, 215), new Color(80, 80, 80)},
-        PILL_GREEN = {new Color(204, 255, 204), new Color(46, 90, 46)},
-        PILL_YELLOW = {new Color(255, 255, 128), new Color(90, 90, 30)},
-        PILL_RED = {new Color(255, 204, 204), new Color(106, 46, 46)};
+    // The latency dot by band: gray while waiting, then green, yellow and red (FR-267)
+    static final Color DOT_GRAY = new Color(160, 160, 160), DOT_GREEN = new Color(40, 167, 69),
+        DOT_YELLOW = new Color(240, 190, 0), DOT_RED = new Color(220, 40, 40);
     // The serial number last logged, null until a station that gives one is connected
     private String serialLogged;
-    /** Lower right, past the function tabs: the latency pill (FR-242), else the triangles of FR-192 and FR-228. */
-    private final JLabel connectionMark = new ConnectionPill();
+    /** Lower right, past the function tabs: the latency dot and figure, else a triangle with its words (FR-267). */
+    private final JLabel connectionMark = new ConnectionMark();
 
-    /** A label that, with no icon, paints a pill behind its text, one width for every latency it can show (FR-242). */
-    private static final class ConnectionPill extends JLabel
+    /** The figure past ten seconds; the tooltip has the exact one (OB-527). */
+    static final String PAST_TEN_SECONDS = ">10 s";
+
+    /** The latency figure: "..." while waiting, the raw ms up to ten seconds, then `PAST_TEN_SECONDS` (OB-527). */
+    static String latencyFigure(Long ms)
     {
-        /** What the pill shows past 999 ms; the tooltip has the figure. */
-        static final String PAST_A_SECOND = ">1 s";
+        return ms == null ? "..." : ms > 10000 ? PAST_TEN_SECONDS : ms + " ms";
+    }
 
-        @Override
-        protected void paintComponent(java.awt.Graphics g)
+    /** The latency's dot, about 7 px, in its band's color. */
+    static final class Dot implements javax.swing.Icon
+    {
+        final Color color;
+
+        Dot(Color color)
         {
-            if (getIcon() == null)
-            {
-                java.awt.Graphics2D pill = (java.awt.Graphics2D) g.create();
-                float round = getHeight() - 1f;
-                java.awt.Shape edge = new java.awt.geom.RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, round, round, round);
-                pill.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                pill.setColor(getBackground());
-                pill.fill(edge);
-                pill.setColor(getBackground().darker());
-                pill.draw(edge);
-                pill.dispose();
-            }
-            super.paintComponent(g);
+            this.color = color;
         }
 
         @Override
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y)
+        {
+            java.awt.Graphics2D dot = (java.awt.Graphics2D) g.create();
+            dot.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            dot.setColor(color);
+            dot.fill(new java.awt.geom.Ellipse2D.Float(x, y, getIconWidth(), getIconHeight()));
+            dot.dispose();
+        }
+
+        @Override
+        public int getIconWidth()
+        {
+            return com.formdev.flatlaf.util.UIScale.scale(7);
+        }
+
+        @Override
+        public int getIconHeight()
+        {
+            return getIconWidth();
+        }
+    }
+
+    /** A label that, with the dot, keeps one width for every latency figure it can show. */
+    private static final class ConnectionMark extends JLabel
+    {
+        @Override
         public Dimension getPreferredSize()
         {
-            if (getIcon() != null) return super.getPreferredSize();
+            Dimension size = super.getPreferredSize();
+            if (!(getIcon() instanceof Dot)) return size;
 
             java.awt.FontMetrics metrics = getFontMetrics(getFont());
             char digit = '0';
             for (char c = '1'; c <= '9'; c++) if (metrics.charWidth(c) > metrics.charWidth(digit)) digit = c;
-            int widest = Math.max(metrics.stringWidth(new String(new char[] {digit, digit, digit}) + " ms"),
-                metrics.stringWidth(PAST_A_SECOND));
-            return new Dimension(widest + com.formdev.flatlaf.util.UIScale.scale(12),
-                Math.max(com.formdev.flatlaf.util.UIScale.scale(16), metrics.getHeight()));
+            int widest = Math.max(metrics.stringWidth(new String(new char[] {digit, digit, digit, digit, digit}) + " ms"),
+                metrics.stringWidth(PAST_TEN_SECONDS));
+            return new Dimension(size.width - metrics.stringWidth(getText()) + widest, size.height);
         }
     }
 
@@ -5447,7 +5466,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         for (Component row : new Component[] {Backward, Forward, SpeedSlider}) layout.setHonorsVisibility(row, false);
 
         connectionMark.setFont(connectionMark.getFont().deriveFont(Font.PLAIN, connectionMark.getFont().getSize2D() - 1));
-        connectionMark.setHorizontalAlignment(JLabel.CENTER);
+        connectionMark.setForeground(Color.GRAY.darker());
+        connectionMark.setIconTextGap(com.formdev.flatlaf.util.UIScale.scale(4));
+        connectionMark.setHorizontalAlignment(JLabel.TRAILING);
         holder.add(connectionMark);
         holder.add(FunctionTabs);
 
@@ -5460,27 +5481,27 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         boolean simulated = model != null && model.isSimulation();
         String protocol = model != null ? model.getProtocol() : null;
         Long ms = lastLatency == null ? null : Math.round(lastLatency);
-        boolean triangle = simulated || notAnswering;
+        // The words beside a triangle, yellow in a simulation and red otherwise; none beside the latency's dot
+        String words = simulated ? I18n.t("ui.main.simulationMode") : notAnswering ? I18n.t("ui.main.connectionLost")
+            : protocol == null ? I18n.t("ui.main.notConnected") : null;
         String tip = simulated ? I18n.t("ui.main.tooltip.simulation")
             : notAnswering ? I18n.t("ui.main.tooltip.stationNotAnswering")
-            : protocol == null ? null
+            : protocol == null ? I18n.t("ui.labelNotConnectedToCentralStation")
             : ms == null ? I18n.t("ui.main.tooltip.connecting")
             : I18n.f("ui.main.tooltip.connection", model.isCS3() ? "3" : "2", protocol, String.valueOf(ms));
 
         // The tooltip names everything the mark shows
-        if (java.util.Objects.equals(tip, connectionMark.getToolTipText()) && connectionMark.isVisible() == (tip != null)) return;
+        if (java.util.Objects.equals(tip, connectionMark.getToolTipText()) && connectionMark.isVisible() == (model != null)) return;
 
-        connectionMark.setIcon(triangle ? RowIcons.warning(16, simulated) : null);
-        connectionMark.setText(triangle ? null : ms == null ? "..." : ms > 999 ? ConnectionPill.PAST_A_SECOND : ms + " ms");
-        Color[] band = ms == null ? PILL_GRAY : ms <= PING_ORANGE ? PILL_GREEN : ms <= PING_RED ? PILL_YELLOW : PILL_RED;
-        connectionMark.setBackground(band[0]);
-        connectionMark.setForeground(band[1]);
+        connectionMark.setIcon(words != null ? RowIcons.warning(16, !simulated) : new Dot(ms == null ? DOT_GRAY
+            : ms <= PING_ORANGE ? DOT_GREEN : ms <= PING_RED ? DOT_YELLOW : DOT_RED));
+        connectionMark.setText(words != null ? words : latencyFigure(ms));
         connectionMark.setToolTipText(tip);
-        connectionMark.setVisible(tip != null);
+        connectionMark.setVisible(model != null);
         connectionMark.getParent().revalidate();
     }
 
-    /** The keyboard tab's line: "Central Station 2 v4.2.13 (UDP)", leaving out a part not known; the serial number goes to the log once (FR-242). */
+    /** The keyboard tab's line: "Central Station 2 v4.2.13 (UDP)", leaving out a part not known, empty in a simulation (FR-267); the serial number goes to the log once (FR-242). */
     private void nameTheStation()
     {
         String protocol = model.isSimulation() ? null : model.getProtocol();
@@ -5494,12 +5515,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         String firmware = model.getStationFirmware();
         java.util.regex.Matcher version = VERSION.matcher(firmware != null ? firmware : "");
-        String line = model.isSimulation() ? I18n.t("ui.main.stationSimulation")
+        String line = model.isSimulation() ? ""
             : protocol == null ? I18n.t("ui.labelNotConnectedToCentralStation")
             : I18n.f("ui.main.station", model.isCS3() ? "3" : "2", version.find() ? " v" + version.group(1) : "",
                 protocol);
         latencyLabel.setText(line);
         latencyLabel.setForeground(protocol != null ? Color.BLACK : Color.RED);
+    }
+
+    /** Start above the track diagram: Simulate Autonomous Operation in a simulation (FR-267). */
+    private void labelTheStart()
+    {
+        startAutonomy.setText(model.isSimulation() ? I18n.t("ui.main.simulateAutonomy") : I18n.t("ui.main.startAutonomy"));
     }
 
     /** Shows the latest answer: the station line on the keyboard tab and the corner mark (FR-242). */

@@ -18,11 +18,12 @@ import static org.testng.Assert.assertTrue;
 
 /**
  * Each of `support.TestStation`'s entry points starts the station its name says: simulated, with or without the
- * application's window, in debug or not, and with its init's sync sent nowhere, so no Central Station is contacted.
- * Some 230 test classes start their station through it.
+ * application's window, and with its init's sync sent nowhere, so no Central Station is contacted.  Every one is in
+ * debug, asked for or not: init makes every simulation a debug session (FR-267).  Some 230 test classes start their
+ * station through it.
  *
- * MUTATION: flip a flag in one of `TestStation`'s entry points, or drop `withNoStation` from `TestStation.start`, and
- * that entry point's claim fails.
+ * MUTATION: flip a flag in one of `TestStation`'s entry points, drop `withNoStation` from `TestStation.start`, or drop
+ * `debug = debug || simulate` from `MarklinControlStation.init`, and a claim fails.
  */
 public class testTheTestStationIsSimulated
 {
@@ -75,7 +76,7 @@ public class testTheTestStationIsSimulated
         {
             assertTrue(station.isSimulation(), "the station is not a simulation");
 
-            assertEquals(station.isDebug(), debug, "the station's debug mode");
+            assertTrue(station.isDebug(), "a simulation started with debug " + debug + " is not a debug session");
 
             assertEquals(station.getGUI() instanceof TrainControlUI, window,
                 "whether the station has the application's window: " + station.getGUI());

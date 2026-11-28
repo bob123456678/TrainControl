@@ -271,7 +271,7 @@ public class testAPageWindowsMenuAsksOverIt
     /** Start on the menu in this window, answered No; the question. */
     private static Answering.Question startAnsweredNo(Window window)
     {
-        return choose(AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuStartAutonomy")),
+        return choose(AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy")),
             message -> Answering.press(NO), 1).get(0);
     }
 
@@ -295,7 +295,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         for (Window window : bothWindows())
         {
-            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuStartAutonomy"));
+            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             Components.onTheEventThread(() ->
             {
@@ -357,7 +357,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power did not come on");
 
-            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuStartAutonomy"));
+            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             model.stop();
 
@@ -410,7 +410,7 @@ public class testAPageWindowsMenuAsksOverIt
             for (Window window : bothWindows())
             {
                 AskingWindows.assertSaid(choose(AskingWindows.itemOf(menuOn(window, mainB),
-                    I18n.t("autolayout.ui.menuStartAutonomy")), message -> null, 1).get(0), window,
+                    I18n.t("autolayout.ui.menuSimulateAutonomy")), message -> null, 1).get(0), window,
                     I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph"));
 
                 assertTrue(Components.waitFor(() -> button("startAutonomy").isEnabled(), PATIENCE_MS),
@@ -444,7 +444,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             railway().getLocomotivesToRun().clear();
 
-            JMenuItem start = AskingWindows.itemOf(menuOn(going, mainB), I18n.t("autolayout.ui.menuStartAutonomy"));
+            JMenuItem start = AskingWindows.itemOf(menuOn(going, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             try (Answering answering = Answering.start(message -> null))
             {

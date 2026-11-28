@@ -271,7 +271,7 @@ public class testStartingAutonomyFromTheWindow
         String remove = I18n.f("layout.ui.menuRemoveLocomotive", "#").split("#")[0];
 
         assertTrue(live.containsAll(java.util.Arrays.asList(I18n.t("autosetup.ui.menuAutonomySetup"),
-            I18n.t("autolayout.ui.menuStartAutonomy"))) && live.stream().anyMatch(text -> text.startsWith(remove)),
+            I18n.t("autolayout.ui.menuSimulateAutonomy"))) && live.stream().anyMatch(text -> text.startsWith(remove)),
             "after the trains came in, the menu on " + standing + " is not the menu at rest: " + live);
     }
 
@@ -999,7 +999,7 @@ public class testStartingAutonomyFromTheWindow
     {
         TileKey square = aStationWithATrain();
 
-        String[][] rows = {{"autolayout.ui.menuStartAutonomy", "start autonomous operation"},
+        String[][] rows = {{"autolayout.ui.menuSimulateAutonomy", "start autonomous operation"},
             {"autolayout.ui.menuReturnToHome", "return locomotives home"}};
 
         for (String[] row : rows) assertKey(diagramItem(square, I18n.t(row[0])), row[1]);
@@ -1151,14 +1151,17 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Start above the track diagram ends at the diagram's right edge, to the pixel on screen (OB-473).
+     * Start above the track diagram ends at the diagram's right edge, to the pixel on screen (OB-473), and at the
+     * window's narrowest its simulation label fits the strip beside the checkbox in every language (FR-267).
      *
-     * MUTATION: give `AutonomyOverlayToggle`'s border a right inset of 4 again, and this fails.
+     * MUTATION: give `AutonomyOverlayToggle`'s border a right inset of 4 again, or pad the strip's run button by 200
+     * pixels, and this fails.
      */
     @Test
     public void testStartEndsAtTheDiagramsRightEdge() throws Exception
     {
         java.awt.Component diagram = field("LayoutArea");
+        java.awt.Dimension was = Components.onTheEventThread(ui::getSize);
 
         onScreen(() ->
         {
@@ -1166,7 +1169,7 @@ public class testStartingAutonomyFromTheWindow
             {
                 ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
 
-                return Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.startAutonomy"));
+                return Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy"));
             });
 
             assertNotNull(copy, "precondition: the strip above the diagram offers no Start");
@@ -1178,8 +1181,82 @@ public class testStartingAutonomyFromTheWindow
 
             assertEquals(rights[0], rights[1], "Start does not end at the track diagram's right edge");
 
+            try
+            {
+                java.util.Map<String, List<String>> misfits = support.LanguageFit.everyLanguage(language ->
+                    Components.onTheEventThread(() ->
+                    {
+                        Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui);
+                        ui.setSize(ui.getMinimumSize());
+                        ui.validate();
+
+                        javax.swing.JPanel strip = field("autonomyOverlayToggle");
+                        java.awt.Component box = strip.getComponent(0);
+                        java.awt.Rectangle button = javax.swing.SwingUtilities.convertRectangle(copy.getParent(), copy.getBounds(), strip);
+                        List<String> out = new ArrayList<>();
+
+                        System.out.println("FR-267 " + language + " Start at the narrowest window: \"" + copy.getText()
+                            + "\" " + button + ", wants " + copy.getPreferredSize().width + ", left part ends at "
+                            + (box.getX() + box.getPreferredSize().width) + ", strip " + strip.getWidth());
+
+                        if (!I18n.t("ui.main.simulateAutonomy").equals(copy.getText())) out.add(language + ": " + copy.getText());
+                        if (button.width < copy.getPreferredSize().width - support.LanguageFit.SLACK
+                            || button.x < box.getX() + box.getPreferredSize().width)
+                        {
+                            out.add(language + ": Start " + button + " does not fit beside " + box.getBounds());
+                        }
+
+                        return out;
+                    }));
+
+                for (List<String> found : misfits.values()) assertTrue(found.isEmpty(), "misfits: " + misfits);
+            }
+            finally
+            {
+                Components.onTheEventThread(() ->
+                {
+                    Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui);
+                    ui.setSize(was);
+                    ui.validate();
+                    return null;
+                });
+            }
+
             return null;
         });
+    }
+
+    /**
+     * In a simulation Start above the track diagram and the diagram's item read Simulate Autonomous Operation; out of
+     * one, Start Autonomous Operation (FR-267).
+     *
+     * MUTATION: label Start with `ui.main.startAutonomy` whatever the mode in `TrainControlUI.labelTheStart`, or the
+     * item with `autolayout.ui.menuStartAutonomy` in `DiagramAutonomyContextMenu`, and this fails.
+     */
+    @Test
+    public void testStartSaysSimulateInASimulation() throws Exception
+    {
+        TileKey square = aStationWithATrain();
+        JButton start = field("startAutonomy");
+
+        assertEquals(Components.onTheEventThread(start::getText), I18n.t("ui.main.simulateAutonomy"), "Start in a simulation");
+        assertNotNull(Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy")),
+            "the strip's Start in a simulation");
+        assertNotNull(diagramItem(square, I18n.t("autolayout.ui.menuSimulateAutonomy")));
+
+        Reflect.set(MarklinControlStation.class, model, "simulation", false);
+
+        try
+        {
+            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui));
+            assertEquals(Components.onTheEventThread(start::getText), I18n.t("ui.main.startAutonomy"), "Start out of one");
+            assertNotNull(diagramItem(square, I18n.t("autolayout.ui.menuStartAutonomy")));
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "simulation", true);
+            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui));
+        }
     }
 
     /**
@@ -1246,7 +1323,7 @@ public class testStartingAutonomyFromTheWindow
     {
         final TileKey square = aStationWithATrain();
 
-        Layout layout = startTheRun(() -> press(diagramItem(square, I18n.t("autolayout.ui.menuStartAutonomy")),
+        Layout layout = startTheRun(() -> press(diagramItem(square, I18n.t("autolayout.ui.menuSimulateAutonomy")),
             message -> null));
 
         press(diagramItem(square, I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null);

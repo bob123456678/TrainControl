@@ -102,7 +102,7 @@ public class testNoSetupEditWhileARouteRuns
                 setupItems.put("Facing " + i, ((javax.swing.JMenuItem) facing.getComponent(i)).getText());
             }
 
-            String start = I18n.t("autolayout.ui.menuStartAutonomy");
+            String start = I18n.t("autolayout.ui.menuSimulateAutonomy");
 
             List<String> rest = texts(diagramMenu(ui, square, standing));
 
