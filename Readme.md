@@ -463,6 +463,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
+* v3.1.3
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
