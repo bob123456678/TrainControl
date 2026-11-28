@@ -1186,7 +1186,7 @@ public class testStartingAutonomyFromTheWindow
                 java.util.Map<String, List<String>> misfits = support.LanguageFit.everyLanguage(language ->
                     Components.onTheEventThread(() ->
                     {
-                        Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui);
+                        relabel();
                         ui.setSize(ui.getMinimumSize());
                         ui.validate();
 
@@ -1215,7 +1215,7 @@ public class testStartingAutonomyFromTheWindow
             {
                 Components.onTheEventThread(() ->
                 {
-                    Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui);
+                    relabel();
                     ui.setSize(was);
                     ui.validate();
                     return null;
@@ -1224,6 +1224,12 @@ public class testStartingAutonomyFromTheWindow
 
             return null;
         });
+    }
+
+    /** Labels Start as the window does once it knows the mode. */
+    private static Object relabel() throws ReflectiveOperationException
+    {
+        return Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui);
     }
 
     /**
@@ -1248,14 +1254,14 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui));
+            Components.onTheEventThread(() -> relabel());
             assertEquals(Components.onTheEventThread(start::getText), I18n.t("ui.main.startAutonomy"), "Start out of one");
             assertNotNull(diagramItem(square, I18n.t("autolayout.ui.menuStartAutonomy")));
         }
         finally
         {
             Reflect.set(MarklinControlStation.class, model, "simulation", true);
-            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "labelTheStart").invoke(ui));
+            Components.onTheEventThread(() -> relabel());
         }
     }
 

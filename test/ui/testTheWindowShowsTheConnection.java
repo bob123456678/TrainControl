@@ -50,13 +50,7 @@ public class testTheWindowShowsTheConnection
 
         Components.onTheEventThread(() ->
         {
-            simulatedIcon = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-            java.awt.Graphics2D g = simulatedIcon.createGraphics();
-
-            triangle.getIcon().paintIcon(triangle, g, 0, 0);
-            g.dispose();
-
+            simulatedIcon = drawnIcon(triangle);
             simulatedTip = triangle.getToolTipText();
             simulatedText = triangle.getText();
             simulatedShown = triangle.isVisible();
@@ -107,16 +101,30 @@ public class testTheWindowShowsTheConnection
     {
         JLabel mark = WindowField.of(ui, "connectionMark");
 
-        return Components.onTheEventThread(() ->
-        {
-            java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(16, 16,
-                java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D g = drawn.createGraphics();
+        return Components.onTheEventThread(() -> triangleColor(drawnIcon(mark)));
+    }
 
-            mark.getIcon().paintIcon(mark, g, 0, 0);
-            g.dispose();
-            return triangleColor(drawn);
-        });
+    /** The label's 16 px icon drawn alone; on the event thread. */
+    private static java.awt.image.BufferedImage drawnIcon(JLabel label)
+    {
+        java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = drawn.createGraphics();
+
+        label.getIcon().paintIcon(label, g, 0, 0);
+        g.dispose();
+        return drawn;
+    }
+
+    /** Where the label's painter puts its icon beside `text`, in the label; on the event thread. */
+    private static java.awt.Rectangle iconIn(JLabel label, String text)
+    {
+        java.awt.Rectangle icon = new java.awt.Rectangle();
+
+        SwingUtilities.layoutCompoundLabel(label, label.getFontMetrics(label.getFont()), text, label.getIcon(),
+            label.getVerticalAlignment(), label.getHorizontalAlignment(), label.getVerticalTextPosition(),
+            label.getHorizontalTextPosition(), new java.awt.Rectangle(label.getSize()), icon, new java.awt.Rectangle(),
+            label.getIconTextGap());
+        return icon;
     }
 
     /** The words beside the corner's triangle, or null while it shows the latency's dot (or nothing). */
@@ -200,12 +208,7 @@ public class testTheWindowShowsTheConnection
             mark.paint(g);
             g.dispose();
 
-            java.awt.Rectangle icon = new java.awt.Rectangle(), text = new java.awt.Rectangle();
-
-            SwingUtilities.layoutCompoundLabel(mark, mark.getFontMetrics(mark.getFont()), mark.getText(), mark.getIcon(),
-                mark.getVerticalAlignment(), mark.getHorizontalAlignment(), mark.getVerticalTextPosition(),
-                mark.getHorizontalTextPosition(), new java.awt.Rectangle(mark.getSize()), icon, text, mark.getIconTextGap());
-
+            java.awt.Rectangle icon = iconIn(mark, mark.getText());
             int middle = mark.isVisible() && icon.width > 0 ? drawn.getRGB(icon.x + icon.width / 2, icon.y + icon.height / 2) : 0;
 
             return new Object[] {mark.isVisible() ? mark.getText() : null, mark.getToolTipText(), mark.getWidth(),
@@ -256,18 +259,18 @@ public class testTheWindowShowsTheConnection
 
         try
         {
-            Object[][] cases = {{12.0, "12 ms", "green"}, {100.0, "100 ms", "green"}, {180.0, "180 ms", "yellow"},
-                {300.0, "300 ms", "yellow"}, {420.0, "420 ms", "red"}, {1500.0, "1500 ms", "red"},
-                {4500.0, "4500 ms", "red"}, {10000.0, "10000 ms", "red"}, {12000.0, ">10 s", "red"}};
+            double[] ms = {12, 100, 180, 300, 420, 1500, 4500, 10000, 12000};
+            String[] figures = {"12 ms", "100 ms", "180 ms", "300 ms", "420 ms", "1500 ms", "4500 ms", "10000 ms", ">10 s"};
+            String[] bands = {"green", "green", "yellow", "yellow", "red", "red", "red", "red", "red"};
 
-            for (Object[] c : cases)
+            for (int i = 0; i < ms.length; i++)
             {
-                Object[] shown = pill((Double) c[0]);
+                Object[] shown = pill(ms[i]);
 
-                assertEquals(shown[0], c[1], "the figure at " + c[0] + " ms");
-                assertEquals(shown[3], c[2], "the dot's color at " + c[0] + " ms");
+                assertEquals(shown[0], figures[i], "the figure at " + ms[i] + " ms");
+                assertEquals(shown[3], bands[i], "the dot's color at " + ms[i] + " ms");
                 assertEquals(Components.onTheEventThread(() -> new Object[] {mark.getForeground(), mark.getFont().isPlain()}),
-                    new Object[] {java.awt.Color.GRAY.darker(), true}, "the figure's color and font at " + c[0] + " ms");
+                    new Object[] {java.awt.Color.GRAY.darker(), true}, "the figure's color and font at " + ms[i] + " ms");
             }
         }
         finally
@@ -763,12 +766,8 @@ public class testTheWindowShowsTheConnection
                 row.paint(g);
                 g.dispose();
 
-                // Where the label puts its icon, as its painter does
-                java.awt.Rectangle icon = new java.awt.Rectangle(), unused = new java.awt.Rectangle();
+                java.awt.Rectangle icon = iconIn(shown, null);
 
-                SwingUtilities.layoutCompoundLabel(shown, shown.getFontMetrics(shown.getFont()), null, shown.getIcon(),
-                    shown.getVerticalAlignment(), shown.getHorizontalAlignment(), shown.getVerticalTextPosition(),
-                    shown.getHorizontalTextPosition(), new java.awt.Rectangle(shown.getSize()), icon, unused, 0);
                 shown.setText(words);
 
                 icon = SwingUtilities.convertRectangle(shown, icon, row);

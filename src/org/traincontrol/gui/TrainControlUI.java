@@ -5349,13 +5349,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // The latency dot by band: gray while waiting, then green, yellow and red (FR-267)
     static final Color DOT_GRAY = new Color(160, 160, 160), DOT_GREEN = new Color(40, 167, 69),
         DOT_YELLOW = new Color(240, 190, 0), DOT_RED = new Color(220, 40, 40);
+    // The figure past ten seconds; the tooltip has the exact one (OB-527)
+    static final String PAST_TEN_SECONDS = ">10 s";
     // The serial number last logged, null until a station that gives one is connected
     private String serialLogged;
     /** Lower right, past the function tabs: the latency dot and figure, else a triangle with its words (FR-267). */
     private final JLabel connectionMark = new ConnectionMark();
-
-    /** The figure past ten seconds; the tooltip has the exact one (OB-527). */
-    static final String PAST_TEN_SECONDS = ">10 s";
 
     /** The latency figure: "..." while waiting, the raw ms up to ten seconds, then `PAST_TEN_SECONDS` (OB-527). */
     static String latencyFigure(Long ms)
@@ -5367,7 +5366,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     static final class Dot implements javax.swing.Icon
     {
         final Color color;
-
         Dot(Color color)
         {
             this.color = color;
@@ -5404,7 +5402,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             Dimension size = super.getPreferredSize();
             if (!(getIcon() instanceof Dot)) return size;
-
             java.awt.FontMetrics metrics = getFontMetrics(getFont());
             char digit = '0';
             for (char c = '1'; c <= '9'; c++) if (metrics.charWidth(c) > metrics.charWidth(digit)) digit = c;
