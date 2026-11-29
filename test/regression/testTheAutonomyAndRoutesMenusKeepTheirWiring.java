@@ -787,4 +787,82 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             return false;
         });
     }
+
+    /**
+     * Export Routes shows the export panel, and once it is closed the routes' JSON is on the clipboard.
+     *
+     * MUTATION: in `TrainControlUI.showExport`, show no panel, or leave out the copy, and this fails.
+     */
+    @Test
+    public void testExportRoutesShowsThePanelAndCopiesTheJson() throws Exception
+    {
+        onItsOwnWindow(ui ->
+        {
+            final java.awt.datatransfer.Clipboard clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
+            final java.awt.datatransfer.Transferable[] before = {null};
+            final String marker = "FR-262 marker";
+
+            // The system clipboard is shared with every other program and test slot: a busy one is asked again. On a
+            // desktop that is not the one on screen (slotrun's hidden desktop) Windows never opens it: the panel is still
+            // checked there, the copy only where the clipboard can be read.
+            final boolean reachable = Components.waitFor(() ->
+            {
+                try
+                {
+                    before[0] = clipboard.getContents(null);
+                    clipboard.setContents(new java.awt.datatransfer.StringSelection(marker), null);
+                    return true;
+                }
+                catch (IllegalStateException busy)
+                {
+                    return false;
+                }
+            }, 3000);
+
+            try (Doors doors = new Doors())
+            {
+                SwingUtilities.invokeLater(((JMenuItem) Reflect.get(TrainControlUI.class, ui, "exportRoutesMenuItem"))::doClick);
+
+                assertTrue(Components.waitFor(() -> !doors.seen.isEmpty(), 30000), "Export Routes showed no panel");
+
+                if (!reachable)
+                {
+                    System.out.println("the system clipboard cannot be opened on this desktop: the copy is not checked");
+                    return;
+                }
+
+                final Object[] copied = {null};
+
+                assertTrue(Components.waitFor(() ->
+                {
+                    try
+                    {
+                        copied[0] = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                        return !marker.equals(copied[0]);
+                    }
+                    catch (Exception e)
+                    {
+                        return false;
+                    }
+                }, 15000), "the routes' JSON was not copied once the panel closed");
+
+                assertEquals(copied[0], ui.getModel().exportRoutes(), "the clipboard does not hold the routes' JSON");
+            }
+            finally
+            {
+                if (before[0] != null) Components.waitFor(() ->
+                {
+                    try
+                    {
+                        clipboard.setContents(before[0], null);
+                        return true;
+                    }
+                    catch (IllegalStateException busy)
+                    {
+                        return false;
+                    }
+                }, 5000);
+            }
+        });
+    }
 }

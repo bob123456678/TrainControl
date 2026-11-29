@@ -162,7 +162,7 @@ Conditional routes can be defined for semi-automatic layout operation, such as s
 
 In addition to all Central Station functionality, complex logical expressions are supported.
 
-A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  `Stop & Reverse Direction` turns a locomotive the other way from whichever way it faces when that step runs.  This also stops the locomotive, so to keep it moving, add a `Locomotive Speed` step after it.  Older versions of TrainControl cannot import routes that use it: they show an error and keep the routes they have.
+A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  `Stop & Reverse Direction` turns a locomotive the other way from whichever way it faces when that step runs.  This also stops the locomotive, so to keep it moving, add a `Locomotive Speed` step after it.
 
 ![TrainControl's route editor: each command a row of dropdowns, and its conditions in outlined groups, each with its rule written on its outline](assets/ui_route3.png?raw=true)
 
@@ -473,6 +473,10 @@ Tab icons provided by Freepik.
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
         - Routes
             - A route can now use `Stop & Reverse Direction`, which turns a locomotive around from whichever way it faces.
+    - Bug Fixes
+        - Interface
+            - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
+            - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy

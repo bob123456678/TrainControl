@@ -81,6 +81,44 @@ public class testEveryLanguageFits
             + "TEXT, because `setPreferredSize` has already decided what the component will ask for");
     }
 
+    /**
+     * A checkbox's box counts (OB-523): FlatLaf draws it with no icon on the button, so the German Station Settings
+     * box `autosetup.ui.stationMayChoose`, given only the room its words and insets need, is clipped; at its preferred
+     * width it fits.
+     *
+     * MUTATION: drop the default icon from `LanguageFit.requiredWidth`, and the first assertion fails.
+     */
+    @Test
+    public void testTheClippingRuleCountsACheckBoxsBox()
+    {
+        Display.needed("a font has to be measured");
+
+        Locale was = Locale.getDefault();
+
+        try
+        {
+            LanguageFit.speak("de");
+
+            javax.swing.JCheckBox box = new javax.swing.JCheckBox(I18n.t("autosetup.ui.stationMayChoose"));
+            java.awt.Insets insets = box.getInsets();
+            int words = box.getFontMetrics(box.getFont()).stringWidth(box.getText()) + insets.left + insets.right;
+
+            box.setSize(words + LanguageFit.SLACK, 20);
+
+            assertTrue(LanguageFit.clips(box), "a checkbox " + box.getWidth() + " px wide, room for its words but not "
+                + "its box, was called a fit: the rule does not count the box the look and feel draws");
+
+            box.setSize(box.getPreferredSize());
+
+            assertFalse(LanguageFit.clips(box), "a checkbox at its own preferred width, " + box.getWidth()
+                + " px, was called clipped");
+        }
+        finally
+        {
+            LanguageFit.speak(was);
+        }
+    }
+
     @Test
     public void testNoLabelIsClippedInAnyLanguage() throws Exception
     {
