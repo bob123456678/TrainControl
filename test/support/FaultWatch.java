@@ -139,13 +139,17 @@ public class FaultWatch implements IInvokedMethodListener
         }
     }
 
-    /** Takes the faults a claim caused on purpose, each holding `expected`, and fails on any other. */
+    /** Takes the faults a claim caused on purpose, each holding `expected`; fails on any other, and on none. */
     public static void takeExpected(String expected)
     {
-        for (String fault : take())
+        final List<String> taken = take();
+
+        for (String fault : taken)
         {
             if (!fault.contains(expected)) throw new AssertionError("a fault besides " + expected + ": " + fault);
         }
+
+        if (taken.isEmpty()) throw new AssertionError("the expected fault never happened: " + expected);
     }
 
     private static synchronized void install()

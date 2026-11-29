@@ -1356,7 +1356,8 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 + " stopped the others asked for with it; open: " + openedSince(before));
 
             Components.settle();
-            support.FaultWatch.takeExpected("LayoutPopupWindow.render");
+            // The gone page's NullPointerException, which carries no message
+            support.FaultWatch.takeExpected("threw java.lang.NullPointerException" + System.lineSeparator());
 
             SwingUtilities.invokeAndWait(() ->
             {

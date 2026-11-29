@@ -981,7 +981,8 @@ public class testRestoreFromBackup
         boolean closed = Components.waitFor(exited, 30000);
 
         Components.settle();
-        support.FaultWatch.takeExpected("no exit in a test");
+
+        if (closed) support.FaultWatch.takeExpected("no exit in a test");
 
         return closed;
     }

@@ -116,4 +116,46 @@ public class testFaultWatch
 
         assertTrue(said != null && said.contains("by mistake"), "a fault besides the expected one passed: " + said);
     }
+
+    /**
+     * Every fault taken is checked: an expected one first does not let another after it pass.
+     *
+     * MUTATION: return from `FaultWatch.takeExpected` at the first fault holding `expected`, and this fails.
+     */
+    @Test
+    public void testAFaultAfterTheExpectedOneStillFails()
+    {
+        FaultWatch.threw(Thread.currentThread(), new IllegalStateException("on purpose"));
+        FaultWatch.threw(Thread.currentThread(), new IllegalStateException("by mistake"));
+
+        assertTrue(String.valueOf(refusal("on purpose")).contains("by mistake"), "a fault after the expected one passed");
+    }
+
+    /**
+     * An expected fault that never happened fails the claim.
+     *
+     * MUTATION: drop the `taken.isEmpty()` check from `FaultWatch.takeExpected`, and this fails.
+     */
+    @Test
+    public void testAnExpectedFaultThatNeverHappenedFails()
+    {
+        FaultWatch.take();
+
+        assertTrue(String.valueOf(refusal("on purpose")).contains("never happened"), "a missing expected fault passed");
+    }
+
+    /** What `takeExpected` threw, or null. */
+    private static String refusal(String expected)
+    {
+        try
+        {
+            FaultWatch.takeExpected(expected);
+
+            return null;
+        }
+        catch (AssertionError refused)
+        {
+            return refused.getMessage();
+        }
+    }
 }

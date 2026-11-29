@@ -33,7 +33,7 @@ public class testFaultsDuringATestFailIt
     @Test
     public void testADialogWithNoOwnerIsCaughtWhenItOpens() throws Exception
     {
-        assertFault(null, new int[] {200, 200}, false, "hangs off no window of ours");
+        assertFault(null, new int[] {200, 200}, null, "hangs off no window of ours");
     }
 
     /** MUTATION: drop the closed-owner test from `FaultWatch.faultOf` and the dialog is passed. */
@@ -50,7 +50,7 @@ public class testFaultsDuringATestFailIt
         assertTrue(Components.waitFor(owner::isShowing, 10000), "the owner never showed");
         SwingUtilities.invokeAndWait(() -> owner.setVisible(false));
 
-        assertFault(owner, new int[] {200, 200}, false, "hangs off a JFrame that has closed");
+        assertFault(owner, new int[] {200, 200}, null, "hangs off a JFrame that has closed");
     }
 
     /** MUTATION: drop the minimized-owner test from `FaultWatch.faultOf` and the dialog is passed. */
@@ -69,7 +69,7 @@ public class testFaultsDuringATestFailIt
         assertTrue(Components.waitFor(() -> (owner.getExtendedState() & JFrame.ICONIFIED) != 0, 10000),
             "precondition: the owner would not minimize");
 
-        assertFault(owner, new int[] {200, 200}, false, "hangs off a JFrame that is minimized");
+        assertFault(owner, new int[] {200, 200}, null, "hangs off a JFrame that is minimized");
     }
 
     /**
@@ -118,14 +118,14 @@ public class testFaultsDuringATestFailIt
     @Test
     public void testADialogOffEveryScreenIsCaught() throws Exception
     {
-        assertFault(new JFrame("Owner"), new int[] {-30000, -30000}, false, "opened off every screen");
+        assertFault(new JFrame("Owner"), new int[] {-30000, -30000}, null, "opened off every screen");
     }
 
     /** MUTATION: drop the always-on-top loop from `FaultWatch.faultOf` and the buried dialog is passed. */
     @Test
     public void testADialogUnderAnAlwaysOnTopWindowIsCaught() throws Exception
     {
-        assertFault(new JFrame("Owner"), new int[] {200, 200}, true, "stands under another always-on-top window, the"
+        assertFault(new JFrame("Owner"), new int[] {200, 200}, ABOVE, "stands under another always-on-top window, the"
             + " JFrame \"Above\"");
     }
 
@@ -138,16 +138,32 @@ public class testFaultsDuringATestFailIt
     @Test
     public void testADialogOverItsOwnAlwaysOnTopOwnerPasses() throws Exception
     {
-        assertFault(onTop(new JFrame("Owner")), new int[] {200, 200}, false, null);
+        assertFault(onTop(new JFrame("Owner")), new int[] {200, 200}, null, null);
     }
 
     /** The same dialog under a different always-on-top window still faults, naming that window. */
     @Test
     public void testThatDialogUnderAnotherAlwaysOnTopWindowIsCaught() throws Exception
     {
-        assertFault(onTop(new JFrame("Owner")), new int[] {200, 200}, true, "stands under another always-on-top"
+        assertFault(onTop(new JFrame("Owner")), new int[] {200, 200}, ABOVE, "stands under another always-on-top"
             + " window, the JFrame \"Above\"");
     }
+
+    /**
+     * An always-on-top dialog of the same owner, a sibling, is not the probe's owner chain: the probe under it faults.
+     *
+     * MUTATION: also skip windows that share the dialog's owner in `FaultWatch.faultOf`'s always-on-top loop, and this
+     * fails.
+     */
+    @Test
+    public void testADialogUnderAnAlwaysOnTopSiblingIsCaught() throws Exception
+    {
+        assertFault(new JFrame("Owner"), new int[] {200, 200}, owner -> new JDialog(owner, "Above"), "stands under"
+            + " another always-on-top window, the JDialog \"Above\"");
+    }
+
+    /** A plain frame on top of everything. */
+    private static final java.util.function.Function<JFrame, Window> ABOVE = owner -> new JFrame("Above");
 
     private static JFrame onTop(JFrame frame)
     {
@@ -217,10 +233,11 @@ public class testFaultsDuringATestFailIt
     }
 
     /**
-     * Shows a dialog over `owner` (null for none, else shown first) at `where`, with an always-on-top window up if
-     * `onTop`, and asserts the one fault it caught contains `fault`.
+     * Shows a dialog over `owner` (null for none, else shown first) at `where`, with the always-on-top window `above`
+     * builds over the owner (null for none), and asserts the one fault it caught contains `fault` (null: none).
      */
-    private static void assertFault(JFrame owner, int[] where, boolean onTop, String fault) throws Exception
+    private static void assertFault(JFrame owner, int[] where, java.util.function.Function<JFrame, Window> above,
+        String fault) throws Exception
     {
         final Window[] shown = new Window[3];
 
@@ -228,18 +245,18 @@ public class testFaultsDuringATestFailIt
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                if (onTop)
-                {
-                    shown[0] = new JFrame("Above");
-                    shown[0].setAlwaysOnTop(true);
-                    shown[0].setBounds(100, 100, 300, 200);
-                    shown[0].setVisible(true);
-                }
-
                 if (owner != null && !owner.isDisplayable())
                 {
                     owner.setBounds(120, 120, 300, 200);
                     owner.setVisible(true);
+                }
+
+                if (above != null)
+                {
+                    shown[0] = above.apply(owner);
+                    shown[0].setAlwaysOnTop(true);
+                    shown[0].setBounds(100, 100, 300, 200);
+                    shown[0].setVisible(true);
                 }
 
                 shown[1] = owner;
