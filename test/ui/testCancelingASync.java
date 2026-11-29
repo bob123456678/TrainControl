@@ -503,7 +503,7 @@ public class testCancelingASync
     }
 
     /** A local layout folder of four pages, read from a copy. */
-    private static final File SWITCH_FROM = new File("test/layouts/cs3-main-layout");
+    private static final File SWITCH_FROM = support.Scenario.folderFor("cs3-main-layout");
 
     /**
      * Switch to Central Station Layout canceled while the station hangs keeps the layout left in use with its pages,
