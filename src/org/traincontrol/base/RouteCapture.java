@@ -49,33 +49,24 @@ public final class RouteCapture
         {
             String line = lines[at];
             String key = dedupKeyOf(line);
-
             String value = line.length() > key.length() ? line.substring(key.length() + 1) : "";
+            String[] fields = line.split(",");
 
             // Rewriting an accessory moves it to the end, so the surviving lines are in the order they were last
             // written; keeping the latest value at the earliest position would invert captured three-way pairs
             // (reaching "right" clicks through "left"), giving turn-before-straight, the one order a three-way must
-            // never be given.  A reversal is never merged (FR-264).
-            String slot = isAReversal(line) ? "\0" + at : key;
-
+            // never be given.  A reversal ("locdir,name,reverse") is never merged (FR-264).
+            boolean reversal = fields.length > 2 && RouteCommand.LOC_DIRECTION_PREFIX.equalsIgnoreCase(fields[0].trim())
+                && RouteCommand.LOC_REVERSE.equalsIgnoreCase(fields[2].trim());
+            String slot = reversal ? "\0" + at : key;
             map.remove(slot);
             map.put(slot, "".equals(value) ? key : key + "," + value);
         }
 
         StringBuilder filteredCommands = new StringBuilder();
-
         for (String kept : map.values()) filteredCommands.append(kept).append("\n");
 
         return filteredCommands.toString().trim();
-    }
-
-    /** Whether a line is "locdir,name,reverse", with or without a delay. */
-    private static boolean isAReversal(String line)
-    {
-        String[] fields = line.split(",");
-
-        return fields.length > 2 && RouteCommand.LOC_DIRECTION_PREFIX.equalsIgnoreCase(fields[0].trim())
-            && RouteCommand.LOC_REVERSE.equalsIgnoreCase(fields[2].trim());
     }
 
     /** How many leading comma-separated fields identify what the given line sets. */

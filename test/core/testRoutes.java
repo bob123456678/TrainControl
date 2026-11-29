@@ -2179,7 +2179,7 @@ public class testRoutes
         final String name = "RT stop and reverse";
         final String loc = model.getLocList().get(0);
 
-        RouteCommand reverse = RouteCommand.RouteCommandLocomotiveReverse(loc);
+        RouteCommand reverse = RouteCommand.locomotiveReverse(loc);
 
         reverse.setDelay(500);
 
@@ -2226,7 +2226,7 @@ public class testRoutes
     @Test
     public void testStopAndReverseDirectionIsSavedAsAForwardDirection() throws Exception
     {
-        RouteCommand reverse = RouteCommand.RouteCommandLocomotiveReverse(model.getLocList().get(0));
+        RouteCommand reverse = RouteCommand.locomotiveReverse(model.getLocList().get(0));
 
         org.json.JSONObject json = reverse.toJSON();
 
@@ -2346,7 +2346,7 @@ public class testRoutes
         if (model.getLocByName(loc) == null) model.newMM2Locomotive(loc, 77);
 
         assertTrue(model.newRoute(name, 8896, new ArrayList<>(java.util.Arrays.asList(
-            RouteCommand.RouteCommandLocomotiveReverse(loc))), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+            RouteCommand.locomotiveReverse(loc))), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
             null), "precondition: the route was not made");
 
         try

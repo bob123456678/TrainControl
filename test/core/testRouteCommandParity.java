@@ -38,10 +38,10 @@ public class testRouteCommandParity
         corpus.add(RouteCommand.RouteCommandLocomotiveSpeed("Test loc 1", 40));
         corpus.add(RouteCommand.RouteCommandLocomotiveDirection("Test loc 1",
             Locomotive.locDirection.DIR_BACKWARD));
-        corpus.add(RouteCommand.RouteCommandLocomotiveReverse("Test loc 1"));
+        corpus.add(RouteCommand.locomotiveReverse("Test loc 1"));
 
         // FR-264: and with a wait after it, which the reversal carries as the absolute direction does
-        RouteCommand reverse = RouteCommand.RouteCommandLocomotiveReverse("Test loc 1");
+        RouteCommand reverse = RouteCommand.locomotiveReverse("Test loc 1");
 
         reverse.setDelay(500);
         corpus.add(reverse);

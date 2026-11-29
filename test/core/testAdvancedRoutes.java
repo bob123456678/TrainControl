@@ -1700,7 +1700,7 @@ public class testAdvancedRoutes
 
         loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD);
 
-        final MarklinRoute flip = byHand("AR reverse", 9894, RouteCommand.RouteCommandLocomotiveReverse(loc.getName()));
+        final MarklinRoute flip = byHand("AR reverse", 9894, RouteCommand.locomotiveReverse(loc.getName()));
 
         loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD);
 
@@ -1750,7 +1750,7 @@ public class testAdvancedRoutes
         {
             byHand("AR speed reverse speed", 9895,
                 RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 40),
-                RouteCommand.RouteCommandLocomotiveReverse(loc.getName()),
+                RouteCommand.locomotiveReverse(loc.getName()),
                 RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 30)).execRoute(false);
 
             assertTrue(until(() -> loc.getSpeed() == 30

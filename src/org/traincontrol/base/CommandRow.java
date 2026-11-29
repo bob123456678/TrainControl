@@ -39,7 +39,6 @@ public final class CommandRow
         FUNCTION,
         LOCOMOTIVE_SPEED,
         LOCOMOTIVE_DIRECTION,
-
         // Stop & Reverse Direction (FR-264): a locomotive and no setting, as it flips whatever direction it has.
         LOCOMOTIVE_REVERSE,
         STOP,
@@ -445,8 +444,7 @@ public final class CommandRow
 
             case LOCOMOTIVE_REVERSE:
                 requireName();
-                return RouteCommand.RouteCommandLocomotiveReverse(target);
-
+                return RouteCommand.locomotiveReverse(target);
             case FUNCTION:
             {
                 requireName();

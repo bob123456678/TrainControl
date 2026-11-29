@@ -168,12 +168,10 @@ public class RouteCommand implements java.io.Serializable
      * Flips the direction the locomotive has when the step runs, which also stops it (FR-264).  Saved as a Forward
      * direction command marked REVERSE, so 3.1.2 still reads a database or route file with one, and runs it as Forward.
      */
-    public static RouteCommand RouteCommandLocomotiveReverse(String name)
+    public static RouteCommand locomotiveReverse(String name)
     {
         RouteCommand r = RouteCommandLocomotiveDirection(name, DIR_FORWARD);
-
         r.commandConfig.put(KEY_REVERSE, Boolean.toString(true));
-
         return r;
     }
 
@@ -540,10 +538,9 @@ public class RouteCommand implements java.io.Serializable
                 
             case TYPE_LOCOMOTIVE_DIRECTION:
                 String locoDirectionName = jsonObject.getJSONObject("state").getString(KEY_NAME);
-
                 if (jsonObject.getJSONObject("state").optBoolean(KEY_REVERSE))
                 {
-                    routeCommand = RouteCommand.RouteCommandLocomotiveReverse(locoDirectionName);
+                    routeCommand = RouteCommand.locomotiveReverse(locoDirectionName);
                     break;
                 }
                 
@@ -662,7 +659,6 @@ public class RouteCommand implements java.io.Serializable
         else if (this.isLocomotiveDirection() || this.isLocomotiveReverse())
         {
             String way = this.isLocomotiveReverse() ? LOC_REVERSE : (this.getDirection() == DIR_FORWARD ? "forward" : "backward");
-
             return LOC_DIRECTION_PREFIX + "," + this.getName() + "," + way + (this.getDelay() > 0 ? "," + this.getDelay() : "") + "\n";
         }
         else if (this.isLocomotiveSpeed())
@@ -774,7 +770,6 @@ public class RouteCommand implements java.io.Serializable
             // Only the two real directions and "reverse" parse; anything else (a typo, "forwards") gets the friendly
             // invalid-line error rather than silently reversing the locomotive.
             RouteCommand rc;
-
             if ("forward".equals(directionStr.toLowerCase()))
             {
                 rc = RouteCommand.RouteCommandLocomotiveDirection(name, DIR_FORWARD);
@@ -785,7 +780,7 @@ public class RouteCommand implements java.io.Serializable
             }
             else if (LOC_REVERSE.equals(directionStr.toLowerCase()))
             {
-                rc = RouteCommand.RouteCommandLocomotiveReverse(name);
+                rc = RouteCommand.locomotiveReverse(name);
             }
             else
             {

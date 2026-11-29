@@ -511,7 +511,7 @@ public class testBuildingARouteByHand
         final String name = PREFIX + "Turn a ghost";
         final String ghost = PREFIX + "no such locomotive";
 
-        assertTrue(model().newRoute(name, java.util.Arrays.asList(RouteCommand.RouteCommandLocomotiveReverse(ghost)), 0,
+        assertTrue(model().newRoute(name, java.util.Arrays.asList(RouteCommand.locomotiveReverse(ghost)), 0,
             org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
             "precondition: the route was not made");
 

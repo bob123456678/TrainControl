@@ -3975,16 +3975,12 @@ public class RouteEditorWindow extends JFrame
             }
 
             final javax.swing.ListCellRenderer<? super String> plain = kinds.getRenderer();
-
             kinds.setRenderer((list, value, index, selected, focused) ->
             {
                 Component out = plain.getListCellRendererComponent(list, value, index, selected, focused);
-
                 if (out instanceof JComponent) ((JComponent) out).setToolTipText(kindTip(value));
-
                 return out;
             });
-
             getColumnModel().getColumn(KIND).setCellEditor(new DefaultCellEditor(kinds));
 
             JComboBox<String> protocols = new JComboBox<>();
