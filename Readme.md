@@ -467,11 +467,14 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+        - Interface
+            - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
     - Bug Fixes
+        - Interface
+            - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
+            - On first start, or with `Remember Window Locations` unticked, the main window opens in the middle of the screen instead of its top left corner.
         - Autonomy
             - A new, empty autonomy setup starts with the same settings as a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
-        - Interface
-            - On first start, or with `Remember Window Locations` unticked, the main window opens in the middle of the screen instead of its top left corner.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
