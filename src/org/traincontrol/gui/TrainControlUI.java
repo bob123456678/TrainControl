@@ -4684,12 +4684,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * The sidebar as icons without titles, each tab found by its page, so a window still in the form's order gets the
-     * same strip (OB-528: the fit test measured the titles' narrower one).  The first tab keeps an icon already set.
+     * same strip (OB-528: the fit test measured the titles' narrower one).  The first tab's icon is switchLocMapping's.
      */
     public void showTabIcons()
     {
-        if (this.KeyboardTab.getIconAt(0) == null) this.KeyboardTab.setIconAt(0, TAB_ICON_CONTROL);
-
         this.KeyboardTab.setTitleAt(0, "");
 
         Object[][] tabs = {
@@ -4704,7 +4702,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         for (Object[] tab : tabs)
         {
             // The statistics tab comes with the railway
-            int at = tab[0] == null ? -1 : this.KeyboardTab.indexOfComponent((Component) tab[0]);
+            int at = this.KeyboardTab.indexOfComponent((Component) tab[0]);
 
             if (at < 0) continue;
 
