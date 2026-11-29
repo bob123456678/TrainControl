@@ -476,7 +476,7 @@ do
         continue
     fi
 
-    grep -E "Total tests run|Configuration Failures|FAILED|java.lang.Assertion|at regression|at core" \
+    grep -E "Total tests run|Configuration Failures|FAILED|java.lang.Assertion|at regression|at core|\*\*\* TEST FAULT" \
         "$S/one-run.txt"
 
     if ! grep -q "Total tests run" "$S/one-run.txt"

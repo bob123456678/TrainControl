@@ -13,8 +13,8 @@ import support.FaultWatch;
 public class testFaultWatch
 {
     /**
-     * A dialog built with no owner hangs off Swing's hidden shared frame, and one over a window not on screen is no
-     * better: both are faults, named with the dialog's title.
+     * A dialog built with no owner hangs off Swing's hidden shared frame: a fault, named with its title, unless it is
+     * always on top itself.  One over a window never shown is a test fixture's choice, not a fault.
      *
      * MUTATION: drop the shared-frame test from `FaultWatch.faultOf` and the first is passed.
      */
@@ -22,14 +22,22 @@ public class testFaultWatch
     public void testADialogWithNoRealOwnerIsAFault()
     {
         final JDialog alone = new JDialog((JFrame) null, "Alone");
-        final JDialog overHidden = new JDialog(new JFrame(), "Over hidden");
+        final JDialog overHidden = new JDialog(new JFrame(), "Over unshown");
 
         try
         {
             assertTrue(String.valueOf(FaultWatch.faultOf(alone)).contains("\"Alone\" () hangs off no window of ours"),
                 "a dialog with no owner was passed: " + FaultWatch.faultOf(alone));
-            assertTrue(String.valueOf(FaultWatch.faultOf(overHidden)).contains("hangs off a JFrame that is not showing"),
-                "a dialog over a hidden window was passed: " + FaultWatch.faultOf(overHidden));
+            assertNull(FaultWatch.faultOf(overHidden), "a dialog over a window never shown was a fault");
+
+            alone.setAlwaysOnTop(true);
+            assertNull(FaultWatch.faultOf(alone), "a dialog with no owner but always on top itself was a fault");
+
+            final JDialog bare = new JDialog((java.awt.Window) null, "Bare");
+
+            bare.setAlwaysOnTop(true);
+            assertNull(FaultWatch.faultOf(bare), "a dialog with a null owner, always on top itself, was a fault");
+            bare.dispose();
         }
         finally
         {

@@ -1,12 +1,15 @@
 package regression;
 
 import java.awt.Window;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.Answering;
 import support.Components;
 import support.FaultWatch;
 
@@ -24,6 +27,23 @@ public class testFaultsDuringATestFailIt
     public void testADialogWithNoOwnerIsCaughtWhenItOpens() throws Exception
     {
         assertFault(null, new int[] {200, 200}, false, "\"Probe\" () hangs off no window of ours");
+    }
+
+    /** MUTATION: drop the closed-owner test from `FaultWatch.faultOf` and the dialog is passed. */
+    @Test
+    public void testADialogOverAClosedWindowIsCaught() throws Exception
+    {
+        final JFrame owner = new JFrame("Owner");
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            owner.setBounds(120, 120, 300, 200);
+            owner.setVisible(true);
+        });
+        assertTrue(Components.waitFor(owner::isShowing, 10000), "the owner never showed");
+        SwingUtilities.invokeAndWait(() -> owner.setVisible(false));
+
+        assertFault(owner, new int[] {200, 200}, false, "\"Probe\" () hangs off a JFrame that has closed");
     }
 
     /** MUTATION: drop the screen test from `FaultWatch.faultOf` and the dialog is passed. */
@@ -54,6 +74,50 @@ public class testFaultsDuringATestFailIt
 
         assertTrue(faults.size() == 1 && faults.get(0).startsWith("the event thread threw java.lang.IllegalStateException:"
             + " a probe throw"), "the throw was not caught: " + faults);
+
+        final Thread other = new Thread(() ->
+        {
+            throw new IllegalStateException("a worker's probe throw");
+        });
+
+        other.start();
+        other.join();
+
+        assertEquals(FaultWatch.take(), new ArrayList<String>(), "a worker thread's throw was taken for the event thread's");
+    }
+
+    /**
+     * `Answering` keeps a record of each file chooser it answers, read as it stood: here over a showing window.
+     *
+     * MUTATION: drop the `choosers.add` line from `Answering` and no record is kept.
+     */
+    @Test
+    public void testAnAnsweredChooserIsRecordedWhereItStood() throws Exception
+    {
+        final JFrame owner = new JFrame("Owner");
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                owner.setBounds(120, 120, 300, 200);
+                owner.setVisible(true);
+            });
+            SwingUtilities.invokeLater(() -> new JFileChooser().showSaveDialog(owner));
+
+            assertTrue(Components.waitFor(() -> !answering.choosers().isEmpty(), 10000), "the chooser was not recorded");
+
+            final Answering.Question chooser = answering.choosers().get(0);
+
+            assertTrue(chooser.owner == owner && chooser.fault == null && chooser.buttons.isEmpty(),
+                "the chooser's record: owner " + chooser.owner + ", fault " + chooser.fault + ", buttons " + chooser.buttons);
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(owner::dispose);
+        }
+
+        assertEquals(FaultWatch.take(), new ArrayList<String>(), "a chooser over a showing window was a fault");
     }
 
     /**
@@ -76,13 +140,13 @@ public class testFaultsDuringATestFailIt
                     shown[0].setVisible(true);
                 }
 
-                if (owner != null)
+                if (owner != null && !owner.isDisplayable())
                 {
                     owner.setBounds(120, 120, 300, 200);
                     owner.setVisible(true);
-                    shown[1] = owner;
                 }
 
+                shown[1] = owner;
                 shown[2] = new JDialog(owner, "Probe");
                 shown[2].setBounds(where[0], where[1], 200, 100);
                 shown[2].setVisible(true);

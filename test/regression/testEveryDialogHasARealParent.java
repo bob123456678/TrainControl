@@ -25,6 +25,8 @@ public class testEveryDialogHasARealParent
             "start-up failed before any window of ours exists; the user reads it and the program exits"},
         {"src/org/traincontrol/marklin/MarklinControlStation.java", ".createDialog(null,",
             "a start-up message before the main window exists, set always on top itself (OB-480)"},
+        {"src/org/traincontrol/marklin/MarklinControlStation.java", "optionPane.createDialog(I18n.t(",
+            "the start-up address question, before the main window exists, set always on top itself (OB-480)"},
         {"src/org/traincontrol/examples/FeedbackEvents.java", "showMessageDialog(null,",
             "sample code for API users, which has no window"},
         {"src/org/traincontrol/examples/FullAutonomyExample.java", "showMessageDialog(null,",
@@ -85,7 +87,8 @@ public class testEveryDialogHasARealParent
     public void testTheScanSeesEachShape()
     {
         assertEquals(withoutAParent("A.java", "void a() { JOptionPane.showMessageDialog(null, \"x\"); new JDialog(); }"
-            + " void b() { fc.showSaveDialog(new JPanel()); JOptionPane.showConfirmDialog(frame, \"y\"); }").size(), 3);
+            + " void b() { fc.showSaveDialog(new JPanel()); JOptionPane.showConfirmDialog(frame, \"y\"); }"
+            + " void c() { pane.createDialog(title(1, 2)); pane.createDialog(frame, \"t\"); }").size(), 4);
 
         assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new JDialog(owner, \"t\");"
             + " button.addActionListener(e -> JOptionPane.showMessageDialog(this, \"later\")); }"
@@ -102,7 +105,8 @@ public class testEveryDialogHasARealParent
         {
             String parent = firstArgument(code, call.end()).replaceFirst("^\\(\\s*[\\w.]+\\s*\\)\\s*", "");
             boolean noOwner = call.group(1).startsWith("new") ? parent.isEmpty() || parent.equals("null")
-                : parent.equals("null") || parent.startsWith("new ");
+                : parent.equals("null") || parent.startsWith("new ")
+                || call.group(1).matches(".*(createDialog|showInputDialog)") && alone(code, call.end());
 
             if (noOwner && !allowed(path, lineOf(source, call.start()))) found.add(where(path, source, call.start()));
         }
@@ -251,6 +255,24 @@ public class testEveryDialogHasARealParent
         }
 
         return code.substring(from).trim();
+    }
+
+    /** Whether the call opening here has one argument, which `createDialog` and `showInputDialog` take as no parent. */
+    private static boolean alone(String code, int from)
+    {
+        for (int i = from, depth = 0; i < code.length(); i++)
+        {
+            char c = code.charAt(i);
+
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}')
+            {
+                if (depth-- == 0) return true;
+            }
+            else if (c == ',' && depth == 0) return false;
+        }
+
+        return true;
     }
 
     private static boolean allowed(String path, String line)

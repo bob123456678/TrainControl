@@ -467,6 +467,9 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+    - Bug Fixes
+        - Central Station
+            - The question asking for the Central Station's address stays in front of other programs.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy

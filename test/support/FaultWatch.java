@@ -11,7 +11,10 @@ import java.awt.event.WindowEvent;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 import javax.swing.JDialog;
 import org.testng.IInvokedMethod;
 import org.testng.IInvokedMethodListener;
@@ -32,11 +35,14 @@ public class FaultWatch implements IInvokedMethodListener
 
     private static final List<String> faults = new ArrayList<>();
 
+    /** Every window that has opened: an owner a test never showed is its fixture's choice, not a fault. */
+    private static final Set<Window> opened = Collections.newSetFromMap(new WeakHashMap<>());
+
     private static boolean installed;
 
     /**
-     * What is wrong with where this dialog stands, or null: it hangs off a showing window of ours, is on a screen and
-     * is not under an always-on-top window.  `AskingWindows.assertAsked` holds every question to it too.
+     * What is wrong with where this dialog stands, or null: it hangs off a window of ours that has not closed (or, with
+     * none, is always on top itself), is on a screen and is not under an always-on-top window.  `AskingWindows.assertAsked` holds every question to it too.
      */
     public static String faultOf(Window dialog)
     {
@@ -44,12 +50,18 @@ public class FaultWatch implements IInvokedMethodListener
         final String name = "\"" + (dialog instanceof JDialog ? ((JDialog) dialog).getTitle() : "") + "\" ("
             + DialogWatchdog.textOf(dialog) + ")";
 
-        if (owner == null || owner.getClass().getName().endsWith("SharedOwnerFrame"))
+        if ((owner == null || owner.getClass().getName().endsWith("SharedOwnerFrame")) && !dialog.isAlwaysOnTop())
         {
             return name + " hangs off no window of ours, so nothing keeps it in front";
         }
 
-        if (!owner.isShowing()) return name + " hangs off a " + owner.getClass().getSimpleName() + " that is not showing";
+        synchronized (opened)
+        {
+            if (opened.contains(owner) && !owner.isShowing())
+            {
+                return name + " hangs off a " + owner.getClass().getSimpleName() + " that has closed";
+            }
+        }
 
         if (!onAScreen(dialog.getBounds())) return name + " opened off every screen, at " + dialog.getBounds();
 
@@ -59,7 +71,8 @@ public class FaultWatch implements IInvokedMethodListener
             {
                 if (each != dialog && each.isShowing() && each.isAlwaysOnTop())
                 {
-                    return name + " stands under the always-on-top " + each.getClass().getSimpleName();
+                    return name + " stands under the always-on-top " + each.getClass().getSimpleName() + ", over a "
+                        + owner.getClass().getSimpleName() + " that is not";
                 }
             }
         }
@@ -124,7 +137,14 @@ public class FaultWatch implements IInvokedMethodListener
 
         Toolkit.getDefaultToolkit().addAWTEventListener(event ->
         {
-            if (event.getID() == WindowEvent.WINDOW_OPENED && event.getSource() instanceof JDialog)
+            if (event.getID() != WindowEvent.WINDOW_OPENED) return;
+
+            synchronized (opened)
+            {
+                opened.add((Window) event.getSource());
+            }
+
+            if (event.getSource() instanceof JDialog)
             {
                 final String fault = faultOf((Window) event.getSource());
 
