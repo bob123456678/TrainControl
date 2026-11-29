@@ -666,7 +666,6 @@ public final class StationSettingsWindow extends StationWindowBase
         whichChoose.addActionListener(e -> pressChoose());
 
         whichRow = oneOf(otherControls, whichAll, whichBlack, whichWhite);
-
         whichRow.add(whichMixed);
         otherControls.add(whichMixed);
         whichPerSide.setFocusable(false);
