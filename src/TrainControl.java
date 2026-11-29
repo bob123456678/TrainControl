@@ -33,8 +33,16 @@ public class TrainControl
         } 
         catch (Exception e)
         {
-            System.out.println("Error occurred: " + e.getMessage());
+            failed(e);
+        }
+    }
 
+    private static void failed(Exception e)
+    {
+        System.out.println("Error occurred: " + e.getMessage());
+
+        try
+        {
             if (!GraphicsEnvironment.isHeadless())
             {
                 // A second copy holds the station's port ("Address already in use: Cannot bind"): said in plain
@@ -44,16 +52,16 @@ public class TrainControl
                     : org.traincontrol.util.I18n.f("error.startupFailed", e.getMessage());
 
                 // Waited for, as the exit below must not come before it is read (OB-445), and on top (OB-480)
-                try
-                {
-                    org.traincontrol.marklin.MarklinControlStation.tellAtStartUp(said);
-                }
-                catch (InterruptedException couldNotShow)
-                {
-                    // The console has it.
-                }
+                org.traincontrol.marklin.MarklinControlStation.tellAtStartUp(said);
             }
-
+        }
+        catch (InterruptedException couldNotShow)
+        {
+            // The console has it.
+        }
+        finally
+        {
+            // Even when the box itself fails
             e.printStackTrace();
             System.exit(1);
         }

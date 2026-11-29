@@ -246,6 +246,29 @@ public class testCancelingASync
         }
     }
 
+    /**
+     * A Cancel whose window goes before the row's first look at whether Cancel is offered stops looking; built, packed
+     * and disposed in one event-thread step, so the window is always gone before that first look.
+     *
+     * MUTATION: stop the row's timer only on a tick after one that saw the row displayable, and this fails.
+     */
+    @Test
+    public void testACancelGoneAtOnceStopsAsking() throws Exception
+    {
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            javax.swing.JDialog quick = new javax.swing.JDialog();
+            quick.add(BusyDialog.cancelRow(() -> false, () -> asked.incrementAndGet() > 0, null));
+            quick.pack();
+            quick.dispose();
+        });
+
+        int then = asked.get();
+        assertFalse(Components.waitFor(() -> asked.get() > then, 1000),
+            "a gone window's Cancel is still asked whether it is offered, so its timer runs for the whole session");
+    }
+
     /** The busy window on screen, waited for. */
     private static BusyDialog showing()
     {

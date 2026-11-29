@@ -4109,8 +4109,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // needs none.
             if (this.view != null) this.view.autonomyLocomotiveRenamed(name, newName);
 
-            // AND THE RUNNING LAYOUT'S RECORD OF WHERE IT WAS TURNED, which is keyed by name for the reason the
-            // setup is: a rename before the window drains it would otherwise lose the turn.
+            // AND THE RUNNING LAYOUT'S RECORDS BY NAME (where it was turned, the cells per side `toJSON` writes), for
+            // the reason the setup is: a rename before the window drains it would otherwise lose the turn.
             // Asked once, not built
             final Layout loadedNow = this.getAutoLayoutIfLoaded();
 

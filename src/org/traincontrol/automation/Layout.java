@@ -2923,7 +2923,7 @@ public class Layout
         this.refreshUI();
     }
     
-    /** Follows a locomotive rename in the record of which train the railway turned where, which is keyed by name. */
+    /** Follows a locomotive rename in the records kept by name: where the railway turned it, and the cells per side. */
     public void locRenamed(String from, String to)
     {
         if (from == null || to == null) return;
@@ -2931,6 +2931,8 @@ public class Layout
         String turnedAt = this.reversedOnArrival.remove(from);
 
         if (turnedAt != null) this.reversedOnArrival.put(to, turnedAt);
+
+        for (Point p : this.getPoints()) p.listedLocRenamed(from, to);
     }
 
     /** What the turned-on-arrival record holds for this train, for tests: the square it was turned at, or null. */

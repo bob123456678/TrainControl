@@ -97,14 +97,14 @@ public final class BusyDialog extends JDialog
         stop.setToolTipText(I18n.t("ui.busyCancelTip"));
         stop.addActionListener(e -> cancel.getAsBoolean());
         stop.setEnabled(offered.getAsBoolean());
-        // Asked again until the row has come and gone, as the answer only changes off the event thread
-        final boolean[] shown = {false};
-        new javax.swing.Timer(100, e ->
+        // Asked again until the row's window goes, however soon, as the answer only changes off the event thread
+        javax.swing.Timer asks = new javax.swing.Timer(100, e -> stop.setEnabled(offered.getAsBoolean()));
+        stop.addHierarchyListener(e ->
         {
-            stop.setEnabled(offered.getAsBoolean());
-            if (shown[0] && !stop.isDisplayable()) ((javax.swing.Timer) e.getSource()).stop();
-            shown[0] |= stop.isDisplayable();
-        }).start();
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) != 0 && !stop.isDisplayable())
+                asks.stop();
+        });
+        asks.start();
         JPanel row = new JPanel();
         row.setOpaque(false);
         row.add(stop);

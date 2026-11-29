@@ -1046,4 +1046,42 @@ public class testTrainsBySide
             "Q, named on a cell and not in the database given, was not let go of");
         assertEquals(session.getTrainList(approach, Side.E, false), Collections.emptyList(), "Q is still on the cell");
     }
+
+    /**
+     * A locomotive renamed in the database is followed into the cells the running layout writes out, as a deleted one
+     * is let go of there.
+     *
+     * MUTATION: drop the cells' sweep from `Layout.locRenamed`, or the name check from `Point.listedLocRenamed`, and
+     * this fails.
+     */
+    @Test
+    public void testARenameReachesTheRunningLayoutsCells() throws Exception
+    {
+        st31();
+
+        Layout railway = build();
+        String was = mx.getName(), now = "Sides MX new";
+
+        try
+        {
+            assertTrue(scenario.getModel().renameLoc(was, now), "precondition: the rename was refused");
+
+            boolean named = false, others = false;
+
+            for (Point each : copies(railway))
+            {
+                String json = String.valueOf(each.toJSON().opt(Point.TRAINS_BY_SIDE));
+                assertFalse(json.contains(was), "an export's cells name the old name: " + json);
+                named |= json.contains(now);
+                others |= json.contains(q.getName());
+            }
+
+            assertTrue(named, "no export names the new name");
+            assertTrue(others, "the rename took another train's name off its cell too");
+        }
+        finally
+        {
+            scenario.getModel().renameLoc(now, was);
+        }
+    }
 }
