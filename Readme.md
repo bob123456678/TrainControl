@@ -471,6 +471,7 @@ Tab icons provided by Freepik.
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
+            - While TrainControl waits for the Central Station to answer a sync, `Cancel` stops waiting and leaves everything as it was.
         - Routes
             - A route can now use `Stop & Reverse Direction`, which turns a locomotive around from whichever way it faces.
     - Bug Fixes
