@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.ButtonGroup;
@@ -37,6 +38,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JSpinner;
@@ -56,6 +58,8 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.InfoMark;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.widgets.UiStyle;
@@ -142,6 +146,13 @@ public final class StationSettingsWindow extends StationWindowBase
     private final JPanel arrivals = new RoomyPanel(new GridLayout(0, 2));
     private final JLabel exitGuard = value("station.exitGuard");
     private final JLabel entryGuard = value("station.entryGuard");
+
+    /** The X beside each pencil, shown while its choice is not the default (FR-263). */
+    private final JButton exitGuardReset = cross("station.exitGuardReset");
+    private final JButton entryGuardReset = cross("station.entryGuardReset");
+    private final JButton whichReset = cross("station.whichReset");
+    private final JButton unavailableReset = cross("station.unavailableReset");
+    private final String noneShown = I18n.t("autosetup.ui.labelNone");
 
     private final Choice home = new Choice(at -> pressHome())
     {
@@ -596,13 +607,17 @@ public final class StationSettingsWindow extends StationWindowBase
 
         JButton exitGuardChange = flat("station.exitGuardChange", "autosetup.ui.stationChange");
 
-        rowOf("autosetup.ui.stationExitGuard", "exitGuard", exitGuard, exitGuardChange, stopSection);
+        rowOf("autosetup.ui.stationExitGuard", "exitGuard", exitGuard, withReset(exitGuardChange, exitGuardReset,
+            I18n.t("autosetup.ui.stationExitGuard"), exitGuard::getText, noneShown,
+            () -> editor.session.setProtectingSignals(tile, Collections.emptyList()), stopSection), stopSection);
         perStation.addAll(rowsFrom(row - 1));
         exitGuardChange.addActionListener(e -> pressGuard(AutonomyEditorPanel.Guard.EXIT));
 
         JButton entryGuardChange = flat("station.entryGuardChange", "autosetup.ui.stationChange");
 
-        rowOf("autosetup.ui.stationEntryGuard", "entryGuard", entryGuard, entryGuardChange, stopSection);
+        rowOf("autosetup.ui.stationEntryGuard", "entryGuard", entryGuard, withReset(entryGuardChange, entryGuardReset,
+            I18n.t("autosetup.ui.stationEntryGuard"), entryGuard::getText, noneShown,
+            () -> editor.session.setEntrySignals(tile, Collections.emptyList()), stopSection), stopSection);
         perStation.addAll(rowsFrom(row - 1));
         entryGuardChange.addActionListener(e -> pressGuard(AutonomyEditorPanel.Guard.ENTRY));
 
@@ -666,13 +681,18 @@ public final class StationSettingsWindow extends StationWindowBase
             perSideAsked = true;
             reload();
         });
-        whichButtons.add(whichChoose);
+        JPanel choose = withReset(whichChoose, whichReset, I18n.t("autosetup.ui.stationWhich"),
+            () -> listed(editor.session.getWhichTrains(tile), editor.session.getTrainList(tile)),
+            I18n.t("autosetup.ui.stationWhichAll"),
+            () -> editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList()), otherControls);
+
+        whichButtons.add(choose);
         whichButtons.add(Box.createHorizontalStrut(4));
         whichButtons.add(whichPerSide);
 
         rowOf("autosetup.ui.stationWhich", "which", whichRow, whichButtons, otherControls);
         // Each station's own list and grid: several are given theirs by the radios, which open an empty one
-        perStation.add(whichChoose);
+        perStation.add(choose);
         perStation.add(whichPerSide);
         GridBagConstraints grid = at(0, row++);
         grid.gridwidth = 4;
@@ -685,7 +705,9 @@ public final class StationSettingsWindow extends StationWindowBase
 
         unavailableChoose.addActionListener(e -> actAlone(() -> editor.promptBlockingPoints(tile)));
 
-        rowOf("autosetup.ui.stationUnavailable", "unavailable", unavailable, unavailableChoose, otherControls);
+        rowOf("autosetup.ui.stationUnavailable", "unavailable", unavailable, withReset(unavailableChoose, unavailableReset,
+            I18n.t("autosetup.ui.stationUnavailable"), unavailable::getText, noneShown,
+            () -> editor.session.getStore().setBlockingPoints(tile, Collections.emptyList()), otherControls), otherControls);
         perStation.addAll(rowsFrom(row - 1));
 
         // Everything added since the heading folds with it
@@ -985,15 +1007,69 @@ public final class StationSettingsWindow extends StationWindowBase
     /** A pencil with no border until hovered, as the route editor's strip; what it does is in its tooltip. */
     private static JButton flat(String partName, String tipKey)
     {
-        JButton out = new JButton(RowIcons.pencil(16));
+        return flat(partName, tipKey, RowIcons.pencil(16), RowIcons.pencil(16, GRAY_ICON));
+    }
 
-        out.setDisabledIcon(RowIcons.pencil(16, GRAY_ICON));
+    /** The X that resets a pencil's choice, drawn as the pencil is. */
+    private static JButton cross(String partName)
+    {
+        return flat(partName, "autosetup.ui.stationReset", RowIcons.cross(16),
+            new javax.swing.ImageIcon(grayed(RowIcons.cross(16), 16, 16)));
+    }
+
+    private static JButton flat(String partName, String tipKey, javax.swing.Icon icon, javax.swing.Icon grayIcon)
+    {
+        JButton out = new JButton(icon);
+
+        out.setDisabledIcon(grayIcon);
+        out.setCursor(HandPointer.cursor());
         out.setName(partName);
         out.putClientProperty("JButton.buttonType", "toolBarButton");
         out.setFocusable(false);
         out.setToolTipText(I18n.t(tipKey));
 
         return out;
+    }
+
+    /**
+     * A pencil and, a gap after it, the X that resets its choice to `to`, keeping its room while hidden (FR-263; Adam:
+     * "make sure there is appropriate spacing and confirmation").  The question names `what` and what it holds, No
+     * first; Yes resets through the setter the pencil's door writes with, as one edit.
+     */
+    private JPanel withReset(JButton pencil, JButton x, String what, Supplier<String> now, String to, Runnable reset,
+        List<JComponent> section)
+    {
+        x.addActionListener(e -> act(() ->
+        {
+            if (JOptionPane.showOptionDialog(editor.owner(), I18n.f("autosetup.ui.stationResetAsk", what, now.get(), to),
+                getTitle(), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS,
+                TrainControlUI.YES_NO_OPTS[1]) != JOptionPane.YES_OPTION) return false;
+
+            reset.run();
+            return true;
+        }));
+
+        JPanel room = new JPanel(new BorderLayout());
+        JPanel out = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+
+        room.setPreferredSize(x.getPreferredSize());
+        room.add(x);
+        out.add(pencil);
+        out.add(Box.createHorizontalStrut(10));
+        out.add(room);
+        section.add(pencil);
+        section.add(x);
+
+        return out;
+    }
+
+    /** A list in force and its names, as the reset question names them. */
+    private static String listed(WhichTrains which, List<String> names)
+    {
+        String chosen = I18n.t(which == WhichTrains.WHITELIST ? "autosetup.ui.stationWhichWhite"
+            : "autosetup.ui.stationWhichBlack");
+
+        return names.isEmpty() ? chosen : chosen + " (" + String.join(", ", names) + ")";
     }
 
     private static String blankIsZero(String typed)
@@ -1293,8 +1369,8 @@ public final class StationSettingsWindow extends StationWindowBase
         {
             fillArrivals(boxes.stops && !readOnly);
 
-            fillGuard(exitGuard, "exitGuard", session.getProtectingSignals(tile), true);
-            fillGuard(entryGuard, "entryGuard", session.getEntrySignals(tile), false);
+            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getProtectingSignals(tile), true);
+            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getEntrySignals(tile), false);
 
             fillHome();
 
@@ -1345,7 +1421,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
         if (!many)
         {
-            unavailable.setText(blockers == null ? I18n.t("autosetup.ui.labelNone") : blockers);
+            unavailable.setText(blockers == null ? noneShown : blockers);
+            unavailableReset.setVisible(blockers != null);
             fly("unavailable", StationFlyovers.unavailable(blockers));
         }
 
@@ -1366,6 +1443,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         // A field grayed by a section still shows its value
         whichChoose.setEnabled(!readOnly && which != WhichTrains.ALL);
+        whichReset.setVisible(which != null && which != WhichTrains.ALL);
         whichPerSide.setEnabled(!readOnly);
 
         showForHowMany(many);
@@ -1531,11 +1609,12 @@ public final class StationSettingsWindow extends StationWindowBase
         return allow;
     }
 
-    private void fillGuard(JLabel shown, String markName, List<TileKey> signals, boolean exit)
+    private void fillGuard(JLabel shown, JButton reset, String markName, List<TileKey> signals, boolean exit)
     {
         String addresses = signals.isEmpty() ? null : editor.signalAddresses(signals);
 
-        shown.setText(addresses == null ? I18n.t("autosetup.ui.labelNone") : addresses);
+        shown.setText(addresses == null ? noneShown : addresses);
+        reset.setVisible(addresses != null);
         fly(markName, exit ? StationFlyovers.exitGuard(addresses) : StationFlyovers.entryGuard(addresses));
     }
 
@@ -1805,6 +1884,10 @@ public final class StationSettingsWindow extends StationWindowBase
             I18n.t("autosetup.ui.stationWhichAll"), I18n.t("autosetup.ui.stationWhichBlack"),
             I18n.t("autosetup.ui.stationWhichWhite"));
         JButton pencil = flat(part + ".choose", "autosetup.ui.stationChoose");
+        JButton reset = cross(part + ".reset");
+        String what = I18n.t("autosetup.ui.stationWhich") + " (" + I18n.f("autosetup.ui.stationSideFrom",
+            I18n.t("autosetup.ui.side" + side.name())) + ", " + I18n.t(through ? "autosetup.ui.stationWhichThrough"
+            : "autosetup.ui.stationWhichStop") + ")";
         JLabel names = new RoomyLabel();
         choice.setName(part);
         names.setName(part + ".names");
@@ -1816,7 +1899,10 @@ public final class StationSettingsWindow extends StationWindowBase
         });
         int x = through ? 4 : 1;
         whichGrid.add(choice, at(x, y));
-        whichGrid.add(pencil, at(x + 1, y));
+        whichGrid.add(withReset(pencil, reset, what, () -> listed(editor.session.getWhichTrains(tile, side, through),
+            editor.session.getTrainList(tile, side, through)), I18n.t("autosetup.ui.stationWhichAll"),
+            () -> editor.session.setWhichTrains(tile, side, through, WhichTrains.ALL, Collections.emptyList()),
+            new ArrayList<>()), at(x + 1, y));
         GridBagConstraints c = at(x + 2, y);
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
@@ -1832,6 +1918,8 @@ public final class StationSettingsWindow extends StationWindowBase
             choice.setSelectedIndex(which.ordinal());
             choice.setEnabled(live && heeded);
             pencil.setEnabled(live && heeded && which != WhichTrains.ALL);
+            reset.setEnabled(live && heeded);
+            reset.setVisible(which != WhichTrains.ALL);
             names.setText(said);
             names.setToolTipText(said.isEmpty() ? null : said);
             names.setEnabled(heeded);

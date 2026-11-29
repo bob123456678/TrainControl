@@ -467,6 +467,7 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+            - In `Station Settings`, a red X beside a pencil puts that setting back to its default after asking: `Exit guard signal`, `Entry guard signal`, `Allowed trains` and `Unavailable while`.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
