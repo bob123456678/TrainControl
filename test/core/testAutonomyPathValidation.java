@@ -105,6 +105,8 @@ public class testAutonomyPathValidation
         TestPath tp = new TestPath();
 
         tp.layout = new Layout(control);
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        tp.layout.setSimulate(false);
         tp.layout.createPoint("A" + suffix, false, null);
 
         // Destination points require an s88 feedback; register one (named Integer.toString(id)) and keep
@@ -136,6 +138,7 @@ public class testAutonomyPathValidation
         TestPath tp = new TestPath();
 
         tp.layout = new Layout(model);
+        tp.layout.setSimulate(false);
         tp.layout.createPoint("A" + suffix, false, null);
 
         MarklinFeedback fbB = model.newFeedback(addressBase, null);

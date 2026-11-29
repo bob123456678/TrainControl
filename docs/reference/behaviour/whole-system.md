@@ -202,13 +202,11 @@ run again. **Clear clears every entry.** Only a locomotive the database no longe
 
 ### What waits for a running railway
 
-**A simulation that is not simulating asks before any train is sent** (Adam: *"adding a warning popup when
-you start autonomy when the app is in simulate, and simulate isn't checked"*): Start, Start Timetable, Return Home and a
-hand send ask where TrainControl runs in a debug simulation and the autonomy setting Simulate is not ticked. The send
-gate asks it once its own refusals (an open editor, a broken setup, the power off) have passed, and before each door's
-own, so a press the door then refuses for its own reason is asked first. A debug simulation starts with Echo Sent
-Commands on (Adam: *"auto-enable echo in simulate too"*), saying so where it had been turned off.
-`regression.testNoSetupEditDuringARun`.
+**A simulation simulates** (FR-267): every simulation is a debug session, and the autonomy setting Simulate follows
+it, never saved: ticked in a simulation, unticked otherwise, grayed in both, so no train is sent unsimulated and nothing
+asks first. A simulation starts with Echo Sent Commands on (Adam: *"auto-enable echo in simulate too"*), saying so
+where it had been turned off; the item stays ticked and grayed. `ui.testStartingAutonomyFromTheWindow`,
+`regression.testTheDebugMenuSwitchesTheEcho`, `core.testTheLoaderReadsEveryFileAsBefore`.
 
 **While autonomy runs the Autonomy menu grays what changes the setup** (the configurations, Manage Configurations, the
 editor and the pages), each saying why; Autonomy Settings and Documentation stay live (MT-613 and MT-626; Adam: *"why not

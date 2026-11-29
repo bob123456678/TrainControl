@@ -171,6 +171,8 @@ public class testATailFollowsTheRouteItCameIn
     private static Layout aJunctionBehindAPlatform(int s88) throws Exception
     {
         Layout built = new Layout(model);
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        built.setSimulate(false);
 
         built.createPoint("TF_A", true, model.newFeedback(s88, null).getName());
         built.createPoint("TF_C", true, model.newFeedback(s88 + 1, null).getName());
