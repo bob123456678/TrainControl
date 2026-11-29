@@ -152,8 +152,7 @@ public class testControlBAsksTheMenusQuestion
 
             TileKey station = fixture.aStation();
 
-            AutonomyEditorPanel panel = support.StationDoors.inAWindow(
-                new AutonomyEditorPanel(session, "main", () -> { }));
+            AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
             org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, station);
 

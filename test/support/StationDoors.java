@@ -28,17 +28,20 @@ public final class StationDoors
     {
     }
 
-    /** The panel in a frame never shown, as the editor's window holds it: its dialogs hang off a window of ours. */
-    public static AutonomyEditorPanel inAWindow(final AutonomyEditorPanel panel)
+    /** A panel on this page in a frame never shown, as the editor's window holds it: its dialogs hang off one of ours. */
+    public static AutonomyEditorPanel inAWindow(final org.traincontrol.automationui.AutonomySession session,
+        final String page)
     {
-        Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
             org.traincontrol.gui.TrainControlUI.installLookAndFeel();
 
-            return new javax.swing.JFrame().add(panel);
-        });
+            final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, page, () -> { });
 
-        return panel;
+            new javax.swing.JFrame().add(panel);
+
+            return panel;
+        });
     }
 
     /** Opens Station Settings on a square, and waits for the matrix's answer. */
