@@ -1514,46 +1514,51 @@ public class RouteEditorWindow extends JFrame
         // A cell being typed into keeps its own row when the capture adds one
         commitOpenEdits();
 
+        RouteCommand parsed;
+
         try
         {
-            RouteCommand parsed = RouteCommand.fromLine(command, false);
-
-            if (parsed == null) return;
-
-            if (capturingIntoConditions())
-            {
-                // Only into a condition list rows can express.  A bracketed expression is kept exactly
-                // as found and its table is read-only, so appending to it would be building something
-                // that Save is going to throw away.
-                if (!conditionsEditable) return;
-
-                // Joined by the word of the last condition's level, as Add Condition joins one
-                conditions.append(parsed);
-
-                conditions.fireTableDataChanged();
-
-                updateReadsAs();
-
-                return;
-            }
-
-            Entry added = Entry.of(parsed);
-
-            added.capturedAs = parsed.toLine(null).trim();
-
-            // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
-            // way and back), by RouteCapture's rule.  Only captured rows settle: a row the user made stays (OB-529).
-            commands.rows.removeIf(earlier -> earlier.capturedAs != null && !org.traincontrol.base.RouteCapture
-                .filterConfigCommands(earlier.capturedAs + "\n" + added.capturedAs).contains("\n"));
-
-            commands.rows.add(added);
-
-            commands.fireTableDataChanged();
+            parsed = RouteCommand.fromLine(command, false);
         }
         catch (Exception e)
         {
-            // A line that will not parse is not worth interrupting a capture for
+            // A line that will not parse is not worth interrupting a capture for: noted at debug level only
+            java.util.logging.Logger.getLogger(RouteEditorWindow.class.getName()).fine(e.getMessage());
+
+            return;
         }
+
+        if (parsed == null) return;
+
+        if (capturingIntoConditions())
+        {
+            // Only into a condition list rows can express.  A bracketed expression is kept exactly
+            // as found and its table is read-only, so appending to it would be building something
+            // that Save is going to throw away.
+            if (!conditionsEditable) return;
+
+            // Joined by the word of the last condition's level, as Add Condition joins one
+            conditions.append(parsed);
+
+            conditions.fireTableDataChanged();
+
+            updateReadsAs();
+
+            return;
+        }
+
+        Entry added = Entry.of(parsed);
+
+        added.capturedAs = parsed.toLine(null).trim();
+
+        // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
+        // way and back), by RouteCapture's rule.  Only captured rows settle: a row the user made stays (OB-529).
+        commands.rows.removeIf(earlier -> earlier.capturedAs != null && !org.traincontrol.base.RouteCapture
+            .filterConfigCommands(earlier.capturedAs + "\n" + added.capturedAs).contains("\n"));
+
+        commands.rows.add(added);
+
+        commands.fireTableDataChanged();
     }
 
     /**
