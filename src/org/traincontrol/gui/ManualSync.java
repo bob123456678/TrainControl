@@ -178,6 +178,10 @@ public final class ManualSync
             SwingUtilities.invokeAndWait(() -> n.add(apply(ui, only, c, asked, current, a, names, taken)));
             return n.get(0);
         }
+        catch (java.util.concurrent.CancellationException e)
+        {
+            return CANCELED;
+        }
         catch (Exception e)
         {
             // Answers applied before a throw stay, and the sync still runs
@@ -190,7 +194,8 @@ public final class ManualSync
     private RenameProposals readBehindTheSpinner(Component c, boolean log) throws Exception
     {
         BusyDialog.Closer busy = BusyDialog.showUntilClosed(c instanceof Window ? (Window) c
-            : SwingUtilities.getWindowAncestor(c), I18n.t("ui.busySyncingWithCS"));
+            : SwingUtilities.getWindowAncestor(c), I18n.t("ui.busySyncingWithCS"), model::cancelSync,
+            model::isSyncWaiting);
         try
         {
             return model.getRenameProposals(log);
