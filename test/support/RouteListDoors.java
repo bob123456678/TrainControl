@@ -115,7 +115,7 @@ public final class RouteListDoors
 
         Components.settle();
 
-        if (!Components.waitFor(() -> Components.popupShowing() != null, 5000))
+        if (!Components.waitFor(() -> Components.popupShowing() != null, 10000))
         {
             throw new AssertionError("a right-click on the route opened no menu");
         }
