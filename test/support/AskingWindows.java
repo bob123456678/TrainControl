@@ -472,7 +472,7 @@ public final class AskingWindows
             + (question.owner == null ? "nothing" : question.owner.getClass().getSimpleName()) + ", not the window that"
             + " asked, " + over.getClass().getSimpleName());
 
-        Assert.assertTrue(question.ownerShowing, "\"" + message + "\" hangs off a window that is not on screen");
+        Assert.assertNull(question.fault, "\"" + message + "\" stood where it cannot be answered");
 
         if (message != ANY_MESSAGE) Assert.assertEquals(question.message, message, "the question's words changed");
         Assert.assertEquals(question.title, title, "the title of \"" + message + "\" changed");

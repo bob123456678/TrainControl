@@ -1,0 +1,169 @@
+package support;
+
+import java.awt.AWTEvent;
+import java.awt.EventQueue;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.WindowEvent;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JDialog;
+import org.testng.IInvokedMethod;
+import org.testng.IInvokedMethodListener;
+import org.testng.ITestResult;
+
+/**
+ * Fails the test during which a dialog opened where the user could not answer it (FR-269), or the event thread threw
+ * (FR-271).  The runners (docs/tools/one.sh, battery.sh) name it with TestNG's `-listener`, so every run has it: a
+ * fault is printed after {@link #MARKER} and fails the method that ends next, test or configuration.
+ */
+public class FaultWatch implements IInvokedMethodListener
+{
+    /** What the runners print before each fault. */
+    public static final String MARKER = "*** TEST FAULT";
+
+    /** Event-thread throwables let pass: {text in the stack trace, why}.  A flake goes in flakes.tsv instead. */
+    static final String[][] THROWS_ALLOWED = {};
+
+    private static final List<String> faults = new ArrayList<>();
+
+    private static boolean installed;
+
+    /**
+     * What is wrong with where this dialog stands, or null: it hangs off a showing window of ours, is on a screen and
+     * is not under an always-on-top window.  `AskingWindows.assertAsked` holds every question to it too.
+     */
+    public static String faultOf(Window dialog)
+    {
+        final Window owner = dialog.getOwner();
+        final String name = "\"" + (dialog instanceof JDialog ? ((JDialog) dialog).getTitle() : "") + "\" ("
+            + DialogWatchdog.textOf(dialog) + ")";
+
+        if (owner == null || owner.getClass().getName().endsWith("SharedOwnerFrame"))
+        {
+            return name + " hangs off no window of ours, so nothing keeps it in front";
+        }
+
+        if (!owner.isShowing()) return name + " hangs off a " + owner.getClass().getSimpleName() + " that is not showing";
+
+        if (!onAScreen(dialog.getBounds())) return name + " opened off every screen, at " + dialog.getBounds();
+
+        if (!dialog.isAlwaysOnTop())
+        {
+            for (Window each : Window.getWindows())
+            {
+                if (each != dialog && each.isShowing() && each.isAlwaysOnTop())
+                {
+                    return name + " stands under the always-on-top " + each.getClass().getSimpleName();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static boolean onAScreen(Rectangle bounds)
+    {
+        for (GraphicsDevice screen : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+        {
+            if (screen.getDefaultConfiguration().getBounds().contains(bounds.getCenterX(), bounds.getCenterY())) return true;
+        }
+
+        return false;
+    }
+
+    /** Records an uncaught throwable of the event thread unless {@link #THROWS_ALLOWED} lets it pass. */
+    public static void threw(Thread thread, Throwable error)
+    {
+        final StringWriter trace = new StringWriter();
+
+        error.printStackTrace(new PrintWriter(trace));
+
+        for (String[] allowed : THROWS_ALLOWED)
+        {
+            if (trace.toString().contains(allowed[0])) return;
+        }
+
+        record("the event thread threw " + trace.toString().trim());
+    }
+
+    private static void record(String fault)
+    {
+        System.out.println(MARKER + ": " + fault);
+        System.out.flush();
+
+        synchronized (faults)
+        {
+            faults.add(fault);
+        }
+    }
+
+    /** The faults recorded since the last call, which then no longer fail anything: for a claim about this class. */
+    public static List<String> take()
+    {
+        synchronized (faults)
+        {
+            final List<String> taken = new ArrayList<>(faults);
+
+            faults.clear();
+
+            return taken;
+        }
+    }
+
+    private static synchronized void install()
+    {
+        if (installed) return;
+
+        installed = true;
+
+        Toolkit.getDefaultToolkit().addAWTEventListener(event ->
+        {
+            if (event.getID() == WindowEvent.WINDOW_OPENED && event.getSource() instanceof JDialog)
+            {
+                final String fault = faultOf((Window) event.getSource());
+
+                if (fault != null) record("a dialog " + fault);
+            }
+        }, AWTEvent.WINDOW_EVENT_MASK);
+
+        final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) ->
+        {
+            if (EventQueue.isDispatchThread()) threw(thread, error);
+
+            if (before != null)
+            {
+                before.uncaughtException(thread, error);
+            }
+            else
+            {
+                System.err.print("Exception in thread \"" + thread.getName() + "\" ");
+                error.printStackTrace();
+            }
+        });
+    }
+
+    @Override
+    public void beforeInvocation(IInvokedMethod method, ITestResult result)
+    {
+        install();
+    }
+
+    @Override
+    public void afterInvocation(IInvokedMethod method, ITestResult result)
+    {
+        final List<String> found = take();
+
+        if (found.isEmpty() || result.getStatus() != ITestResult.SUCCESS) return;
+
+        result.setStatus(ITestResult.FAILURE);
+        result.setThrowable(new AssertionError(found.size() + " fault(s) during the test: " + String.join("; ", found)));
+    }
+}

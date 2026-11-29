@@ -1,0 +1,277 @@
+package regression;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import static org.testng.Assert.*;
+import org.testng.annotations.Test;
+import support.SourceOf;
+
+/**
+ * Every dialog, question and file chooser in `src/` hangs off a window the user sees (FR-270): one opened with no
+ * parent, or from a component's constructor before the component is in a window, hangs off Swing's hidden shared frame
+ * and can open under an always-on-top main window, holding every window (OB-522).  A source scan, so it fails at commit
+ * time; `support.FaultWatch` catches the same at run time, on the paths the tests drive.
+ */
+public class testEveryDialogHasARealParent
+{
+    /** Deliberate cases: {file, text of the call's line, why}. */
+    private static final String[][] ALLOWED = {
+        {"src/TrainControl.java", "showMessageDialog(null, said)",
+            "start-up failed before any window of ours exists; the user reads it and the program exits"},
+        {"src/org/traincontrol/marklin/MarklinControlStation.java", ".createDialog(null,",
+            "a start-up message before the main window exists, set always on top itself (OB-480)"},
+        {"src/org/traincontrol/examples/FeedbackEvents.java", "showMessageDialog(null,",
+            "sample code for API users, which has no window"},
+        {"src/org/traincontrol/examples/FullAutonomyExample.java", "showMessageDialog(null,",
+            "sample code for API users, which has no window"},
+    };
+
+    private static final Pattern CALL = Pattern.compile("(JOptionPane\\s*\\.\\s*show\\w*|\\.\\s*show(?:Save|Open)?Dialog"
+        + "|\\.\\s*createDialog|new\\s+(?:javax\\.swing\\.)?JDialog)\\s*\\(");
+
+    private static final Pattern METHOD = Pattern.compile("\\b(\\w+)\\s*\\(([^()]*)\\)\\s*(?:throws\\s+[\\w.,\\s]+)?\\{");
+
+    private static final Pattern LITERAL = Pattern.compile("\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'");
+
+    private static final List<String> NOT_METHODS = Arrays.asList("if", "for", "while", "switch", "catch", "synchronized",
+        "return", "new");
+
+    /**
+     * No dialog call passes null or a freshly made component as its parent, nor builds a `JDialog` with no owner.
+     *
+     * MUTATION: pass null as `LocomotiveCsvImport`'s chooser parent and this names its line.
+     */
+    @Test
+    public void testNoDialogOpensWithoutAParent()
+    {
+        List<String> found = new ArrayList<>();
+
+        for (Map.Entry<String, String> file : SourceOf.code().entrySet())
+        {
+            found.addAll(withoutAParent(file.getKey(), file.getValue()));
+        }
+
+        assertTrue(found.isEmpty(), "these dialogs hang off no window, so they can open under an always-on-top main"
+            + " window; give them the window that asked, or allow them here with a reason: " + found);
+    }
+
+    /**
+     * No constructor opens a dialog over its own object, itself or through a method of its class it calls, before that
+     * object is in a window: the OB-522 shape.  Listeners and lambdas it registers run later, so they do not count.
+     *
+     * MUTATION: open `JsonExportPanel`'s chooser over the panel itself, as it did, and this names `save`.
+     */
+    @Test
+    public void testNoConstructorOpensADialogOverItself()
+    {
+        List<String> found = new ArrayList<>();
+
+        for (Map.Entry<String, String> file : SourceOf.code().entrySet())
+        {
+            found.addAll(overItself(file.getKey(), file.getValue()));
+        }
+
+        assertTrue(found.isEmpty(), "these constructors open a dialog over a component that is in no window yet, so"
+            + " it hangs off Swing's hidden shared frame; pass the window that asked: " + found);
+    }
+
+    /** The scan finds each shape in text written to have it, and passes over a listener's dialog. */
+    @Test
+    public void testTheScanSeesEachShape()
+    {
+        assertEquals(withoutAParent("A.java", "void a() { JOptionPane.showMessageDialog(null, \"x\"); new JDialog(); }"
+            + " void b() { fc.showSaveDialog(new JPanel()); JOptionPane.showConfirmDialog(frame, \"y\"); }").size(), 3);
+
+        assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new JDialog(owner, \"t\");"
+            + " button.addActionListener(e -> JOptionPane.showMessageDialog(this, \"later\")); }"
+            + " void init() { if (fc.showSaveDialog(this) != 0) return; } }").size(), 1);
+    }
+
+    private static List<String> withoutAParent(String path, String source)
+    {
+        String code = blanked(source);
+        List<String> found = new ArrayList<>();
+        Matcher call = CALL.matcher(code);
+
+        while (call.find())
+        {
+            String parent = firstArgument(code, call.end()).replaceFirst("^\\(\\s*[\\w.]+\\s*\\)\\s*", "");
+            boolean noOwner = call.group(1).startsWith("new") ? parent.isEmpty() || parent.equals("null")
+                : parent.equals("null") || parent.startsWith("new ");
+
+            if (noOwner && !allowed(path, lineOf(source, call.start()))) found.add(where(path, source, call.start()));
+        }
+
+        return found;
+    }
+
+    private static List<String> overItself(String path, String source)
+    {
+        String code = blanked(source);
+        String name = path.replaceFirst(".*/", "").replaceFirst("\\.java$", "");
+        Map<String, List<int[]>> bodies = new HashMap<>();
+        Map<Integer, String> parameters = new HashMap<>();
+        Matcher method = METHOD.matcher(code);
+
+        while (method.find())
+        {
+            if (NOT_METHODS.contains(method.group(1))) continue;
+
+            int open = method.end() - 1;
+
+            bodies.computeIfAbsent(method.group(1), k -> new ArrayList<>()).add(new int[] {open, closing(code, open)});
+            parameters.put(open, method.group(2));
+        }
+
+        List<String> found = new ArrayList<>();
+
+        for (int[] constructor : bodies.getOrDefault(name, new ArrayList<>()))
+        {
+            List<int[]> reached = new ArrayList<>();
+            List<String> via = new ArrayList<>();
+
+            reached.add(constructor);
+            via.add("the constructor");
+
+            Matcher called = Pattern.compile("(?<![\\w.])(?<!new )(\\w+)\\s*\\(").matcher(code).region(constructor[0], constructor[1]);
+
+            while (called.find())
+            {
+                if (called.group(1).equals(name) || !bodies.containsKey(called.group(1))
+                    || later(code, constructor[0], called.start())) continue;
+
+                for (int[] body : bodies.get(called.group(1)))
+                {
+                    reached.add(body);
+                    via.add(called.group(1));
+                }
+            }
+
+            List<String> own = Arrays.asList(parameters.get(constructor[0]).split("[\\s,]+"));
+
+            for (int i = 0; i < reached.size(); i++)
+            {
+                Matcher call = CALL.matcher(code).region(reached.get(i)[0], reached.get(i)[1]);
+
+                while (call.find())
+                {
+                    String parent = firstArgument(code, call.end());
+
+                    if (later(code, reached.get(i)[0], call.start()) || !parent.matches("this(\\.\\w+)?|\\w+")
+                        || parent.equals("null") || own.contains(parent)) continue;
+
+                    found.add(where(path, source, call.start()) + " (" + via.get(i) + ")");
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /** Whether this point of a body runs later than the body: inside a lambda or an anonymous class it opens. */
+    private static boolean later(String code, int from, int at)
+    {
+        int statement = Math.max(Math.max(code.lastIndexOf(';', at), code.lastIndexOf('{', at)), code.lastIndexOf('}', at));
+
+        if (code.substring(Math.max(from, statement), at).contains("->")) return true;
+
+        List<Boolean> open = new ArrayList<>();
+        Matcher brace = Pattern.compile("->\\s*\\{|\\)\\s*\\{|\\{|\\}").matcher(code).region(from + 1, at);
+
+        while (brace.find())
+        {
+            String t = brace.group();
+
+            if (t.equals("}"))
+            {
+                if (!open.isEmpty()) open.remove(open.size() - 1);
+            }
+            else
+            {
+                open.add(t.startsWith("->") || t.startsWith(")") && anonymous(code, brace.start()));
+            }
+        }
+
+        return open.contains(true);
+    }
+
+    /** Whether the `)` at this point closes `new Type(...)`, so the brace after it opens an anonymous class. */
+    private static boolean anonymous(String code, int close)
+    {
+        for (int i = close, depth = 0; i >= 0; i--)
+        {
+            if (code.charAt(i) == ')') depth++;
+            else if (code.charAt(i) == '(' && --depth == 0)
+            {
+                return code.substring(Math.max(0, i - 80), i).matches("(?s).*\\bnew\\s+[\\w.<>]+\\s*$");
+            }
+        }
+
+        return false;
+    }
+
+    /** The source with each literal's text blanked, offset for offset, so no brace or arrow in one counts. */
+    private static String blanked(String source)
+    {
+        char[] out = source.toCharArray();
+        Matcher literal = LITERAL.matcher(source);
+
+        while (literal.find()) Arrays.fill(out, literal.start() + 1, literal.end() - 1, ' ');
+
+        return new String(out);
+    }
+
+    private static int closing(String code, int open)
+    {
+        for (int i = open, depth = 0; i < code.length(); i++)
+        {
+            if (code.charAt(i) == '{') depth++;
+            else if (code.charAt(i) == '}' && --depth == 0) return i;
+        }
+
+        return code.length();
+    }
+
+    private static String firstArgument(String code, int from)
+    {
+        for (int i = from, depth = 0; i < code.length(); i++)
+        {
+            char c = code.charAt(i);
+
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if ((c == ')' || c == ']' || c == '}') && depth-- == 0 || c == ',' && depth == 0)
+            {
+                return code.substring(from, i).trim();
+            }
+        }
+
+        return code.substring(from).trim();
+    }
+
+    private static boolean allowed(String path, String line)
+    {
+        for (String[] each : ALLOWED)
+        {
+            if (each[0].equals(path) && line.contains(each[1])) return true;
+        }
+
+        return false;
+    }
+
+    private static String lineOf(String source, int at)
+    {
+        int end = source.indexOf('\n', at);
+
+        return source.substring(source.lastIndexOf('\n', at) + 1, end < 0 ? source.length() : end);
+    }
+
+    private static String where(String path, String source, int at)
+    {
+        return path + ":" + (source.substring(0, at).split("\n", -1).length) + " " + lineOf(source, at).trim();
+    }
+}
