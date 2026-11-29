@@ -44,3 +44,4 @@ Serve it from a stand-in CS3, or copy it to a sandbox first. Never write to this
 
 - `regression.testADownloadedCS3LayoutKeepsEachSquaresProtocol`
 - `regression.testALocalCopyLogsTheSquaresTheStationDisagreesWith`
+- `ui.testCancelingASync`
