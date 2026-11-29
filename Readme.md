@@ -499,6 +499,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Station Settings` window kept showing the old choices after Undo or Redo in the autonomy editor.
         - Central Station
             - Fixed a bug where the question asking for the Central Station's address could fall behind other programs when you started TrainControl without reaching the Central Station.
+        - Routes
+            - Fixed a bug where hand-made speed and direction steps for one locomotive were merged when using `Capture from the layout` in the route editor.
     - Notes
         - If you go back to 3.1.2 after adding `Stop & Reverse Direction` to a route, 3.1.2 still opens your locomotive database but runs that step as a plain change of direction to forward.
 * v3.1.2 [11/27/2026]

@@ -1514,90 +1514,51 @@ public class RouteEditorWindow extends JFrame
         // A cell being typed into keeps its own row when the capture adds one
         commitOpenEdits();
 
+        RouteCommand parsed;
+
         try
         {
-            RouteCommand parsed = RouteCommand.fromLine(command, false);
-
-            if (parsed == null) return;
-
-            if (capturingIntoConditions())
-            {
-                // Only into a condition list rows can express.  A bracketed expression is kept exactly
-                // as found and its table is read-only, so appending to it would be building something
-                // that Save is going to throw away.
-                if (!conditionsEditable) return;
-
-                // Joined by the word of the last condition's level, as Add Condition joins one
-                conditions.append(parsed);
-
-                conditions.fireTableDataChanged();
-
-                updateReadsAs();
-
-                return;
-            }
-
-            commands.rows.add(Entry.of(parsed));
-
-            // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
-            // way and back).  Through the lines, which RouteCapture's filter reads.  Caught on its own: a row this
-            // could not express must not stop the table being told about the row just added.
-            try
-            {
-                settleCapturedRows();
-            }
-            catch (Exception cannot)
-            {
-                // The rows as they stand are the better answer
-            }
-
-            commands.fireTableDataChanged();
+            parsed = RouteCommand.fromLine(command, false);
         }
         catch (Exception e)
         {
-            // A line that will not parse is not worth interrupting a capture for
+            // A line that will not parse is not worth interrupting a capture for: noted at debug level only
+            java.util.logging.Logger.getLogger(RouteEditorWindow.class.getName()).fine(e.getMessage());
+
+            return;
         }
-    }
 
-    /**
-     * Collapses repeated captures of the same thing down to the last one.  Kept commands are left where they are:
-     * rewriting them through a text round trip is the one way to lose them.
-     */
-    private void settleCapturedRows() throws Exception
-    {
-        StringBuilder text = new StringBuilder();
+        if (parsed == null) return;
 
-        for (Entry entry : commands.rows)
+        if (capturingIntoConditions())
         {
-            if (!entry.isEditable()) return;
+            // Only into a condition list rows can express.  A bracketed expression is kept exactly
+            // as found and its table is read-only, so appending to it would be building something
+            // that Save is going to throw away.
+            if (!conditionsEditable) return;
 
-            // A three-way row stands for a pair of commands and refuses to answer as one; the rows on screen are
-            // better.
-            if (entry.getRow() != null && entry.getRow().getKind() == CommandRow.Kind.THREE_WAY) return;
+            // Joined by the word of the last condition's level, as Add Condition joins one
+            conditions.append(parsed);
 
-            text.append(entry.toCommand().toLine(null));
+            conditions.fireTableDataChanged();
+
+            updateReadsAs();
+
+            return;
         }
 
-        String settled = org.traincontrol.base.RouteCapture.filterConfigCommands(text.toString());
+        Entry added = Entry.of(parsed);
 
-        List<Entry> rebuilt = new ArrayList<>();
+        added.capturedAs = parsed.toLine(null).trim();
 
-        for (String line : settled.split("\n"))
-        {
-            if (line.trim().isEmpty()) continue;
+        // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
+        // way and back), by RouteCapture's rule.  Only captured rows settle: a row the user made stays (OB-529).
+        commands.rows.removeIf(earlier -> earlier.capturedAs != null && !org.traincontrol.base.RouteCapture
+            .filterConfigCommands(earlier.capturedAs + "\n" + added.capturedAs).contains("\n"));
 
-            RouteCommand one = RouteCommand.fromLine(line, false);
+        commands.rows.add(added);
 
-            // A line the parser will not take back: the rows already on screen are the better answer.
-            if (one == null) return;
-
-            rebuilt.add(Entry.of(one));
-        }
-
-        if (rebuilt.isEmpty()) return;
-
-        commands.rows.clear();
-        commands.rows.addAll(rebuilt);
+        commands.fireTableDataChanged();
     }
 
     /**
@@ -3175,6 +3136,9 @@ public class RouteEditorWindow extends JFrame
     {
         private final CommandRow row;
         private final RouteCommand kept;
+
+        /** The line Capture made this row from; null for a row the user made (an edit makes a new Entry). */
+        private String capturedAs;
 
         private Entry(CommandRow row, RouteCommand kept)
         {
