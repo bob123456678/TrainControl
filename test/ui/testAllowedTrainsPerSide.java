@@ -323,6 +323,125 @@ public class testAllowedTrainsPerSide
         }
     }
 
+    /** Each heading, then the labels of the rows under it, by name or by bundle key, Advanced open and set per side. */
+    private static final String[][] HEADED = {
+        {"station.stops", "autosetup.ui.menuAutoDestination", "autosetup.ui.stationMaxLength", "autosetup.ui.menuArrivalsGroup",
+            "autosetup.ui.stationExitGuard", "autosetup.ui.stationEntryGuard", "autosetup.ui.stationHome",
+            "station.which.W.stop.label", "station.which.E.stop.label"},
+        {"station.runsThrough", "station.which.W.through.label", "station.which.E.through.label"},
+        {"station.advanced", "autosetup.ui.stationPriority", "autosetup.ui.stationSpeed", "autosetup.ui.stationWhich",
+            "autosetup.ui.stationUnavailable"}};
+
+    /**
+     * Every row under a heading sits in from the heading's left edge by one step, the same under each heading; the rows
+     * above the headings do not (FR-256).
+     *
+     * MUTATION: drop `indent` from `rowOf` or `sideRow`, or indent every row, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testEachHeadingsRowsSitOneStepIn() throws Exception
+    {
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        int step = bounds(window, "autosetup.ui.menuAutoDestination").x - bounds(window, "station.stops").x;
+
+        // At least StationWindowBase.PAD, the window's margin, so the step reads as one
+        assertTrue(step >= 10, "the rows under Trains can stop here sit in by " + step + " px, under the margin's 10");
+
+        for (String[] heading : HEADED)
+        {
+            for (int i = 1; i < heading.length; i++)
+            {
+                assertEquals(bounds(window, heading[i]).x - bounds(window, heading[0]).x, step,
+                    heading[i] + " does not sit in from " + heading[0] + " by the step");
+            }
+        }
+
+        for (String above : new String[] {"autosetup.ui.stationName", "autosetup.ui.stationTurning", "autosetup.ui.stationDepart"})
+        {
+            assertEquals(bounds(window, above).x, bounds(window, "station.stops").x, above + " above the headings sits in");
+        }
+    }
+
+    /**
+     * A hairline in the look and feel's separator color sits between each heading with rows and its rows, across the
+     * whole form (FR-256).
+     *
+     * MUTATION: drop `hairline` from `section`, or its `fill`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAHairlineSitsUnderEachHeadingWithRows() throws Exception
+    {
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        java.awt.Rectangle form = bounds(window, "station.form");
+
+        for (String[] heading : HEADED)
+        {
+            java.awt.Rectangle line = bounds(window, heading[0] + "Line");
+
+            assertTrue(bounds(window, heading[0]).getMaxY() <= line.y, "the hairline is not under " + heading[0]);
+
+            for (int i = 1; i < heading.length; i++)
+            {
+                assertTrue(line.getMaxY() <= bounds(window, heading[i]).y, "the hairline is not over " + heading[i]);
+            }
+
+            assertEquals(line.x, form.x, heading[0] + "'s hairline does not start at the form's left edge");
+            assertEquals(line.width, form.width, heading[0] + "'s hairline does not span the form");
+            assertEquals(Components.onTheEventThread(() -> Components.named(window, heading[0] + "Line",
+                java.awt.Component.class).getForeground()), javax.swing.UIManager.getColor("Separator.foreground"),
+                heading[0] + "'s hairline is not in the separator color");
+        }
+    }
+
+    /**
+     * A heading with no rows under it has no hairline: Trains can pass through until Different per side is ticked and
+     * again once it is unticked, and Advanced folded (FR-256).
+     *
+     * MUTATION: show `throughLine` whatever `showWhich` is told, or keep the hairline out of Advanced's rows, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAHeadingWithNoRowsHasNoHairline() throws Exception
+    {
+        StationSettingsWindow window = opened();
+
+        assertFalse(showing(window, "station.runsThroughLine"), "Trains can pass through has a hairline and no rows");
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertTrue(showing(window, "station.runsThroughLine"), "Trains can pass through has rows per side and no hairline");
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertFalse(showing(window, "station.runsThroughLine"), "unticked, Trains can pass through keeps its hairline");
+        assertTrue(showing(window, "station.advancedLine"), "open, Advanced has no hairline");
+
+        StationDoors.press(window, "station.advanced");
+
+        assertFalse(showing(window, "station.advancedLine"), "folded, Advanced keeps its hairline");
+    }
+
+    /** A part's bounds in the window: a showing label by its bundle key, or a part by its name. */
+    private static java.awt.Rectangle bounds(StationSettingsWindow window, String keyOrName)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.awt.Component part = keyOrName.startsWith("station.")
+                ? Components.named(window, keyOrName, java.awt.Component.class)
+                : Components.find(window, javax.swing.JLabel.class, l -> l.isShowing() && I18n.t(keyOrName).equals(l.getText()));
+
+            assertTrue(part != null && part.isShowing(), keyOrName + " does not show");
+
+            return javax.swing.SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), window);
+        });
+    }
+
     /** Whether every row of this kind (".stop" or ".through") is live as wanted: its label, choice, pencil and names. */
     private static boolean allLive(StationSettingsWindow window, String kind, boolean wanted)
     {

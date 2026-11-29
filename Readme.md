@@ -470,6 +470,7 @@ Tab icons provided by Freepik.
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from: tick `Different per side`, and the lists show under `Trains can stop here` and `Trains can pass through`.
             - In `Station Settings`, a red X beside a pencil puts that setting back to its default after asking: `Exit guard signal`, `Entry guard signal`, `Allowed trains` and `Unavailable while`.
+            - The `Station Settings` window shows which settings belong to each heading more clearly.
             - In simulation, `Simulate` in `Autonomy Settings` is ticked by itself and grayed, so autonomy always simulates and starting it no longer asks about `Simulate`.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
