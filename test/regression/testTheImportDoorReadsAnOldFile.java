@@ -73,7 +73,7 @@ public class testTheImportDoorReadsAnOldFile
         {
             sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-            sandbox.simulated();
+            sandbox.withoutTheRetiredSimulate();
 
             ui[0] = openTheWindow();
 
@@ -2891,7 +2891,8 @@ public class testTheImportDoorReadsAnOldFile
 
         try
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
+                .withoutTheRetiredSimulate();
 
             ui[0] = sandboxed.hold(openTheWindow());
 

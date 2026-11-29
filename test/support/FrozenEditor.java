@@ -64,7 +64,7 @@ public final class FrozenEditor implements AutoCloseable
 
         try
         {
-            sandbox = LayoutSandbox.open(Scenario.folderFor(scenario));
+            sandbox = LayoutSandbox.open(Scenario.folderFor(scenario)).withoutTheRetiredSimulate();
 
             model = TestStation.simulatedInDebug();
 
