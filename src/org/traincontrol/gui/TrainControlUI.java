@@ -14639,6 +14639,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             try
             {
                 //this.KeyboardTab.remove(this.layoutPanel);
+                final int tabWas = this.KeyboardTab.getSelectedIndex();
                 this.KeyboardTab.setEnabledAt(1, false);
                 if (this.KeyboardTab.getSelectedIndex() == 1)
                 {
@@ -14657,7 +14658,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.editorWindows.updateLayoutLoaded();
 
-                fetchTheStationsPages(putBack);
+                fetchTheStationsPages(putBack, tabWas);
             }
             catch (Exception e)
             {
@@ -14673,14 +14674,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A failed or
      * refused sync offers Retry, which runs this again, since a plain Sync never fills the page list.  A canceled one
-     * runs `putBack` and reads the layout left again, its pages and page windows kept, as Open Layout does (FR-265).
+     * runs `putBack` and reads the layout left again, its pages, page windows and the tab `tabWas` kept, as Open Layout
+     * does (FR-265).
      */
-    private void fetchTheStationsPages(Runnable putBack)
+    private void fetchTheStationsPages(Runnable putBack, int tabWas)
     {
         // Asked quietly, so that the Retry popup alone says why
         final boolean refused = anEditorIsOpenOrOnItsWay();
         final int synced = refused ? SYNC_REFUSED : this.syncNow();
-        final Runnable retry = () -> { if (!refuseWhileARunHoldsTheSetup(this)) fetchTheStationsPages(putBack); };
+        final Runnable retry = () -> { if (!refuseWhileARunHoldsTheSetup(this)) fetchTheStationsPages(putBack, tabWas); };
 
         if (refused) offerSyncRetry(this, I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"), retry);
         else saidTheSyncDidNotRun(this, synced, retry);
@@ -14688,7 +14690,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!refused && syncTurnedAway(synced))
         {
             putBack.run();
-            layoutEditingComplete(null);
+            // The folder's railway again, which a failure before a Retry had forgotten, so a switch forgets it (OB-363)
+            sourceIsNow(Preference.LAYOUT_FOLDER.text());
+            // After the refresh's own tab restore, which saw the tab this door moved
+            layoutEditingComplete(() -> SwingUtilities.invokeLater(() ->
+            {
+                if (this.KeyboardTab.isEnabledAt(tabWas)) this.KeyboardTab.setSelectedIndex(tabWas);
+            }));
             JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
         }
         // No "no layout" message over the Retry popup
