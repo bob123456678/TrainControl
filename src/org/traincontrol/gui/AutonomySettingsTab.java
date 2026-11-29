@@ -128,12 +128,6 @@ final class AutonomySettingsTab
             .setTurnOnFunctionsOnDeparture(this.ui.turnOnFunctionsOnDeparture().isSelected()));
     }
 
-    /** The simulate box, let go. */
-    void simulateMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setSimulate(this.ui.simulate().isSelected()));
-    }
-
     /** The functions-off-on-arrival box, let go. */
     void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
     {
@@ -214,7 +208,9 @@ final class AutonomySettingsTab
         this.ui.preArrivalSpeedReduction().setValue((int) Math.round(auto.getPreArrivalSpeedReduction() * 100));
         this.ui.maxLocInactiveSeconds().setValue(Double.valueOf(auto.getMaxLocInactiveSeconds() / 60).intValue());
         this.ui.maxActiveTrains().setValue(auto.getMaxActiveTrains());
+        // Shown, never chosen: a simulation simulates (FR-267)
         this.ui.simulate().setSelected(auto.isSimulate());
+        this.ui.simulate().setEnabled(false);
         this.ui.atomicRoutes().setSelected(auto.isAtomicRoutes());
         this.ui.turnOffFunctionsOnArrival().setSelected(auto.isTurnOffFunctionsOnArrival());
         this.ui.turnOnFunctionsOnDeparture().setSelected(auto.isTurnOnFunctionsOnDeparture());

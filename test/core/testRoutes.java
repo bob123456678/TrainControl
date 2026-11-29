@@ -1905,6 +1905,7 @@ public class testRoutes
         final org.traincontrol.automation.Layout rail = model.getAutoLayout();
 
         assertTrue(rail != null && rail.isValid(), "precondition: the line did not load");
+        rail.setSimulate(false);
 
         final String name = model.getLocList().get(0);
 
@@ -2027,6 +2028,7 @@ public class testRoutes
         final org.traincontrol.automation.Layout rail = model.getAutoLayout();
 
         assertTrue(rail != null && rail.isValid(), "precondition: the line did not load");
+        rail.setSimulate(false);
 
         final String name = model.getLocList().get(0);
 

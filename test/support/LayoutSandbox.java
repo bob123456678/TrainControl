@@ -265,30 +265,13 @@ public final class LayoutSandbox
     }
 
     /**
-     * Turns simulation on in this copy's autonomy configurations, for a test that runs trains (FR-136).  `simulate` is
-     * a setting in the operator's own file, so a refreshed snapshot carries whatever his last session left; the
-     * checked-in fixture is never written, and a file that already has it is left byte for byte.
+     * Does nothing: a simulation simulates by itself and a file's "simulate" is not read (FR-267).  Kept for the tests
+     * that open their sandbox through it.
      *
      * @return this sandbox, so the call can sit on the line that opens it
-     * @throws IOException if a configuration cannot be read or written
      */
-    public LayoutSandbox simulated() throws IOException
+    public LayoutSandbox simulated()
     {
-        for (Path file : configurations())
-        {
-            org.json.JSONObject configuration = readJson(file);
-
-            org.json.JSONObject globals = configuration.optJSONObject("globals");
-
-            if (globals != null && globals.optBoolean("simulate", false)) continue;
-
-            if (globals == null) configuration.put("globals", globals = new org.json.JSONObject());
-
-            globals.put("simulate", true);
-
-            writeJson(file, configuration);
-        }
-
         return this;
     }
 

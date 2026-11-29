@@ -41,8 +41,8 @@ public class Layout
     public static final String CB_ROUTE_START = "routeStart";
     public static final String CB_PRE_ARRIVAL = "preArrival";
     
-    // If set to true, paths will automatically execute.  Only useful for debugging / testing during development.
-    private boolean simulate = false;
+    // Whether TrainControl answers for the sensors; null follows the simulation (FR-267)
+    private Boolean simulate;
 
     // ms to wait between configuration commands
     public static final int CONFIGURE_SLEEP = 150;
@@ -1408,8 +1408,8 @@ public class Layout
     }
     
     /**
-     * Enables/disables simulation mode 
-     * @throws Exception 
+     * Overrides, in memory, whether TrainControl answers for the sensors (FR-267).
+     * @throws Exception while trains run, or for true outside debug or while connected
      */
     public void setSimulate(boolean simulate) throws Exception
     {
@@ -1479,12 +1479,10 @@ public class Layout
         }
     }
 
-    /**
-     * Returns whether simulation mode is enabled
-     */
+    /** As `setSimulate` last said, else whether this is a simulation. */
     public boolean isSimulate()
     {
-        return this.simulate;
+        return this.simulate != null ? this.simulate : control.isSimulation();
     }
 
     /** @return why the last timetable run stopped short, or null */
@@ -3386,7 +3384,7 @@ public class Layout
         }
 
         // Pure simulation actuates nothing (see setSimulate), so there is nothing to validate.
-        if (this.simulate || !PATH_INTEGRITY_VALIDATION) return true;
+        if (this.isSimulate() || !PATH_INTEGRITY_VALIDATION) return true;
 
         // The wait does not hold the Layout monitor.  On failure the locomotive stops and its locks go; power stays on
         // and autonomy retries on its next cycle.
@@ -6467,7 +6465,7 @@ public class Layout
 
                     long simEpoch = 0;
 
-                    if (this.simulate)
+                    if (isSimulate())
                     {
                         loc.delay(this.getMinDelay(), this.getMaxDelay());
                         simEpoch = simAnnounce(current.getS88());
@@ -6483,7 +6481,7 @@ public class Layout
                     // credits it.
                     seenHere = this.isCurrentLayout() && !occupiedAlready;
                     
-                    if (this.simulate)
+                    if (isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
 
@@ -6666,7 +6664,7 @@ public class Layout
                     
                     long simEpoch = 0;
 
-                    if (this.simulate)
+                    if (isSimulate())
                     {
                         loc.delay(this.getMinDelay(), this.getMaxDelay());
                         simEpoch = simAnnounce(current.getS88());
@@ -6678,7 +6676,7 @@ public class Layout
                     loc.waitForOccupiedFeedback(current.getS88(),
                         Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, this.retiredRailway);
                        
-                    if (this.simulate)
+                    if (isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
 
@@ -8353,11 +8351,6 @@ public class Layout
 
         if (!paused.isEmpty()) jsonObj.put(PAUSED_LOCOMOTIVES, new JSONArray(paused));
 
-        if (this.simulate)
-        {
-            jsonObj.put("simulate", true);
-        }
-
         return jsonObj.toString(4);
     }
     
@@ -8617,24 +8610,6 @@ public class Layout
                 return false;
             }
         
-            // Debug/dev only setting
-            try
-            {
-                layout.setSimulate(false);
-            
-                if (o.has("simulate"))
-                {
-                    layout.setSimulate(o.getBoolean("simulate"));
-                }
-            }
-            catch (Exception e)
-            {
-                control.logf(
-                    "autolayout.warnSimulation",
-                    e.getMessage()
-                );
-            }
-
             // Every train told whether it is paused (FR-117): the pause lives on the locomotive.
             java.util.Set<String> pausedNames = new java.util.HashSet<>();
 

@@ -271,7 +271,7 @@ public class testAPageWindowsMenuAsksOverIt
     /** Start on the menu in this window, answered No; the question. */
     private static Answering.Question startAnsweredNo(Window window)
     {
-        return choose(AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuStartAutonomy")),
+        return choose(AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy")),
             message -> Answering.press(NO), 1).get(0);
     }
 
@@ -295,7 +295,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         for (Window window : bothWindows())
         {
-            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuStartAutonomy"));
+            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             Components.onTheEventThread(() ->
             {
@@ -357,7 +357,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power did not come on");
 
-            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuStartAutonomy"));
+            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             model.stop();
 
@@ -366,27 +366,6 @@ public class testAPageWindowsMenuAsksOverIt
             AskingWindows.assertSaid(choose(start, message -> null, 1).get(0), window, I18n.t("autolayout.ui.powerOnToStart"));
 
             assertFalse(railway().isAutoRunning(), "a refused Start started");
-        }
-    }
-
-    /**
-     * Start in a simulation with Simulate not ticked warns over the window, starting on No; No starts nothing.
-     *
-     * MUTATION: `this` for `dialogParent()` in `declinedToRunUnsimulated`, and it hangs off the main window.
-     */
-    @Test
-    public void testTheSimulateWarningAsksOverTheWindow() throws Exception
-    {
-        stands(mainA);
-
-        railway().setSimulate(false);
-
-        for (Window window : bothWindows())
-        {
-            AskingWindows.assertAsked(startAnsweredNo(window), window, I18n.t("ui.dialogConfirm"),
-                I18n.t("autolayout.ui.warnSimulateNotTicked"), JOptionPane.WARNING_MESSAGE, NO, YES, NO);
-
-            assertFalse(railway().isAutoRunning(), "No started the run");
         }
     }
 
@@ -410,7 +389,7 @@ public class testAPageWindowsMenuAsksOverIt
             for (Window window : bothWindows())
             {
                 AskingWindows.assertSaid(choose(AskingWindows.itemOf(menuOn(window, mainB),
-                    I18n.t("autolayout.ui.menuStartAutonomy")), message -> null, 1).get(0), window,
+                    I18n.t("autolayout.ui.menuSimulateAutonomy")), message -> null, 1).get(0), window,
                     I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph"));
 
                 assertTrue(Components.waitFor(() -> button("startAutonomy").isEnabled(), PATIENCE_MS),
@@ -444,7 +423,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             railway().getLocomotivesToRun().clear();
 
-            JMenuItem start = AskingWindows.itemOf(menuOn(going, mainB), I18n.t("autolayout.ui.menuStartAutonomy"));
+            JMenuItem start = AskingWindows.itemOf(menuOn(going, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             try (Answering answering = Answering.start(message -> null))
             {

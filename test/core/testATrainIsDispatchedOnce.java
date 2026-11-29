@@ -1769,6 +1769,8 @@ public class testATrainIsDispatchedOnce
     {
         Layout railway = new Layout(model);
 
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        railway.setSimulate(false);
         railway.createPoint("GA", true, s[0].getName());
         railway.createPoint("GB", false, s[1].getName());
         railway.createPoint("GC", true, s[2].getName());
@@ -1792,6 +1794,8 @@ public class testATrainIsDispatchedOnce
         String... names) throws Exception
     {
         Layout railway = new Layout(control);
+
+        railway.setSimulate(false);
 
         for (int i = 0; i < names.length; i++)
         {
