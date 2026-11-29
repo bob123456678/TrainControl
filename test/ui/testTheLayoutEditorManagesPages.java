@@ -1467,7 +1467,12 @@ public class testTheLayoutEditorManagesPages
 
         assertNotNull(item, "the layout editor has no " + I18n.t(key));
 
-        Components.press(item);
+        // An item of an open menu closes it first, as a click on it does
+        if (item instanceof javax.swing.JMenuItem && !(item instanceof javax.swing.JMenu))
+        {
+            support.Mouse.choose((javax.swing.JMenuItem) item);
+        }
+        else Components.press(item);
     }
 
     /** The sidebar's strip icons by tooltip (FR-174): they have no text. */

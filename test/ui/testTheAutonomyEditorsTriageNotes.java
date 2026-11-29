@@ -713,10 +713,9 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * The guard window itself closes with Station Settings, which it hangs off.
+     * The guard window itself closes with Station Settings: `StationWindows.closed` calls `closeTheGuardWindow`.
      *
-     * MUTATION: have `AutonomyEditorPanel.owner` answer the editor's window instead of the asking window, and this
-     * fails.
+     * MUTATION: drop the closeTheGuardWindow call in StationWindows.closed, and this fails.
      */
     @Test(timeOut = 180000)
     public void testClosingStationSettingsClosesTheOpenGuardWindow() throws Exception

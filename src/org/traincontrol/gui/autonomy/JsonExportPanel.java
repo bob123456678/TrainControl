@@ -110,7 +110,8 @@ public class JsonExportPanel extends javax.swing.JPanel
             + new SimpleDateFormat("yyyyMMdd_HHmmss").format(System.currentTimeMillis())
             + "." + extension));
 
-        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return false;
+        // The constructor saves before the panel is in a window: the chooser then hangs off the main window (OB-522)
+        if (fc.showSaveDialog(isShowing() ? this : this.tcui) != JFileChooser.APPROVE_OPTION) return false;
 
         final File f = fc.getSelectedFile();
         final byte[] json = this.jsonTextArea.getText().getBytes(StandardCharsets.UTF_8);

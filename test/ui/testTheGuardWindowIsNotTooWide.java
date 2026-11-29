@@ -120,7 +120,7 @@ public class testTheGuardWindowIsNotTooWide
     {
         final AutonomyEditorPanel[] panel = new AutonomyEditorPanel[1];
 
-        SwingUtilities.invokeAndWait(() -> panel[0] = new AutonomyEditorPanel(session, "main", () -> { }));
+        SwingUtilities.invokeAndWait(() -> panel[0] = support.StationDoors.inAWindow(session, "main"));
 
         Class<?> kind = null;
 

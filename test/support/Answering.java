@@ -94,8 +94,8 @@ public final class Answering implements AutoCloseable
         /** The window that owns the question's dialog, or null. */
         public final Window owner;
 
-        /** Whether that owner was on screen when the question was. */
-        public final boolean ownerShowing;
+        /** What `FaultWatch.faultOf` found wrong with where the dialog stood, or null. */
+        public final String fault;
 
         /** Whether the dialog stood above other programs. */
         public final boolean alwaysOnTop;
@@ -124,23 +124,24 @@ public final class Answering implements AutoCloseable
         private Question(JDialog dialog, JOptionPane pane, String message)
         {
             this.owner = dialog.getOwner();
-            this.ownerShowing = this.owner != null && this.owner.isShowing();
+            this.fault = FaultWatch.faultOf(dialog);
             this.alwaysOnTop = dialog.isAlwaysOnTop();
             this.modality = dialog.getModalityType();
             this.ownerMinimized = this.owner instanceof java.awt.Frame
                 && (((java.awt.Frame) this.owner).getExtendedState() & java.awt.Frame.ICONIFIED) != 0;
             this.title = dialog.getTitle();
             this.message = message;
-            this.type = pane.getMessageType();
+            this.type = pane == null ? -1 : pane.getMessageType();
             this.buttons = new ArrayList<>();
 
-            for (JButton button : buttonsOf(pane)) this.buttons.add(button.getText());
+            if (pane != null) for (JButton button : buttonsOf(pane)) this.buttons.add(button.getText());
 
-            this.startsOn = pane.getInitialValue() == null ? null : String.valueOf(pane.getInitialValue());
+            this.startsOn = pane == null || pane.getInitialValue() == null ? null : String.valueOf(pane.getInitialValue());
         }
     }
 
     private final List<Question> questions = Collections.synchronizedList(new ArrayList<>());
+    private final List<Question> choosers = Collections.synchronizedList(new ArrayList<>());
     private final List<String> asked = Collections.synchronizedList(new ArrayList<>());
     private final List<PopupShape> shapes = Collections.synchronizedList(new ArrayList<>());
     private final AtomicBoolean going = new AtomicBoolean(true);
@@ -189,7 +190,11 @@ public final class Answering implements AutoCloseable
 
                     JFileChooser chooser = first(content, JFileChooser.class);
 
-                    if (chooser != null && handled.add(chooser)) choose(chooser, answering.toChoose);
+                    if (chooser != null && handled.add(chooser))
+                    {
+                        answering.choosers.add(new Question((JDialog) window, null, ((JDialog) window).getTitle()));
+                        choose(chooser, answering.toChoose);
+                    }
                 }
 
                 try
@@ -262,6 +267,15 @@ public final class Answering implements AutoCloseable
         synchronized (questions)
         {
             return new ArrayList<>(questions);
+        }
+    }
+
+    /** Each file chooser's dialog as it stood, read before it was answered: a {@link Question} with no buttons. */
+    public List<Question> choosers()
+    {
+        synchronized (choosers)
+        {
+            return new ArrayList<>(choosers);
         }
     }
 
