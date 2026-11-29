@@ -824,42 +824,49 @@ public class testWhereHisTrainsMayBeSent
             return frame;
         });
 
-        org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, square);
-
-        support.Components.press(support.StationDoors.part(settings, "station.unavailableChoose",
-            javax.swing.AbstractButton.class));
-
-        String title = I18n.t("autosetup.ui.menuBlockedByPointsTitle");
-
-        javax.swing.JDialog dialog = awaitDialogTitled(title);
-
-        final String label = name(watched);
-
-        final javax.swing.JCheckBox[] box = new javax.swing.JCheckBox[1];
-
-        final javax.swing.JOptionPane[] pane = new javax.swing.JOptionPane[1];
-
-        SwingUtilities.invokeAndWait(() ->
+        try
         {
-            box[0] = checkBoxIn(dialog.getContentPane(), label);
-            pane[0] = Components.inside(dialog.getContentPane(), javax.swing.JOptionPane.class);
-        });
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings =
+                support.StationDoors.open(panel, square);
 
-        assertNotNull(box[0], "the Unavailable While Occupied window lists no " + label);
+            support.Components.press(support.StationDoors.part(settings, "station.unavailableChoose",
+                javax.swing.AbstractButton.class));
 
-        SwingUtilities.invokeAndWait(() ->
+            String title = I18n.t("autosetup.ui.menuBlockedByPointsTitle");
+
+            javax.swing.JDialog dialog = awaitDialogTitled(title);
+
+            final String label = name(watched);
+
+            final javax.swing.JCheckBox[] box = new javax.swing.JCheckBox[1];
+
+            final javax.swing.JOptionPane[] pane = new javax.swing.JOptionPane[1];
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                box[0] = checkBoxIn(dialog.getContentPane(), label);
+                pane[0] = Components.inside(dialog.getContentPane(), javax.swing.JOptionPane.class);
+            });
+
+            assertNotNull(box[0], "the Unavailable While Occupied window lists no " + label);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                box[0].setSelected(true);
+
+                pane[0].setValue(javax.swing.UIManager.getString("OptionPane.okButtonText"));
+            });
+
+            awaitNoDialogTitled(title);
+
+            Components.drain(1);
+
+            support.StationDoors.close(settings);
+        }
+        finally
         {
-            box[0].setSelected(true);
-
-            pane[0].setValue(javax.swing.UIManager.getString("OptionPane.okButtonText"));
-        });
-
-        awaitNoDialogTitled(title);
-
-        Components.drain(1);
-
-        support.StationDoors.close(settings);
-        SwingUtilities.invokeAndWait(host::dispose);
+            SwingUtilities.invokeAndWait(host::dispose);
+        }
 
         // CLOSED SAVING THE CHANGE: the running railway rebuilt from the setup.
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());

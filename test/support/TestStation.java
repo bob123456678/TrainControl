@@ -56,7 +56,10 @@ public final class TestStation
             final boolean onTop = TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF,
                 TrainControlUI.ONTOP_SETTING_DEFAULT);
 
-            Settle.until(() -> Components.onTheEventThread(ui::isAlwaysOnTop) == onTop, 3000);
+            if (!Settle.until(() -> Components.onTheEventThread(ui::isAlwaysOnTop) == onTop, 3000))
+            {
+                System.out.println("TestStation: the start-up raise had not handed Always on Top back after 3 s");
+            }
         }
 
         return started;

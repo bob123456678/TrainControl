@@ -5164,9 +5164,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
     /**
      * A start-up message box, waited for: what start-up does next (ask again, or exit) must follow it (OB-445).  On top,
-     * as no window of ours is up to bring it back from behind another program's (OB-480).
+     * as no shown window of ours can bring it back from behind another program's (OB-480).
      */
-    private static void tellAtStartUp(String said) throws InterruptedException
+    public static void tellAtStartUp(String said) throws InterruptedException
     {
         onTheEventThread(() ->
         {

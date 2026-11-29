@@ -53,6 +53,67 @@ public class testFaultsDuringATestFailIt
         assertFault(owner, new int[] {200, 200}, false, "hangs off a JFrame that has closed");
     }
 
+    /** MUTATION: drop the minimized-owner test from `FaultWatch.faultOf` and the dialog is passed. */
+    @Test
+    public void testADialogOverAMinimizedWindowIsCaught() throws Exception
+    {
+        final JFrame owner = new JFrame("Owner");
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            owner.setBounds(120, 120, 300, 200);
+            owner.setVisible(true);
+        });
+        assertTrue(Components.waitFor(owner::isShowing, 10000), "the owner never showed");
+        SwingUtilities.invokeAndWait(() -> owner.setExtendedState(JFrame.ICONIFIED));
+        assertTrue(Components.waitFor(() -> (owner.getExtendedState() & JFrame.ICONIFIED) != 0, 10000),
+            "precondition: the owner would not minimize");
+
+        assertFault(owner, new int[] {200, 200}, false, "hangs off a JFrame that is minimized");
+    }
+
+    /**
+     * A dialog shown again is checked again, once per showing: here over its window, then once that window has closed.
+     *
+     * MUTATION: check dialogs on `WINDOW_OPENED` only in `FaultWatch.install` and the second showing is passed.
+     */
+    @Test
+    public void testADialogShownAgainIsCheckedAgain() throws Exception
+    {
+        final JFrame owner = new JFrame("Owner");
+        final JDialog dialog = new JDialog(owner, "Probe");
+
+        try
+        {
+            for (final boolean ownerUp : new boolean[] {true, false})
+            {
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    dialog.setVisible(false);
+                    owner.setBounds(120, 120, 300, 200);
+                    owner.setVisible(ownerUp);
+                    dialog.setBounds(200, 200, 200, 100);
+                    dialog.setVisible(true);
+                });
+                assertTrue(Components.waitFor(dialog::isShowing, 10000), "the probe dialog never showed");
+                SwingUtilities.invokeAndWait(() -> { });
+
+                final List<String> faults = FaultWatch.take();
+
+                assertTrue(ownerUp ? faults.isEmpty() : faults.size() == 1 && faults.get(0).contains("that has closed"),
+                    (ownerUp ? "the first showing, over its window: " : "shown again over a closed window: ") + faults);
+            }
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                dialog.dispose();
+                owner.dispose();
+            });
+        }
+    }
+
     /** MUTATION: drop the screen test from `FaultWatch.faultOf` and the dialog is passed. */
     @Test
     public void testADialogOffEveryScreenIsCaught() throws Exception

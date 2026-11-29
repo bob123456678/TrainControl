@@ -1,5 +1,4 @@
 import java.awt.GraphicsEnvironment;
-import javax.swing.JOptionPane;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 
 public class TrainControl
@@ -51,12 +50,12 @@ public class TrainControl
                     ? org.traincontrol.util.I18n.t("error.alreadyRunning")
                     : org.traincontrol.util.I18n.f("error.startupFailed", e.getMessage());
 
-                // On the event thread, and waited for: the exit below must not come before it is read (OB-445).
+                // Waited for, as the exit below must not come before it is read (OB-445), and on top (OB-480)
                 try
                 {
-                    javax.swing.SwingUtilities.invokeAndWait(() -> JOptionPane.showMessageDialog(null, said));
+                    org.traincontrol.marklin.MarklinControlStation.tellAtStartUp(said);
                 }
-                catch (InterruptedException | java.lang.reflect.InvocationTargetException couldNotShow)
+                catch (InterruptedException couldNotShow)
                 {
                     // The console has it.
                 }

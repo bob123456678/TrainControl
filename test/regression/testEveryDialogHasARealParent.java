@@ -21,12 +21,12 @@ public class testEveryDialogHasARealParent
 {
     /** Deliberate cases: {file, text of the call's line, why}. */
     private static final String[][] ALLOWED = {
-        {"src/TrainControl.java", "showMessageDialog(null, said)",
-            "start-up failed before any window of ours exists; the user reads it and the program exits"},
-        {"src/org/traincontrol/marklin/MarklinControlStation.java", ".createDialog(null,",
-            "a start-up message before the main window exists, set always on top itself (OB-480)"},
+        {"src/org/traincontrol/marklin/MarklinControlStation.java",
+            ".createDialog(null, javax.swing.UIManager.getString(\"OptionPane.messageDialogTitle\"));",
+            "a start-up message (also `TrainControl.main`'s failure), the main window built but not shown, set always on"
+            + " top itself (OB-480)"},
         {"src/org/traincontrol/marklin/MarklinControlStation.java", "optionPane.createDialog(I18n.t(",
-            "the start-up address question, before the main window exists, set always on top itself (OB-480)"},
+            "the start-up address question, the main window built but not shown, set always on top itself (OB-480)"},
         {"src/org/traincontrol/examples/FeedbackEvents.java", "showMessageDialog(null,",
             "sample code for API users, which has no window"},
         {"src/org/traincontrol/examples/FullAutonomyExample.java", "showMessageDialog(null,",

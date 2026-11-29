@@ -2,11 +2,13 @@ package support;
 
 import java.awt.AWTEvent;
 import java.awt.EventQueue;
+import java.awt.Frame;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.ComponentEvent;
 import java.awt.event.WindowEvent;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -41,7 +43,7 @@ public class FaultWatch implements IInvokedMethodListener
     private static boolean installed;
 
     /**
-     * What is wrong with where this dialog stands, or null: it hangs off a window of ours that has not closed (or, with
+     * What is wrong with where this dialog stands, or null: it hangs off a window of ours that has not closed or been minimized (or, with
      * none, is always on top itself), is on a screen and is not under an always-on-top window.  `AskingWindows.assertAsked` holds every question to it too.
      */
     public static String faultOf(Window dialog)
@@ -61,6 +63,11 @@ public class FaultWatch implements IInvokedMethodListener
             {
                 return name + " hangs off a " + owner.getClass().getSimpleName() + " that has closed";
             }
+        }
+
+        if (owner instanceof Frame && (((Frame) owner).getExtendedState() & Frame.ICONIFIED) != 0)
+        {
+            return name + " hangs off a " + owner.getClass().getSimpleName() + " that is minimized";
         }
 
         if (!onAScreen(dialog.getBounds())) return name + " opened off every screen, at " + dialog.getBounds();
@@ -135,22 +142,23 @@ public class FaultWatch implements IInvokedMethodListener
 
         installed = true;
 
+        // Each showing, so a dialog shown again is checked again; once per showing, as opening shows it once
         Toolkit.getDefaultToolkit().addAWTEventListener(event ->
         {
-            if (event.getID() != WindowEvent.WINDOW_OPENED) return;
-
-            synchronized (opened)
+            if (event.getID() == WindowEvent.WINDOW_OPENED)
             {
-                opened.add((Window) event.getSource());
+                synchronized (opened)
+                {
+                    opened.add((Window) event.getSource());
+                }
             }
-
-            if (event.getSource() instanceof JDialog)
+            else if (event.getID() == ComponentEvent.COMPONENT_SHOWN && event.getSource() instanceof JDialog)
             {
                 final String fault = faultOf((Window) event.getSource());
 
                 if (fault != null) record("a dialog " + fault);
             }
-        }, AWTEvent.WINDOW_EVENT_MASK);
+        }, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.COMPONENT_EVENT_MASK);
 
         final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
 

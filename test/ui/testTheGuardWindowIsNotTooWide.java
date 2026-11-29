@@ -40,6 +40,9 @@ public class testTheGuardWindowIsNotTooWide
     private File folder;
     private AutonomySession session;
 
+    /** The window the panel is shown in, as the editor has it, so the guard window hangs off a window of ours. */
+    private javax.swing.JFrame host;
+
     @BeforeMethod
     public void setUp() throws IOException
     {
@@ -67,7 +70,14 @@ public class testTheGuardWindowIsNotTooWide
     @AfterMethod(alwaysRun = true)
     public void tearDown() throws Exception
     {
-        closeTheWindows();
+        try
+        {
+            closeTheWindows();
+        }
+        finally
+        {
+            if (host != null) SwingUtilities.invokeAndWait(host::dispose);
+        }
 
         if (folder != null)
         {
@@ -120,7 +130,17 @@ public class testTheGuardWindowIsNotTooWide
     {
         final AutonomyEditorPanel[] panel = new AutonomyEditorPanel[1];
 
-        SwingUtilities.invokeAndWait(() -> panel[0] = new AutonomyEditorPanel(session, "main", () -> { }));
+        SwingUtilities.invokeAndWait(() ->
+        {
+            panel[0] = new AutonomyEditorPanel(session, "main", () -> { });
+
+            if (host != null) host.dispose();
+
+            host = new javax.swing.JFrame();
+            host.add(panel[0]);
+            host.pack();
+            host.setVisible(true);
+        });
 
         Class<?> kind = null;
 
