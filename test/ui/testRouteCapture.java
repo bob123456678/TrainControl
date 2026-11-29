@@ -138,6 +138,45 @@ public class testRouteCapture
     }
 
     /**
+     * A captured throw leaves every Stop & Reverse Direction where it was (FR-264): two reversals of one locomotive turn
+     * it twice, so they are not one command, and a reversal does not stand in for the absolute direction before it.
+     *
+     * MUTATION: in `RouteCapture.filterConfigCommands`, key a reversal on `key` like any other line and this fails.
+     */
+    @Test
+    public void testACapturedThrowKeepsEveryReversal() throws Exception
+    {
+        Display.needed("the route editor is a window - this needs a display");
+
+        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
+
+            frame[0].appendCommand("locdir,BR 86,forward");
+            frame[0].appendCommand("locdir,BR 86,reverse");
+            frame[0].appendCommand("locdir,BR 86,reverse,5000");
+
+            // The throw, which settles every row
+            frame[0].appendCommand(RouteCommand.RouteCommandAccessory(
+                1, Accessory.accessoryDecoderType.MM2, true).toLine(null));
+        });
+
+        StringBuilder lines = new StringBuilder();
+
+        for (RouteCommand command : frame[0].commandsAsSaved())
+        {
+            lines.append(lines.length() == 0 ? "" : " | ").append(command.toLine(null).trim());
+        }
+
+        assertEquals(lines.toString(), "locdir,BR 86,forward | locdir,BR 86,reverse | locdir,BR 86,reverse,5000 | 1,1",
+            "a captured throw merged the reversals, or let one replace the direction before it");
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+    }
+
+    /**
      * A command the editor has no controls for keeps its PLACE when the rows around it are edited.
      *
      * The order is the route.  A sub-route call sitting between two turnouts has to still sit between

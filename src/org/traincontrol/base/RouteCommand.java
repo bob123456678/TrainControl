@@ -453,6 +453,10 @@ public class RouteCommand implements java.io.Serializable
         {
             typeString = "Locomotive Direction";
         }
+        else if (this.isLocomotiveReverse())
+        {
+            typeString = "Stop & Reverse Direction";
+        }
         else if (this.isFeedback())
         {
             typeString = "Feedback";
