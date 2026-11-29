@@ -78,6 +78,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.OnMouse;
+import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.LayoutGrid;
 import org.traincontrol.gui.LayoutLabel;
@@ -3025,7 +3026,7 @@ public class LayoutEditor extends PositionAwareJFrame
     public static boolean showGrid()
     {
         return TrainControlUI.getPrefs() == null
-            || TrainControlUI.getPrefs().getBoolean(TrainControlUI.EDITOR_GRID_PREF, true);
+            || Preference.EDITOR_GRID.flag();
     }
 
     /**

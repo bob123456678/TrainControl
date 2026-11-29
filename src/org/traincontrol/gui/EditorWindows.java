@@ -1,8 +1,5 @@
 package org.traincontrol.gui;
 
-import static org.traincontrol.gui.TrainControlUI.LAST_EDITOR_AUTONOMY_PREF;
-import static org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_DEFAULT;
-import static org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
@@ -143,7 +140,7 @@ public final class EditorWindows
     /** Remembers the editor the user last chose in the sidebar; not called for a mode forced back to the track. */
     public void rememberEditorChoice(boolean autonomy)
     {
-        TrainControlUI.getPrefs().putBoolean(LAST_EDITOR_AUTONOMY_PREF, autonomy);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, autonomy);
     }
 
     /**
@@ -215,7 +212,7 @@ public final class EditorWindows
 
         // When last time is no longer possible: the track, silently, as the user asked to edit
         boolean wantsAutonomy = autonomy == null
-            ? TrainControlUI.getPrefs().getBoolean(LAST_EDITOR_AUTONOMY_PREF, false) && editableAutonomySession() != null
+            ? Preference.EDIT_OPENS_AUTONOMY.flag() && editableAutonomySession() != null
             : autonomy;
 
         if (wantsAutonomy && session == null)
@@ -258,7 +255,7 @@ public final class EditorWindows
         // Remembered only when it is a choice, not when the mode was forced back to the track
         if (remember && autonomy != null)
         {
-            TrainControlUI.getPrefs().putBoolean(LAST_EDITOR_AUTONOMY_PREF, wantsAutonomy);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, wantsAutonomy);
         }
 
         // Folds where the trains are into the setup before the editor snapshots it (OB-144), or Save would write back
@@ -411,7 +408,7 @@ public final class EditorWindows
     {
         boolean editing = ui.openEditor != null && ui.openEditor.isDisplayable();
 
-        ui.setAlwaysOnTop(!editing && TrainControlUI.getPrefs().getBoolean(ONTOP_SETTING_PREF, ONTOP_SETTING_DEFAULT));
+        ui.setAlwaysOnTop(!editing && Preference.ALWAYS_ON_TOP.flag());
     }
 
     /**

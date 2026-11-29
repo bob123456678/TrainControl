@@ -435,12 +435,16 @@ public class Layout
     // Injective by construction - see claimHome.
     private final Map<Locomotive, Point> homeStations;
     
+    /** Where a blank railway, a new configuration (`AutonomyBuilder.Globals`) and a file leaving them out all start. */
+    public static final int DEFAULT_MIN_DELAY = 1, DEFAULT_MAX_DELAY = 5, DEFAULT_LOC_SPEED = 35;
+    public static final boolean DEFAULT_FUNCTIONS_ON_DEPARTURE = true;
+
     // Additional configuration
-    private int minDelay;
-    private int maxDelay;
-    private int defaultLocSpeed;
+    private int minDelay = DEFAULT_MIN_DELAY;
+    private int maxDelay = DEFAULT_MAX_DELAY;
+    private int defaultLocSpeed = DEFAULT_LOC_SPEED;
     private boolean turnOffFunctionsOnArrival;
-    private boolean turnOnFunctionsOnDeparture;
+    private boolean turnOnFunctionsOnDeparture = DEFAULT_FUNCTIONS_ON_DEPARTURE;
     private double preArrivalSpeedReduction = 0.5;
     private int maxLocInactiveSeconds = 0; // Locomotives that have not run for at least this many seconds will be prioritized
     // Volatile: read by every running train at every sensor, written on the event thread while trains run.
@@ -8589,14 +8593,8 @@ public class Layout
                     }
                 }
             
-                if (!o.has("turnOnFunctionsOnDeparture"))
-                {
-                    layout.setTurnOnFunctionsOnDeparture(true);
-                }
-                else
-                {
-                    layout.setTurnOnFunctionsOnDeparture(o.getBoolean("turnOnFunctionsOnDeparture"));
-                }            
+                layout.setTurnOnFunctionsOnDeparture(o.has("turnOnFunctionsOnDeparture")
+                    ? o.getBoolean("turnOnFunctionsOnDeparture") : DEFAULT_FUNCTIONS_ON_DEPARTURE);
             }
             catch (Exception e)
             {

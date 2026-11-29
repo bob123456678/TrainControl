@@ -573,7 +573,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
             try
             {
-                overrideLayoutPath = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+                overrideLayoutPath = org.traincontrol.gui.Preference.LAYOUT_FOLDER.text();
             }
             catch (Exception e)
             {                

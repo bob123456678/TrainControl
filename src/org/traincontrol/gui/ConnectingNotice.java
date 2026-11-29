@@ -170,7 +170,7 @@ final class ConnectingNotice
         }
 
         // The operator's setting, not `isAlwaysOnTop()`: the window arrives topmost on purpose.
-        raiseOnce(TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF, TrainControlUI.ONTOP_SETTING_DEFAULT), 1);
+        raiseOnce(Preference.ALWAYS_ON_TOP.flag(), 1);
     }
 
     /**

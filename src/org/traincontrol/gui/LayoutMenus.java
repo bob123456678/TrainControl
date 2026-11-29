@@ -233,7 +233,7 @@ final class LayoutMenus
         // off.
         if (!TrainControlUI.isUnattended())
         {
-            boolean wasOn = TrainControlUI.getPrefs().getBoolean(TrainControlUI.ECHO_COMMANDS_PREF, false);
+            boolean wasOn = Preference.ECHO_COMMANDS.flag();
 
             MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
@@ -447,8 +447,7 @@ final class LayoutMenus
         // Built here (generated blocks drop hand-written items).  On by default: a vanishing caption surprises more.
         final JCheckBoxMenuItem show = new JCheckBoxMenuItem(
             I18n.t("autolayout.ui.menuShowInactiveLabels"),
-            prefs.getBoolean(TrainControlUI.SHOW_INACTIVE_LABELS_PREF,
-                TrainControlUI.SHOW_INACTIVE_LABELS_DEFAULT));
+            Preference.INACTIVE_LABELS.flag(prefs));
 
         show.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels")));
 
@@ -486,7 +485,7 @@ final class LayoutMenus
             AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
 
         ui.restrictionArrowsMenuItem.setSelected(
-            prefs.getBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true));
+            Preference.RESTRICTION_ARROWS.flag(prefs));
 
         ui.restrictionArrowsMenuItem.addActionListener(event ->
         {
@@ -680,7 +679,7 @@ final class LayoutMenus
 
         if (open != null && !open.isEmpty()) seen.add(new File(open).getAbsoluteFile());
 
-        for (String path : TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, "").split("\n"))
+        for (String path : Preference.RECENT_LAYOUTS.text().split("\n"))
         {
             if (!path.isEmpty() && seen.add(new File(path).getAbsoluteFile())) kept.add(path);
         }
@@ -693,7 +692,7 @@ final class LayoutMenus
     {
         List<String> kept = new ArrayList<>();
 
-        for (String recorded : TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, "").split("\n"))
+        for (String recorded : Preference.RECENT_LAYOUTS.text().split("\n"))
         {
             if (!recorded.isEmpty() && !new File(recorded).getAbsoluteFile().equals(new File(path).getAbsoluteFile()))
             {

@@ -1,0 +1,301 @@
+package regression;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.json.JSONObject;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.automationui.GraphReducer;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.gui.Preference;
+import org.traincontrol.model.ViewListener;
+import support.SourceOf;
+
+/**
+ * Each default is written once and every way of starting agrees with it (FR-272): a preference read takes its fallback
+ * from `Preference`, and a blank autonomy setup starts with the values a new configuration and a file get.
+ */
+public class testTheDefaultsAgree
+{
+    private static final Pattern CALL = Pattern.compile(
+        "(\\w+|getPrefs\\(\\))\\s*\\.\\s*(get|getBoolean|getInt|getLong|getFloat|getDouble|put|putBoolean|putInt|putLong"
+        + "|putFloat|putDouble)\\s*\\(");
+
+    private static final Pattern DECLARED = Pattern.compile("\\bPreferences\\s+(\\w+)\\s*[=;,)]");
+
+    private static final Pattern CONSTANT = Pattern.compile("([A-Z]\\w*\\.)*[A-Z][A-Z0-9_]*");
+
+    private static final Pattern LITERAL = Pattern.compile("true|false|-?[\\d.]+[LlFfDd]?|\".*\"");
+
+    private static final Pattern ROW = Pattern.compile("this\\.(\\w+)\\.setSelected\\(Preference\\.(\\w+)\\.flag\\(\\)\\)");
+
+    private static final Pattern KEY_CONSTANT = Pattern.compile("\\bstatic final String (\\w+_PREF)\\s*=");
+
+    /**
+     * No preference read in src names its own fallback, and every fixed key read or written is a registered one,
+     * written as its default's type.  A read whose key is worked out (a window's place, a legacy key) or asks whether
+     * anything is stored (`null`) has no default to register.
+     *
+     * MUTATION: read `SLIDER_SETTING_PREF` with `prefs.getBoolean(SLIDER_SETTING_PREF, false)`, write `KEYBOARD_LAYOUT`
+     * with `put`, or declare a `_PREF` key nothing registers, and this fails.
+     */
+    @Test
+    public void testEveryPreferenceReadTakesItsDefaultFromTheRegistry() throws Exception
+    {
+        Map<String, Preference> registered = new HashMap<>();
+
+        for (Preference each : Preference.values()) registered.put(each.key, each);
+
+        Map<String, String> classes = new HashMap<>();
+        List<Path> files;
+
+        try (Stream<Path> walk = Files.walk(Paths.get("src")))
+        {
+            files = walk.filter(p -> p.toString().endsWith(".java")).collect(Collectors.toList());
+        }
+
+        for (Path file : files)
+        {
+            String name = file.toString().replace('\\', '/').replaceAll("^src/|\\.java$", "").replace('/', '.');
+
+            classes.put(name.substring(name.lastIndexOf('.') + 1), name);
+        }
+
+        List<String> wrong = new ArrayList<>();
+
+        for (Path file : files)
+        {
+            if (file.getFileName().toString().equals("Preference.java")) continue;
+
+            String code = SourceOf.withoutComments(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+            String owner = file.toString().replace('\\', '/').replaceAll("^src/|\\.java$", "").replace('/', '.');
+
+            List<String> receivers = new ArrayList<>(Collections.singletonList("getPrefs()"));
+
+            for (Matcher d = DECLARED.matcher(code); d.find(); ) receivers.add(d.group(1));
+
+            for (Matcher k = KEY_CONSTANT.matcher(code); k.find(); )
+            {
+                if (!registered.containsKey(valueOf(k.group(1), owner, code, classes)))
+                {
+                    wrong.add(where(file, code, k.start()) + " declares " + k.group(1) + ", which Preference lacks");
+                }
+            }
+
+            for (Matcher c = CALL.matcher(code); c.find(); )
+            {
+                if (!receivers.contains(c.group(1))) continue;
+
+                List<String> args = arguments(code, c.end());
+
+                if (args.size() != 2) continue;
+
+                String at = where(file, code, c.start()) + " " + c.group(2) + "(" + String.join(", ", args) + ")";
+                String key = args.get(0), second = args.get(1);
+                boolean write = c.group(2).startsWith("put");
+
+                if (!write && LITERAL.matcher(second).matches())
+                {
+                    wrong.add(at + ": a literal fallback; read it through its Preference entry");
+                    continue;
+                }
+
+                Preference entry = key.matches("(Preference\\.)?[A-Z][A-Z0-9_]*\\.key")
+                    ? Preference.valueOf(key.replaceAll("^Preference\\.|\\.key$", "")) : null;
+
+                if (entry == null && key.startsWith("\""))
+                {
+                    wrong.add(at + ": a key written out; register it in Preference");
+                    continue;
+                }
+
+                if (entry == null && !CONSTANT.matcher(key).matches()) continue;
+
+                if (entry == null) entry = registered.get(valueOf(key, owner, code, classes));
+
+                if (entry == null) wrong.add(at + ": " + key + " is not in Preference");
+                else if (!write && !second.equals("null")) wrong.add(at + ": read it through Preference." + entry.name());
+                else if (write && !c.group(2).equals(putFor(entry))) wrong.add(at + ": " + entry.name() + " is stored"
+                    + " with " + putFor(entry));
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "preference reads that keep a default of their own, or keys the registry does not"
+            + " list, so two reads can disagree about what a new user gets:\n" + String.join("\n", wrong));
+    }
+
+    /**
+     * A Preferences checkbox the window sets from its entry is ticked in the GUI builder, in the .form and its generated
+     * code alike, only where its default is on, so the three copies agree.
+     *
+     * MUTATION: put back `showPageTabsPreference.setSelected(true);` in `initComponents`, or its `selected` property in
+     * TrainControlUI.form, and this fails.
+     */
+    @Test
+    public void testTheGuiBuilderTicksOnlyWhatIsOnByDefault() throws Exception
+    {
+        String ui = new String(Files.readAllBytes(Paths.get("src/org/traincontrol/gui/TrainControlUI.java")),
+            StandardCharsets.UTF_8);
+        String form = new String(Files.readAllBytes(Paths.get("src/org/traincontrol/gui/TrainControlUI.form")),
+            StandardCharsets.UTF_8);
+
+        List<String> wrong = new ArrayList<>();
+        int checked = 0;
+
+        for (Matcher m = ROW.matcher(ui); m.find(); )
+        {
+            boolean on = (Boolean) Preference.valueOf(m.group(2)).fallback;
+            int at = form.indexOf("name=\"" + m.group(1) + "\"");
+            int end = at < 0 ? -1 : form.indexOf("</Properties>", at);
+            String component = end < 0 ? "" : form.substring(at, end);
+
+            checked++;
+
+            if (ui.contains("\n        " + m.group(1) + ".setSelected(true);") != on) wrong.add(m.group(1) + " in code");
+            if (component.contains("<Property name=\"selected\" type=\"boolean\" value=\"true\"/>") != on)
+            {
+                wrong.add(m.group(1) + " in TrainControlUI.form");
+            }
+        }
+
+        assertTrue(checked >= 10, "only " + checked + " checkboxes are set from Preference, so this says little");
+        assertTrue(wrong.isEmpty(), "ticked in the GUI builder other than their default: " + wrong);
+    }
+
+    /**
+     * A blank railway, a new configuration and a file that leaves the optional settings out start with the same
+     * settings: 1 s and 5 s, speed 35, functions on at departure (Adam: "it should be 1, 5, and 35.").
+     *
+     * MUTATION: start `Layout`'s `minDelay` at 0, or its `turnOnFunctionsOnDeparture` at false, and the blank railway
+     * differs; put 3 for minDelay in `AutonomyBuilder.Globals`, and the new configuration does.
+     */
+    @Test
+    public void testABlankSetupStartsAsANewConfigurationDoes() throws Exception
+    {
+        Layout blank = new Layout(null);
+
+        GraphReducer reducer = new GraphReducer(new TileGraph(new ArrayList<>(), Collections.<String>emptySet()), null);
+        reducer.reduce();
+
+        Layout configured = Layout.fromJSON(new AutonomyBuilder(reducer, null).build(), QUIET);
+
+        JSONObject bare = new JSONObject().put("points", new org.json.JSONArray()).put("edges", new org.json.JSONArray())
+            .put("minDelay", 1).put("maxDelay", 5).put("defaultLocSpeed", 35);
+
+        Layout file = Layout.fromJSON(bare.toString(), QUIET);
+
+        assertEquals(settings(blank), "1 5 35 departure:true arrival:false 0.5 atomic:true 0 0 0 RANDOM", "a blank"
+            + " railway does not start at the agreed defaults");
+        assertEquals(settings(configured), settings(blank), "a new configuration starts other than a blank railway");
+        assertEquals(settings(file), settings(blank), "a file without the optional settings starts other than a blank"
+            + " railway");
+    }
+
+    /** A control with no locomotives, which logs nothing: a file read needs one to report to. */
+    private static final ViewListener QUIET = (ViewListener) Proxy.newProxyInstance(ViewListener.class.getClassLoader(),
+        new Class<?>[] {ViewListener.class}, (proxy, method, args) -> method.getReturnType() == List.class
+            ? new ArrayList<>() : method.getReturnType() == boolean.class ? (Object) false : null);
+
+    private static String settings(Layout l)
+    {
+        return l.getMinDelay() + " " + l.getMaxDelay() + " " + l.getDefaultLocSpeed() + " departure:"
+            + l.isTurnOnFunctionsOnDeparture() + " arrival:" + l.isTurnOffFunctionsOnArrival() + " "
+            + l.getPreArrivalSpeedReduction() + " atomic:" + l.isAtomicRoutes() + " " + l.getMaxLatency() + " "
+            + l.getMaxActiveTrains() + " " + l.getMaxLocInactiveSeconds() + " " + l.getPathPreference();
+    }
+
+    private static String putFor(Preference entry)
+    {
+        return entry.fallback instanceof Boolean ? "putBoolean" : entry.fallback instanceof Integer ? "putInt" : "put";
+    }
+
+    /** The value of a String constant named in a file: its own, a static import's, or `Class.NAME`'s. */
+    private static String valueOf(String name, String owner, String code, Map<String, String> classes) throws Exception
+    {
+        int dot = name.lastIndexOf('.');
+        List<String> candidates = new ArrayList<>();
+
+        if (dot >= 0) candidates.add(classes.get(name.substring(name.lastIndexOf('.', dot - 1) + 1, dot)));
+        else
+        {
+            candidates.add(owner);
+
+            Matcher imported = Pattern.compile("import static ([\\w.]+)\\.(\\w+|\\*);").matcher(code);
+
+            while (imported.find()) candidates.add(imported.group(1));
+        }
+
+        String field = name.substring(dot + 1);
+
+        for (String candidate : candidates)
+        {
+            for (Class<?> c = candidate == null ? null : Class.forName(candidate); c != null; c = c.getSuperclass())
+            {
+                try
+                {
+                    java.lang.reflect.Field f = c.getDeclaredField(field);
+                    f.setAccessible(true);
+
+                    return String.valueOf(f.get(null));
+                }
+                catch (NoSuchFieldException e)
+                {
+                    // not this one
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** The comma-separated arguments of the call whose `(` ends just before `from`. */
+    private static List<String> arguments(String code, int from)
+    {
+        List<String> args = new ArrayList<>();
+        int depth = 0, start = from;
+        boolean quoted = false;
+
+        for (int i = from; i < code.length(); i++)
+        {
+            char ch = code.charAt(i);
+
+            if (quoted)
+            {
+                if (ch == '\\') i++;
+                else if (ch == '"') quoted = false;
+            }
+            else if (ch == '"') quoted = true;
+            else if (ch == '(' || ch == '[' || ch == '{') depth++;
+            else if ((ch == ')' || ch == ']' || ch == '}') && depth-- == 0 || ch == ',' && depth == 0)
+            {
+                args.add(code.substring(start, i).trim().replaceAll("\\s+", " "));
+                start = i + 1;
+
+                if (ch == ')' || ch == ']' || ch == '}') break;
+            }
+        }
+
+        return args;
+    }
+
+    private static String where(Path file, String code, int at)
+    {
+        return new File(file.toString()).getName() + ":" + (code.substring(0, at).split("\n", -1).length);
+    }
+}

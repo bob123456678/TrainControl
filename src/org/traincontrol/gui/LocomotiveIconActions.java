@@ -240,7 +240,7 @@ public final class LocomotiveIconActions
             }
             
             JFileChooser fc = new QuickFileChooser(
-                currentPath != null ? currentPath : TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_ICON_FOLDER, new File(".").getAbsolutePath())
+                currentPath != null ? currentPath : Preference.LAST_USED_ICON_FOLDER.text()
             );
 
             fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -251,7 +251,7 @@ public final class LocomotiveIconActions
             // FR-022.  The offer lives in the chooser, beside the files, where the user decides whether the whole
             // picture will fit.
             final JCheckBox crop = new JCheckBox(I18n.t("loc.ui.cropCheckbox"),
-                TrainControlUI.getPrefs().getBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false));
+                Preference.CROP_ICON.flag());
 
             crop.setToolTipText(I18n.t("loc.ui.tooltip.cropCheckbox"));
 

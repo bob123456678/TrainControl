@@ -142,8 +142,8 @@ public class testAutonomySimulationSanity
             model.setFeedbackState("47421", false);
             model.setFeedbackState("47422", false);
 
-            layout.setMaxDelay(0);
             layout.setMinDelay(0);
+            layout.setMaxDelay(0);
             layout.setSimulate(true);
 
             layout.createPoint("B4 west", true, "47421");
@@ -401,8 +401,8 @@ public class testAutonomySimulationSanity
 
             // AND THE LAYOUT SIMULATES.  Without this nothing ever sets the destination sensor and the
             // run waits on it forever - a railway event wait is deliberately unbounded.
-            layout.setMaxDelay(0);
             layout.setMinDelay(0);
+            layout.setMaxDelay(0);
             layout.setSimulate(true);
 
             layout.createPoint("B4 start", true, "47411");
@@ -694,9 +694,9 @@ public class testAutonomySimulationSanity
 
                 Layout layout = new Layout(model);
 
-                // Max before min - setMinDelay rejects a value above the current maximum
-                layout.setMaxDelay(0);
+                // Min before max: a blank railway starts at 1 s and 5 s, and each setter refuses a value past the other
                 layout.setMinDelay(0);
+                layout.setMaxDelay(0);
                 layout.setSimulate(true);
 
                 layout.createPoint("SR A", true, "47401");
