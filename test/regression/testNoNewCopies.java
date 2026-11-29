@@ -99,11 +99,9 @@ public class testNoNewCopies
         "TrainControlUI:2 (93)",
         "TrainControlUI:2 (81)",
         "TrainControlUI:2 (62)",
-        "TrainControlUI:2 (61)",
         "TrainControlUI:2 (60)",
         "TrainControlUI:3 (107)",
         "TrainControlUI:3 (101)",
-        "TrainControlUI:3 (95)",
     };
 
     private static final String ADVICE = "Call the method that already does it, or move the code into one both call "

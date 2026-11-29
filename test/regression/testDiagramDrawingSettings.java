@@ -42,15 +42,15 @@ public class testDiagramDrawingSettings
     }
 
     /**
-     * And the menu's tick starts in the same place the drawing does: two reads of one default, in two files, and a menu
-     * item unticked while the arrows are drawn is a window disagreeing with itself.
+     * And the menu's tick starts in the same place the drawing does: one default, in the registry, read by both, and a
+     * menu item unticked while the arrows are drawn is a window disagreeing with itself.
      *
-     * MUTATION: changing either default alone fails this.
+     * MUTATION: either read naming a default of its own, or not reading the registry's entry, fails this.
      */
     @Test
     public void testTheMenuAgreesWithTheDrawingAboutTheDefault() throws Exception
     {
-        // The program's code, wherever it holds the two reads.
+        // The program's code, wherever it holds the default and its reads.
         String ui = SourceOf.allCode();
 
         int defaults = 0;
@@ -63,10 +63,14 @@ public class testDiagramDrawingSettings
             if (end > at && ui.substring(at, end).contains("true")) defaults++;
         }
 
-        assertEquals(defaults, 2,
-            "the menu's tick and the drawing read different defaults for the travel restrictions, so "
-            + "on a fresh installation the window disagrees with itself about a setting nobody has "
-            + "touched yet");
+        String split = "the menu's tick and the drawing read different defaults for the travel restrictions, so on a"
+            + " fresh installation the window disagrees with itself about a setting nobody has touched yet";
+
+        assertEquals(defaults, 1, split);
+
+        assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(",
+            "public static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
+            java.util.Arrays.asList(1, 1), split);
     }
 
     /**
@@ -207,17 +211,19 @@ public class testDiagramDrawingSettings
 
         // The METHOD NAME is not the coupling; the STORED PREFERENCE is: reading DIAGRAM_RESTRICTION_ARROWS out of
         // Preferences directly would couple the two windows while leaving the check above satisfied.
-        String keyNamed = "the stored preference key is now named somewhere beyond its declaration, the accessor, and"
-            + " the menu's tick and write - if it is the autonomy editor reading it directly, bypassing "
+        String keyNamed = "the stored preference key is now named somewhere beyond its declaration, its registry entry"
+            + " and the menu's write - if it is the autonomy editor reading it directly, bypassing "
             + "diagramShowsRestrictionArrows() rather than calling it, that is the coupling Adam asked to "
             + "avoid, reached by a different door";
 
-        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 4, keyNamed);
+        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 3, keyNamed);
 
-        // Place by place as well: the declaration, the accessor, and the menu's tick and write.
+        // Place by place as well: the declaration and the menu's write (the registry entry is the third).
         assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS",
-            "public static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
-            java.util.Arrays.asList(1, 1, 2), keyNamed);
+            "void buildDiagramDrawingMenu()"), java.util.Arrays.asList(1, 1), keyNamed);
+
+        // And the entry that reads it: only the accessor and the menu's tick.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 2, keyNamed);
     }
 
     /** How many times a text is in the code of each of these declarations, found wherever the program keeps them. */
