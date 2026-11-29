@@ -83,7 +83,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private static final int NEVER = 0;
     private static final int MAY = 1;
     private static final int MUST = 2;
-
     /** How far a heading's rows sit in from it, under its hairline (FR-256). */
     private static final int INDENT = 2 * PAD;
 
@@ -667,7 +666,6 @@ public final class StationSettingsWindow extends StationWindowBase
         int first = row;
 
         hairline("station.advancedLine");
-
         numberRow("autosetup.ui.stationPriority", "priority", priority, otherControls, this::priorityInStore, "priority",
             PRIORITY_BLANK);
 
@@ -787,7 +785,6 @@ public final class StationSettingsWindow extends StationWindowBase
         JLabel label = UiStyle.blackLabel(I18n.t(labelKey));
 
         formRow(form, row, label, markName == null ? null : mark(markName), control, button == null ? 2 : 1);
-
         if (underHeading) indent(label);
         if (button != null) form.add(button, at(3, row));
 
@@ -896,7 +893,6 @@ public final class StationSettingsWindow extends StationWindowBase
 
         form.add(mixed, x);
         otherControls.add(mixed);
-
         row++;
         underHeading = true;
         return hairline(box.getName() + "Line");
@@ -907,7 +903,6 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         JSeparator out = new JSeparator();
         GridBagConstraints c = at(0, row++);
-
         out.setName(partName);
         c.gridwidth = GridBagConstraints.REMAINDER;
         c.fill = GridBagConstraints.HORIZONTAL;
@@ -921,7 +916,6 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         GridBagLayout grid = (GridBagLayout) form.getLayout();
         GridBagConstraints c = grid.getConstraints(label);
-
         c.insets.left = INDENT;
         grid.setConstraints(label, c);
     }
