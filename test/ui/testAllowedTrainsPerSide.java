@@ -564,7 +564,7 @@ public class testAllowedTrainsPerSide
     /**
      * And the redo of the untick unticks the box and hides the rows per side, though the undo had ticked it.
      *
-     * MUTATION: drop `forgetPerSideAsk` from `AutonomyEditorPanel.setupPutBack`, and this fails.
+     * MUTATION: drop the `perSideAsked` reset from `AutonomyEditorPanel.setupPutBack`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testRedoOfAnUntickHidesTheRowsPerSide() throws Exception

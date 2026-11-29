@@ -2574,8 +2574,8 @@ public class AutonomyEditorPanel extends JPanel
     /** The setup put back under the panel by the editor's undo or redo: read again, Station Settings too (OB-533). */
     public void setupPutBack()
     {
-        if (stationWindows.stationWindow() != null) stationWindows.stationWindow().forgetPerSideAsk();
-
+        // Different per side ticked over lists that agree goes with it: the setup put back decides the box
+        if (stationWindows.stationWindow() != null) stationWindows.stationWindow().perSideAsked = false;
         refresh();
     }
 

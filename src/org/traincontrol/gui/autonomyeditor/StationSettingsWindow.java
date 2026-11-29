@@ -191,7 +191,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private JPanel whichSidesLine;
     private final JPanel whichButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     /** Different per side is ticked: by the user, or by a setup with lists per side; it writes nothing alone. */
-    private volatile boolean perSideAsked;
+    volatile boolean perSideAsked;
     /** The form rows kept for the lists per side under each heading, the sides they were built for, and their refills. */
     private volatile int stopSidesAt;
     private volatile int throughSidesAt;
@@ -1856,12 +1856,6 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         final WhichTrains which = editor.session.getWhichTrains(tile);
         act(() -> editor.promptTrainList(tile, null, false, which));
-    }
-
-    /** Different per side ticked over lists that agree goes with an undo or redo: the setup put back decides. */
-    void forgetPerSideAsk()
-    {
-        perSideAsked = false;
     }
 
     /** Ticked shows the lists per side, writing nothing; unticked, lists that differ are put to the line's X first. */

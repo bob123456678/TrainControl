@@ -52,7 +52,6 @@ final class LayoutEditorUndo
         if (captions == null) return;
 
         AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
         if (autonomy == null) return;
 
         autonomy.restorePage(this.editor.layout.getName(), captions);
@@ -248,7 +247,6 @@ final class LayoutEditorUndo
         restoreCaptions(captions);
 
         if (this.editor.getAutonomyPanel() != null) this.editor.getAutonomyPanel().setupPutBack();
-
         this.editor.refreshGrid();
     }
 }
