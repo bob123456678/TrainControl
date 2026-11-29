@@ -30,9 +30,9 @@ import support.Components;
 import support.StationDoors;
 
 /**
- * Allowed trains per arrival side in Station Settings (FR-260), on `single-switch`'s Approach: the one row while the
- * cells agree, the grid under it once they differ, the user's St31Apost rule set from the window and routed as
- * `core.testTrainsBySide` routes it, and cells set back to agree folding the grid and saving as before.
+ * Allowed trains per arrival side in Station Settings (FR-260, FR-263), on `single-switch`'s Approach: the one row, or
+ * with Different per side ticked a row per side under each heading, the user's St31Apost rule set from the window and
+ * routed as `core.testTrainsBySide` routes it, and lists set back to agree saving as before.
  */
 public class testAllowedTrainsPerSide
 {
@@ -95,55 +95,225 @@ public class testAllowedTrainsPerSide
     }
 
     /**
-     * A square whose cells agree shows the one row with Per side... and no grid, and Per side... shows the grid without
-     * writing one, its (i) explaining the grid; a square whose cells differ shows the grid at once, each cell's choice and
-     * list as the setup has them.
+     * A square whose lists agree opens with Different per side unticked; ticking it writes nothing, hides the row's radios
+     * and pencil for the line set per side, and shows a row per side under each heading, the stop rows reading the one
+     * list and the run-through rows All.  Editing one row writes only that side and kind.  The next station opens
+     * unticked, and a square whose lists differ opens ticked.
      *
-     * MUTATION: have `showWhich` ignore `hasTrainsBySide`, and the second window shows the row; have the (i) read
-     * `grid` out of `fill`, and Per side... leaves it on the one list; drop the `perSideAsked` reset from `aimAt`, and
-     * the next station opens on the grid.
+     * MUTATION: have `showWhich` show the rows per side unticked, or `fillSides` put the run-through rows under the first
+     * heading, or `sideRow` refill each row as Stop, or drop the `perSideAsked` reset from `aimAt`, and this fails.
      */
     @Test(timeOut = 120000)
-    public void testTheRowWhileTheCellsAgreeAndTheGridOnceTheyDiffer() throws Exception
+    public void testTickingShowsTwoRowsUnderEachHeadingAndWritesNothing() throws Exception
     {
         on(() -> session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
 
+        String before = setup();
         StationSettingsWindow window = opened();
 
         assertTrue(showing(window, "station.whichWhite") && StationDoors.on(window, "station.whichWhite"),
-            "a square whose cells agree does not show its one list on the row");
-        assertTrue(showing(window, "station.whichPerSide"), "Per side... is not offered");
-        assertFalse(showing(window, "station.whichGrid"), "a square whose cells agree shows the grid");
+            "a square whose lists agree does not show its one list on the row");
+        assertTrue(showing(window, "station.whichPerSide"), "Different per side is not offered");
+        assertFalse(StationDoors.on(window, "station.whichPerSide"), "a square whose lists agree opens ticked");
+        assertFalse(showing(window, "station.which.W.stop"), "a square whose lists agree shows rows per side");
 
         StationDoors.press(window, "station.whichPerSide");
 
-        assertTrue(showing(window, "station.whichGrid"), "Per side... showed no grid");
-        StationSettingsWindow agreeing = window;
+        assertEquals(setup(), before, "ticking Different per side wrote");
+        assertFalse(showing(window, "station.whichWhite") || showing(window, "station.whichChoose"),
+            "the row's radios or pencil still show, set per side");
+        assertTrue(showing(window, "station.whichSides"), "the row does not say it is set per side");
+        assertTrue(Components.onTheEventThread(() -> window.flyoverForTest("which")).contains(I18n.t("autosetup.ui.flyWhichBySide")),
+            "the row's (i) does not explain the lists per side");
 
-        assertTrue(Components.onTheEventThread(() -> agreeing.flyoverForTest("which")).contains(I18n.t("autosetup.ui.flyWhichBySide")),
-            "the row's (i) does not explain the grid");
-        assertFalse(showing(window, "station.whichWhite"), "the row still shows over the grid");
-        assertFalse(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)), "Per side... alone wrote a grid");
+        int stops = top(window, "station.stops");
+        int through = top(window, "station.runsThrough");
+        int advanced = top(window, "station.advanced");
+
+        for (String side : new String[] {"W", "E"})
+        {
+            int stop = top(window, "station.which." + side + ".stop");
+            int pass = top(window, "station.which." + side + ".through");
+
+            assertTrue(stops < stop && stop < through, "the stop row from " + side + " is not under Trains can stop here");
+            assertTrue(through < pass && pass < advanced, "the run-through row from " + side
+                + " is not under Trains can pass through");
+            assertEquals(StationDoors.text(window, "station.which." + side + ".stop.label"),
+                I18n.f("autosetup.ui.stationWhichFrom", I18n.t("autosetup.ui.side" + side)), "the row's label");
+            assertEquals(StationDoors.text(window, "station.which." + side + ".stop.names"), Q,
+                "a stop row does not start on the one list");
+            assertEquals(shown(window, "station.which." + side + ".through"), I18n.t("autosetup.ui.stationWhichAll"),
+                "a station's run-through row does not start on All");
+        }
+
+        StationDoors.pickAndAnswer(window, "station.which.E.through", I18n.t("autosetup.ui.stationWhichWhite"),
+            message -> StationDoors.choosing(MX));
+
+        on(() ->
+        {
+            for (Side side : new Side[] {Side.W, Side.E})
+            {
+                assertEquals(session.getWhichTrains(approach, side, false), WhichTrains.WHITELIST, side + " Stop changed");
+                assertEquals(session.getTrainList(approach, side, false), Collections.singletonList(Q), side + " Stop's list");
+            }
+
+            assertEquals(session.getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "the west's Run through changed");
+            assertEquals(session.getWhichTrains(approach, Side.E, true), WhichTrains.WHITELIST, "the east's Run through");
+            assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList(MX), "the east's list");
+        });
 
         StationSettingsWindow other = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
             support.AskingWindows.stationNamed(session, "MainPlatform"));
 
-        assertFalse(showing(other, "station.whichGrid"), "Per side... pressed for Approach opened the next station's grid");
+        assertFalse(StationDoors.on(other, "station.whichPerSide"), "ticked for Approach, the next station opened ticked");
 
         StationDoors.close(other);
 
-        on(() -> session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX)));
+        StationSettingsWindow differing = opened();
+
+        assertTrue(StationDoors.on(differing, "station.whichPerSide"), "a square whose lists differ opens unticked");
+        assertEquals(StationDoors.text(differing, "station.which.E.through.names"), MX, "a row does not show its list");
+    }
+
+    /**
+     * Unticking Different per side while the lists agree goes back to the one row without a question.  While they
+     * differ it asks, hung off the window and starting on No: No keeps the lists and the box; Yes stores one list of All
+     * exactly as a square never set has it, and unticks.
+     *
+     * MUTATION: have `pressPerSide` untick without asking, or ask whatever the lists, or the line's reset in `buildForm`
+     * keep the lists per side, the one list or the box ticked, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testUntickingGoesBackAtOnceOrAsksFirst() throws Exception
+    {
+        assertTrue(Components.onTheEventThread(() -> !session.hasTrainsBySide(approach)
+            && session.getWhichTrains(approach) == WhichTrains.ALL && session.getTrainList(approach).isEmpty()),
+            "precondition: Approach has a list as the fixture opens");
+
+        String never = setupRead();
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertEquals(StationDoors.press(window, "station.whichPerSide", message -> Answering.pressAt(0)),
+            Collections.emptyList(), "unticking lists that agree asked");
+        assertFalse(StationDoors.on(window, "station.whichPerSide"), "unticking lists that agree left the box ticked");
+        assertTrue(showing(window, "station.whichAll") && StationDoors.on(window, "station.whichAll"),
+            "unticking did not go back to the one row");
+        assertFalse(showing(window, "station.which.W.stop"), "the rows per side still show unticked");
+
+        on(() ->
+        {
+            session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q));
+            session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
+        });
 
         window = opened();
 
-        assertTrue(showing(window, "station.whichGrid"), "a square whose cells differ shows no grid");
-        assertFalse(showing(window, "station.whichPerSide"), "Per side... shows beside the grid");
-        assertEquals(shown(window, "station.which.E.through"), I18n.t("autosetup.ui.stationWhichWhite"),
-            "the cell set does not show its choice");
-        assertEquals(StationDoors.text(window, "station.which.E.through.names"), MX, "the cell set does not show its list");
-        assertEquals(StationDoors.text(window, "station.which.W.stop.names"), Q, "a Stop cell does not show the one list");
-        assertEquals(shown(window, "station.which.W.through"), I18n.t("autosetup.ui.stationWhichAll"),
-            "a station's Run through cell does not read All");
+        String differ = setup();
+        java.lang.reflect.Method named = support.Reflect.method(AutonomyEditorPanel.class, "describeTile", TileKey.class);
+        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        String asks = I18n.f("autosetup.ui.stationWhichOneList", Components.onTheEventThread(() -> named.invoke(panel, approach)),
+            I18n.t("autosetup.ui.stationWhichAll"));
+        Answering.Question asked = testStationSettingsWindow.resetAnswered(window, "station.whichPerSide", I18n.t("ui.no"));
+
+        assertEquals(asked.message, asks, "unticking asks otherwise");
+        assertEquals(asked.startsOn, I18n.t("ui.no"), "unticking does not start on No");
+        assertTrue(asked.owner == window, "the question does not hang off the window");
+        assertEquals(setup(), differ, "No changed the lists");
+        assertTrue(StationDoors.on(window, "station.whichPerSide"), "No unticked the box");
+        assertTrue(showing(window, "station.which.E.through"), "No hid the rows per side");
+
+        testStationSettingsWindow.resetAnswered(window, "station.whichPerSide", I18n.t("ui.yes"));
+
+        assertEquals(setupRead(), never, "Yes did not store what a square never set has");
+        assertFalse(StationDoors.on(window, "station.whichPerSide"), "Yes left the box ticked");
+        assertFalse(showing(window, "station.which.E.through"), "Yes left the rows per side");
+    }
+
+    /**
+     * The stop rows gray with Trains can stop here, the run-through rows with Trains can pass through, label and choice
+     * alike.
+     *
+     * MUTATION: have `fill` give both kinds of row the stop section's state, or `sideRow` leave its label live, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheRowsGrayWithTheirHeadings() throws Exception
+    {
+        on(() -> session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q)));
+
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");
+
+        StationDoors.press(window, "station.stops");
+
+        assertTrue(allLive(window, ".stop", false), "a stop row takes clicks with Trains can stop here off");
+        assertTrue(allLive(window, ".through", true), "a run-through row grayed with Trains can stop here");
+
+        StationDoors.press(window, "station.stops");
+        StationDoors.press(window, "station.runsThrough");
+
+        assertTrue(allLive(window, ".through", false), "a run-through row takes clicks with Trains can pass through off");
+        assertTrue(allLive(window, ".stop", true), "a stop row grayed with Trains can pass through");
+    }
+
+    /**
+     * A station trains reach from one side only shows one row under each heading.
+     *
+     * MUTATION: have `fillSides` build a row for every side of the square, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAOneSidedStationShowsOneRowPerHeading() throws Exception
+    {
+        TileKey end = Components.onTheEventThread(() -> session.getStore().getNamedTiles().stream()
+            .filter(each -> PAGE.equals(each.getPage()) && session.getStore().isStation(each)
+                && session.arrivalSides(each).size() == 1).findFirst().orElse(null));
+
+        assertTrue(end != null, "precondition: no station on " + PAGE + " is reached from one side only");
+
+        StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel), end);
+
+        Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+        StationDoors.current(window);
+        StationDoors.press(window, "station.whichPerSide");
+
+        for (String kind : new String[] {".stop", ".through"})
+        {
+            int rows = 0;
+
+            for (Side side : Side.values()) if (showing(window, "station.which." + side.name() + kind)) rows++;
+
+            assertEquals(rows, 1, "a station reached from one side shows " + rows + " " + kind + " rows");
+        }
+    }
+
+    /** Whether every row of this kind (".stop" or ".through") is live as wanted: its label and choice. */
+    private static boolean allLive(StationSettingsWindow window, String kind, boolean wanted)
+    {
+        for (String side : new String[] {"W", "E"})
+        {
+            for (String part : new String[] {".label", ""})
+            {
+                if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Where a named part's top edge is in the window. */
+    private static int top(StationSettingsWindow window, String name)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.awt.Component part = Components.named(window, name, java.awt.Component.class);
+
+            return javax.swing.SwingUtilities.convertPoint(part.getParent(), part.getLocation(), window).y;
+        });
     }
 
     /**
@@ -185,7 +355,7 @@ public class testAllowedTrainsPerSide
             assertEquals(session.getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "from the west, Run through");
         });
 
-        assertTrue(showing(window, "station.whichGrid"), "the grid folded while its cells differ");
+        assertTrue(StationDoors.on(window, "station.whichPerSide"), "the box unticked while the lists differ");
 
         Layout railway = built();
         assertTrue(overApproach(railway, Q, "WestEnd", "MainPlatform"), "Q may not run west to east over Approach");
@@ -195,10 +365,11 @@ public class testAllowedTrainsPerSide
     }
 
     /**
-     * Cells set back to agree fold the grid into the one row, which reads the one list, and the setup is as it was before
-     * the grid, key for key: only the one list's keys are saved.
+     * Lists per side set back to agree save as before them, key for key: only the one list's keys.  The rows stay while
+     * the box is ticked; unticked, the one row reads the one list.
      *
-     * MUTATION: have `AutonomySession.storeGrid` keep the grid when its cells agree, and this fails.
+     * MUTATION: have `AutonomySession.storeGrid` keep the grid when its cells agree, or have `fill` untick the box once
+     * the lists agree, and this fails.
      */
     @Test(timeOut = 120000)
     public void testCellsSetBackToAgreeFoldTheGridAndSaveAsBefore() throws Exception
@@ -217,9 +388,14 @@ public class testAllowedTrainsPerSide
         StationDoors.pick(window, "station.which.E.through", I18n.t("autosetup.ui.stationWhichAll"));
 
         assertFalse(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)), "cells that agree kept the grid");
-        assertFalse(showing(window, "station.whichGrid"), "the grid did not fold once its cells agreed");
-        assertTrue(StationDoors.on(window, "station.whichWhite"), "the row does not read the one list");
         assertEquals(setup(), before, "cells set back to agree saved differently");
+        assertTrue(StationDoors.on(window, "station.whichPerSide") && showing(window, "station.which.E.through"),
+            "the rows per side went under a press");
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertTrue(showing(window, "station.whichWhite") && StationDoors.on(window, "station.whichWhite"),
+            "the row does not read the one list");
     }
 
     /**
@@ -323,7 +499,6 @@ public class testAllowedTrainsPerSide
             assertEquals(session.getTrainList(approach), Collections.singletonList(train), "the one list is not the cells'");
             assertEquals(session.getPointProperty(approach, "excludedLocs").toString(), "[\"" + train + "\"]", "the old keys");
         });
-        assertFalse(showing(window, "station.whichGrid"), "the grid did not fold");
     }
 
     /** The railway the setup builds, which must be valid. */
@@ -379,6 +554,25 @@ public class testAllowedTrainsPerSide
     private static void on(Runnable change)
     {
         Components.onTheEventThread(() -> { change.run(); return null; });
+    }
+
+    /** The setup with a point holding nothing dropped: the build reads it as a square never set. */
+    private static String setupRead()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            org.json.JSONObject setup = new org.json.JSONObject(session.snapshotSetup().toString());
+            org.json.JSONObject all = setup.getJSONObject("configurations");
+
+            for (String each : all.keySet())
+            {
+                org.json.JSONObject points = all.getJSONObject(each).getJSONObject("points");
+
+                for (String name : new java.util.ArrayList<>(points.keySet())) if (points.getJSONObject(name).length() == 0) points.remove(name);
+            }
+
+            return setup.toString();
+        });
     }
 
     private static String setup()

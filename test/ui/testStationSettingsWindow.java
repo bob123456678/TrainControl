@@ -6407,6 +6407,14 @@ public class testStationSettingsWindow
         });
     }
 
+    /** A square's Allowed trains as stored: each key of its one list, and its lists per side. */
+    private static String trainsOf(TileKey square)
+    {
+        return Components.onTheEventThread(() -> Arrays.asList("excludedLocs", org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE,
+            org.traincontrol.automationui.AutonomyBuilder.REMEMBERED_LOCS, org.traincontrol.automation.Point.TRAINS_BY_SIDE)
+            .stream().map(key -> String.valueOf(session.getPointProperty(square, key))).collect(java.util.stream.Collectors.joining("; ")));
+    }
+
     private static String setup()
     {
         return Components.onTheEventThread(() -> session.snapshotSetup().toString());
@@ -6546,11 +6554,12 @@ public class testStationSettingsWindow
 
     /**
      * Each pencil's X shows only while its choice is not the default, with the pencil's hand and its kind of tooltip
-     * (FR-263): none on a station with every choice at its default; each once set, and a cell per side's alone.  Each
-     * grays with its pencil: every X, the grid's included, while a route runs, and the guards' with stopping off.
+     * (FR-263): none on a station with every choice at its default; each once set.  Lists per side have no X on their
+     * rows (D243), only the one on the line set per side, which stands for them all.  Each grays with its pencil while
+     * a route runs, the line's X included, and the guards' with stopping off.
      *
      * MUTATION: have `fillGuard` show the X whatever the signals, or leave the X out of its section in `withReset`, or
-     * have a grid cell's X ignore `live`, and this fails.
+     * leave the line's X out of `otherControls`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testEachXShowsOnlyWhileItsChoiceIsNotTheDefault() throws Exception
@@ -6585,21 +6594,21 @@ public class testStationSettingsWindow
 
         String side = cellsSet(window, square);
 
-        assertTrue(shows(window, "station.which." + side + ".stop.reset"), "a set cell's X is hidden");
-        assertTrue(shows(window, "station.which." + side + ".through.reset"), "a set cell's X is hidden");
-        allGrayWhileARouteRuns(window, Arrays.asList("station.which." + side + ".stop.reset",
-            "station.which." + side + ".through.reset", "station.exitGuardReset", "station.unavailableReset"));
+        assertTrue(shows(window, "station.which." + side + ".stop") && shows(window, "station.which." + side + ".through"),
+            "precondition: the lists per side do not show");
 
-        Components.onTheEventThread(() ->
+        for (String kind : new String[] {".stop", ".through"})
         {
-            session.setWhichTrains(square, TilePorts.Side.valueOf(side), true, WhichTrains.ALL, java.util.Collections.emptyList());
-            panel.refresh();
-            return null;
-        });
-        StationDoors.current(window);
+            String part = "station.which." + side + kind;
 
-        assertTrue(shows(window, "station.which." + side + ".stop.reset"), "the set cell's X went with the other");
-        assertFalse(shows(window, "station.which." + side + ".through.reset"), "a cell at All shows its X");
+            assertNull(Components.onTheEventThread(() -> Components.named(window, part + ".reset", JComponent.class)),
+                part + " has an X");
+        }
+
+        assertTrue(shows(window, "station.whichSidesReset"), "the line set per side has no X");
+        assertFalse(shows(window, "station.whichReset"), "the one list's X shows over the lists per side");
+        allGrayWhileARouteRuns(window, Arrays.asList("station.whichSidesReset", "station.exitGuardReset",
+            "station.unavailableReset"));
 
         Components.onTheEventThread(() ->
         {
@@ -6734,9 +6743,11 @@ public class testStationSettingsWindow
 
     /**
      * Yes at an X's question resets that choice to the default the model reads for a new square, and the X hides: no
-     * guard signals, Unavailable while none, Allowed trains All with no list, and one cell per side All.
+     * guard signals, Unavailable while none, Allowed trains All with no list.  The X of the line set per side, asking
+     * first with No chosen, sets every side back to one list of All, stored exactly as before any list, and unticks.
      *
-     * MUTATION: have `withReset`'s Yes skip the reset, and this fails.
+     * MUTATION: have `withReset`'s Yes skip the reset, or the line's reset in `buildForm` keep the lists per side, and
+     * this fails.
      */
     @Test(timeOut = 120000)
     public void testYesResetsEachChoiceToItsDefaultAndHidesItsX() throws Exception
@@ -6761,19 +6772,74 @@ public class testStationSettingsWindow
             assertEquals(StationDoors.text(window, each), I18n.t("autosetup.ui.labelNone"), each + " after its reset");
         }
 
-        String side = cellsSet(window, square);
-        TilePorts.Side from = TilePorts.Side.valueOf(side);
+        String never = setup();
 
-        resetAnswered(window, "station.which." + side + ".stop.reset", I18n.t("ui.yes"));
+        cellsSet(window, square);
+
+        Answering.Question asked = resetAnswered(window, "station.whichSidesReset", I18n.t("ui.yes"));
+
         StationDoors.current(window);
 
-        assertEquals(Components.onTheEventThread(() -> session.getWhichTrains(square, from, false)), WhichTrains.ALL,
-            "the cell's reset left a list in force");
-        assertTrue(Components.onTheEventThread(() -> session.getTrainList(square, from, false)).isEmpty(),
-            "the cell's reset kept its list");
-        assertFalse(shows(window, "station.which." + side + ".stop.reset"), "the cell's X still shows after its reset");
-        assertEquals(Components.onTheEventThread(() -> session.getWhichTrains(square, from, true)), WhichTrains.BLACKLIST,
-            "the cell's reset changed the other cell");
+        java.lang.reflect.Method named = Reflect.method(AutonomyEditorPanel.class, "describeTile", TileKey.class);
+
+        assertEquals(asked.message, I18n.f("autosetup.ui.stationWhichOneList", Components.onTheEventThread(() ->
+            named.invoke(panel, square)), I18n.t("autosetup.ui.stationWhichAll")), "the line's X asks otherwise");
+        assertEquals(asked.startsOn, I18n.t("ui.no"), "the line's X does not start on No");
+        assertEquals(setup(), never, "the line's X did not store what a square never set has");
+        assertFalse(StationDoors.on(window, "station.whichPerSide"), "Different per side stays ticked after the line's X");
+        assertFalse(shows(window, "station.whichSidesReset"), "the line's X still shows after its reset");
+
+        StationDoors.close(window);
+    }
+
+    /**
+     * The editor's undo puts Allowed trains back as they were at the undo point, after Different per side ticked (which
+     * writes nothing), after a list per side set, and after unticking replaced the lists per side by one list of All.
+     *
+     * MUTATION: have `pressPerSide` untick without asking or writing, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testUndoPutsTheListsPerSideBack() throws Exception
+    {
+        TileKey square = aStationWithTwoWaysIn();
+        StationSettingsWindow window = atTheDefaults(square);
+        String side = Components.onTheEventThread(() -> session.arrivalSides(square).get(0).name());
+        String train = model.getLocList().get(0);
+        java.lang.reflect.Method snapshot = Reflect.method(LayoutEditor.class, "snapshotLayout");
+        String before = trainsOf(square);
+        String unticked = setup();
+
+        Components.onTheEventThread(() -> snapshot.invoke(editor));
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertEquals(setup(), unticked, "ticking Different per side wrote");
+
+        StationDoors.pickAndAnswer(window, "station.which." + side + ".through", I18n.t("autosetup.ui.stationWhichWhite"),
+            message -> StationDoors.choosing(train));
+
+        assertTrue(Components.onTheEventThread(() -> session.hasTrainsBySide(square)), "precondition: the list per side wrote nothing");
+
+        String perSide = trainsOf(square);
+
+        Components.onTheEventThread(() -> { editor.undo(); return null; });
+        Components.settle();
+
+        assertEquals(trainsOf(square), before, "the undo did not take back the list per side");
+
+        Components.onTheEventThread(() -> { editor.redo(); return null; });
+        Components.settle();
+
+        assertEquals(trainsOf(square), perSide, "precondition: the redo did not bring the list per side back");
+
+        Components.onTheEventThread(() -> snapshot.invoke(editor));
+        StationDoors.press(window, "station.whichPerSide", message -> Answering.press(I18n.t("ui.yes")));
+
+        assertFalse(Components.onTheEventThread(() -> session.hasTrainsBySide(square)), "precondition: unticking kept the lists per side");
+
+        Components.onTheEventThread(() -> { editor.undo(); return null; });
+        Components.settle();
+
+        assertEquals(trainsOf(square), perSide, "the undo did not bring the lists per side back after unticking");
 
         StationDoors.close(window);
     }
@@ -6943,7 +7009,7 @@ public class testStationSettingsWindow
     }
 
     /** Presses an X and answers its question with this button; the question. */
-    private static Answering.Question resetAnswered(StationSettingsWindow window, String name, String button) throws Exception
+    static Answering.Question resetAnswered(StationSettingsWindow window, String name, String button) throws Exception
     {
         AbstractButton x = StationDoors.part(window, name, AbstractButton.class);
         java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);

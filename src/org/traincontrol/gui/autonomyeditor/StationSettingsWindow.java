@@ -148,12 +148,9 @@ public final class StationSettingsWindow extends StationWindowBase
     private final JLabel entryGuard = value("station.entryGuard");
 
     /** The X beside each pencil, shown while its choice is not the default (FR-263). */
-    private final JButton exitGuardReset = cross("station.exitGuardReset");
-    private final JButton entryGuardReset = cross("station.entryGuardReset");
-    private final JButton whichReset = cross("station.whichReset");
-    private final JButton unavailableReset = cross("station.unavailableReset");
+    private final JButton exitGuardReset = cross("station.exitGuardReset"), entryGuardReset = cross("station.entryGuardReset"),
+        whichReset = cross("station.whichReset"), unavailableReset = cross("station.unavailableReset");
     private final String noneShown = I18n.t("autosetup.ui.labelNone");
-
     private final Choice home = new Choice(at -> pressHome())
     {
         @Override
@@ -185,16 +182,23 @@ public final class StationSettingsWindow extends StationWindowBase
     private final JRadioButton whichBlack = radio("station.whichBlack", "autosetup.ui.stationWhichBlack");
     private final JRadioButton whichWhite = radio("station.whichWhite", "autosetup.ui.stationWhichWhite");
     private final JButton whichChoose = flat("station.whichChoose", "autosetup.ui.stationChoose");
-    private final JButton whichPerSide = UiStyle.button(new JButton(I18n.t("autosetup.ui.stationWhichPerSide")));
-    /** Allowed trains' one row, its buttons, and the grid per side shown instead while the cells differ (FR-260). */
+    private final JCheckBox whichPerSide = box("station.whichPerSide", "autosetup.ui.stationWhichPerSide");
+    private final JLabel whichSides = styled(new JLabel(I18n.t("autosetup.ui.stationWhichSetPerSide")), "station.whichSides",
+        REGULAR);
+    private final JButton whichSidesReset = cross("station.whichSidesReset");
+    /** Allowed trains' one row: its radios and pencil, or while set per side, the line saying so with its X (FR-263). */
     private JPanel whichRow;
+    private JPanel whichChooseRoom;
+    private JPanel whichSidesLine;
     private final JPanel whichButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-    private final JPanel whichGrid = new JPanel(new GridBagLayout());
-    /** Per side... was pressed: the grid shows while the cells still agree, until they first differ. */
+    /** Different per side is ticked: by the user, or by a setup with lists per side; it writes nothing alone. */
     private volatile boolean perSideAsked;
-    /** The sides the grid was built for, and whether a station; each cell's refill by its name. */
-    private transient List<Object> gridShape;
-    private transient Map<String, java.util.function.Consumer<Boolean>> whichCells;
+    /** The form rows kept for the lists per side under each heading, the sides they were built for, and their refills. */
+    private int stopSidesAt;
+    private int throughSidesAt;
+    private transient List<TilePorts.Side> sideRowsFor;
+    private final List<JComponent> sideRows = new ArrayList<>();
+    private final List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells = new ArrayList<>();
     private final JLabel unavailable = value("station.unavailable");
 
     /** Every label and control of the stop section, and those May Depart and Changing Direction gray with. */
@@ -605,30 +609,23 @@ public final class StationSettingsWindow extends StationWindowBase
         rowOf("autosetup.ui.menuArrivalsGroup", "arrivals", arrivals, null, stopSection);
         perStation.addAll(rowsFrom(row - 1));
 
-        JButton exitGuardChange = flat("station.exitGuardChange", "autosetup.ui.stationChange");
-
-        rowOf("autosetup.ui.stationExitGuard", "exitGuard", exitGuard, withReset(exitGuardChange, exitGuardReset,
-            () -> I18n.f("autosetup.ui.stationClearExitGuard", exitGuard.getText()),
-            () -> editor.session.setProtectingSignals(tile, Collections.emptyList()), stopSection), stopSection);
-        perStation.addAll(rowsFrom(row - 1));
-        exitGuardChange.addActionListener(e -> pressGuard(AutonomyEditorPanel.Guard.EXIT));
-
-        JButton entryGuardChange = flat("station.entryGuardChange", "autosetup.ui.stationChange");
-
-        rowOf("autosetup.ui.stationEntryGuard", "entryGuard", entryGuard, withReset(entryGuardChange, entryGuardReset,
-            () -> I18n.f("autosetup.ui.stationClearEntryGuard", entryGuard.getText()),
-            () -> editor.session.setEntrySignals(tile, Collections.emptyList()), stopSection), stopSection);
-        perStation.addAll(rowsFrom(row - 1));
-        entryGuardChange.addActionListener(e -> pressGuard(AutonomyEditorPanel.Guard.ENTRY));
+        guardRow(AutonomyEditorPanel.Guard.EXIT, "exitGuard", exitGuard, exitGuardReset, "autosetup.ui.stationExitGuard",
+            "autosetup.ui.stationClearExitGuard", () -> editor.session.setProtectingSignals(tile, Collections.emptyList()));
+        guardRow(AutonomyEditorPanel.Guard.ENTRY, "entryGuard", entryGuard, entryGuardReset, "autosetup.ui.stationEntryGuard",
+            "autosetup.ui.stationClearEntryGuard", () -> editor.session.setEntrySignals(tile, Collections.emptyList()));
 
         home.setName("station.home");
         rowOf("autosetup.ui.stationHome", "home", home, null, stopSection);
         perStation.addAll(rowsFrom(row - 1));
         fly("home", AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
 
+        stopSidesAt = row;
+        row += TilePorts.Side.values().length;
         section(runsThrough, mark("runsThrough"), throughMixed);
         runsThrough.addActionListener(e -> pressBoxes(runsThrough));
 
+        throughSidesAt = row;
+        row += TilePorts.Side.values().length;
         advanced.setName("station.advanced");
         advanced.setIcon(RowIcons.arrow(14, false));
         advanced.setFont(UiStyle.LABEL_FONT);
@@ -672,33 +669,31 @@ public final class StationSettingsWindow extends StationWindowBase
 
         whichRow.add(whichMixed);
         otherControls.add(whichMixed);
-
-        whichPerSide.setName("station.whichPerSide");
         whichPerSide.setFocusable(false);
         whichPerSide.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationWhichPerSideTip")));
-        whichPerSide.addActionListener(e ->
+        whichPerSide.addActionListener(e -> pressPerSide());
+        // Every side back to one list of All, as a square never set has, and the box unticked
+        whichSidesLine = withReset(whichSides, whichSidesReset, () -> I18n.f("autosetup.ui.stationWhichOneList",
+            editor.describeTile(tile), I18n.t("autosetup.ui.stationWhichAll")), () ->
         {
-            perSideAsked = true;
-            reload();
-        });
-        JPanel choose = withReset(whichChoose, whichReset, () -> resetToAll(I18n.t("autosetup.ui.stationWhich"),
+            editor.session.setPointProperty(tile, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
+            editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList());
+            perSideAsked = false;
+        }, otherControls);
+        whichSidesLine.add(Box.createHorizontalStrut(8));
+        whichSidesLine.setVisible(false);
+        whichRow.add(whichSidesLine);
+        whichChooseRoom = withReset(whichChoose, whichReset, () -> resetToAll(I18n.t("autosetup.ui.stationWhich"),
             editor.session.getWhichTrains(tile), editor.session.getTrainList(tile)),
             () -> editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList()), otherControls);
-
-        whichButtons.add(choose);
+        whichButtons.add(whichChooseRoom);
         whichButtons.add(Box.createHorizontalStrut(4));
         whichButtons.add(whichPerSide);
 
         rowOf("autosetup.ui.stationWhich", "which", whichRow, whichButtons, otherControls);
-        // Each station's own list and grid: several are given theirs by the radios, which open an empty one
-        perStation.add(choose);
+        // Each station's own list and its lists per side: several are given theirs by the radios, which open an empty one
+        perStation.add(whichChooseRoom);
         perStation.add(whichPerSide);
-        GridBagConstraints grid = at(0, row++);
-        grid.gridwidth = 4;
-        grid.fill = GridBagConstraints.HORIZONTAL;
-        grid.insets = new Insets(0, 12, 3, 0);
-        whichGrid.setName("station.whichGrid");
-        form.add(whichGrid, grid);
 
         JButton unavailableChoose = flat("station.unavailableChoose", "autosetup.ui.stationChoose");
 
@@ -725,6 +720,17 @@ public final class StationSettingsWindow extends StationWindowBase
             home.setToolTipText(AutonomyEditorPanel.SHORTCUT_HOME);
             maxLength.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipMaxTrainLengthKey")));
         }
+    }
+
+    /** A guard's row: its signals, the pencil that pairs them and the X that clears them. */
+    private void guardRow(AutonomyEditorPanel.Guard guard, String markName, JLabel shown, JButton x, String labelKey,
+        String askKey, Runnable clear)
+    {
+        JButton change = flat("station." + markName + "Change", "autosetup.ui.stationChange");
+        rowOf(labelKey, markName, shown, withReset(change, x, () -> I18n.f(askKey, shown.getText()), clear, stopSection),
+            stopSection);
+        perStation.addAll(rowsFrom(row - 1));
+        change.addActionListener(e -> pressGuard(guard));
     }
 
     /** A row's (i), made the first time it is asked for. */
@@ -1030,26 +1036,19 @@ public final class StationSettingsWindow extends StationWindowBase
         return out;
     }
 
-    /**
-     * A pencil and, a gap after it, the X that resets its choice to its default, keeping its room while hidden (FR-263;
-     * Adam: "make sure there is appropriate spacing and confirmation").  It asks `question`, No first; Yes, if the window
-     * may still change it, resets through the setter the pencil's door writes with, as one edit.
-     */
-    private JPanel withReset(JButton pencil, JButton x, Supplier<String> question, Runnable reset, List<JComponent> section)
+    /** A pencil, a gap, and the X that asks `question` and resets its choice as one edit, keeping its room (FR-263). */
+    private JPanel withReset(JComponent pencil, JButton x, Supplier<String> question, Runnable reset, List<JComponent> section)
     {
         x.addActionListener(e -> act(() ->
         {
             if (JOptionPane.showOptionDialog(editor.owner(), question.get(), getTitle(), JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1])
                 != JOptionPane.YES_OPTION || refused()) return false;
-
             reset.run();
             return true;
         }));
-
         JPanel room = new JPanel(new BorderLayout());
         JPanel out = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-
         room.setPreferredSize(x.getPreferredSize());
         room.add(x);
         out.add(pencil);
@@ -1057,7 +1056,6 @@ public final class StationSettingsWindow extends StationWindowBase
         out.add(room);
         section.add(pencil);
         section.add(x);
-
         return out;
     }
 
@@ -1068,7 +1066,6 @@ public final class StationSettingsWindow extends StationWindowBase
             : "autosetup.ui.stationWhichBlack");
         String shown = names.size() <= NAMED ? String.join(", ", names)
             : I18n.f("autolayout.ui.routeNamesAndMore", String.join(", ", names.subList(0, NAMED)), names.size() - NAMED);
-
         return I18n.f("autosetup.ui.stationResetAsk", what, names.isEmpty() ? chosen : chosen + " (" + shown + ")",
             I18n.t("autosetup.ui.stationWhichAll"));
     }
@@ -1403,9 +1400,9 @@ public final class StationSettingsWindow extends StationWindowBase
         Object allowed = agreed(session::trainsRule);
         WhichTrains which = allowed instanceof WhichTrains ? (WhichTrains) allowed : null;
         Integer listed = agreed(each -> session.getTrainList(each).size());
-        // Once the cells differ, the grid folds as soon as they agree again
-        if (!many && session.hasTrainsBySide(tile)) perSideAsked = false;
-        boolean grid = !many && (perSideAsked || session.hasTrainsBySide(tile));
+        // Lists per side keep the box ticked until the user unticks it, though a cell edit makes them agree again
+        if (!many && session.hasTrainsBySide(tile)) perSideAsked = true;
+        boolean bySide = !many && perSideAsked;
 
         if (which == null) clearOneOf(whichAll);
 
@@ -1413,11 +1410,12 @@ public final class StationSettingsWindow extends StationWindowBase
         whichBlack.setSelected(which == WhichTrains.BLACKLIST);
         whichWhite.setSelected(which == WhichTrains.WHITELIST);
         whichMixed.setVisible(allowed == null);
-        fly("which", grid || allowed instanceof Map ? StationFlyovers.whichBySide(session.getStore().isStation(tile))
+        whichPerSide.setSelected(bySide);
+        fly("which", bySide || allowed instanceof Map ? StationFlyovers.whichBySide(session.getStore().isStation(tile))
             : which == null || listed == null ? mixedTip()
             : StationFlyovers.whichTrains(which, listed, StationFlyovers.keptOut(session, targets())));
 
-        if (grid) fillWhichGrid(!readOnly);
+        if (bySide) fillSides(!readOnly && Boolean.TRUE.equals(stopping), !readOnly && Boolean.TRUE.equals(through));
         String blockers = many ? null : namesOf(session.getStore().getBlockingPoints(tile));
 
         if (!many)
@@ -1832,98 +1830,106 @@ public final class StationSettingsWindow extends StationWindowBase
         act(() -> editor.promptTrainList(tile, null, false, which));
     }
 
-    /** One cell of the grid per side, as the row's radios: either list with nothing on it opens the list (FR-260). */
+    /** Ticked shows the lists per side, writing nothing; unticked, lists that differ are put to the line's X first. */
+    private void pressPerSide()
+    {
+        if (reading) return;
+        if (whichPerSide.isSelected() || !editor.session.hasTrainsBySide(tile))
+        {
+            perSideAsked = whichPerSide.isSelected();
+            reload();
+        }
+        else whichSidesReset.doClick(0);
+        if (isVisible()) pack();
+    }
+
+    /** One list per side, as the row's radios: either list with nothing on it opens the list (FR-260). */
     private void pressCell(TilePorts.Side side, boolean through, WhichTrains which)
     {
         act(() -> which != WhichTrains.ALL && editor.session.getTrainList(tile, side, through).isEmpty()
             ? editor.promptTrainList(tile, side, through, which) : editor.setWhichTrains(tile, side, through, which));
     }
 
-    /** The one row, or the grid under it while the cells differ or Per side... was pressed; one station only. */
+    /** The one row's radios and pencil, or while set per side, its line and the rows per side; one station only. */
     private void showWhich()
     {
-        boolean grid = tile != null && !isSeveral() && (perSideAsked || editor.session.hasTrainsBySide(tile));
-        whichRow.setVisible(advancedOpen && !grid);
-        whichButtons.setVisible(advancedOpen && !grid);
-        whichGrid.setVisible(advancedOpen && grid);
+        boolean one = tile != null && !isSeveral();
+        boolean bySide = one && perSideAsked;
+        for (JRadioButton each : new JRadioButton[] {whichAll, whichBlack, whichWhite}) each.setVisible(!bySide);
+        whichSidesLine.setVisible(bySide);
+        whichChooseRoom.setVisible(one && !bySide);
+        // The line is wider than the radios: set per side, it and the box share both columns, so the form keeps its width
+        GridBagLayout grid = (GridBagLayout) form.getLayout();
+        GridBagConstraints spans = grid.getConstraints(whichRow);
+        spans.gridwidth = bySide ? 2 : 1;
+        grid.setConstraints(whichRow, spans);
+        whichButtons.setVisible(advancedOpen && !bySide);
+        JPanel boxIn = bySide ? whichSidesLine : whichButtons;
+        if (whichPerSide.getParent() != boxIn) boxIn.add(whichPerSide);
+        for (JComponent part : sideRows) part.setVisible(bySide);
     }
 
-    /** A row per side trains arrive from, each with a Stop and a Run through cell; a non-station's Stop cells gray. */
-    private void fillWhichGrid(boolean live)
+    /** A row per side trains arrive from under each heading: stopping under the first, running through the second (FR-263). */
+    private void fillSides(boolean stopLive, boolean throughLive)
     {
-        AutonomySession session = editor.session;
-        List<Object> shape = new ArrayList<>(session.arrivalSides(tile));
-        shape.add(session.getStore().isStation(tile));
-        // The cells stay while the sides do, as the arrival boxes (OB-436)
-        if (!shape.equals(gridShape))
+        List<TilePorts.Side> sides = editor.session.arrivalSides(tile);
+        // The rows stay while the sides do, as the arrival boxes (OB-436)
+        if (!sides.equals(sideRowsFor))
         {
-            whichGrid.removeAll();
-            whichCells = new LinkedHashMap<>();
-            GridBagConstraints stop = at(1, 0), through = at(4, 0);
-            stop.gridwidth = 3;
-            through.gridwidth = 3;
-            whichGrid.add(UiStyle.blackLabel(I18n.t("autosetup.ui.stationWhichStop")), stop);
-            whichGrid.add(UiStyle.blackLabel(I18n.t("autosetup.ui.stationWhichThrough")), through);
-            int y = 1;
-            for (TilePorts.Side side : session.arrivalSides(tile))
+            for (JComponent part : sideRows) form.remove(part);
+            sideRows.clear();
+            sideCells.clear();
+            for (int i = 0; i < sides.size(); i++)
             {
-                String from = I18n.f("autosetup.ui.stationSideFrom", I18n.t("autosetup.ui.side" + side.name()));
-                whichGrid.add(UiStyle.blackLabel(Character.toUpperCase(from.charAt(0)) + from.substring(1)), at(0, y));
-                whichCell(side, false, y);
-                whichCell(side, true, y++);
+                sideRow(sides.get(i), false, stopSidesAt + i);
+                sideRow(sides.get(i), true, throughSidesAt + i);
             }
+            sideRowsFor = new ArrayList<>(sides);
+            form.revalidate();
         }
-        gridShape = shape;
-        for (java.util.function.Consumer<Boolean> cell : whichCells.values()) cell.accept(live);
-        whichGrid.revalidate();
+        for (java.util.function.BiConsumer<Boolean, Boolean> cell : sideCells) cell.accept(stopLive, throughLive);
     }
 
-    private void whichCell(TilePorts.Side side, boolean through, int y)
+    /** A side's list: its label, the choice, the pencil, then its names in the room left. */
+    private void sideRow(TilePorts.Side side, boolean through, int y)
     {
         String part = "station.which." + side.name() + (through ? ".through" : ".stop");
+        JLabel label = UiStyle.blackLabel(I18n.f("autosetup.ui.stationWhichFrom", I18n.t("autosetup.ui.side" + side.name())));
         Choice choice = new Choice(at -> pressCell(side, through, WhichTrains.values()[at]),
             I18n.t("autosetup.ui.stationWhichAll"), I18n.t("autosetup.ui.stationWhichBlack"),
             I18n.t("autosetup.ui.stationWhichWhite"));
         JButton pencil = flat(part + ".choose", "autosetup.ui.stationChoose");
-        JButton reset = cross(part + ".reset");
-        String what = I18n.t("autosetup.ui.stationWhich") + " (" + I18n.f("autosetup.ui.stationSideFrom",
-            I18n.t("autosetup.ui.side" + side.name())) + ", " + I18n.t(through ? "autosetup.ui.stationWhichThrough"
-            : "autosetup.ui.stationWhichStop") + ")";
-        JLabel names = new RoomyLabel();
+        JLabel names = value(part + ".names");
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel cell = new JPanel(new BorderLayout(8, 0));
+        label.setName(part + ".label");
         choice.setName(part);
-        names.setName(part + ".names");
-        names.setFont(REGULAR);
         pencil.addActionListener(e ->
         {
             WhichTrains now = editor.session.getWhichTrains(tile, side, through);
             act(() -> editor.promptTrainList(tile, side, through, now));
         });
-        int x = through ? 4 : 1;
-        whichGrid.add(choice, at(x, y));
-        whichGrid.add(withReset(pencil, reset, () -> resetToAll(what, editor.session.getWhichTrains(tile, side, through),
-            editor.session.getTrainList(tile, side, through)),
-            () -> editor.session.setWhichTrains(tile, side, through, WhichTrains.ALL, Collections.emptyList()),
-            new ArrayList<>()), at(x + 1, y));
-        GridBagConstraints c = at(x + 2, y);
-        c.weightx = 1;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        whichGrid.add(names, c);
-        whichCells.put(part, live ->
+        controls.add(choice);
+        controls.add(Box.createHorizontalStrut(4));
+        controls.add(pencil);
+        cell.add(controls, BorderLayout.WEST);
+        cell.add(names, BorderLayout.CENTER);
+        formRow(form, y, label, null, cell, 2);
+        sideRows.add(label);
+        sideRows.add(cell);
+        sideCells.add((stopLive, throughLive) ->
         {
-            AutonomySession session = editor.session;
-            WhichTrains which = session.getWhichTrains(tile, side, through);
-            List<String> listed = session.getTrainList(tile, side, through);
-            boolean heeded = through || session.getStore().isStation(tile);
-            String said = which == WhichTrains.ALL ? "" : listed.isEmpty() ? I18n.t("autosetup.ui.labelNone")
-                : String.join(", ", listed);
+            boolean live = through ? throughLive : stopLive;
+            WhichTrains which = editor.session.getWhichTrains(tile, side, through);
+            List<String> listed = editor.session.getTrainList(tile, side, through);
+            String said = which == WhichTrains.ALL ? "" : listed.isEmpty() ? noneShown : String.join(", ", listed);
             choice.setSelectedIndex(which.ordinal());
-            choice.setEnabled(live && heeded);
-            pencil.setEnabled(live && heeded && which != WhichTrains.ALL);
-            reset.setEnabled(live && heeded);
-            reset.setVisible(which != WhichTrains.ALL);
+            choice.setEnabled(live);
+            pencil.setEnabled(live && which != WhichTrains.ALL);
+            label.setEnabled(live);
+            names.setEnabled(live);
             names.setText(said);
             names.setToolTipText(said.isEmpty() ? null : said);
-            names.setEnabled(heeded);
         });
     }
 

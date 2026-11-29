@@ -1,6 +1,7 @@
 package ui;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JPopupMenu;
@@ -149,13 +150,22 @@ public class testEveryLanguageFitsTheSettingsWindows
 
                 List<String> found = LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20);
 
-                // Advanced open, Allowed trains' row with Per side..., then the grid per side under it (FR-260)
+                // Advanced open, Allowed trains' row with Different per side, then ticked: its rows per side under each
+                // heading, which never widen the form (FR-263)
                 Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
                 found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
                 crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " with the row")));
                 StationDoors.press(window, "station.whichPerSide");
                 found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
-                crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " with the grid")));
+                crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " set per side")));
+                crowded.addAll(Components.onTheEventThread(() ->
+                {
+                    java.awt.Component form = Components.named(window, "station.form", java.awt.Component.class);
+
+                    return form.getPreferredSize().width > form.getWidth() ? Collections.singletonList(language
+                        + ": the rows per side widen the form to " + form.getPreferredSize().width + " from " + form.getWidth())
+                        : Collections.<String>emptyList();
+                }));
 
                 List<String> named = new ArrayList<>();
 
@@ -172,7 +182,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
                 if ("de".equals(language) || "pl".equals(language)) named.add("autosetup.ui.trainArrived");
 
-                for (String key : new String[] {"autosetup.ui.stationWhichPerSide", "autosetup.ui.stationWhichThrough"}) named.add(key);
+                for (String key : new String[] {"autosetup.ui.stationWhichPerSide", "autosetup.ui.stationWhichSetPerSide"}) named.add(key);
                 if ("pl".equals(language)) named.add("autosetup.ui.stationPresets");
 
                 for (String key : named)
@@ -232,6 +242,9 @@ public class testEveryLanguageFitsTheSettingsWindows
             String pencilName = name.endsWith(".reset") ? name.replace(".reset", ".choose")
                 : name.replace("GuardReset", "GuardChange").replace("Reset", "Choose");
             java.awt.Component pencil = Components.named(root, pencilName, java.awt.Component.class);
+
+            // The line set per side has no pencil: its X keeps the gap after the line's words
+            if (pencil == null) pencil = Components.named(root, name.replace("Reset", ""), java.awt.Component.class);
             java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(x.getParent(), x.getBounds(), root);
             java.awt.Rectangle pencilAt = javax.swing.SwingUtilities.convertRectangle(pencil.getParent(), pencil.getBounds(), root);
             int gap = at.x - (pencilAt.x + pencilAt.width);
