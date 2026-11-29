@@ -229,8 +229,7 @@ final class LayoutMenus
 
         if (ui.interfaceMenu() == null) return;
 
-        // On in every simulation: otherwise it answers nothing it sends and autonomy cannot run; the menu item turns it
-        // off.
+        // On in every simulation: otherwise it answers nothing it sends and autonomy cannot run; the item stays grayed.
         if (!TrainControlUI.isUnattended())
         {
             boolean wasOn = Preference.ECHO_COMMANDS.flag();
@@ -253,16 +252,7 @@ final class LayoutMenus
         echo.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("ui.main.toolbar.tooltip.echoCommands")));
 
         echo.setSelected(MarklinControlStation.DEBUG_SIMULATE_PACKETS);
-
-        echo.addActionListener(e ->
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echo.isSelected();
-
-            if (!TrainControlUI.isUnattended())
-            {
-                TrainControlUI.getPrefs().putBoolean(TrainControlUI.ECHO_COMMANDS_PREF, echo.isSelected());
-            }
-        });
+        echo.setEnabled(false);
 
         debug.add(echo);
 

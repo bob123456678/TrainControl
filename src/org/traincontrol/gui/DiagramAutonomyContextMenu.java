@@ -316,7 +316,8 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         if (ready && !busy)
         {
-            menuItem = new JMenuItem(I18n.t("autolayout.ui.menuStartAutonomy"));
+            menuItem = new JMenuItem(ui.getModel().isSimulation() ? I18n.t("autolayout.ui.menuSimulateAutonomy")
+                : I18n.t("autolayout.ui.menuStartAutonomy"));
 
             TrainControlUI.showShortcut(menuItem, "start autonomous operation");
 

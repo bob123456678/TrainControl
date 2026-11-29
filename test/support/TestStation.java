@@ -15,7 +15,7 @@ public final class TestStation
     {
     }
 
-    /** No window, not in debug. */
+    /** No window; in debug all the same, as every simulation is (FR-267). */
     public static MarklinControlStation simulated() throws Exception
     {
         return start(false, false);
@@ -30,7 +30,7 @@ public final class TestStation
         return start(false, true);
     }
 
-    /** With the application's own window (`getGUI()`), not in debug.  Needs a display. */
+    /** With the application's own window (`getGUI()`); in debug all the same.  Needs a display. */
     public static MarklinControlStation simulatedWithWindow() throws Exception
     {
         return start(true, false);

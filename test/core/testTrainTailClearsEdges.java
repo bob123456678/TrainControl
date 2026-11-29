@@ -682,6 +682,8 @@ public class testTrainTailClearsEdges
         final Integer yWas = y.getTrainLength();
 
         final Layout rail = new Layout(model);
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        rail.setSimulate(false);
         final String p = clear ? "RLK" : "RLC";
 
         Thread driving = null;
@@ -785,6 +787,7 @@ public class testTrainTailClearsEdges
         final Integer yWas = y.getTrainLength();
 
         final Layout rail = new Layout(model);
+        rail.setSimulate(false);
         final String p = shared ? "SSS" : "SSD";
 
         Thread driving = null;

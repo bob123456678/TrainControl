@@ -1697,7 +1697,7 @@ public class testTheTrainWindow
                 said("layout.ui.menuPlaceLocomotive", active), said("layout.ui.menuRemoveLocomotive", train),
                 said("autolayout.ui.menuEditLocomotive", train)),
             java.util.Collections.singletonList(I18n.t("autosetup.ui.menuAutonomySetup")),
-            java.util.Arrays.asList(I18n.t("autolayout.ui.menuStartAutonomy"), I18n.t("autolayout.ui.menuReturnToHome"))),
+            java.util.Arrays.asList(I18n.t("autolayout.ui.menuSimulateAutonomy"), I18n.t("autolayout.ui.menuReturnToHome"))),
             "the hand doors, Autonomy Setup and the autonomy items are not the menu's last groups, in that order: " + groups);
 
         assertNoStrayDividers(shape);
@@ -1726,7 +1726,7 @@ public class testTheTrainWindow
         AskingWindows.showThePageOf(ui, full);
 
         java.util.List<String> setup = java.util.Collections.singletonList(I18n.t("autosetup.ui.menuAutonomySetup"));
-        java.util.List<String> atRest = java.util.Arrays.asList(I18n.t("autolayout.ui.menuStartAutonomy"),
+        java.util.List<String> atRest = java.util.Arrays.asList(I18n.t("autolayout.ui.menuSimulateAutonomy"),
             I18n.t("autolayout.ui.menuReturnToHome"));
         java.util.List<String> settings = java.util.Arrays.asList(I18n.t("autosetup.ui.menuStationSettings"));
 

@@ -663,8 +663,8 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     }
 
     /**
-     * A setting the railway turned off is off after a rebuild from the setup: Simulate and the sequential flag are
-     * written only while on, so comparing with the railway as built found no key.
+     * A setting the railway turned off is off after a rebuild from the setup: the sequential flag is written only while
+     * on, so comparing with the railway as built found no key.
      *
      * MUTATION: fold only the keys the railway writes now, and this fails.
      */
@@ -672,8 +672,8 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     public void testARebuildKeepsASettingTheRailwayTurnedOff() throws Exception
     {
         final String active = session.getStore().getActiveConfiguration();
-
-        final String simulateWas = session.getGlobal("simulate");
+        final String key = "timetableSequential";
+        final String was = session.getGlobal(key);
 
         try
         {
@@ -682,7 +682,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             {
                 try
                 {
-                    session.setGlobal("simulate", true);
+                    session.setGlobal(key, true);
                 }
                 catch (java.io.IOException e)
                 {
@@ -696,36 +696,28 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             final org.traincontrol.automation.Layout railway = model.getAutoLayout();
 
-            assertTrue(railway.isSimulate(), "precondition: the railway was not built simulating");
+            assertTrue(org.traincontrol.automationui.AutonomySession.globalsOf(
+                new org.json.JSONObject(railway.toJSON())).optBoolean(key), "precondition: the railway was not built"
+                + " sequential");
 
-            // TURNED OFF ON THE RAILWAY, as the Auto tab's checkbox does, and a gesture on the diagram's menu rebuilds
+            // TURNED OFF ON THE RAILWAY, and a gesture on the diagram's menu rebuilds
             SwingUtilities.invokeAndWait(() ->
             {
-                try
-                {
-                    railway.setSimulate(false);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-
+                railway.setTimetableSequential(false);
                 ui.rebuildRunningLayoutFromSetup(false, null);
             });
 
             Components.drain(3);
 
             assertTrue(model.getAutoLayout() != railway, "precondition: the railway was not rebuilt");
-
-            assertFalse(model.getAutoLayout().isSimulate(), "Simulate, turned off on the railway, is back on after a"
-                + " rebuild from the setup (RSA21-C1)");
-
-            assertEquals(session.getGlobal("simulate"), null, "the setup still has Simulate on after a rebuild that"
-                + " folded the railway's settings (RSA21-C1)");
+            assertFalse(org.traincontrol.automationui.AutonomySession.globalsOf(new org.json.JSONObject(model.getAutoLayout()
+                .toJSON())).has(key), "the sequential flag, turned off on the railway, is back on after a rebuild from the setup");
+            assertEquals(session.getGlobal(key), null, "the setup still has the sequential flag on after a rebuild that"
+                + " folded the railway's settings");
         }
         finally
         {
-            putTheGlobalBack(active, "simulate", simulateWas);
+            putTheGlobalBack(active, key, was);
         }
     }
 
