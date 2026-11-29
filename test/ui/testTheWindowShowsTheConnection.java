@@ -127,6 +127,75 @@ public class testTheWindowShowsTheConnection
         return icon;
     }
 
+    /** The corner's icon: "Dot", "TurningArc" (the spinner) or "triangle" (`RowIcons.warning`). */
+    private static String iconKind()
+    {
+        JLabel mark = WindowField.of(ui, "connectionMark");
+        String name = Components.onTheEventThread(() -> mark.getIcon().getClass().getSimpleName());
+
+        return name.isEmpty() ? "triangle" : name;
+    }
+
+    /** Shows or hides the window, as the operator would. */
+    private static void shown(boolean visible)
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.setVisible(visible);
+            return null;
+        });
+    }
+
+    /** The tooltip while the station is not answering, naming the ping interval. */
+    private static String notAnsweringTip()
+    {
+        return org.traincontrol.util.I18n.f("ui.main.tooltip.stationNotAnswering", TrainControlUI.PING_INTERVAL / 1000);
+    }
+
+    /**
+     * While a connected station is not answering the spinner turns, its timer running only then and only on screen:
+     * not while the station answers, not with the window hidden, and not once the station answers again; the tooltip
+     * names how often TrainControl tries (FR-267).
+     *
+     * MUTATION: start `spin` whatever the corner shows, or leave the interval out of the tooltip, in
+     * `TrainControlUI.markTheConnection`, and this fails.
+     */
+    @Test
+    public void testTheSpinnerTurnsOnlyWhileReconnecting() throws Exception
+    {
+        javax.swing.Timer spin = (javax.swing.Timer) Reflect.get(TrainControlUI.class, ui, "spin");
+        model.setNetworkCommState(true);
+
+        try
+        {
+            shown(true);
+            pill(12);
+            assertFalse(spin.isRunning(), "the spinner's timer runs while the station answers");
+
+            notAnswering(true);
+            assertEquals(iconKind(), "TurningArc", "no spinner while not answering");
+            assertTrue(spin.isRunning(), "the spinner does not turn while not answering");
+            assertEquals(mark()[1], "Connection lost. TrainControl retries every " + TrainControlUI.PING_INTERVAL / 1000
+                + " seconds; Power OFF still uses any working connection.", "the tooltip while not answering");
+
+            shown(false);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertFalse(spin.isRunning(), "the spinner's timer runs with the window hidden");
+            shown(true);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertTrue(spin.isRunning(), "the spinner did not turn again once the window showed");
+
+            notAnswering(false);
+            assertFalse(spin.isRunning(), "the spinner's timer runs after the station answered");
+        }
+        finally
+        {
+            notAnswering(false);
+            shown(false);
+            disconnect();
+        }
+    }
+
     /** The words beside the corner's triangle, or null while it shows the latency's dot (or nothing). */
     private static String words()
     {
@@ -318,7 +387,7 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * A station that stops answering while connected shows the red triangle and Connection Lost in the dot's place, and
+     * A station that stops answering while connected shows the red spinner and Reconnecting... in the dot's place, and
      * the dot comes back with the next answer; a simulation shows the yellow triangle and Simulation Mode; started
      * normally with no station, the red triangle and Not Connected (FR-267).
      *
@@ -335,9 +404,9 @@ public class testTheWindowShowsTheConnection
             assertEquals(pill(12)[0], "12 ms", "precondition: the dot shows");
 
             notAnswering(true);
-            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.connectionLost"), "not answering");
-            assertEquals(triangleColor(), "red", "not answering");
-            assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.main.tooltip.stationNotAnswering"));
+            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.reconnecting"), "not answering");
+            assertEquals(iconKind(), "TurningArc", "not answering: no spinner");
+            assertEquals(mark()[1], notAnsweringTip());
 
             notAnswering(false);
             assertEquals(pill(12)[0], "12 ms", "the dot did not come back with the answer");
@@ -352,6 +421,7 @@ public class testTheWindowShowsTheConnection
             Reflect.set(MarklinControlStation.class, model, "simulation", false);
             disconnect();
             assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.notConnected"), "no station");
+            assertEquals(iconKind(), "triangle", "no station: no triangle");
             assertEquals(triangleColor(), "red", "no station");
             assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.labelNotConnectedToCentralStation"));
         }
@@ -435,7 +505,7 @@ public class testTheWindowShowsTheConnection
 
                 out.addAll(fits(language, mark, tabs, pill(10000)[0], "10000 ms"));
                 notAnswering(true);
-                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.connectionLost")));
+                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.reconnecting")));
                 notAnswering(false);
                 Reflect.set(MarklinControlStation.class, model, "simulation", true);
                 answered();
@@ -679,7 +749,7 @@ public class testTheWindowShowsTheConnection
         {
             answered();
             assertNotNull(words(), "no triangle while the connection is replaced");
-            assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.main.tooltip.stationNotAnswering"),
+            assertEquals(mark()[1], notAnsweringTip(),
                 "the triangle does not say why");
         }
         finally

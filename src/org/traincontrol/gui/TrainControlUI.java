@@ -5336,8 +5336,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     static final String PAST_TEN_SECONDS = ">10 s";
     // The serial number last logged, null until a station that gives one is connected
     private String serialLogged;
-    /** Lower right, past the function tabs: the latency dot and figure, else a triangle with its words (FR-267). */
+    /** Lower right, past the function tabs: the latency dot and figure, else a triangle or spinner with words (FR-267). */
     private final JLabel connectionMark = new ConnectionMark();
+    // The corner's red spinner while a station that stopped answering is reached again, about a turn a second
+    private final TurningArc reconnecting = new TurningArc(16, DOT_RED);
+    // Turns the spinner: running only while it shows (spinWhileShown), so nothing repaints when idle
+    private final javax.swing.Timer spin = new javax.swing.Timer(1000 / 12, e ->
+    {
+        reconnecting.advance();
+        connectionMark.repaint();
+    });
 
     /** The latency figure: "..." while waiting, the raw ms up to ten seconds, then `PAST_TEN_SECONDS` (OB-527). */
     static String latencyFigure(Long ms)
@@ -5451,6 +5459,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         connectionMark.setHorizontalAlignment(JLabel.TRAILING);
         holder.add(connectionMark);
         holder.add(FunctionTabs);
+        connectionMark.addHierarchyListener(e -> spinWhileShown());
 
         markTheConnection(false);
     }
@@ -5461,11 +5470,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         boolean simulated = model != null && model.isSimulation();
         String protocol = model != null ? model.getProtocol() : null;
         Long ms = lastLatency == null ? null : Math.round(lastLatency);
-        // The words beside a triangle, yellow in a simulation and red otherwise; none beside the latency's dot
-        String words = simulated ? I18n.t("ui.main.simulationMode") : notAnswering ? I18n.t("ui.main.connectionLost")
+        // The words beside a triangle (yellow in a simulation, red with no station) or the spinner; none beside the dot
+        String words = simulated ? I18n.t("ui.main.simulationMode") : notAnswering ? I18n.t("ui.main.reconnecting")
             : protocol == null ? I18n.t("ui.main.notConnected") : null;
         String tip = simulated ? I18n.t("ui.main.tooltip.simulation")
-            : notAnswering ? I18n.t("ui.main.tooltip.stationNotAnswering")
+            : notAnswering ? I18n.f("ui.main.tooltip.stationNotAnswering", PING_INTERVAL / 1000)
             : protocol == null ? I18n.t("ui.labelNotConnectedToCentralStation")
             : ms == null ? I18n.t("ui.main.tooltip.connecting")
             : I18n.f("ui.main.tooltip.connection", model.isCS3() ? "3" : "2", protocol, String.valueOf(ms));
@@ -5473,12 +5482,21 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The tooltip names everything the mark shows
         if (java.util.Objects.equals(tip, connectionMark.getToolTipText()) && connectionMark.isVisible() == (model != null)) return;
 
-        connectionMark.setIcon(words != null ? RowIcons.warning(16, !simulated) : new Dot(ms == null ? DOT_GRAY
-            : ms <= PING_ORANGE ? DOT_GREEN : ms <= PING_RED ? DOT_YELLOW : DOT_RED));
+        connectionMark.setIcon(words == null ? new Dot(ms == null ? DOT_GRAY : ms <= PING_ORANGE ? DOT_GREEN
+            : ms <= PING_RED ? DOT_YELLOW : DOT_RED) : notAnswering && !simulated ? reconnecting
+            : RowIcons.warning(16, !simulated));
         connectionMark.setText(words != null ? words : latencyFigure(ms));
         connectionMark.setToolTipText(tip);
         connectionMark.setVisible(model != null);
         connectionMark.getParent().revalidate();
+        spinWhileShown();
+    }
+
+    /** Runs the spinner's timer while the spinner is on screen, and only then. */
+    private void spinWhileShown()
+    {
+        if (connectionMark.getIcon() == reconnecting && connectionMark.isShowing()) spin.start();
+        else spin.stop();
     }
 
     /** The keyboard tab's line: "Central Station 2 v4.2.13 (UDP)", leaving out a part not known, empty in a simulation (FR-267); the serial number goes to the log once (FR-242). */
@@ -15928,11 +15946,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     static final class TurningArc implements javax.swing.Icon
     {
         private final int size;
+        private final java.awt.Color color;
         private int angle;
 
         TurningArc(int size)
         {
+            this(size, new java.awt.Color(90, 90, 90));
+        }
+
+        TurningArc(int size, java.awt.Color color)
+        {
             this.size = size;
+            this.color = color;
         }
 
         void advance()
@@ -15955,7 +15980,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 g2.setStroke(new java.awt.BasicStroke(stroke,
                     java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
-                g2.setColor(new java.awt.Color(90, 90, 90));
+                g2.setColor(color);
 
                 double inset = stroke / 2.0 + 0.5;
 
