@@ -7038,6 +7038,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                         locIcon.setText("");
                                         locIcon.setVisible(true);
+                                        SwingUtilities.invokeLater(() -> showIconWrench());
                                     }
                                 });
 
@@ -14055,11 +14056,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void clearCurrentPage()
     {
         this.locMappingPages.clearCurrentPage(this);
-    }
-
-    private void doClearCurrentPage()
-    {
-        this.locMappingPages.doClearCurrentPage();
     }
 
     public void changeRouteId(String routeName)

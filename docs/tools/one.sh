@@ -135,7 +135,9 @@ then
     exit 2
 fi
 
-BUILD="$S/build/one-$$"
+# TC_BUILD=<dir> keeps the compile in <dir>, and reuses it without compiling once <dir>/.compiled is there; TC_CP_FIRST
+# puts a folder of classes ahead of it (redgreen.sh --patches: one compile serves every mutation).
+BUILD="${TC_BUILD:-$S/build/one-$$}"
 
 # ------------------------------------------------------------------------------------------------
 # THIS RUN'S OWN NAME, AND THE REAPER THAT USES IT (V33-C2).
@@ -252,7 +254,7 @@ on_the_way_out()
 
     release_the_lock
 
-    rm -rf "${BUILD:-}"
+    [ -z "${TC_BUILD:-}" ] && rm -rf "${BUILD:-}"
 
     # AND THIS RUN'S OWN STATE, which nothing after it may read (see ISOLATED).  The node is the one
     # `Util.preferencesFor` built under traincontrol-test-runs; MSYS_NO_PATHCONV so that /f reaches
@@ -273,6 +275,8 @@ trap 'on_the_way_out' EXIT
 
 CP="src;resources/flatlaf-3.7.2.jar;resources/json-20260814.jar;resources_test/jcommander-1.69.jar;resources_test/testng-6.14.3.jar;test"
 
+if [ -z "${TC_BUILD:-}" ] || [ ! -f "$BUILD/.compiled" ]
+then
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 
 find src test -name "*.java" > "$S/one-files.txt"
@@ -294,6 +298,9 @@ then
     grep -i "error" "$S/one-javac.log" | head -20
 
     exit 2
+fi
+
+touch "$BUILD/.compiled"
 fi
 
 JAVA="${TC_JAVA:-/c/Program Files/Java/jdk1.8.0_361/bin/java}"
@@ -426,7 +433,7 @@ do
 
     # NO UPDATE CHECK: support.NoUpdateCheck turns it off in this run's preference node before any test (FR-136)
     "$JAVA" $JAVA_FLAGS $EXTRA -Dtraincontrol.batteryRun="$RUN_ID" \
-        -cp "$BUILD;$CP" org.testng.TestNG -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.DataFolderWatch $TARGS -d "$S/oneout" > "$RUN_OUT" 2>&1 &
+        -cp "${TC_CP_FIRST:+$TC_CP_FIRST;}$BUILD;$CP" org.testng.TestNG -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.DataFolderWatch $TARGS -d "$S/oneout" > "$RUN_OUT" 2>&1 &
 
     JVM=$!
 
