@@ -4,19 +4,25 @@ import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.Font;
 import java.awt.Window;
+import java.util.function.BooleanSupplier;
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.util.I18n;
 
 /**
  * Says that something slow is happening, and gets out of the way when it stops.  Loading or initializing a layout does
  * its work on a background thread, so a closed file chooser followed by nothing reads as the command having been
  * ignored.  Modal on purpose: the work replaces the locomotive, route and layout databases wholesale.  The slow half
- * runs on the worker and the half that touches Swing runs in whenDone on the event thread.
+ * runs on the worker and the half that touches Swing runs in whenDone on the event thread.  Work that can be given up
+ * while it waits for an answer gets a Cancel, which Escape and the window's own close press too (FR-265).
  */
 public final class BusyDialog extends JDialog
 {
@@ -33,7 +39,7 @@ public final class BusyDialog extends JDialog
 
     private final JLabel says;
 
-    private BusyDialog(Window parent, String message)
+    private BusyDialog(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered)
     {
         super(parent, Dialog.ModalityType.APPLICATION_MODAL);
 
@@ -58,11 +64,53 @@ public final class BusyDialog extends JDialog
         says.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
         content.add(spinner, BorderLayout.CENTER);
-        content.add(says, BorderLayout.SOUTH);
+        if (cancel == null) content.add(says, BorderLayout.SOUTH);
+        else
+        {
+            JPanel bottom = new JPanel(new BorderLayout(0, 8));
+            bottom.add(says, BorderLayout.NORTH);
+            bottom.add(cancelRow(cancel, offered, this), BorderLayout.SOUTH);
+            content.add(bottom, BorderLayout.SOUTH);
+            setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        }
 
         setContentPane(content);
         pack();
         setLocationRelativeTo(parent);
+    }
+
+    /**
+     * The red X Cancel, centered, which Escape presses while its window has the focus, enabled while `offered`, as
+     * does closing `closes` unless null; `cancel` gives the work up, and the work's own end takes the window down.
+     */
+    public static JPanel cancelRow(BooleanSupplier cancel, BooleanSupplier offered, Window closes)
+    {
+        if (closes != null) closes.addWindowListener(new java.awt.event.WindowAdapter()
+        {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e)
+            {
+                cancel.getAsBoolean();
+            }
+        });
+        JButton stop = UiStyle.button(new JButton(I18n.t("ui.cancel"), RowIcons.cross(16)));
+        stop.setToolTipText(I18n.t("ui.busyCancelTip"));
+        stop.addActionListener(e -> cancel.getAsBoolean());
+        stop.setEnabled(offered.getAsBoolean());
+        // Asked again until the row has come and gone, as the answer only changes off the event thread
+        final boolean[] shown = {false};
+        new javax.swing.Timer(100, e ->
+        {
+            stop.setEnabled(offered.getAsBoolean());
+            if (shown[0] && !stop.isDisplayable()) ((javax.swing.Timer) e.getSource()).stop();
+            shown[0] |= stop.isDisplayable();
+        }).start();
+        JPanel row = new JPanel();
+        row.setOpaque(false);
+        row.add(stop);
+        row.registerKeyboardAction(e -> cancel.getAsBoolean(), KeyStroke.getKeyStroke("ESCAPE"),
+            JComponent.WHEN_IN_FOCUSED_WINDOW);
+        return row;
     }
 
     /**
@@ -72,7 +120,13 @@ public final class BusyDialog extends JDialog
      */
     public static Closer showUntilClosed(Window parent, String message)
     {
-        Closer closer = new Closer(parent, message);
+        return showUntilClosed(parent, message, null, null);
+    }
+    /** The same with a Cancel that runs `cancel` while `offered`, unless they are null. */
+    public static Closer showUntilClosed(Window parent, String message, BooleanSupplier cancel,
+        BooleanSupplier offered)
+    {
+        Closer closer = new Closer(parent, message, cancel, offered);
 
         // Posted rather than run: showing a modal dialog blocks its thread in a nested event loop, and the caller has
         // work to do.
@@ -87,15 +141,18 @@ public final class BusyDialog extends JDialog
     public static final class Closer
     {
         private final Window parent;
+        private final BooleanSupplier cancel, offered;
         private String message;
 
         private BusyDialog dialog;
         private boolean closed;
 
-        private Closer(Window parent, String message)
+        private Closer(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered)
         {
             this.parent = parent;
             this.message = message;
+            this.cancel = cancel;
+            this.offered = offered;
         }
 
         /**
@@ -109,7 +166,7 @@ public final class BusyDialog extends JDialog
                 // showing it now would leave an undecorated modal dialog with nothing to dismiss it.
                 if (closed) return;
 
-                dialog = new BusyDialog(parent, message);
+                dialog = new BusyDialog(parent, message, cancel, offered);
             }
 
             // Blocks here, in a nested event loop, until close() disposes it - the same arrangement
@@ -162,17 +219,23 @@ public final class BusyDialog extends JDialog
      */
     public static void run(Window parent, String message, Runnable work, Runnable whenDone)
     {
+        run(parent, message, null, null, work, whenDone);
+    }
+    /** The same with a Cancel that runs `cancel` while `offered`, unless they are null. */
+    public static void run(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered, Runnable work,
+        Runnable whenDone)
+    {
         // Called from the event thread, always: the dispose below is posted with invokeLater and the show blocks until
         // it runs, so off the EDT the two race, and the dispose can run first, leaving an undecorated application-modal
         // window nothing can close and hanging the program.  Bounced rather than refused, so a caller on the wrong
         // thread still works.
         if (!SwingUtilities.isEventDispatchThread())
         {
-            SwingUtilities.invokeLater(() -> run(parent, message, work, whenDone));
+            SwingUtilities.invokeLater(() -> run(parent, message, cancel, offered, work, whenDone));
             return;
         }
 
-        final BusyDialog dialog = new BusyDialog(parent, message);
+        final BusyDialog dialog = new BusyDialog(parent, message, cancel, offered);
 
         Thread worker = new Thread(() ->
         {

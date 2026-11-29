@@ -285,6 +285,12 @@ public final class LanguageFit
         {
             icon = ((AbstractButton) c).getIcon();
             gap = ((AbstractButton) c).getIconTextGap();
+
+            // A checkbox or radio button with no icon of its own draws its look and feel's box (OB-523).
+            javax.swing.plaf.ButtonUI ui = ((AbstractButton) c).getUI();
+
+            if (icon == null && ui instanceof javax.swing.plaf.basic.BasicRadioButtonUI)
+                icon = ((javax.swing.plaf.basic.BasicRadioButtonUI) ui).getDefaultIcon();
         }
         else if (c instanceof JLabel)
         {

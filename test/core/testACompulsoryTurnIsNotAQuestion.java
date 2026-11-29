@@ -392,6 +392,8 @@ public class testACompulsoryTurnIsNotAQuestion
         assertNotNull(model.getAutoLayout(), "precondition: the line did not build");
 
         support.FastSimulation.unpace(model.getAutoLayout());
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        model.getAutoLayout().setSimulate(false);
 
         return line;
     }
@@ -1094,6 +1096,7 @@ public class testACompulsoryTurnIsNotAQuestion
             final Layout again = model.getAutoLayout();
 
             assertTrue(again != null && again != rail, "precondition: the railway was not built again");
+            again.setSimulate(false);
 
             assertTrue(again.getTimetable().size() == 1, "precondition: the timetable did not come back with the setup: "
                 + again.getTimetable());

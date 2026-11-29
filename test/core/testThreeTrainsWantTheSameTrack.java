@@ -312,7 +312,6 @@ public class testThreeTrainsWantTheSameTrack
     private static String railway(JSONArray points, JSONArray edges)
     {
         return new JSONObject().put("points", points).put("edges", edges).put("minDelay", 0).put("maxDelay", 1)
-            .put("defaultLocSpeed", 35).put("atomicRoutes", false).put("timetable", new JSONArray())
-            .put("simulate", true).toString();
+            .put("defaultLocSpeed", 35).put("atomicRoutes", false).put("timetable", new JSONArray()).toString();
     }
 }

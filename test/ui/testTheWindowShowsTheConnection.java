@@ -19,8 +19,8 @@ import support.WindowField;
 
 /**
  * The main window shows the state of the connection to the Central Station: the keyboard tab's line names the station
- * and "(UDP)" once a CS3's TCP connection has been given up for UDP; in the lower right a pill with the latency while it
- * answers, the warning triangle while it is not answering, or red throughout a simulation.
+ * and "(UDP)" once a CS3's TCP connection has been given up for UDP; in the lower right a dot and the latency while it
+ * answers, a red triangle with words while it is not answering or not connected, or a yellow one throughout a simulation.
  */
 public class testTheWindowShowsTheConnection
 {
@@ -34,6 +34,7 @@ public class testTheWindowShowsTheConnection
     private static String simulatedTip;
     private static boolean simulatedShown;
     private static String simulatedLine;
+    private static String simulatedText;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -49,14 +50,9 @@ public class testTheWindowShowsTheConnection
 
         Components.onTheEventThread(() ->
         {
-            simulatedIcon = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-            java.awt.Graphics2D g = simulatedIcon.createGraphics();
-
-            triangle.getIcon().paintIcon(triangle, g, 0, 0);
-            g.dispose();
-
+            simulatedIcon = drawnIcon(triangle);
             simulatedTip = triangle.getToolTipText();
+            simulatedText = triangle.getText();
             simulatedShown = triangle.isVisible();
             simulatedLine = ((JLabel) WindowField.of(ui, "latencyLabel")).getText();
             return null;
@@ -68,32 +64,179 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * In a simulation there is no Central Station to answer: the triangle shows from the start, red,
-     * and its tooltip says TrainControl is not connected (FR-228).
+     * In a simulation there is no Central Station to answer: the triangle shows from the start, yellow, with the words
+     * Simulation Mode, and its tooltip says TrainControl is simulating (FR-267).
      *
-     * MUTATION: drop `simulated ||` from `triangle` in `TrainControlUI.markTheConnection`, or have `RowIcons.warning`
-     * fill amber whatever `red` asks, and this fails.
+     * MUTATION: pass `simulated` rather than `!simulated` to `RowIcons.warning` in `TrainControlUI.markTheConnection`, or
+     * drop the simulation's words, and this fails.
      */
     @Test
-    public void testASimulationShowsTheRedTriangleFromTheStart() throws Exception
+    public void testASimulationShowsTheYellowTriangleFromTheStart() throws Exception
     {
         assertTrue(simulatedShown, "no triangle in a simulation");
+        assertEquals(simulatedText, org.traincontrol.util.I18n.t("ui.main.simulationMode"), "the words in a simulation");
         assertEquals(simulatedTip, org.traincontrol.util.I18n.t("ui.main.tooltip.simulation"),
             "the triangle does not say TrainControl is simulating");
+        assertEquals(triangleColor(simulatedIcon), "yellow", "the simulation's triangle");
+    }
 
-        int red = 0, amber = 0, light = 0;
+    /** "red" or "yellow" for a 16 px triangle drawn all of one of them, else its counts of each. */
+    private static String triangleColor(java.awt.image.BufferedImage drawn)
+    {
+        int red = 0, amber = 0;
 
-        for (int argb : simulatedIcon.getRGB(0, 0, 16, 16, null, 0, 16))
+        for (int argb : drawn.getRGB(0, 0, 16, 16, null, 0, 16))
         {
             if ((argb >>> 24) < 255) continue;
 
             if (amber(argb)) amber++;
             if (((argb >> 16) & 255) > 180 && ((argb >> 8) & 255) < 80 && (argb & 255) < 80) red++;
-            if (((argb >> 16) & 255) > 220 && ((argb >> 8) & 255) > 220 && (argb & 255) > 220) light++;
         }
 
-        assertTrue(red > 40 && amber == 0, "the triangle is not red: " + red + " red and " + amber + " amber pixels");
-        assertTrue(light >= 4, "the triangle's mark does not read light on the red: " + light + " light pixels");
+        return red > 40 && amber == 0 ? "red" : amber > 40 && red == 0 ? "yellow" : red + " red, " + amber + " amber";
+    }
+
+    /** The corner's triangle as it is drawn now, by `triangleColor`. */
+    private static String triangleColor()
+    {
+        JLabel mark = WindowField.of(ui, "connectionMark");
+
+        return Components.onTheEventThread(() -> triangleColor(drawnIcon(mark)));
+    }
+
+    /** The label's 16 px icon drawn alone; on the event thread. */
+    private static java.awt.image.BufferedImage drawnIcon(JLabel label)
+    {
+        java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = drawn.createGraphics();
+
+        label.getIcon().paintIcon(label, g, 0, 0);
+        g.dispose();
+        return drawn;
+    }
+
+    /** Where the label's painter puts its icon beside `text`, in the label; on the event thread. */
+    private static java.awt.Rectangle iconIn(JLabel label, String text)
+    {
+        java.awt.Rectangle icon = new java.awt.Rectangle();
+
+        SwingUtilities.layoutCompoundLabel(label, label.getFontMetrics(label.getFont()), text, label.getIcon(),
+            label.getVerticalAlignment(), label.getHorizontalAlignment(), label.getVerticalTextPosition(),
+            label.getHorizontalTextPosition(), new java.awt.Rectangle(label.getSize()), icon, new java.awt.Rectangle(),
+            label.getIconTextGap());
+        return icon;
+    }
+
+    /** The corner's icon: "Dot", "TurningArc" (the spinner) or "triangle" (`RowIcons.warning`). */
+    private static String iconKind()
+    {
+        JLabel mark = WindowField.of(ui, "connectionMark");
+        String name = Components.onTheEventThread(() -> mark.getIcon().getClass().getSimpleName());
+
+        return name.isEmpty() ? "triangle" : name;
+    }
+
+    /** Shows or hides the window, as the operator would. */
+    private static void shown(boolean visible)
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.setVisible(visible);
+            return null;
+        });
+    }
+
+    /** The tooltip while the station is not answering, naming the ping interval. */
+    private static String notAnsweringTip()
+    {
+        return org.traincontrol.util.I18n.f("ui.main.tooltip.stationNotAnswering", TrainControlUI.PING_INTERVAL / 1000);
+    }
+
+    /**
+     * While a connected station is not answering the spinner turns, its timer running only then and only on screen:
+     * not while the station answers, not with the window hidden, and not once the station answers again; the tooltip
+     * names how often TrainControl tries (FR-267).
+     *
+     * MUTATION: start `spin` whatever the corner shows, or leave the interval out of the tooltip, in
+     * `TrainControlUI.markTheConnection`, and this fails.
+     */
+    @Test
+    public void testTheSpinnerTurnsOnlyWhileReconnecting() throws Exception
+    {
+        javax.swing.Timer spin = (javax.swing.Timer) Reflect.get(TrainControlUI.class, ui, "spin");
+        model.setNetworkCommState(true);
+
+        try
+        {
+            shown(true);
+            pill(12);
+            assertFalse(spin.isRunning(), "the spinner's timer runs while the station answers");
+
+            notAnswering(true);
+            assertEquals(iconKind(), "TurningArc", "no spinner while not answering");
+            assertTrue(spin.isRunning(), "the spinner does not turn while not answering");
+            assertEquals(mark()[1], "Connection lost. TrainControl retries every " + TrainControlUI.PING_INTERVAL / 1000
+                + " seconds; Power OFF still uses any working connection.", "the tooltip while not answering");
+
+            shown(false);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertFalse(spin.isRunning(), "the spinner's timer runs with the window hidden");
+            shown(true);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertTrue(spin.isRunning(), "the spinner did not turn again once the window showed");
+
+            notAnswering(false);
+            assertFalse(spin.isRunning(), "the spinner's timer runs after the station answered");
+        }
+        finally
+        {
+            notAnswering(false);
+            shown(false);
+            disconnect();
+        }
+    }
+
+    /**
+     * Nor does it turn while the window is minimized, which still counts as showing: it stops when the window is
+     * minimized while reconnecting and turns again once the window is restored (FR-267).
+     *
+     * MUTATION: drop the minimized check from `TrainControlUI.spinWhileShown`, or its window state listener, and this
+     * fails.
+     */
+    @Test
+    public void testTheSpinnerStopsWhileTheWindowIsMinimized() throws Exception
+    {
+        javax.swing.Timer spin = (javax.swing.Timer) Reflect.get(TrainControlUI.class, ui, "spin");
+        model.setNetworkCommState(true);
+
+        try
+        {
+            shown(true);
+            notAnswering(true);
+            assertTrue(spin.isRunning(), "precondition: the spinner turns while not answering");
+
+            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.ICONIFIED));
+            assertTrue(support.Settle.until(() -> !spin.isRunning(), 5000), "the spinner turns with the window minimized");
+
+            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.NORMAL));
+            assertTrue(support.Settle.until(spin::isRunning, 5000), "the spinner did not turn again once restored");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.NORMAL));
+            notAnswering(false);
+            shown(false);
+            disconnect();
+        }
+    }
+
+    /** The words beside the corner's triangle, or null while it shows the latency's dot (or nothing). */
+    private static String words()
+    {
+        JLabel mark = WindowField.of(ui, "connectionMark");
+
+        return Components.onTheEventThread(() -> mark.isVisible() && mark.getIcon() != null
+            && !mark.getIcon().getClass().getSimpleName().equals("Dot") ? mark.getText() : null);
     }
 
     @AfterClass(alwaysRun = true)
@@ -152,7 +295,7 @@ public class testTheWindowShowsTheConnection
         }
     }
 
-    /** The corner mark laid out: {text (null when hidden), tooltip, width, color inside its left end, preferred width}. */
+    /** The corner mark laid out: {text (null when hidden), tooltip, width, color at its icon's middle, preferred width}. */
     private static Object[] mark()
     {
         JLabel mark = WindowField.of(ui, "connectionMark");
@@ -168,10 +311,11 @@ public class testTheWindowShowsTheConnection
             mark.paint(g);
             g.dispose();
 
-            int inside = mark.isVisible() && mark.getWidth() > 4 ? drawn.getRGB(3, mark.getHeight() / 2) : 0;
+            java.awt.Rectangle icon = iconIn(mark, mark.getText());
+            int middle = mark.isVisible() && icon.width > 0 ? drawn.getRGB(icon.x + icon.width / 2, icon.y + icon.height / 2) : 0;
 
             return new Object[] {mark.isVisible() ? mark.getText() : null, mark.getToolTipText(), mark.getWidth(),
-                color(inside), mark.getPreferredSize().width};
+                color(middle), mark.getPreferredSize().width};
         });
     }
 
@@ -184,17 +328,15 @@ public class testTheWindowShowsTheConnection
         return mark();
     }
 
-    /** "green", "yellow", "red" or "gray" for an opaque pixel of the pill's fills, else its hex. */
+    /** "green", "yellow", "red" or "gray" for a pixel of the dot's colors (FR-267), else its hex. */
     private static String color(int argb)
     {
-        int r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255;
+        int rgb = argb & 0xffffff;
 
         if ((argb >>> 24) < 255) return Integer.toHexString(argb);
-        if (r == 204 && g == 255 && b == 204) return "green";
-        if (r == 255 && g == 255 && b == 128) return "yellow";
-        if (r == 255 && g == 204 && b == 204) return "red";
 
-        return Math.abs(r - g) < 12 && Math.abs(g - b) < 12 && r > 170 && r < 235 ? "gray" : Integer.toHexString(argb);
+        return rgb == 0x28a745 ? "green" : rgb == 0xf0be00 ? "yellow" : rgb == 0xdc2828 ? "red" : rgb == 0xa0a0a0 ? "gray"
+            : Integer.toHexString(argb);
     }
 
     /** Ends a claim that connected: no station, and the window told so. */
@@ -204,36 +346,34 @@ public class testTheWindowShowsTheConnection
         answered();
     }
 
-    /** Whether the corner shows a triangle and no text. */
-    private static boolean triangleAlone()
-    {
-        JLabel mark = WindowField.of(ui, "connectionMark");
-
-        return Components.onTheEventThread(() -> mark.isVisible() && mark.getIcon() != null && mark.getText() == null);
-    }
-
     /**
-     * While a station answers, the corner shows a pill with the latest latency: green to PING_ORANGE (100 ms), yellow to
-     * PING_RED (300 ms), red past it, and ">1 s" past 999 ms (FR-242, FR-248).
+     * While a station answers, the corner shows a dot and the latest latency in plain gray text: the dot green to
+     * PING_ORANGE (100 ms), yellow to PING_RED (300 ms), red past it; the raw figure up to ten seconds, then ">10 s"
+     * (FR-267, OB-527).
      *
-     * MUTATION: color the pill green whatever the latency in `TrainControlUI.markTheConnection`, and this fails.
+     * MUTATION: color the dot green whatever the latency in `TrainControlUI.markTheConnection`, or show ">1 s" past
+     * 999 ms in `TrainControlUI.latencyFigure`, and this fails.
      */
     @Test
-    public void testThePillShowsTheLatencyInItsBracketsColor() throws Exception
+    public void testTheDotShowsTheLatencyInItsBandsColor() throws Exception
     {
+        JLabel mark = WindowField.of(ui, "connectionMark");
         model.setNetworkCommState(true);
 
         try
         {
-            Object[][] cases = {{12.0, "12 ms", "green"}, {100.0, "100 ms", "green"}, {180.0, "180 ms", "yellow"},
-                {300.0, "300 ms", "yellow"}, {420.0, "420 ms", "red"}, {1500.0, ">1 s", "red"}};
+            double[] ms = {12, 100, 180, 300, 420, 1500, 4500, 10000, 12000};
+            String[] figures = {"12 ms", "100 ms", "180 ms", "300 ms", "420 ms", "1500 ms", "4500 ms", "10000 ms", ">10 s"};
+            String[] bands = {"green", "green", "yellow", "yellow", "red", "red", "red", "red", "red"};
 
-            for (Object[] c : cases)
+            for (int i = 0; i < ms.length; i++)
             {
-                Object[] shown = pill((Double) c[0]);
+                Object[] shown = pill(ms[i]);
 
-                assertEquals(shown[0], c[1], "the pill's text at " + c[0] + " ms");
-                assertEquals(shown[3], c[2], "the pill's color at " + c[0] + " ms");
+                assertEquals(shown[0], figures[i], "the figure at " + ms[i] + " ms");
+                assertEquals(shown[3], bands[i], "the dot's color at " + ms[i] + " ms");
+                assertEquals(Components.onTheEventThread(() -> new Object[] {mark.getForeground(), mark.getFont().isPlain()}),
+                    new Object[] {java.awt.Color.GRAY.darker(), true}, "the figure's color and font at " + ms[i] + " ms");
             }
         }
         finally
@@ -243,44 +383,12 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * The pill's fill and text by band, in a plain font: the Go button's green, the tile highlight's yellow and the Stop
-     * button's red, each with a dark text of its hue; gray while waiting (FR-248).
+     * Before the station's first answer the dot is gray with "...", and says it is waiting; the first answer colors it.
      *
-     * MUTATION: derive `Font.BOLD` in `TrainControlUI.installConnectionMark`, or change one text color in
-     * `TrainControlUI.PILL_YELLOW`, and this fails.
+     * MUTATION: show the dot only once `lastLatency` is known in `TrainControlUI.markTheConnection`, and this fails.
      */
     @Test
-    public void testThePillsBandsHaveTheirFillAndTextAndAPlainFont() throws Exception
-    {
-        JLabel mark = WindowField.of(ui, "connectionMark");
-        model.setNetworkCommState(true);
-
-        try
-        {
-            Object[][] bands = {{12.0, new java.awt.Color(204, 255, 204), new java.awt.Color(46, 90, 46)},
-                {180.0, new java.awt.Color(255, 255, 128), new java.awt.Color(90, 90, 30)},
-                {420.0, new java.awt.Color(255, 204, 204), new java.awt.Color(106, 46, 46)}};
-
-            for (Object[] b : bands)
-            {
-                pill((Double) b[0]);
-                assertEquals(Components.onTheEventThread(() -> new Object[] {mark.getBackground(), mark.getForeground(),
-                    mark.getFont().isPlain()}), new Object[] {b[1], b[2], true}, "fill, text and font at " + b[0] + " ms");
-            }
-        }
-        finally
-        {
-            disconnect();
-        }
-    }
-
-    /**
-     * Before the station's first answer the pill is gray with "...", and says it is waiting; the first answer colors it.
-     *
-     * MUTATION: show the pill only once `lastLatency` is known in `TrainControlUI.markTheConnection`, and this fails.
-     */
-    @Test
-    public void testThePillIsGrayUntilTheFirstAnswer() throws Exception
+    public void testTheDotIsGrayUntilTheFirstAnswer() throws Exception
     {
         model.setNetworkCommState(true);
 
@@ -301,10 +409,10 @@ public class testTheWindowShowsTheConnection
 
             Object[] shown = mark();
 
-            assertEquals(shown[0], "...", "the pill's text while connecting");
+            assertEquals(shown[0], "...", "the figure while connecting");
             assertEquals(shown[1], org.traincontrol.util.I18n.t("ui.main.tooltip.connecting"), "the tooltip while connecting");
-            assertEquals(shown[3], "gray", "the pill's color while connecting");
-            assertEquals(pill(12)[3], "green", "the first answer did not color the pill");
+            assertEquals(shown[3], "gray", "the dot's color while connecting");
+            assertEquals(pill(12)[3], "green", "the first answer did not color the dot");
         }
         finally
         {
@@ -313,31 +421,43 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * A station that stops answering while connected shows the yellow triangle in the pill's place, with no text, and
-     * the pill comes back with the next answer; a simulation shows the red triangle (FR-192, FR-228).
+     * A station that stops answering while connected shows the red spinner and Reconnecting... in the dot's place, and
+     * the dot comes back with the next answer; a simulation shows the yellow triangle and Simulation Mode; started
+     * normally with no station, the red triangle and Not Connected (FR-267).
      *
-     * MUTATION: let the pill stand while the station is not answering in `TrainControlUI.markTheConnection`, and this fails.
+     * MUTATION: let the dot stand while the station is not answering, or show nothing with no station, in
+     * `TrainControlUI.markTheConnection`, and this fails.
      */
     @Test
-    public void testTheTrianglesTakeThePillsPlace() throws Exception
+    public void testTheTrianglesSayWhatIsWrong() throws Exception
     {
         model.setNetworkCommState(true);
 
         try
         {
-            assertEquals(pill(12)[0], "12 ms", "precondition: the pill shows");
+            assertEquals(pill(12)[0], "12 ms", "precondition: the dot shows");
 
             notAnswering(true);
-            assertTrue(triangleAlone(), "not answering: no triangle alone");
-            assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.main.tooltip.stationNotAnswering"));
+            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.reconnecting"), "not answering");
+            assertEquals(iconKind(), "TurningArc", "not answering: no spinner");
+            assertEquals(mark()[1], notAnsweringTip());
 
             notAnswering(false);
-            assertEquals(pill(12)[0], "12 ms", "the pill did not come back with the answer");
+            assertEquals(pill(12)[0], "12 ms", "the dot did not come back with the answer");
+            assertNull(words(), "a triangle stayed with the answer");
 
             Reflect.set(MarklinControlStation.class, model, "simulation", true);
             answered();
-            assertTrue(triangleAlone(), "simulation: no triangle alone");
+            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.simulationMode"), "simulation");
+            assertEquals(triangleColor(), "yellow", "simulation");
             assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.main.tooltip.simulation"));
+
+            Reflect.set(MarklinControlStation.class, model, "simulation", false);
+            disconnect();
+            assertEquals(words(), org.traincontrol.util.I18n.t("ui.main.notConnected"), "no station");
+            assertEquals(iconKind(), "triangle", "no station: no triangle");
+            assertEquals(triangleColor(), "red", "no station");
+            assertEquals(mark()[1], org.traincontrol.util.I18n.t("ui.labelNotConnectedToCentralStation"));
         }
         finally
         {
@@ -348,13 +468,13 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * The pill keeps one width whatever it shows, wide enough for "999 ms"; its tooltip names the station, the protocol
-     * and the latency (FR-242).
+     * The dot and figure keep one width whatever figure they show, wide enough for "10000 ms"; the tooltip names the
+     * station, the protocol and the latency (FR-242, FR-267).
      *
-     * MUTATION: size the pill to its text (drop `TrainControlUI.ConnectionPill.getPreferredSize`), and this fails.
+     * MUTATION: size the mark to its text (drop `TrainControlUI.ConnectionMark.getPreferredSize`), and this fails.
      */
     @Test
-    public void testThePillKeepsItsWidthAndNamesTheStation() throws Exception
+    public void testTheDotKeepsItsWidthAndNamesTheStation() throws Exception
     {
         JLabel mark = WindowField.of(ui, "connectionMark");
 
@@ -364,13 +484,16 @@ public class testTheWindowShowsTheConnection
         {
             java.util.Set<String> widths = new java.util.TreeSet<>();
 
-            for (double ms : new double[] {12, 180, 420, 999, 1500}) widths.add(pill(ms)[2] + "/" + mark()[4]);
+            for (double ms : new double[] {12, 180, 420, 999, 1500, 4500, 10000, 12000})
+            {
+                widths.add(pill(ms)[2] + "/" + mark()[4]);
+            }
 
-            int text = Components.onTheEventThread(() -> mark.getFontMetrics(mark.getFont()).stringWidth("999 ms"));
+            int text = Components.onTheEventThread(() -> mark.getFontMetrics(mark.getFont()).stringWidth("10000 ms"));
 
-            assertEquals(widths.size(), 1, "the pill changed width: " + widths);
-            assertTrue((Integer) pill(999)[2] > text, "the pill is narrower than 999 ms: " + widths + ", text " + text);
-            System.out.println("FR-242 pill width/preferred at this scale: " + widths + ", height " + mark.getHeight());
+            assertEquals(widths.size(), 1, "the mark changed width: " + widths);
+            assertTrue((Integer) pill(999)[2] > text, "the mark is narrower than 10000 ms: " + widths + ", text " + text);
+            System.out.println("FR-267 mark width/preferred at this scale: " + widths + ", height " + mark.getHeight());
 
             assertEquals(pill(12)[1], org.traincontrol.util.I18n.f("ui.main.tooltip.connection", "2", "UDP", "12"));
             Reflect.set(MarklinControlStation.class, model, "isCS3", true);
@@ -388,13 +511,14 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * At the main window's narrowest, with a locomotive's two function tabs, the pill fits right of the last tab and
-     * inside the panel (FR-242).
+     * At the main window's narrowest, with a locomotive's two function tabs, the widest figure and each triangle's words
+     * fit right of the last tab and inside the panel, in every language (FR-242, FR-267).
      *
-     * MUTATION: pad the pill by `UIScale.scale(200)` in `TrainControlUI.ConnectionPill.getPreferredSize`, and this fails.
+     * MUTATION: pad the mark by `UIScale.scale(200)` in `TrainControlUI.ConnectionMark.getPreferredSize`, or give
+     * the words a bold font, and this fails.
      */
     @Test
-    public void testThePillFitsBesideTheTabsAtTheNarrowestWindow() throws Exception
+    public void testTheMarkFitsBesideTheTabsAtTheNarrowestWindowInEveryLanguage() throws Exception
     {
         JLabel mark = WindowField.of(ui, "connectionMark");
         javax.swing.JTabbedPane tabs = WindowField.of(ui, "FunctionTabs");
@@ -407,28 +531,32 @@ public class testTheWindowShowsTheConnection
         {
             show(two);
             Components.onTheEventThread(() -> { ui.setSize(ui.getMinimumSize()); ui.validate(); return null; });
-            pill(999);
+            assertEquals((int) Components.onTheEventThread(tabs::getTabCount), 2, "precondition: two tabs");
 
-            Components.onTheEventThread(() ->
+            java.util.Map<String, java.util.List<String>> misfits = support.LanguageFit.everyLanguage(language ->
             {
-                java.awt.Container panel = panel();
-                java.awt.Rectangle at = SwingUtilities.convertRectangle(mark.getParent(), mark.getBounds(), panel);
-                java.awt.Rectangle strip = SwingUtilities.convertRectangle(tabs, tabs.getBoundsAt(tabs.getTabCount() - 1),
-                    panel);
+                java.util.List<String> out = new java.util.ArrayList<>();
 
-                System.out.println("FR-242 at the narrowest window " + ui.getSize() + ": panel " + panel.getWidth()
-                    + ", last tab ends at " + (strip.x + strip.width) + ", room " + (panel.getWidth() - strip.x - strip.width)
-                    + ", pill " + at);
-
-                assertEquals(tabs.getTabCount(), 2, "precondition: two tabs");
-                assertTrue(mark.isVisible() && "999 ms".equals(mark.getText()), "no pill: " + mark.getText());
-                assertTrue(at.x >= strip.x + strip.width, "the pill overlaps the last tab: " + at + " tab " + strip);
-                assertTrue(new java.awt.Rectangle(panel.getSize()).contains(at), "the pill is outside the panel: " + at);
-                return null;
+                out.addAll(fits(language, mark, tabs, pill(10000)[0], "10000 ms"));
+                notAnswering(true);
+                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.reconnecting")));
+                notAnswering(false);
+                Reflect.set(MarklinControlStation.class, model, "simulation", true);
+                answered();
+                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.simulationMode")));
+                Reflect.set(MarklinControlStation.class, model, "simulation", false);
+                disconnect();
+                out.addAll(fits(language, mark, tabs, words(), org.traincontrol.util.I18n.t("ui.main.notConnected")));
+                model.setNetworkCommState(true);
+                return out;
             });
+
+            for (java.util.List<String> found : misfits.values()) assertTrue(found.isEmpty(), "misfits: " + misfits);
         }
         finally
         {
+            Reflect.set(MarklinControlStation.class, model, "simulation", false);
+            notAnswering(false);
             disconnect();
             Components.onTheEventThread(() -> { ui.setSize(was); ui.validate(); return null; });
             show(null);
@@ -436,17 +564,40 @@ public class testTheWindowShowsTheConnection
         }
     }
 
+    /** What does not fit of the mark showing `shown` (it should show `expected`), right of the last tab and in the panel. */
+    private static java.util.List<String> fits(String language, JLabel mark, javax.swing.JTabbedPane tabs, Object shown,
+        String expected)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            ui.validate();
+
+            java.awt.Container panel = panel();
+            java.awt.Rectangle at = SwingUtilities.convertRectangle(mark.getParent(), mark.getBounds(), panel);
+            java.awt.Rectangle strip = SwingUtilities.convertRectangle(tabs, tabs.getBoundsAt(tabs.getTabCount() - 1), panel);
+            java.util.List<String> out = new java.util.ArrayList<>();
+
+            System.out.println("FR-267 " + language + " at the narrowest window: room "
+                + (panel.getWidth() - strip.x - strip.width) + ", \"" + shown + "\" " + at.width + " wide");
+
+            if (!expected.equals(shown)) out.add(language + ": shows " + shown + ", not " + expected);
+            if (at.x < strip.x + strip.width) out.add(language + ": " + shown + " overlaps the last tab: " + at);
+            if (!new java.awt.Rectangle(panel.getSize()).contains(at)) out.add(language + ": " + shown + " is outside: " + at);
+            return out;
+        });
+    }
+
     /**
      * The keyboard tab's line names the station as "Central Station 3 v2.6.1 (TCP)", with no serial number (it goes to
      * the log), leaving out a part not known with its space; v is the leading dotted number of what a CS3 says; "not
-     * connected" with no station, and "Simulation" in a simulation (FR-242, FR-248).
+     * connected" with no station, and empty in a simulation (FR-242, FR-248, FR-267).
      *
      * MUTATION: put the serial number back into the line in `TrainControlUI.nameTheStation`, and this fails.
      */
     @Test
     public void testTheLineNamesTheStation() throws Exception
     {
-        assertEquals(simulatedLine, org.traincontrol.util.I18n.t("ui.main.stationSimulation"), "the line in a simulation");
+        assertEquals(simulatedLine, "", "the line in a simulation");
         assertEquals(latency(), org.traincontrol.util.I18n.t("ui.labelNotConnectedToCentralStation"), "the line unconnected");
 
         model.setNetworkCommState(true);
@@ -619,20 +770,20 @@ public class testTheWindowShowsTheConnection
     public void testStopWearsTheTriangleWhileTheStationIsNotAnswering() throws Exception
     {
         JButton stop = WindowField.of(ui, "PowerOff");
-        JLabel triangle = WindowField.of(ui, "connectionMark");
         String text = Components.onTheEventThread(stop::getText);
         Dimension size = Components.onTheEventThread(stop::getSize);
 
+        model.setNetworkCommState(true);
         answered();
-        assertFalse(triangle.isVisible(), "precondition: the triangle shows while the station answers");
+        assertNull(words(), "precondition: the triangle shows while the station answers");
 
         Reflect.set(NetworkProxy.class, proxy, "replacing", true);
 
         try
         {
             answered();
-            assertTrue(triangle.isVisible(), "no triangle while the connection is replaced");
-            assertEquals(triangle.getToolTipText(), org.traincontrol.util.I18n.t("ui.main.tooltip.stationNotAnswering"),
+            assertNotNull(words(), "no triangle while the connection is replaced");
+            assertEquals(mark()[1], notAnsweringTip(),
                 "the triangle does not say why");
         }
         finally
@@ -641,7 +792,7 @@ public class testTheWindowShowsTheConnection
         }
 
         answered();
-        assertFalse(triangle.isVisible(), "the triangle stayed once the connection was back and answering");
+        assertNull(words(), "the triangle stayed once the connection was back and answering");
 
         // A frame written 2 s ago on a live connection, nothing heard since
         long now = System.nanoTime();
@@ -652,7 +803,7 @@ public class testTheWindowShowsTheConnection
         try
         {
             answered();
-            assertTrue(triangle.isVisible(), "no triangle while a frame has gone unanswered over a second");
+            assertNotNull(words(), "no triangle while a frame has gone unanswered over a second");
         }
         finally
         {
@@ -661,7 +812,7 @@ public class testTheWindowShowsTheConnection
         }
 
         answered();
-        assertFalse(triangle.isVisible(), "the triangle stayed once the frame was answered");
+        assertNull(words(), "the triangle stayed once the frame was answered");
 
         // The pings unanswered for 10 s, as the 5 s watch finds them
         Reflect.set(MarklinControlStation.class, model, "pingOutstandingSince", System.nanoTime() - 10000000000L);
@@ -670,7 +821,7 @@ public class testTheWindowShowsTheConnection
         {
             Reflect.method(TrainControlUI.class, "watchTheConnection").invoke(ui);
             SwingUtilities.invokeAndWait(() -> { });
-            assertTrue(triangle.isVisible(), "no triangle while the pings go unanswered");
+            assertNotNull(words(), "no triangle while the pings go unanswered");
         }
         finally
         {
@@ -678,7 +829,8 @@ public class testTheWindowShowsTheConnection
         }
 
         answered();
-        assertFalse(triangle.isVisible(), "the triangle stayed once the pings were answered");
+        assertNull(words(), "the triangle stayed once the pings were answered");
+        disconnect();
         assertEquals(stop.getToolTipText(), "Escape", "Power OFF's tooltip changed");
         assertEquals(Components.onTheEventThread(stop::getText), text, "Power OFF's text changed");
         Components.onTheEventThread(() -> { ui.validate(); return null; });
@@ -686,8 +838,8 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * The triangle is drawn true at 1x: the mark is mirror-even about the triangle's middle, and a row of amber parts
-     * its dot from the base.
+     * The yellow triangle is drawn true at 1x: the mark is mirror-even about the triangle's middle, and a row of amber
+     * parts its dot from the base.
      *
      * MUTATION: take the `VALUE_STROKE_PURE` hint out of `RowIcons.warning`, or put the dot back on the base, and this
      * fails.
@@ -698,7 +850,8 @@ public class testTheWindowShowsTheConnection
         JButton stop = WindowField.of(ui, "PowerOff");
         JLabel shown = WindowField.of(ui, "connectionMark");
 
-        notAnswering(true);
+        Reflect.set(MarklinControlStation.class, model, "simulation", true);
+        notAnswering(false);
 
         try
         {
@@ -710,15 +863,16 @@ public class testTheWindowShowsTheConnection
                     java.awt.image.BufferedImage.TYPE_INT_RGB);
                 java.awt.Graphics2D g = drawn.createGraphics();
 
+                // The words aside: where the label's painter measures them to the pixel is its own, and this is the icon
+                String words = shown.getText();
+
+                shown.setText(null);
                 row.paint(g);
                 g.dispose();
 
-                // Where the label puts its icon, as its painter does
-                java.awt.Rectangle icon = new java.awt.Rectangle(), unused = new java.awt.Rectangle();
+                java.awt.Rectangle icon = iconIn(shown, null);
 
-                SwingUtilities.layoutCompoundLabel(shown, shown.getFontMetrics(shown.getFont()), null, shown.getIcon(),
-                    shown.getVerticalAlignment(), shown.getHorizontalAlignment(), shown.getVerticalTextPosition(),
-                    shown.getHorizontalTextPosition(), new java.awt.Rectangle(shown.getSize()), icon, unused, 0);
+                shown.setText(words);
 
                 icon = SwingUtilities.convertRectangle(shown, icon, row);
 
@@ -754,6 +908,7 @@ public class testTheWindowShowsTheConnection
         }
         finally
         {
+            Reflect.set(MarklinControlStation.class, model, "simulation", false);
             notAnswering(false);
         }
     }
@@ -861,6 +1016,8 @@ public class testTheWindowShowsTheConnection
         java.awt.Rectangle[] first = new java.awt.Rectangle[1];
         String[] firstTop = new String[1];
 
+        model.setNetworkCommState(true);
+
         try
         {
             for (org.traincontrol.base.Locomotive loc : new org.traincontrol.base.Locomotive[] {one, null, two})
@@ -875,7 +1032,7 @@ public class testTheWindowShowsTheConnection
                 // In a simulation the triangle shows with no help from the connection
                 Reflect.set(MarklinControlStation.class, model, "simulation", true);
                 notAnswering(false);
-                assertTrue(Components.onTheEventThread(triangle::isVisible), what + ": no triangle in a simulation");
+                assertNotNull(words(), what + ": no triangle in a simulation");
 
                 String without = others(tabsShown);
 
@@ -885,10 +1042,10 @@ public class testTheWindowShowsTheConnection
                 try
                 {
                     notAnswering(false);
-                    assertFalse(Components.onTheEventThread(triangle::isVisible), what + ": triangle while answering");
+                    assertNull(words(), what + ": triangle while answering");
                     assertEquals(others(tabsShown), without, what + ": a part moved when the triangle went");
                     notAnswering(true);
-                    assertTrue(Components.onTheEventThread(triangle::isVisible), what + ": no triangle, not answering");
+                    assertNotNull(words(), what + ": no triangle, not answering");
                     assertEquals(others(tabsShown), without, what + ": a part moved when the triangle came");
                 }
                 finally
@@ -926,6 +1083,7 @@ public class testTheWindowShowsTheConnection
         }
         finally
         {
+            disconnect();
             show(null);
             model.deleteLoc("TriangleOne");
             model.deleteLoc("TriangleTwo");

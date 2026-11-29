@@ -2220,16 +2220,14 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * Start Autonomy and Start Timetable, in a session started in simulation with Simulate not ticked in the autonomy
-     * settings, warn first (Adam: "adding a warning popup when you start autonomy when the app is in simulate, and
-     * simulate isn't checked"); declined, nothing starts.  Asked by the one gate after its own refusals, so a press
-     * it refuses (power off) is refused and not asked.
+     * In a simulation Start Autonomy asks nothing about Simulate, even with it turned off in code, and the run starts:
+     * a simulation simulates, so the old "Simulate is not ticked" question is gone (FR-267).
      *
-     * MUTATION: start without asking, and this fails.  So does asking before the gate's refusals, or not at a hand
-     * send.
+     * MUTATION: ask before a run in a simulation with Simulate off, in `TrainControlUI.refusedToSendATrain`, and this
+     * fails.
      */
     @Test
-    public void testStartingUnsimulatedInASimulationWarnsFirst() throws Exception
+    public void testStartingInASimulationAsksNothingAboutSimulate() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
@@ -2239,7 +2237,8 @@ public class testNoSetupEditDuringARun
         {
             assertTrue(ui.getModel().isSimulation(), "precondition: the window is not a simulation");
 
-            // SIMULATE NOT TICKED
+            // SIMULATE TURNED OFF IN CODE, where the old question asked; the power on, which a simulation answers only
+            // where it echoes
             SwingUtilities.invokeAndWait(() ->
             {
                 try
@@ -2252,24 +2251,13 @@ public class testNoSetupEditDuringARun
                 }
             });
 
-            // THE POWER ON, which the gate asks after the warning: a simulation answers the Go only where it echoes
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-
             ui.getModel().go();
-
-            long until = System.currentTimeMillis() + 5000;
-
-            while (!ui.getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
-
-            assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
-
-            String warning = I18n.t("autolayout.ui.warnSimulateNotTicked");
+            assertTrue(support.Components.waitFor(() -> ui.getModel().getPowerState(), 5000), "precondition: the power is not on");
 
             // SOMEBODY THERE to be asked, answering No
             TrainControlUI.setUnattended(false);
 
-            // ONE ANSWERER FOR BOTH DOORS: one per door could still be about when the next asked, answer it, and leave the
-            // next one nothing to see
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
             final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -2277,74 +2265,14 @@ public class testNoSetupEditDuringARun
 
             try
             {
-                for (final String door : new String[] {"startAutonomyActionPerformed", "executeTimetableActionPerformed",
-                    "requestReturnToHome"})
-                {
-                    final boolean returnHome = "requestReturnToHome".equals(door);
-
-                    final java.lang.reflect.Method press = returnHome ? TrainControlUI.class.getMethod(door)
-                        : TrainControlUI.class.getDeclaredMethod(door, java.awt.event.ActionEvent.class);
-
-                    press.setAccessible(true);
-
-                    int before = asked.size();
-
-                    SwingUtilities.invokeAndWait(() ->
-                    {
-                        try
-                        {
-                            press.invoke(ui, returnHome ? new Object[0] : new Object[] {null});
-                        }
-                        catch (Exception e)
-                        {
-                            throw new IllegalStateException(e);
-                        }
-                    });
-
-                    for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-                    List<String> said = new ArrayList<>(asked.subList(before, asked.size()));
-
-                    assertTrue(said.contains(warning), door + " started in a simulation with Simulate not ticked, without"
-                        + " a word: " + said);
-
-                    assertFalse(ui.getModel().getAutoLayout().isAutoRunning(), door + " started after the warning was"
-                        + " declined");
-                }
-
-                // A HAND SEND, through the one door both hand doors go through
-                final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
-
-                Object[] found = null;
-
-                for (org.traincontrol.automation.Point standing : railway.getPoints())
-                {
-                    org.traincontrol.base.Locomotive train = standing.getCurrentLocomotive();
-
-                    if (found != null || train == null) continue;
-
-                    for (List<org.traincontrol.automation.Edge> path : railway.getPossiblePaths(train, false))
-                    {
-                        if (found == null && path != null && !path.isEmpty()) found = new Object[] {path, train};
-                    }
-                }
-
-                assertNotNull(found, "precondition: no train on the railway has a path to be sent along");
-
-                final Object[] hand = found;
-
-                final java.lang.reflect.Method send = TrainControlUI.class.getDeclaredMethod("sendATrainByHand",
-                    org.traincontrol.automation.Layout.class, List.class, org.traincontrol.base.Locomotive.class);
-
-                send.setAccessible(true);
-
-                int before = asked.size();
+                final java.lang.reflect.Method press = Reflect.method(TrainControlUI.class, "startAutonomyActionPerformed",
+                    java.awt.event.ActionEvent.class);
 
                 SwingUtilities.invokeAndWait(() ->
                 {
                     try
                     {
-                        send.invoke(ui, railway, hand[0], hand[1]);
+                        press.invoke(ui, new Object[] {null});
                     }
                     catch (Exception e)
                     {
@@ -2354,52 +2282,16 @@ public class testNoSetupEditDuringARun
 
                 for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-                List<String> said = new ArrayList<>(asked.subList(before, asked.size()));
-
-                assertTrue(said.contains(warning), "a hand send in a simulation with Simulate not ticked was not asked"
-                    + " about (RSA11-C2): " + said);
-
-                // A PRESS THE GATE REFUSES - the power off - is refused, and not asked about first
-                ui.getModel().stop();
-
-                until = System.currentTimeMillis() + 5000;
-
-                while (ui.getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
-
-                assertFalse(ui.getModel().getPowerState(), "precondition: the power is not off");
-
-                final java.lang.reflect.Method timetable = Reflect.method(TrainControlUI.class,
-                    "executeTimetableActionPerformed", java.awt.event.ActionEvent.class);
-
-                before = asked.size();
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        timetable.invoke(ui, new Object[] {null});
-                    }
-                    catch (Exception e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
-
-                for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-                said = new ArrayList<>(asked.subList(before, asked.size()));
-
-                assertTrue(said.contains(I18n.t("autolayout.ui.powerOnToStart")), "precondition: Start Timetable with the"
-                    + " power off was not refused for it: " + said);
-
-                assertFalse(said.contains(warning), "a press the gate refuses - the power off - asked the Simulate question"
-                    + " first (RSA11-C2): " + said);
+                assertEquals(asked, Collections.emptyList(), "Start in a simulation asked first");
+                assertTrue(support.Components.waitFor(() -> ui.getModel().getAutoLayout().isAutoRunning(), 10000),
+                    "Start in a simulation did not start the run");
             }
             finally
             {
                 going.set(false);
-
                 TrainControlUI.setUnattended(true);
+
+                if (ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
             }
         }, ui ->
         {
@@ -4295,7 +4187,7 @@ public class testNoSetupEditDuringARun
     /** What waits for the trains on the Auto tab: its settings, Execute Timetable, the capture toggle and Activate Routes. */
     static final String[] WAITING_FOR_THE_TRAINS = {"minDelay", "maxDelay", "maxLocInactiveSeconds",
         "defaultLocSpeed", "preArrivalSpeedReduction", "maxActiveTrains", "maximumLatency", "atomicRoutes",
-        "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "simulate", "algorithmType", "executeTimetable",
+        "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "algorithmType", "executeTimetable",
         "timetableCapture", "toggleSpecifiedRoutes"};
 
     /**
