@@ -247,6 +247,8 @@ final class LayoutEditorUndo
 
         restoreCaptions(captions);
 
+        if (this.editor.getAutonomyPanel() != null) this.editor.getAutonomyPanel().setupPutBack();
+
         this.editor.refreshGrid();
     }
 }

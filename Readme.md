@@ -483,6 +483,7 @@ Tab icons provided by Freepik.
         - Autonomy
             - A new, empty autonomy setup starts with the same settings as a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
             - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now tries again as it closes, and asks before closing if it still cannot.
+            - Fixed a bug where the `Station Settings` window kept showing the old choices after Undo or Redo in the autonomy editor.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy

@@ -1836,6 +1836,12 @@ public final class StationSettingsWindow extends StationWindowBase
         act(() -> editor.promptTrainList(tile, null, false, which));
     }
 
+    /** Different per side ticked over lists that agree goes with an undo or redo: the setup put back decides. */
+    void forgetPerSideAsk()
+    {
+        perSideAsked = false;
+    }
+
     /** Ticked shows the lists per side, writing nothing; unticked, lists that differ are put to the line's X first. */
     private void pressPerSide()
     {
