@@ -216,7 +216,7 @@ public class testRouteCapture
             RouteCommand.RouteCommandRoute("Yard")), switchLine(7, true).toLine(null), switchLine(7, false).toLine(null),
             switchLine(7, true).toLine(null));
 
-        assertEquals(savedAs(frame), "7,0 | route Yard | 7,1",
+        assertEquals(savedAs(frame), "7,0 | Route Yard | 7,1",
             "three throws of one switch did not settle to one row, or took the user's own rows with them");
 
         javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
@@ -236,7 +236,7 @@ public class testRouteCapture
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
             frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, "Hand",
-                new org.traincontrol.base.Route("Hand", saved));
+                new org.traincontrol.marklin.MarklinRoute(model, "Hand", 47529, saved, 0, null, false, null));
 
             for (String line : captured) frame[0].appendCommand(line);
         });
@@ -318,7 +318,8 @@ public class testRouteCapture
     {
         Display.needed("the route editor is a window - this needs a display");
 
-        final org.traincontrol.gui.RouteEditorWindow frame = capturing("this is not a command", null, "");
+        final org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
+            "this is not a command", null, "");
 
         assertEquals(frame.commandCount(), 0,
             "rubbish was captured as a command");
