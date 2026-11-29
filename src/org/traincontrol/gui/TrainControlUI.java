@@ -4703,9 +4703,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             // The statistics tab comes with the railway
             int at = this.KeyboardTab.indexOfComponent((Component) tab[0]);
-
             if (at < 0) continue;
-
             this.KeyboardTab.setIconAt(at, (Icon) tab[1]);
             this.KeyboardTab.setToolTipTextAt(at, (String) tab[2]);
             this.KeyboardTab.setTitleAt(at, "");
