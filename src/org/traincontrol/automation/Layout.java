@@ -435,7 +435,7 @@ public class Layout
     // Injective by construction - see claimHome.
     private final Map<Locomotive, Point> homeStations;
     
-    /** Where a blank railway, a new configuration (`AutonomyBuilder.Globals`) and a file leaving them out all start. */
+    /** Where a blank railway, a new configuration and a file leaving them out start. */
     public static final int DEFAULT_MIN_DELAY = 1, DEFAULT_MAX_DELAY = 5, DEFAULT_LOC_SPEED = 35;
     public static final boolean DEFAULT_FUNCTIONS_ON_DEPARTURE = true;
     // Additional configuration
@@ -8560,7 +8560,7 @@ public class Layout
             try
             {
                 layout.setDefaultLocSpeed(defaultLocSpeed);
-                // From 0, so the file's pair is judged alone, not against a blank railway's 1 s and 5 s.
+                // From 0, so the file's pair is judged alone.
                 layout.setMinDelay(0);
                 layout.setMaxDelay(maxDelay);
                 layout.setMinDelay(minDelay);

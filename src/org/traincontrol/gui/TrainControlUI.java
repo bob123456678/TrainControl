@@ -293,9 +293,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String SHOW_PAGE_NUMBERS = "ShowPageNumbers";
 
     // Keyboard layout constants
-    public static final String KEYBOARD_QWERTY = "QWERTY";
-    public static final String KEYBOARD_QWERTZ = "QWERTZ";
-    public static final String KEYBOARD_AZERTY = "AZERTY";
+    public static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
 
     public static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
     
