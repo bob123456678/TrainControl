@@ -482,6 +482,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it.
             - Fixed a bug where the main window could cover the layout editor when you opened it just after start-up with `Window Always on Top` ticked.
             - Fixed a bug where the `Exit Guard Signal...` and `Entry Guard Signal...` windows could fall behind the editor when you picked a guard signal in `Station Settings`.
+            - Fixed a bug where the route list could be left partly drawn, or a route's right-click menu not open, when a sync with the Central Station or `Enable Auto Execution` changed a route in the `Routes` tab.
         - Autonomy
             - A new, empty autonomy setup starts with the same settings as a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
             - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now tries again as it closes, and asks before closing if it still cannot.

@@ -18793,10 +18793,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (value != null)
             {
-                String name = ((Route) value).getName();
-
                 // The model's copy while it has one, as an edit or a sync replaces the object and disables the old; a
                 // route the model has just dropped draws from its own value until the list is rebuilt (OB-534).
+                String name = ((Route) value).getName();
                 Route live = model.getRoute(name);
                 Route shown = live != null ? live : (Route) value;
 

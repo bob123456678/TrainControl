@@ -506,8 +506,8 @@ public class testTheRouteListShowsWhatRuns
      * A row whose route the model has just dropped, as a sync's re-read of a station route does before the list is
      * rebuilt, is still drawn under its own name and id, and the list paints (OB-534).
      *
-     * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, `shown = live != null ? live : (Route) value`
-     * to `shown = live`, and the paint throws.
+     * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, read the lock, id and armed state from
+     * `model.getRoute(name)` again instead of `shown`, and the paint throws.
      */
     @Test
     public void testARouteTheModelHasJustDroppedIsStillDrawn() throws Exception
