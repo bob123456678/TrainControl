@@ -524,13 +524,8 @@ public class testTheWindowTakesTheKeyboard
             assertTrue(editor != null && editor.isShowing(), "precondition: the layout editor did not open");
 
             // Past both tries of the raise, FOREGROUND_SETTLE_MS each, asked on the event thread between its events
-            for (int waited = 0; waited < 1200; waited += 50)
-            {
-                Thread.sleep(50);
-
-                assertFalse(Components.onTheEventThread(up.ui::isAlwaysOnTop), "the raise put the window on top over "
-                    + "the layout editor opened meanwhile, " + waited + " ms on");
-            }
+            assertFalse(Components.waitFor(() -> Components.onTheEventThread(up.ui::isAlwaysOnTop), 1000), "the raise"
+                + " put the window on top over the layout editor opened meanwhile");
         }
         finally
         {

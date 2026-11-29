@@ -185,8 +185,7 @@ final class ConnectingNotice
 
         javax.swing.Timer settle = new javax.swing.Timer(FOREGROUND_SETTLE_MS, event ->
         {
-            // The operator's setting back (off while an editor is open), and no second try over an editor opened
-            // meanwhile: this window would stand over its questions
+            // The setting back, off under an editor, which a second try would cover
             this.ui.editorWindows.applyAlwaysOnTop();
 
             if (!this.ui.isActive() && attempt < 2 && !this.ui.editorWindows.isLayoutEditorOpen())

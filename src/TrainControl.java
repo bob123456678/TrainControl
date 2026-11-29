@@ -37,15 +37,8 @@ public class TrainControl
 
             if (!GraphicsEnvironment.isHeadless())
             {
-                // The one failure that has a plain-English cause, said in plain English.
-                //
-                // "Address already in use: Cannot bind" is what a second copy of TrainControl looks
-                // like: the first one holds the port the Central Station talks to.  Told that way it is
-                // one sentence and the user closes the other window; told as the exception, it reads
-                // like a fault in the program with nothing to be done about it.
-                //
-                // The exception still goes to the console and the stack trace still prints, so nothing
-                // is lost for anybody who needs it.
+                // A second copy holds the station's port ("Address already in use: Cannot bind"): said in plain
+                // English, as the exception reads like a fault with nothing to be done.  The console keeps the trace.
                 String said = isPortInUse(e)
                     ? org.traincontrol.util.I18n.t("error.alreadyRunning")
                     : org.traincontrol.util.I18n.f("error.startupFailed", e.getMessage());
