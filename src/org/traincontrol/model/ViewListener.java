@@ -103,6 +103,10 @@ public interface ViewListener
     public void log(Exception e);
     public void stopAllLocs();
     public int syncWithCS2();
+    /** Gives up the sync or rename check still waiting for the station's first answer; whether it did (FR-265). */
+    public boolean cancelSync();
+    /** Whether a sync or rename check is waiting for the station's first answer, so cancelSync would give it up. */
+    public boolean isSyncWaiting();
     public boolean wasLastSyncPartial();
     /** How many of the last sync's count are routes it added or replaced; the rest are locomotives. */
     public int getLastSyncRoutes();

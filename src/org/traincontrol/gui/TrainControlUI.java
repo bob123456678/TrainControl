@@ -5234,6 +5234,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         setVisible(true);
     }
 
+    @Override
+    public void offerToCancelTheSync(java.util.function.BooleanSupplier cancel,
+        java.util.function.BooleanSupplier offered)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            if (contentBehindTheNotice != null) StartupSplash.offerCancel(getContentPane(), cancel, offered);
+        });
+    }
+
     final List<Runnable> afterTheNotice = new ArrayList<>();
 
     final List<JMenu> menusGreyedByTheNotice = new ArrayList<>();
@@ -6623,7 +6633,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.routeListPanel.resetRouteSpinners();
         if (!SwingUtilities.isEventDispatchThread())
         {
-            BusyDialog.Closer busy = BusyDialog.showUntilClosed(this, I18n.t("ui.busySyncingWithCS"));
+            BusyDialog.Closer busy = BusyDialog.showUntilClosed(this, I18n.t("ui.busySyncingWithCS"),
+                this.model::cancelSync, this.model::isSyncWaiting);
             try
             {
                 return this.model.syncWithCS2();
@@ -6637,7 +6648,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Held in an array because a lambda cannot assign a local, and read after the dialog
         // closes - BusyDialog.run does not return until the worker has disposed it
         final int[] result = {-1};
-        BusyDialog.run(this, I18n.t("ui.busySyncingWithCS"), () -> result[0] = this.model.syncWithCS2(), null);
+        BusyDialog.run(this, I18n.t("ui.busySyncingWithCS"), this.model::cancelSync, this.model::isSyncWaiting,
+            () -> result[0] = this.model.syncWithCS2(), null);
         return result[0];
     }
 

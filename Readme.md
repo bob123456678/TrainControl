@@ -467,6 +467,8 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+        - Interface
+            - While TrainControl waits for the Central Station to answer a sync, `Cancel` stops waiting and leaves everything as it was.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
