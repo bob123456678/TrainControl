@@ -41,8 +41,7 @@ public class Layout
     public static final String CB_ROUTE_START = "routeStart";
     public static final String CB_PRE_ARRIVAL = "preArrival";
     
-    // Whether TrainControl answers for the sensors: null follows the simulation; setSimulate decides for this railway
-    // alone, never saved (FR-267)
+    // Whether TrainControl answers for the sensors; null follows the simulation (FR-267)
     private Boolean simulate;
 
     // ms to wait between configuration commands
@@ -1409,9 +1408,8 @@ public class Layout
     }
     
     /**
-     * Overrides, for this railway and in memory only, whether TrainControl answers for the sensors, which otherwise
-     * follows the simulation (FR-267): false lets a simulation be driven by real sensor reports.
-     * @throws Exception while trains run, or to turn it on outside debug mode or while a Central Station is connected
+     * Overrides, in memory, whether TrainControl answers for the sensors (FR-267).
+     * @throws Exception while trains run, or for true outside debug or while connected
      */
     public void setSimulate(boolean simulate) throws Exception
     {
@@ -1481,7 +1479,7 @@ public class Layout
         }
     }
 
-    /** Whether TrainControl answers for the sensors: as `setSimulate` last said, else whether this is a simulation. */
+    /** As `setSimulate` last said, else whether this is a simulation. */
     public boolean isSimulate()
     {
         return this.simulate != null ? this.simulate : control.isSimulation();
@@ -6467,7 +6465,7 @@ public class Layout
 
                     long simEpoch = 0;
 
-                    if (this.isSimulate())
+                    if (isSimulate())
                     {
                         loc.delay(this.getMinDelay(), this.getMaxDelay());
                         simEpoch = simAnnounce(current.getS88());
@@ -6483,7 +6481,7 @@ public class Layout
                     // credits it.
                     seenHere = this.isCurrentLayout() && !occupiedAlready;
                     
-                    if (this.isSimulate())
+                    if (isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
 
@@ -6666,7 +6664,7 @@ public class Layout
                     
                     long simEpoch = 0;
 
-                    if (this.isSimulate())
+                    if (isSimulate())
                     {
                         loc.delay(this.getMinDelay(), this.getMaxDelay());
                         simEpoch = simAnnounce(current.getS88());
@@ -6678,7 +6676,7 @@ public class Layout
                     loc.waitForOccupiedFeedback(current.getS88(),
                         Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, this.retiredRailway);
                        
-                    if (this.isSimulate())
+                    if (isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
 

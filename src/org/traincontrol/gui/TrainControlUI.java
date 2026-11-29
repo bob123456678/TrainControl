@@ -9969,11 +9969,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         simulate.setText(bundle.getString("ui.main.simulate")); // NOI18N
         simulate.setToolTipText(bundle.getString("ui.main.tooltip.simulate")); // NOI18N
         simulate.setFocusable(false);
-        simulate.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseReleased(java.awt.event.MouseEvent evt) {
-                simulateMouseReleased(evt);
-            }
-        });
 
         turnOnFunctionsOnDeparture.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         turnOnFunctionsOnDeparture.setText(bundle.getString("ui.main.turnOnFuncsDeparture")); // NOI18N
@@ -16926,10 +16921,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void turnOnFunctionsOnDepartureMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_turnOnFunctionsOnDepartureMouseReleased
         this.autonomySettingsTab.turnOnFunctionsOnDepartureMouseReleased(evt);
     }//GEN-LAST:event_turnOnFunctionsOnDepartureMouseReleased
-
-    private void simulateMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_simulateMouseReleased
-        // Grayed: the box shows whether a run simulates (FR-267)
-    }//GEN-LAST:event_simulateMouseReleased
 
     private void turnOffFunctionsOnArrivalMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_turnOffFunctionsOnArrivalMouseReleased
         this.autonomySettingsTab.turnOffFunctionsOnArrivalMouseReleased(evt);
