@@ -294,11 +294,14 @@ public class LinuxVis
                     q == null ? null : q.r, p.r));
             }
 
-            if (!p.text.isEmpty() && viewport(l, p.path) == null && cut(p.r, paneL.r) && !(q != null && cut(q.r, paneW.r)))
+            Part edge = p.text.isEmpty() ? null : cutBy(l, p, paneL);
+
+            if (edge != null && !(q != null && cutBy(w, q, paneW) != null))
             {
-                add(found, new Finding("A", "cut", window, p.path, p.label() + " reaches past the window's edge ("
-                    + p.r.x + "," + p.r.y + " " + p.r.width + "x" + p.r.height + " in " + paneL.r.width + "x"
-                    + paneL.r.height + ")", shot, q == null ? null : q.r, p.r));
+                add(found, new Finding("A", "cut", window, p.path, p.label() + " reaches past the edge of "
+                    + (edge == paneL ? "the window" : edge.label()) + " (" + p.r.x + "," + p.r.y + " " + p.r.width + "x"
+                    + p.r.height + " in " + edge.r.x + "," + edge.r.y + " " + edge.r.width + "x" + edge.r.height + ")", shot,
+                    q == null ? null : q.r, p.r));
             }
 
             if (q != null && q.hasIcon() && p.hasIcon() && !q.iconName().equals(p.iconName()))
@@ -349,9 +352,29 @@ public class LinuxVis
         found.putIfAbsent(f.key(), f);
     }
 
-    static boolean cut(Rectangle r, Rectangle pane)
+    /**
+     * What cuts a component off: the first container above it that it reaches past (a tab's page past its tabbed pane),
+     * or the window; null when it fits, or once a scroll viewport is above it.
+     */
+    static Part cutBy(Tree t, Part p, Part pane)
     {
-        return r.x + r.width > pane.width + SLACK || r.y + r.height > pane.height + SLACK || r.x < -SLACK || r.y < -SLACK;
+        for (String at = p.path; at.contains("."); )
+        {
+            at = at.substring(0, at.lastIndexOf('.'));
+            Part a = t.parts.get(at);
+
+            if (a != null && a.simple().equals("JViewport")) return null;
+
+            if (a != null && past(p.r, a.r)) return a;
+        }
+
+        return past(p.r, new Rectangle(0, 0, pane.r.width, pane.r.height)) ? pane : null;
+    }
+
+    static boolean past(Rectangle r, Rectangle in)
+    {
+        return r.x + r.width > in.x + in.width + SLACK || r.y + r.height > in.y + in.height + SLACK || r.x < in.x - SLACK
+            || r.y < in.y - SLACK;
     }
 
     /** The nearest scroll viewport above a path, or null. */

@@ -44,7 +44,7 @@ Findings are catalogued (`docs/tools/catalog-findings.py`) and fixed as usual. R
 
 One Opus and one Fable reviewer read the fixes from step 3 together, repeating until a round finds no new A or B, at most three rounds. Then a battery and the merge to dev.
 
-With that battery, the Linux comparison: `TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh` (WSL Ubuntu with Java 8 and Xvfb; about 3 minutes, 11 when the test slots are busy) draws the windows the language fit classes draw, on Windows and on Linux, and compares their component trees. It must exit 0: a new A or B is fixed, or accepted into `docs/tools/linuxvis-baseline.txt` on Adam's word.
+With that battery, the Linux comparison: `TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh` (WSL Ubuntu with Java 8, Xvfb and Linux's own fonts; about 3 minutes, 11 when the test slots are busy) draws the windows the language fit classes draw, on Windows and on Linux, and compares their component trees against `docs/tools/linuxvis-baseline.txt`, the font names written into the windows that Linux replaces (until FR-280). It must exit 0: a new A or B is fixed, or accepted into the baseline on Adam's word.
 
 ## 5. Readiness, Adam's MTs, master
 

@@ -3,10 +3,11 @@
 # Linux against Windows: draws the windows the language fit classes draw on both systems and compares them (FR-279).
 #
 #     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh               (Git Bash, worktree root; 3 to 11 minutes)
+#     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --windows-fonts  (the same with Windows' fonts on Linux)
 #     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --compare     (compares the last run again; nothing is drawn)
 #     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --pairs       (as --compare, and every pair side by side in pairs/)
 #     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --rebaseline  (accepts the last run's A and B into the baseline)
-#     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --stock       (Linux again without Windows' fonts; needs a full run)
+#     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --stock       (only Linux again, its own fonts; needs a full run)
 #     TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh --selftest    (needs a full run first; about 2 minutes)
 #
 # The four ui.testEveryLanguageFits* classes run in English and German (TC_LANGUAGES=en,de) with TC_TREE_DUMP=1, so
@@ -14,7 +15,10 @@
 # docs/tools/one.sh, prefixed by TC_SLOTRUN when set (a hidden-desktop slot runner).  At the same time Linux: WSL
 # Ubuntu, Java 8, each class in its own Xvfb (1920x1080), from a copy of the worktree in ~/tc/linuxvis (cs2_sample_layout
 # from `git archive HEAD`, LocDB.data from test/LocDB3_0_0.data, never a checkout's live ones).  A red fit claim is
-# not a failure here: only the trees are compared.
+# not a failure here: only the trees are compared.  Linux draws with its own fonts, as a machine without Windows' fonts
+# would: the font names written into the windows (Segoe UI, Tahoma) fall back to Dialog, and those B lines are the
+# baseline until FR-280 replaces the names.  --windows-fonts adds Windows' fonts (/etc/fonts/conf.d/60-windows-fonts.conf)
+# and must find no A or B at all.
 #
 # docs/tools/LinuxVis.java (WSL's Java 21) compares each pair of trees, component by component, and grades:
 #   A  broken on Linux: text wider than its component (more than 3 px), a line of a fit class's *-clipped.txt that
@@ -94,6 +98,8 @@ fi
 [ -f build.xml ] && [ -n "${TC_SCRATCH:-}" ] || { echo "usage: TC_SCRATCH=<dir> sh docs/tools/linuxvis.sh [--compare|--rebaseline|--selftest]" >&2; exit 2; }
 
 started=$(date +%s)
+STOCK=1
+[ "${1:-}" = --windows-fonts ] && STOCK=0
 OUT="$TC_SCRATCH/linuxvis"
 mnt() { echo "/mnt/$(cygpath -m "$1" | sed 's|^\(.\):|\L\1|')"; }
 wsl() { MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- "$@"; }
@@ -123,7 +129,7 @@ esac
 # ---- both systems at once ----
 mkdir -p "$OUT"
 rm -rf "$TC_SCRATCH/language-shots"
-wsl bash "$(mnt "$TOOLS")/linuxvis.sh" --inside "$(mnt "$(pwd)")" "$(mnt "$OUT/linux")" "" 0 $CLASSES > "$OUT/linux-run.txt" 2>&1 &
+wsl bash "$(mnt "$TOOLS")/linuxvis.sh" --inside "$(mnt "$(pwd)")" "$(mnt "$OUT/linux")" "" $STOCK $CLASSES > "$OUT/linux-run.txt" 2>&1 &
 linux=$!
 ${TC_SLOTRUN:-} env TC_TREE_DUMP=1 TC_LANGUAGES=en,de TC_SCRATCH="$TC_SCRATCH" sh docs/tools/one.sh $CLASSES > "$OUT/windows-run.txt" 2>&1
 wait $linux
