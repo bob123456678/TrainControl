@@ -18,6 +18,7 @@ import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
 import support.Reflect;
+import support.SettingsWindow;
 
 /**
  * `testEveryLanguageFits` for the editors and the other windows the menus open, on the frozen railway: the track editor
@@ -142,6 +143,23 @@ public class testEveryLanguageFitsTheEditors
 
             return found;
         }));
+    }
+
+    /**
+     * The main window over the railway, a locomotive on show, fits on every tab, in the language it opened in: a window
+     * keeps the text it was built with.
+     *
+     * MUTATION: have `renderActiveLoc` set `ActiveLocLabel` to the locomotive's name four times over, and this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testTheMainWindowWithALocomotiveFits() throws Exception
+    {
+        SettingsWindow.showOnKeyA(railway.ui, railway.model.getLocomotives().get(0));
+
+        String language = I18n.getLocale().getLanguage().isEmpty() ? "en" : I18n.getLocale().getLanguage();
+
+        LanguageFit.assertNothingClipped("main-window", java.util.Collections.singletonMap(language,
+            LanguageFit.measureNow(LEDGER, "main-window", language, railway.ui, 30)));
     }
 
     /** A window the caller shows, shown. */

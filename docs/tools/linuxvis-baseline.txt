@@ -1,0 +1,1 @@
+# Accepted Linux differences (docs/tools/linuxvis.sh): kind, window, path, then what it was.
