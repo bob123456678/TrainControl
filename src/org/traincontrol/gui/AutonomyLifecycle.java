@@ -635,21 +635,30 @@ public final class AutonomyLifecycle
         String path = ui.localLayoutPath();
         try
         {
-            if (session != null) session.getStore().save();
+            // A session with no setup saved would create one
+            if (session != null && session.exists()) session.getStore().save();
             else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
         }
-        catch (java.io.IOException e)
+        catch (Exception e)
         {
             ui.getModel().log(e);
         }
     }
 
     /**
-     * At exit, writes again every setup renames left lacking; while one still lacks a rename, asks Retry (the default)
-     * or Exit Anyway, which logs the repairs it drops (FR-261).
+     * At exit, writes again every setup renames left lacking; while one still lacks a rename, asks Retry (the default,
+     * also for Escape) or Exit Anyway, which logs the repairs it drops (FR-261).  With the locomotive database unsaved
+     * (`databaseSaved` false) it only logs them: the next start reads the old names, which the setups still have.
      */
-    void writeRenamesBeforeExit(Component c)
+    void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
+        if (!databaseSaved)
+        {
+            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
+            if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING,
+                "autosetup.log.renamesDroppedAtExit", String.join("; ", left));
+            return;
+        }
         Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
         while (true)
         {
@@ -661,7 +670,7 @@ public final class AutonomyLifecycle
                     if (path != null && layout.equals(new File(path))) writeAgain();
                     else AutonomyCompanionStore.saveOnDisk(layout, lacking);
                 }
-                catch (java.io.IOException e)
+                catch (Exception e)
                 {
                     ui.getModel().log(e);
                 }

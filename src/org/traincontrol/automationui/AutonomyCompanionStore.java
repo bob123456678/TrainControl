@@ -585,6 +585,8 @@ public class AutonomyCompanionStore
     {
         if (!exists())
         {
+            // A folder that reads with no setup owes it nothing
+            if (isUsable()) lacking.folders.remove(folder());
             clear();
             return;
         }
@@ -713,7 +715,19 @@ public class AutonomyCompanionStore
             unwritten.remove(entry.getKey());
             lacking.files.remove(configurationFile(entry.getKey()));
         }
+        // Every configuration the folder has is written: a file that is not one of them is gone
+        lacksNothing(false);
         lacking.read.put(folder(), new ArrayList<>(configurations.keySet()));
+    }
+
+    /** Drops what `lacking` says this folder's files lack, and with `all` what the folder itself owes. */
+    private void lacksNothing(boolean all)
+    {
+        synchronized (lacking.files)
+        {
+            lacking.files.keySet().removeIf(file -> folder().equals(file.getParentFile()));
+        }
+        if (all) lacking.folders.remove(folder());
     }
 
     /** The configurations the last save left as they were on disk (it stops at the first write that fails). */
@@ -2230,6 +2244,7 @@ public class AutonomyCompanionStore
         if (note.isFile() && !note.delete()) failed.add(note.getName());
 
         clear();
+        lacksNothing(true);
 
         // Only if it is now empty: a folder somebody keeps something else in is not this method's to remove.
         File folder = folder();

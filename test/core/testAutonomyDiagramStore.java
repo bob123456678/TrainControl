@@ -1384,6 +1384,32 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * A full save leaves no file of its folder lacking a rename, and Delete Everything leaves nothing the folder owes
+     * (FR-261): the exit would otherwise ask, again at every Retry, about a file that is gone.
+     *
+     * MUTATION: in `AutonomyCompanionStore.save` and `deleteEverything`, leave out `lacksNothing`; and this fails.
+     */
+    @Test
+    public void testNoFileIsLeftLackingOnceTheFolderIsWrittenOrEmptied() throws IOException
+    {
+        AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
+        store.shareLacking(record);
+        store.createConfiguration("Main", null);
+        store.save();
+
+        store.lacks(record, java.util.Arrays.asList("Gone"), "Was", "Kept");
+        store.save();
+        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "a full save"
+            + " left a file that is no configuration lacking");
+
+        store.lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
+        store.lacksAll(record, "Old", "New");
+        store.deleteEverything();
+        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "Delete"
+            + " Everything left the folder owing renames");
+    }
+
+    /**
      * Deleting everything removes the files and the decisions, and leaves the track diagram alone.
      */
     @Test

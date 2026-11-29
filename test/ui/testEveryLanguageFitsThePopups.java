@@ -196,7 +196,7 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
         java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class);
+            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         List<String> unnamed = new ArrayList<>();
 
         LanguageFit.assertNothingClipped("popups", LanguageFit.everyLanguage(language ->
@@ -246,7 +246,7 @@ public class testEveryLanguageFitsThePopups
                 new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).lacks(
                     (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) record, java.util.Arrays.asList("Main",
                     "Weekend timetable"), "BR 103 137-6", "BR 103 137-6 Rheingold");
-                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui);
+                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
             }), null));
 
             FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);

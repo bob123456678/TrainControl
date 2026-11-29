@@ -1084,9 +1084,10 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             String exit = support.SourceOf.withoutComments(support.SourceOf.declaration(
                 "private void WindowClosed(java.awt.event.WindowEvent evt)"));
-            int at = exit.indexOf("writeRenamesBeforeExit(");
-            assertTrue(at > exit.indexOf("model.saveState(false)") && at < exit.indexOf("System.exit(0)"), "the exit"
-                + " does not write the renames left after its own saves");
+            int at = exit.indexOf("writeRenamesBeforeExit(this, databaseSaved)");
+            int saved = exit.indexOf("databaseSaved = why == null");
+            assertTrue(saved > exit.indexOf("model.saveState(false)") && at > saved && at < exit.indexOf("System.exit(0)"),
+                "the exit does not write the renames left after its own saves, told whether the database saved");
         }
         finally
         {
@@ -1249,6 +1250,133 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
     }
 
+    /**
+     * A rename left unwritten when the exit's database save failed (Exit Without Saving): the exit neither writes it nor
+     * asks, as the next start reads the old name, and logs it as dropped.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeRenamesBeforeExit`, ignore `databaseSaved`; and this fails.
+     */
+    @Test
+    public void testAnUnsavedDatabaseLeavesTheRenamesUnwrittenAtExit() throws Exception
+    {
+        final String was = "AU unsaved was", name = "AU unsaved renamed";
+        final String configuration = session.getStore().getActiveConfiguration();
+        final java.io.File file = configurationFile(configuration);
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Locomotive loc = model.newMFXLocomotive(was, 0xCF8);
+        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        try
+        {
+            excludedHere(new org.json.JSONArray().put(was), true);
+            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", configuration, name), file);
+            log.addHandler(tap);
+
+            assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")), false, d -> { }).size(), 0, "the exit"
+                + " asked with the database unsaved");
+            assertTrue(text(file).contains(was) && !text(file).contains(name), "the exit wrote the new name though the"
+                + " database keeps the old");
+            assertTrue(logged.contains(I18n.f("autosetup.log.renamesDroppedAtExit", file.getPath() + ": " + name)),
+                "the rename left unwritten was not logged: " + logged);
+        }
+        finally
+        {
+            log.removeHandler(tap);
+            forgetLacking();
+            excludedHere(excluded, false);
+            deleteAll(was, name);
+        }
+    }
+
+    /**
+     * Closing the exit's question (the close box, as Escape does) retries: the file let go meanwhile is written.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeRenamesBeforeExit`, take any answer but Retry as Exit Anyway; and this fails.
+     */
+    @Test
+    public void testClosingTheExitQuestionRetries() throws Exception
+    {
+        final String was = "AU closed was", name = "AU closed renamed";
+        final String configuration = session.getStore().getActiveConfiguration();
+        final java.io.File file = configurationFile(configuration);
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Locomotive loc = model.newMFXLocomotive(was, 0xCF9);
+
+        try
+        {
+            excludedHere(new org.json.JSONArray().put(was), true);
+            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", configuration, name), file);
+
+            java.util.List<Answering.Question> asked;
+            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            {
+                asked = atExit(m -> Answering.press(I18n.t("ui.exitSaveRetry")), true, dialog ->
+                {
+                    closeQuietly(held);
+                    dialog.dispatchEvent(new java.awt.event.WindowEvent(dialog, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                });
+            }
+
+            assertEquals(asked.size(), 1, "not asked once while the file was held");
+            assertTrue(text(file).contains(name) && !text(file).contains(was), "closing the question did not retry");
+        }
+        finally
+        {
+            forgetLacking();
+            excludedHere(excluded, false);
+            deleteAll(was, name);
+        }
+    }
+
+    /**
+     * A rename while a layout folder with no setup is held at the start: once the folder reads and a setup is built
+     * from it, the exit asks nothing and creates no setup there.
+     *
+     * MUTATION: in `AutonomyCompanionStore.load`, keep the folder's record when it reads with no setup, and in
+     * `AutonomyLifecycle.writeAgain`, save the session's store whether or not it has a setup; and this fails.
+     */
+    @Test
+    public void testAHeldFolderWithNoSetupGetsNoneAtExit() throws Exception
+    {
+        final String was = "AU no setup was", name = "AU no setup renamed";
+        final String path = ui.localLayoutPath();
+        final java.io.File setup = new java.io.File(path, "config/autonomy/setup.json");
+        final java.io.File away = new java.io.File(path, "config/autonomy/setup.json.away");
+        final Locomotive loc = model.newMFXLocomotive(was, 0xCE2);
+
+        try
+        {
+            fixture.quiet();
+            setupBuilt(null);
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            try (Answering answering = Answering.start(m -> null))
+            {
+                renameAtSave(loc, name, answering);
+            }
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            assertTrue(setup.renameTo(away), "precondition: setup.json could not be moved away");
+            assertNotNull(Components.onTheEventThread(() -> ui.getAutonomySession()), "precondition: no setup built");
+            assertFalse(setup.exists(), "precondition: building the setup wrote one");
+
+            java.util.List<Answering.Question> asked = atExit(m -> Answering.press(I18n.t("ui.exitAnyway")));
+
+            assertEquals(asked.size(), 0, "the exit asked about a folder with no setup: " + (asked.isEmpty() ? ""
+                : asked.get(0).message));
+            assertFalse(setup.exists(), "the exit created a setup in a folder that had none");
+        }
+        finally
+        {
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            if (away.isFile()) java.nio.file.Files.move(away.toPath(), setup.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            setupBuilt(session);
+            forgetLacking();
+            deleteAll(was, name);
+        }
+    }
+
     /** Renames `loc` to `name` at Save while `file` is held, the door's `line` answered OK: a rename left unwritten. */
     private static void leftAtTheDoor(Locomotive loc, String name, String line, java.io.File file) throws Exception
     {
@@ -1266,16 +1394,23 @@ public class testTheLocomotiveSettingsAutonomyTab
     private static java.util.List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule)
         throws Exception
     {
-        java.lang.reflect.Method write = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class);
+        return atExit(rule, true, d -> { });
+    }
 
-        try (Answering answering = Answering.start(rule))
+    /** As above, after a database save that worked or not, `look` seeing each question first. */
+    private static java.util.List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule,
+        boolean databaseSaved, java.util.function.Consumer<javax.swing.JDialog> look) throws Exception
+    {
+        java.lang.reflect.Method write = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
+
+        try (Answering answering = Answering.start(rule).looking(look))
         {
             SwingUtilities.invokeAndWait(() ->
             {
                 try
                 {
-                    write.invoke(ui.autonomyLifecycle(), ui);
+                    write.invoke(ui.autonomyLifecycle(), ui, databaseSaved);
                 }
                 catch (ReflectiveOperationException e)
                 {
