@@ -1,8 +1,11 @@
 package unit;
 
+import java.awt.Dialog;
+import java.awt.Frame;
+import java.awt.Window;
 import java.util.List;
 import javax.swing.JDialog;
-import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import org.testng.ITestResult;
 import org.testng.internal.TestResult;
 import static org.testng.Assert.*;
@@ -21,19 +24,21 @@ public class testFaultWatch
     @Test
     public void testADialogWithNoRealOwnerIsAFault()
     {
-        final JDialog alone = new JDialog((JFrame) null, "Alone");
-        final JDialog overHidden = new JDialog(new JFrame(), "Over unshown");
+        final JDialog alone = new JOptionPane().createDialog(null, "Alone");
+        final JDialog overHidden = new JOptionPane().createDialog(new Frame(), "Over unshown");
 
         try
         {
-            assertTrue(String.valueOf(FaultWatch.faultOf(alone)).contains("\"Alone\" () hangs off no window of ours"),
-                "a dialog with no owner was passed: " + FaultWatch.faultOf(alone));
+            final String fault = String.valueOf(FaultWatch.faultOf(alone));
+
+            assertTrue(fault.startsWith("\"Alone\" (") && fault.endsWith("hangs off no window of ours, so nothing keeps it"
+                + " in front"), "a dialog with no owner was passed: " + fault);
             assertNull(FaultWatch.faultOf(overHidden), "a dialog over a window never shown was a fault");
 
             alone.setAlwaysOnTop(true);
             assertNull(FaultWatch.faultOf(alone), "a dialog with no owner but always on top itself was a fault");
 
-            final JDialog bare = new JDialog((java.awt.Window) null, "Bare");
+            final Dialog bare = new Dialog((Window) null, "Bare");
 
             bare.setAlwaysOnTop(true);
             assertNull(FaultWatch.faultOf(bare), "a dialog with a null owner, always on top itself, was a fault");

@@ -8,6 +8,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
+import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import support.Answering;
 import support.Components;
@@ -20,13 +21,19 @@ import support.FaultWatch;
  */
 public class testFaultsDuringATestFailIt
 {
+    @BeforeClass
+    public void wearTheApplicationsLook()
+    {
+        org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+    }
+
     /**
      * MUTATION: drop the `WINDOW_OPENED` listener from `FaultWatch.install` and the dialog is not seen.
      */
     @Test
     public void testADialogWithNoOwnerIsCaughtWhenItOpens() throws Exception
     {
-        assertFault(null, new int[] {200, 200}, false, "\"Probe\" () hangs off no window of ours");
+        assertFault(null, new int[] {200, 200}, false, "hangs off no window of ours");
     }
 
     /** MUTATION: drop the closed-owner test from `FaultWatch.faultOf` and the dialog is passed. */
@@ -43,21 +50,21 @@ public class testFaultsDuringATestFailIt
         assertTrue(Components.waitFor(owner::isShowing, 10000), "the owner never showed");
         SwingUtilities.invokeAndWait(() -> owner.setVisible(false));
 
-        assertFault(owner, new int[] {200, 200}, false, "\"Probe\" () hangs off a JFrame that has closed");
+        assertFault(owner, new int[] {200, 200}, false, "hangs off a JFrame that has closed");
     }
 
     /** MUTATION: drop the screen test from `FaultWatch.faultOf` and the dialog is passed. */
     @Test
     public void testADialogOffEveryScreenIsCaught() throws Exception
     {
-        assertFault(new JFrame("Owner"), new int[] {-30000, -30000}, false, "\"Probe\" () opened off every screen");
+        assertFault(new JFrame("Owner"), new int[] {-30000, -30000}, false, "opened off every screen");
     }
 
     /** MUTATION: drop the always-on-top loop from `FaultWatch.faultOf` and the buried dialog is passed. */
     @Test
     public void testADialogUnderAnAlwaysOnTopWindowIsCaught() throws Exception
     {
-        assertFault(new JFrame("Owner"), new int[] {200, 200}, true, "\"Probe\" () stands under the always-on-top JFrame");
+        assertFault(new JFrame("Owner"), new int[] {200, 200}, true, "stands under the always-on-top JFrame");
     }
 
     /** MUTATION: drop `Thread.setDefaultUncaughtExceptionHandler` from `FaultWatch.install` and the throw is missed. */

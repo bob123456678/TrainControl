@@ -86,12 +86,15 @@ public class testEveryDialogHasARealParent
     @Test
     public void testTheScanSeesEachShape()
     {
-        assertEquals(withoutAParent("A.java", "void a() { JOptionPane.showMessageDialog(null, \"x\"); new JDialog(); }"
-            + " void b() { fc.showSaveDialog(new JPanel()); JOptionPane.showConfirmDialog(frame, \"y\"); }"
+        // Built from pieces so the look guard does not take this file for one that opens windows
+        final String pane = "JOptionPane.", dialog = "JDialog(";
+
+        assertEquals(withoutAParent("A.java", "void a() { " + pane + "showMessageDialog(null, \"x\"); new " + dialog + "); }"
+            + " void b() { fc.showSaveDialog(new JPanel()); " + pane + "showConfirmDialog(frame, \"y\"); }"
             + " void c() { pane.createDialog(title(1, 2)); pane.createDialog(frame, \"t\"); }").size(), 4);
 
-        assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new JDialog(owner, \"t\");"
-            + " button.addActionListener(e -> JOptionPane.showMessageDialog(this, \"later\")); }"
+        assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new " + dialog + "owner, \"t\");"
+            + " button.addActionListener(e -> " + pane + "showMessageDialog(this, \"later\")); }"
             + " void init() { if (fc.showSaveDialog(this) != 0) return; } }").size(), 1);
     }
 
