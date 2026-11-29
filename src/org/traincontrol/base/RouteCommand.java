@@ -37,6 +37,7 @@ public class RouteCommand implements java.io.Serializable
     public static final String LOC_SPEED_PREFIX = "locspeed";
     public static final String LOC_FUNC_PREFIX = "locfunc";
     public static final String LOC_DIRECTION_PREFIX = "locdir";
+    public static final String LOC_REVERSE = "reverse";
     public static final String FEEDBACK_PREFIX = "Feedback";
     
     public static final String COMMAND_ROUTE_PREFIX = "Route";
@@ -54,6 +55,7 @@ public class RouteCommand implements java.io.Serializable
     public static final String KEY_PROTOCOL = "PROTOCOL";
     public static final String KEY_DIRECTION = "DIRECTION";
     public static final String KEY_ACCESSORY_TYPE = "ACCESSORY_TYPE";
+    public static final String KEY_REVERSE = "REVERSE";
 
     // Settings
     
@@ -163,6 +165,17 @@ public class RouteCommand implements java.io.Serializable
     }
     
     /**
+     * Flips the direction the locomotive has when the step runs, which also stops it (FR-264).  Saved as a Forward
+     * direction command marked REVERSE, so 3.1.2 still reads a database or route file with one, and runs it as Forward.
+     */
+    public static RouteCommand locomotiveReverse(String name)
+    {
+        RouteCommand r = RouteCommandLocomotiveDirection(name, DIR_FORWARD);
+        r.commandConfig.put(KEY_REVERSE, Boolean.toString(true));
+        return r;
+    }
+
+    /**
      * Returns a full auto locomotive command
      */
     public static RouteCommand RouteCommandAutoLocomotive(String name, int s88)
@@ -253,9 +266,14 @@ public class RouteCommand implements java.io.Serializable
     
     public boolean isLocomotiveDirection()
     {
-        return this.type == TYPE_LOCOMOTIVE_DIRECTION;
+        return this.type == TYPE_LOCOMOTIVE_DIRECTION && !Boolean.parseBoolean(this.commandConfig.get(KEY_REVERSE));
     }
     
+    public boolean isLocomotiveReverse()
+    {
+        return this.type == TYPE_LOCOMOTIVE_DIRECTION && Boolean.parseBoolean(this.commandConfig.get(KEY_REVERSE));
+    }
+
     public boolean isAutoLocomotive()
     {
         return this.type == TYPE_AUTO_LOCOMOTIVE;
@@ -431,9 +449,9 @@ public class RouteCommand implements java.io.Serializable
         {
             typeString = "Locomotive Speed";
         }
-        else if (this.isLocomotiveDirection())
+        else if (this.type == TYPE_LOCOMOTIVE_DIRECTION)
         {
-            typeString = "Locomotive Direction";
+            typeString = this.isLocomotiveReverse() ? "Stop & Reverse Direction" : "Locomotive Direction";
         }
         else if (this.isFeedback())
         {
@@ -520,6 +538,11 @@ public class RouteCommand implements java.io.Serializable
                 
             case TYPE_LOCOMOTIVE_DIRECTION:
                 String locoDirectionName = jsonObject.getJSONObject("state").getString(KEY_NAME);
+                if (jsonObject.getJSONObject("state").optBoolean(KEY_REVERSE))
+                {
+                    routeCommand = RouteCommand.locomotiveReverse(locoDirectionName);
+                    break;
+                }
                 
                 // Fix error here so this is read correctly
                 Locomotive.locDirection direction = Locomotive.locDirection.valueOf(jsonObject.getJSONObject("state").getString(KEY_DIRECTION)); 
@@ -633,9 +656,10 @@ public class RouteCommand implements java.io.Serializable
         {
             return this.toString() + "\n";
         }
-        else if (this.isLocomotiveDirection())
+        else if (this.isLocomotiveDirection() || this.isLocomotiveReverse())
         {
-            return LOC_DIRECTION_PREFIX + "," + this.getName() + "," + (this.getDirection() == DIR_FORWARD ? "forward" : "backward") + (this.getDelay() > 0 ? "," + this.getDelay() : "") + "\n";
+            String way = this.isLocomotiveReverse() ? LOC_REVERSE : (this.getDirection() == DIR_FORWARD ? "forward" : "backward");
+            return LOC_DIRECTION_PREFIX + "," + this.getName() + "," + way + (this.getDelay() > 0 ? "," + this.getDelay() : "") + "\n";
         }
         else if (this.isLocomotiveSpeed())
         {
@@ -743,17 +767,20 @@ public class RouteCommand implements java.io.Serializable
             String name = parts[1].trim();
             String directionStr = parts[2].trim();
 
-            // Only the two real directions parse; anything else (a typo, "forwards") gets the friendly invalid-line
-            // error rather than silently reversing the locomotive.
-            Locomotive.locDirection direction;
-
+            // Only the two real directions and "reverse" parse; anything else (a typo, "forwards") gets the friendly
+            // invalid-line error rather than silently reversing the locomotive.
+            RouteCommand rc;
             if ("forward".equals(directionStr.toLowerCase()))
             {
-                direction = DIR_FORWARD;
+                rc = RouteCommand.RouteCommandLocomotiveDirection(name, DIR_FORWARD);
             }
             else if ("backward".equals(directionStr.toLowerCase()))
             {
-                direction = DIR_BACKWARD;
+                rc = RouteCommand.RouteCommandLocomotiveDirection(name, DIR_BACKWARD);
+            }
+            else if (LOC_REVERSE.equals(directionStr.toLowerCase()))
+            {
+                rc = RouteCommand.locomotiveReverse(name);
             }
             else
             {
@@ -761,8 +788,6 @@ public class RouteCommand implements java.io.Serializable
                     I18n.f("error.invalidLine", line.trim())
                 );
             }
-
-            RouteCommand rc = RouteCommand.RouteCommandLocomotiveDirection(name, direction);
 
             if (parts.length > 3)
             {

@@ -162,6 +162,8 @@ Conditional routes can be defined for semi-automatic layout operation, such as s
 
 In addition to all Central Station functionality, complex logical expressions are supported.
 
+A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  `Stop & Reverse Direction` turns a locomotive the other way from whichever way it faces when that step runs.  This also stops the locomotive, so to keep it moving, add a `Locomotive Speed` step after it.
+
 ![TrainControl's route editor: each command a row of dropdowns, and its conditions in outlined groups, each with its rule written on its outline](assets/ui_route3.png?raw=true)
 
 **Keyboard**
@@ -476,6 +478,8 @@ Tab icons provided by Freepik.
             - When the Central Station stops answering, a turning red mark says `Reconnecting...` while TrainControl reaches it again by itself; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.
             - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
             - A sync can now be canceled while TrainControl is still waiting for the Central Station to answer: `Cancel` stops waiting and leaves everything as it was. Once data arrives, the sync finishes.
+        - Routes
+            - You can now add `Stop & Reverse Direction` to a route: it turns a locomotive around from whichever way it faces.
     - Bug Fixes
         - Interface
             - On first start, or with `Remember Window Locations` unticked, the main window opens in the middle of the screen instead of its top left corner.

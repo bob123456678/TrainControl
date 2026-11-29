@@ -45,32 +45,26 @@ public final class RouteCapture
         String[] lines = text.split("\n");
         Map<String, String> map = new LinkedHashMap<>();
 
-        for (String line : lines)
+        for (int at = 0; at < lines.length; at++)
         {
+            String line = lines[at];
             String key = dedupKeyOf(line);
-
             String value = line.length() > key.length() ? line.substring(key.length() + 1) : "";
+            String[] fields = line.split(",");
 
             // Rewriting an accessory moves it to the end, so the surviving lines are in the order they were last
             // written; keeping the latest value at the earliest position would invert captured three-way pairs
             // (reaching "right" clicks through "left"), giving turn-before-straight, the one order a three-way must
-            // never be given.
-            map.remove(key);
-            map.put(key, value);
+            // never be given.  A reversal ("locdir,name,reverse") is never merged (FR-264).
+            boolean reversal = fields.length > 2 && RouteCommand.LOC_DIRECTION_PREFIX.equalsIgnoreCase(fields[0].trim())
+                && RouteCommand.LOC_REVERSE.equalsIgnoreCase(fields[2].trim());
+            String slot = reversal ? "\0" + at : key;
+            map.remove(slot);
+            map.put(slot, "".equals(value) ? key : key + "," + value);
         }
 
         StringBuilder filteredCommands = new StringBuilder();
-        for (Map.Entry<String, String> entry : map.entrySet())
-        {
-            if ("".equals(entry.getValue()))
-            {
-                filteredCommands.append(entry.getKey()).append("\n");
-            }
-            else
-            {
-                filteredCommands.append(entry.getKey()).append(",").append(entry.getValue()).append("\n");
-            }
-        }
+        for (String kept : map.values()) filteredCommands.append(kept).append("\n");
 
         return filteredCommands.toString().trim();
     }

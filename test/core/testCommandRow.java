@@ -32,6 +32,7 @@ public class testCommandRow
             RouteCommand.RouteCommandLocomotiveSpeed("BR 628", 0),
             RouteCommand.RouteCommandLocomotiveDirection("BR 628", Locomotive.locDirection.DIR_FORWARD),
             RouteCommand.RouteCommandLocomotiveDirection("BR 628", Locomotive.locDirection.DIR_BACKWARD),
+            RouteCommand.locomotiveReverse("BR 628"),
             RouteCommand.RouteCommandStop(),
             RouteCommand.RouteCommandFunctionsOff()
         );
@@ -110,6 +111,7 @@ public class testCommandRow
             RouteCommand.RouteCommandAccessory(4, Accessory.accessoryDecoderType.DCC, false),
             RouteCommand.RouteCommandLocomotiveSpeed("BR 628", 40),
             RouteCommand.RouteCommandLocomotiveDirection("BR 628", Locomotive.locDirection.DIR_BACKWARD),
+            RouteCommand.locomotiveReverse("BR 628"),
             RouteCommand.RouteCommandFunction("BR 628", 4, true)
         );
 

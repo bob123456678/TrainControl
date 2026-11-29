@@ -39,6 +39,8 @@ public final class CommandRow
         FUNCTION,
         LOCOMOTIVE_SPEED,
         LOCOMOTIVE_DIRECTION,
+        // Stop & Reverse Direction (FR-264): a locomotive and no setting, as it flips whatever direction it has.
+        LOCOMOTIVE_REVERSE,
         STOP,
         FUNCTIONS_OFF,
 
@@ -238,8 +240,8 @@ public final class CommandRow
     public static boolean hasDelay(Kind kind)
     {
         return kind == Kind.ACCESSORY || kind == Kind.SIGNAL || kind == Kind.LOCOMOTIVE_SPEED
-            || kind == Kind.LOCOMOTIVE_DIRECTION || kind == Kind.FUNCTION
-            || kind == Kind.THREE_WAY;
+            || kind == Kind.LOCOMOTIVE_DIRECTION || kind == Kind.LOCOMOTIVE_REVERSE
+            || kind == Kind.FUNCTION || kind == Kind.THREE_WAY;
     }
 
     /** Whether this kind takes a target at all, so the editor can gray the cell. */
@@ -254,7 +256,7 @@ public final class CommandRow
     {
         return kind != Kind.STOP && kind != Kind.FUNCTIONS_OFF
             && kind != Kind.LIGHTS_ON && kind != Kind.AUTONOMY_LIGHTS_ON
-            && kind != Kind.ROUTE;
+            && kind != Kind.ROUTE && kind != Kind.LOCOMOTIVE_REVERSE;
     }
 
     /**
@@ -304,6 +306,10 @@ public final class CommandRow
                 null, command.getDelay());
         }
 
+        if (command.isLocomotiveReverse())
+        {
+            return new CommandRow(Kind.LOCOMOTIVE_REVERSE, command.getName(), "", null, command.getDelay());
+        }
         if (command.isStop()) return new CommandRow(Kind.STOP, "", "");
 
         if (command.isFunctionsOff()) return new CommandRow(Kind.FUNCTIONS_OFF, "", "");
@@ -435,6 +441,9 @@ public final class CommandRow
                         ? Locomotive.locDirection.DIR_BACKWARD
                         : Locomotive.locDirection.DIR_FORWARD);
 
+            case LOCOMOTIVE_REVERSE:
+                requireName();
+                return RouteCommand.locomotiveReverse(target);
             case FUNCTION:
             {
                 requireName();
