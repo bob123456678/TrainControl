@@ -530,8 +530,9 @@ public class testTheArrivalHonoursTheAnswer
 
             run.interrupt();
 
-            layout.setMinDelay(minWas);
+            // Max first: min may never pass it
             layout.setMaxDelay(maxWas);
+            layout.setMinDelay(minWas);
         }
 
         assertEquals(loc.goingForward(), forward, "a train arriving at a terminus on a railway retired on its way was"
