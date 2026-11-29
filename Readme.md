@@ -504,6 +504,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where hand-made speed and direction steps for one locomotive were merged when using `Capture from the layout` in the route editor.
     - Notes
         - If you go back to 3.1.2 after adding `Stop & Reverse Direction` to a route, 3.1.2 still opens your locomotive database but runs that step as a plain change of direction to forward.
+        - If you go back to 3.1.2 after ticking `Different per side` for `Allowed trains` in `Station Settings`, 3.1.2 ignores the lists per side and uses the station's one `Allowed trains` list.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
