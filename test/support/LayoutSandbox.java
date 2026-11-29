@@ -276,6 +276,26 @@ public final class LayoutSandbox
     }
 
     /**
+     * Takes the retired "simulate" off this copy's configurations: the railway no longer writes it (FR-267), so a
+     * snapshot taken before the first capture would hold a key the capture drops.
+     *
+     * @return this sandbox
+     * @throws IOException if a configuration cannot be read or written
+     */
+    public LayoutSandbox withoutTheRetiredSimulate() throws IOException
+    {
+        for (Path file : configurations())
+        {
+            org.json.JSONObject configuration = readJson(file);
+            org.json.JSONObject globals = configuration.optJSONObject("globals");
+
+            if (globals != null && globals.remove("simulate") != null) writeJson(file, configuration);
+        }
+
+        return this;
+    }
+
+    /**
      * Takes every train, home and timetable entry off this copy's autonomy configurations (FR-136): where trains stand
      * is working state, not the railway (`test/layouts/live-snapshot/README.md`, "Not invariants"); a test that needs a
      * train standing calls this, then `standing`.
