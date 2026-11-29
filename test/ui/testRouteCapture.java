@@ -138,6 +138,50 @@ public class testRouteCapture
     }
 
     /**
+     * A captured throw leaves every Stop & Reverse Direction where it was (FR-264): two reversals of one locomotive turn
+     * it twice, so they are not one command, and a reversal does not stand in for the absolute direction before it.
+     *
+     * MUTATION: in `RouteCapture.filterConfigCommands`, key a reversal on `key` like any other line and this fails.
+     */
+    @Test
+    public void testACapturedThrowKeepsEveryReversal() throws Exception
+    {
+        Display.needed("the route editor is a window - this needs a display");
+
+        // The last line is the throw, which settles every row
+        final org.traincontrol.gui.RouteEditorWindow frame = capturing("locdir,BR 86,forward", "locdir,BR 86,reverse",
+            "locdir,BR 86,reverse,5000", RouteCommand.RouteCommandAccessory(1, Accessory.accessoryDecoderType.MM2, true)
+            .toLine(null));
+
+        StringBuilder lines = new StringBuilder();
+
+        for (RouteCommand command : frame.commandsAsSaved())
+        {
+            lines.append(lines.length() == 0 ? "" : " | ").append(command.toLine(null).trim());
+        }
+
+        assertEquals(lines.toString(), "locdir,BR 86,forward | locdir,BR 86,reverse | locdir,BR 86,reverse,5000 | 1,1",
+            "a captured throw merged the reversals, or let one replace the direction before it");
+
+        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
+    }
+
+    /** A new route editor with these lines captured into it in order, on the event thread. */
+    private static org.traincontrol.gui.RouteEditorWindow capturing(String... lines) throws Exception
+    {
+        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
+
+            for (String line : lines) frame[0].appendCommand(line);
+        });
+
+        return frame[0];
+    }
+
+    /**
      * A command the editor has no controls for keeps its PLACE when the rows around it are edited.
      *
      * The order is the route.  A sub-route call sitting between two turnouts has to still sit between
@@ -198,21 +242,12 @@ public class testRouteCapture
     {
         Display.needed("the route editor is a window - this needs a display");
 
-        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+        final org.traincontrol.gui.RouteEditorWindow frame = capturing("this is not a command", null, "");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
-
-            frame[0].appendCommand("this is not a command");
-            frame[0].appendCommand(null);
-            frame[0].appendCommand("");
-        });
-
-        assertEquals(frame[0].commandCount(), 0,
+        assertEquals(frame.commandCount(), 0,
             "rubbish was captured as a command");
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
     }
 
     /**
