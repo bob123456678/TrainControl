@@ -163,8 +163,8 @@ public class testRouteCapture
      * A switch thrown with Capture ticked leaves the user's own "speed 40, Stop & Reverse Direction, speed 30" for one
      * locomotive as it was (OB-529), the shape the Readme recommends: only the rows Capture added are settled.
      *
-     * MUTATION: in `RouteEditorWindow.appendCommand`, settle every row (`earlier.toCommand().toLine(null).trim()` for
-     * `earlier.capturedAs`) and this fails.
+     * MUTATION: in `RouteEditorWindow.appendCommand`, settle the whole table through `RouteCapture.filterConfigCommands`
+     * on each capture, rather than only the earlier captured rows against the new one, and this fails.
      */
     @Test
     public void testACaptureLeavesHandMadeStepsAroundAReversal() throws Exception
