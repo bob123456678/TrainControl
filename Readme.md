@@ -475,13 +475,15 @@ Tab icons provided by Freepik.
             - The lower right of the main window shows a small dot in green, yellow or red beside the Central Station's answer time, which now shows in full past one second (for example `4500 ms`) and as `>10 s` past ten seconds.
             - When the Central Station stops answering, a turning red mark says `Reconnecting...` while TrainControl reaches it again by itself; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.
             - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
-            - While TrainControl waits for the Central Station to answer a sync, `Cancel` stops waiting and leaves everything as it was.
+            - A sync can now be canceled while TrainControl is still waiting for the Central Station to answer: `Cancel` stops waiting and leaves everything as it was. Once data arrives, the sync finishes.
         - Routes
             - A route can now use `Stop & Reverse Direction`, which turns a locomotive around from whichever way it faces.
     - Bug Fixes
         - Interface
-            - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
-            - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
+            - Fixed a bug where the locomotive picture's tooltip, `Turn the power off to manage the icon.`, sometimes did not show when you pointed at the picture with the power on after start-up, also for a locomotive without a picture.
+            - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it.
+        - Autonomy
+            - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now tries again as it closes, and asks before closing if it still cannot.
     - Notes
         - For developers: a simulation started from code with `MarklinControlStation.init` is now always a debug session.
 * v3.1.2 [11/27/2026]
