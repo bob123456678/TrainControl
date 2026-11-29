@@ -473,6 +473,7 @@ Tab icons provided by Freepik.
         - Interface
             - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
             - With `Window Always on Top` ticked, a layout editor opened just after start-up is no longer covered by the main window.
+            - The `Exit Guard Signal...` and `Entry Guard Signal...` windows now stay in front of the editor while `Station Settings` steps aside.
         - Central Station
             - The question asking for the Central Station's address stays in front of other programs.
 * v3.1.2 [11/27/2026]
