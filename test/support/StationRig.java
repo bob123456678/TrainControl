@@ -75,6 +75,9 @@ public final class StationRig implements AutoCloseable
 
             started = window ? TestStation.simulatedWithWindow() : TestStation.simulated();
 
+            // Out of debug, as a user connected to a station is; a simulation starts in it (FR-267)
+            started.debug(false);
+
             // A message counted, so no window warns 15 s on that the station is silent: that modal warning, posted into
             // a later claim, holds the sync whose spinner it opened over until someone answers it (OB-508)
             Reflect.field(MarklinControlStation.class, "numMessagesProcessed").setInt(started, 1);

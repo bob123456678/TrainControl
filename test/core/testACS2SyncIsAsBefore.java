@@ -135,6 +135,8 @@ public class testACS2SyncIsAsBefore
             System.setProperty(Util.DATA_DIR_PROPERTY, Files.createDirectory(root.resolve("data")).toString());
             TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
             model = support.TestStation.simulated();
+            // Out of debug, as a user connected to a station is; a simulation starts in it (FR-267)
+            model.debug(false);
             Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
 
             for (File railway : new File[] {a, a, c, c, local, d, d, e})
