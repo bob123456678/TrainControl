@@ -313,12 +313,14 @@ public class testEveryLanguageFits
             java.awt.Container panel = (java.awt.Container) field.get(ui);
             List<java.awt.Component> leaves = new ArrayList<>();
 
-            // A tab's page is laid out and shown only while its tab is selected
-            if (panel.getParent() instanceof javax.swing.JTabbedPane)
+            // A tab's page is laid out and shown only while its tab, and every tab around it, is selected
+            for (java.awt.Component c = panel; c.getParent() != null; c = c.getParent())
             {
-                ((javax.swing.JTabbedPane) panel.getParent()).setSelectedComponent(panel);
-                ui.validate();
+                if (c.getParent() instanceof javax.swing.JTabbedPane)
+                    ((javax.swing.JTabbedPane) c.getParent()).setSelectedComponent(c);
             }
+
+            ui.validate();
 
             cutIn(panel, panel, language, called, leaves, out);
 
@@ -421,6 +423,41 @@ public class testEveryLanguageFits
         return out;
     }
 
+    /**
+     * The Auto tab's three pages while the Auto tab shows them, which the window walk never does (FR-279: Spanish cut
+     * the start button and a Train Behavior label), and the start button reading Simulate Autonomous Operation.
+     *
+     * MUTATION: give `ui.main.defaultLocSpeed` and `autolayout.ui.toggleRoutes` their old Spanish texts, and Spanish fails.
+     */
+    private static List<String> autoTabCut(TrainControlUI ui, String language)
+    {
+        List<String> out = new ArrayList<>();
+
+        out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page", language, 3));
+        out.addAll(panelCut(ui, "timetablePanel", "Timetable page", language, 2));
+        out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
+
+        javax.swing.JButton start;
+
+        try
+        {
+            start = (javax.swing.JButton) support.Reflect.get(TrainControlUI.class, ui, "startAutonomy");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the start button's field is gone: " + e);
+        }
+
+        String was = start.getText();
+
+        start.setText(I18n.t("ui.main.simulateAutonomy"));
+        out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page in simulation", language, 3));
+        start.setText(was);
+        ui.validate();
+
+        return out;
+    }
+
     private static void cutIn(java.awt.Container panel, java.awt.Container in, String language,
         String called, List<java.awt.Component> leaves, List<String> out)
     {
@@ -512,6 +549,8 @@ public class testEveryLanguageFits
                 found.addAll(stopAllInAWiderFont(ui[0], language));
 
                 found.addAll(routesRowInAWiderFont(ui[0], language));
+
+                found.addAll(autoTabCut(ui[0], language));
 
                 localised.put(language, LanguageFit.textByPath(ui[0]));
             });
