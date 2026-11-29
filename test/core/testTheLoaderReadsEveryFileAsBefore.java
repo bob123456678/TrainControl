@@ -260,6 +260,8 @@ public class testTheLoaderReadsEveryFileAsBefore
         {
             sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
             model = support.TestStation.simulated();
+            // Out of debug, as the golden was written: every simulation starts in debug (FR-267), which logs more
+            model.debug(false);
             model.newMM2Locomotive(ONE, 72);
             model.newMM2Locomotive(TWO, 73);
 
@@ -337,6 +339,57 @@ public class testTheLoaderReadsEveryFileAsBefore
             + (same < got.size() ? got.get(same) : "(the end)")
             + "\n  was " + (same < want.size() ? want.get(same) : "(the end)"));
         assertTrue(want.size() > 1000, "the golden covers the inputs: " + want.size() + " lines");
+    }
+
+    /**
+     * Simulate follows the simulation and is never kept in a file (FR-267): an old file's "simulate": true loads with the
+     * key ignored and nothing said about it, simulating in a simulation and not out of one; toJSON writes no "simulate";
+     * setSimulate(false) still opts a railway out, in memory.
+     *
+     * MUTATION: read "simulate" in `Layout.fromJSON` again, write it in `toJSON`, or default `isSimulate` to false, and
+     * this fails.
+     */
+    @Test
+    public void testAnOldFilesSimulateIsIgnoredAndSimulateFollowsTheSimulation() throws Exception
+    {
+        support.LayoutSandbox sandbox = null;
+        MarklinControlStation model = null;
+        List<String> said = Collections.synchronizedList(new ArrayList<String>());
+        java.util.logging.Handler tap = support.LogTap.everyMessageInto(said);
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        try
+        {
+            sandbox = support.LayoutSandbox.open();
+            model = support.TestStation.simulated();
+
+            String old = new String(Files.readAllBytes(new File("test/autonomy_sanity.json").toPath()), StandardCharsets.UTF_8);
+
+            assertTrue(new JSONObject(old).optBoolean("simulate"), "precondition: the fixture has \"simulate\": true");
+            logger.addHandler(tap);
+
+            Layout simulating = Layout.fromJSON(old, model);
+
+            assertTrue(simulating.isSimulate(), "a simulation's railway does not simulate");
+            assertFalse(new JSONObject(simulating.toJSON()).has("simulate"), "toJSON wrote \"simulate\"");
+            simulating.setSimulate(false);
+            assertFalse(simulating.isSimulate(), "setSimulate(false) did not opt the railway out");
+
+            support.Reflect.set(MarklinControlStation.class, model, "simulation", false);
+
+            Layout real = Layout.fromJSON(old, model);
+
+            assertFalse(real.isSimulate(), "an old file's \"simulate\": true made a railway simulate out of a simulation");
+            assertFalse(String.join(" | ", said).toLowerCase(java.util.Locale.ROOT).contains("simulat"),
+                "the loads said something about simulation: " + said);
+        }
+        finally
+        {
+            logger.removeHandler(tap);
+
+            if (model != null) support.Reflect.set(MarklinControlStation.class, model, "simulation", true);
+            if (sandbox != null) sandbox.close();
+        }
     }
 
     /** Writes the golden to the file named: run on the code before the change. */

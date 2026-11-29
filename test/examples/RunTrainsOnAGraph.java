@@ -21,7 +21,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * "Example train" are invented: replace them with your own track's before handing `run` a real station.
  *
  * Shows `setLocomotivesToRun`, `runLocomotives`, `stopLocomotives`, `stopEveryTrainWhereItIs`, `isRunning`,
- * `setMinDelay`, `setMaxDelay`, `setSimulate`, the locomotive's `setCallback` with `Layout.CB_ROUTE_START`,
+ * `setMinDelay`, `setMaxDelay`, the locomotive's `setCallback` with `Layout.CB_ROUTE_START`,
  * `CB_ROUTE_PROG` and `CB_ROUTE_END`, the layout's own `setCallback`, `getActiveLocomotives`, `getStart`, `getDestination`, `getPointsInActivePath`,
  * `getReachedMilestones`, `getLatestMilestoneS88`, `getLastPointsReached`, `waitForS88Reached`,
  * `getLocomotiveLocation` and the locomotive's `getNumPaths`.
@@ -55,12 +55,10 @@ public class RunTrainsOnAGraph
         layout.createEdge("Platform A", "Crossing");
         layout.createEdge("Crossing", "Platform B");
 
-        // A simulated station has no train to trip the sensors, so let the layout pretend.  Only possible on a
-        // simulated station: the layout refuses on a real one.  The pauses between steps (in seconds) are the pace of
-        // operation; zero keeps the example quick.
+        // A simulated station has no train to trip the sensors, so the layout pretends by itself.  The pauses between
+        // steps (in seconds) are the pace of operation; zero keeps the example quick.
         if (station.isSimulation())
         {
-            layout.setSimulate(true);
             layout.setMinDelay(0);
             layout.setMaxDelay(0);
         }

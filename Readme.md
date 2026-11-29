@@ -467,6 +467,7 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+            - In simulation, `Simulate` in `Autonomy Settings` is ticked by itself and grayed, so autonomy always simulates and starting it no longer asks about `Simulate`.
         - Interface
             - The lower right of the main window shows a small dot in green, yellow or red beside the Central Station's answer time, which now shows in full past one second (for example `4500 ms`) and as `>10 s` past ten seconds.
             - When the Central Station stops answering, a red triangle says `Connection Lost`; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.

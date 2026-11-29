@@ -3303,29 +3303,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return RunGates.whyNoTrainMayBeSent(this, startingAutonomy);
     }
 
-    /** Whether a run started now would not move: in simulation with Simulate not ticked, so no sensor ever reports. */
-    boolean wouldRunUnsimulated()
-    {
-        return this.model != null && this.model.isSimulation() && this.model.hasAutoLayout()
-            && !this.model.getAutoLayout().isSimulate();
-    }
-
-    /** Asks before a run that would not move (`wouldRunUnsimulated`); true if the operator declined. */
-    boolean declinedToRunUnsimulated()
-    {
-        if (isUnattended() || !wouldRunUnsimulated()) return false;
-
-        return JOptionPane.showOptionDialog(dialogParent(), I18n.t("autolayout.ui.warnSimulateNotTicked"),
-            I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            YES_NO_OPTS, YES_NO_OPTS[1]) != 0;
-    }
-
     /** Refuses a send where `whyNoTrainMayBeSent` says so, on the event thread; true when the door must not send. */
     boolean refusedToSendATrain(boolean startingAutonomy)
     {
         final String why = whyNoTrainMayBeSent(startingAutonomy);
 
-        if (why == null) return SwingUtilities.isEventDispatchThread() && declinedToRunUnsimulated();
+        if (why == null) return false;
 
         if (SwingUtilities.isEventDispatchThread())
         {
@@ -15562,7 +15545,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         for (javax.swing.JComponent waits : new javax.swing.JComponent[] {
             this.minDelay, this.maxDelay, this.maxLocInactiveSeconds, this.defaultLocSpeed, this.preArrivalSpeedReduction,
             this.maxActiveTrains, this.maximumLatency, this.atomicRoutes, this.turnOffFunctionsOnArrival,
-            this.turnOnFunctionsOnDeparture, this.simulate, this.algorithmType, this.timetableCapture})
+            this.turnOnFunctionsOnDeparture, this.algorithmType, this.timetableCapture})
         {
             greyWhileTheTrainsRun(waits, busy, why);
         }
@@ -16922,7 +16905,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_turnOnFunctionsOnDepartureMouseReleased
 
     private void simulateMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_simulateMouseReleased
-        this.autonomySettingsTab.simulateMouseReleased(evt);
+        // Grayed: the box shows whether a run simulates (FR-267)
     }//GEN-LAST:event_simulateMouseReleased
 
     private void turnOffFunctionsOnArrivalMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_turnOffFunctionsOnArrivalMouseReleased

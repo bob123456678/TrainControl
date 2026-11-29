@@ -1226,6 +1226,42 @@ public class testStartingAutonomyFromTheWindow
         });
     }
 
+    /**
+     * The autonomy settings' Simulate box shows whether a run simulates and is grayed whatever the mode: ticked in a
+     * simulation, unticked out of one, and still grayed once the run gates are refreshed (FR-267).
+     *
+     * MUTATION: drop the box's `setEnabled(false)` in `AutonomySettingsTab.loadAutoLayoutSettings` and put it back among
+     * the controls `TrainControlUI.refreshWhatWaitsForTheTrains` enables, and this fails.
+     */
+    @Test
+    public void testTheSimulateBoxIsGrayedAndFollowsTheSimulation() throws Exception
+    {
+        javax.swing.JCheckBox box = field("simulate");
+        Object tab = field("autonomySettingsTab");
+        java.lang.reflect.Method load = Reflect.method(tab.getClass(), "loadAutoLayoutSettings");
+        java.lang.reflect.Method gates = Reflect.method(TrainControlUI.class, "refreshWhatWaitsForTheTrains");
+        java.util.concurrent.Callable<String> shown = () -> Components.onTheEventThread(() ->
+        {
+            load.invoke(tab);
+            gates.invoke(ui);
+            return "ticked " + box.isSelected() + ", enabled " + box.isEnabled();
+        });
+
+        assertEquals(shown.call(), "ticked true, enabled false", "the box in a simulation");
+
+        Reflect.set(MarklinControlStation.class, model, "simulation", false);
+
+        try
+        {
+            assertEquals(shown.call(), "ticked false, enabled false", "the box out of a simulation");
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "simulation", true);
+            shown.call();
+        }
+    }
+
     /** Labels Start as the window does once it knows the mode. */
     private static Object relabel() throws ReflectiveOperationException
     {

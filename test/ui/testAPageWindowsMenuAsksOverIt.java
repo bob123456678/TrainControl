@@ -370,27 +370,6 @@ public class testAPageWindowsMenuAsksOverIt
     }
 
     /**
-     * Start in a simulation with Simulate not ticked warns over the window, starting on No; No starts nothing.
-     *
-     * MUTATION: `this` for `dialogParent()` in `declinedToRunUnsimulated`, and it hangs off the main window.
-     */
-    @Test
-    public void testTheSimulateWarningAsksOverTheWindow() throws Exception
-    {
-        stands(mainA);
-
-        railway().setSimulate(false);
-
-        for (Window window : bothWindows())
-        {
-            AskingWindows.assertAsked(startAnsweredNo(window), window, I18n.t("ui.dialogConfirm"),
-                I18n.t("autolayout.ui.warnSimulateNotTicked"), JOptionPane.WARNING_MESSAGE, NO, YES, NO);
-
-            assertFalse(railway().isAutoRunning(), "No started the run");
-        }
-    }
-
-    /**
      * Start with no train to run says so over the window, from the worker it goes on to.
      *
      * MUTATION: `this` for `stillShowing(asked)` at that message in `startAutonomyActionPerformed`, and it hangs off the

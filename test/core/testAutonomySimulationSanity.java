@@ -833,6 +833,7 @@ public class testAutonomySimulationSanity
         {
             Layout layout = new Layout(model);
 
+            layout.setSimulate(false);
             assertFalse(layout.isSimulate(),
                 "precondition: this Layout must run the real guard, not the simulate-mode bypass the "
                     + "soak test above relies on for its own reason to exist");
