@@ -664,10 +664,9 @@ public class AutonomyEditorPanel extends JPanel
         button(nameAll);
 
         // Leaving the page out, from the page itself; ticked, it grays at once and waits for Save.
-        excludePage = new JCheckBox(I18n.t("autosetup.ui.btnExcludeThisPage"));
+        excludePage = newExcludePage();
         excludePage.setToolTipText(wrapped(I18n.t("autosetup.ui.hintExcludeThisPage")));
         excludePage.setFocusable(false);
-        excludePage.setFont(FONT_CONTROL);
         excludePage.addActionListener(e -> setPageExcluded(excludePage.isSelected()));
 
         fillWidth(testButton, whyButton, oneWayButton, nameAll, pickButton);
@@ -7190,6 +7189,15 @@ public class AutonomyEditorPanel extends JPanel
     public JCheckBox getShowIgnored()
     {
         return control(showIgnored);
+    }
+
+    /** @return an Exclude Page box as the panel shows it, its text and font, for the window to measure */
+    public static JCheckBox newExcludePage()
+    {
+        JCheckBox box = new JCheckBox(I18n.t("autosetup.ui.btnExcludeThisPage"));
+
+        box.setFont(FONT_CONTROL);
+        return box;
     }
 
     /** @return the Exclude Page box, for the window to mount under its Page Settings heading, below the mode buttons */

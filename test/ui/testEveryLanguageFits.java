@@ -313,12 +313,10 @@ public class testEveryLanguageFits
             java.awt.Container panel = (java.awt.Container) field.get(ui);
             List<java.awt.Component> leaves = new ArrayList<>();
 
-            // A tab's page is laid out and shown only while its tab, and every tab around it, is selected
-            for (java.awt.Component c = panel; c.getParent() != null; c = c.getParent())
-            {
-                if (c.getParent() instanceof javax.swing.JTabbedPane)
-                    ((javax.swing.JTabbedPane) c.getParent()).setSelectedComponent(c);
-            }
+            // Its own tab selected, as cutIn skips a hidden page; a tabbed pane sizes every page, shown or not, so this
+            // measures the page as the packed window lays it out
+            if (panel.getParent() instanceof javax.swing.JTabbedPane)
+                ((javax.swing.JTabbedPane) panel.getParent()).setSelectedComponent(panel);
 
             ui.validate();
 
@@ -391,6 +389,34 @@ public class testEveryLanguageFits
     }
 
     /**
+     * The Routes tab's sort choice shares the buttons' row in the font in use: it moves to a row of its own only once
+     * the row is cut (FR-279).
+     *
+     * MUTATION: drop `wrapTheRoutesRowIfCut`'s minimum-width condition, or its `getWidth() <= 0` guard (the hidden
+     * page's first layout then wraps), and English fails.
+     */
+    private static List<String> routesRowWraps(TrainControlUI ui, String language)
+    {
+        java.awt.Component sortBy, add;
+
+        try
+        {
+            sortBy = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, "jLabel1");
+            add = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, "AddRouteButton");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("a field of the Routes tab's row is gone: " + e);
+        }
+
+        boolean oneRow = sortBy.getY() < add.getY() + add.getHeight() && add.getY() < sortBy.getY() + sortBy.getHeight();
+
+        return oneRow ? new ArrayList<>() : java.util.Collections.singletonList(language + " Routes tab: \""
+            + ((JLabel) sortBy).getText() + "\" wraps to its own row, at y " + sortBy.getY() + " over the buttons' "
+            + add.getY());
+    }
+
+    /**
      * The Routes tab's bottom row in fonts a quarter larger than Segoe UI, as a machine without Segoe UI draws it wider
      * (FR-279: German on Linux ran 47 px past the page).
      *
@@ -424,8 +450,9 @@ public class testEveryLanguageFits
     }
 
     /**
-     * The Auto tab's three pages while the Auto tab shows them, which the window walk never does (FR-279: Spanish cut
-     * the start button and a Train Behavior label), and the start button reading Simulate Autonomous Operation.
+     * The Auto tab's three pages as the packed window lays them out, which the window walk skips as hidden (FR-279:
+     * Spanish cut the start button and a Train Behavior label), and the start button reading Simulate Autonomous
+     * Operation.
      *
      * MUTATION: give `ui.main.defaultLocSpeed` and `autolayout.ui.toggleRoutes` their old Spanish texts, and Spanish fails.
      */
@@ -547,6 +574,8 @@ public class testEveryLanguageFits
                 found.addAll(panelCut(ui[0], "LocControlPanel", "keyboard tab", language, 20));
 
                 found.addAll(stopAllInAWiderFont(ui[0], language));
+
+                found.addAll(routesRowWraps(ui[0], language));
 
                 found.addAll(routesRowInAWiderFont(ui[0], language));
 

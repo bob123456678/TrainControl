@@ -4809,14 +4809,19 @@ public class LayoutEditor extends PositionAwareJFrame
             || isAutonomyMode();
 
         // As wide as its widest control in the font in use, never narrower than SIDEBAR_WIDTH (FR-279: Linux cut Exclude
-        // Page); the page list keeps its width, its names truncating with the whole name in a tooltip.
+        // Page); the page list keeps its width, its names truncating with the whole name in a tooltip.  Page Settings
+        // counts in both modes, though Autonomy Setup alone shows it, so a mode switch never moves the diagram.
         sidebar = new JPanel()
         {
             @Override
             public Dimension getPreferredSize()
             {
                 Dimension wants = super.getPreferredSize();
-                return new Dimension(Math.max(SIDEBAR_WIDTH, wants.width), wants.height);
+                int wide = Math.max(SIDEBAR_WIDTH, wants.width);
+
+                for (JComponent ruler : pageSettingsRulers)
+                    wide = Math.max(wide, ruler.getPreferredSize().width + getInsets().left + getInsets().right);
+                return new Dimension(wide, wants.height);
             }
             @Override
             public Dimension getMinimumSize()
@@ -5133,6 +5138,10 @@ public class LayoutEditor extends PositionAwareJFrame
         pageSettings.revalidate();
         pageSettings.repaint();
     }
+
+    /** Page Settings' heading and Exclude Page box, never shown: the sidebar's width counts them in both modes. */
+    private final JComponent[] pageSettingsRulers = {heading(I18n.t("autosetup.ui.labelPageSettings")),
+        AutonomyEditorPanel.newExcludePage()};
 
     /** The panel the form built, which the sidebar wraps. */
     private Container formPane;

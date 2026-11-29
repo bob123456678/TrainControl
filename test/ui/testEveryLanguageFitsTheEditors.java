@@ -121,6 +121,76 @@ public class testEveryLanguageFitsTheEditors
         }));
     }
 
+    /**
+     * The sidebar is as wide in Track Diagram as in Autonomy Setup with Page Settings in a font a quarter larger than
+     * Segoe UI, so a mode switch never moves the diagram (FR-279: German on Linux, 150 px against 164).
+     *
+     * MUTATION: leave `pageSettingsRulers` out of the sidebar's width, and German fails.
+     */
+    @Test(timeOut = 240000)
+    public void testTheSidebarKeepsItsWidthAcrossModes() throws Exception
+    {
+        LanguageFit.assertNothingClipped("sidebar-modes", LanguageFit.everyLanguage(language ->
+        {
+            LayoutEditor track = Components.onTheEventThread(() ->
+            {
+                LayoutEditor built = new LayoutEditor(railway.model.getLayout(PAGE), 30, railway.ui, 0);
+
+                built.render();
+                return built;
+            });
+            int trackWide, autonomyWide;
+
+            try
+            {
+                Components.settle();
+                trackWide = sidebarInAWiderFont(track);
+            }
+            finally
+            {
+                FrozenEditor.dispose(track);
+            }
+
+            LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
+
+            try
+            {
+                autonomyWide = sidebarInAWiderFont(editor);
+            }
+            finally
+            {
+                FrozenEditor.dispose(editor);
+            }
+
+            return trackWide == autonomyWide ? java.util.Collections.<String>emptyList()
+                : java.util.Collections.singletonList("the sidebar is " + trackWide + " px in Track Diagram, "
+                    + autonomyWide + " px in Autonomy Setup");
+        }));
+    }
+
+    /** The sidebar's width once Page Settings, shown and measured, has the wider Dialog font. */
+    private static int sidebarInAWiderFont(LayoutEditor editor) throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<java.awt.Component> settings = new java.util.ArrayList<>(java.util.Arrays.asList(
+                (javax.swing.JComponent[]) Reflect.get(LayoutEditor.class, editor, "pageSettingsRulers")));
+
+            settings.addAll(java.util.Arrays.asList(
+                ((java.awt.Container) Reflect.get(LayoutEditor.class, editor, "pageSettings")).getComponents()));
+
+            for (java.awt.Component c : settings)
+                c.setFont(new java.awt.Font(java.awt.Font.DIALOG, c.getFont().getStyle(), Math.round(c.getFont().getSize() * 1.25f)));
+
+            java.awt.Component sidebar = (java.awt.Component) Reflect.get(LayoutEditor.class, editor, "sidebar");
+
+            sidebar.invalidate();
+            editor.validate();
+            assertTrue(sidebar.getWidth() > 0, "the sidebar is not laid out, so nothing was measured");
+            return sidebar.getWidth();
+        });
+    }
+
     /** The route editor on one of the railway's routes fits in every language. */
     @Test(timeOut = 240000)
     public void testTheRouteEditorFitsInEveryLanguage() throws Exception
