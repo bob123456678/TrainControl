@@ -514,6 +514,113 @@ public class testAllowedTrainsPerSide
             "unticking and reticking Trains can stop here changed the grid");
     }
 
+    /**
+     * The editor's undo shows in Station Settings open on the square (OB-533): a row per side set to All goes back to
+     * its list, its names with it.
+     *
+     * MUTATION: drop `setupPutBack` from `LayoutEditorUndo.show`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testUndoOfACellShowsInItsRow() throws Exception
+    {
+        StationSettingsWindow window = editedThenUndone(SET_TO_ALL);
+
+        assertEquals(shown(window, CELL), I18n.t("autosetup.ui.stationWhichWhite"),
+            "the row does not read the undone kind");
+        assertEquals(StationDoors.text(window, CELL + ".names"), MX, "the row does not name the undone list's trains");
+    }
+
+    /**
+     * And undoing Different per side unticked with Yes ticks it again over the lists per side it brought back.
+     *
+     * MUTATION: drop `setupPutBack` from `LayoutEditorUndo.show`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testUndoOfAnUntickShowsTheRowsPerSide() throws Exception
+    {
+        StationSettingsWindow window = editedThenUndone(UNTICK);
+
+        assertTrue(StationDoors.on(window, "station.whichPerSide"), "the undo left Different per side unticked");
+        assertTrue(showing(window, CELL), "the undo left the rows per side hidden");
+        assertEquals(StationDoors.text(window, CELL + ".names"), MX, "the row does not name the undone list's trains");
+    }
+
+    /**
+     * The redo shows too: the cell's All, the lists agreeing again, on the one row.
+     *
+     * MUTATION: drop `setupPutBack` from `LayoutEditorUndo.show`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testRedoOfACellShowsInTheWindow() throws Exception
+    {
+        StationSettingsWindow window = editedThenUndone(SET_TO_ALL);
+
+        redone(window);
+
+        assertTrue(showing(window, "station.whichAll") && StationDoors.on(window, "station.whichAll"),
+            "the window does not read the redone list");
+    }
+
+    /**
+     * And the redo of the untick unticks the box and hides the rows per side, though the undo had ticked it.
+     *
+     * MUTATION: drop the `perSideAsked` reset from `AutonomyEditorPanel.setupPutBack`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testRedoOfAnUntickHidesTheRowsPerSide() throws Exception
+    {
+        StationSettingsWindow window = editedThenUndone(UNTICK);
+
+        redone(window);
+
+        assertFalse(StationDoors.on(window, "station.whichPerSide"), "the redo left Different per side ticked");
+        assertFalse(showing(window, CELL), "the redo left the rows per side showing");
+    }
+
+    private static final String CELL = "station.which.E.through";
+
+    private static final Edit SET_TO_ALL = each -> StationDoors.pick(each, CELL,
+        I18n.t("autosetup.ui.stationWhichAll"));
+    private static final Edit UNTICK = each -> testStationSettingsWindow.resetAnswered(each, "station.whichPerSide",
+        I18n.t("ui.yes"));
+
+    private interface Edit
+    {
+        void on(StationSettingsWindow window) throws Exception;
+    }
+
+    /** Approach's east run-through row on a list, the window open; an undo point, the edit, then the editor's undo. */
+    private StationSettingsWindow editedThenUndone(Edit edit) throws Exception
+    {
+        on(() -> session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX)));
+
+        StationSettingsWindow window = opened();
+        java.lang.reflect.Method snapshot = support.Reflect.method(LayoutEditor.class, "snapshotLayout");
+
+        Components.onTheEventThread(() -> snapshot.invoke(editor));
+        edit.on(window);
+
+        assertFalse(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)),
+            "precondition: the edit kept the lists per side");
+
+        Components.onTheEventThread(() -> { editor.undo(); return null; });
+        Components.settle();
+        StationDoors.current(window);
+
+        return window;
+    }
+
+    /** Read again as a press would, so only the redo can change it, then the editor's redo. */
+    private void redone(StationSettingsWindow window) throws Exception
+    {
+        assertTrue(StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel), approach) == window
+            && StationDoors.on(window, "station.whichPerSide"), "precondition: the undo did not tick the box");
+
+        Components.onTheEventThread(() -> { editor.redo(); return null; });
+        Components.settle();
+        StationDoors.current(window);
+    }
+
     private String grid()
     {
         String[] out = new String[1];

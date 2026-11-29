@@ -2571,6 +2571,14 @@ public class AutonomyEditorPanel extends JPanel
         return stationWindows.stationWindow();
     }
 
+    /** The setup put back under the panel by the editor's undo or redo: read again, Station Settings too (OB-533). */
+    public void setupPutBack()
+    {
+        // Different per side ticked over lists that agree goes with it: the setup put back decides the box
+        if (stationWindows.stationWindow() != null) stationWindows.stationWindow().perSideAsked = false;
+        refresh();
+    }
+
     /** Closes this surface's windows, whose square may be about to move. */
     public void closeStationWindows()
     {

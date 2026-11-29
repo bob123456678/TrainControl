@@ -3036,9 +3036,11 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The editor's undo puts May depart back as it was at the undo point, as it does the page's other settings.
+     * The editor's undo puts May depart back as it was at the undo point, as it does the page's other settings, and the
+     * window open on the station shows it (OB-533).
      *
-     * MUTATION: have the May depart lists set the track beside the station rather than the station, and this fails.
+     * MUTATION: have the May depart lists set the track beside the station rather than the station, or drop
+     * `setupPutBack` from `LayoutEditorUndo.show`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testUndoPutsMayDepartBack() throws Exception
@@ -3056,13 +3058,16 @@ public class testStationSettingsWindow
         Components.onTheEventThread(() -> snapshot.invoke(editor));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
+        Object was = departShows(window);
 
         chooseDepartTowardA(window, square, road);
 
         Components.onTheEventThread(() -> { editor.undo(); return null; });
         Components.settle();
+        StationDoors.current(window);
 
         assertEquals(wayOf(square, road), Direction.BOTH, "the undo did not put May depart back");
+        assertEquals(departShows(window), was, "the window still shows the undone May depart");
 
         return window;
     }
@@ -3082,8 +3087,10 @@ public class testStationSettingsWindow
 
         Components.onTheEventThread(() -> { editor.redo(); return null; });
         Components.settle();
+        StationDoors.current(window);
 
         assertEquals(wayOf(square, road), Direction.TOWARD_A, "the redo did not bring the May depart choice back");
+        assertEquals(departShows(window), towardA(square), "the window does not show the redone May depart");
 
         StationDoors.close(window);
     }
@@ -6857,9 +6864,9 @@ public class testStationSettingsWindow
 
     /**
      * The editor's undo brings back what an X reset, as it does any edit: the reset goes into the setup the undo point
-     * keeps.
+     * keeps, and the window open on the square shows it.
      *
-     * MUTATION: none here; red where there is no X to press.
+     * MUTATION: drop `setupPutBack` from `LayoutEditorUndo.show`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testUndoBringsAResetChoiceBack() throws Exception
@@ -6884,15 +6891,16 @@ public class testStationSettingsWindow
 
         assertEquals(choices(square), set, "the undo did not bring the reset choices back");
 
-        // Opened again, as the window does not read the setup again on an undo
-        StationSettingsWindow again = StationDoors.open(panel, square);
+        // And the window open on the square shows them (OB-533)
+        for (String[] each : RESETS) assertTrue(shows(window, each[1]), each[1] + " hidden after the undo");
 
-        if (!shows(again, "station.priority")) Components.onTheEventThread(() -> { again.openAdvancedForTest(); return null; });
-        StationDoors.current(again);
+        for (String each : new String[] {"station.exitGuard", "station.entryGuard", "station.unavailable"})
+        {
+            assertNotEquals(StationDoors.text(window, each), I18n.t("autosetup.ui.labelNone"),
+                each + " reads None after the undo");
+        }
 
-        for (String[] each : RESETS) assertTrue(shows(again, each[1]), each[1] + " hidden after the undo");
-
-        StationDoors.close(again);
+        StationDoors.close(window);
     }
 
     /**

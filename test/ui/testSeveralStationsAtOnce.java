@@ -1231,6 +1231,43 @@ public class testSeveralStationsAtOnce
     }
 
     /**
+     * The editor's undo shows in the window on several stations as on one (OB-533): their boxes unticked together come
+     * back ticked, and the window no longer says nothing can pass.
+     *
+     * MUTATION: drop `setupPutBack` from `LayoutEditorUndo.show`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheEditorsUndoShowsInTheWindow() throws Exception
+    {
+        List<TileKey> three = stations(3);
+        java.lang.reflect.Method snapshot = Reflect.method(LayoutEditor.class, "snapshotLayout");
+
+        on(() ->
+        {
+            for (TileKey each : three) session.setStopsAndRunsThrough(each, true, true);
+
+            return snapshot.invoke(editor);
+        });
+
+        StationSettingsWindow window = pick(three);
+
+        StationDoors.press(window, "station.stops");
+        StationDoors.press(window, "station.runsThrough");
+        StationDoors.current(window);
+
+        assertTrue(showing(window, "station.closedLine"), "precondition: the window does not say nothing can pass");
+
+        on(() -> { editor.undo(); return null; });
+        Components.settle();
+        StationDoors.current(window);
+
+        assertEquals(read(three, "active"), sameFor(three, null), "precondition: the undo did not put them back");
+        assertTrue(StationDoors.on(window, "station.stops") && StationDoors.on(window, "station.runsThrough"),
+            "the window does not show the boxes the undo ticked");
+        assertFalse(showing(window, "station.closedLine"), "the window still says nothing can pass after the undo");
+    }
+
+    /**
      * While a run holds the setup the window opens read-only for several stations, and a press that gets through anyway
      * is refused and writes nothing.
      *
