@@ -480,6 +480,7 @@ Tab icons provided by Freepik.
             - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
             - On first start, or with `Remember Window Locations` unticked, the main window opens in the middle of the screen instead of its top left corner.
         - Autonomy
+            - Renamed locomotives are no longer lost from the autonomy setup if you quit while one of its files could not be updated: TrainControl tries again as it closes, and asks before closing if it still cannot.
             - A new, empty autonomy setup starts with the same settings as a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
     - Notes
         - For developers: a simulation started from code with `MarklinControlStation.init` is now always a debug session.
