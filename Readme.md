@@ -477,7 +477,7 @@ Tab icons provided by Freepik.
             - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
             - A sync can now be canceled while TrainControl is still waiting for the Central Station to answer: `Cancel` stops waiting and leaves everything as it was. Once data arrives, the sync finishes.
         - Routes
-            - A route can now use `Stop & Reverse Direction`, which turns a locomotive around from whichever way it faces.
+            - You can now add `Stop & Reverse Direction` to a route: it turns a locomotive around from whichever way it faces.
     - Bug Fixes
         - Interface
             - Fixed a bug where the locomotive picture's tooltip, `Turn the power off to manage the icon.`, sometimes did not show when you pointed at the picture with the power on after start-up, also for a locomotive without a picture.
