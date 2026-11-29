@@ -130,14 +130,22 @@ public class testCancelingASync
     {
         StationRig rig = new StationRig(Files.createTempDirectory("tc-cancel").toFile(), hangingCS3(), window);
 
-        assertTrue(rig.model.syncWithCS2() >= 0, "the first sync failed: " + rig.model.getLastSyncError());
-        assertFalse(rig.model.getLocList().isEmpty() || rig.model.getRouteList().isEmpty()
-            || rig.model.getLayoutList().isEmpty(), "precondition: the first sync took locomotives, routes and pages");
+        try
+        {
+            assertTrue(rig.model.syncWithCS2() >= 0, "the first sync failed: " + rig.model.getLastSyncError());
+            assertFalse(rig.model.getLocList().isEmpty() || rig.model.getRouteList().isEmpty()
+                || rig.model.getLayoutList().isEmpty(), "precondition: the first sync took locomotives, routes and pages");
 
-        rig.model.deleteLoc(rig.model.getLocList().get(0));
-        rig.model.deleteRoute(rig.model.getRouteList().get(0));
+            rig.model.deleteLoc(rig.model.getLocList().get(0));
+            rig.model.deleteRoute(rig.model.getRouteList().get(0));
 
-        return rig;
+            return rig;
+        }
+        catch (Exception | Error e)
+        {
+            rig.close();
+            throw e;
+        }
     }
 
     /**
@@ -426,11 +434,12 @@ public class testCancelingASync
         {
             stopHanging();
             Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-            if (rig == null && starting.isDone() && !starting.isCancelled())
+            // A start that failed its claim still ends, now released, and its rig is closed
+            if (rig == null)
             {
                 try
                 {
-                    rig = starting.get();
+                    rig = starting.get(120, TimeUnit.SECONDS);
                 }
                 catch (Exception e)
                 {
