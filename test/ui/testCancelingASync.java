@@ -132,6 +132,9 @@ public class testCancelingASync
 
         try
         {
+            // The window's own start-up work (its demo layout's sync) ends first, so no sync of the claim races it
+            if (window) assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded((TrainControlUI)
+                rig.model.getGUI()), "precondition: the window's start-up sync never ended");
             assertTrue(rig.model.syncWithCS2() >= 0, "the first sync failed: " + rig.model.getLastSyncError());
             assertFalse(rig.model.getLocList().isEmpty() || rig.model.getRouteList().isEmpty()
                 || rig.model.getLayoutList().isEmpty(), "precondition: the first sync took locomotives, routes and pages");
@@ -380,12 +383,13 @@ public class testCancelingASync
             {
                 assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
 
-                door(rig, ui, DEVICE, busy -> Components.press(Components.withText(busy, I18n.t("ui.cancel"))));
-                // Connected, so Sync reads the locomotives for its rename check first, behind its own window
+                // Connected, so Sync reads the locomotives for its rename check first, behind its own window.  First,
+                // while the last sync completed: after a canceled one, the check asks the firmware before the list
                 rig.model.setNetworkCommState(true);
                 door(rig, ui, LOCOS, busy -> SwingUtilities.invokeAndWait(() ->
                     Keys.press(busy.getRootPane(), KeyEvent.VK_ESCAPE)));
                 rig.model.setNetworkCommState(false);
+                door(rig, ui, DEVICE, busy -> Components.press(Components.withText(busy, I18n.t("ui.cancel"))));
                 door(rig, ui, DEVICE, busy -> SwingUtilities.invokeAndWait(() ->
                     busy.dispatchEvent(new WindowEvent(busy, WindowEvent.WINDOW_CLOSING))));
             }
