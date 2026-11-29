@@ -1165,16 +1165,7 @@ public class testStartingAutonomyFromTheWindow
 
         onScreen(() ->
         {
-            AbstractButton copy = Components.onTheEventThread(() ->
-            {
-                ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
-
-                return Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy"));
-            });
-
-            assertNotNull(copy, "precondition: the strip above the diagram offers no Start");
-
-            assertTrue(Settle.until(copy::isShowing, 30000), "precondition: the strip's Start is not on screen");
+            AbstractButton copy = onTheStrip("ui.main.simulateAutonomy");
 
             int[] rights = Components.onTheEventThread(() -> new int[] {
                 copy.getLocationOnScreen().x + copy.getWidth(), diagram.getLocationOnScreen().x + diagram.getWidth()});
@@ -1299,6 +1290,72 @@ public class testStartingAutonomyFromTheWindow
             Reflect.set(MarklinControlStation.class, model, "simulation", true);
             Components.onTheEventThread(() -> relabel());
         }
+    }
+
+    /**
+     * The Autonomy Controls box above the track diagram starts at the diagram's left edge, the look and feel's own
+     * inset (3 px in FlatLaf) inside it, at the window's width and a narrower one (OB-521).  The box leads a
+     * left-aligned row, so its words (the language) cannot move it.
+     *
+     * MUTATION: give `AutonomyOverlayToggle`'s border a left inset of 4 again, and this fails.
+     */
+    @Test
+    public void testTheOverlayBoxStartsAtTheDiagramsLeftEdge() throws Exception
+    {
+        java.awt.Component diagram = field("LayoutArea");
+
+        onScreen(() ->
+        {
+            AbstractButton box = onTheStrip("autosetup.ui.chkShowAutonomy");
+
+            java.awt.Dimension was = Components.onTheEventThread(() -> ui.getSize());
+
+            try
+            {
+                for (int width : new int[] {was.width, was.width - 300})
+                {
+                    int[] lefts = Components.onTheEventThread(() ->
+                    {
+                        ui.setSize(width, was.height);
+                        ui.validate();
+
+                        return new int[] {box.getLocationOnScreen().x, diagram.getLocationOnScreen().x};
+                    });
+
+                    assertTrue(Math.abs(lefts[0] - lefts[1]) <= 2, "at width " + width + " the checkbox starts at x "
+                        + lefts[0] + ", not at the track diagram's left edge, x " + lefts[1]);
+                }
+            }
+            finally
+            {
+                Components.onTheEventThread(() ->
+                {
+                    ui.setSize(was);
+                    ui.validate();
+
+                    return null;
+                });
+            }
+
+            return null;
+        });
+    }
+
+    /** The strip's button saying this key's text, the track diagram's tab shown and the button on screen. */
+    private static AbstractButton onTheStrip(String key) throws Exception
+    {
+        AbstractButton button = Components.onTheEventThread(() ->
+        {
+            ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
+
+            return Components.withText(field("autonomyOverlayToggle"), I18n.t(key));
+        });
+
+        assertNotNull(button, "precondition: the strip above the diagram has no " + I18n.t(key));
+        assertTrue(Settle.until(button::isShowing, 30000), "precondition: the strip's " + I18n.t(key)
+            + " is not on screen");
+
+        return button;
     }
 
     /**
