@@ -4815,16 +4815,13 @@ public class LayoutEditor extends PositionAwareJFrame
             public Dimension getPreferredSize()
             {
                 Dimension wants = super.getPreferredSize();
-
                 return new Dimension(Math.max(SIDEBAR_WIDTH, wants.width), wants.height);
             }
-
             @Override
             public Dimension getMinimumSize()
             {
                 return new Dimension(getPreferredSize().width, 0);
             }
-
             @Override
             public Dimension getMaximumSize()
             {
@@ -4852,9 +4849,7 @@ public class LayoutEditor extends PositionAwareJFrame
         pageSettings.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         sidebar.add(pageSettings);
-
         showPageSettings();
-
         sidebar.add(Box.createVerticalGlue());
 
         // Wrapped, as the generated form has nowhere to put this.

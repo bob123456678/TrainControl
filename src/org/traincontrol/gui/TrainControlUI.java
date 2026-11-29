@@ -4674,22 +4674,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** Set once the Routes tab's sort choice has a row of its own (`wrapTheRoutesRowIfCut`). */
     private boolean routesRowWrapped;
-
-    /**
-     * The Routes tab's sort choice moves to a row of its own, right-aligned over the buttons, when the form's one row
-     * would run past the page in the font in use (FR-279: German on Linux's fonts); the form's row otherwise.
-     */
+    /** The Routes tab's sort choice gets a row over the buttons once the form's row would run past the page (FR-279). */
     private void wrapTheRoutesRowIfCut()
     {
         GroupLayout layout = (GroupLayout) RoutePanel.getLayout();
-
         if (routesRowWrapped || RoutePanel.getWidth() <= 0
             || layout.minimumLayoutSize(RoutePanel).width <= RoutePanel.getWidth()) return;
-
         routesRowWrapped = true;
-
         LayoutStyle.ComponentPlacement related = LayoutStyle.ComponentPlacement.RELATED;
-
         layout.setHorizontalGroup(layout.createSequentialGroup()
             .addContainerGap()
             .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
@@ -4705,7 +4697,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     .addPreferredGap(related).addComponent(BulkEnable)
                     .addPreferredGap(related).addComponent(BulkDisable)))
             .addContainerGap());
-
         layout.setVerticalGroup(layout.createSequentialGroup()
             .addContainerGap()
             .addComponent(routeLabel).addPreferredGap(related)
