@@ -37,8 +37,6 @@ import org.traincontrol.util.Util;
 /**
  * Locomotive icons of this computer's: choosing one, cropping it (FR-022), re-cropping it from the picture it was cut
  * from, cropping the Central Station's picture, and deleting the crops nothing points at any more.
- *
- * The hover tools over the picture, and every field, stay on the window.
  */
 public final class LocomotiveIconActions
 {
@@ -240,7 +238,7 @@ public final class LocomotiveIconActions
             }
             
             JFileChooser fc = new QuickFileChooser(
-                currentPath != null ? currentPath : TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_ICON_FOLDER, new File(".").getAbsolutePath())
+                currentPath != null ? currentPath : Preference.LAST_USED_ICON_FOLDER.text()
             );
 
             fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -251,7 +249,7 @@ public final class LocomotiveIconActions
             // FR-022.  The offer lives in the chooser, beside the files, where the user decides whether the whole
             // picture will fit.
             final JCheckBox crop = new JCheckBox(I18n.t("loc.ui.cropCheckbox"),
-                TrainControlUI.getPrefs().getBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false));
+                Preference.CROP_ICON.flag());
 
             crop.setToolTipText(I18n.t("loc.ui.tooltip.cropCheckbox"));
 

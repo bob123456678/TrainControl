@@ -815,7 +815,7 @@ public final class RouteListPanel
 
             List<String> names = this.ui.getModel().getRouteList();
 
-            if (TrainControlUI.getPrefs().getBoolean(TrainControlUI.ROUTE_SORT_PREF, false))
+            if (Preference.ROUTES_BY_NAME.flag())
             {
                 Collections.sort(names);
             }

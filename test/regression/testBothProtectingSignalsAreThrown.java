@@ -594,8 +594,8 @@ public class testBothProtectingSignalsAreThrown
     {
         Layout layout = new Layout(model);
 
-        layout.setMaxDelay(0);
         layout.setMinDelay(0);
+        layout.setMaxDelay(0);
 
         for (int address : new int[]{47431, 47432, 47433})
         {
@@ -1832,8 +1832,8 @@ public class testBothProtectingSignalsAreThrown
     {
         Layout layout = new Layout(model);
 
-        layout.setMaxDelay(0);
         layout.setMinDelay(0);
+        layout.setMaxDelay(0);
         layout.setSimulate(true);
 
         return layout;
