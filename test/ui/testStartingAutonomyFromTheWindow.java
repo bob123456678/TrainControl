@@ -1162,16 +1162,7 @@ public class testStartingAutonomyFromTheWindow
 
         onScreen(() ->
         {
-            AbstractButton copy = Components.onTheEventThread(() ->
-            {
-                ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
-
-                return Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.startAutonomy"));
-            });
-
-            assertNotNull(copy, "precondition: the strip above the diagram offers no Start");
-
-            assertTrue(Settle.until(copy::isShowing, 30000), "precondition: the strip's Start is not on screen");
+            AbstractButton copy = onTheStrip("ui.main.startAutonomy");
 
             int[] rights = Components.onTheEventThread(() -> new int[] {
                 copy.getLocationOnScreen().x + copy.getWidth(), diagram.getLocationOnScreen().x + diagram.getWidth()});
@@ -1196,15 +1187,7 @@ public class testStartingAutonomyFromTheWindow
 
         onScreen(() ->
         {
-            AbstractButton box = Components.onTheEventThread(() ->
-            {
-                ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
-
-                return Components.withText(field("autonomyOverlayToggle"), I18n.t("autosetup.ui.chkShowAutonomy"));
-            });
-
-            assertNotNull(box, "precondition: the strip above the diagram has no Autonomy Controls box");
-            assertTrue(Settle.until(box::isShowing, 30000), "precondition: the Autonomy Controls box is not on screen");
+            AbstractButton box = onTheStrip("autosetup.ui.chkShowAutonomy");
 
             java.awt.Dimension was = Components.onTheEventThread(() -> ui.getSize());
 
@@ -1237,6 +1220,23 @@ public class testStartingAutonomyFromTheWindow
 
             return null;
         });
+    }
+
+    /** The strip's button saying this key's text, the track diagram's tab shown and the button on screen. */
+    private static AbstractButton onTheStrip(String key) throws Exception
+    {
+        AbstractButton button = Components.onTheEventThread(() ->
+        {
+            ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
+
+            return Components.withText(field("autonomyOverlayToggle"), I18n.t(key));
+        });
+
+        assertNotNull(button, "precondition: the strip above the diagram has no " + I18n.t(key));
+        assertTrue(Settle.until(button::isShowing, 30000), "precondition: the strip's " + I18n.t(key)
+            + " is not on screen");
+
+        return button;
     }
 
     /**
