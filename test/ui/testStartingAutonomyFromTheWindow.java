@@ -1206,19 +1206,8 @@ public class testStartingAutonomyFromTheWindow
             return null;
         });
 
-        try
-        {
-            work.call();
-        }
-        finally
-        {
-            Components.onTheEventThread(() ->
-            {
-                ui.setVisible(false);
-
-                return null;
-            });
-        }
+        // Left up, as the app's window is: a later question over a hidden window would hang off a closed one
+        work.call();
     }
 
     /** Presses Start, answers its question Yes, and waits for the run; `stopAndTidy` stops it. */
