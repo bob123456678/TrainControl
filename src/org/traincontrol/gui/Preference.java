@@ -60,10 +60,8 @@ public enum Preference
 
     /** The stored name. */
     public final String key;
-
     /** A Boolean, Integer or String: what a read gives while nothing is stored. */
     public final Object fallback;
-
     public final String reason;
 
     Preference(String key, Object fallback, String reason)
@@ -88,7 +86,6 @@ public enum Preference
     {
         return flag(TrainControlUI.getPrefs());
     }
-
     public boolean flag(Preferences node)
     {
         return node.getBoolean(key, (Boolean) fallback);
@@ -98,7 +95,6 @@ public enum Preference
     {
         return number(TrainControlUI.getPrefs());
     }
-
     /** Reads a value stored as text too, as `KEYBOARD_LAYOUT` was before 3.1.3. */
     public int number(Preferences node)
     {
@@ -109,7 +105,6 @@ public enum Preference
     {
         return text(TrainControlUI.getPrefs(), "");
     }
-
     /** The value under this key with `suffix` appended, for a setting kept per page size. */
     public String text(Preferences node, String suffix)
     {

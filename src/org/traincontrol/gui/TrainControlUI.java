@@ -292,7 +292,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** FR-128: whether the page number precedes the page name over the locomotive's name.  Off by default. */
     public static final String SHOW_PAGE_NUMBERS = "ShowPageNumbers";
 
-    
     // Keyboard layout constants
     public static final String KEYBOARD_QWERTY = "QWERTY";
     public static final String KEYBOARD_QWERTZ = "QWERTZ";
@@ -5054,7 +5053,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     protected void loadWindowBounds()
     {
         if (!isVisible()) setLocationRelativeTo(null);
-
         super.loadWindowBounds();
     }
 

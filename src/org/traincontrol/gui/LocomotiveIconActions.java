@@ -37,8 +37,6 @@ import org.traincontrol.util.Util;
 /**
  * Locomotive icons of this computer's: choosing one, cropping it (FR-022), re-cropping it from the picture it was cut
  * from, cropping the Central Station's picture, and deleting the crops nothing points at any more.
- *
- * The hover tools over the picture, and every field, stay on the window.
  */
 public final class LocomotiveIconActions
 {

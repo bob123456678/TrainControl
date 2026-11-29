@@ -316,8 +316,7 @@ public final class EditorWindows
                         {
                             editor.reveal(reveal);
 
-                            // Outline what the finding names beside it (OB-352); a door that is not a finding passes
-                            // none
+                            // Outline what the finding names beside it (OB-352), if any
                             if (outline != null && editor.getAutonomyPanel() != null)
                             {
                                 editor.getAutonomyPanel().outlineTheNotice(reveal, outline);
@@ -342,10 +341,7 @@ public final class EditorWindows
         });
     }
 
-    /**
-     * The setup, if there is any point opening: a CHOSEN configuration even if it did not load; null if nothing to set
-     * up.
-     */
+    /** The setup to open: a CHOSEN configuration even if it did not load; null if nothing to set up. */
     public AutonomySession editableAutonomySession()
     {
         AutonomySession session = ui.getAutonomySession();
@@ -378,10 +374,7 @@ public final class EditorWindows
         return null;
     }
 
-    /**
-     * An editor window has gone: Edit and the doors beside it ask again, and a sync owed meanwhile runs.  From
-     * `LayoutEditor.dispose`.
-     */
+    /** An editor window has gone: Edit and the doors beside it ask again, and a sync owed meanwhile runs. */
     public void editorWindowClosed()
     {
         ui.editorGone();
