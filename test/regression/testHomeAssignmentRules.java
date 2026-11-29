@@ -137,7 +137,9 @@ public class testHomeAssignmentRules
             "choosing the list no longer asks homeMayBeBroken, so the exclusion warning is "
             + "unreachable from the assignment path (TA-B4)");
 
-        assertTrue(source.contains("homeMayBeBroken(tile, session.getTrainList(tile), which)"),
+        // The kept list is the square's, or its Stop cell's: running through breaks no home (FR-260)
+        assertTrue(source.contains("listed = side == null ? session.getTrainList(tile)")
+            && source.contains("!through && !prompts.homeMayBeBroken(tile, listed, which)"),
             "turning on a kept list no longer asks homeMayBeBroken, so the exclusion warning is "
             + "unreachable from the assignment path (TA-B4)");
 
