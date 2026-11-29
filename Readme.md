@@ -477,7 +477,7 @@ Tab icons provided by Freepik.
             - The lower right of the main window shows a small dot in green, yellow or red beside the Central Station's answer time, which now shows in full past one second (for example `4500 ms`) and as `>10 s` past ten seconds.
             - When the Central Station stops answering, a turning red mark says `Reconnecting...` while TrainControl reaches it again by itself; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.
             - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
-            - A sync can now be canceled while TrainControl is still waiting for the Central Station to answer: `Cancel` stops waiting and leaves everything as it was. Once data arrives, the sync finishes. Canceled during `Switch to Central Station Layout` or a download, you stay on the layout you had, and a downloaded copy says where it was saved.
+            - A sync can now be canceled while TrainControl is still waiting for the Central Station to answer: `Cancel` stops waiting and leaves everything as it was. Once data arrives, the sync finishes. If you cancel during `Switch to Central Station Layout`, or while the copy opens after `Download Central Station Layout Files...`, you stay on the layout you had, and a message says where the copy was saved.
         - Routes
             - You can now add `Stop & Reverse Direction` to a route: it turns a locomotive around from whichever way it faces.
     - Bug Fixes

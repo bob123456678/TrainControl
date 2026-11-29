@@ -14675,7 +14675,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A failed or
      * refused sync offers Retry, which runs this again, since a plain Sync never fills the page list.  A canceled one
      * runs `putBack` and reads the layout left again, its pages, page windows and the tab `tabWas` kept, as Open Layout
-     * does (FR-265).
+     * does (FR-265); after a Retry, the page windows the first failure closed stay closed.
      */
     private void fetchTheStationsPages(Runnable putBack, int tabWas)
     {
@@ -14692,11 +14692,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             putBack.run();
             // The folder's railway again, which a failure before a Retry had forgotten, so a switch forgets it (OB-363)
             sourceIsNow(Preference.LAYOUT_FOLDER.text());
-            // After the refresh's own tab restore, which saw the tab this door moved
-            layoutEditingComplete(() -> SwingUtilities.invokeLater(() ->
+            // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread
+            layoutEditingComplete(() -> this.LayoutGridRenderer.submit(() -> SwingUtilities.invokeLater(() ->
             {
                 if (this.KeyboardTab.isEnabledAt(tabWas)) this.KeyboardTab.setSelectedIndex(tabWas);
-            }));
+            })));
             JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
         }
         // No "no layout" message over the Retry popup

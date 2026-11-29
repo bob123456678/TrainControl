@@ -512,12 +512,13 @@ public class testCancelingASync
      *
      * MUTATION: in TrainControlUI.fetchTheStationsPages, run initializeTrackDiagram for a canceled sync too, and the
      * layout, its pages and its page window are gone, and stay gone after the Sync; pass null to layoutEditingComplete
-     * there, and the Locomotive Control tab is shown.
+     * there, and the Locomotive Control tab is shown; post its selection without queuing it behind LayoutGridRenderer,
+     * and so it is with the renderer busy.
      */
     @Test
     public void testACanceledSwitchToTheStationsLayoutKeepsTheLayoutLeft() throws Exception
     {
-        String[] seen = cancelTheSwitch();
+        String[] seen = cancelTheSwitch(false);
 
         assertEquals(seen[1], seen[0], "the canceled switch did not keep the layout left");
         assertFalse(String.valueOf(seen[4]).contains(I18n.t("ui.main.toolbar.tooltip.alreadyInUse")),
@@ -535,8 +536,24 @@ public class testCancelingASync
     @Test
     public void testACanceledSwitchToTheStationsLayoutSaysItWasNotSwitched() throws Exception
     {
-        assertEquals(cancelTheSwitch()[3], "[" + I18n.t("layout.ui.errorNotSwitchedTryAgain") + "]",
+        assertEquals(cancelTheSwitch(false)[3], "[" + I18n.t("layout.ui.errorNotSwitchedTryAgain") + "]",
             "what a canceled switch says");
+    }
+
+    /**
+     * The same Cancel, its repaint finding no page selected (the list not yet following, OB-536), leaves the Track
+     * Diagram tab grayed and not shown (OB-535).
+     *
+     * MUTATION: in TrainControlUI.fetchTheStationsPages, select the tab `tabWas` without asking whether it is enabled,
+     * and the grayed tab is shown.
+     */
+    @Test
+    public void testACanceledSwitchShowsNoGrayedTab() throws Exception
+    {
+        String afterCancel = cancelTheSwitch(true)[1];
+
+        assertTrue(afterCancel.startsWith("on 0 ") && afterCancel.endsWith(" tab false"),
+            "the tab shown: " + afterCancel);
     }
 
     /**
@@ -632,10 +649,12 @@ public class testCancelingASync
 
     /**
      * A switch that failed, then a Retry canceled, puts the folder back as the railway in use, so a switch that reads
-     * afterwards forgets it: the page window opened meanwhile closes (OB-363, OB-535).
+     * afterwards forgets it: the page window opened meanwhile closes (OB-363, OB-535).  The Cancel puts the Track
+     * Diagram tab back.
      *
      * MUTATION: in TrainControlUI.fetchTheStationsPages, drop the canceled branch's sourceIsNow, and the folder's page
-     * window stays open on the station's layout.
+     * window stays open on the station's layout; pass 0 for the tab to the Retry, and the Locomotive Control tab is
+     * shown.
      */
     @Test
     public void testASwitchAfterARetryCanceledForgetsTheFolder() throws Exception
@@ -654,6 +673,10 @@ public class testCancelingASync
                 ((java.util.concurrent.atomic.AtomicInteger) Reflect.get(MarklinControlStation.class, rig.model,
                     "failFirstSyncsLeft")).set(1);
                 hang(DEVICE);
+                javax.swing.JTabbedPane tabs = (javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui,
+                    "KeyboardTab");
+                SwingUtilities.invokeAndWait(() -> tabs.setSelectedIndex(1));
+                assertTrue(inUse(rig, ui).startsWith("on 1 "), "precondition: the Track Diagram tab is shown");
                 pressTheSwitch(ui, null);
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the Retry never asked the station: " + answering.asked());
 
@@ -667,7 +690,8 @@ public class testCancelingASync
                 rig.model.debug(false);
                 assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty(), 10000),
                     "precondition: the folder's pages did not come back");
-                Components.settle();
+                support.Settle.theDiagram(ui);
+                assertTrue(inUse(rig, ui).startsWith("on 1 "), "the tab shown: " + inUse(rig, ui));
 
                 support.AskingWindows.openThePage(ui);
                 Components.settle();
@@ -834,10 +858,12 @@ public class testCancelingASync
     }
 
     /**
-     * Switches from a folder with a page window to the station's layout while it hangs, cancels, then Syncs with the
-     * station answering: the layout before, after the Cancel, after the Sync, what the Cancel said, the item's tooltip.
+     * Switches from a folder with a page window to the station's layout while it hangs, cancels, the grid renderer busy
+     * until the Cancel's refresh ends, then Syncs with the station answering: the layout before, after the Cancel,
+     * after the Sync, what the Cancel said, the item's tooltip.  `noPageSelected` empties the page list's selection
+     * before the renderer goes on, and skips the Sync.
      */
-    private static String[] cancelTheSwitch() throws Exception
+    private static String[] cancelTheSwitch(boolean noPageSelected) throws Exception
     {
         try (StationRig rig = onAFolderWithAPageWindow())
         {
@@ -855,30 +881,30 @@ public class testCancelingASync
                 pressTheSwitch(ui, null);
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the switch never asked the station");
 
+                // As pictures slow to decode hold it
+                final CountDownLatch busy = new CountDownLatch(1);
+                ((java.util.concurrent.ExecutorService) Reflect.get(TrainControlUI.class, ui, "LayoutGridRenderer"))
+                    .submit(() -> busy.await(30, TimeUnit.SECONDS));
                 AbstractButton cancel = Components.withText(showing(), I18n.t("ui.cancel"));
                 assertTrue(Components.waitFor(cancel::isEnabled, 5000), "precondition: Cancel is offered");
                 Components.press(cancel);
                 assertTrue(Components.waitFor(() -> !answering.asked().isEmpty(), 10000), "nothing said after Cancel");
                 stopHanging();
                 readsEnded();
-                Components.waitFor(() ->
-                {
-                    try
-                    {
-                        return before.equals(inUse(rig, ui));
-                    }
-                    catch (Exception e)
-                    {
-                        return false;
-                    }
-                }, 10000);
-                Components.settle();
+                java.util.concurrent.atomic.AtomicInteger refreshes = (java.util.concurrent.atomic.AtomicInteger)
+                    Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
+                assertTrue(Components.waitFor(() -> refreshes.get() == 0, 10000), "the Cancel's refresh never ended");
+                javax.swing.JComboBox<?> list = (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui,
+                    "LayoutList");
+                if (noPageSelected) SwingUtilities.invokeAndWait(() -> list.setSelectedIndex(-1));
+                busy.countDown();
+                support.Settle.theDiagram(ui);
 
                 String afterCancel = inUse(rig, ui), asked = answering.asked().toString();
                 String tip = Components.onTheEventThread(() -> ((JMenuItem) Reflect.get(TrainControlUI.class, ui,
                     "switchCSLayoutMenuItem")).getToolTipText());
 
-                sync(ui, answering);
+                if (!noPageSelected) sync(ui, answering);
 
                 return new String[] {before, afterCancel, inUse(rig, ui), asked, tip};
             }
