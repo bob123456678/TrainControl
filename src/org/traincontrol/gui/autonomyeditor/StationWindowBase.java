@@ -440,7 +440,7 @@ abstract class StationWindowBase extends JDialog
      * Asked again at the click: the setup still the one the window opened on (else it goes), then an editor open over
      * the track diagram's setup, and a run.
      */
-    private boolean refused()
+    final boolean refused()
     {
         if (!stillAbout())
         {
