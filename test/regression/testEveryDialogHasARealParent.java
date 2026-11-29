@@ -244,38 +244,31 @@ public class testEveryDialogHasARealParent
         return code.length();
     }
 
-    private static String firstArgument(String code, int from)
+    /** Where the argument starting here ends: its comma or the call's closing bracket at depth 0, or the end. */
+    private static int argumentEnd(String code, int from)
     {
         for (int i = from, depth = 0; i < code.length(); i++)
         {
             char c = code.charAt(i);
 
             if (c == '(' || c == '[' || c == '{') depth++;
-            else if ((c == ')' || c == ']' || c == '}') && depth-- == 0 || c == ',' && depth == 0)
-            {
-                return code.substring(from, i).trim();
-            }
+            else if ((c == ')' || c == ']' || c == '}') && depth-- == 0 || c == ',' && depth == 0) return i;
         }
 
-        return code.substring(from).trim();
+        return code.length();
+    }
+
+    private static String firstArgument(String code, int from)
+    {
+        return code.substring(from, argumentEnd(code, from)).trim();
     }
 
     /** Whether the call opening here has one argument, which `createDialog` and `showInputDialog` take as no parent. */
     private static boolean alone(String code, int from)
     {
-        for (int i = from, depth = 0; i < code.length(); i++)
-        {
-            char c = code.charAt(i);
+        int end = argumentEnd(code, from);
 
-            if (c == '(' || c == '[' || c == '{') depth++;
-            else if (c == ')' || c == ']' || c == '}')
-            {
-                if (depth-- == 0) return true;
-            }
-            else if (c == ',' && depth == 0) return false;
-        }
-
-        return true;
+        return end == code.length() || code.charAt(end) != ',';
     }
 
     private static boolean allowed(String path, String line)
