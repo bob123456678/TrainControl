@@ -433,7 +433,7 @@ do
 
     # NO UPDATE CHECK: support.NoUpdateCheck turns it off in this run's preference node before any test (FR-136)
     "$JAVA" $JAVA_FLAGS $EXTRA -Dtraincontrol.batteryRun="$RUN_ID" \
-        -cp "${TC_CP_FIRST:+$TC_CP_FIRST;}$BUILD;$CP" org.testng.TestNG -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.DataFolderWatch $TARGS -d "$S/oneout" > "$RUN_OUT" 2>&1 &
+        -cp "${TC_CP_FIRST:+$TC_CP_FIRST;}$BUILD;$CP" org.testng.TestNG -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.FaultWatch,support.DataFolderWatch $TARGS -d "$S/oneout" > "$RUN_OUT" 2>&1 &
 
     JVM=$!
 
@@ -483,7 +483,7 @@ do
         continue
     fi
 
-    grep -E "Total tests run|Configuration Failures|FAILED|java.lang.Assertion|at regression|at core" \
+    grep -E "Total tests run|Configuration Failures|FAILED|java.lang.Assertion|at regression|at core|\*\*\* TEST FAULT" \
         "$S/one-run.txt"
 
     if ! grep -q "Total tests run" "$S/one-run.txt"

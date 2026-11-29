@@ -2,7 +2,7 @@
 # is over the share ceiling or has javadoc over 3 lines on a private or package-private declaration:
 #   path<TAB>comment share in tenths of a percent (- = under the ceiling)<TAB>count of those javadocs
 # Pins only go down: lower a line when a file is trimmed, never raise one.
-src/TrainControl.java	432	1
+src/TrainControl.java	406	1
 src/org/traincontrol/automation/Edge.java	390	4
 src/org/traincontrol/automation/HomeStaging.java	367	25
 src/org/traincontrol/automation/Layout.java	327	71
@@ -97,7 +97,7 @@ src/org/traincontrol/gui/autonomy/DiagramMonitorDriver.java	432	2
 src/org/traincontrol/gui/autonomy/DiagramTileRegistry.java	515	0
 src/org/traincontrol/gui/autonomy/FacingPrompt.java	534	3
 src/org/traincontrol/gui/autonomy/ManualReversalPrompt.java	541	0
-src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	78
+src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	77
 src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java	288	8
 src/org/traincontrol/gui/autonomyeditor/EditorPrompts.java	379	6
 src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	12
@@ -139,7 +139,7 @@ src/org/traincontrol/gui/widgets/StationCaption.java	350	3
 src/org/traincontrol/gui/widgets/UiStyle.java	307	0
 src/org/traincontrol/gui/widgets/UpdateFlow.java	261	3
 src/org/traincontrol/marklin/MarklinAccessory.java	284	0
-src/org/traincontrol/marklin/MarklinControlStation.java	353	27
+src/org/traincontrol/marklin/MarklinControlStation.java	353	26
 src/org/traincontrol/marklin/MarklinFeedback.java	351	0
 src/org/traincontrol/marklin/MarklinLocomotive.java	330	2
 src/org/traincontrol/marklin/MarklinLocomotiveCsv.java	-	3

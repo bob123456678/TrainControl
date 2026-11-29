@@ -1281,11 +1281,11 @@ public class testTheTrainWindow
 
         javax.swing.JLabel[] mark = new javax.swing.JLabel[1];
 
-        javax.swing.JDialog shown = Components.onTheEventThread(() ->
+        javax.swing.JFrame shown = Components.onTheEventThread(() ->
         {
             TrainControlUI.installLookAndFeel();
 
-            javax.swing.JDialog out = new javax.swing.JDialog();
+            javax.swing.JFrame out = new javax.swing.JFrame();
 
             mark[0] = org.traincontrol.gui.InfoMark.label("a sentence");
             out.add(mark[0]);

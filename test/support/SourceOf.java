@@ -502,7 +502,8 @@ public final class SourceOf
         return files;
     }
 
-    private static synchronized Map<String, String> code()
+    /** Each `.java` file under `src/` with its comments blanked, by its path from the project root, in path order. */
+    public static synchronized Map<String, String> code()
     {
         if (code != null) return code;
 

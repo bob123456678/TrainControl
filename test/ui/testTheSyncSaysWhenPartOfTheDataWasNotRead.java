@@ -277,11 +277,14 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 
     /**
      * The window lays out its demo diagram as it opens and syncs behind a spinner, posted from its start-up; a Sync
-     * pressed meanwhile is rightly turned away as already running, so a claim starts once that sync has ended.
+     * pressed meanwhile is rightly turned away as already running, so a claim starts once that sync has ended, and once
+     * the start-up raise has handed Always on Top back: a question asked meanwhile stands under the window.
      */
     private static void startUpSyncDone(TrainControlUI ui) throws Exception
     {
         assertTrue(syncEnded(ui), "precondition: the window's start-up sync never ended");
+        assertTrue(Settle.until(() -> !support.Components.onTheEventThread(ui::isAlwaysOnTop), 3000),
+            "precondition: the start-up raise kept the window on top");
     }
 
     /** True once the sync a press posted has ended; a wait of fixed length would let a slow sync outlive its claim. */

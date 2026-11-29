@@ -66,6 +66,8 @@ public class testALocalCopyLogsTheSquaresTheStationDisagreesWith
     {
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("cs3-main-layout"));
         model = support.TestStation.simulated();
+        // Out of debug, as a user connected to a station is; a simulation starts in it (FR-267)
+        model.debug(false);
 
         station = StandInStation.ofSnapshot(sandbox.getFolder(), (path, answer) ->
         {
