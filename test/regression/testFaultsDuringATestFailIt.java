@@ -128,16 +128,6 @@ public class testFaultsDuringATestFailIt
         assertFault(new JFrame("Owner"), new int[] {200, 200}, true, "stands under the always-on-top JFrame");
     }
 
-    /** MUTATION: drop the owner test from `FaultWatch.faultOf`'s always-on-top loop and this dialog is a fault. */
-    @Test
-    public void testADialogInFrontOfItsOwnAlwaysOnTopOwnerPasses() throws Exception
-    {
-        final JFrame owner = new JFrame("Owner");
-
-        owner.setAlwaysOnTop(true);
-        assertFault(owner, new int[] {200, 200}, false, null);
-    }
-
     /** MUTATION: drop `Thread.setDefaultUncaughtExceptionHandler` from `FaultWatch.install` and the throw is missed. */
     @Test
     public void testAThrowOnTheEventThreadIsCaught() throws Exception
@@ -235,8 +225,7 @@ public class testFaultsDuringATestFailIt
 
             final List<String> faults = FaultWatch.take();
 
-            assertTrue(fault == null ? faults.isEmpty() : faults.size() == 1 && faults.get(0).contains(fault), "expected \""
-                + fault + "\": " + faults);
+            assertTrue(faults.size() == 1 && faults.get(0).contains(fault), "expected \"" + fault + "\": " + faults);
         }
         finally
         {

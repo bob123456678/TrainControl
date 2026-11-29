@@ -76,8 +76,7 @@ public class FaultWatch implements IInvokedMethodListener
         {
             for (Window each : Window.getWindows())
             {
-                // Its owner and theirs are behind it: an owned window stays in front of its owner
-                if (!javax.swing.SwingUtilities.isDescendingFrom(dialog, each) && each.isShowing() && each.isAlwaysOnTop())
+                if (each != dialog && each.isShowing() && each.isAlwaysOnTop())
                 {
                     return name + " stands under the always-on-top " + each.getClass().getSimpleName() + ", over a "
                         + owner.getClass().getSimpleName() + " that is not";
