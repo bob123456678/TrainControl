@@ -470,9 +470,11 @@ Tab icons provided by Freepik.
             - In `Station Settings`, a red X beside a pencil puts that setting back to its default after asking: `Exit guard signal`, `Entry guard signal`, `Allowed trains` and `Unavailable while`.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
+            - While TrainControl waits for the Central Station to answer a sync, `Cancel` stops waiting and leaves everything as it was.
     - Bug Fixes
         - Interface
             - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
+            - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
