@@ -28,6 +28,19 @@ public final class StationDoors
     {
     }
 
+    /** The panel in a frame never shown, as the editor's window holds it: its dialogs hang off a window of ours. */
+    public static AutonomyEditorPanel inAWindow(final AutonomyEditorPanel panel)
+    {
+        Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+
+            return new javax.swing.JFrame().add(panel);
+        });
+
+        return panel;
+    }
+
     /** Opens Station Settings on a square, and waits for the matrix's answer. */
     public static StationSettingsWindow open(final AutonomyEditorPanel panel, final TileKey square)
     {

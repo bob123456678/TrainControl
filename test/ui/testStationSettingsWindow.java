@@ -1927,6 +1927,8 @@ public class testStationSettingsWindow
 
             assertTrue(saved.isStopOnly(square), "Save did not keep the Parking preset's Trains can pass through");
 
+            openTheEditor();
+
             StationSettingsWindow again = StationDoors.open(panel, square);
 
             assertEquals(again.litPresetForTest(), StationPreset.PARKING, "Parking does not light when opened again");
@@ -2983,6 +2985,8 @@ public class testStationSettingsWindow
             AutonomySession saved = frozen.saveAndReadBack(editor);
 
             assertEquals(saved.getGraph().getDirection(square, road), Direction.TOWARD_A, "Save did not keep May depart");
+
+            openTheEditor();
 
             StationSettingsWindow again = StationDoors.open(panel, square);
 

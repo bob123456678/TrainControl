@@ -80,7 +80,8 @@ public class testTheEditorSaysWhatItsToolsDo
             && !I18n.t("autosetup.ui.flyExitNoneChange").contains("taken"), "the exit guard's flyover does not say"
             + " \"occupied\" (MT-569): " + I18n.t("autosetup.ui.flyExitNoneChange"));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+            new AutonomyEditorPanel(session, "main", () -> { }));
 
         final org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, EMPTY);
 
@@ -306,7 +307,8 @@ public class testTheEditorSaysWhatItsToolsDo
                 final TileKey station = pair[0];
                 final TileKey signal = pair[1];
 
-                final AutonomyEditorPanel panel = new AutonomyEditorPanel(his, station.getPage(), () -> { });
+                final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+                    new AutonomyEditorPanel(his, station.getPage(), () -> { }));
 
                 if (!hisOwn) pickTheGuard(panel, his, station, signal, false, new java.util.ArrayList<>());
 
@@ -358,7 +360,8 @@ public class testTheEditorSaysWhatItsToolsDo
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
         final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(his, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+            new AutonomyEditorPanel(his, "main", () -> { }));
 
         try
         {
@@ -408,7 +411,8 @@ public class testTheEditorSaysWhatItsToolsDo
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
         final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(his, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+            new AutonomyEditorPanel(his, "main", () -> { }));
 
         try
         {
@@ -469,7 +473,8 @@ public class testTheEditorSaysWhatItsToolsDo
         his.setProtectingSignals(SIGNALLED, Arrays.asList(SIGNAL_86));
         his.setEntrySignals(SIGNALLED, Arrays.asList(SIGNAL_87));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(his, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+            new AutonomyEditorPanel(his, "main", () -> { }));
 
         try
         {
@@ -1111,7 +1116,8 @@ public class testTheEditorSaysWhatItsToolsDo
                     {
                         final AutonomySession setup = everyKindOfSquare(doors);
                         final TileKey tile = new TileKey(page, x, y);
-                        final AutonomyEditorPanel panel = new AutonomyEditorPanel(setup, page, () -> { });
+                        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+                            new AutonomyEditorPanel(setup, page, () -> { }));
 
                         String before = saved(setup, doors);
 
@@ -1159,7 +1165,8 @@ public class testTheEditorSaysWhatItsToolsDo
         try
         {
             final AutonomySession setup = everyKindOfSquare(armed);
-            final AutonomyEditorPanel panel = new AutonomyEditorPanel(setup, "kinds", () -> { });
+            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(
+                new AutonomyEditorPanel(setup, "kinds", () -> { }));
 
             java.lang.reflect.Field button = Reflect.field(AutonomyEditorPanel.class, "testButton");
             final javax.swing.JToggleButton test = (javax.swing.JToggleButton) button.get(panel);
