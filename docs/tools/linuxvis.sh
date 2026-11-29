@@ -60,8 +60,8 @@ then
     # Java keeps the font files fontconfig listed under ~/.java/fonts, so a --stock JVM gets a home of its own
     k=0
     for T in "$@"; do k=$((k + 1)); HOMES[$k]=""; [ "$STOCK" = 1 ] && HOMES[$k]="-Duser.home=$L/build/lv/home$k"; done
-    # the copy's Java files are CRLF and the patch is not
-    [ -z "$PATCH" ] || { sed -n 's|^+++ b/||p' "$PATCH" | xargs sed -i 's/\r$//' && patch -s -p1 < "$PATCH"; } \
+    # the copy's Java files are CRLF, and so is the patch once git checks it out: patch both as LF
+    [ -z "$PATCH" ] || { mkdir -p build && tr -d '\r' < "$PATCH" > build/lv-selftest.patch && sed -n 's|^+++ b/||p' build/lv-selftest.patch | xargs sed -i 's/\r$//' && patch -s -p1 < build/lv-selftest.patch; } \
         || { echo "*** the self-test patch does not apply ***"; exit 2; }
 
     JDK8=/usr/lib/jvm/java-8-openjdk-amd64
