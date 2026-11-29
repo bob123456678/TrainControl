@@ -3490,6 +3490,56 @@ public class testStationSettingsWindow
     }
 
     /**
+     * A square no track leads onto has no rows per side, so with Different per side ticked Trains can pass through still
+     * has no hairline over Advanced (FR-256).
+     *
+     * MUTATION: show `throughLine` whenever Different per side is ticked, rows or not, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testNoWayInLeavesPassThroughWithoutAHairline() throws Exception
+    {
+        LayoutEditor bottom = frozen.editorOn("2 - Bottom");
+
+        try
+        {
+            AutonomyEditorPanel lower = Components.onTheEventThread(() -> bottom.getAutonomyPanel());
+            TileKey square = Components.onTheEventThread(() -> session.getGraph().getTiles().keySet().stream()
+                .filter(each -> "2 - Bottom".equals(each.getPage()) && lower.offersStationSettings(each)
+                    && session.arrivalSides(each).isEmpty()).findFirst().orElse(null));
+
+            assertTrue(square != null, "precondition: every square on 2 - Bottom has a way in");
+
+            StationSettingsWindow window = StationDoors.open(lower, square);
+
+            Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+            StationDoors.current(window);
+            StationDoors.press(window, "station.whichPerSide");
+            StationDoors.current(window);
+
+            assertTrue(StationDoors.on(window, "station.whichPerSide"), "precondition: Different per side did not tick");
+            assertTrue(lineShows(window, "station.advancedLine"), "precondition: open Advanced has no hairline");
+            assertFalse(lineShows(window, "station.runsThroughLine"), square
+                + ": Trains can pass through has a hairline over no rows");
+
+            StationDoors.close(window);
+        }
+        finally
+        {
+            support.FrozenEditor.dispose(bottom);
+        }
+    }
+
+    private static boolean lineShows(StationSettingsWindow window, String name)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.awt.Component line = Components.named(window, name, java.awt.Component.class);
+
+            return line != null && line.isShowing();
+        });
+    }
+
+    /**
      * The row choosing All, Blacklist or Whitelist under Advanced is labeled "Allowed trains" (Adam, FR-182).
      *
      * MUTATION: put "Which trains" back in the bundle, and this fails.

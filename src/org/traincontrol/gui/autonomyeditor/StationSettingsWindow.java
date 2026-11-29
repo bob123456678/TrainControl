@@ -40,6 +40,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JSeparator;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
@@ -82,12 +83,17 @@ public final class StationSettingsWindow extends StationWindowBase
     private static final int NEVER = 0;
     private static final int MAY = 1;
     private static final int MUST = 2;
+    /** How far a heading's rows sit in from it, under its hairline (FR-256). */
+    private static final int INDENT = 2 * PAD;
 
     /** The squares picked together, or empty for one; `tile` is the first of them. */
     private List<TileKey> several = Collections.emptyList();
 
     private final JPanel form = new JPanel(new GridBagLayout());
     private int row;
+    /** Rows from the first heading down are a heading's rows; Trains can pass through has rows only per side. */
+    private boolean underHeading;
+    private JSeparator throughLine;
 
     /** The form's width once locked, for a line across it. */
     private int formWidth;
@@ -632,7 +638,7 @@ public final class StationSettingsWindow extends StationWindowBase
         fly("home", AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
         stopSidesAt = row;
         row += TilePorts.Side.values().length;
-        section(runsThrough, mark("runsThrough"), throughMixed);
+        throughLine = section(runsThrough, mark("runsThrough"), throughMixed);
         runsThrough.addActionListener(e -> pressBoxes(runsThrough));
         throughSidesAt = row;
         row += TilePorts.Side.values().length;
@@ -659,6 +665,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         int first = row;
 
+        hairline("station.advancedLine");
         numberRow("autosetup.ui.stationPriority", "priority", priority, otherControls, this::priorityInStore, "priority",
             PRIORITY_BLANK);
 
@@ -778,7 +785,7 @@ public final class StationSettingsWindow extends StationWindowBase
         JLabel label = UiStyle.blackLabel(I18n.t(labelKey));
 
         formRow(form, row, label, markName == null ? null : mark(markName), control, button == null ? 2 : 1);
-
+        if (underHeading) indent(label);
         if (button != null) form.add(button, at(3, row));
 
         section.add(label);
@@ -865,7 +872,8 @@ public final class StationSettingsWindow extends StationWindowBase
         return out;
     }
 
-    private void section(JCheckBox box, JLabel sectionMark, JLabel mixed)
+    /** A heading's box, its (i) and triangle, then its hairline; the rows after it sit in. */
+    private JSeparator section(JCheckBox box, JLabel sectionMark, JLabel mixed)
     {
         GridBagConstraints c = at(0, row);
 
@@ -885,8 +893,31 @@ public final class StationSettingsWindow extends StationWindowBase
 
         form.add(mixed, x);
         otherControls.add(mixed);
-
         row++;
+        underHeading = true;
+        return hairline(box.getName() + "Line");
+    }
+
+    /** A line across the form under a heading, in the look and feel's separator color; it does not gray. */
+    private JSeparator hairline(String partName)
+    {
+        JSeparator out = new JSeparator();
+        GridBagConstraints c = at(0, row++);
+        out.setName(partName);
+        c.gridwidth = GridBagConstraints.REMAINDER;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(0, 0, 0, 0);
+        form.add(out, c);
+        return out;
+    }
+
+    /** A heading's row label, one step in from the heading. */
+    private void indent(JLabel label)
+    {
+        GridBagLayout grid = (GridBagLayout) form.getLayout();
+        GridBagConstraints c = grid.getConstraints(label);
+        c.insets.left = INDENT;
+        grid.setConstraints(label, c);
     }
 
     /**
@@ -1895,6 +1926,7 @@ public final class StationSettingsWindow extends StationWindowBase
         JPanel boxIn = bySide ? whichSidesLine : whichButtons;
         if (whichPerSide.getParent() != boxIn) boxIn.add(whichPerSide);
         for (JComponent part : sideRows) part.setVisible(bySide);
+        throughLine.setVisible(bySide && !sideRows.isEmpty());
     }
 
     /** A row per side trains arrive from under each heading: stopping under the first, running through the second (FR-263). */
@@ -1943,6 +1975,7 @@ public final class StationSettingsWindow extends StationWindowBase
         cell.add(controls, BorderLayout.WEST);
         cell.add(names, BorderLayout.CENTER);
         formRow(form, y, label, null, cell, 2);
+        indent(label);
         sideRows.add(label);
         sideRows.add(cell);
         sideCells.add((stopLive, throughLive) ->

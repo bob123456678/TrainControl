@@ -470,6 +470,7 @@ Tab icons provided by Freepik.
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from: tick `Different per side`, and the lists show under `Trains can stop here` and `Trains can pass through`.
             - In `Station Settings`, a red X beside a pencil puts that setting back to its default after asking: `Exit guard signal`, `Entry guard signal`, `Allowed trains` and `Unavailable while`.
+            - The `Station Settings` window shows which settings belong to each heading more clearly.
             - In simulation, `Simulate` in `Autonomy Settings` is ticked by itself and grayed, so autonomy always simulates and starting it no longer asks about `Simulate`.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
@@ -481,8 +482,8 @@ Tab icons provided by Freepik.
             - You can now add `Stop & Reverse Direction` to a route: it turns a locomotive around from whichever way it faces.
     - Bug Fixes
         - Interface
-            - On first start, or with `Remember Window Locations` unticked, the main window opens in the middle of the screen instead of its top left corner.
-            - Fixed a bug where the locomotive picture's tooltip, `Turn the power off to manage the icon.`, sometimes did not show when you pointed at the picture with the power on after start-up, also for a locomotive without a picture.
+            - Fixed a bug where the main window opened in the top left corner of the screen instead of the middle when TrainControl started for the first time or with `Remember Window Locations` unticked.
+            - Fixed a bug where the locomotive picture's tooltip, `Turn the power off to manage the icon.`, sometimes did not show when you pointed at the picture with the power on after start-up, including for a locomotive without a picture.
             - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it.
             - Fixed a bug where the main window could cover the layout editor when you opened it just after start-up with `Window Always on Top` ticked.
             - Fixed a bug where the `Exit Guard Signal...` and `Entry Guard Signal...` windows could fall behind the editor when you picked a guard signal in `Station Settings`.
@@ -493,13 +494,15 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Sort by:` and its choices ran past the right edge when opening the `Routes` tab in German on Linux.
             - Fixed a bug where the `Autonomy Settings` page and the start button above it were cut off when using TrainControl in Spanish, French, Italian or Polish.
         - Autonomy
-            - A new, empty autonomy setup starts with the same settings as a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
+            - Fixed a bug where a new, empty autonomy setup did not start with the settings of a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
             - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now tries again as it closes, and asks before closing if it still cannot.
             - Fixed a bug where the `Station Settings` window kept showing the old choices after Undo or Redo in the autonomy editor.
         - Central Station
             - Fixed a bug where the question asking for the Central Station's address could fall behind other programs when you started TrainControl without reaching the Central Station.
         - Routes
             - Fixed a bug where hand-made speed and direction steps for one locomotive were merged when using `Capture from the layout` in the route editor.
+    - Notes
+        - If you go back to 3.1.2 after adding `Stop & Reverse Direction` to a route, 3.1.2 still opens your locomotive database but runs that step as a plain change of direction to forward.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
