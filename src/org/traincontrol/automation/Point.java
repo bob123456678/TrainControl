@@ -408,13 +408,21 @@ public class Point
     {
         if (stopCell != null) stopCell = stopCell.without(l);
         if (throughCell != null) throughCell = throughCell.without(l);
+        listedLocRenamed(l.getName(), null);
+    }
+
+    /** Follows a locomotive's rename, or with `to` null its deletion, into the cells `toJSON` writes. */
+    public void listedLocRenamed(String from, String to)
+    {
         for (JSONObject cell : trainsBySide == null ? Collections.<JSONObject>emptyList()
             : listsIn(new JSONObject().put(TRAINS_BY_SIDE, trainsBySide)))
         {
             JSONArray names = cell.optJSONArray("excludedLocs");
             for (int at = names == null ? -1 : names.length() - 1; at >= 0; at--)
             {
-                if (names.optString(at).equals(l.getName())) names.remove(at);
+                if (!names.optString(at).equals(from)) continue;
+                if (to == null) names.remove(at);
+                else names.put(at, to);
             }
         }
     }
