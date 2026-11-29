@@ -195,8 +195,7 @@ public class testARunsCaptionsSpeakInItsColours
             while ((pending.get(mover) == null || pending.get(mover).equals(startedAt))
                 && System.currentTimeMillis() < until) Thread.sleep(5);
 
-            Field simulate = Reflect.field(Layout.class, "simulate");
-            simulate.setBoolean(layout, false);
+            Reflect.set(Layout.class, layout, "simulate", false);
 
             Thread.sleep(3000);
 

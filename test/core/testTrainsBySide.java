@@ -584,6 +584,9 @@ public class testTrainsBySide
 
         Layout railway = build();
 
+        // A simulation's railway skips the switch check, so this one switches for real (FR-267)
+        railway.setSimulate(false);
+
         Point plainCopy = copy(railway, "W", false);
 
         List<Edge> trip = null;
