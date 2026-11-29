@@ -480,7 +480,10 @@ public final class AutonomyLifecycle
         if (session == null)
         {
             String path = ui.localLayoutPath();
+            String held = ui.heldLayoutFolder();
 
+            // A folder that would not read at the start (D224) owes it to every configuration, at its read or at exit
+            if (held != null) new AutonomyCompanionStore(new File(held)).lacksAll(lacking, from, to);
             if (path == null || path.isEmpty()) return;
 
             try
@@ -638,6 +641,41 @@ public final class AutonomyLifecycle
         catch (java.io.IOException e)
         {
             ui.getModel().log(e);
+        }
+    }
+
+    /**
+     * At exit, writes again every setup renames left lacking; while one still lacks a rename, asks Retry (the default)
+     * or Exit Anyway, which logs the repairs it drops (FR-261).
+     */
+    void writeRenamesBeforeExit(Component c)
+    {
+        Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
+        while (true)
+        {
+            String path = ui.localLayoutPath();
+            for (File layout : AutonomyCompanionStore.layoutsLacking(lacking))
+            {
+                try
+                {
+                    if (path != null && layout.equals(new File(path))) writeAgain();
+                    else AutonomyCompanionStore.saveOnDisk(layout, lacking);
+                }
+                catch (java.io.IOException e)
+                {
+                    ui.getModel().log(e);
+                }
+            }
+            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
+            if (left.isEmpty()) return;
+            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t("ui.exitRenamesNotWritten"), left),
+                I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, options, options[0]) == 1)
+            {
+                ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
+                    String.join("; ", left));
+                return;
+            }
         }
     }
 

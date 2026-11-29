@@ -467,6 +467,9 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+    - Bug Fixes
+        - Autonomy
+            - Renamed locomotives are no longer lost from the autonomy setup if you quit while one of its files could not be updated: TrainControl tries again as it closes, and asks before closing if it still cannot.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy

@@ -13735,6 +13735,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 String.join("\n", failed)), I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.ERROR_MESSAGE, null, retryOrExit, retryOrExit[0]) == 1) break;
         }
+        autonomyLifecycle.writeRenamesBeforeExit(this);
 
         // The update starts here, or not at all (FR-125), after everything above that can still refuse the exit, or an
         // updater would wait for an exit that never came.  If it cannot start or does not say it is running
@@ -19390,6 +19391,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         String held = this.model == null ? null : this.model.getLayoutFolderHeld();
         return held != null && held.equals(prefs.get(LAYOUT_OVERRIDE_PATH_PREF, ""));
+    }
+    /** The preference's folder while it is held as above, else null. */
+    String heldLayoutFolder()
+    {
+        return layoutFolderHeld() ? prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "") : null;
     }
     
     /**

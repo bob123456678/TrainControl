@@ -658,6 +658,12 @@ public class AutonomyCompanionStore
             activeConfiguration = root.optString("activeConfiguration", null);
 
             configurations.putAll(loaded);
+            // What a folder out of reach at a rename owes every configuration in it comes before each file's own
+            List<String[]> owed = lacking.folders.remove(folder());
+            for (String name : owed == null ? Collections.<String>emptyList() : configurations.keySet())
+            {
+                lacking.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).addAll(0, owed);
+            }
             for (Map.Entry<String, JSONObject> c : configurations.entrySet())
             {
                 for (String[] r : lacking.files.getOrDefault(configurationFile(c.getKey()), Collections.emptyList()))
@@ -724,6 +730,8 @@ public class AutonomyCompanionStore
     {
         private final Map<File, List<String[]>> files = Collections.synchronizedMap(new LinkedHashMap<>());
         private final Map<File, List<String>> read = Collections.synchronizedMap(new LinkedHashMap<>());
+        /** Per setup folder out of reach at a rename (D224's held folder), the repairs all its configurations lack. */
+        private final Map<File, List<String[]>> folders = Collections.synchronizedMap(new LinkedHashMap<>());
     }
     private Lacking lacking = new Lacking();
     /** Uses a window's record of what its files lack (see `Lacking`); null keeps this store's own. */
@@ -739,6 +747,47 @@ public class AutonomyCompanionStore
         {
             record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(new String[] {from, to});
         }
+    }
+    /** Notes in `record` that every configuration in this setup lacks a repair (its folder cannot be read now). */
+    public void lacksAll(Lacking record, String from, String to)
+    {
+        record.folders.computeIfAbsent(folder(), k -> new ArrayList<>()).add(new String[] {from, to});
+    }
+    /** The layout folders whose setups `record` says still lack a repair. */
+    public static Set<File> layoutsLacking(Lacking record)
+    {
+        Set<File> out = new LinkedHashSet<>();
+        // FOLDER is two deep: a configuration file is three below its layout folder
+        synchronized (record.files)
+        {
+            for (File file : record.files.keySet()) out.add(file.getParentFile().getParentFile().getParentFile());
+        }
+        synchronized (record.folders)
+        {
+            for (File folder : record.folders.keySet()) out.add(folder.getParentFile().getParentFile());
+        }
+        return out;
+    }
+    /** Per file (or folder) whose setup `record` says lacks a rename, a line naming it and the new names (FR-261). */
+    public static List<String> renamesLacking(Lacking record)
+    {
+        Map<File, List<String[]>> all = new LinkedHashMap<>();
+        synchronized (record.files)
+        {
+            all.putAll(record.files);
+        }
+        synchronized (record.folders)
+        {
+            all.putAll(record.folders);
+        }
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<File, List<String[]>> e : all.entrySet())
+        {
+            String names = e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull).distinct()
+                .collect(Collectors.joining(", "));
+            if (!names.isEmpty()) out.add(e.getKey().getPath() + ": " + names);
+        }
+        return out;
     }
     /** Those of these configurations whose files `record` says lack a repair. */
     public List<String> lacking(Lacking record, List<String> configurations)
@@ -1064,6 +1113,7 @@ public class AutonomyCompanionStore
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
+            if (store.isUsable()) store.lacking.folders.remove(store.folder());
             if (store.isUsable() || held == null || held.isEmpty()) return false;
             throw new NotWritten(held, new IOException(I18n.t(ERROR_NOT_LOCAL)));
         }
