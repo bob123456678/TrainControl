@@ -310,7 +310,6 @@ public final class CommandRow
         {
             return new CommandRow(Kind.LOCOMOTIVE_REVERSE, command.getName(), "", null, command.getDelay());
         }
-
         if (command.isStop()) return new CommandRow(Kind.STOP, "", "");
 
         if (command.isFunctionsOff()) return new CommandRow(Kind.FUNCTIONS_OFF, "", "");
