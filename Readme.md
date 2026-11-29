@@ -470,6 +470,8 @@ Tab icons provided by Freepik.
     - Bug Fixes
         - Central Station
             - The question asking for the Central Station's address stays in front of other programs.
+        - Interface
+            - With `Window Always on Top` ticked, a layout editor opened just after start-up is no longer covered by the main window.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy

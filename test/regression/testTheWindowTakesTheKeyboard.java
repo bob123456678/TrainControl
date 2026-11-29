@@ -478,6 +478,80 @@ public class testTheWindowTakesTheKeyboard
     }
 
     /**
+     * With Always on Top ticked, a layout editor opened while the start-up raise holds the flag stays in front (FR-269):
+     * the raise neither tries again over it nor hands the window back on top, where it would stand over the editor's
+     * questions.
+     *
+     * MUTATION: hand back the preference itself in `raiseOnce`'s timer, not `applyAlwaysOnTop()`; or drop its
+     * `isLayoutEditorOpen()` condition.  Each leaves the window on top over the editor.
+     */
+    @Test(timeOut = 300000)
+    public void testAnEditorOpenedDuringTheRaiseStaysInFront() throws Exception
+    {
+        Display.needed("the window is a window");
+
+        Started up = start();
+
+        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        String onTopWas = prefs.get(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, null);
+
+        try
+        {
+            prefs.putBoolean(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, true);
+
+            final Object notice = noticeOf(up.ui);
+            final java.lang.reflect.Method raise = Reflect.method(notice.getClass(), "comeToTheForeground");
+            final String page = String.valueOf(up.model.getLayoutList().get(0));
+
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    raise.invoke(notice);
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new RuntimeException(e);
+                }
+
+                up.ui.openLayoutEditor(page, false, null);
+            });
+
+            Components.drain(5);
+
+            java.awt.Window editor = (java.awt.Window) field(up.ui, "openEditor");
+
+            assertTrue(editor != null && editor.isShowing(), "precondition: the layout editor did not open");
+
+            // Past both tries of the raise, FOREGROUND_SETTLE_MS each, asked on the event thread between its events
+            for (int waited = 0; waited < 1200; waited += 50)
+            {
+                Thread.sleep(50);
+
+                assertFalse(Components.onTheEventThread(up.ui::isAlwaysOnTop), "the raise put the window on top over "
+                    + "the layout editor opened meanwhile, " + waited + " ms on");
+            }
+        }
+        finally
+        {
+            final java.awt.Window editor = (java.awt.Window) field(up.ui, "openEditor");
+
+            if (editor != null) javax.swing.SwingUtilities.invokeAndWait(editor::dispose);
+
+            if (onTopWas == null)
+            {
+                prefs.remove(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF);
+            }
+            else
+            {
+                prefs.put(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, onTopWas);
+            }
+
+            up.close();
+        }
+    }
+
+    /**
      * An iconified window is un-iconified, without un-maximizing a maximized one: the ICONIFIED bit is cleared rather
      * than the state replaced.
      *

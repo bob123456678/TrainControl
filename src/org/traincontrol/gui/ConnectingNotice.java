@@ -169,14 +169,13 @@ final class ConnectingNotice
             this.ui.setExtendedState(this.ui.getExtendedState() & ~Frame.ICONIFIED);
         }
 
-        // The operator's setting, not `isAlwaysOnTop()`: the window arrives topmost on purpose.
-        raiseOnce(TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF, TrainControlUI.ONTOP_SETTING_DEFAULT), 1);
+        raiseOnce(1);
     }
 
     /**
      * One attempt at the front; tried twice, not looped, as an application that keeps pulling itself forward is worse.
      */
-    void raiseOnce(final boolean wasOnTop, final int attempt)
+    void raiseOnce(final int attempt)
     {
         this.ui.setAlwaysOnTop(true);
 
@@ -186,12 +185,13 @@ final class ConnectingNotice
 
         javax.swing.Timer settle = new javax.swing.Timer(FOREGROUND_SETTLE_MS, event ->
         {
-            // The operator's setting back, always: stuck above everything would disagree with the menu item.
-            this.ui.setAlwaysOnTop(wasOnTop);
+            // The operator's setting back (off while an editor is open), and no second try over an editor opened
+            // meanwhile: this window would stand over its questions
+            this.ui.editorWindows.applyAlwaysOnTop();
 
-            if (!this.ui.isActive() && attempt < 2)
+            if (!this.ui.isActive() && attempt < 2 && !this.ui.editorWindows.isLayoutEditorOpen())
             {
-                raiseOnce(wasOnTop, attempt + 1);
+                raiseOnce(attempt + 1);
 
                 return;
             }
