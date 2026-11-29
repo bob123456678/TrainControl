@@ -4187,7 +4187,7 @@ public class testNoSetupEditDuringARun
     /** What waits for the trains on the Auto tab: its settings, Execute Timetable, the capture toggle and Activate Routes. */
     static final String[] WAITING_FOR_THE_TRAINS = {"minDelay", "maxDelay", "maxLocInactiveSeconds",
         "defaultLocSpeed", "preArrivalSpeedReduction", "maxActiveTrains", "maximumLatency", "atomicRoutes",
-        "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "simulate", "algorithmType", "executeTimetable",
+        "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "algorithmType", "executeTimetable",
         "timetableCapture", "toggleSpecifiedRoutes"};
 
     /**

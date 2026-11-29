@@ -5460,6 +5460,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         holder.add(connectionMark);
         holder.add(FunctionTabs);
         connectionMark.addHierarchyListener(e -> spinWhileShown());
+        addWindowStateListener(e -> spinWhileShown());
 
         markTheConnection(false);
     }
@@ -5492,10 +5493,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         spinWhileShown();
     }
 
-    /** Runs the spinner's timer while the spinner is on screen, and only then. */
+    /** Runs the spinner's timer while the spinner is on screen, the window not minimized, and only then. */
     private void spinWhileShown()
     {
-        if (connectionMark.getIcon() == reconnecting && connectionMark.isShowing()) spin.start();
+        boolean minimized = (getExtendedState() & ICONIFIED) != 0;
+        if (connectionMark.getIcon() == reconnecting && connectionMark.isShowing() && !minimized) spin.start();
         else spin.stop();
     }
 

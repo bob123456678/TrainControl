@@ -1411,7 +1411,7 @@ public class Layout
     /**
      * Overrides, for this railway and in memory only, whether TrainControl answers for the sensors, which otherwise
      * follows the simulation (FR-267): false lets a simulation be driven by real sensor reports.
-     * @throws Exception while trains run, or to turn it on while a Central Station is connected
+     * @throws Exception while trains run, or to turn it on outside debug mode or while a Central Station is connected
      */
     public void setSimulate(boolean simulate) throws Exception
     {
@@ -1422,10 +1422,10 @@ public class Layout
             );
         }
 
-        if (control.getNetworkCommState() && simulate)
+        if ((!control.isDebug() || control.getNetworkCommState()) && simulate)
         {
             throw new Exception(
-                I18n.f("autolayout.errorSimulationModeConnected")
+                I18n.f("autolayout.errorSimulationModeDebugOnly")
             );
         }
 

@@ -196,6 +196,40 @@ public class testTheWindowShowsTheConnection
         }
     }
 
+    /**
+     * Nor does it turn while the window is minimized, which still counts as showing: it stops when the window is
+     * minimized while reconnecting and turns again once the window is restored (FR-267).
+     *
+     * MUTATION: drop the minimized check from `TrainControlUI.spinWhileShown`, or its window state listener, and this
+     * fails.
+     */
+    @Test
+    public void testTheSpinnerStopsWhileTheWindowIsMinimized() throws Exception
+    {
+        javax.swing.Timer spin = (javax.swing.Timer) Reflect.get(TrainControlUI.class, ui, "spin");
+        model.setNetworkCommState(true);
+
+        try
+        {
+            shown(true);
+            notAnswering(true);
+            assertTrue(spin.isRunning(), "precondition: the spinner turns while not answering");
+
+            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.ICONIFIED));
+            assertTrue(support.Settle.until(() -> !spin.isRunning(), 5000), "the spinner turns with the window minimized");
+
+            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.NORMAL));
+            assertTrue(support.Settle.until(spin::isRunning, 5000), "the spinner did not turn again once restored");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() -> ui.setExtendedState(java.awt.Frame.NORMAL));
+            notAnswering(false);
+            shown(false);
+            disconnect();
+        }
+    }
+
     /** The words beside the corner's triangle, or null while it shows the latency's dot (or nothing). */
     private static String words()
     {

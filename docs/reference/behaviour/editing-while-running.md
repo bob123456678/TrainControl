@@ -88,7 +88,7 @@ square, and the diagram's own setup menu rebuilds without folding, so where the 
   deleted is not folded back: the delete marks the session's pages stale, as a rename does.
 - **A rebuild from the setup keeps the railway's settings and timetable**: the ones the railway changed since it was
   built are folded first, compared with the railway as built, so a setting a door edited in the setup is not written
-  over; a setting the railway turned off (Simulate, the sequential flag, written only while on) is turned off in the
+  over; a setting the railway turned off (the sequential flag, written only while on) is turned off in the
   setup, and atomic routes the load turned on itself for want of a length are not written as the operator's (MT-470). A
   train placed in the setup meanwhile goes where the railway has it at that load (OB-183).
 - **A train recorded where it stands keeps the side it came in by and its road**, so the track put back stands it with

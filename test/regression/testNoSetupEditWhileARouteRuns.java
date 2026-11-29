@@ -763,7 +763,7 @@ public class testNoSetupEditWhileARouteRuns
                     {
                         for (String name : new String[] {"minDelay", "maxDelay", "maxLocInactiveSeconds", "defaultLocSpeed",
                             "preArrivalSpeedReduction", "maxActiveTrains", "maximumLatency", "atomicRoutes",
-                            "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "simulate", "toggleSpecifiedRoutes",
+                            "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "toggleSpecifiedRoutes",
                             "autoRouteList", "algorithmType", "timetableCapture", "executeTimetable"})
                         {
                             javax.swing.JComponent control = testNoSetupEditDuringARun.control(window, name);

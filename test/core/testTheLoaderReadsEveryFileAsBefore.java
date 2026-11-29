@@ -392,6 +392,56 @@ public class testTheLoaderReadsEveryFileAsBefore
         }
     }
 
+    /**
+     * Simulate is turned on from code only in debug mode: a session that is neither debug nor a simulation, with no
+     * Central Station connected, is refused `setSimulate(true)`, which the same session in debug accepts.
+     *
+     * MUTATION: drop `!control.isDebug() ||` from `Layout.setSimulate` and this fails.
+     */
+    @Test
+    public void testSimulateIsTurnedOnOnlyInDebug() throws Exception
+    {
+        support.LayoutSandbox sandbox = null;
+        MarklinControlStation model = null;
+
+        try
+        {
+            sandbox = support.LayoutSandbox.open();
+            model = support.TestStation.simulated();
+            support.Reflect.set(MarklinControlStation.class, model, "simulation", false);
+
+            Layout railway = new Layout(model);
+
+            assertFalse(model.getNetworkCommState(), "precondition: no Central Station is connected");
+            railway.setSimulate(true);
+            assertTrue(railway.isSimulate(), "a debug session was refused Simulate");
+            railway.setSimulate(false);
+            support.Reflect.set(MarklinControlStation.class, model, "debug", false);
+
+            try
+            {
+                railway.setSimulate(true);
+                fail("a session neither debug nor a simulation turned Simulate on");
+            }
+            catch (Exception refused)
+            {
+                assertEquals(refused.getMessage(), org.traincontrol.util.I18n.f("autolayout.errorSimulationModeDebugOnly"));
+            }
+
+            assertFalse(railway.isSimulate(), "the refused setSimulate(true) took effect");
+        }
+        finally
+        {
+            if (model != null)
+            {
+                support.Reflect.set(MarklinControlStation.class, model, "simulation", true);
+                support.Reflect.set(MarklinControlStation.class, model, "debug", true);
+            }
+
+            if (sandbox != null) sandbox.close();
+        }
+    }
+
     /** Writes the golden to the file named: run on the code before the change. */
     public static void main(String[] args) throws Exception
     {
