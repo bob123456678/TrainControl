@@ -41,9 +41,9 @@ public class AutonomyBuilder
         public Globals()
         {
             // the three parseAuto insists on, at the model's own defaults
-            values.put("minDelay", 1);
-            values.put("maxDelay", 5);
-            values.put("defaultLocSpeed", 35);
+            values.put("minDelay", org.traincontrol.automation.Layout.DEFAULT_MIN_DELAY);
+            values.put("maxDelay", org.traincontrol.automation.Layout.DEFAULT_MAX_DELAY);
+            values.put("defaultLocSpeed", org.traincontrol.automation.Layout.DEFAULT_LOC_SPEED);
         }
 
         public Globals set(String key, Object value)

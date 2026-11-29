@@ -738,7 +738,7 @@ public class testTheMenuBarIsWired
     @DataProvider
     public static Object[][] preferences() throws Exception
     {
-        Object[][] rows = rows("preferences>winOnTop ONTOP_SETTING_PREF ONTOP_SETTING_DEFAULT;"
+        Object[][] rows = rows("preferences>winOnTop ONTOP_SETTING_PREF true;"
             + " preferences>rememberWindowLoc REMEMBER_WINDOW_LOCATION true;"
             + " preferences>hideRightClickTips HoverTooltips.PREF false;"
             + " preferences>locControl>slidersChangeActiveLoc SLIDER_SETTING_PREF false;"
@@ -751,7 +751,7 @@ public class testTheMenuBarIsWired
             + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION true;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels SHOW_INACTIVE_LABELS_PREF"
-            + " SHOW_INACTIVE_LABELS_DEFAULT; preferences>autolayout.ui.tabAutonomy>greyStationLabels STATION_LABELS_GREY true;"
+            + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels STATION_LABELS_GREY true;"
             + " preferences>autolayout.ui.tabAutonomy>restrictionArrows DIAGRAM_RESTRICTION_ARROWS true;"
             + " preferences>autolayout.ui.tabAutonomy>allowedDirections DIAGRAM_ALLOWED_DIRECTIONS false;"
             + " preferences>startup>powerOn AUTO_POWER_ON 0; preferences>startup>powerOff AUTO_POWER_ON 1;"
@@ -765,7 +765,7 @@ public class testTheMenuBarIsWired
             String value = (String) row[2];
 
             row[2] = value.matches("\\d+") ? (Object) Integer.valueOf(value)
-                : value.equals("true") || value.equals("false") ? (Object) Boolean.valueOf(value) : constant(value);
+                : (Object) Boolean.valueOf(value);
         }
 
         return rows;

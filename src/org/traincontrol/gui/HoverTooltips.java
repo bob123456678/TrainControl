@@ -38,7 +38,7 @@ public final class HoverTooltips
     public static boolean hidden()
     {
         return TrainControlUI.getPrefs() != null
-            && TrainControlUI.getPrefs().getBoolean(PREF, false);
+            && Preference.HIDE_HOVER_TOOLTIPS.flag(TrainControlUI.getPrefs());
     }
 
     /** Starts watching the menus that open; once per program. */
