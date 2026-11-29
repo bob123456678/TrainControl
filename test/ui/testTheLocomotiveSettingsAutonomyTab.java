@@ -1085,7 +1085,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             String exit = support.SourceOf.withoutComments(support.SourceOf.declaration(
                 "private void WindowClosed(java.awt.event.WindowEvent evt)"));
             int at = exit.indexOf("writeRenamesBeforeExit(this, databaseSaved)");
-            int saved = exit.indexOf("databaseSaved = why == null");
+            int saved = exit.indexOf("databaseSaved |= why == null");
             assertTrue(saved > exit.indexOf("model.saveState(false)") && at > saved && at < exit.indexOf("System.exit(0)"),
                 "the exit does not write the renames left after its own saves, told whether the database saved");
         }
@@ -1331,14 +1331,13 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
-     * A rename while a layout folder with no setup is held at the start: once the folder reads and a setup is built
-     * from it, the exit asks nothing and creates no setup there.
+     * A rename while a layout folder with no setup is held at the start: once the folder reads, it owes the rename
+     * nothing, so a configuration made and saved there afterwards is not asked about at exit.
      *
-     * MUTATION: in `AutonomyCompanionStore.load`, keep the folder's record when it reads with no setup, and in
-     * `AutonomyLifecycle.writeAgain`, save the session's store whether or not it has a setup; and this fails.
+     * MUTATION: in `AutonomyCompanionStore.load`, keep the folder's record when it reads with no setup; and this fails.
      */
     @Test
-    public void testAHeldFolderWithNoSetupGetsNoneAtExit() throws Exception
+    public void testAHeldFolderWithNoSetupOwesNothingOnceItReads() throws Exception
     {
         final String was = "AU no setup was", name = "AU no setup renamed";
         final String path = ui.localLayoutPath();
@@ -1357,8 +1356,56 @@ public class testTheLocomotiveSettingsAutonomyTab
             }
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
             assertTrue(setup.renameTo(away), "precondition: setup.json could not be moved away");
+            AutonomySession built = Components.onTheEventThread(() -> ui.getAutonomySession());
+            assertNotNull(built, "precondition: no setup built");
+            Components.onTheEventThread(() ->
+            {
+                built.getStore().createConfiguration("AUfresh", null);
+                built.getStore().save();
+                return null;
+            });
+
+            java.util.List<Answering.Question> asked = atExit(m -> Answering.press(I18n.t("ui.exitAnyway")));
+
+            assertEquals(asked.size(), 0, "the exit asked about a rename the folder never owed: " + (asked.isEmpty()
+                ? "" : asked.get(0).message));
+        }
+        finally
+        {
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            java.nio.file.Files.deleteIfExists(new java.io.File(path, "config/autonomy/configuration-AUfresh.json")
+                .toPath());
+            if (away.isFile()) java.nio.file.Files.move(away.toPath(), setup.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            setupBuilt(session);
+            forgetLacking();
+            deleteAll(was, name);
+        }
+    }
+
+    /**
+     * A setup built from a folder with no setup, then owed a rename by the folder: the exit asks nothing and creates
+     * no setup there, as the folder has nothing to repair.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeAgain`, save the session's store whether or not it has a setup; and this
+     * fails.
+     */
+    @Test
+    public void testASetupBuiltWithNoneGetsNoneAtExit() throws Exception
+    {
+        final String path = ui.localLayoutPath();
+        final java.io.File setup = new java.io.File(path, "config/autonomy/setup.json");
+        final java.io.File away = new java.io.File(path, "config/autonomy/setup.json.away");
+
+        try
+        {
+            fixture.quiet();
+            setupBuilt(null);
+            assertTrue(setup.renameTo(away), "precondition: setup.json could not be moved away");
             assertNotNull(Components.onTheEventThread(() -> ui.getAutonomySession()), "precondition: no setup built");
             assertFalse(setup.exists(), "precondition: building the setup wrote one");
+            new org.traincontrol.automationui.AutonomyCompanionStore(new java.io.File(path)).lacksAll(lacking(),
+                "AU none was", "AU none renamed");
 
             java.util.List<Answering.Question> asked = atExit(m -> Answering.press(I18n.t("ui.exitAnyway")));
 
@@ -1368,12 +1415,10 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
             if (away.isFile()) java.nio.file.Files.move(away.toPath(), setup.toPath(),
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             setupBuilt(session);
             forgetLacking();
-            deleteAll(was, name);
         }
     }
 
@@ -1426,14 +1471,20 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Forgets what the window's record says its files lack, so one claim's leftovers never reach the next. */
     private static void forgetLacking() throws Exception
     {
-        Object record = support.Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class, ui.autonomyLifecycle(),
-            "lacking");
+        Object record = lacking();
 
         for (String map : new String[] {"files", "folders"})
         {
             ((java.util.Map<?, ?>) support.Reflect.get(
                 org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, record, map)).clear();
         }
+    }
+
+    /** The window's record of what its setups' files lack. */
+    private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
+    {
+        return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) support.Reflect.get(
+            org.traincontrol.gui.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 
     private static String text(java.io.File file) throws java.io.IOException

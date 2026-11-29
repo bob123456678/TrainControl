@@ -13722,13 +13722,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The only save of the session's locomotive and key page changes: one that fails is asked about until it works
         // or the user lets it go.
         Object[] retryOrExit = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitWithoutSaving")};
-        boolean databaseSaved;
+        boolean databaseSaved = false;
 
         while (true)
         {
             List<String> failed = new ArrayList<>();
             String why = model.saveState(false);
-            databaseSaved = why == null;
+            databaseSaved |= why == null;
 
             if (why != null) failed.add(MarklinControlStation.DATA_FILE_NAME + ": " + why);
             if ((why = this.saveState(false)) != null) failed.add(DATA_FILE_NAME + ": " + why);
