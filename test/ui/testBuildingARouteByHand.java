@@ -535,4 +535,57 @@ public class testBuildingARouteByHand
             model().deleteRoute(name);
         }
     }
+
+    /**
+     * `RouteListDoors.rightClick` clicks once more when the route's menu closes as it opens, as a menu at the window's
+     * edge does when the hidden desktop takes the focus for a moment, and still fails when the menu closes twice.
+     *
+     * MUTATION: drop the second click from `RouteListDoors.rightClick` and the first assertion fails.
+     */
+    @Test
+    public void testTheRightClickDoorClicksAgainOnceAfterAMenuClosesAsItOpens() throws Exception
+    {
+        assertNotNull(rightClickClosingTheMenu(LIGHTS, 1), "the door gave up on a menu that closed once as it opened");
+
+        support.Mouse.closeMenus();
+
+        try
+        {
+            rightClickClosingTheMenu(LIGHTS, 2);
+
+            throw new IllegalStateException("the door took a menu that closed every time it opened");
+        }
+        catch (AssertionError refused)
+        {
+            assertEquals(refused.getMessage(), "a right-click on the route opened no menu");
+        }
+    }
+
+    /** The route's menu by the door, with the first menus that open closed again at once, as the focus blink does. */
+    private static javax.swing.JPopupMenu rightClickClosingTheMenu(String route, int closes)
+    {
+        final int[] left = {closes};
+        final javax.swing.event.ChangeListener closer = e ->
+        {
+            javax.swing.MenuElement[] path = javax.swing.MenuSelectionManager.defaultManager().getSelectedPath();
+
+            if (left[0] > 0 && path.length == 1 && path[0] instanceof javax.swing.JPopupMenu)
+            {
+                left[0]--;
+                javax.swing.SwingUtilities.invokeLater(() -> ((javax.swing.JPopupMenu) path[0]).setVisible(false));
+            }
+        };
+
+        javax.swing.MenuSelectionManager.defaultManager().addChangeListener(closer);
+
+        try
+        {
+            return support.RouteListDoors.rightClick(ui(), route);
+        }
+        finally
+        {
+            javax.swing.MenuSelectionManager.defaultManager().removeChangeListener(closer);
+            support.Mouse.closeMenus();
+        }
+    }
 }
