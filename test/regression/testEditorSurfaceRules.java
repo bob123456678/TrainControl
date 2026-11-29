@@ -1380,10 +1380,12 @@ public class testEditorSurfaceRules
                 + " missing is a state the operator can no longer ask for");
         }
 
-        assertTrue(panel.contains("PREF_CAPTION_MODE"),
+        assertTrue(panel.contains("VIEW_PREFS.putInt(Preference.EDITOR_CAPTIONS.key, captions.getSelectedIndex())"),
             "the caption choice is not remembered between opens, which Adam asked for explicitly");
 
-        assertTrue(panel.contains("VIEW_PREFS.getInt(PREF_CAPTION_MODE, CAPTIONS_STATIONS)"),
+        assertTrue(panel.contains(
+                "EDITOR_CAPTIONS(\"autonomyEditorCaptionMode\", AutonomyEditorPanel.CAPTIONS_STATIONS,")
+            && panel.contains("rememberedMode = Preference.EDITOR_CAPTIONS.number(VIEW_PREFS)"),
             "the caption choice does not default to Station Names. This window is where a railway is"
             + " named, and Adam asked for that default by name");
 

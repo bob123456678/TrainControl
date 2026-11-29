@@ -9,8 +9,8 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 
 /**
@@ -29,9 +29,8 @@ public class PositionAwareJFrame extends JFrame
         if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
     }
 
-    // The preference key
-    public static final String REMEMBER_WINDOW_LOCATION = "WindowLocation" + Conversion.getFolderHash(10);
-    public static boolean remembersWindowLocations() { return TrainControlUI.getPrefs().getBoolean(REMEMBER_WINDOW_LOCATION, true); }
+    public static final String REMEMBER_WINDOW_LOCATION = Preference.REMEMBER_WINDOW_LOCATIONS.key;
+    public static boolean remembersWindowLocations() { return Preference.REMEMBER_WINDOW_LOCATIONS.flag(); }
 
     // Preferences store - can be changed
     // TODO - could be replaced and de-coupled by an abstract method call

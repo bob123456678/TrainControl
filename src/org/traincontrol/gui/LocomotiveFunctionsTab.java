@@ -843,7 +843,7 @@ final class LocomotiveFunctionsTab extends JPanel
 
         JFileChooser fc = new QuickFileChooser(
             currentPath != null ? currentPath
-                : TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_ICON_FOLDER, new File(".").getAbsolutePath())
+                : Preference.LAST_USED_ICON_FOLDER.text()
         );
 
         fc.setFileSelectionMode(JFileChooser.FILES_ONLY);

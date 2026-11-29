@@ -233,14 +233,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static String LATEST_DOWNLOAD_DIGEST = null;
     
     // Preferences fields
-    public static final String IP_PREF = "initIP" + Conversion.getFolderHash(10);
-    public static final String LAYOUT_OVERRIDE_PATH_PREF = "LayoutOverridePath" + Conversion.getFolderHash(10);
+    public static final String IP_PREF = Preference.CENTRAL_STATION_IP.key;
+    public static final String LAYOUT_OVERRIDE_PATH_PREF = Preference.LAYOUT_FOLDER.key;
 
     /** This computer's last layout folder, kept when switching to the Central Station's layout (OB-308). */
-    public static final String LAST_LOCAL_LAYOUT_PREF = "LastLocalLayoutFolder" + Conversion.getFolderHash(10);
+    public static final String LAST_LOCAL_LAYOUT_PREF = Preference.LAST_LOCAL_LAYOUT.key;
 
     /** The layout folders opened lately, most recent first, one per line (FR-145). */
-    public static final String RECENT_LAYOUTS_PREF = "RecentLayoutFolders" + Conversion.getFolderHash(10);
+    public static final String RECENT_LAYOUTS_PREF = Preference.RECENT_LAYOUTS.key;
     public static final String SLIDER_SETTING_PREF = "SliderSetting";
 
     /** Whether station captions are drawn light gray instead of the theme blue (FR-031); app-wide, not per folder. */
@@ -252,7 +252,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String DIAGRAM_ALLOWED_DIRECTIONS = "DiagramAllowedDirections";
 
     /** Mapping pages in this installation, per FOLDER: the count must agree with that folder's UIState.data */
-    public static final String LOC_MAPPING_PAGES_PREF = "LocMappingPages" + Conversion.getFolderHash(10);
+    public static final String LOC_MAPPING_PAGES_PREF = Preference.LOC_MAPPING_PAGES.key;
 
     /** Which of the two editors was opened last, so that the Edit button does not have to ask */
     public static final String LAST_EDITOR_AUTONOMY_PREF = "LastEditorWasAutonomy";
@@ -260,9 +260,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String EDITOR_GRID_PREF = "EditorGrid";
 
     public static final String ROUTE_SORT_PREF = "RouteSorting";
-    public static final String ONTOP_SETTING_PREF = "OnTop" + Conversion.getFolderHash(10);
+    public static final String ONTOP_SETTING_PREF = Preference.ALWAYS_ON_TOP.key;
     public static final String MENUBAR_SETTING_PREF = "MenuBarOn";
-    public static final String AUTOSAVE_SETTING_PREF = "AutoSave";
 
     /** Whether a simulation echoes every command sent, as a Central Station would; debug and simulation only. */
     public static final String ECHO_COMMANDS_PREF = "EchoSentCommandsWhenSimulating";
@@ -270,10 +269,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Whether the diagram shows the captions of stations autonomy cannot choose.  On by default. */
     public static final String SHOW_INACTIVE_LABELS_PREF = "ShowInactiveLabels";
 
-    public static final boolean SHOW_INACTIVE_LABELS_DEFAULT = true;
-
-    // Keys no longer read have no constant (ShowCoordinates, HideReversingEdges, ShowHomeLocomotives, HideReversing,
-    // HideInactive, ShowStationLength); their stored values remain, so none may be reused for another meaning.
+    // Keys no longer read have no constant (AutoSave, ShowCoordinates, HideReversingEdges, ShowHomeLocomotives,
+    // HideReversing, HideInactive, ShowStationLength); their stored values remain, so none may take another meaning.
     public static final String LAST_USED_FOLDER = "LastUsedFolder";
     public static final String LAST_USED_ICON_FOLDER = "LastUsedIconFolder";
 
@@ -284,10 +281,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String SHOW_KEYBOARD_HINTS_PREF = "KeyboardHits";
     public static final String ACTIVE_LOC_IN_TITLE = "ActiveLocInTitle";
     public static final String CHECK_FOR_UPDATES = "CheckForUpdates";
-    public static final String AUTO_POWER_ON = "AutoPowerOn" + Conversion.getFolderHash(10);
+    public static final String AUTO_POWER_ON = Preference.POWER_AT_START.key;
     public static final String LAYOUT_TITLES_PREF = "LayoutTitlesPref";
-    public static final String AUTO_LOAD_AUTONOMY = "AutoLoadAutonomy" + Conversion.getFolderHash(10);
-    public static final String ENHANCED_PATH_VALIDATION = "EnhancedPathValidation" + Conversion.getFolderHash(10);
+    public static final String AUTO_LOAD_AUTONOMY = Preference.LOAD_AUTONOMY.key;
+    public static final String ENHANCED_PATH_VALIDATION = Preference.PATH_VALIDATION.key;
     public static final String PREFERRED_KEYBOARD_MM2 = "PreferredKeyboardMM2";
     public static final String LAYOUT_SHOW_ADDRESSES = "LayoutShowAddresses";
     public static final String TABS_SETTING_PREF = "MappingTabs";
@@ -295,13 +292,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** FR-128: whether the page number precedes the page name over the locomotive's name.  Off by default. */
     public static final String SHOW_PAGE_NUMBERS = "ShowPageNumbers";
 
-    // Preference defaults
-    public static final boolean ONTOP_SETTING_DEFAULT = true; // This is needed because this setting is read at startup
-    
     // Keyboard layout constants
-    public static final String KEYBOARD_QWERTY = "QWERTY";
-    public static final String KEYBOARD_QWERTZ = "QWERTZ";
-    public static final String KEYBOARD_AZERTY = "AZERTY";
+    public static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
 
     public static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
     
@@ -355,15 +347,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Total number of keyboards >= 1
     private static final int NUM_KEYBOARDS = AccessoryKeyboard.PAGES;
     
-    /** How many locomotive mapping pages a new installation gets: ten, the number the digit keys reach. */
-    private static final int DEFAULT_LOC_MAPPINGS = 10;
-
     /** The most pages that may be ADDED; not applied when LOADING (see `addLocMappingPage`). */
     public static final int MAX_LOC_MAPPINGS = 50;
 
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
     // Package-private for `LocomotiveActions.findSimilarLocs` (event-thread reads); a plain field, no lock.
-    int numLocMappings = DEFAULT_LOC_MAPPINGS;
+    int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
     // How many columns to show in the route UI
     static final int ROUTE_UI_COLS = 3;
@@ -893,7 +882,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.locMapping = new ArrayList<>();
     
         this.numLocMappings = Math.max(LocomotiveKeyboardPages.MIN_LOC_MAPPINGS,
-            prefs.getInt(LOC_MAPPING_PAGES_PREF, DEFAULT_LOC_MAPPINGS));
+            Preference.LOC_MAPPING_PAGES.number());
 
         for (int i = 0; i < this.numLocMappings; i++)
         {
@@ -1051,23 +1040,23 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         layoutMenus.buildDiagramExportMenu();
         layoutMenus.mountRightClickTipsMenu();
 
-        this.slidersChangeActiveLocMenuItem.setSelected(prefs.getBoolean(SLIDER_SETTING_PREF, false));
-        this.showKeyboardHintsMenuItem.setSelected(prefs.getBoolean(SHOW_KEYBOARD_HINTS_PREF, true));
-        this.windowAlwaysOnTopMenuItem.setSelected(prefs.getBoolean(ONTOP_SETTING_PREF, ONTOP_SETTING_DEFAULT));
+        this.slidersChangeActiveLocMenuItem.setSelected(Preference.SLIDERS_CHANGE_ACTIVE_LOC.flag());
+        this.showKeyboardHintsMenuItem.setSelected(Preference.KEYBOARD_HINTS.flag());
+        this.windowAlwaysOnTopMenuItem.setSelected(Preference.ALWAYS_ON_TOP.flag());
         installAlwaysOnTopCheckbox();
-        this.activeLocInTitle.setSelected(prefs.getBoolean(ACTIVE_LOC_IN_TITLE, true));
-        this.checkForUpdates.setSelected(prefs.getBoolean(CHECK_FOR_UPDATES, true));
+        this.activeLocInTitle.setSelected(Preference.ACTIVE_LOC_IN_TITLE.flag());
+        this.checkForUpdates.setSelected(Preference.CHECK_FOR_UPDATES.flag());
         // Defaulted ON: a layout with a setup otherwise opens with the setup not loaded (names as plain text, no sensor
         // shown as a Point).  Loading is not running: starting trains is a separate press.
-        this.AutoLoadAutonomyMenuItem.setSelected(prefs.getBoolean(AUTO_LOAD_AUTONOMY, true));
-        this.enhancedPathValidationMenuItemCheckbox.setSelected(prefs.getBoolean(ENHANCED_PATH_VALIDATION, true));
+        this.AutoLoadAutonomyMenuItem.setSelected(Preference.LOAD_AUTONOMY.flag());
+        this.enhancedPathValidationMenuItemCheckbox.setSelected(Preference.PATH_VALIDATION.flag());
         Layout.PATH_INTEGRITY_VALIDATION = this.enhancedPathValidationMenuItemCheckbox.isSelected();
-        this.menuItemShowLayoutAddresses.setSelected(prefs.getBoolean(LAYOUT_SHOW_ADDRESSES, false));
-        this.showPageTabsPreference.setSelected(prefs.getBoolean(TABS_SETTING_PREF, false));
+        this.menuItemShowLayoutAddresses.setSelected(Preference.DIAGRAM_ADDRESSES.flag());
+        this.showPageTabsPreference.setSelected(Preference.PAGE_TABS.flag());
 
-        this.showPageNumbersMenuItem.setSelected(prefs.getBoolean(SHOW_PAGE_NUMBERS, false));
+        this.showPageNumbersMenuItem.setSelected(Preference.PAGE_NUMBERS.flag());
 
-        if (prefs.getBoolean(PREFERRED_KEYBOARD_MM2, true))
+        if (Preference.ACCESSORIES_MM2.flag())
         {
             this.MM2.setSelected(true);
         }
@@ -1077,8 +1066,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
         
         // Set selected route sort radio button
-        this.sortByID.setSelected(!prefs.getBoolean(ROUTE_SORT_PREF, false));
-        this.sortByName.setSelected(prefs.getBoolean(ROUTE_SORT_PREF, false));
+        this.sortByID.setSelected(!Preference.ROUTES_BY_NAME.flag());
+        this.sortByName.setSelected(Preference.ROUTES_BY_NAME.flag());
         
         // Right-clicks on the route list
         this.RouteList.addMouseListener(new RouteContextMenu(this)); 
@@ -1087,7 +1076,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.timetable.addMouseListener(new TimetableContextMenu(this));  
         
         // Power at startup preference
-        switch (prefs.getInt(TrainControlUI.AUTO_POWER_ON, 0))
+        switch (Preference.POWER_AT_START.number())
         {
             case 0:
                 this.powerOnStartup.setSelected(true);
@@ -1101,7 +1090,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
         
         // Keyboard layout preference
-        switch (prefs.getInt(TrainControlUI.KEYBOARD_LAYOUT, 0))
+        switch (Preference.KEYBOARD_LAYOUT.number())
         {
             case 0:
                 this.keyboardQwertyMenuItem.setSelected(true);
@@ -1126,7 +1115,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.PrevLocMapping.addMouseListener(rcm);
         this.NextLocMapping.addMouseListener(rcm);
         
-        displayKeyboardHints(prefs.getBoolean(SHOW_KEYBOARD_HINTS_PREF, true)); 
+        displayKeyboardHints(Preference.KEYBOARD_HINTS.flag()); 
         
         // Style tables
         timetable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
@@ -1277,7 +1266,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Whether this square is one autonomy can use: the half of captionShouldShow that ignores the overlay switch. */
     private boolean captionIsActive(TileGraph.TileKey station)
     {
-        if (prefs.getBoolean(SHOW_INACTIVE_LABELS_PREF, SHOW_INACTIVE_LABELS_DEFAULT)) return true;
+        if (Preference.INACTIVE_LABELS.flag()) return true;
 
         if (station == null || this.model == null || !this.model.hasAutoLayout()) return true;
 
@@ -1574,7 +1563,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public static boolean diagramShowsRestrictionArrows()
     {
-        return getPrefs().getBoolean(DIAGRAM_RESTRICTION_ARROWS, true);
+        return Preference.RESTRICTION_ARROWS.flag();
     }
 
     /**
@@ -1583,14 +1572,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public static boolean diagramShowsAllowedDirections()
     {
-        return getPrefs().getBoolean(DIAGRAM_ALLOWED_DIRECTIONS, false);
+        return Preference.ALLOWED_DIRECTIONS.flag();
     }
 
     /** Whether station captions are light gray (FR-031).  Static: the asker is a LABEL, with no window to ask. */
     public static boolean stationLabelsAreGrey()
     {
         // Gray by default; somebody who chose blue keeps it.
-        return getPrefs().getBoolean(STATION_LABELS_GREY, true);
+        return Preference.GRAY_STATION_LABELS.flag();
     }
 
     public static Preferences getPrefs()
@@ -2442,13 +2431,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The folders the file choosers open in, to fetch their icons ahead (MT-692); either may be null. */
     private File[] theFoldersChoosersOpenIn()
     {
-        String layout = prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "");
+        String layout = Preference.LAYOUT_FOLDER.text();
 
-        if (layout.isEmpty()) layout = prefs.get(LAST_LOCAL_LAYOUT_PREF, "");
+        if (layout.isEmpty()) layout = Preference.LAST_LOCAL_LAYOUT.text();
 
         File above = layout.isEmpty() ? null : new File(layout).getAbsoluteFile().getParentFile();
 
-        String used = prefs.get(LAST_USED_FOLDER, "");
+        String used = Preference.LAST_USED_FOLDER.text();
 
         return new File[] {above, used.isEmpty() ? null : new File(used)};
     }
@@ -4688,7 +4677,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model = listener;
 
         // The railway's source, for a switch of source to compare with
-        this.railwaySource = prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "");
+        this.railwaySource = Preference.LAYOUT_FOLDER.text();
 
         // The folder it started on is remembered too (OB-308), as every folder chosen since is.
         if (!this.railwaySource.isEmpty()) prefs.put(LAST_LOCAL_LAYOUT_PREF, this.railwaySource);
@@ -4844,7 +4833,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             // Only with somebody to ask: a first launch with no layout creates one; later starts, or a layout folder
             // that would not read, still ask.
-            if (!prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "").isEmpty()) createAndApplyEmptyLayout(DEMO_LAYOUT_OUTPUT_PATH, true);
+            if (!Preference.LAYOUT_FOLDER.text().isEmpty()) createAndApplyEmptyLayout(DEMO_LAYOUT_OUTPUT_PATH, true);
             else createAndApplyEmptyLayout(TrainControlUI.DEMO_LAYOUT_OUTPUT_PATH, !isFirstLaunch());
         }
         
@@ -5041,6 +5030,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Show window - this is now called externally once this call returns        
     }
     
+    /** Nowhere remembered, as on a first run, the window opens in the middle of the screen, not its corner. */
+    @Override
+    protected void loadWindowBounds()
+    {
+        if (!isVisible()) setLocationRelativeTo(null);
+        super.loadWindowBounds();
+    }
+
     /**
      * Renders the UI once everything is initialized - to be called externally
      */
@@ -5281,7 +5278,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         if (!toggleMenuBar.isVisible()) return;
 
-        toggleMenuBar.setSelected(prefs.getBoolean(MENUBAR_SETTING_PREF, true));
+        toggleMenuBar.setSelected(Preference.MENU_BAR.flag());
 
         int barHeight = this.mainMenuBar.getHeight(); // 23
         
@@ -5290,7 +5287,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         int prefHeight = this.getPreferredSize().height;
         int sizeHeight = this.getSize().height;
 
-        if (this.mainMenuBar.isVisible() && !prefs.getBoolean(MENUBAR_SETTING_PREF, true))
+        if (this.mainMenuBar.isVisible() && !Preference.MENU_BAR.flag())
         {
             this.mainMenuBar.setVisible(false);
             
@@ -5302,7 +5299,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             revalidate();
             repaint();
         }
-        else if (!this.mainMenuBar.isVisible() && prefs.getBoolean(MENUBAR_SETTING_PREF, true))
+        else if (!this.mainMenuBar.isVisible() && Preference.MENU_BAR.flag())
         {            
             setMaximumSize(new Dimension(this.getMaximumSize().width, maxHeight + barHeight));
             setPreferredSize(new Dimension(this.getPreferredSize().width, prefHeight + barHeight));
@@ -5618,7 +5615,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         boolean proceed;
         // A layout folder set that would not read is named, and No, the default, keeps it (FR-245)
-        String unread = verify ? prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "") : "";
+        String unread = verify ? Preference.LAYOUT_FOLDER.text() : "";
 
         // Nobody to ask is not an answer of no: take the first-launch answer (make the diagram), or that default.
         if (!verify || isUnattended())
@@ -5717,7 +5714,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.autonomyLifecycle.resetAutonomySession();
 
             // and the railway with it where the source is another railway - `sourceIsNow` says the rule
-            this.sourceIsNow(prefs.get(LAYOUT_OVERRIDE_PATH_PREF, ""));
+            this.sourceIsNow(Preference.LAYOUT_FOLDER.text());
 
             // OB-093: the diagram strip's checkbox is separate from the Auto tab that resetAutonomySession grays.
             autonomyLifecycle.refreshAutonomyPrompt();
@@ -6313,7 +6310,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
             else
             {
-                this.MM2.setSelected(prefs.getBoolean(PREFERRED_KEYBOARD_MM2, true));
+                this.MM2.setSelected(Preference.ACCESSORIES_MM2.flag());
             }  
 
             for (int i = 1; i <= TrainControlUI.KEYBOARD_KEYS; i++)
@@ -12998,7 +12995,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         locomotiveControlMenu.setText(bundle.getString("ui.main.toolbar.locControl")); // NOI18N
 
-        slidersChangeActiveLocMenuItem.setSelected(true);
         slidersChangeActiveLocMenuItem.setText(bundle.getString("ui.main.toolbar.slidersChangeActiveLoc")); // NOI18N
         slidersChangeActiveLocMenuItem.setToolTipText(bundle.getString("ui.main.toolbar.tooltip.slidersChangeActiveLoc")); // NOI18N
         slidersChangeActiveLocMenuItem.addActionListener(new java.awt.event.ActionListener() {
@@ -13027,7 +13023,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
         locomotiveControlMenu.add(activeLocInTitle);
 
-        showPageTabsPreference.setSelected(true);
         showPageTabsPreference.setText(bundle.getString("ui.main.toolbar.showPagesAsTabs")); // NOI18N
         showPageTabsPreference.setToolTipText(bundle.getString("ui.main.toolbar.tooltip.showPagesAsTabs")); // NOI18N
         showPageTabsPreference.addActionListener(new java.awt.event.ActionListener() {
@@ -13129,7 +13124,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         layoutMenuItem.setText(bundle.getString("ui.main.toolbar.layouts")); // NOI18N
 
-        menuItemShowLayoutAddresses.setSelected(true);
         menuItemShowLayoutAddresses.setText(bundle.getString("ui.main.toolbar.showAddresses")); // NOI18N
         menuItemShowLayoutAddresses.setToolTipText(bundle.getString("ui.main.toolbar.tooltip.showAddresses")); // NOI18N
         menuItemShowLayoutAddresses.addActionListener(new java.awt.event.ActionListener() {
@@ -14155,7 +14149,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     l.switchDirection();
                     
                     // Change active loc if setting selected
-                    if (prefs.getBoolean(SLIDER_SETTING_PREF, false))
+                    if (Preference.SLIDERS_CHANGE_ACTIVE_LOC.flag())
                     {
                         this.displayCurrentButtonLoc(b);
                     }
@@ -14310,8 +14304,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // Handle different layout sizes
                 for (Integer size : layoutSizes.values())
                 {
-                    String preferenceKey = LAYOUT_TITLES_PREF + "_" + size;
-                    String titles = prefs.get(preferenceKey, "");
+                    String titles = Preference.PAGE_TITLES.text(prefs, "_" + size);
 
                     if (!titles.isEmpty())
                     {
@@ -14721,7 +14714,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                     // Logged: this replaces a whole database, and the diagram appearing proves it only to a watcher.
                     this.model.logf("layout.ui.infoLayoutLoadedFrom",
-                        prefs.get(LAYOUT_OVERRIDE_PATH_PREF, ""));
+                        Preference.LAYOUT_FOLDER.text());
                 }
                 else
                 {
@@ -15389,7 +15382,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     }
 
                     // Change active loc if setting selected
-                    if (prefs.getBoolean(SLIDER_SETTING_PREF, false))
+                    if (Preference.SLIDERS_CHANGE_ACTIVE_LOC.flag())
                     {
                         this.displayCurrentButtonLoc(b);
                     }
@@ -15426,7 +15419,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void keyboardQwertyMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_keyboardQwertyMenuItemActionPerformed
         if (this.getSelectedKeyboardType() >= 0)
         {
-            prefs.put(TrainControlUI.KEYBOARD_LAYOUT, Integer.toString(this.getSelectedKeyboardType()));
+            prefs.putInt(TrainControlUI.KEYBOARD_LAYOUT, this.getSelectedKeyboardType());
             this.applyKeyboardType(TrainControlUI.KEYBOARD_TYPES[this.getSelectedKeyboardType()]);
 
             if (this.model != null)
@@ -16122,7 +16115,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     private void showKeyboardHintsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_showKeyboardHintsMenuItemActionPerformed
         prefs.putBoolean(SHOW_KEYBOARD_HINTS_PREF, this.showKeyboardHintsMenuItem.isSelected());
-        displayKeyboardHints(prefs.getBoolean(SHOW_KEYBOARD_HINTS_PREF, true));
+        displayKeyboardHints(Preference.KEYBOARD_HINTS.flag());
     }//GEN-LAST:event_showKeyboardHintsMenuItemActionPerformed
 
     private void activeLocInTitleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_activeLocInTitleActionPerformed
@@ -16218,7 +16211,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void changeIPMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_changeIPMenuItemActionPerformed
         // File > Change Central Station IP Address...: Cancel changes nothing; blank forgets it, so the next start
         // asks.
-        String was = TrainControlUI.getPrefs().get(TrainControlUI.IP_PREF, "");
+        String was = Preference.CENTRAL_STATION_IP.text();
 
         Object typed = JOptionPane.showInputDialog(this, I18n.t("ui.main.promptCentralStationAddress"),
             I18n.t("ui.main.titleChangeCentralStationAddress"), JOptionPane.QUESTION_MESSAGE, null, null, was);
@@ -17826,7 +17819,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public JFileChooser getFileChooser(int type, String extension)
     {
         JFileChooser fc = new QuickFileChooser(
-            prefs.get(LAST_USED_FOLDER, new File(".").getAbsolutePath())
+            Preference.LAST_USED_FOLDER.text()
         );
         
         if ("json".equals(extension))
@@ -18803,7 +18796,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 String name = ((Route) value).getName();
                 
                 // Show route ID if sorting by ID
-                if (prefs.getBoolean(ROUTE_SORT_PREF, false))
+                if (Preference.ROUTES_BY_NAME.flag())
                 {
                     setText(name);
                 }
@@ -19352,7 +19345,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (path != null && !path.isEmpty())
         {
             // The local layout being left comes next, so the one open at start-up, never opened here, is listed too
-            String leaving = prefs.get(LAST_LOCAL_LAYOUT_PREF, "");
+            String leaving = Preference.LAST_LOCAL_LAYOUT.text();
 
             prefs.put(LAST_LOCAL_LAYOUT_PREF, path);
 
@@ -19383,9 +19376,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     JFileChooser layoutFolderChooser(boolean selectIt)
     {
-        String last = prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "");
+        String last = Preference.LAYOUT_FOLDER.text();
 
-        if (last.isEmpty()) last = prefs.get(LAST_LOCAL_LAYOUT_PREF, "");
+        if (last.isEmpty()) last = Preference.LAST_LOCAL_LAYOUT.text();
 
         JFileChooser fc = new QuickFileChooser();
 
@@ -19431,12 +19424,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private boolean layoutFolderHeld()
     {
         String held = this.model == null ? null : this.model.getLayoutFolderHeld();
-        return held != null && held.equals(prefs.get(LAYOUT_OVERRIDE_PATH_PREF, ""));
+        return held != null && held.equals(Preference.LAYOUT_FOLDER.text());
     }
     /** The preference's folder while it is held as above, else null. */
     String heldLayoutFolder()
     {
-        return layoutFolderHeld() ? prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "") : null;
+        return layoutFolderHeld() ? Preference.LAYOUT_FOLDER.text() : null;
     }
     
     /**
@@ -19446,9 +19439,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private String getLocalLayoutPath()
     {
-        String path = prefs.get(LAYOUT_OVERRIDE_PATH_PREF, null);
+        String path = Preference.LAYOUT_FOLDER.text();
 
-        return path == null || path.isEmpty() || layoutFolderHeld() ? null : path;
+        return path.isEmpty() || layoutFolderHeld() ? null : path;
     }
 
     /** `getLocalLayoutPath`, for the window's collaborators in this package. */
@@ -19499,13 +19492,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             
             return I18n.f(
                 "layout.ui.infoLayoutFromCentralStationWithIpAndUrl",
-                prefs.get(IP_PREF, I18n.t("layout.ui.infoNoneLoaded")),
+                Preference.CENTRAL_STATION_IP.text().isEmpty() ? I18n.t("layout.ui.infoNoneLoaded")
+                    : Preference.CENTRAL_STATION_IP.text(),
                 url
             );
         }
         else
         {
-            String path = prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "");
+            String path = Preference.LAYOUT_FOLDER.text();
             
             if (!path.isEmpty() && showFolder)
             {
@@ -19549,7 +19543,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
             else
             {
-                // LayoutPathLabel.setText(prefs.get(LAYOUT_OVERRIDE_PATH_PREF, ""));
+                // LayoutPathLabel.setText(Preference.LAYOUT_FOLDER.text());
                 this.switchCSLayoutMenuItem.setEnabled(connected);
                 this.downloadCSLayoutMenuItem.setEnabled(false);
 

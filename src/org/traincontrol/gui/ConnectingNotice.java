@@ -14,8 +14,7 @@ import javax.swing.text.JTextComponent;
 
 /**
  * The window's arrival on screen: the menus the connecting notice holds and gives back, the work that waits for the
- * notice to go, and the one raise to the foreground with the keyboard after it (OB-170).  The notice's state stays on
- * the window, which puts the notice up.
+ * notice to go, and the one raise to the foreground with the keyboard after it (OB-170).
  */
 final class ConnectingNotice
 {
@@ -94,7 +93,7 @@ final class ConnectingNotice
         {
             JMenu menu = bar.getMenu(i);
 
-            // getMenu returns null for anything in the bar that is not a JMenu - a glue or a strut.
+            // Null for a glue or a strut.
             if (menu == null || !menu.isEnabled()) continue;
 
             menu.setEnabled(false);

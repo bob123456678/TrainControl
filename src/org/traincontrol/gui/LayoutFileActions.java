@@ -790,7 +790,7 @@ public final class LayoutFileActions
 
                     // Prompt the user to choose a folder
                     JFileChooser fc = new QuickFileChooser(
-                        TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, new File(".").getAbsolutePath())
+                        Preference.LAST_USED_FOLDER.text()
                     );
 
                     fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
