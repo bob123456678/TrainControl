@@ -18,6 +18,7 @@ import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
 import support.Reflect;
+import support.SettingsWindow;
 
 /**
  * `testEveryLanguageFits` for the editors and the other windows the menus open, on the frozen railway: the track editor
@@ -82,6 +83,114 @@ public class testEveryLanguageFitsTheEditors
         }));
     }
 
+    /**
+     * Exclude Page in a font a quarter larger than Segoe UI, as a machine without Segoe UI draws it wider: the sidebar
+     * widens to it (FR-279: Linux cut it in German at the sidebar's fixed 150 px).
+     *
+     * MUTATION: give the sidebar its fixed `SIDEBAR_WIDTH` again, and German fails.
+     */
+    @Test(timeOut = 240000)
+    public void testExcludePageFitsAWiderFont() throws Exception
+    {
+        LanguageFit.assertNothingClipped("exclude-page", LanguageFit.everyLanguage(language ->
+        {
+            LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
+
+            try
+            {
+                return Components.onTheEventThread(() ->
+                {
+                    javax.swing.JCheckBox box = ((org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel)
+                        Reflect.get(LayoutEditor.class, editor, "autonomyPanel")).getExcludePage();
+                    java.awt.Font was = box.getFont();
+
+                    box.setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(), Math.round(was.getSize() * 1.25f)));
+                    editor.validate();
+
+                    assertTrue(box.isShowing() && box.getWidth() > 0, "Exclude Page is not laid out, so nothing was measured");
+
+                    return LanguageFit.clips(box) ? java.util.Collections.singletonList("\"" + box.getText()
+                        + "\" in a wider font needs " + LanguageFit.requiredWidth(box, box.getText()) + " px, has "
+                        + box.getWidth()) : java.util.Collections.<String>emptyList();
+                });
+            }
+            finally
+            {
+                FrozenEditor.dispose(editor);
+            }
+        }));
+    }
+
+    /**
+     * The sidebar is as wide in Track Diagram as in Autonomy Setup with Page Settings in a font a quarter larger than
+     * Segoe UI, so a mode switch never moves the diagram (FR-279: German on Linux, 150 px against 164).
+     *
+     * MUTATION: leave `pageSettingsRulers` out of the sidebar's width, and German fails.
+     */
+    @Test(timeOut = 240000)
+    public void testTheSidebarKeepsItsWidthAcrossModes() throws Exception
+    {
+        LanguageFit.assertNothingClipped("sidebar-modes", LanguageFit.everyLanguage(language ->
+        {
+            LayoutEditor track = Components.onTheEventThread(() ->
+            {
+                LayoutEditor built = new LayoutEditor(railway.model.getLayout(PAGE), 30, railway.ui, 0);
+
+                built.render();
+                return built;
+            });
+            int trackWide, autonomyWide;
+
+            try
+            {
+                Components.settle();
+                trackWide = sidebarInAWiderFont(track);
+            }
+            finally
+            {
+                FrozenEditor.dispose(track);
+            }
+
+            LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
+
+            try
+            {
+                autonomyWide = sidebarInAWiderFont(editor);
+            }
+            finally
+            {
+                FrozenEditor.dispose(editor);
+            }
+
+            return trackWide == autonomyWide ? java.util.Collections.<String>emptyList()
+                : java.util.Collections.singletonList("the sidebar is " + trackWide + " px in Track Diagram, "
+                    + autonomyWide + " px in Autonomy Setup");
+        }));
+    }
+
+    /** The sidebar's width once Page Settings, shown and measured, has the wider Dialog font. */
+    private static int sidebarInAWiderFont(LayoutEditor editor) throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<java.awt.Component> settings = new java.util.ArrayList<>(java.util.Arrays.asList(
+                (javax.swing.JComponent[]) Reflect.get(LayoutEditor.class, editor, "pageSettingsRulers")));
+
+            settings.addAll(java.util.Arrays.asList(
+                ((java.awt.Container) Reflect.get(LayoutEditor.class, editor, "pageSettings")).getComponents()));
+
+            for (java.awt.Component c : settings)
+                c.setFont(new java.awt.Font(java.awt.Font.DIALOG, c.getFont().getStyle(), Math.round(c.getFont().getSize() * 1.25f)));
+
+            java.awt.Component sidebar = (java.awt.Component) Reflect.get(LayoutEditor.class, editor, "sidebar");
+
+            sidebar.invalidate();
+            editor.validate();
+            assertTrue(sidebar.getWidth() > 0, "the sidebar is not laid out, so nothing was measured");
+            return sidebar.getWidth();
+        });
+    }
+
     /** The route editor on one of the railway's routes fits in every language. */
     @Test(timeOut = 240000)
     public void testTheRouteEditorFitsInEveryLanguage() throws Exception
@@ -142,6 +251,23 @@ public class testEveryLanguageFitsTheEditors
 
             return found;
         }));
+    }
+
+    /**
+     * The main window over the railway, a locomotive on show, fits on every tab, in the language it opened in: a window
+     * keeps the text it was built with.
+     *
+     * MUTATION: have `renderActiveLoc` set `ActiveLocLabel` to the locomotive's name four times over, and this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testTheMainWindowWithALocomotiveFits() throws Exception
+    {
+        SettingsWindow.showOnKeyA(railway.ui, railway.model.getLocomotives().get(0));
+
+        String language = I18n.getLocale().getLanguage().isEmpty() ? "en" : I18n.getLocale().getLanguage();
+
+        LanguageFit.assertNothingClipped("main-window", java.util.Collections.singletonMap(language,
+            LanguageFit.measureNow(LEDGER, "main-window", language, railway.ui, 30)));
     }
 
     /** A window the caller shows, shown. */

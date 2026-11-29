@@ -188,6 +188,13 @@ public class LocomotiveStats extends javax.swing.JPanel
                 // Widen locomotive name column
                 TableColumn locCol = statsTable.getColumnModel().getColumn(0);
                 locCol.setPreferredWidth(145);
+                // No column narrower than its heading in the font in use: without Segoe UI, Linux cut two (FR-279)
+                for (int i = 0; i < statsTable.getColumnCount(); i++)
+                {
+                    TableColumn column = statsTable.getColumnModel().getColumn(i);
+                    column.setMinWidth(statsTable.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(
+                        statsTable, column.getHeaderValue(), false, false, -1, i).getPreferredSize().width);
+                }
             }
             catch (Exception e)
             {

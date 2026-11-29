@@ -502,6 +502,126 @@ public class testTheRouteListShowsWhatRuns
         }
     }
 
+    /**
+     * A row whose route the model has just dropped, as a sync's re-read of a station route does before the list is
+     * rebuilt, is still drawn under its own name and id, and the list paints (OB-534).
+     *
+     * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, read the lock, id and armed state from
+     * `model.getRoute(name)` again instead of `shown`, and the paint throws.
+     */
+    @Test
+    public void testARouteTheModelHasJustDroppedIsStillDrawn() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "dropped", 247);
+        final int id = model.getRouteId(route);
+
+        try
+        {
+            model.deleteRoute(route);
+
+            String text = drawn(route).getText().trim();
+
+            assertTrue(text.equals(route) || text.equals(id + ". " + route), "the row of a route the model has just"
+                + " dropped reads \"" + text + "\", not its name or \"" + id + ". " + route + "\"");
+        }
+        finally
+        {
+            refresh();
+        }
+    }
+
+    /**
+     * A route replaced under the list, as Enable Auto Execution's delete-and-re-add does before the list is rebuilt, is
+     * drawn as the model now has it, armed in red bold, not as the disabled object it replaced (OB-534).
+     *
+     * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, `shown = live != null ? live : (Route) value`
+     * to `shown = (Route) value`, and the row stays plain.
+     */
+    @Test
+    public void testARouteReplacedUnderTheListIsDrawnAsTheModelHasIt() throws Exception
+    {
+        final String route = aSensorRoute(PREFIX + "replaced", 4792, false, 249);
+
+        try
+        {
+            MarklinRoute r = model.getRoute(route);
+
+            assertTrue(model.editRoute(route, route, r.getRoute(), r.getS88(), r.getTriggerType(), true,
+                r.getConditions()), "precondition: the route was not armed");
+
+            javax.swing.JLabel drawn = drawn(route);
+
+            assertEquals(drawn.getForeground(), Color.RED, "a route armed under the list is not drawn red");
+            assertTrue(drawn.getFont().isBold(), "a route armed under the list is not drawn bold");
+        }
+        finally
+        {
+            disarm(route);
+            refresh();
+        }
+    }
+
+    /**
+     * The right-click menu of a row whose route the model has just dropped opens, naming the route and its id (OB-534);
+     * every item on it asks the model again and does nothing for a route that has gone.
+     *
+     * MUTATION: in `RouteContextMenu.getRouteTooltip`, look the route up by name in the model, and the menu throws.
+     */
+    @Test
+    public void testTheMenuOfARouteTheModelHasJustDroppedStillOpens() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "dropped menu", 247);
+        final String header = route + " (" + org.traincontrol.util.I18n.t("route.ui.id") + ": "
+            + model.getRouteId(route) + ")";
+
+        try
+        {
+            model.deleteRoute(route);
+
+            Component first = rightClickTheRoute(route).getComponent(0);
+
+            assertEquals(((javax.swing.JMenuItem) first).getText(), header, "the menu of a route the model has just"
+                + " dropped does not name it and its id");
+        }
+        finally
+        {
+            closeAnyMenu();
+            refresh();
+        }
+    }
+
+    /** The route's cell as the list draws it, once the whole list has painted. */
+    private static javax.swing.JLabel drawn(String route)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            JTable table = routeTable();
+            BufferedImage image = new BufferedImage(Math.max(1, table.getWidth()), Math.max(1, table.getHeight()),
+                BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = image.createGraphics();
+
+            try
+            {
+                g.setClip(0, 0, image.getWidth(), image.getHeight());
+                table.paint(g);
+            }
+            finally
+            {
+                g.dispose();
+            }
+
+            Rectangle cell = cellOf(route);
+
+            assertNotNull(cell, "precondition: the list does not hold " + route);
+
+            int row = table.rowAtPoint(cell.getLocation());
+            int column = table.columnAtPoint(cell.getLocation());
+
+            return (javax.swing.JLabel) table.getCellRenderer(row, column).getTableCellRendererComponent(table,
+                table.getValueAt(row, column), false, false, row, column);
+        });
+    }
+
     /** The station reporting the power on or off, as a Central Station's GO or STOP does (a simulation sends no echo). */
     private static void reportThePower(boolean on)
     {

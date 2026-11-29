@@ -51,10 +51,10 @@ public class RouteContextMenu extends PopupMenuTrigger
     {
         JMenuItem menuItem;
 
-        public String getRouteTooltip(TrainControlUI ui, String route)
+        /** The header: the row's own route, which a sync or an edit may have just taken from the model (OB-534). */
+        public String getRouteTooltip(Route route)
         {
-            Route currentRoute = ui.getModel().getRoute(route);
-            return currentRoute.getName() + " (" + I18n.t("route.ui.id") + ": " + ui.getModel().getRouteId(route) + ")";
+            return route.getName() + " (" + I18n.t("route.ui.id") + ": " + route.getId() + ")";
         }
         
         public RightClickMenu(TrainControlUI ui, MouseEvent e)
@@ -66,7 +66,7 @@ public class RouteContextMenu extends PopupMenuTrigger
                 String routeName = route.getName();
 
                 // The header names the route, grayed and bold, over a divider (FR-164)
-                menuItem = new JMenuItem(getRouteTooltip(ui, routeName));
+                menuItem = new JMenuItem(getRouteTooltip(route));
                 menuItem.setEnabled(false);
                 menuItem.setFont(menuItem.getFont().deriveFont(Font.BOLD));
                 add(menuItem);

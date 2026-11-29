@@ -4808,7 +4808,31 @@ public class LayoutEditor extends PositionAwareJFrame
         boolean offersModes = pages.size() > 1 || parent.editorWindows().editableAutonomySession() != null
             || isAutonomyMode();
 
-        sidebar = new JPanel();
+        // As wide as its widest control in the font in use, never narrower than SIDEBAR_WIDTH (FR-279: Linux cut Exclude
+        // Page); the page list keeps its width, its names truncating with the whole name in a tooltip.  Page Settings
+        // counts in both modes, though Autonomy Setup alone shows it, so a mode switch never moves the diagram.
+        sidebar = new JPanel()
+        {
+            @Override
+            public Dimension getPreferredSize()
+            {
+                Dimension wants = super.getPreferredSize();
+                int wide = Math.max(SIDEBAR_WIDTH, wants.width);
+                for (JComponent ruler : pageSettingsRulers)
+                    wide = Math.max(wide, ruler.getPreferredSize().width + getInsets().left + getInsets().right);
+                return new Dimension(wide, wants.height);
+            }
+            @Override
+            public Dimension getMinimumSize()
+            {
+                return new Dimension(getPreferredSize().width, 0);
+            }
+            @Override
+            public Dimension getMaximumSize()
+            {
+                return new Dimension(getPreferredSize().width, Short.MAX_VALUE);
+            }
+        };
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         // Less on the right (MT-097): a list has its own inset.
         sidebar.setBorder(new EmptyBorder(8, 8, 8, 2));
@@ -4830,15 +4854,8 @@ public class LayoutEditor extends PositionAwareJFrame
         pageSettings.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         sidebar.add(pageSettings);
-
         showPageSettings();
-
         sidebar.add(Box.createVerticalGlue());
-
-        // One width, whatever the names: the buttons truncate, with the whole name in a tooltip.
-        sidebar.setPreferredSize(new Dimension(SIDEBAR_WIDTH, sidebar.getPreferredSize().height));
-        sidebar.setMaximumSize(new Dimension(SIDEBAR_WIDTH, Short.MAX_VALUE));
-        sidebar.setMinimumSize(new Dimension(SIDEBAR_WIDTH, 0));
 
         // Wrapped, as the generated form has nowhere to put this.
         JPanel wrapper = new JPanel(new BorderLayout());
@@ -5057,7 +5074,7 @@ public class LayoutEditor extends PositionAwareJFrame
         return label;
     }
 
-    /** One width for the strip, so a long page name cannot take it off the diagram. */
+    /** The strip's width, wider only for a control's text: a long page name cannot take it off the diagram. */
     private static final int SIDEBAR_WIDTH = 150;
 
     /** One remembered position and size for the editor, whatever its page (MT-095). */
@@ -5121,6 +5138,9 @@ public class LayoutEditor extends PositionAwareJFrame
         pageSettings.repaint();
     }
 
+    /** Page Settings' heading and Exclude Page box, never shown: the sidebar's width counts them in both modes. */
+    private final JComponent[] pageSettingsRulers = {heading(I18n.t("autosetup.ui.labelPageSettings")),
+        AutonomyEditorPanel.newExcludePage()};
     /** The panel the form built, which the sidebar wraps. */
     private Container formPane;
 
