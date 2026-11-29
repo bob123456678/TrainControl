@@ -14644,7 +14644,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     this.KeyboardTab.setSelectedIndex(0);
                 }
-                
+
+                final Runnable putBack = this.layoutFileActions.switchPrefsPutBack();
                 layoutFolderIs("");
 
                 // A CS layout has no folder behind it, so there is nothing for Edit or Manage Pages to open (OB-126).
@@ -14656,7 +14657,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.editorWindows.updateLayoutLoaded();
 
-                fetchTheStationsPages();
+                fetchTheStationsPages(putBack);
             }
             catch (Exception e)
             {
@@ -14671,20 +14672,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A failed or
-     * refused sync offers Retry, which runs this again, since a plain Sync never fills the page list.
+     * refused sync offers Retry, which runs this again, since a plain Sync never fills the page list.  A canceled one
+     * runs `putBack` and reads the layout left again, its pages and page windows kept, as Open Layout does (FR-265).
      */
-    private void fetchTheStationsPages()
+    private void fetchTheStationsPages(Runnable putBack)
     {
         // Asked quietly, so that the Retry popup alone says why
         final boolean refused = anEditorIsOpenOrOnItsWay();
         final int synced = refused ? SYNC_REFUSED : this.syncNow();
-        final Runnable retry = () -> { if (!refuseWhileARunHoldsTheSetup(this)) fetchTheStationsPages(); };
+        final Runnable retry = () -> { if (!refuseWhileARunHoldsTheSetup(this)) fetchTheStationsPages(putBack); };
 
         if (refused) offerSyncRetry(this, I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"), retry);
         else saidTheSyncDidNotRun(this, synced, retry);
 
+        if (!refused && syncTurnedAway(synced))
+        {
+            putBack.run();
+            this.editorWindows.applyLayoutEditingAvailability();
+            layoutEditingComplete(null);
+            JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
+        }
         // No "no layout" message over the Retry popup
-        initializeTrackDiagram(true, !refused && synced != -1);
+        else initializeTrackDiagram(true, !refused && synced != -1);
     }
 
     private void initializeLocalLayoutMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_initializeLocalLayoutMenuItemActionPerformed
@@ -14710,6 +14719,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * and loads.  False, said to the user, when it does not.
      */
     boolean openLayoutFolder(File folder)
+    {
+        return openLayoutFolder(folder, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
+    }
+
+    /** As `openLayoutFolder(File)`, saying `notSwitched` when its sync is canceled or turned away. */
+    boolean openLayoutFolder(File folder, String notSwitched)
     {
         // Refused before anything changes, so a folder that will not read never reaches the sync
         if (!org.traincontrol.marklin.file.CS2File.opensAsALayout(folder))
@@ -14755,8 +14770,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     this.repaintLayout();
 
                     // The folder was fine: the sync that should read it was turned away, and the switch put back
-                    JOptionPane.showMessageDialog(this, I18n.t(turnedAway[0] ? "layout.ui.errorNotSwitchedTryAgain"
-                        : "layout.ui.errorInvalidPathOrCorruptData"));
+                    JOptionPane.showMessageDialog(this, turnedAway[0] ? notSwitched
+                        : I18n.t("layout.ui.errorInvalidPathOrCorruptData"));
                 }
             });
 
@@ -19807,9 +19822,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     layoutMenus.clearLayoutPanel();
                     // this.KeyboardTab.remove(this.layoutPanel);
                 }
-                else 
+                else
                 {
-                    this.KeyboardTab.setEnabledAt(1, true);
                     /*if (!this.KeyboardTab.getTitleAt(1).contains("Track Diagram"))
                     {
                         this.KeyboardTab.add(this.layoutPanel, 1);
@@ -19824,6 +19838,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     Object selectedLayout = this.LayoutList.getSelectedItem();
 
                     if (selectedLayout == null || this.model.getLayout(selectedLayout.toString()) == null) return;
+
+                    // Only now: with no page in the list the grid is still the layout left's (OB-536)
+                    this.KeyboardTab.setEnabledAt(1, true);
 
                     //InnerLayoutPanel.setVisible(false);
                     String cacheKey = selectedLayout.toString() + " " + this.SizeList.getSelectedItem().toString();

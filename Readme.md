@@ -499,6 +499,9 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Station Settings` window kept showing the old choices after Undo or Redo in the autonomy editor.
         - Central Station
             - Fixed a bug where the question asking for the Central Station's address could fall behind other programs when you started TrainControl without reaching the Central Station.
+            - Fixed a bug where the layout you were on was closed with its page windows, and a message said no track diagram could be read, when you canceled `Switch to Central Station Layout`.
+            - Fixed a bug where the track diagram of the layout you had left came back with no page chosen when you used `Sync Database w/ Central Station` after `Switch to Central Station Layout` failed.
+            - Fixed a bug where the message did not say where the copy was saved when you canceled its opening after `Download Central Station Layout Files...`.
         - Routes
             - Fixed a bug where hand-made speed and direction steps for one locomotive were merged when using `Capture from the layout` in the route editor.
     - Notes
