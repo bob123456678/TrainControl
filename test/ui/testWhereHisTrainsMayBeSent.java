@@ -812,6 +812,17 @@ public class testWhereHisTrainsMayBeSent
     private static void watch(TileKey square, TileKey watched) throws Exception
     {
         final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, square.getPage(), () -> { });
+        // In a window, as the editor has it, so Station Settings hangs off a window of ours
+        final javax.swing.JFrame host = Components.onTheEventThread(() ->
+        {
+            javax.swing.JFrame frame = new javax.swing.JFrame();
+
+            frame.add(panel);
+            frame.pack();
+            frame.setVisible(true);
+
+            return frame;
+        });
 
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, square);
 
@@ -848,6 +859,7 @@ public class testWhereHisTrainsMayBeSent
         Components.drain(1);
 
         support.StationDoors.close(settings);
+        SwingUtilities.invokeAndWait(host::dispose);
 
         // CLOSED SAVING THE CHANGE: the running railway rebuilt from the setup.
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
