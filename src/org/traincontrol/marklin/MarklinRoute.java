@@ -727,11 +727,16 @@ public class MarklinRoute extends Route
                                     );
                                 }
                             }
-                            else if (rc.isLocomotiveDirection())
+                            else if (rc.isLocomotiveDirection() || rc.isLocomotiveReverse())
                             {
                                 MarklinLocomotive loc = this.network.getLocByName(rc.getName());
                             
-                                if (loc != null)
+                                if (loc != null && rc.isLocomotiveReverse())
+                                {
+                                    // The direction it has now, not when the route was saved (FR-264)
+                                    loc.switchDirection();
+                                }
+                                else if (loc != null)
                                 {
                                     loc.setDirection(rc.getDirection());
                                 }

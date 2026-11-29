@@ -1686,4 +1686,84 @@ public class testAdvancedRoutes
         model.setFeedbackState(Integer.toString(sensor), false);
         model.setFeedbackState(Integer.toString(other), false);
     }
+
+    /**
+     * Stop & Reverse Direction turns the locomotive from the direction it has when the step runs (FR-264): the route is
+     * built while it faces forward, it is turned backward by hand, and the run turns it forward; run again, backward.
+     *
+     * MUTATION: drop `|| rc.isLocomotiveReverse()` from execRoute's direction branch and this fails.
+     */
+    @Test
+    public void testStopAndReverseDirectionFlipsTheDirectionFoundAtRunTime() throws Exception
+    {
+        final MarklinLocomotive loc = loco("AR solo", 61);
+
+        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD);
+
+        final MarklinRoute flip = byHand("AR reverse", 9894, RouteCommand.RouteCommandLocomotiveReverse(loc.getName()));
+
+        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD);
+
+        flip.execRoute(false);
+
+        assertTrue(until(() -> loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD, 3000),
+            "Stop & Reverse Direction did not turn a locomotive facing backward to forward");
+
+        assertTrue(until(() -> !flip.isExecuting(), 3000), "precondition: the first run did not end");
+
+        flip.execRoute(false);
+
+        assertTrue(until(() -> loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD, 3000),
+            "Stop & Reverse Direction did not turn a locomotive facing forward to backward");
+    }
+
+    /**
+     * A route of a speed, Stop & Reverse Direction and a speed sends the three in that order (FR-264): the reversal
+     * stops a Maerklin locomotive, so the speed after it is what sets it moving the other way.
+     *
+     * MUTATION: drop `|| rc.isLocomotiveReverse()` from execRoute's direction branch and this fails.
+     */
+    @Test
+    public void testASpeedAReversalAndASpeedRunInThatOrder() throws Exception
+    {
+        final MarklinLocomotive loc = loco("AR other", 64);
+
+        loc.setDirection(org.traincontrol.base.Locomotive.locDirection.DIR_FORWARD);
+
+        final List<String> sent = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        model.setSentMessageObserver(m ->
+        {
+            if (!m.isLocCommand() || m.extractUID() != loc.getIntUID()) return;
+
+            String what = m.getCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_LOCO_VELOCITY ? "speed"
+                : (m.getCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_LOCO_DIRECTION ? "direction" : null);
+
+            // A run of one kind counts once: a reversal may be followed by the stop it makes
+            synchronized (sent)
+            {
+                if (what != null && (sent.isEmpty() || !sent.get(sent.size() - 1).equals(what))) sent.add(what);
+            }
+        });
+
+        try
+        {
+            byHand("AR speed reverse speed", 9895,
+                RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 40),
+                RouteCommand.RouteCommandLocomotiveReverse(loc.getName()),
+                RouteCommand.RouteCommandLocomotiveSpeed(loc.getName(), 30)).execRoute(false);
+
+            assertTrue(until(() -> loc.getSpeed() == 30
+                && loc.getDirection() == org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD, 5000),
+                "the route did not leave the locomotive backward at speed 30: " + loc.getDirection() + " at "
+                + loc.getSpeed());
+
+            assertEquals(sent.toString(), "[speed, direction, speed]", "the route did not send its speed, its"
+                + " reversal and its second speed in that order");
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+        }
+    }
 }

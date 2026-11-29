@@ -1246,6 +1246,13 @@ public class RouteEditorWindow extends JFrame
         return setting.substring(colon + 1).trim();
     }
 
+    /** What a kind's label leaves unsaid, in the dropdown and on its row (FR-264), or null. */
+    private static String kindTip(Object label)
+    {
+        return CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE).equals(label)
+            ? I18n.t("route.tipReverseDirection") : null;
+    }
+
     /** The closed set of words a kind's setting may take, or null when it takes a number or a name. */
     private String[] settingWords(CommandRow row)
     {
@@ -2144,7 +2151,8 @@ public class RouteEditorWindow extends JFrame
 
                 // What a cell means where its column's name does not say (FR-141); not a refusal, so the ink stays.
                 String explained = which instanceof ConditionTable
-                    ? ((ConditionTable) which).explains(row, column) : null;
+                    ? ((ConditionTable) which).explains(row, column)
+                    : (column == CommandTable.KIND ? kindTip(shown) : null);
 
                 if (out instanceof JComponent)
                 {
@@ -2654,6 +2662,7 @@ public class RouteEditorWindow extends JFrame
             // locomotive command kept its address as the name.
             case LOCOMOTIVE_SPEED:
             case LOCOMOTIVE_DIRECTION:
+            case LOCOMOTIVE_REVERSE:
             case FUNCTION:
             case AUTO_LOCOMOTIVE:
             case AUTO_LOCOMOTIVE_NOT_AT:
@@ -3965,6 +3974,17 @@ public class RouteEditorWindow extends JFrame
                 if (CommandRow.canBeACommand(kind)) kinds.addItem(CommandRow.labelFor(kind));
             }
 
+            final javax.swing.ListCellRenderer<? super String> plain = kinds.getRenderer();
+
+            kinds.setRenderer((list, value, index, selected, focused) ->
+            {
+                Component out = plain.getListCellRendererComponent(list, value, index, selected, focused);
+
+                if (out instanceof JComponent) ((JComponent) out).setToolTipText(kindTip(value));
+
+                return out;
+            });
+
             getColumnModel().getColumn(KIND).setCellEditor(new DefaultCellEditor(kinds));
 
             JComboBox<String> protocols = new JComboBox<>();
@@ -4080,6 +4100,7 @@ public class RouteEditorWindow extends JFrame
 
                 if (kind == CommandRow.Kind.LOCOMOTIVE_SPEED
                     || kind == CommandRow.Kind.LOCOMOTIVE_DIRECTION
+                    || kind == CommandRow.Kind.LOCOMOTIVE_REVERSE
                     || kind == CommandRow.Kind.FUNCTION
                     || CommandRow.asksWhereATrainIs(kind))
                 {

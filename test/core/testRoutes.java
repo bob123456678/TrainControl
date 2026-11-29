@@ -2164,4 +2164,145 @@ public class testRoutes
 
         assertFalse(run.isAlive(), "precondition: the run did not end");
     }
+
+    /**
+     * Stop & Reverse Direction, with a wait after it, comes back the same through the database a route is saved in and
+     * loaded from, and through Export Routes and the route import (FR-264).
+     *
+     * MUTATION: drop the TYPE_LOCOMOTIVE_REVERSE case from `RouteCommand.fromJSON` and the import refuses the route.
+     */
+    @Test
+    public void testStopAndReverseDirectionSurvivesSaveLoadExportAndImport() throws Exception
+    {
+        final String name = "RT stop and reverse";
+        final String loc = model.getLocList().get(0);
+
+        RouteCommand reverse = RouteCommand.RouteCommandLocomotiveReverse(loc);
+
+        reverse.setDelay(500);
+
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandLocomotiveSpeed(loc, 40));
+        commands.add(reverse);
+        commands.add(RouteCommand.RouteCommandLocomotiveSpeed(loc, 30));
+
+        assertTrue(model.newRoute(name, 8897, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: the route was not made");
+
+        try
+        {
+            // The database: each route is saved as a MarklinSimpleComponent and read back by restoreState's reader
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+
+            try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes))
+            {
+                out.writeObject(new org.traincontrol.marklin.MarklinSimpleComponent(model.getRoute(name)));
+            }
+
+            try (java.io.ObjectInputStream in = model.databaseReader(new java.io.ByteArrayInputStream(bytes.toByteArray())))
+            {
+                assertEquals(((org.traincontrol.marklin.MarklinSimpleComponent) in.readObject()).getRoute(), commands,
+                    "Stop & Reverse Direction did not come back from the database as it was saved");
+            }
+
+            String json = model.exportRoutes();
+
+            model.importRoutes(json);
+
+            assertNotNull(model.getRoute(name), "the import lost the route");
+
+            assertEquals(model.getRoute(name).getRoute(), commands,
+                "Stop & Reverse Direction did not come back through Export Routes and the import");
+
+            assertTrue(model.getRoute(name).getRoute().get(1).isLocomotiveReverse(), "the reversal came back as something"
+                + " else: " + model.getRoute(name).getRoute().get(1));
+        }
+        finally
+        {
+            model.deleteRoute(name);
+        }
+    }
+
+    /**
+     * A route file holding a command this version does not know, as a newer TrainControl may write, is refused whole
+     * with a message, and the routes already here stay as they were: the behavior Readme.md gives for an older version
+     * reading Stop & Reverse Direction (FR-264).
+     *
+     * MUTATION: in `parseRoutesFromJson`, skip an entry whose `MarklinRoute.fromJSON` throws, and this fails.
+     */
+    @Test
+    public void testAnUnknownCommandInARouteFileIsRefusedAndTheRoutesStay() throws Exception
+    {
+        final String name = "RT kept";
+
+        assertTrue(model.newRoute(name, 8898, java.util.Arrays.asList(RouteCommand.RouteCommandStop()), 0,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: the route was not made");
+
+        try
+        {
+            List<String> before = new ArrayList<>(model.getRouteList());
+
+            String json = "{\"routes\":[{\"name\":\"RT newer\",\"id\":8899,\"auto\":false,\"commands\":"
+                + "[{\"type\":\"TYPE_FROM_A_LATER_VERSION\",\"state\":{\"NAME\":\"x\"}}]}]}";
+
+            try
+            {
+                model.importRoutes(json);
+
+                fail("a route file with a command this version does not know was taken");
+            }
+            catch (IllegalArgumentException refused)
+            {
+                // RouteListPanel shows route.ui.errorFailedToImportRoutesCheckLog for it and logs this message
+            }
+
+            assertEquals(model.getRouteList(), before, "the refused import changed the routes already here");
+            assertNull(model.getRoute("RT newer"), "the refused route was added anyway");
+        }
+        finally
+        {
+            model.deleteRoute(name);
+        }
+    }
+
+    /**
+     * Stop & Reverse Direction follows its locomotive as the other locomotive commands do (FR-264): renamed, the
+     * command names the new name; deleted, the command goes, as it would turn nothing.
+     *
+     * MUTATION: leave `isLocomotiveReverse()` out of `Route.namesALocomotive` and this fails.
+     */
+    @Test
+    public void testStopAndReverseDirectionFollowsItsLocomotive() throws Exception
+    {
+        final String name = "RT reverse follows";
+        final String loc = "RT reversed loc";
+        final String renamed = loc + " renamed";
+
+        if (model.getLocByName(loc) == null) model.newMM2Locomotive(loc, 77);
+
+        assertTrue(model.newRoute(name, 8896, new ArrayList<>(java.util.Arrays.asList(
+            RouteCommand.RouteCommandLocomotiveReverse(loc))), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+            null), "precondition: the route was not made");
+
+        try
+        {
+            assertTrue(model.renameLoc(loc, renamed), "precondition: the locomotive was not renamed");
+
+            assertEquals(model.getRoute(name).getRoute().get(0).getName(), renamed, "the reversal still names the"
+                + " locomotive's old name, so it would turn nothing");
+
+            model.deleteLoc(renamed);
+
+            assertTrue(model.getRoute(name).getRoute().isEmpty(), "deleting the locomotive left its reversal behind: "
+                + model.getRoute(name).getRoute());
+        }
+        finally
+        {
+            model.deleteRoute(name);
+
+            if (model.getLocByName(loc) != null) model.deleteLoc(loc);
+            if (model.getLocByName(renamed) != null) model.deleteLoc(renamed);
+        }
+    }
 }

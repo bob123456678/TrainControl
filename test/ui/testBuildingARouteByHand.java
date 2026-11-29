@@ -416,4 +416,123 @@ public class testBuildingARouteByHand
             if (name.startsWith(PREFIX)) on.deleteRoute(name);
         }
     }
+
+    /**
+     * Stop & Reverse Direction is in the command drop-down by the name Adam gave it, with a tooltip saying it also stops
+     * the locomotive; a row of it asks for a locomotive and no setting, Save writes the reversal, and the route opens
+     * again showing it by that name (FR-264).
+     *
+     * MUTATION: leave LOCOMOTIVE_REVERSE out of `CommandRow.canBeACommand` and the drop-down does not offer it.
+     */
+    @Test
+    public void testStopAndReverseDirectionIsOfferedAndShownByItsName() throws Exception
+    {
+        final String name = PREFIX + "Turn back";
+        final String label = CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE);
+        final String loc = model().getLocList().get(0);
+
+        assertEquals(I18n.root("route.kind.LOCOMOTIVE_REVERSE"), "Stop & Reverse Direction", "the command's English"
+            + " name is not the one Adam gave it");
+
+        RouteEditorWindow frame = addRoute(name);
+
+        try
+        {
+            final JTable commands = commandTable(frame);
+
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            pick(commands, 0, COMMAND_KIND, label);
+            pick(commands, 0, COMMAND_TARGET, loc);
+
+            assertEquals(Components.onTheEventThread(() -> commands.getValueAt(0, COMMAND_KIND)), label,
+                "the row does not show the command by its name");
+            assertEquals(Components.onTheEventThread(() -> commands.isCellEditable(0, COMMAND_SETTING) + " "
+                + commands.isCellEditable(0, COMMAND_DELAY)), "false true", "the reversal has a setting to fill in,"
+                + " though it flips whatever direction the locomotive has, or no wait after it as every locomotive"
+                + " command has");
+
+            assertEquals(Components.onTheEventThread(() -> ((javax.swing.JComponent) commands.prepareRenderer(
+                commands.getCellRenderer(0, COMMAND_KIND), 0, COMMAND_KIND)).getToolTipText()),
+                I18n.t("route.tipReverseDirection"), "the row does not say the reversal stops the locomotive");
+
+            // The drop-down's own item for it carries the tooltip
+            String tip = Components.onTheEventThread(() ->
+            {
+                javax.swing.JComboBox<?> kinds = (javax.swing.JComboBox<?>) ((javax.swing.DefaultCellEditor) commands
+                    .getColumnModel().getColumn(COMMAND_KIND).getCellEditor()).getComponent();
+
+                @SuppressWarnings("unchecked")
+                javax.swing.ListCellRenderer<Object> renderer = (javax.swing.ListCellRenderer<Object>) kinds.getRenderer();
+
+                return ((javax.swing.JComponent) renderer.getListCellRendererComponent(new javax.swing.JList<>(), label,
+                    0, false, false)).getToolTipText();
+            });
+
+            assertEquals(tip, I18n.t("route.tipReverseDirection"), "the drop-down does not say the reversal stops the"
+                + " locomotive");
+
+            assertEquals(save(frame), "[]", "Save asked a question about a route it should take");
+        }
+        finally
+        {
+            closeEditors();
+        }
+
+        try
+        {
+            assertEquals(commandsOf(model().getRoute(name)), "locdir," + loc + ",reverse", "Save did not write the"
+                + " reversal");
+
+            frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTable reopened = commandTable(frame);
+
+            assertEquals(Components.onTheEventThread(() -> reopened.getValueAt(0, COMMAND_KIND) + " / "
+                + reopened.getValueAt(0, COMMAND_TARGET)), label + " / " + loc, "the saved route does not open showing"
+                + " the reversal by its name");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /**
+     * A Stop & Reverse Direction row naming a locomotive the layout does not have is marked with the reason, as every
+     * locomotive command's is, so Save cannot keep a reversal that turns nothing (FR-264).
+     *
+     * MUTATION: leave LOCOMOTIVE_REVERSE out of the locomotive cases of `RouteEditorWindow.problemsWith` and this fails.
+     */
+    @Test
+    public void testAStopAndReverseOfAMissingLocomotiveIsMarked() throws Exception
+    {
+        final String name = PREFIX + "Turn a ghost";
+        final String ghost = PREFIX + "no such locomotive";
+
+        assertTrue(model().newRoute(name, java.util.Arrays.asList(RouteCommand.RouteCommandLocomotiveReverse(ghost)), 0,
+            org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTable commands = commandTable(frame);
+
+            assertEquals(Components.onTheEventThread(() -> ((javax.swing.JComponent) commands.prepareRenderer(
+                commands.getCellRenderer(0, COMMAND_TARGET), 0, COMMAND_TARGET)).getToolTipText()),
+                I18n.f("route.ui.frameNoSuchLocomotive", ghost), "a reversal of a locomotive that is not there is not"
+                + " marked");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
 }

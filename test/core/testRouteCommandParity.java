@@ -38,6 +38,13 @@ public class testRouteCommandParity
         corpus.add(RouteCommand.RouteCommandLocomotiveSpeed("Test loc 1", 40));
         corpus.add(RouteCommand.RouteCommandLocomotiveDirection("Test loc 1",
             Locomotive.locDirection.DIR_BACKWARD));
+        corpus.add(RouteCommand.RouteCommandLocomotiveReverse("Test loc 1"));
+
+        // FR-264: and with a wait after it, which the reversal carries as the absolute direction does
+        RouteCommand reverse = RouteCommand.RouteCommandLocomotiveReverse("Test loc 1");
+
+        reverse.setDelay(500);
+        corpus.add(reverse);
         corpus.add(RouteCommand.RouteCommandStop());
         corpus.add(RouteCommand.RouteCommandFunctionsOff());
         corpus.add(RouteCommand.RouteCommandRoute("Test route 1"));
@@ -107,6 +114,7 @@ public class testRouteCommandParity
             { "FUNCTION",            "isFunction()"           },
             { "LOCOMOTIVE_SPEED",    "isLocomotiveSpeed()"    },
             { "LOCOMOTIVE_DIRECTION","isLocomotiveDirection()"},
+            { "LOCOMOTIVE_REVERSE",  "isLocomotiveReverse()"  },
             { "STOP",                "isStop()"               },
             { "FUNCTIONS_OFF",       "isFunctionsOff()"       },
             { "LIGHTS_ON",           "isLightsOn()"           },
@@ -164,6 +172,7 @@ public class testRouteCommandParity
         if (command.isFunction()) return "function";
         if (command.isLocomotiveSpeed()) return "locomotive speed";
         if (command.isLocomotiveDirection()) return "locomotive direction";
+        if (command.isLocomotiveReverse()) return "stop and reverse direction";
         if (command.isStop()) return "stop";
         if (command.isFunctionsOff()) return "functions off";
         if (command.isRoute()) return "route";
