@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.ButtonGroup;
@@ -194,11 +193,11 @@ public final class StationSettingsWindow extends StationWindowBase
     /** Different per side is ticked: by the user, or by a setup with lists per side; it writes nothing alone. */
     private volatile boolean perSideAsked;
     /** The form rows kept for the lists per side under each heading, the sides they were built for, and their refills. */
-    private int stopSidesAt;
-    private int throughSidesAt;
+    private volatile int stopSidesAt;
+    private volatile int throughSidesAt;
     private transient List<TilePorts.Side> sideRowsFor;
     private final List<JComponent> sideRows = new ArrayList<>();
-    private final List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells = new ArrayList<>();
+    private transient List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells;
     private final JLabel unavailable = value("station.unavailable");
 
     /** Every label and control of the stop section, and those May Depart and Changing Direction gray with. */
@@ -609,21 +608,32 @@ public final class StationSettingsWindow extends StationWindowBase
         rowOf("autosetup.ui.menuArrivalsGroup", "arrivals", arrivals, null, stopSection);
         perStation.addAll(rowsFrom(row - 1));
 
-        guardRow(AutonomyEditorPanel.Guard.EXIT, "exitGuard", exitGuard, exitGuardReset, "autosetup.ui.stationExitGuard",
-            "autosetup.ui.stationClearExitGuard", () -> editor.session.setProtectingSignals(tile, Collections.emptyList()));
-        guardRow(AutonomyEditorPanel.Guard.ENTRY, "entryGuard", entryGuard, entryGuardReset, "autosetup.ui.stationEntryGuard",
-            "autosetup.ui.stationClearEntryGuard", () -> editor.session.setEntrySignals(tile, Collections.emptyList()));
+        guardRow(AutonomyEditorPanel.Guard.EXIT, "exitGuard", exitGuard, exitGuardReset,
+            "autosetup.ui.stationExitGuard");
+        guardRow(AutonomyEditorPanel.Guard.ENTRY, "entryGuard", entryGuard, entryGuardReset,
+            "autosetup.ui.stationEntryGuard");
+        // Each X's door is `act`'s own, so the write is announced as every control's is
+        exitGuardReset.addActionListener(e -> act(() ->
+        {
+            if (!asked(I18n.f("autosetup.ui.stationClearExitGuard", exitGuard.getText()))) return false;
+            editor.session.setProtectingSignals(tile, Collections.emptyList());
+            return true;
+        }));
+        entryGuardReset.addActionListener(e -> act(() ->
+        {
+            if (!asked(I18n.f("autosetup.ui.stationClearEntryGuard", entryGuard.getText()))) return false;
+            editor.session.setEntrySignals(tile, Collections.emptyList());
+            return true;
+        }));
 
         home.setName("station.home");
         rowOf("autosetup.ui.stationHome", "home", home, null, stopSection);
         perStation.addAll(rowsFrom(row - 1));
         fly("home", AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
-
         stopSidesAt = row;
         row += TilePorts.Side.values().length;
         section(runsThrough, mark("runsThrough"), throughMixed);
         runsThrough.addActionListener(e -> pressBoxes(runsThrough));
-
         throughSidesAt = row;
         row += TilePorts.Side.values().length;
         advanced.setName("station.advanced");
@@ -672,10 +682,12 @@ public final class StationSettingsWindow extends StationWindowBase
         whichPerSide.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationWhichPerSideTip")));
         whichPerSide.addActionListener(e -> pressPerSide());
         // Every side back to one list of All, as a square never set has, writing only what is set; the box unticked
-        whichSidesLine = withReset(whichSides, whichSidesReset, () -> I18n.f("autosetup.ui.stationWhichOneList",
-            editor.describeTile(tile), I18n.t("autosetup.ui.stationWhichAll")), () ->
+        whichSidesLine = withReset(whichSides, whichSidesReset, otherControls);
+        whichSidesReset.addActionListener(e -> act(() ->
         {
             AutonomySession session = editor.session;
+            if (!asked(I18n.f("autosetup.ui.stationWhichOneList", editor.describeTile(tile),
+                I18n.t("autosetup.ui.stationWhichAll")))) return false;
             if (session.hasTrainsBySide(tile))
             {
                 session.setPointProperty(tile, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
@@ -685,13 +697,19 @@ public final class StationSettingsWindow extends StationWindowBase
                 session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList());
             }
             perSideAsked = false;
-        }, otherControls);
+            return true;
+        }));
         whichSidesLine.add(Box.createHorizontalStrut(8));
         whichSidesLine.setVisible(false);
         whichRow.add(whichSidesLine);
-        whichChooseRoom = withReset(whichChoose, whichReset, () -> resetToAll(I18n.t("autosetup.ui.stationWhich"),
-            editor.session.getWhichTrains(tile), editor.session.getTrainList(tile)),
-            () -> editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList()), otherControls);
+        whichChooseRoom = withReset(whichChoose, whichReset, otherControls);
+        whichReset.addActionListener(e -> act(() ->
+        {
+            if (!asked(resetToAll(I18n.t("autosetup.ui.stationWhich"), editor.session.getWhichTrains(tile),
+                editor.session.getTrainList(tile)))) return false;
+            editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList());
+            return true;
+        }));
         whichButtons.add(whichChooseRoom);
         whichButtons.add(Box.createHorizontalStrut(4));
         whichButtons.add(whichPerSide);
@@ -706,8 +724,14 @@ public final class StationSettingsWindow extends StationWindowBase
         unavailableChoose.addActionListener(e -> actAlone(() -> editor.promptBlockingPoints(tile)));
 
         rowOf("autosetup.ui.stationUnavailable", "unavailable", unavailable, withReset(unavailableChoose, unavailableReset,
-            () -> I18n.f("autosetup.ui.stationClearUnavailable", namesOf(editor.session.getStore().getBlockingPoints(tile), NAMED)),
-            () -> editor.session.getStore().setBlockingPoints(tile, Collections.emptyList()), otherControls), otherControls);
+            otherControls), otherControls);
+        unavailableReset.addActionListener(e -> act(() ->
+        {
+            if (!asked(I18n.f("autosetup.ui.stationClearUnavailable",
+                namesOf(editor.session.getStore().getBlockingPoints(tile), NAMED)))) return false;
+            editor.session.getStore().setBlockingPoints(tile, Collections.emptyList());
+            return true;
+        }));
         perStation.addAll(rowsFrom(row - 1));
 
         // Everything added since the heading folds with it
@@ -729,12 +753,10 @@ public final class StationSettingsWindow extends StationWindowBase
     }
 
     /** A guard's row: its signals, the pencil that pairs them and the X that clears them. */
-    private void guardRow(AutonomyEditorPanel.Guard guard, String markName, JLabel shown, JButton x, String labelKey,
-        String askKey, Runnable clear)
+    private void guardRow(AutonomyEditorPanel.Guard guard, String markName, JLabel shown, JButton x, String labelKey)
     {
         JButton change = flat("station." + markName + "Change", "autosetup.ui.stationChange");
-        rowOf(labelKey, markName, shown, withReset(change, x, () -> I18n.f(askKey, shown.getText()), clear, stopSection),
-            stopSection);
+        rowOf(labelKey, markName, shown, withReset(change, x, stopSection), stopSection);
         perStation.addAll(rowsFrom(row - 1));
         change.addActionListener(e -> pressGuard(guard));
     }
@@ -1042,17 +1064,9 @@ public final class StationSettingsWindow extends StationWindowBase
         return out;
     }
 
-    /** A pencil, a gap, and the X that asks `question` and resets its choice as one edit, keeping its room (FR-263). */
-    private JPanel withReset(JComponent pencil, JButton x, Supplier<String> question, Runnable reset, List<JComponent> section)
+    /** A pencil, a gap, and the X that resets its choice, keeping its room while hidden (FR-263). */
+    private JPanel withReset(JComponent pencil, JButton x, List<JComponent> section)
     {
-        x.addActionListener(e -> act(() ->
-        {
-            if (JOptionPane.showOptionDialog(editor.owner(), question.get(), getTitle(), JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1])
-                != JOptionPane.YES_OPTION || refused()) return false;
-            reset.run();
-            return true;
-        }));
         JPanel room = new JPanel(new BorderLayout());
         JPanel out = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         room.setPreferredSize(x.getPreferredSize());
@@ -1063,6 +1077,14 @@ public final class StationSettingsWindow extends StationWindowBase
         section.add(pencil);
         section.add(x);
         return out;
+    }
+
+    /** Yes to an X's question, which starts on No, with the window still free to change the square. */
+    private boolean asked(String question)
+    {
+        return JOptionPane.showOptionDialog(editor.owner(), question, getTitle(), JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1])
+            == JOptionPane.YES_OPTION && !refused();
     }
 
     /** Asks to set a list in force back to All, naming the row, the list's kind and its first names. */
@@ -1884,7 +1906,7 @@ public final class StationSettingsWindow extends StationWindowBase
         {
             for (JComponent part : sideRows) form.remove(part);
             sideRows.clear();
-            sideCells.clear();
+            sideCells = new ArrayList<>();
             for (int i = 0; i < sides.size(); i++)
             {
                 sideRow(sides.get(i), false, stopSidesAt + i);

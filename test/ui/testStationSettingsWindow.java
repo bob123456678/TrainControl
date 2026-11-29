@@ -6668,7 +6668,7 @@ public class testStationSettingsWindow
      * No at an X's question changes nothing: the question names the row, what it holds and the default, starts on No and
      * hangs off the window; the setup and the X stay as they were.
      *
-     * MUTATION: have `withReset` reset whatever the answer, and this fails.
+     * MUTATION: have `asked` answer Yes whatever the answer, and this fails.
      */
     @Test(timeOut = 120000)
     public void testNoAtAnXsQuestionChangesNothing() throws Exception
@@ -6719,7 +6719,7 @@ public class testStationSettingsWindow
     /**
      * A route starting while an X asks: Yes then resets nothing, as the window is read-only by then.
      *
-     * MUTATION: drop `refused()` after the answer in `withReset`, and this fails.
+     * MUTATION: drop `refused()` after the answer in `asked`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testARunStartingWhileAnXAsksResetsNothing() throws Exception
@@ -6758,8 +6758,7 @@ public class testStationSettingsWindow
      * guard signals, Unavailable while none, Allowed trains All with no list.  The X of the line set per side, asking
      * first with No chosen, sets every side back to one list of All, stored exactly as before any list, and unticks.
      *
-     * MUTATION: have `withReset`'s Yes skip the reset, or the line's reset in `buildForm` keep the lists per side, and
-     * this fails.
+     * MUTATION: have an X's door in `buildForm` skip its write, or the line's keep the lists per side, and this fails.
      */
     @Test(timeOut = 120000)
     public void testYesResetsEachChoiceToItsDefaultAndHidesItsX() throws Exception
@@ -6899,7 +6898,7 @@ public class testStationSettingsWindow
     /**
      * What an X reset is what Save Changes writes.
      *
-     * MUTATION: have `withReset`'s Yes skip the reset, and this fails.
+     * MUTATION: have an X's door in `buildForm` skip its write, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAResetReachesTheSavedSetup() throws Exception
