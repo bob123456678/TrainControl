@@ -4818,7 +4818,6 @@ public class LayoutEditor extends PositionAwareJFrame
             {
                 Dimension wants = super.getPreferredSize();
                 int wide = Math.max(SIDEBAR_WIDTH, wants.width);
-
                 for (JComponent ruler : pageSettingsRulers)
                     wide = Math.max(wide, ruler.getPreferredSize().width + getInsets().left + getInsets().right);
                 return new Dimension(wide, wants.height);
@@ -5142,7 +5141,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /** Page Settings' heading and Exclude Page box, never shown: the sidebar's width counts them in both modes. */
     private final JComponent[] pageSettingsRulers = {heading(I18n.t("autosetup.ui.labelPageSettings")),
         AutonomyEditorPanel.newExcludePage()};
-
     /** The panel the form built, which the sidebar wraps. */
     private Container formPane;
 

@@ -7194,7 +7194,6 @@ public class AutonomyEditorPanel extends JPanel
     public static JCheckBox newExcludePage()
     {
         JCheckBox box = new JCheckBox(I18n.t("autosetup.ui.btnExcludeThisPage"));
-
         box.setFont(FONT_CONTROL);
         return box;
     }

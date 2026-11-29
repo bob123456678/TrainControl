@@ -4717,7 +4717,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void showTabIcons()
     {
         this.KeyboardTab.setTitleAt(0, "");
-
         Object[][] tabs = {
             {this.layoutPanel, TAB_ICON_LAYOUT, I18n.t("ui.tooltip.Layout")},
             {this.autoPanel, TAB_ICON_AUTONOMY, I18n.t("ui.tooltip.FullAutomation")},
@@ -4726,7 +4725,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {this.stats, TAB_ICON_STATS, I18n.t("ui.tooltip.Statistics")},
             {this.logPanel, TAB_ICON_LOG, I18n.t("ui.tooltip.Log")}
         };
-
         for (Object[] tab : tabs)
         {
             // The statistics tab comes with the railway
