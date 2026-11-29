@@ -125,7 +125,35 @@ public class testFaultsDuringATestFailIt
     @Test
     public void testADialogUnderAnAlwaysOnTopWindowIsCaught() throws Exception
     {
-        assertFault(new JFrame("Owner"), new int[] {200, 200}, true, "stands under the always-on-top JFrame");
+        assertFault(new JFrame("Owner"), new int[] {200, 200}, true, "stands under another always-on-top window, the"
+            + " JFrame \"Above\"");
+    }
+
+    /**
+     * A dialog over its always-on-top owner, its own flag off as `TrainControlUI.choseFirst` turns it, stands in front
+     * of that owner.
+     *
+     * MUTATION: compare the owner chain too in `FaultWatch.faultOf`'s always-on-top loop, and this is a fault.
+     */
+    @Test
+    public void testADialogOverItsOwnAlwaysOnTopOwnerPasses() throws Exception
+    {
+        assertFault(onTop(new JFrame("Owner")), new int[] {200, 200}, false, null);
+    }
+
+    /** The same dialog under a different always-on-top window still faults, naming that window. */
+    @Test
+    public void testThatDialogUnderAnotherAlwaysOnTopWindowIsCaught() throws Exception
+    {
+        assertFault(onTop(new JFrame("Owner")), new int[] {200, 200}, true, "stands under another always-on-top"
+            + " window, the JFrame \"Above\"");
+    }
+
+    private static JFrame onTop(JFrame frame)
+    {
+        frame.setAlwaysOnTop(true);
+
+        return frame;
     }
 
     /** MUTATION: drop `Thread.setDefaultUncaughtExceptionHandler` from `FaultWatch.install` and the throw is missed. */
@@ -216,6 +244,8 @@ public class testFaultsDuringATestFailIt
 
                 shown[1] = owner;
                 shown[2] = new JDialog(owner, "Probe");
+                // Off, as `choseFirst` turns it: a dialog takes an always-on-top owner's flag when built
+                shown[2].setAlwaysOnTop(false);
                 shown[2].setBounds(where[0], where[1], 200, 100);
                 shown[2].setVisible(true);
             });
@@ -225,7 +255,8 @@ public class testFaultsDuringATestFailIt
 
             final List<String> faults = FaultWatch.take();
 
-            assertTrue(faults.size() == 1 && faults.get(0).contains(fault), "expected \"" + fault + "\": " + faults);
+            assertTrue(fault == null ? faults.isEmpty() : faults.size() == 1 && faults.get(0).contains(fault), "expected \""
+                + fault + "\": " + faults);
         }
         finally
         {
