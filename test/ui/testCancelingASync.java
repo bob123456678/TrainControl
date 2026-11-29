@@ -266,7 +266,7 @@ public class testCancelingASync
 
         int then = asked.get();
         assertFalse(Components.waitFor(() -> asked.get() > then, 1000),
-            "a gone window's Cancel is still asked about, " + (asked.get() - then) + " times in a second or so");
+            "a gone window's Cancel is still asked whether it is offered, so its timer runs for the whole session");
     }
 
     /** The busy window on screen, waited for. */

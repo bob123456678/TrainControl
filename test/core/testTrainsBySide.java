@@ -1051,7 +1051,8 @@ public class testTrainsBySide
      * A locomotive renamed in the database is followed into the cells the running layout writes out, as a deleted one
      * is let go of there.
      *
-     * MUTATION: drop the cells' sweep from `Layout.locRenamed`, and this fails.
+     * MUTATION: drop the cells' sweep from `Layout.locRenamed`, or the name check from `Point.listedLocRenamed`, and
+     * this fails.
      */
     @Test
     public void testARenameReachesTheRunningLayoutsCells() throws Exception
@@ -1065,16 +1066,18 @@ public class testTrainsBySide
         {
             assertTrue(scenario.getModel().renameLoc(was, now), "precondition: the rename was refused");
 
-            boolean named = false;
+            boolean named = false, others = false;
 
             for (Point each : copies(railway))
             {
-                String json = each.toJSON().toString();
-                assertFalse(json.contains(was), "an export names the old name: " + json);
+                String json = String.valueOf(each.toJSON().opt(Point.TRAINS_BY_SIDE));
+                assertFalse(json.contains(was), "an export's cells name the old name: " + json);
                 named |= json.contains(now);
+                others |= json.contains(q.getName());
             }
 
             assertTrue(named, "no export names the new name");
+            assertTrue(others, "the rename took another train's name off its cell too");
         }
         finally
         {

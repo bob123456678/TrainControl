@@ -37,7 +37,6 @@ public class TrainControl
         }
     }
 
-    /** Says why start-up failed, then exits, even when the box itself fails. */
     private static void failed(Exception e)
     {
         System.out.println("Error occurred: " + e.getMessage());
@@ -62,6 +61,7 @@ public class TrainControl
         }
         finally
         {
+            // Even when the box itself fails
             e.printStackTrace();
             System.exit(1);
         }
