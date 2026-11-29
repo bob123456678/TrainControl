@@ -223,8 +223,8 @@ public class testTheGraphIsToldWhenARunEnds
             model.setFeedbackState("47412", false);
 
             // AND THE LAYOUT SIMULATES: otherwise nothing sets the destination sensor and the run waits forever.
-            layout.setMaxDelay(0);
             layout.setMinDelay(0);
+            layout.setMaxDelay(0);
             layout.setSimulate(true);
 
             layout.createPoint("W7A2 start", true, "47411");
