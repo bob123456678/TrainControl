@@ -19429,7 +19429,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The preference's folder while it is held as above, else null. */
     String heldLayoutFolder()
     {
-        return layoutFolderHeld() ? prefs.get(LAYOUT_OVERRIDE_PATH_PREF, "") : null;
+        return layoutFolderHeld() ? Preference.LAYOUT_FOLDER.text() : null;
     }
     
     /**
