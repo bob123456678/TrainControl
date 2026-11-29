@@ -61,9 +61,11 @@ check "a red run whose method ran nothing is not red" 2 "RED RUN DID NOT RUN" --
 check "a failure under another class's heading is not red" 2 "RED RUN DID NOT RUN" --patch "$T/m.patch" other pass
 check "a green run that did not run is not green" 2 "GREEN RUN DID NOT RUN" --patch "$T/m.patch" fail usage
 check "a clean red run is NOT RED" 1 "NOT RED" --patch "$T/m.patch" pass pass
+check "red, but a failing green run is NOT GREEN" 1 "NOT GREEN" --patch "$T/m.patch" fail fail
 check "red then green" 0 "red without the change, green with it" --patch "$T/m.patch" fail pass
 check "--patches: a usage message is DID NOT RUN" 1 "DID NOT RUN       m.patch" --patches "$T/p" usage pass
 check "--patches: a green run that did not run" 2 "GREEN RUN DID NOT RUN" --patches "$T/p" fail usage
+check "--patches: a clean red run is NOT RED" 1 "0 red, 1 NOT RED" --patches "$T/p" pass pass
 check "--patches: red" 0 "1 red, 0 NOT RED, 0 DID NOT RUN" --patches "$T/p" fail pass
 
 # wait-for-slot.sh: a scratch directory removed while the run waited is there again for the retry
