@@ -14688,7 +14688,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!refused && syncTurnedAway(synced))
         {
             putBack.run();
-            this.editorWindows.applyLayoutEditingAvailability();
             layoutEditingComplete(null);
             JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
         }
