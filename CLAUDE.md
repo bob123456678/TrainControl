@@ -106,7 +106,9 @@ Not: `// OB-271 (2026-09-14): Adam reported ... Round 112 found ...; RSA61-B2 wi
 
 - Java files check out CRLF; git normalizes them on commit and Edit keeps them.  Message bundles
   (`src/org/traincontrol/resources/messages*.properties`, eight languages) are ASCII only: every other character as
-  `\uXXXX`.
+  `\uXXXX`.  Edit them with `py -3 docs/tools/bundles.py set KEY --en ".." --da ".." ... --pl ".." [--after KEY]`
+  (also `remove`, `rename OLD NEW`, `show`), not a one-off script: it escapes, keeps line endings and order, and
+  refuses a missing language or mismatched placeholders.
 - New UI is hand-written Swing.  Never edit the NetBeans `//GEN-BEGIN`..`//GEN-END` regions or the variables block.
 - New code groups statements into short paragraphs, with no blank line after every statement.  Existing code stays.
 - Never touch `LocDB.data`, `UIState.data`, Adam's preferences, or anything under `cs2_sample_layout/` (his live
