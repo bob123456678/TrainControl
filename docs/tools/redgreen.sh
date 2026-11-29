@@ -14,11 +14,13 @@
 #            src > mutation.patch` after making the change, then undo it.  The working tree itself is never touched.
 #   --patches  every <dir>/*.patch as --patch, after ONE green run whose compile they all share: each patch's files alone
 #            are recompiled against it and put first on the classpath (a changed constant other files inline is not
-#            seen).  One line a patch, RED, NOT RED or DOES NOT COMPILE; exit 0 only when every patch is red.
+#            seen).  One line a patch, RED, NOT RED, DID NOT RUN or DOES NOT COMPILE; exit 0 only when every patch is red.
 #
 # Both runs are docs/tools/one.sh (the red one in a copy of the tree under $TC_SCRATCH/redgreen-tree, removed afterwards
-# unless --keep).  Exit 0 when the red run failed and the green one is clean; 1 when it was not red (the claim proves
-# nothing) or not green; 2 on a usage error or when the red tree does not compile.
+# unless --keep).  A run counts only by the Total line under each claim's own heading: red when every claim ran and one
+# has a failure, green when every claim ran clean; any other log (a refusal, a usage message, no Total line, no method
+# run) DID NOT RUN (OB-531).  Exit 0 when red then green; 1 when it was not red (the claim proves nothing) or not green;
+# 2 on a usage error, when the red tree does not compile, or when a run did not run.  test-redgreen.sh proves this.
 
 set -u
 
@@ -71,6 +73,28 @@ do
     esac
 done
 
+# RED, GREEN or NONE for a one.sh log: NONE unless every claim has a Total line under its own heading with a test run.
+verdict()
+{
+    awk -v want="$ARGS" '
+        BEGIN { n = split(want, w, " "); for (i = 1; i <= n; i++) got[w[i]] = "NONE" }
+        /^--- / { cur = substr($0, 5); next }
+        /^Total tests run: [0-9]+, Failures: [0-9]+, Skips: [0-9]+/ && (cur in got) {
+            split($0, f, /[^0-9]+/)
+            got[cur] = f[3] + 0 > 0 ? "RED" : (f[2] + 0 > f[4] + 0 ? "GREEN" : "NONE")
+        }
+        END { v = "GREEN"; for (c in got) { if (got[c] == "NONE") { print "NONE"; exit } if (got[c] == "RED") v = "RED" }
+              print v }' "$1"
+}
+
+# Says which run did not run, with the end of its log, and exits 2.
+did_not_run()
+{
+    echo "redgreen: $1 RUN DID NOT RUN - no Total line with a test run for every claim; the end of its log:"
+    tail -8 "$2" | sed "s/^/    /"
+    exit 2
+}
+
 if [ -n "$PATCHES" ]
 then
     BUILD="$S/redgreen-build"
@@ -84,8 +108,9 @@ then
     echo "GREEN (the working tree):"
     grep -E '^(---|Total tests run|Configuration Failures: [1-9]|\*\*\*)' "$S/redgreen-green.txt" | sed "s/^/    /"
     [ -f "$BUILD/.compiled" ] || { echo "redgreen: the working tree does not compile"; exit 2; }
+    [ "$(verdict "$S/redgreen-green.txt")" = NONE ] && did_not_run GREEN "$S/redgreen-green.txt"
 
-    red=0; notred=0; broken=0
+    red=0; notred=0; broken=0; none=0
 
     for P in "$(cd "$PATCHES" && pwd)"/*.patch
     do
@@ -104,20 +129,18 @@ then
 
         TC_BUILD="$BUILD" TC_CP_FIRST="$(cygpath -m "$M/classes")" TC_SCRATCH="$RED_S" bash "$TOOLS/one.sh" $ARGS \
             > "$RED_S/run.txt" 2>&1
-        st=$?
-        first=$(grep -m1 -E 'Total tests run: [0-9]+, Failures: [1-9]|\*\*\*' "$RED_S/run.txt")
+        first=$(grep -m1 -E 'Total tests run: [0-9]+, Failures: [1-9]' "$RED_S/run.txt")
 
-        if [ $st -eq 0 ] && ! grep -qE "Failures: [1-9]" "$RED_S/run.txt"
-        then
-            echo "  NOT RED           $(basename "$P")"; notred=$((notred+1))
-        else
-            echo "  RED               $(basename "$P")  ($first)"; red=$((red+1))
-        fi
+        case "$(verdict "$RED_S/run.txt")" in
+            RED) echo "  RED               $(basename "$P")  ($first)"; red=$((red+1));;
+            GREEN) echo "  NOT RED           $(basename "$P")"; notred=$((notred+1));;
+            *) echo "  DID NOT RUN       $(basename "$P")  ($(tail -1 "$RED_S/run.txt"))"; none=$((none+1));;
+        esac
     done
 
     [ -z "$KEEP" ] && rm -rf "$BUILD" "$RED_S/mut"
-    echo "redgreen --patches: $red red, $notred NOT RED, $broken did not compile; green exit $GREEN_STATUS"
-    [ "$GREEN_STATUS" -eq 0 ] && [ "$notred" -eq 0 ] && [ "$broken" -eq 0 ]
+    echo "redgreen --patches: $red red, $notred NOT RED, $none DID NOT RUN, $broken did not compile; green exit $GREEN_STATUS"
+    [ "$GREEN_STATUS" -eq 0 ] && [ "$notred" -eq 0 ] && [ "$none" -eq 0 ] && [ "$broken" -eq 0 ]
     exit $?
 fi
 
@@ -144,7 +167,6 @@ else
 fi
 
 (cd "$TREE" && TC_SCRATCH="$RED_S" bash "$TOOLS/one.sh" $ARGS) > "$S/redgreen-red.txt" 2>&1
-RED_STATUS=$?
 
 TC_SCRATCH="$S" bash "$TOOLS/one.sh" $ARGS > "$S/redgreen-green.txt" 2>&1
 GREEN_STATUS=$?
@@ -174,14 +196,20 @@ then
     exit 2
 fi
 
-if ! grep -qE "Failures: [1-9]" "$S/redgreen-red.txt" && [ "$RED_STATUS" -eq 0 ]
+RED=$(verdict "$S/redgreen-red.txt")
+GREEN=$(verdict "$S/redgreen-green.txt")
+
+[ "$RED" = NONE ] && did_not_run RED "$S/redgreen-red.txt"
+[ "$GREEN" = NONE ] && did_not_run GREEN "$S/redgreen-green.txt"
+
+if [ "$RED" = GREEN ]
 then
     echo "redgreen: NOT RED - the claim passed without the change, so it proves nothing"
 
     exit 1
 fi
 
-if [ "$GREEN_STATUS" -ne 0 ]
+if [ "$GREEN" != GREEN ] || [ "$GREEN_STATUS" -ne 0 ]
 then
     echo "redgreen: red, but NOT GREEN on the working tree"
 

@@ -13,6 +13,8 @@ then
 
     waited=0
     told=""
+    had_scratch=""
+    [ -n "${TC_SCRATCH:-}" ] && [ -d "$TC_SCRATCH" ] && had_scratch=1
 
     while :
     do
@@ -32,6 +34,13 @@ then
 
                     sleep 30
                     waited=$((waited + 30))
+
+                    # A scratch directory removed during the wait is made again, or the retry stops at its check (OB-531)
+                    if [ -n "$had_scratch" ] && [ ! -d "$TC_SCRATCH" ]
+                    then
+                        echo "(TC_SCRATCH $TC_SCRATCH went away during the wait: made again)" >&2
+                        mkdir -p "$TC_SCRATCH"
+                    fi
                     continue
                 fi ;;
         esac
