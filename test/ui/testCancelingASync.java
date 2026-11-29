@@ -308,6 +308,53 @@ public class testCancelingASync
         }
     }
 
+    /**
+     * Sync's rename check, once the locomotive list starts arriving (its headers in, the rest held back): its Cancel
+     * grays out and cancelSync gives nothing up; the check and the sync then run to their end.
+     *
+     * MUTATION: drop the `WHEN_ANSWERED` call from CS2File.readBody, and Cancel stays enabled while the list arrives.
+     */
+    @Test
+    public void testTheRenameChecksCancelGraysOutOnceTheListArrives() throws Exception
+    {
+        try (StationRig rig = rigMissingSome(true))
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+
+                // Connected, so Sync reads the locomotives for its rename check first, behind its own window
+                rig.model.setNetworkCommState(true);
+                int asked = rig.station.requests(LOCOS);
+                rig.station.held = new CountDownLatch(1);
+                rig.station.heldAfterHeaders = LOCOS;
+
+                JMenuItem item = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "syncMenuItem");
+                SwingUtilities.invokeAndWait(item::doClick);
+                assertTrue(Components.waitFor(() -> rig.station.requests(LOCOS) > asked, 30000),
+                    "the rename check never asked for the locomotives");
+
+                BusyDialog busy = showing();
+                assertNotNull(busy, "the rename check's busy window is up");
+                AbstractButton cancel = Components.withText(busy, I18n.t("ui.cancel"));
+                assertNotNull(cancel, "with its Cancel");
+                assertTrue(Components.waitFor(() -> !cancel.isEnabled(), 1000), "grayed once the list started arriving");
+                assertFalse(rig.model.isSyncWaiting());
+                assertFalse(rig.model.cancelSync(), "a read whose data flows is not given up");
+            }
+            finally
+            {
+                rig.station.heldAfterHeaders = null;
+                rig.station.held.countDown();
+                rig.model.setNetworkCommState(false);
+                testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui);
+                SwingUtilities.invokeAndWait(ui::dispose);
+            }
+        }
+    }
+
     /** How each door test gives the sync up, on its busy window. */
     private interface GivingUp
     {

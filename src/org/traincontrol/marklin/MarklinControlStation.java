@@ -1765,17 +1765,25 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return I18n.t("sync.failedUnreadable");
     }
 
-    /** The read waiting for the station's first answer, which cancelSync gives up; null before the first. */
-    private volatile java.util.concurrent.FutureTask<?> waitingForTheStation;
+    /** The read waiting for the station's first answer, which cancelSync gives up; null once the station answers. */
+    private final java.util.concurrent.atomic.AtomicReference<java.util.concurrent.FutureTask<?>> waitingForTheStation =
+        new java.util.concurrent.atomic.AtomicReference<>();
 
     /**
      * Runs `read` on a thread of its own and waits for it, or for cancelSync, which throws CancellationException here
-     * at once and leaves the thread to end against the station, its answer unused (FR-265).
+     * at once and leaves the thread to end against the station, its answer unused; not once data flows (FR-265).
      */
     private <T> T firstAnswer(java.util.concurrent.Callable<T> read) throws Exception
     {
-        final java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(read);
-        this.waitingForTheStation = task;
+        final Object[] self = new Object[1];
+        final java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(() ->
+        {
+            CS2File.WHEN_ANSWERED.set(() -> this.waitingForTheStation.compareAndSet(
+                (java.util.concurrent.FutureTask<?>) self[0], null));
+            return read.call();
+        });
+        self[0] = task;
+        this.waitingForTheStation.set(task);
         Thread reading = new Thread(task, "Central Station read");
         reading.setDaemon(true);
         reading.start();
@@ -1793,14 +1801,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public boolean cancelSync()
     {
-        final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation;
+        final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation.getAndSet(null);
         return task != null && task.cancel(false);
     }
 
     @Override
     public boolean isSyncWaiting()
     {
-        final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation;
+        final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation.get();
         return task != null && !task.isDone();
     }
 

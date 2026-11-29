@@ -38,6 +38,11 @@ public final class StandInStation implements AutoCloseable
     /** A path whose answers promise their whole length and stop part way, at a new length each time, as a dropped line. */
     public volatile String cutOff;
 
+    /** A path whose answer sends its headers and half its body, then waits for `held` to open (FR-265). */
+    public volatile String heldAfterHeaders;
+
+    public volatile java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(0);
+
     public StandInStation(BiFunction<String, Integer, byte[]> answer) throws IOException
     {
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -50,6 +55,25 @@ public final class StandInStation implements AutoCloseable
             int n = requests.computeIfAbsent(path, k -> new AtomicInteger()).incrementAndGet();
             byte[] body = answer.apply(path, n);
             int status = body == null ? 404 : 200;
+
+            if (body != null && body.length > 1 && path.equals(this.heldAfterHeaders))
+            {
+                exchange.sendResponseHeaders(200, body.length);
+
+                try (OutputStream out = exchange.getResponseBody())
+                {
+                    out.write(body, 0, body.length / 2);
+                    out.flush();
+                    this.held.await(60, java.util.concurrent.TimeUnit.SECONDS);
+                    out.write(body, body.length / 2, body.length - body.length / 2);
+                }
+                catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+
+                return;
+            }
 
             if (body != null && body.length > 1 && path.equals(this.cutOff))
             {
