@@ -2169,7 +2169,7 @@ public class testRoutes
      * Stop & Reverse Direction, with a wait after it, comes back the same through the database a route is saved in and
      * loaded from, and through Export Routes and the route import (FR-264).
      *
-     * MUTATION: drop the TYPE_LOCOMOTIVE_REVERSE case from `RouteCommand.fromJSON` and the import refuses the route.
+     * MUTATION: drop the KEY_REVERSE branch from `RouteCommand.fromJSON` and the import brings it back as Forward.
      */
     @Test
     public void testStopAndReverseDirectionSurvivesSaveLoadExportAndImport() throws Exception
@@ -2225,9 +2225,45 @@ public class testRoutes
     }
 
     /**
+     * Stop & Reverse Direction is saved, in the database and in Export Routes, as a Forward Locomotive Direction with a
+     * marker (FR-264): types and fields 3.1.2 knows, so 3.1.2 reads the whole file and runs that step as Forward.
+     *
+     * MUTATION: give the reversal a commandType of its own and 3.1.2 reads neither the database nor the export.
+     */
+    @Test
+    public void testStopAndReverseDirectionIsSavedAsAForwardDirection() throws Exception
+    {
+        RouteCommand reverse = RouteCommand.RouteCommandLocomotiveReverse(model.getLocList().get(0));
+
+        org.json.JSONObject json = reverse.toJSON();
+
+        assertEquals(json.getString("type"), TYPE_LOCOMOTIVE_DIRECTION.toString(), "the export names a command type 3.1.2"
+            + " does not know: " + json);
+        assertEquals(json.getJSONObject("state").getString(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
+            "3.1.2 would not read the export's reversal as Forward: " + json);
+
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes))
+        {
+            out.writeObject(reverse);
+        }
+
+        try (java.io.ObjectInputStream in = model.databaseReader(new java.io.ByteArrayInputStream(bytes.toByteArray())))
+        {
+            RouteCommand saved = (RouteCommand) in.readObject();
+
+            assertEquals(saved.getType(), TYPE_LOCOMOTIVE_DIRECTION, "the database holds a command type 3.1.2 cannot"
+                + " read, which loses it the whole file");
+            assertEquals(saved.getCommandConfig().get(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
+                "3.1.2 would not read the database's reversal as Forward: " + saved);
+            assertTrue(saved.isLocomotiveReverse(), "this version read its own save as something else: " + saved);
+        }
+    }
+
+    /**
      * A route file holding a command this version does not know, as a newer TrainControl may write, is refused whole
-     * with a message, and the routes already here stay as they were: the behavior Readme.md gives for an older version
-     * reading Stop & Reverse Direction (FR-264).
+     * with a message, and the routes already here stay as they were (FR-264).
      *
      * MUTATION: in `parseRoutesFromJson`, skip an entry whose `MarklinRoute.fromJSON` throws, and this fails.
      */

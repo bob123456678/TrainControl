@@ -31,7 +31,7 @@ public class RouteCommand implements java.io.Serializable
 {    
     public static enum commandType {TYPE_ACCESSORY, TYPE_LOCOMOTIVE, TYPE_LOCOMOTIVE_DIRECTION, TYPE_FUNCTION, 
     TYPE_STOP, TYPE_AUTONOMY_LIGHTS_ON, TYPE_FUNCTIONS_OFF, TYPE_LIGHTS_ON, TYPE_FEEDBACK, TYPE_ROUTE,
-    TYPE_AUTO_LOCOMOTIVE, TYPE_LOCOMOTIVE_REVERSE};
+    TYPE_AUTO_LOCOMOTIVE};
 
     public static final String LOC_AUTO_PREFIX = "autoloc";
     public static final String LOC_SPEED_PREFIX = "locspeed";
@@ -55,6 +55,7 @@ public class RouteCommand implements java.io.Serializable
     public static final String KEY_PROTOCOL = "PROTOCOL";
     public static final String KEY_DIRECTION = "DIRECTION";
     public static final String KEY_ACCESSORY_TYPE = "ACCESSORY_TYPE";
+    public static final String KEY_REVERSE = "REVERSE";
 
     // Settings
     
@@ -164,13 +165,14 @@ public class RouteCommand implements java.io.Serializable
     }
     
     /**
-     * Flips the direction the locomotive has when the step runs, which also stops it (FR-264).
+     * Flips the direction the locomotive has when the step runs, which also stops it (FR-264).  Saved as a Forward
+     * direction command marked REVERSE, so 3.1.2 still reads a database or route file with one, and runs it as Forward.
      */
     public static RouteCommand RouteCommandLocomotiveReverse(String name)
     {
-        RouteCommand r = new RouteCommand(commandType.TYPE_LOCOMOTIVE_REVERSE);
+        RouteCommand r = RouteCommandLocomotiveDirection(name, DIR_FORWARD);
 
-        r.commandConfig.put(KEY_NAME, name);
+        r.commandConfig.put(KEY_REVERSE, Boolean.toString(true));
 
         return r;
     }
@@ -266,12 +268,12 @@ public class RouteCommand implements java.io.Serializable
     
     public boolean isLocomotiveDirection()
     {
-        return this.type == TYPE_LOCOMOTIVE_DIRECTION;
+        return this.type == TYPE_LOCOMOTIVE_DIRECTION && !this.commandConfig.containsKey(KEY_REVERSE);
     }
     
     public boolean isLocomotiveReverse()
     {
-        return this.type == commandType.TYPE_LOCOMOTIVE_REVERSE;
+        return this.type == TYPE_LOCOMOTIVE_DIRECTION && this.commandConfig.containsKey(KEY_REVERSE);
     }
 
     public boolean isAutoLocomotive()
@@ -542,14 +544,16 @@ public class RouteCommand implements java.io.Serializable
                 
             case TYPE_LOCOMOTIVE_DIRECTION:
                 String locoDirectionName = jsonObject.getJSONObject("state").getString(KEY_NAME);
+
+                if (jsonObject.getJSONObject("state").has(KEY_REVERSE))
+                {
+                    routeCommand = RouteCommand.RouteCommandLocomotiveReverse(locoDirectionName);
+                    break;
+                }
                 
                 // Fix error here so this is read correctly
                 Locomotive.locDirection direction = Locomotive.locDirection.valueOf(jsonObject.getJSONObject("state").getString(KEY_DIRECTION)); 
                 routeCommand = RouteCommand.RouteCommandLocomotiveDirection(locoDirectionName, direction);
-                break;
-
-            case TYPE_LOCOMOTIVE_REVERSE:
-                routeCommand = RouteCommand.RouteCommandLocomotiveReverse(jsonObject.getJSONObject("state").getString(KEY_NAME));
                 break;
 
             case TYPE_STOP:
