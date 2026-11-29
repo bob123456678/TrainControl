@@ -2263,6 +2263,33 @@ public class testRoutes
     }
 
     /**
+     * A REVERSE marker counts by its value, not by being there (FR-264): "false", as a file edited by hand may hold,
+     * leaves a plain Locomotive Direction, from a route file and from the database.
+     *
+     * MUTATION: test `has(KEY_REVERSE)` in `RouteCommand.fromJSON` instead of its value and the import reverses it.
+     */
+    @Test
+    public void testAFalseReverseMarkerIsAPlainDirection() throws Exception
+    {
+        final String loc = model.getLocList().get(0);
+
+        RouteCommand imported = RouteCommand.fromJSON(new org.json.JSONObject("{\"type\":\"TYPE_LOCOMOTIVE_DIRECTION\","
+            + "\"state\":{\"NAME\":" + org.json.JSONObject.quote(loc) + ",\"DIRECTION\":\"DIR_BACKWARD\",\"REVERSE\":\"false\"}}"));
+
+        assertEquals(imported, RouteCommand.RouteCommandLocomotiveDirection(loc, DIR_BACKWARD), "a route file's"
+            + " REVERSE=false did not import as a plain Backward step: " + imported);
+
+        RouteCommand marked = RouteCommand.RouteCommandLocomotiveDirection(loc, DIR_BACKWARD);
+
+        marked.getCommandConfig().put(RouteCommand.KEY_REVERSE, Boolean.toString(false));
+
+        RouteCommand saved = (RouteCommand) throughTheDatabase(marked);
+
+        assertTrue(saved.isLocomotiveDirection() && !saved.isLocomotiveReverse(), "the database's REVERSE=false read"
+            + " as a reversal: " + saved);
+    }
+
+    /**
      * A route file holding a command this version does not know, as a newer TrainControl may write, is refused whole
      * with a message, and the routes already here stay as they were (FR-264).
      *

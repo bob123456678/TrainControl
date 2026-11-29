@@ -268,12 +268,12 @@ public class RouteCommand implements java.io.Serializable
     
     public boolean isLocomotiveDirection()
     {
-        return this.type == TYPE_LOCOMOTIVE_DIRECTION && !this.commandConfig.containsKey(KEY_REVERSE);
+        return this.type == TYPE_LOCOMOTIVE_DIRECTION && !Boolean.parseBoolean(this.commandConfig.get(KEY_REVERSE));
     }
     
     public boolean isLocomotiveReverse()
     {
-        return this.type == TYPE_LOCOMOTIVE_DIRECTION && this.commandConfig.containsKey(KEY_REVERSE);
+        return this.type == TYPE_LOCOMOTIVE_DIRECTION && Boolean.parseBoolean(this.commandConfig.get(KEY_REVERSE));
     }
 
     public boolean isAutoLocomotive()
@@ -541,7 +541,7 @@ public class RouteCommand implements java.io.Serializable
             case TYPE_LOCOMOTIVE_DIRECTION:
                 String locoDirectionName = jsonObject.getJSONObject("state").getString(KEY_NAME);
 
-                if (jsonObject.getJSONObject("state").has(KEY_REVERSE))
+                if (jsonObject.getJSONObject("state").optBoolean(KEY_REVERSE))
                 {
                     routeCommand = RouteCommand.RouteCommandLocomotiveReverse(locoDirectionName);
                     break;
