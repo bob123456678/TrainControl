@@ -35,7 +35,6 @@ import org.traincontrol.gui.widgets.UiStyle;
 final class EditorSignals
 {
     private final AutonomyEditorPanel editor;
-
     /** The guard window up, and its station. */
     private JDialog guardWindow;
     private TileKey guardStation;
@@ -104,7 +103,6 @@ final class EditorSignals
     {
         // Station Settings aside first, so this hangs off a window that stays up (MT-956)
         editor.stationWindows.followTheGuardPick();
-
         final JDialog dialog = new JDialog(
             editor.ownerWindow(),
             I18n.t(guard.title),
@@ -244,9 +242,7 @@ final class EditorSignals
 
         guardWindow = dialog;
         guardStation = station;
-
         dialog.setVisible(true);
-
         guardWindow = null;
     }
 
