@@ -6546,9 +6546,11 @@ public class testStationSettingsWindow
 
     /**
      * Each pencil's X shows only while its choice is not the default, with the pencil's hand and its kind of tooltip
-     * (FR-263): none on a station with every choice at its default; each once set, and a cell per side's alone.
+     * (FR-263): none on a station with every choice at its default; each once set, and a cell per side's alone.  Each
+     * grays with its pencil: every X, the grid's included, while a route runs, and the guards' with stopping off.
      *
-     * MUTATION: have `fillGuard` show the X whatever the signals, and this fails.
+     * MUTATION: have `fillGuard` show the X whatever the signals, or leave the X out of its section in `withReset`, or
+     * have a grid cell's X ignore `live`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testEachXShowsOnlyWhileItsChoiceIsNotTheDefault() throws Exception
@@ -6575,10 +6577,18 @@ public class testStationSettingsWindow
                 .getToolTipText()), I18n.t("autosetup.ui.stationReset"), each[1] + "'s tooltip");
         }
 
+        List<String> rowXs = new java.util.ArrayList<>();
+
+        for (String[] each : RESETS) rowXs.add(each[1]);
+
+        allGrayWhileARouteRuns(window, rowXs);
+
         String side = cellsSet(window, square);
 
         assertTrue(shows(window, "station.which." + side + ".stop.reset"), "a set cell's X is hidden");
         assertTrue(shows(window, "station.which." + side + ".through.reset"), "a set cell's X is hidden");
+        allGrayWhileARouteRuns(window, Arrays.asList("station.which." + side + ".stop.reset",
+            "station.which." + side + ".through.reset", "station.exitGuardReset", "station.unavailableReset"));
 
         Components.onTheEventThread(() ->
         {
@@ -6591,7 +6601,46 @@ public class testStationSettingsWindow
         assertTrue(shows(window, "station.which." + side + ".stop.reset"), "the set cell's X went with the other");
         assertFalse(shows(window, "station.which." + side + ".through.reset"), "a cell at All shows its X");
 
+        Components.onTheEventThread(() ->
+        {
+            session.setStopsAndRunsThrough(square, false, true);
+            panel.refresh();
+            return null;
+        });
+        Components.settle();
+        StationDoors.current(window);
+
+        for (String each : new String[] {"station.exitGuardReset", "station.entryGuardReset"})
+        {
+            // A square that no longer stops reads no entry guard, so its X may be gone rather than gray
+            assertFalse(shows(window, each) && StationDoors.live(window, each), each + " takes clicks with stopping off");
+        }
+
         StationDoors.close(window);
+    }
+
+    /** While a route runs, every one of these Xs is grayed; after it, every one takes clicks again. */
+    private static void allGrayWhileARouteRuns(StationSettingsWindow window, List<String> xs) throws Exception
+    {
+        try
+        {
+            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+
+            assertTrue(Components.waitFor(() -> !StationDoors.live(window, "station.whichPerSide"), 8000),
+                "precondition: the window did not go read-only for the run");
+
+            for (String each : xs)
+            {
+                assertTrue(shows(window, each), "precondition: " + each + " hidden during the run");
+                assertFalse(StationDoors.live(window, each), each + " takes clicks while a route runs");
+            }
+        }
+        finally
+        {
+            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+        }
+
+        assertTrue(Components.waitFor(() -> StationDoors.live(window, xs.get(0)), 8000), xs.get(0) + " stays gray after the run");
     }
 
     /**
@@ -6607,23 +6656,77 @@ public class testStationSettingsWindow
         StationSettingsWindow window = atTheDefaults(square);
         String train = awayFromTheDefaults(window, square);
         String before = setup();
-        String none = I18n.t("autosetup.ui.labelNone");
-        String[][] asks = {{"autosetup.ui.stationExitGuard", StationDoors.text(window, "station.exitGuard"), none},
-            {"autosetup.ui.stationEntryGuard", StationDoors.text(window, "station.entryGuard"), none},
-            {"autosetup.ui.stationWhich", I18n.t("autosetup.ui.stationWhichBlack") + " (" + train + ")",
-                I18n.t("autosetup.ui.stationWhichAll")},
-            {"autosetup.ui.stationUnavailable", StationDoors.text(window, "station.unavailable"), none}};
+        String[] asks = {I18n.f("autosetup.ui.stationClearExitGuard", StationDoors.text(window, "station.exitGuard")),
+            I18n.f("autosetup.ui.stationClearEntryGuard", StationDoors.text(window, "station.entryGuard")),
+            I18n.f("autosetup.ui.stationResetAsk", I18n.t("autosetup.ui.stationWhich"),
+                I18n.t("autosetup.ui.stationWhichBlack") + " (" + train + ")", I18n.t("autosetup.ui.stationWhichAll")),
+            I18n.f("autosetup.ui.stationClearUnavailable", StationDoors.text(window, "station.unavailable"))};
 
         for (int i = 0; i < RESETS.length; i++)
         {
             Answering.Question asked = resetAnswered(window, RESETS[i][1], I18n.t("ui.no"));
 
-            assertEquals(asked.message.replace("\n", " ").trim(), I18n.f("autosetup.ui.stationResetAsk", I18n.t(asks[i][0]),
-                asks[i][1], asks[i][2]).replace("\n", " ").trim(), RESETS[i][1] + "'s question");
+            assertEquals(asked.message.replace("\n", " ").trim(), asks[i].replace("\n", " ").trim(),
+                RESETS[i][1] + "'s question");
             assertEquals(asked.startsOn, I18n.t("ui.no"), RESETS[i][1] + "'s question does not start on No");
             assertSame(asked.owner, window, RESETS[i][1] + "'s question does not hang off the window");
             assertEquals(setup(), before, "No at " + RESETS[i][1] + " changed the setup");
             assertTrue(shows(window, RESETS[i][1]), "No at " + RESETS[i][1] + " hid it");
+        }
+
+        // A long list is named by its first four and how many more, so the question stays short
+        List<String> trains = model.getLocList();
+
+        assertTrue(trains.size() > 5, "precondition: fewer than six locomotives");
+        Components.onTheEventThread(() ->
+        {
+            session.setWhichTrains(square, WhichTrains.WHITELIST, trains);
+            panel.refresh();
+            return null;
+        });
+        Components.settle();
+        StationDoors.current(window);
+
+        assertEquals(resetAnswered(window, "station.whichReset", I18n.t("ui.no")).message.replace("\n", " ").trim(),
+            I18n.f("autosetup.ui.stationResetAsk", I18n.t("autosetup.ui.stationWhich"), I18n.t("autosetup.ui.stationWhichWhite")
+            + " (" + I18n.f("autolayout.ui.routeNamesAndMore", String.join(", ", trains.subList(0, 4)), trains.size() - 4)
+            + ")", I18n.t("autosetup.ui.stationWhichAll")).replace("\n", " ").trim(), "a long list's question");
+
+        StationDoors.close(window);
+    }
+
+    /**
+     * A route starting while an X asks: Yes then resets nothing, as the window is read-only by then.
+     *
+     * MUTATION: drop `refused()` after the answer in `withReset`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testARunStartingWhileAnXAsksResetsNothing() throws Exception
+    {
+        TileKey square = aStation();
+        StationSettingsWindow window = atTheDefaults(square);
+
+        awayFromTheDefaults(window, square);
+
+        String set = choices(square);
+        AbstractButton x = StationDoors.part(window, "station.exitGuardReset", AbstractButton.class);
+        String question = I18n.f("autosetup.ui.stationClearExitGuard", StationDoors.text(window, "station.exitGuard"));
+
+        try
+        {
+            StationDoors.pressAndAnswer(x, message ->
+            {
+                if (!message.replace("\n", " ").trim().equals(question.replace("\n", " ").trim())) return null;
+
+                regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+                return Answering.press(I18n.t("ui.yes"));
+            });
+
+            assertEquals(choices(square), set, "Yes after a route started reset the exit guard");
+        }
+        finally
+        {
+            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
         }
 
         StationDoors.close(window);

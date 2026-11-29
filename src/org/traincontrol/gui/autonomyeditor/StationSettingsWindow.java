@@ -608,7 +608,7 @@ public final class StationSettingsWindow extends StationWindowBase
         JButton exitGuardChange = flat("station.exitGuardChange", "autosetup.ui.stationChange");
 
         rowOf("autosetup.ui.stationExitGuard", "exitGuard", exitGuard, withReset(exitGuardChange, exitGuardReset,
-            I18n.t("autosetup.ui.stationExitGuard"), exitGuard::getText, noneShown,
+            () -> I18n.f("autosetup.ui.stationClearExitGuard", exitGuard.getText()),
             () -> editor.session.setProtectingSignals(tile, Collections.emptyList()), stopSection), stopSection);
         perStation.addAll(rowsFrom(row - 1));
         exitGuardChange.addActionListener(e -> pressGuard(AutonomyEditorPanel.Guard.EXIT));
@@ -616,7 +616,7 @@ public final class StationSettingsWindow extends StationWindowBase
         JButton entryGuardChange = flat("station.entryGuardChange", "autosetup.ui.stationChange");
 
         rowOf("autosetup.ui.stationEntryGuard", "entryGuard", entryGuard, withReset(entryGuardChange, entryGuardReset,
-            I18n.t("autosetup.ui.stationEntryGuard"), entryGuard::getText, noneShown,
+            () -> I18n.f("autosetup.ui.stationClearEntryGuard", entryGuard.getText()),
             () -> editor.session.setEntrySignals(tile, Collections.emptyList()), stopSection), stopSection);
         perStation.addAll(rowsFrom(row - 1));
         entryGuardChange.addActionListener(e -> pressGuard(AutonomyEditorPanel.Guard.ENTRY));
@@ -681,9 +681,8 @@ public final class StationSettingsWindow extends StationWindowBase
             perSideAsked = true;
             reload();
         });
-        JPanel choose = withReset(whichChoose, whichReset, I18n.t("autosetup.ui.stationWhich"),
-            () -> listed(editor.session.getWhichTrains(tile), editor.session.getTrainList(tile)),
-            I18n.t("autosetup.ui.stationWhichAll"),
+        JPanel choose = withReset(whichChoose, whichReset, () -> resetToAll(I18n.t("autosetup.ui.stationWhich"),
+            editor.session.getWhichTrains(tile), editor.session.getTrainList(tile)),
             () -> editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList()), otherControls);
 
         whichButtons.add(choose);
@@ -706,7 +705,7 @@ public final class StationSettingsWindow extends StationWindowBase
         unavailableChoose.addActionListener(e -> actAlone(() -> editor.promptBlockingPoints(tile)));
 
         rowOf("autosetup.ui.stationUnavailable", "unavailable", unavailable, withReset(unavailableChoose, unavailableReset,
-            I18n.t("autosetup.ui.stationUnavailable"), unavailable::getText, noneShown,
+            () -> I18n.f("autosetup.ui.stationClearUnavailable", namesOf(editor.session.getStore().getBlockingPoints(tile), NAMED)),
             () -> editor.session.getStore().setBlockingPoints(tile, Collections.emptyList()), otherControls), otherControls);
         perStation.addAll(rowsFrom(row - 1));
 
@@ -1032,18 +1031,17 @@ public final class StationSettingsWindow extends StationWindowBase
     }
 
     /**
-     * A pencil and, a gap after it, the X that resets its choice to `to`, keeping its room while hidden (FR-263; Adam:
-     * "make sure there is appropriate spacing and confirmation").  The question names `what` and what it holds, No
-     * first; Yes resets through the setter the pencil's door writes with, as one edit.
+     * A pencil and, a gap after it, the X that resets its choice to its default, keeping its room while hidden (FR-263;
+     * Adam: "make sure there is appropriate spacing and confirmation").  It asks `question`, No first; Yes, if the window
+     * may still change it, resets through the setter the pencil's door writes with, as one edit.
      */
-    private JPanel withReset(JButton pencil, JButton x, String what, Supplier<String> now, String to, Runnable reset,
-        List<JComponent> section)
+    private JPanel withReset(JButton pencil, JButton x, Supplier<String> question, Runnable reset, List<JComponent> section)
     {
         x.addActionListener(e -> act(() ->
         {
-            if (JOptionPane.showOptionDialog(editor.owner(), I18n.f("autosetup.ui.stationResetAsk", what, now.get(), to),
-                getTitle(), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS,
-                TrainControlUI.YES_NO_OPTS[1]) != JOptionPane.YES_OPTION) return false;
+            if (JOptionPane.showOptionDialog(editor.owner(), question.get(), getTitle(), JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1])
+                != JOptionPane.YES_OPTION || refused()) return false;
 
             reset.run();
             return true;
@@ -1063,13 +1061,16 @@ public final class StationSettingsWindow extends StationWindowBase
         return out;
     }
 
-    /** A list in force and its names, as the reset question names them. */
-    private static String listed(WhichTrains which, List<String> names)
+    /** Asks to set a list in force back to All, naming the row, the list's kind and its first names. */
+    private static String resetToAll(String what, WhichTrains which, List<String> names)
     {
         String chosen = I18n.t(which == WhichTrains.WHITELIST ? "autosetup.ui.stationWhichWhite"
             : "autosetup.ui.stationWhichBlack");
+        String shown = names.size() <= NAMED ? String.join(", ", names)
+            : I18n.f("autolayout.ui.routeNamesAndMore", String.join(", ", names.subList(0, NAMED)), names.size() - NAMED);
 
-        return names.isEmpty() ? chosen : chosen + " (" + String.join(", ", names) + ")";
+        return I18n.f("autosetup.ui.stationResetAsk", what, names.isEmpty() ? chosen : chosen + " (" + shown + ")",
+            I18n.t("autosetup.ui.stationWhichAll"));
     }
 
     private static String blankIsZero(String typed)
@@ -1899,8 +1900,8 @@ public final class StationSettingsWindow extends StationWindowBase
         });
         int x = through ? 4 : 1;
         whichGrid.add(choice, at(x, y));
-        whichGrid.add(withReset(pencil, reset, what, () -> listed(editor.session.getWhichTrains(tile, side, through),
-            editor.session.getTrainList(tile, side, through)), I18n.t("autosetup.ui.stationWhichAll"),
+        whichGrid.add(withReset(pencil, reset, () -> resetToAll(what, editor.session.getWhichTrains(tile, side, through),
+            editor.session.getTrainList(tile, side, through)),
             () -> editor.session.setWhichTrains(tile, side, through, WhichTrains.ALL, Collections.emptyList()),
             new ArrayList<>()), at(x + 1, y));
         GridBagConstraints c = at(x + 2, y);
