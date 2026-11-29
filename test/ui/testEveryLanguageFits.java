@@ -389,8 +389,9 @@ public class testEveryLanguageFits
     }
 
     /**
-     * The Routes tab's sort choice shares the buttons' row in the font in use: it moves to a row of its own only once
-     * the row is cut (FR-279).
+     * The Routes tab's sort choice shares the buttons' row in the fonts the row names: it moves to a row of its own
+     * only once the row is cut (FR-279).  Where those fonts fall back (Linux without Segoe UI) German is cut and wraps,
+     * which `routesRowInAWiderFont` covers.
      *
      * MUTATION: drop `wrapTheRoutesRowIfCut`'s minimum-width condition, or its `getWidth() <= 0` guard (the hidden
      * page's first layout then wraps), and English fails.
@@ -407,6 +408,11 @@ public class testEveryLanguageFits
         catch (ReflectiveOperationException e)
         {
             throw new AssertionError("a field of the Routes tab's row is gone: " + e);
+        }
+
+        for (java.awt.Component c : new java.awt.Component[] {sortBy, add})
+        {
+            if (!c.getFont().getFamily(java.util.Locale.ROOT).equals(c.getFont().getName())) return new ArrayList<>();
         }
 
         boolean oneRow = sortBy.getY() < add.getY() + add.getHeight() && add.getY() < sortBy.getY() + sortBy.getHeight();
