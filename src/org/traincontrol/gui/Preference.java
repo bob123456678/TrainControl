@@ -35,7 +35,6 @@ public enum Preference
     MENU_BAR(TrainControlUI.MENUBAR_SETTING_PREF, true, "the menus are where a new user looks"),
     ROUTES_BY_NAME(TrainControlUI.ROUTE_SORT_PREF, false, "routes listed by ID, as the Central Station numbers them"),
     ECHO_COMMANDS(TrainControlUI.ECHO_COMMANDS_PREF, false, "debug only; a simulation turns it on itself"),
-
     // Remembered between runs
     EDITOR_GRID(TrainControlUI.EDITOR_GRID_PREF, true, "the grid shows where a piece goes"),
     EDIT_OPENS_AUTONOMY(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false, "Edit opens the track editor at first"),
@@ -48,7 +47,6 @@ public enum Preference
     LAST_USED_FOLDER(TrainControlUI.LAST_USED_FOLDER, workingFolder(), "choosers open in the working folder at first"),
     LAST_USED_ICON_FOLDER(TrainControlUI.LAST_USED_ICON_FOLDER, workingFolder(), "the same, for icons"),
     PAGE_TITLES(TrainControlUI.LAYOUT_TITLES_PREF, "", "no diagram windows to reopen; read per page size"),
-
     // The autonomy editor's view
     EDITOR_DIRECTIONS("autonomyEditorDirections", 1, "restrictions only: open track is most of a layout"),
     EDITOR_LENGTHS("autonomyEditorLengths", false, "lengths only once asked for"),
@@ -76,7 +74,6 @@ public enum Preference
     {
         return name + Conversion.getFolderHash(10);
     }
-
     private static String workingFolder()
     {
         return new File(".").getAbsolutePath();

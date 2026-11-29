@@ -438,7 +438,6 @@ public class Layout
     /** Where a blank railway, a new configuration (`AutonomyBuilder.Globals`) and a file leaving them out all start. */
     public static final int DEFAULT_MIN_DELAY = 1, DEFAULT_MAX_DELAY = 5, DEFAULT_LOC_SPEED = 35;
     public static final boolean DEFAULT_FUNCTIONS_ON_DEPARTURE = true;
-
     // Additional configuration
     private int minDelay = DEFAULT_MIN_DELAY;
     private int maxDelay = DEFAULT_MAX_DELAY;
