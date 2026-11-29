@@ -296,21 +296,31 @@ public class testEveryLanguageFits
      * overlaps another button or label of the panel.
      *
      * MUTATION: laying the window out at the form's declared 1110 (the test's `setMinimumSize(getSize())` removed) cuts the ON button, the ">>>>>>>" button and the F3/F7/F11 column, and this fails.
+     *
+     * The keyboard tab the same way, beside the sidebar's icons (OB-528).  MUTATION: drop `showTabIcons()` from
+     * `measure`, and the page walk gives the first tab an icon beside its title, which cuts Latency in every language.
      */
-    private static List<String> locomotivePanelCut(TrainControlUI ui, String language)
+    private static List<String> panelCut(TrainControlUI ui, String name, String called, String language)
     {
         List<String> out = new ArrayList<>();
 
         try
         {
-            java.lang.reflect.Field field = TrainControlUI.class.getDeclaredField("LocFunctionsPanel");
+            java.lang.reflect.Field field = TrainControlUI.class.getDeclaredField(name);
 
             field.setAccessible(true);
 
             java.awt.Container panel = (java.awt.Container) field.get(ui);
             List<java.awt.Component> leaves = new ArrayList<>();
 
-            cutIn(panel, panel, language, leaves, out);
+            // A tab's page is laid out and shown only while its tab is selected
+            if (panel.getParent() instanceof javax.swing.JTabbedPane)
+            {
+                ((javax.swing.JTabbedPane) panel.getParent()).setSelectedComponent(panel);
+                ui.validate();
+            }
+
+            cutIn(panel, panel, language, called, leaves, out);
 
             for (int a = 0; a < leaves.size(); a++)
             {
@@ -324,25 +334,62 @@ public class testEveryLanguageFits
 
                     if (both.width > LanguageFit.SLACK && both.height > LanguageFit.SLACK)
                     {
-                        out.add(language + " locomotive panel: " + named(leaves.get(a)) + " is pushed under "
+                        out.add(language + " " + called + ": " + named(leaves.get(a)) + " is pushed under "
                             + named(leaves.get(b)));
                     }
                 }
             }
 
-            assertTrue(leaves.size() >= 20, "the locomotive panel held only " + leaves.size() + " buttons and "
+            assertTrue(leaves.size() >= 20, "the " + called + " held only " + leaves.size() + " buttons and "
                 + "labels, so it was not laid out and nothing was measured");
         }
         catch (ReflectiveOperationException e)
         {
-            throw new AssertionError("the locomotive panel field is gone: " + e);
+            throw new AssertionError("the " + called + " field is gone: " + e);
         }
 
         return out;
     }
 
+    /**
+     * Stop All in a font a quarter larger than Segoe UI 14, as a machine without Segoe UI draws it wider (FR-279).
+     *
+     * MUTATION: give `EStopLabel` its fixed 82 px again, and German fails.
+     */
+    private static List<String> stopAllInAWiderFont(TrainControlUI ui, String language)
+    {
+        JLabel label;
+
+        try
+        {
+            label = (JLabel) support.Reflect.get(TrainControlUI.class, ui, "EStopLabel");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Stop All label's field is gone: " + e);
+        }
+
+        java.awt.Font was = label.getFont();
+
+        label.setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(), Math.round(was.getSize() * 1.25f)));
+        ui.validate();
+
+        List<String> out = new ArrayList<>();
+
+        if (LanguageFit.clips(label))
+        {
+            out.add(language + " \"" + label.getText() + "\" in a wider font needs "
+                + LanguageFit.requiredWidth(label, label.getText()) + " px, has " + label.getWidth());
+        }
+
+        label.setFont(was);
+        ui.validate();
+
+        return out;
+    }
+
     private static void cutIn(java.awt.Container panel, java.awt.Container in, String language,
-        List<java.awt.Component> leaves, List<String> out)
+        String called, List<java.awt.Component> leaves, List<String> out)
     {
         for (java.awt.Component c : in.getComponents())
         {
@@ -352,7 +399,7 @@ public class testEveryLanguageFits
 
             if (each.getVisibleRect().width < each.getWidth() - LanguageFit.SLACK)
             {
-                out.add(language + " locomotive panel: " + named(each) + " is cut, " + each.getVisibleRect().width
+                out.add(language + " " + called + ": " + named(each) + " is cut, " + each.getVisibleRect().width
                     + " of " + each.getWidth() + " px show");
             }
 
@@ -361,7 +408,7 @@ public class testEveryLanguageFits
 
             if (leaf) leaves.add(each);
 
-            cutIn(panel, each, language, leaves, out);
+            cutIn(panel, each, language, called, leaves, out);
         }
     }
 
@@ -400,6 +447,9 @@ public class testEveryLanguageFits
             {
                 ui[0] = new TrainControlUI();
 
+                // The sidebar as the app shows it (OB-528): the form's titles are a narrower strip
+                ui[0].showTabIcons();
+
                 // PACKED, which makes the window displayable; without it nothing is laid out and eight identical blank
                 // pictures come out.
                 ui[0].pack();
@@ -422,7 +472,11 @@ public class testEveryLanguageFits
                 // free layout grants the wider preferred size and the overflow lands elsewhere.
                 found.addAll(LanguageFit.measure(LEDGER, "window", language, ui[0], inspected));
 
-                found.addAll(locomotivePanelCut(ui[0], language));
+                found.addAll(panelCut(ui[0], "LocFunctionsPanel", "locomotive panel", language));
+
+                found.addAll(panelCut(ui[0], "LocControlPanel", "keyboard tab", language));
+
+                found.addAll(stopAllInAWiderFont(ui[0], language));
 
                 localised.put(language, LanguageFit.textByPath(ui[0]));
             });

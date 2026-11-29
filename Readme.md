@@ -478,6 +478,8 @@ Tab icons provided by Freepik.
         - Interface
             - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
             - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
+            - Fixed a bug where `Alle stoppen` was cut off on the `Locomotive Control` tab in German on Linux.
+            - Fixed a bug where the `Overall Runtime` and `Today’s Runtime` headings were cut off on the `Statistics` tab on Linux.
     - Notes
         - For developers: a simulation started from code with `MarklinControlStation.init` is now always a debug session.
 * v3.1.2 [11/27/2026]
