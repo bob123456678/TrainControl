@@ -1202,7 +1202,7 @@ public class AutonomyCompanionStore
      * Whether the last rename or deletion missed the pre-edit note, so a later revert would restore a stale name; no
      * logger here.
      */
-    private boolean noteRepairFailed;
+    private volatile boolean noteRepairFailed;
 
     public boolean didTheNoteRepairFail()
     {

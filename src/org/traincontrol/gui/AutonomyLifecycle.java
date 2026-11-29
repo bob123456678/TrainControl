@@ -645,13 +645,10 @@ public final class AutonomyLifecycle
         }
     }
 
-    /**
-     * At exit, writes again every setup renames left lacking; while one still lacks a rename, asks Retry (the default,
-     * also for Escape) or Exit Anyway, which logs the repairs it drops (FR-261).  With the locomotive database unsaved
-     * (`databaseSaved` false) it only logs them: the next start reads the old names, which the setups still have.
-     */
+    /** At exit, rewrites the setups renames left lacking; while one still lacks, asks Retry or Exit Anyway (FR-261). */
     void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
+        // With the database unsaved, only log: the next start reads the old names, which the setups still have
         if (!databaseSaved)
         {
             List<String> left = AutonomyCompanionStore.renamesLacking(lacking);

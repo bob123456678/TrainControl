@@ -1068,16 +1068,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testARenameLeftUnwrittenIsWrittenAtExit() throws Exception
     {
         final String was = "AU exit was", name = "AU exit renamed";
-        final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        final Locomotive loc = model.newMFXLocomotive(was, 0xCF3);
 
-        try
+        withARenameLeftUnwritten(was, name, 0xCF3, file ->
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
-            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", configuration, name), file);
-
             assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 0, "the exit asked though the"
                 + " file was free");
             assertTrue(text(file).contains(name) && !text(file).contains(was), "the exit did not write the rename");
@@ -1088,13 +1081,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             int saved = exit.indexOf("databaseSaved |= why == null");
             assertTrue(saved > exit.indexOf("model.saveState(false)") && at > saved && at < exit.indexOf("System.exit(0)"),
                 "the exit does not write the renames left after its own saves, told whether the database saved");
-        }
-        finally
-        {
-            forgetLacking();
-            excludedHere(excluded, false);
-            deleteAll(was, name);
-        }
+        });
     }
 
     /**
@@ -1260,34 +1247,27 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testAnUnsavedDatabaseLeavesTheRenamesUnwrittenAtExit() throws Exception
     {
         final String was = "AU unsaved was", name = "AU unsaved renamed";
-        final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        final Locomotive loc = model.newMFXLocomotive(was, 0xCF8);
         final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
         final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
-        try
+        withARenameLeftUnwritten(was, name, 0xCF8, file ->
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
-            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", configuration, name), file);
             log.addHandler(tap);
-
-            assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")), false, d -> { }).size(), 0, "the exit"
-                + " asked with the database unsaved");
-            assertTrue(text(file).contains(was) && !text(file).contains(name), "the exit wrote the new name though the"
-                + " database keeps the old");
-            assertTrue(logged.contains(I18n.f("autosetup.log.renamesDroppedAtExit", file.getPath() + ": " + name)),
-                "the rename left unwritten was not logged: " + logged);
-        }
-        finally
-        {
-            log.removeHandler(tap);
-            forgetLacking();
-            excludedHere(excluded, false);
-            deleteAll(was, name);
-        }
+            try
+            {
+                assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")), false, d -> { }).size(), 0, "the exit"
+                    + " asked with the database unsaved");
+                assertTrue(text(file).contains(was) && !text(file).contains(name), "the exit wrote the new name though"
+                    + " the database keeps the old");
+                assertTrue(logged.contains(I18n.f("autosetup.log.renamesDroppedAtExit", file.getPath() + ": " + name)),
+                    "the rename left unwritten was not logged: " + logged);
+            }
+            finally
+            {
+                log.removeHandler(tap);
+            }
+        });
     }
 
     /**
@@ -1299,16 +1279,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testClosingTheExitQuestionRetries() throws Exception
     {
         final String was = "AU closed was", name = "AU closed renamed";
-        final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        final Locomotive loc = model.newMFXLocomotive(was, 0xCF9);
 
-        try
+        withARenameLeftUnwritten(was, name, 0xCF9, file ->
         {
-            excludedHere(new org.json.JSONArray().put(was), true);
-            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", configuration, name), file);
-
             java.util.List<Answering.Question> asked;
             try (java.io.FileInputStream held = new java.io.FileInputStream(file))
             {
@@ -1321,13 +1294,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(asked.size(), 1, "not asked once while the file was held");
             assertTrue(text(file).contains(name) && !text(file).contains(was), "closing the question did not retry");
-        }
-        finally
-        {
-            forgetLacking();
-            excludedHere(excluded, false);
-            deleteAll(was, name);
-        }
+        });
     }
 
     /**
@@ -1433,6 +1400,33 @@ public class testTheLocomotiveSettingsAutonomyTab
             renameAtSave(loc, name, answering);
             assertEquals(answering.asked(), java.util.Arrays.asList(line), "precondition: the held rename was not said");
         }
+    }
+
+    /** Runs `body` on the held configuration file after `was` is renamed `name` there unwritten; cleans up after. */
+    private static void withARenameLeftUnwritten(String was, String name, int address, Unwritten body) throws Exception
+    {
+        final String configuration = session.getStore().getActiveConfiguration();
+        final java.io.File file = configurationFile(configuration);
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Locomotive loc = model.newMFXLocomotive(was, address);
+
+        try
+        {
+            excludedHere(new org.json.JSONArray().put(was), true);
+            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", configuration, name), file);
+            body.run(file);
+        }
+        finally
+        {
+            forgetLacking();
+            excludedHere(excluded, false);
+            deleteAll(was, name);
+        }
+    }
+
+    private interface Unwritten
+    {
+        void run(java.io.File file) throws Exception;
     }
 
     /** The exit's write of what renames left (FR-261), answered by `rule`; what it asked. */
