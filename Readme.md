@@ -470,6 +470,8 @@ Tab icons provided by Freepik.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
     - Bug Fixes
+        - Interface
+            - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
         - Autonomy
             - Renamed locomotives are no longer lost from the autonomy setup if you quit while one of its files could not be updated: TrainControl tries again as it closes, and asks before closing if it still cannot.
 * v3.1.2 [11/27/2026]

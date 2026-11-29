@@ -82,8 +82,11 @@ Not: `// OB-271 (2026-09-14): Adam reported ... Round 112 found ...; RSA61-B2 wi
     bookkeeping and pairing classes, the guard set that runs at every merge, small fix or not.
   - `newtest.py [--write] <pkg.Class>` does a new test class's bookkeeping (`build.xml`, census, "Used by"; see
     `test/README.md`).  A new test class must be in `build.xml`.
-  - `redgreen.sh (--base <commit> | --patch <file>) <claim>...` runs a claim red on the old code or a mutation,
-    then green.
+  - `redgreen.sh (--base <commit> | --patch <file> | --patches <dir>) <claim>...` runs a claim red on the old code or
+    a mutation, then green; `--patches` shares one compile across many mutations.
+  - `branchprobe.py [--base <ref>] [--lines File.java:A-B] --run <claim>...` mutates each branch your change adds
+    and names those no claim turns red.  Run it before reporting; claim what it names, or say why not.
+  - `wsl.sh <classes>` runs the classes in `linux-ok.txt` on Linux under Xvfb, off the Windows window slots.
   - `env.sh <worktree>` sets up a worktree's `LocDB.data` and scratch folder and prints its `TC_SCRATCH`.
   - `codesize.py [<ref>] [--vs <base>] [--packages]` reports net lines and the guard pins, at a revision or between two, and the copy
     scan's figures now (lower a copy pin to those).
@@ -106,7 +109,9 @@ Not: `// OB-271 (2026-09-14): Adam reported ... Round 112 found ...; RSA61-B2 wi
 
 - Java files check out CRLF; git normalizes them on commit and Edit keeps them.  Message bundles
   (`src/org/traincontrol/resources/messages*.properties`, eight languages) are ASCII only: every other character as
-  `\uXXXX`.
+  `\uXXXX`.  Edit them with `py -3 docs/tools/bundles.py set KEY --en ".." --da ".." ... --pl ".." [--after KEY]`
+  (also `remove`, `rename OLD NEW`, `show`), not a one-off script: it escapes, keeps line endings and order, and
+  refuses a missing language or mismatched placeholders.
 - New UI is hand-written Swing.  Never edit the NetBeans `//GEN-BEGIN`..`//GEN-END` regions or the variables block.
 - New code groups statements into short paragraphs, with no blank line after every statement.  Existing code stays.
 - Never touch `LocDB.data`, `UIState.data`, Adam's preferences, or anything under `cs2_sample_layout/` (his live
