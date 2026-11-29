@@ -22,7 +22,6 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.LayoutPopupWindow;
 import org.traincontrol.gui.HoverTooltips;
-import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -733,31 +732,31 @@ public class testTheMenuBarIsWired
     }
 
     /**
-     * A row: the item's path, the window's constant for its preference, and for a checkbox its `Preference` default, for a
-     * radio the value it stores.
+     * A row: the item's path, the window's constant for its preference, and for a checkbox the default the window reads
+     * it with, for a radio the value it stores.
      */
     @DataProvider
     public static Object[][] preferences() throws Exception
     {
-        Object[][] rows = rows("preferences>winOnTop ONTOP_SETTING_PREF default;"
-            + " preferences>rememberWindowLoc REMEMBER_WINDOW_LOCATION default;"
-            + " preferences>hideRightClickTips HoverTooltips.PREF default;"
-            + " preferences>locControl>slidersChangeActiveLoc SLIDER_SETTING_PREF default;"
-            + " preferences>locControl>showKeyboardControlHints SHOW_KEYBOARD_HINTS_PREF default;"
-            + " preferences>locControl>activeLocInPopupTitles ACTIVE_LOC_IN_TITLE default;"
-            + " preferences>locControl>showPagesAsTabs TABS_SETTING_PREF default;"
-            + " preferences>locControl>showPageNumbers SHOW_PAGE_NUMBERS default;"
+        Object[][] rows = rows("preferences>winOnTop ONTOP_SETTING_PREF true;"
+            + " preferences>rememberWindowLoc REMEMBER_WINDOW_LOCATION true;"
+            + " preferences>hideRightClickTips HoverTooltips.PREF false;"
+            + " preferences>locControl>slidersChangeActiveLoc SLIDER_SETTING_PREF false;"
+            + " preferences>locControl>showKeyboardControlHints SHOW_KEYBOARD_HINTS_PREF true;"
+            + " preferences>locControl>activeLocInPopupTitles ACTIVE_LOC_IN_TITLE true;"
+            + " preferences>locControl>showPagesAsTabs TABS_SETTING_PREF false;"
+            + " preferences>locControl>showPageNumbers SHOW_PAGE_NUMBERS false;"
             + " preferences>locControl>qwertyKeyboard KEYBOARD_LAYOUT 0; preferences>locControl>qwertzKeyboard KEYBOARD_LAYOUT 1;"
             + " preferences>locControl>azertyKeyboard KEYBOARD_LAYOUT 2;"
-            + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES default;"
-            + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION default;"
+            + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"
+            + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION true;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels SHOW_INACTIVE_LABELS_PREF"
-            + " default; preferences>autolayout.ui.tabAutonomy>greyStationLabels STATION_LABELS_GREY default;"
-            + " preferences>autolayout.ui.tabAutonomy>restrictionArrows DIAGRAM_RESTRICTION_ARROWS default;"
-            + " preferences>autolayout.ui.tabAutonomy>allowedDirections DIAGRAM_ALLOWED_DIRECTIONS default;"
+            + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels STATION_LABELS_GREY true;"
+            + " preferences>autolayout.ui.tabAutonomy>restrictionArrows DIAGRAM_RESTRICTION_ARROWS true;"
+            + " preferences>autolayout.ui.tabAutonomy>allowedDirections DIAGRAM_ALLOWED_DIRECTIONS false;"
             + " preferences>startup>powerOn AUTO_POWER_ON 0; preferences>startup>powerOff AUTO_POWER_ON 1;"
-            + " preferences>startup>doNothing AUTO_POWER_ON 2; preferences>startup>loadAutonomy AUTO_LOAD_AUTONOMY default;"
-            + " preferences>startup>checkForUpdates CHECK_FOR_UPDATES default");
+            + " preferences>startup>doNothing AUTO_POWER_ON 2; preferences>startup>loadAutonomy AUTO_LOAD_AUTONOMY true;"
+            + " preferences>startup>checkForUpdates CHECK_FOR_UPDATES true");
 
         for (Object[] row : rows)
         {
@@ -765,7 +764,8 @@ public class testTheMenuBarIsWired
 
             String value = (String) row[2];
 
-            row[2] = value.matches("\\d+") ? (Object) Integer.valueOf(value) : registered((String) row[1]).fallback;
+            row[2] = value.matches("\\d+") ? (Object) Integer.valueOf(value)
+                : (Object) Boolean.valueOf(value);
         }
 
         return rows;
@@ -792,14 +792,6 @@ public class testTheMenuBarIsWired
         }
 
         return rows;
-    }
-
-    /** The registry's entry for a key. */
-    public static Preference registered(String key)
-    {
-        for (Preference each : Preference.values()) if (each.key.equals(key)) return each;
-
-        throw new IllegalStateException("Preference has no entry for " + key);
     }
 
     /** A public constant of the window, by name. */

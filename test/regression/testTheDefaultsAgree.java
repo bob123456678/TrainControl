@@ -34,7 +34,7 @@ import support.SourceOf;
 public class testTheDefaultsAgree
 {
     private static final Pattern CALL = Pattern.compile(
-        "(\\w+|getPrefs\\(\\))\\s*\\.\\s*(get|getBoolean|getInt|getLong|getFloat|getDouble|put|putBoolean|putInt|putLong"
+        "(\\w*(?:\\(\\))?)\\s*\\.\\s*(get|getBoolean|getInt|getLong|getFloat|getDouble|put|putBoolean|putInt|putLong"
         + "|putFloat|putDouble)\\s*\\(");
 
     private static final Pattern DECLARED = Pattern.compile("\\bPreferences\\s+(\\w+)\\s*[=;,)]");
@@ -52,8 +52,9 @@ public class testTheDefaultsAgree
      * written as its default's type.  A read whose key is worked out (a window's place, a legacy key) or asks whether
      * anything is stored (`null`) has no default to register.
      *
-     * MUTATION: read `SLIDER_SETTING_PREF` with `prefs.getBoolean(SLIDER_SETTING_PREF, false)`, write `KEYBOARD_LAYOUT`
-     * with `put`, or declare a `_PREF` key nothing registers, and this fails.
+     * MUTATION: read `SLIDER_SETTING_PREF` with `prefs.getBoolean(SLIDER_SETTING_PREF, false)`, or `ROUTE_SORT_PREF` with
+     * `Util.preferencesFor(TrainControlUI.class).getBoolean(...)`; write `KEYBOARD_LAYOUT` with `put`; or declare a
+     * `_PREF` key nothing registers, and this fails.
      */
     @Test
     public void testEveryPreferenceReadTakesItsDefaultFromTheRegistry() throws Exception
@@ -100,11 +101,14 @@ public class testTheDefaultsAgree
 
             for (Matcher c = CALL.matcher(code); c.find(); )
             {
-                if (!receivers.contains(c.group(1))) continue;
-
                 List<String> args = arguments(code, c.end());
 
                 if (args.size() != 2) continue;
+
+                // Another receiver (a node fetched in place, a map) counts when its key is a preference's.
+                if (!receivers.contains(c.group(1)) && !(CONSTANT.matcher(args.get(0)).matches()
+                    && (args.get(0).endsWith("_PREF") || registered.containsKey(valueOf(args.get(0), owner, code,
+                    classes))))) continue;
 
                 String at = where(file, code, c.start()) + " " + c.group(2) + "(" + String.join(", ", args) + ")";
                 String key = args.get(0), second = args.get(1);
@@ -212,6 +216,29 @@ public class testTheDefaultsAgree
         new Class<?>[] {ViewListener.class}, (proxy, method, args) -> method.getReturnType() == List.class
             ? new ArrayList<>() : method.getReturnType() == boolean.class ? (Object) false : null);
 
+    /**
+     * A file saved with 0 s delays loads them, and a file whose minimum is above its maximum is still refused: the
+     * reader judges the file's pair, not the blank railway's 1 s and 5 s it starts from.
+     *
+     * MUTATION: drop `layout.setMinDelay(0)` before the file's delays in `ConfigurationFile.readSettings`, and the
+     * 0 s file is refused.
+     */
+    @Test
+    public void testAFileWithZeroDelaysStillLoads() throws Exception
+    {
+        JSONObject zero = new JSONObject().put("points", new org.json.JSONArray()).put("edges", new org.json.JSONArray())
+            .put("minDelay", 0).put("maxDelay", 0).put("defaultLocSpeed", 35);
+
+        Layout read = Layout.fromJSON(zero.toString(), QUIET);
+
+        assertEquals(read.getMinDelay() + " " + read.getMaxDelay() + " valid:" + read.isValid(), "0 0 valid:true",
+            "a file saved with 0 s delays no longer loads as it did");
+
+        Layout crossed = Layout.fromJSON(zero.put("minDelay", 4).put("maxDelay", 2).toString(), QUIET);
+
+        assertEquals(crossed.isValid(), false, "a file whose minimum delay is above its maximum was not refused");
+    }
+
     private static String settings(Layout l)
     {
         return l.getMinDelay() + " " + l.getMaxDelay() + " " + l.getDefaultLocSpeed() + " departure:"
@@ -252,9 +279,12 @@ public class testTheDefaultsAgree
                     java.lang.reflect.Field f = c.getDeclaredField(field);
                     f.setAccessible(true);
 
+                    // A field read in place of a key, not a constant: no preference's name.
+                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) return null;
+
                     return String.valueOf(f.get(null));
                 }
-                catch (NoSuchFieldException e)
+                catch (NoSuchFieldException | LinkageError e)
                 {
                     // not this one
                 }

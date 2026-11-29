@@ -13,7 +13,6 @@ import javax.swing.JMenuItem;
 import static org.testng.Assert.*;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -22,7 +21,8 @@ import support.Components;
 import support.Display;
 
 /**
- * The window a new user first sees (FR-272): started as `MarklinControlStation.init` starts it, on a preference node
+ * The window a new user first sees (FR-272): started as `MarklinControlStation.init` starts it (the connecting notice,
+ * the model, then `display`), on a preference node
  * emptied for the claim, so every setting is at its `Preference` default.  Always on Top stays on here (Adam's ruling),
  * so `support.WindowsNotOnTop` leaves the window alone.
  */
@@ -33,7 +33,8 @@ public class testWhatANewUserSees
      * - yes. power turning on at startup - yes. qwerty - yes"), and every other Preferences item at its default.
      *
      * MUTATION: drop `TrainControlUI.loadWindowBounds`'s `setLocationRelativeTo(null)` and the window opens in the
-     * top-left corner; start `Preference.PAGE_TABS` on, or `KEYBOARD_LAYOUT` at 1, and its row fails.
+     * top-left corner; start `Preference.PAGE_TABS` on, or `KEYBOARD_LAYOUT` at 1, and its row of
+     * `testTheMenuBarIsWired.preferences()`, which holds the defaults as literals, fails.
      */
     @Test(timeOut = 180000)
     public void testTheFirstWindowIsCenteredAtTheDefaults() throws Exception
@@ -73,6 +74,7 @@ public class testWhatANewUserSees
                 try
                 {
                     made[0] = new TrainControlUI();
+                    made[0].showConnecting(I18n.t("ui.splashConnecting"));
                     made[0].setViewListener(station, new java.util.concurrent.CountDownLatch(1));
                     made[0].display();
                 }
@@ -104,12 +106,12 @@ public class testWhatANewUserSees
             for (Object[] row : regression.testTheMenuBarIsWired.preferences())
             {
                 String[] path = (String[]) row[0];
-                Preference entry = regression.testTheMenuBarIsWired.registered((String) row[1]);
                 boolean shown = Components.onTheEventThread(() -> item(ui, path).isSelected());
-                boolean expected = row[2] instanceof Boolean ? (Boolean) row[2] : entry.fallback.equals(row[2]);
 
-                assertEquals(shown, expected, String.join(" > ", path) + " is not at its default, " + entry
-                    + " = " + entry.fallback + ", for a new user");
+                // A checkbox row holds its default; both radio groups start at their first choice, power On and QWERTY.
+                boolean expected = row[2] instanceof Boolean ? (Boolean) row[2] : (Integer) row[2] == 0;
+
+                assertEquals(shown, expected, String.join(" > ", path) + " is not at its default for a new user");
             }
         }
         finally

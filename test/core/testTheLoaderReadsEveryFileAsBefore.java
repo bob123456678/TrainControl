@@ -131,7 +131,8 @@ public class testTheLoaderReadsEveryFileAsBefore
         List<Variant> v = new ArrayList<>();
 
         Collections.addAll(v, gone("points"), set("points", "x"), set("points", nul), gone("edges"), set("minDelay", "a"),
-            gone("maxDelay"), set("defaultLocSpeed", "a"), set("turnOffFunctionsOnArrival", "x"),
+            gone("maxDelay"), new Variant("minDelay=0 maxDelay=0", o -> o.put("minDelay", 0).put("maxDelay", 0)),
+            set("defaultLocSpeed", "a"), set("turnOffFunctionsOnArrival", "x"),
             set("pathPreference", "NOPE"), set("pathPreference", 5), set("turnOnFunctionsOnDeparture", "x"),
             gone("turnOnFunctionsOnDeparture"), set("preArrivalSpeedReduction", "x"), set("preArrivalSpeedReduction", 5),
             set("maxLatency", "x"), set("maxLatency", -5), set("maxActiveTrains", "x"), set("maxActiveTrains", -1),

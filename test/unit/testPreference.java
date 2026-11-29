@@ -1,6 +1,9 @@
 package unit;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.prefs.Preferences;
 import static org.testng.Assert.*;
@@ -8,6 +11,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Conversion;
 import org.traincontrol.util.Util;
 
 /**
@@ -48,6 +52,47 @@ public class testPreference
                 || each.fallback instanceof String, each + "'s default is a " + each.fallback.getClass());
             assertFalse(each.reason.trim().isEmpty(), each + " gives no reason for its default");
         }
+    }
+
+    /**
+     * Every entry's key and default, written out: changing a default, or a key a stored choice lives under, is an edit
+     * here too.  "+" marks a key kept per working folder.
+     *
+     * MUTATION: start `PAGE_TABS` on, or rename `KEYBOARD_LAYOUT`'s key, and this fails.
+     */
+    @Test
+    public void testEveryKeyAndDefaultIsTheOneAgreed()
+    {
+        String agreed = "ALWAYS_ON_TOP OnTop+ true; REMEMBER_WINDOW_LOCATIONS WindowLocation+ true;"
+            + " HIDE_HOVER_TOOLTIPS HideRightClickMenuTips false; SLIDERS_CHANGE_ACTIVE_LOC SliderSetting false;"
+            + " KEYBOARD_HINTS KeyboardHits true; ACTIVE_LOC_IN_TITLE ActiveLocInTitle true; PAGE_TABS MappingTabs false;"
+            + " PAGE_NUMBERS ShowPageNumbers false; KEYBOARD_LAYOUT KeyboardLayout 0; ACCESSORIES_MM2 PreferredKeyboardMM2 true;"
+            + " DIAGRAM_ADDRESSES LayoutShowAddresses false; PATH_VALIDATION EnhancedPathValidation+ true;"
+            + " INACTIVE_LABELS ShowInactiveLabels true; GRAY_STATION_LABELS StationLabelsGrey true;"
+            + " RESTRICTION_ARROWS DiagramRestrictionArrows true; ALLOWED_DIRECTIONS DiagramAllowedDirections false;"
+            + " POWER_AT_START AutoPowerOn+ 0; LOAD_AUTONOMY AutoLoadAutonomy+ true; CHECK_FOR_UPDATES CheckForUpdates true;"
+            + " MENU_BAR MenuBarOn true; ROUTES_BY_NAME RouteSorting false; ECHO_COMMANDS EchoSentCommandsWhenSimulating false;"
+            + " EDITOR_GRID EditorGrid true; EDIT_OPENS_AUTONOMY LastEditorWasAutonomy false; CROP_ICON CropLocIcon false;"
+            + " LOC_MAPPING_PAGES LocMappingPages+ 10; CENTRAL_STATION_IP initIP+ \"\"; LAYOUT_FOLDER LayoutOverridePath+ \"\";"
+            + " LAST_LOCAL_LAYOUT LastLocalLayoutFolder+ \"\"; RECENT_LAYOUTS RecentLayoutFolders+ \"\";"
+            + " LAST_USED_FOLDER LastUsedFolder (working folder); LAST_USED_ICON_FOLDER LastUsedIconFolder (working folder);"
+            + " PAGE_TITLES LayoutTitlesPref \"\"; EDITOR_DIRECTIONS autonomyEditorDirections 1;"
+            + " EDITOR_LENGTHS autonomyEditorLengths false; EDITOR_UNMEASURED autonomyEditorUnmeasured false;"
+            + " EDITOR_TRAINS autonomyEditorTrains true; EDITOR_IGNORED autonomyEditorIgnoredSquares true;"
+            + " EDITOR_CAPTIONS autonomyEditorCaptionMode 0; EDITOR_TEXT_LABELS autonomyEditorTextLabels false";
+        String folder = Conversion.getFolderHash(10), working = new File(".").getAbsolutePath();
+        List<String> now = new ArrayList<>();
+
+        for (Preference each : Preference.values())
+        {
+            Object value = working.equals(each.fallback) ? "(working folder)"
+                : each.fallback instanceof String ? "\"" + each.fallback + "\"" : each.fallback;
+
+            now.add(each + " " + (each.key.endsWith(folder) ? each.key.replace(folder, "+") : each.key) + " " + value);
+        }
+
+        assertEquals(String.join("; ", now), agreed.replaceAll("\\s*;\\s*", "; "), "the registry's keys or defaults"
+            + " changed");
     }
 
     /**

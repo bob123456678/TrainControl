@@ -8576,6 +8576,8 @@ public class Layout
             try
             {
                 layout.setDefaultLocSpeed(defaultLocSpeed);
+                // From 0, so the file's pair is judged alone, not against a blank railway's 1 s and 5 s.
+                layout.setMinDelay(0);
                 layout.setMaxDelay(maxDelay);
                 layout.setMinDelay(minDelay);
                 layout.setTurnOffFunctionsOnArrival(o.has("turnOffFunctionsOnArrival") && o.getBoolean("turnOffFunctionsOnArrival"));
