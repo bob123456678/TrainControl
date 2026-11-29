@@ -671,12 +671,19 @@ public final class StationSettingsWindow extends StationWindowBase
         whichPerSide.setFocusable(false);
         whichPerSide.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationWhichPerSideTip")));
         whichPerSide.addActionListener(e -> pressPerSide());
-        // Every side back to one list of All, as a square never set has, and the box unticked
+        // Every side back to one list of All, as a square never set has, writing only what is set; the box unticked
         whichSidesLine = withReset(whichSides, whichSidesReset, () -> I18n.f("autosetup.ui.stationWhichOneList",
             editor.describeTile(tile), I18n.t("autosetup.ui.stationWhichAll")), () ->
         {
-            editor.session.setPointProperty(tile, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
-            editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList());
+            AutonomySession session = editor.session;
+            if (session.hasTrainsBySide(tile))
+            {
+                session.setPointProperty(tile, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
+            }
+            if (session.getWhichTrains(tile) != WhichTrains.ALL || !session.getTrainList(tile).isEmpty())
+            {
+                session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList());
+            }
             perSideAsked = false;
         }, otherControls);
         whichSidesLine.add(Box.createHorizontalStrut(8));

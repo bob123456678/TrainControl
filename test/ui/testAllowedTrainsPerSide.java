@@ -232,21 +232,27 @@ public class testAllowedTrainsPerSide
     }
 
     /**
-     * The stop rows gray with Trains can stop here, the run-through rows with Trains can pass through, label and choice
-     * alike.
+     * The stop rows gray with Trains can stop here, the run-through rows with Trains can pass through: label, choice,
+     * pencil and names alike.  Every row holds a list, so each pencil is live while its heading is ticked.
      *
-     * MUTATION: have `fill` give both kinds of row the stop section's state, or `sideRow` leave its label live, and this
-     * fails.
+     * MUTATION: have `fill` give both kinds of row the stop section's state, or `sideRow` leave its label live, give its
+     * pencil `which != WhichTrains.ALL` alone, or leave its names live, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheRowsGrayWithTheirHeadings() throws Exception
     {
-        on(() -> session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q)));
+        on(() ->
+        {
+            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
+            for (Side side : new Side[] {Side.W, Side.E})
+            {
+                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
+            }
+        });
 
         StationSettingsWindow window = opened();
 
-        StationDoors.press(window, "station.whichPerSide");
-
+        assertTrue(StationDoors.on(window, "station.whichPerSide"), "precondition: lists per side opened unticked");
         assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");
 
         StationDoors.press(window, "station.stops");
@@ -259,6 +265,32 @@ public class testAllowedTrainsPerSide
 
         assertTrue(allLive(window, ".through", false), "a run-through row takes clicks with Trains can pass through off");
         assertTrue(allLive(window, ".stop", true), "a stop row grayed with Trains can pass through");
+    }
+
+    /**
+     * On a square never set, the line's X with Yes writes nothing, not even an empty entry for the square, leaves the
+     * setup as clean or dirty as it was, and unticks.
+     *
+     * MUTATION: have the line's reset in `buildForm` clear the lists per side and set All whatever is set, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLinesXOnASquareNeverSetWritesNothing() throws Exception
+    {
+        assertTrue(Components.onTheEventThread(() -> !session.snapshotSetup().toString().contains("\"" + approach.getPage()
+            + ":" + approach.getX() + "," + approach.getY() + "\"")), "precondition: Approach has an entry in the setup");
+
+        String never = setup();
+        boolean dirty = Components.onTheEventThread(session::isDirty);
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+        testStationSettingsWindow.resetAnswered(window, "station.whichSidesReset", I18n.t("ui.yes"));
+
+        assertEquals(setup(), never, "the line's X on a square never set wrote to the setup");
+        assertEquals((boolean) Components.onTheEventThread(session::isDirty), dirty,
+            "the line's X changed whether the setup is dirty");
+        assertFalse(StationDoors.on(window, "station.whichPerSide"), "the line's X left the box ticked");
     }
 
     /**
@@ -291,12 +323,12 @@ public class testAllowedTrainsPerSide
         }
     }
 
-    /** Whether every row of this kind (".stop" or ".through") is live as wanted: its label and choice. */
+    /** Whether every row of this kind (".stop" or ".through") is live as wanted: its label, choice, pencil and names. */
     private static boolean allLive(StationSettingsWindow window, String kind, boolean wanted)
     {
         for (String side : new String[] {"W", "E"})
         {
-            for (String part : new String[] {".label", ""})
+            for (String part : new String[] {".label", "", ".choose", ".names"})
             {
                 if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
             }
