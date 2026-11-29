@@ -58,7 +58,7 @@ public class testNoNewCopies
         "AutonomySession:2 (64)",
         "AutonomySession:2 (63)",
         "AutonomySession:3 (67)",
-        "AutonomySettingsTab:2 (138)",
+        "AutonomySettingsTab:2 (119)",
         "CS2File:2 (83)",
         "CS2File:2 (79)",
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
@@ -103,7 +103,7 @@ public class testNoNewCopies
         "TrainControlUI:2 (62)",
         "TrainControlUI:2 (61)",
         "TrainControlUI:2 (60)",
-        "TrainControlUI:3 (123)",
+        "TrainControlUI:3 (107)",
         "TrainControlUI:3 (101)",
         "TrainControlUI:3 (95)",
     };

@@ -35,16 +35,14 @@ public final class Settle
     }
 
     /**
-     * Makes a railway simulate its trains with no pauses: each sensor on a train's way is set as it reaches it and
-     * cleared behind it, so a journey ends in a few milliseconds.  Refused by the railway while it runs, and outside
-     * debug mode.
+     * Makes a simulation's railway, which simulates its trains by itself (FR-267), do so with no pauses: each sensor on
+     * a train's way is set as it reaches it and cleared behind it, so a journey ends in a few milliseconds.
      */
     public static void simulate(Layout layout) throws Exception
     {
         // The minimum first: the railway refuses a maximum below it
         layout.setMinDelay(0);
         layout.setMaxDelay(0);
-        layout.setSimulate(true);
     }
 
     /**

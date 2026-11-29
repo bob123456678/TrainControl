@@ -17,11 +17,11 @@ import support.Reflect;
 import support.SourceOf;
 
 /**
- * Preferences > Debug switches the echo of sent commands, in debug and simulation only (MT-488).  In a window started
- * simulating and in debug, on a sandbox.  A test run is unattended, so the stored choice is neither read into the flag
- * nor written from it.
+ * Preferences > Debug shows the echo of sent commands, grayed, in debug and simulation only (MT-488, FR-267).  In a
+ * window started simulating and in debug, on a sandbox.  A test run is unattended, so the stored choice is neither read
+ * into the flag nor written from it.
  *
- * MUTATION: leave the checkbox out of the flag, or mount the menu whatever the mode, and a claim fails.
+ * MUTATION: leave the checkbox enabled, or mount the menu whatever the mode, and a claim fails.
  *
  * And what a Central Station sends shows in that window (FR-136): the power cut and a turnout thrown, each sent as the
  * station sends it (`support.Packets`), and Sync Full Function State asks the station, or does not, as its question is
@@ -81,25 +81,23 @@ public class testTheDebugMenuSwitchesTheEcho
     }
 
     /**
-     * Ticking it switches echo on, and unticking switches it off.
+     * In a simulation, where the echo is on, Echo Sent Commands shows it grayed: choosing it changes nothing (FR-267).
+     *
+     * MUTATION: leave the item enabled in `LayoutMenus.mountDebugMenu`, and this fails.
      */
     @Test(dependsOnMethods = "testPreferencesHasADebugSubmenu")
-    public void testTheSwitchTurnsTheEchoOnAndOff() throws Exception
+    public void testTheSwitchIsGrayedInASimulation() throws Exception
     {
         final JCheckBoxMenuItem echo = echoItem(debugMenu());
 
-        final boolean was = echo.isSelected();
+        final boolean was = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        assertEquals(was, MarklinControlStation.DEBUG_SIMULATE_PACKETS, "the switch does not show whether echo is on");
-
-        SwingUtilities.invokeAndWait(() -> echo.doClick());
-
-        assertEquals(MarklinControlStation.DEBUG_SIMULATE_PACKETS, !was, "choosing Echo Sent Commands did not switch"
-            + " echo " + (was ? "off" : "on"));
+        assertEquals(echo.isSelected(), was, "the switch does not show whether echo is on");
+        assertFalse(echo.isEnabled(), "Echo Sent Commands can be chosen in a simulation");
 
         SwingUtilities.invokeAndWait(() -> echo.doClick());
 
-        assertEquals(MarklinControlStation.DEBUG_SIMULATE_PACKETS, was, "choosing it again did not switch echo back");
+        assertEquals(MarklinControlStation.DEBUG_SIMULATE_PACKETS, was, "choosing Echo Sent Commands switched the echo");
     }
 
     /**

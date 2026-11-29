@@ -289,13 +289,19 @@ public class testAFeedbackChangeIsAnnounced
 
         model.newFeedback(address, null);
 
-        assertTrue(!model.isDebug(),
-            "this model is in debug mode, so it cannot tell an announcement that always happens from "
-            + "one that happens only when logging is on - which is the state W21-B1 was fixed from");
-
+        // Every simulation starts in debug (FR-267): turned off here, so an announcement made only when logging is on
+        // would be missed.
+        model.debug(false);
         announced.clear();
 
-        model.setFeedbackState(String.valueOf(address), false);
+        try
+        {
+            model.setFeedbackState(String.valueOf(address), false);
+        }
+        finally
+        {
+            model.debug(true);
+        }
 
         assertEquals(announced.size(), 1,
             "a sensor set with debug off was announced " + announced.size() + " times rather than "

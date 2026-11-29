@@ -613,12 +613,11 @@ The diagram's right-click menu opens the same `Station Settings` as the editor, 
 Autonomy can run in simulation: trains move on the diagram, but nothing is sent to a Central Station and no real train moves. Use it to check that your stations, routes and settings do what you meant, without powering up the layout.
 
 1. **Start TrainControl with debug and simulation on.** Open the folder you normally start TrainControl from, the one with `TrainControl.jar` (your locomotives and window settings are kept there). On Windows, click the File Explorer address bar, type `cmd` and press Enter. In the window that opens, run `java -jar TrainControl.jar 0 debug simulate`. If it says `java` is not recognized, install Java first ([Requirements](Readme.md#requirements)). All 3 words after the jar's name must be there: the first stands for the Central Station's address and is not used, the second turns on debug mode, and the third turns on simulation. Double-clicking the jar passes none of them, so to start this way again, save the command as a `.bat` file (`.sh` on Mac and Linux) in that same folder.
-2. **Tick `Simulate`.** With a configuration loaded, open `Autonomy` → `Autonomy Settings...` and tick it. It is grayed out while trains are running, and refused if TrainControl was not started as in step 1. TrainControl may tell you it has turned on `Echo Sent Commands` (Preferences → Debug), which simulation needs.
-3. **Start autonomy as usual.** If `Simulate` is not ticked, Start warns that the trains will never move and asks whether to go ahead.
+2. **Start autonomy as usual.** In simulation the button above the track diagram reads `Simulate Autonomous Operation`, and `Simulate` under `Autonomy` → `Autonomy Settings...` is ticked by itself and grayed: there is nothing to turn on.
 
 **What happens.** Trains are sent as usual, but TrainControl answers for the sensors. After a random wait between `Minimum Action Delay` and `Maximum Action Delay` (in seconds), it reports each sensor on a train's route as occupied, and after another such wait it clears it behind the train. Lower the delays to go faster, and put them back before you run real trains: they also set how long a real train waits before leaving. Nothing on your layout takes part, so a simulation checks your setup and not your hardware. A sensor drawn on the wrong square, a dead sensor, or a switch that does not answer will not show up, and `Path Integrity Validation` is skipped.
 
-**Afterward.** Your real trains have not moved, but TrainControl saves where the simulated ones finished. Stop autonomy and use `Return Home` before you close, or place the trains again where they really stand. `Simulate` is saved with the configuration; when you start TrainControl normally, it loads unticked and the log says why. To go back to normal, close TrainControl and start it as you usually do.
+**Afterward.** Your real trains have not moved, but TrainControl saves where the simulated ones finished. Stop autonomy and use `Return Home` before you close, or place the trains again where they really stand. To go back to normal, close TrainControl and start it as you usually do.
 
 ---
 
@@ -717,7 +716,7 @@ These are on the Auto tab's **Settings** tab; `Autonomy` → `Autonomy Settings.
 
 | Setting | What it is for |
 | --- | --- |
-| Simulate | Runs autonomy with no Central Station, to try a setup. Only when TrainControl was started in simulation: see [Trying it out without a Central Station](#trying-it-out-without-a-central-station) |
+| Simulate | Ticked by itself, and grayed, when TrainControl was started in simulation: autonomy then answers for the sensors and no real train moves. See [Trying it out without a Central Station](#trying-it-out-without-a-central-station) |
 
 Per-station settings (importance, speed, train length, which trains are kept out) are in the station's `Station Settings`.
 

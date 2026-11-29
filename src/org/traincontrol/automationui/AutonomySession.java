@@ -5026,7 +5026,7 @@ public class AutonomySession
             if (asBuilt != null) asBuilt.put(key, copyOfSetting(now.get(key)));
         }
 
-        // And one the railway stopped writing (Simulate and the sequential flag are written only while on)
+        // And one the railway stopped writing (the sequential flag is written only while on)
         if (asBuilt != null)
         {
             for (String key : new ArrayList<>(asBuilt.keySet()))
