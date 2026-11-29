@@ -4,6 +4,7 @@
 #
 #     TC_SCRATCH=<scratch> sh docs/tools/redgreen.sh --base <commit> [--keep] <claim>...
 #     TC_SCRATCH=<scratch> sh docs/tools/redgreen.sh --patch <file>  [--keep] <claim>...
+#     TC_SCRATCH=<scratch> sh docs/tools/redgreen.sh --patches <dir> [--keep] <claim>...
 #
 # A claim is pkg.Class (the whole class) or pkg.Class.method.  Run from the project root, with the claims' test files
 # in the working tree, committed or not.
@@ -11,6 +12,9 @@
 #   --base   the red run uses the working tree's tests over the src/ of <commit>: for a claim written with its fix.
 #   --patch  the red run uses the working tree with a unified diff applied (a mutation, from a MUTATION: note): `git diff
 #            src > mutation.patch` after making the change, then undo it.  The working tree itself is never touched.
+#   --patches  every <dir>/*.patch as --patch, after ONE green run whose compile they all share: each patch's files alone
+#            are recompiled against it and put first on the classpath (a changed constant other files inline is not
+#            seen).  One line a patch, RED, NOT RED or DOES NOT COMPILE; exit 0 only when every patch is red.
 #
 # Both runs are docs/tools/one.sh (the red one in a copy of the tree under $TC_SCRATCH/redgreen-tree, removed afterwards
 # unless --keep).  Exit 0 when the red run failed and the green one is clean; 1 when it was not red (the claim proves
@@ -20,6 +24,7 @@ set -u
 
 BASE=""
 PATCH=""
+PATCHES=""
 KEEP=""
 CLAIMS=""
 
@@ -28,6 +33,7 @@ do
     case "$1" in
         --base) BASE="${2:-}"; shift;;
         --patch) PATCH="${2:-}"; shift;;
+        --patches) PATCHES="${2:-}"; shift;;
         --keep) KEEP=1;;
         -*) echo "unknown option $1" >&2; exit 2;;
         *) CLAIMS="$CLAIMS $1";;
@@ -38,10 +44,10 @@ done
 
 S="${TC_SCRATCH:-}"
 
-if [ -z "$S" ] || [ ! -d "$S" ] || [ ! -f build.xml ] || [ -z "$CLAIMS" ] || { [ -z "$BASE" ] && [ -z "$PATCH" ]; } \
-    || { [ -n "$BASE" ] && [ -n "$PATCH" ]; } || { [ -n "$PATCH" ] && [ ! -f "$PATCH" ]; }
+if [ -z "$S" ] || [ ! -d "$S" ] || [ ! -f build.xml ] || [ -z "$CLAIMS" ] || [ "$(echo $BASE $PATCH $PATCHES | wc -w)" != 1 ] \
+    || { [ -n "$PATCH" ] && [ ! -f "$PATCH" ]; } || { [ -n "$PATCHES" ] && [ ! -d "$PATCHES" ]; }
 then
-    echo "usage: TC_SCRATCH=<dir> sh docs/tools/redgreen.sh (--base <commit> | --patch <file>) [--keep] pkg.Class[.method]..." >&2
+    echo "usage: TC_SCRATCH=<dir> sh docs/tools/redgreen.sh (--base <commit> | --patch <file> | --patches <dir>) [--keep] pkg.Class[.method]..." >&2
     exit 2
 fi
 
@@ -64,6 +70,56 @@ do
         *) ARGS="$ARGS $c";;
     esac
 done
+
+if [ -n "$PATCHES" ]
+then
+    BUILD="$S/redgreen-build"
+    CP=$(sed -n 's/^CP="\(.*\)"$/\1/p' "$TOOLS/one.sh" | head -1)
+    rm -rf "$BUILD" "$RED_S"
+    mkdir -p "$RED_S"
+
+    TC_BUILD="$BUILD" TC_SCRATCH="$S" bash "$TOOLS/one.sh" $ARGS > "$S/redgreen-green.txt" 2>&1
+    GREEN_STATUS=$?
+
+    echo "GREEN (the working tree):"
+    grep -E '^(---|Total tests run|Configuration Failures: [1-9]|\*\*\*)' "$S/redgreen-green.txt" | sed "s/^/    /"
+    [ -f "$BUILD/.compiled" ] || { echo "redgreen: the working tree does not compile"; exit 2; }
+
+    red=0; notred=0; broken=0
+
+    for P in "$(cd "$PATCHES" && pwd)"/*.patch
+    do
+        M="$RED_S/mut"
+        rm -rf "$M"; mkdir -p "$M/classes"
+        FILES=$(sed -n 's|^+++ b/||p' "$P" | tr -d '\r')
+
+        for f in $FILES; do mkdir -p "$M/$(dirname "$f")"; cp "$f" "$M/$f"; done
+
+        if ! (cd "$M" && git apply --ignore-whitespace "$P" 2>/dev/null) \
+            || ! "${TC_JAVAC:-/c/Program Files/Java/jdk1.8.0_361/bin/javac}" -nowarn -encoding UTF-8 -implicit:none \
+                -d "$M/classes" -cp "$BUILD;$CP" $(for f in $FILES; do echo "$M/$f"; done) > "$M/javac.log" 2>&1
+        then
+            echo "  DOES NOT COMPILE  $(basename "$P")"; broken=$((broken+1)); continue
+        fi
+
+        TC_BUILD="$BUILD" TC_CP_FIRST="$(cygpath -m "$M/classes")" TC_SCRATCH="$RED_S" bash "$TOOLS/one.sh" $ARGS \
+            > "$RED_S/run.txt" 2>&1
+        st=$?
+        first=$(grep -m1 -E 'Total tests run: [0-9]+, Failures: [1-9]|\*\*\*' "$RED_S/run.txt")
+
+        if [ $st -eq 0 ] && ! grep -qE "Failures: [1-9]" "$RED_S/run.txt"
+        then
+            echo "  NOT RED           $(basename "$P")"; notred=$((notred+1))
+        else
+            echo "  RED               $(basename "$P")  ($first)"; red=$((red+1))
+        fi
+    done
+
+    [ -z "$KEEP" ] && rm -rf "$BUILD" "$RED_S/mut"
+    echo "redgreen --patches: $red red, $notred NOT RED, $broken did not compile; green exit $GREEN_STATUS"
+    [ "$GREEN_STATUS" -eq 0 ] && [ "$notred" -eq 0 ] && [ "$broken" -eq 0 ]
+    exit $?
+fi
 
 rm -rf "$TREE" "$RED_S"
 mkdir -p "$TREE" "$RED_S"
