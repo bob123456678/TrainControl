@@ -97,6 +97,14 @@ public class testStationSettingsWindow
         panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
     }
 
+    /** Save closed the editor: an editor on what it wrote, as the next one opened reads. */
+    private void reopenOn(AutonomySession saved)
+    {
+        editor = support.FrozenEditor.editorOn(model, ui, saved, PAGE);
+
+        panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+    }
+
     @AfterMethod(alwaysRun = true)
     public void closeTheEditor() throws Exception
     {
@@ -1928,6 +1936,8 @@ public class testStationSettingsWindow
 
             assertTrue(saved.isStopOnly(square), "Save did not keep the Parking preset's Trains can pass through");
 
+            reopenOn(saved);
+
             StationSettingsWindow again = StationDoors.open(panel, square);
 
             assertEquals(again.litPresetForTest(), StationPreset.PARKING, "Parking does not light when opened again");
@@ -2984,6 +2994,8 @@ public class testStationSettingsWindow
             AutonomySession saved = frozen.saveAndReadBack(editor);
 
             assertEquals(saved.getGraph().getDirection(square, road), Direction.TOWARD_A, "Save did not keep May depart");
+
+            reopenOn(saved);
 
             StationSettingsWindow again = StationDoors.open(panel, square);
 

@@ -1355,6 +1355,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window whose page was gone"
                 + " stopped the others asked for with it; open: " + openedSince(before));
 
+            Components.settle();
+            // The gone page's NullPointerException, which carries no message
+            support.FaultWatch.takeExpected("threw java.lang.NullPointerException" + System.lineSeparator());
+
             SwingUtilities.invokeAndWait(() ->
             {
                 try

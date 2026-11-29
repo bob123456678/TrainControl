@@ -443,7 +443,7 @@ public class testMassAssignLengths
 
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         final java.awt.Point movedTo = new java.awt.Point(37, 41);
 
@@ -491,7 +491,7 @@ public class testMassAssignLengths
 
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         startTheWalk(panel, "massAssignLengths");
 
@@ -583,7 +583,7 @@ public class testMassAssignLengths
 
         assertEquals(session.stationsWithoutAMaximumOn("main"), Arrays.asList(key(3, 0), key(5, 1)), "precondition");
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         startTheWalk(panel, "massAssignMaxTrainLengths");
 
@@ -745,7 +745,7 @@ public class testMassAssignLengths
 
                 final int count = before.size();
 
-                final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, MAIN, () -> { });
+                final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, MAIN);
 
                 final javax.swing.JMenuItem item = clearMaximaItem(panel);
 
@@ -852,7 +852,7 @@ public class testMassAssignLengths
                 final Object firstBefore = session.getPointProperty(first, "maxTrainLength");
                 final Object secondBefore = session.getPointProperty(second, "maxTrainLength");
 
-                final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, MAIN, () -> { });
+                final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, MAIN);
 
                 final javax.swing.JMenuItem item = bulkItemNamed(panel, org.traincontrol.util.I18n.t(MAXIMA));
 
@@ -946,7 +946,7 @@ public class testMassAssignLengths
 
             try
             {
-                final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, BOTTOM, () -> { });
+                final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, BOTTOM);
 
                 final javax.swing.JMenuItem clear = bulkItemStarting(panel, org.traincontrol.util.I18n.f(
                     "autolayout.ui.menuClearAllTrackLengths", 0).replaceAll("\\s*\\(.*$", ""));
@@ -1087,7 +1087,7 @@ public class testMassAssignLengths
                 assertTrue(session.getStore().getExcludedPages().contains(LEFT_OUT), "precondition: " + LEFT_OUT + " is not"
                     + " left out of autonomy on the frozen railway");
 
-                final AutonomyEditorPanel there = new AutonomyEditorPanel(session, LEFT_OUT, () -> { });
+                final AutonomyEditorPanel there = support.StationDoors.inAWindow(session, LEFT_OUT);
 
                 assertFalse(oneWayButtonOf(there).isEnabled(), "the One-Way Run button is offered on " + LEFT_OUT + ", which"
                     + " is left out of autonomy (MT-568 step 2)");
@@ -1100,7 +1100,7 @@ public class testMassAssignLengths
                     org.traincontrol.util.I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure"), "the greyed One-Way Run"
                     + " item's tooltip does not say the page is left out (MT-568 step 2)");
 
-                final AutonomyEditorPanel main = new AutonomyEditorPanel(session, MAIN, () -> { });
+                final AutonomyEditorPanel main = support.StationDoors.inAWindow(session, MAIN);
 
                 final javax.swing.AbstractButton oneWay = oneWayButtonOf(main);
 
@@ -1256,7 +1256,7 @@ public class testMassAssignLengths
     /** The Maximum train length field of Station Settings, opened from the station's right-click menu on its page. */
     private String maximumShown(String page, TileKey station) throws Exception
     {
-        final AutonomyEditorPanel onItsPage = new AutonomyEditorPanel(session, page, () -> { });
+        final AutonomyEditorPanel onItsPage = support.StationDoors.inAWindow(session, page);
 
         support.Components.onTheEventThread(() ->
         {
@@ -1998,7 +1998,7 @@ public class testMassAssignLengths
 
         Lengths lengths = new Lengths("Alpha", 0, "Bravo", 0, "Charlie", 5);
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(lengths);
 
@@ -2042,7 +2042,7 @@ public class testMassAssignLengths
 
         Lengths lengths = new Lengths("Alpha", 0);
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(lengths);
 
@@ -2141,7 +2141,7 @@ public class testMassAssignLengths
 
         Lengths lengths = new Lengths("Charlie", 5, "Delta", 2);
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(lengths);
 
@@ -2214,7 +2214,7 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, "main");
 
         panel.setTrainLengthDoorForTest(new Lengths());
 
