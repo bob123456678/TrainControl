@@ -676,7 +676,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
         withAWindowWhoseRoutesDrop(new AtomicBoolean(), (rig, ui) ->
         {
             java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
-            java.lang.reflect.Method tail = Reflect.method(TrainControlUI.class, "fetchTheStationsPages");
+            java.lang.reflect.Method tail = Reflect.method(TrainControlUI.class, "fetchTheStationsPages", Runnable.class, int.class);
             int syncs = rig.station.requests("/config/geraet.vrs");
             String retry = I18n.f("ui.syncFailedRetry", I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"));
 
@@ -701,7 +701,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 {
                     onItsWay.setBoolean(ui, true);
 
-                    return tail.invoke(ui);
+                    return tail.invoke(ui, (Runnable) () -> { }, 0);
                 });
 
                 assertTrue(answering.awaitAsked(1, 60000), "the refused sync said nothing");

@@ -59,6 +59,7 @@ public class testCancelingASync
     public static void needsADisplay()
     {
         Display.needed("the busy window and the main window need a display");
+        org.traincontrol.gui.TrainControlUI.installLookAndFeel();
     }
 
     @AfterMethod(alwaysRun = true)
