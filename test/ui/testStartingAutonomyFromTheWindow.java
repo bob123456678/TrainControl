@@ -1183,6 +1183,63 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * The Autonomy Controls box above the track diagram starts at the diagram's left edge, the look and feel's own
+     * inset (3 px in FlatLaf) inside it, at the window's width and a narrower one (OB-521).  The box leads a
+     * left-aligned row, so its words (the language) cannot move it.
+     *
+     * MUTATION: give `AutonomyOverlayToggle`'s border a left inset of 4 again, and this fails.
+     */
+    @Test
+    public void testTheOverlayBoxStartsAtTheDiagramsLeftEdge() throws Exception
+    {
+        java.awt.Component diagram = field("LayoutArea");
+
+        onScreen(() ->
+        {
+            AbstractButton box = Components.onTheEventThread(() ->
+            {
+                ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
+
+                return Components.withText(field("autonomyOverlayToggle"), I18n.t("autosetup.ui.chkShowAutonomy"));
+            });
+
+            assertNotNull(box, "precondition: the strip above the diagram has no Autonomy Controls box");
+            assertTrue(Settle.until(box::isShowing, 30000), "precondition: the Autonomy Controls box is not on screen");
+
+            java.awt.Dimension was = Components.onTheEventThread(() -> ui.getSize());
+
+            try
+            {
+                for (int width : new int[] {was.width, was.width - 300})
+                {
+                    int[] lefts = Components.onTheEventThread(() ->
+                    {
+                        ui.setSize(width, was.height);
+                        ui.validate();
+
+                        return new int[] {box.getLocationOnScreen().x, diagram.getLocationOnScreen().x};
+                    });
+
+                    assertTrue(Math.abs(lefts[0] - lefts[1]) <= 2, "at width " + width + " the checkbox starts at x "
+                        + lefts[0] + ", not at the track diagram's left edge, x " + lefts[1]);
+                }
+            }
+            finally
+            {
+                Components.onTheEventThread(() ->
+                {
+                    ui.setSize(was);
+                    ui.validate();
+
+                    return null;
+                });
+            }
+
+            return null;
+        });
+    }
+
+    /**
      * MT-1001's check with Start as the run's door, the window shown for it: the route list's right-click menu only
      * opens on a window on screen.
      */

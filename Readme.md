@@ -467,6 +467,9 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now differ by the side a train arrives from, and between stopping and running through: choose `Per side...`.
+    - Bug Fixes
+        - Interface
+            - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
 * v3.1.2 [11/27/2026]
     - New Features
         - Autonomy
