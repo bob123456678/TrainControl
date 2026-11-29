@@ -1,0 +1,40 @@
+# Test classes docs/tools/wsl.sh runs on Linux: green both on the Windows hidden desktop and on WSL Ubuntu under Xvfb,
+# Java 8 (FR-275, measured 2026-11-28).  Add a class only after it has run green both ways; fit, screenshot, focus and
+# clipboard claims stay on Windows.  Speed then: these 36 took 405 s of class time on Windows (battery lanes) and 904 s on
+# Linux (4 lanes, 304 s of wall clock with 72 s to copy and compile); Linux is slower a class but uses no window slot.
+regression.testLayoutFolderRobustness
+regression.testPathTypeRedrawsTheTestInTheEditor
+regression.testRenameRoundTripThroughTheUIPath
+ui.testADiagramClickAsksFirst
+ui.testALocomotiveIconIsCachedForTheSizeItWasAskedAt
+ui.testAPresetSaveOnALayoutWithoutASetup
+ui.testARenameReachesTheTimetableOnScreen
+ui.testARestartKeepsTheRailway
+ui.testAShortCircuitCutsThePower
+ui.testBulkToolsHoldsTheWholeLayoutTools
+ui.testBusyDialogInteraction
+ui.testChangingARouteByHand
+ui.testDiagramExport
+ui.testDownloadUpdateFetchesTheNewVersion
+ui.testEveryKindOfShortcutOnTheWindow
+ui.testEveryLanguageFitsTheEditors
+ui.testFindAPoint
+ui.testNonAtomicRoutesNeedTheirLengths
+ui.testOnlyAStationHoldsAnotherBack
+ui.testPicturesAreSharpOnAScaledScreen
+ui.testRecroppingALocomotiveIcon
+ui.testRenderingCost
+ui.testReturnHomeShowsItIsWorking
+ui.testRouteEditorLocked
+ui.testTheAutonomyEditorWearsTheStandard
+ui.testTheCaptionsComeWithTheirPage
+ui.testTheDiagramSaysItIsLoadingAtStart
+ui.testTheEditorOpensInOneDrawing
+ui.testTheHandBuiltWindowsWearTheStandard
+ui.testTheKeyboardAsksDuringAnAutonomyRun
+ui.testTheLengthBoxAndTheKeyboard
+ui.testTheLengthPromptHasTheKeyboard
+ui.testTheLogTabScrollsSideways
+ui.testTheWaitMarkIsAnHourglass
+ui.testTheWindowShowsTheConnection
+ui.testTilePicturesArriveTogether
