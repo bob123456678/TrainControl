@@ -15175,7 +15175,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The page list and the autonomy setup follow pages read again as new objects, as after a page edit. */
     private void followThePagesReadAgain()
     {
-        int oldIndex = this.LayoutList.getSelectedIndex();
+        // The first page where none was shown
+        int oldIndex = Math.max(0, this.LayoutList.getSelectedIndex());
 
         // Update list of pages
         if (this.model.getLayoutList() != null && !this.model.getLayoutList().isEmpty())
@@ -19617,10 +19618,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return page == null ? null : this.model.getLayout(page.toString());
     }
 
-    /** After a sync: where the model holds `before`'s page as a new object, the pages are compared, posted. */
+    /**
+     * After a sync: where the model holds `before`'s page as a new object, or holds pages with none shown (OB-536), the
+     * pages are compared, posted.
+     */
     private void followIfReadAgain(LayoutDiagram before)
     {
-        if (before != null && before != this.model.getLayout(before.getName()))
+        if (before == null ? !this.model.getLayoutList().isEmpty() : before != this.model.getLayout(before.getName()))
             SwingUtilities.invokeLater(this::followThePagesIfChanged);
     }
 

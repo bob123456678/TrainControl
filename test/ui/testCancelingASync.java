@@ -566,6 +566,68 @@ public class testCancelingASync
         }
     }
 
+    /**
+     * The same Sync lists the station's pages and draws the first, with the tab enabled over that page's own squares,
+     * not the layout left's (OB-536).
+     *
+     * MUTATION: in TrainControlUI.followIfReadAgain, follow only where a page was shown, and the page list stays empty;
+     * in followThePagesReadAgain, keep the selected index of -1, and no page is drawn.
+     */
+    @Test
+    public void testASyncAfterAFailedSwitchShowsTheStationsPages() throws Exception
+    {
+        try (StationRig rig = onAFolderWithAPageWindow())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+            try
+            {
+                String after = failTheSwitchThenSync(rig, ui);
+
+                assertTrue(after.endsWith(" listed " + rig.model.getLayoutList() + " windows [] tab true"),
+                    "the Sync did not list the station's pages with the tab on: " + after);
+                String grid = Components.onTheEventThread(() ->
+                {
+                    Object shown = ((javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui, "LayoutList"))
+                        .getSelectedItem();
+                    java.util.Set<Object> own = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    own.addAll(rig.model.getLayout(String.valueOf(shown)).getAll());
+                    int squares = 0, others = 0;
+
+                    for (org.traincontrol.gui.LayoutLabel l : labelsIn((java.awt.Container) Reflect.get(
+                        TrainControlUI.class, ui, "InnerLayoutPanel")))
+                    {
+                        if (l.getComponent() == null) continue;
+                        squares++;
+                        if (!own.contains(l.getComponent())) others++;
+                    }
+
+                    return squares > 0 ? others + " of " + squares + " squares not on the shown page" : "no squares";
+                });
+
+                assertTrue(grid.startsWith("0 of "), "the grid is not the shown page's: " + grid);
+            }
+            finally
+            {
+                closeTheWindows(ui);
+            }
+        }
+    }
+
+    /** Every tile under `c`. */
+    private static List<org.traincontrol.gui.LayoutLabel> labelsIn(java.awt.Container c)
+    {
+        List<org.traincontrol.gui.LayoutLabel> labels = new ArrayList<>();
+
+        for (java.awt.Component k : c.getComponents())
+        {
+            if (k instanceof org.traincontrol.gui.LayoutLabel) labels.add((org.traincontrol.gui.LayoutLabel) k);
+            else if (k instanceof java.awt.Container) labels.addAll(labelsIn((java.awt.Container) k));
+        }
+
+        return labels;
+    }
+
     /** A window on a copy of SWITCH_FROM, read and drawn, with a page window open. */
     private static StationRig onAFolderWithAPageWindow() throws Exception
     {
