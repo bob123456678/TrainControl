@@ -18826,8 +18826,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (value != null)
             {
+                // The model's copy while it has one, as an edit or a sync replaces the object and disables the old; a
+                // route the model has just dropped draws from its own value until the list is rebuilt (OB-534).
                 String name = ((Route) value).getName();
-                
+                Route live = model.getRoute(name);
+                Route shown = live != null ? live : (Route) value;
+
                 // Show route ID if sorting by ID
                 if (Preference.ROUTES_BY_NAME.flag())
                 {
@@ -18835,24 +18839,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
                 else
                 {
-                    setText(model.getRouteId(name) + ". " + name);
+                    setText(shown.getId() + ". " + name);
                 }
-                
+
                 // Differentiate central station routes
-                if (model.getRoute(name).isLocked())
-                {
-                    setText(getText() + " *");
-                    // setToolTipText("Route from Central Station.");
-                }
-                else
-                {
-                    // setToolTipText("");
-                }
-                
+                if (shown.isLocked()) setText(getText() + " *");
+
                 // Add padding due to hover effect
                 setText(" " + getText());
-                
-                if (model.getRoute(name).isEnabled() && model.getRoute(name).hasS88())
+
+                if (shown.isEnabled() && shown.hasS88())
                 {
                     // set to red bold font
                     c.setForeground(Color.RED);
