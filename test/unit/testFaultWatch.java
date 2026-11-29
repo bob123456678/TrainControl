@@ -87,4 +87,33 @@ public class testFaultWatch
 
         assertTrue(left.isEmpty(), "a fault outlived the method it failed: " + left);
     }
+
+    /**
+     * A fault a claim caused on purpose is taken, and any other fault with it fails the claim, naming it.
+     *
+     * MUTATION: drop the `contains` check in `FaultWatch.takeExpected`, and the other fault passes.
+     */
+    @Test
+    public void testOnlyTheExpectedFaultIsTaken()
+    {
+        FaultWatch.threw(Thread.currentThread(), new IllegalStateException("on purpose"));
+        FaultWatch.takeExpected("on purpose");
+
+        assertTrue(FaultWatch.take().isEmpty(), "the expected fault was left to fail the method");
+
+        FaultWatch.threw(Thread.currentThread(), new IllegalStateException("by mistake"));
+
+        String said = null;
+
+        try
+        {
+            FaultWatch.takeExpected("on purpose");
+        }
+        catch (AssertionError refused)
+        {
+            said = refused.getMessage();
+        }
+
+        assertTrue(said != null && said.contains("by mistake"), "a fault besides the expected one passed: " + said);
+    }
 }

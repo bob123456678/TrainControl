@@ -1,6 +1,5 @@
 package support;
 
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
@@ -45,23 +44,6 @@ public final class TestStation
 
     private static MarklinControlStation start(boolean showUI, boolean debug) throws Exception
     {
-        MarklinControlStation started = TestStationAddress.withNoStation(() -> MarklinControlStation.init(null, true,
-            showUI, false, debug));
-
-        // Once the start-up raise has handed Always on Top back (two 400 ms tries on a hidden desktop): a question asked
-        // meanwhile stands under the window
-        if (showUI && started.getGUI() instanceof TrainControlUI)
-        {
-            final TrainControlUI ui = (TrainControlUI) started.getGUI();
-            final boolean onTop = TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF,
-                TrainControlUI.ONTOP_SETTING_DEFAULT);
-
-            if (!Settle.until(() -> Components.onTheEventThread(ui::isAlwaysOnTop) == onTop, 3000))
-            {
-                System.out.println("TestStation: the start-up raise had not handed Always on Top back after 3 s");
-            }
-        }
-
-        return started;
+        return TestStationAddress.withNoStation(() -> MarklinControlStation.init(null, true, showUI, false, debug));
     }
 }

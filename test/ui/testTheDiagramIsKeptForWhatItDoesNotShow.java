@@ -1355,6 +1355,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window whose page was gone"
                 + " stopped the others asked for with it; open: " + openedSince(before));
 
+            Components.settle();
+            support.FaultWatch.takeExpected("LayoutPopupWindow.render");
+
             SwingUtilities.invokeAndWait(() ->
             {
                 try

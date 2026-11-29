@@ -76,7 +76,8 @@ public class FaultWatch implements IInvokedMethodListener
         {
             for (Window each : Window.getWindows())
             {
-                if (each != dialog && each.isShowing() && each.isAlwaysOnTop())
+                // Its owner and theirs are behind it: an owned window stays in front of its owner
+                if (!javax.swing.SwingUtilities.isDescendingFrom(dialog, each) && each.isShowing() && each.isAlwaysOnTop())
                 {
                     return name + " stands under the always-on-top " + each.getClass().getSimpleName() + ", over a "
                         + owner.getClass().getSimpleName() + " that is not";
@@ -133,6 +134,15 @@ public class FaultWatch implements IInvokedMethodListener
             faults.clear();
 
             return taken;
+        }
+    }
+
+    /** Takes the faults a claim caused on purpose, each holding `expected`, and fails on any other. */
+    public static void takeExpected(String expected)
+    {
+        for (String fault : take())
+        {
+            if (!fault.contains(expected)) throw new AssertionError("a fault besides " + expected + ": " + fault);
         }
     }
 
