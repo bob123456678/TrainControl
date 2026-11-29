@@ -4672,6 +4672,54 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardPanel.add(Box.createGlue(), at);
     }
 
+    /** Set once the Routes tab's sort choice has a row of its own (`wrapTheRoutesRowIfCut`). */
+    private boolean routesRowWrapped;
+
+    /**
+     * The Routes tab's sort choice moves to a row of its own, right-aligned over the buttons, when the form's one row
+     * would run past the page in the font in use (FR-279: German on Linux's fonts); the form's row otherwise.
+     */
+    private void wrapTheRoutesRowIfCut()
+    {
+        GroupLayout layout = (GroupLayout) RoutePanel.getLayout();
+
+        if (routesRowWrapped || RoutePanel.getWidth() <= 0
+            || layout.minimumLayoutSize(RoutePanel).width <= RoutePanel.getWidth()) return;
+
+        routesRowWrapped = true;
+
+        LayoutStyle.ComponentPlacement related = LayoutStyle.ComponentPlacement.RELATED;
+
+        layout.setHorizontalGroup(layout.createSequentialGroup()
+            .addContainerGap()
+            .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
+                .addComponent(routeScrollPane)
+                .addComponent(routeLabel)
+                .addGroup(GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                    .addComponent(jLabel1).addPreferredGap(related)
+                    .addComponent(sortByName).addPreferredGap(related)
+                    .addComponent(sortByID))
+                .addGroup(layout.createSequentialGroup()
+                    .addComponent(AddRouteButton).addGap(9)
+                    .addComponent(jSeparator2, GroupLayout.PREFERRED_SIZE, 6, GroupLayout.PREFERRED_SIZE)
+                    .addPreferredGap(related).addComponent(BulkEnable)
+                    .addPreferredGap(related).addComponent(BulkDisable)))
+            .addContainerGap());
+
+        layout.setVerticalGroup(layout.createSequentialGroup()
+            .addContainerGap()
+            .addComponent(routeLabel).addPreferredGap(related)
+            .addComponent(routeScrollPane, GroupLayout.DEFAULT_SIZE, 525, Short.MAX_VALUE).addPreferredGap(related)
+            .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
+                .addComponent(jLabel1).addComponent(sortByName).addComponent(sortByID))
+            .addPreferredGap(related)
+            .addGroup(layout.createParallelGroup(GroupLayout.Alignment.CENTER)
+                .addComponent(AddRouteButton)
+                .addComponent(jSeparator2, GroupLayout.PREFERRED_SIZE, 23, GroupLayout.PREFERRED_SIZE)
+                .addComponent(BulkEnable).addComponent(BulkDisable))
+            .addGap(6));
+    }
+
     /**
      * Fetches and scales a resource icon
      */
@@ -7725,7 +7773,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         KeyboardLabel1 = new javax.swing.JLabel();
         MM2 = new javax.swing.JRadioButton();
         DCC = new javax.swing.JRadioButton();
-        RoutePanel = new javax.swing.JPanel();
+        RoutePanel = new javax.swing.JPanel() {
+            @Override
+            public void doLayout()
+            {
+                wrapTheRoutesRowIfCut();
+                super.doLayout();
+            }
+        };
         routeLabel = new javax.swing.JLabel();
         routeScrollPane = new javax.swing.JScrollPane();
         RouteList = new javax.swing.JTable();

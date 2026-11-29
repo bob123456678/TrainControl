@@ -300,7 +300,7 @@ public class testEveryLanguageFits
      * The keyboard tab the same way, beside the sidebar's icons (OB-528).  MUTATION: drop `showTabIcons()` from
      * `measure`, and the page walk gives the first tab an icon beside its title, which cuts Latency in every language.
      */
-    private static List<String> panelCut(TrainControlUI ui, String name, String called, String language)
+    private static List<String> panelCut(TrainControlUI ui, String name, String called, String language, int least)
     {
         List<String> out = new ArrayList<>();
 
@@ -340,7 +340,7 @@ public class testEveryLanguageFits
                 }
             }
 
-            assertTrue(leaves.size() >= 20, "the " + called + " held only " + leaves.size() + " buttons and "
+            assertTrue(leaves.size() >= least, "the " + called + " held only " + leaves.size() + " buttons and "
                 + "labels, so it was not laid out and nothing was measured");
         }
         catch (ReflectiveOperationException e)
@@ -383,6 +383,39 @@ public class testEveryLanguageFits
         }
 
         label.setFont(was);
+        ui.validate();
+
+        return out;
+    }
+
+    /**
+     * The Routes tab's bottom row in fonts a quarter larger than Segoe UI, as a machine without Segoe UI draws it wider
+     * (FR-279: German on Linux ran 47 px past the page).
+     *
+     * MUTATION: have `wrapTheRoutesRowIfCut` return at once, and German fails.
+     */
+    private static List<String> routesRowInAWiderFont(TrainControlUI ui, String language)
+    {
+        Map<java.awt.Component, java.awt.Font> was = new LinkedHashMap<>();
+
+        try
+        {
+            for (String name : new String[] {"AddRouteButton", "BulkEnable", "BulkDisable", "jLabel1", "sortByName", "sortByID"})
+            {
+                java.awt.Component c = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, name);
+
+                was.put(c, c.getFont());
+                c.setFont(new java.awt.Font(java.awt.Font.DIALOG, c.getFont().getStyle(), Math.round(c.getFont().getSize() * 1.25f)));
+            }
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("a field of the Routes tab's row is gone: " + e);
+        }
+
+        List<String> out = panelCut(ui, "RoutePanel", "Routes tab in a wider font", language, 7);
+
+        was.forEach(java.awt.Component::setFont);
         ui.validate();
 
         return out;
@@ -472,11 +505,13 @@ public class testEveryLanguageFits
                 // free layout grants the wider preferred size and the overflow lands elsewhere.
                 found.addAll(LanguageFit.measure(LEDGER, "window", language, ui[0], inspected));
 
-                found.addAll(panelCut(ui[0], "LocFunctionsPanel", "locomotive panel", language));
+                found.addAll(panelCut(ui[0], "LocFunctionsPanel", "locomotive panel", language, 20));
 
-                found.addAll(panelCut(ui[0], "LocControlPanel", "keyboard tab", language));
+                found.addAll(panelCut(ui[0], "LocControlPanel", "keyboard tab", language, 20));
 
                 found.addAll(stopAllInAWiderFont(ui[0], language));
+
+                found.addAll(routesRowInAWiderFont(ui[0], language));
 
                 localised.put(language, LanguageFit.textByPath(ui[0]));
             });

@@ -83,6 +83,44 @@ public class testEveryLanguageFitsTheEditors
         }));
     }
 
+    /**
+     * Exclude Page in a font a quarter larger than Segoe UI, as a machine without Segoe UI draws it wider: the sidebar
+     * widens to it (FR-279: Linux cut it in German at the sidebar's fixed 150 px).
+     *
+     * MUTATION: give the sidebar its fixed `SIDEBAR_WIDTH` again, and German fails.
+     */
+    @Test(timeOut = 240000)
+    public void testExcludePageFitsAWiderFont() throws Exception
+    {
+        LanguageFit.assertNothingClipped("exclude-page", LanguageFit.everyLanguage(language ->
+        {
+            LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
+
+            try
+            {
+                return Components.onTheEventThread(() ->
+                {
+                    javax.swing.JCheckBox box = ((org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel)
+                        Reflect.get(LayoutEditor.class, editor, "autonomyPanel")).getExcludePage();
+                    java.awt.Font was = box.getFont();
+
+                    box.setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(), Math.round(was.getSize() * 1.25f)));
+                    editor.validate();
+
+                    assertTrue(box.isShowing() && box.getWidth() > 0, "Exclude Page is not laid out, so nothing was measured");
+
+                    return LanguageFit.clips(box) ? java.util.Collections.singletonList("\"" + box.getText()
+                        + "\" in a wider font needs " + LanguageFit.requiredWidth(box, box.getText()) + " px, has "
+                        + box.getWidth()) : java.util.Collections.<String>emptyList();
+                });
+            }
+            finally
+            {
+                FrozenEditor.dispose(editor);
+            }
+        }));
+    }
+
     /** The route editor on one of the railway's routes fits in every language. */
     @Test(timeOut = 240000)
     public void testTheRouteEditorFitsInEveryLanguage() throws Exception

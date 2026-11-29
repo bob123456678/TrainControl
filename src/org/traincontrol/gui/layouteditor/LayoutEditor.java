@@ -4807,7 +4807,30 @@ public class LayoutEditor extends PositionAwareJFrame
         boolean offersModes = pages.size() > 1 || parent.editorWindows().editableAutonomySession() != null
             || isAutonomyMode();
 
-        sidebar = new JPanel();
+        // As wide as its widest control in the font in use, never narrower than SIDEBAR_WIDTH (FR-279: Linux cut Exclude
+        // Page); the page list keeps its width, its names truncating with the whole name in a tooltip.
+        sidebar = new JPanel()
+        {
+            @Override
+            public Dimension getPreferredSize()
+            {
+                Dimension wants = super.getPreferredSize();
+
+                return new Dimension(Math.max(SIDEBAR_WIDTH, wants.width), wants.height);
+            }
+
+            @Override
+            public Dimension getMinimumSize()
+            {
+                return new Dimension(getPreferredSize().width, 0);
+            }
+
+            @Override
+            public Dimension getMaximumSize()
+            {
+                return new Dimension(getPreferredSize().width, Short.MAX_VALUE);
+            }
+        };
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         // Less on the right (MT-097): a list has its own inset.
         sidebar.setBorder(new EmptyBorder(8, 8, 8, 2));
@@ -4833,11 +4856,6 @@ public class LayoutEditor extends PositionAwareJFrame
         showPageSettings();
 
         sidebar.add(Box.createVerticalGlue());
-
-        // One width, whatever the names: the buttons truncate, with the whole name in a tooltip.
-        sidebar.setPreferredSize(new Dimension(SIDEBAR_WIDTH, sidebar.getPreferredSize().height));
-        sidebar.setMaximumSize(new Dimension(SIDEBAR_WIDTH, Short.MAX_VALUE));
-        sidebar.setMinimumSize(new Dimension(SIDEBAR_WIDTH, 0));
 
         // Wrapped, as the generated form has nowhere to put this.
         JPanel wrapper = new JPanel(new BorderLayout());
@@ -5056,7 +5074,7 @@ public class LayoutEditor extends PositionAwareJFrame
         return label;
     }
 
-    /** One width for the strip, so a long page name cannot take it off the diagram. */
+    /** The strip's width, wider only for a control's text: a long page name cannot take it off the diagram. */
     private static final int SIDEBAR_WIDTH = 150;
 
     /** One remembered position and size for the editor, whatever its page (MT-095). */
