@@ -103,6 +103,8 @@ public interface ViewListener
     public void log(Exception e);
     public void stopAllLocs();
     public int syncWithCS2();
+    public boolean cancelSync();
+    public boolean isSyncWaiting();
     public boolean wasLastSyncPartial();
     /** How many of the last sync's count are routes it added or replaced; the rest are locomotives. */
     public int getLastSyncRoutes();
