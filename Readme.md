@@ -480,6 +480,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it.
             - Fixed a bug where `Alle stoppen` was cut off on the `Locomotive Control` tab in German on Linux.
             - Fixed a bug where the `Overall Runtime` and `Today’s Runtime` headings were cut off on the `Statistics` tab on Linux.
+            - Fixed a bug where `Exclude Page` was cut off when setting up autonomy in the track diagram editor in German on Linux.
+            - Fixed a bug where `Sort by:` and its choices ran past the right edge when opening the `Routes` tab in German on Linux.
         - Autonomy
             - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now tries again as it closes, and asks before closing if it still cannot.
 * v3.1.2 [11/27/2026]
