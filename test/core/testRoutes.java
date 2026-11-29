@@ -2193,18 +2193,9 @@ public class testRoutes
         try
         {
             // The database: each route is saved as a MarklinSimpleComponent and read back by restoreState's reader
-            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-
-            try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes))
-            {
-                out.writeObject(new org.traincontrol.marklin.MarklinSimpleComponent(model.getRoute(name)));
-            }
-
-            try (java.io.ObjectInputStream in = model.databaseReader(new java.io.ByteArrayInputStream(bytes.toByteArray())))
-            {
-                assertEquals(((org.traincontrol.marklin.MarklinSimpleComponent) in.readObject()).getRoute(), commands,
-                    "Stop & Reverse Direction did not come back from the database as it was saved");
-            }
+            assertEquals(((org.traincontrol.marklin.MarklinSimpleComponent) throughTheDatabase(
+                new org.traincontrol.marklin.MarklinSimpleComponent(model.getRoute(name)))).getRoute(), commands,
+                "Stop & Reverse Direction did not come back from the database as it was saved");
 
             String json = model.exportRoutes();
 
@@ -2242,22 +2233,30 @@ public class testRoutes
         assertEquals(json.getJSONObject("state").getString(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
             "3.1.2 would not read the export's reversal as Forward: " + json);
 
+        RouteCommand saved = (RouteCommand) throughTheDatabase(reverse);
+
+        assertEquals(saved.getType(), TYPE_LOCOMOTIVE_DIRECTION, "the database holds a command type 3.1.2 cannot read,"
+            + " which loses it the whole file");
+        assertEquals(saved.getCommandConfig().get(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
+            "3.1.2 would not read the database's reversal as Forward: " + saved);
+        assertTrue(saved.isLocomotiveReverse(), "this version read its own save as something else: " + saved);
+        assertTrue(saved.toString().startsWith("Stop & Reverse Direction:"), "the log names the reversal as something"
+            + " else: " + saved);
+    }
+
+    /** What the database's writer and restoreState's reader make of an object. */
+    private static Object throughTheDatabase(Object saved) throws Exception
+    {
         java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
 
         try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes))
         {
-            out.writeObject(reverse);
+            out.writeObject(saved);
         }
 
         try (java.io.ObjectInputStream in = model.databaseReader(new java.io.ByteArrayInputStream(bytes.toByteArray())))
         {
-            RouteCommand saved = (RouteCommand) in.readObject();
-
-            assertEquals(saved.getType(), TYPE_LOCOMOTIVE_DIRECTION, "the database holds a command type 3.1.2 cannot"
-                + " read, which loses it the whole file");
-            assertEquals(saved.getCommandConfig().get(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
-                "3.1.2 would not read the database's reversal as Forward: " + saved);
-            assertTrue(saved.isLocomotiveReverse(), "this version read its own save as something else: " + saved);
+            return in.readObject();
         }
     }
 

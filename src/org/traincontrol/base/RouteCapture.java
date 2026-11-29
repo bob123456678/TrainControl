@@ -55,9 +55,7 @@ public final class RouteCapture
             // Rewriting an accessory moves it to the end, so the surviving lines are in the order they were last
             // written; keeping the latest value at the earliest position would invert captured three-way pairs
             // (reaching "right" clicks through "left"), giving turn-before-straight, the one order a three-way must
-            // never be given.
-            //
-            // A reversal flips whatever direction it finds, so it is never merged and never replaces another (FR-264).
+            // never be given.  A reversal is never merged (FR-264).
             String slot = isAReversal(line) ? "\0" + at : key;
 
             map.remove(slot);
@@ -71,7 +69,7 @@ public final class RouteCapture
         return filteredCommands.toString().trim();
     }
 
-    /** Whether a line is Stop & Reverse Direction: "locdir,name,reverse", with or without a delay. */
+    /** Whether a line is "locdir,name,reverse", with or without a delay. */
     private static boolean isAReversal(String line)
     {
         String[] fields = line.split(",");
