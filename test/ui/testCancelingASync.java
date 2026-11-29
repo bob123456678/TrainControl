@@ -845,8 +845,9 @@ public class testCancelingASync
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
-                SwingUtilities.invokeAndWait(() -> ((javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui,
-                    "KeyboardTab")).setSelectedIndex(1));
+                javax.swing.JTabbedPane tabs = (javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui,
+                    "KeyboardTab");
+                SwingUtilities.invokeAndWait(() -> tabs.setSelectedIndex(1));
                 final String before = inUse(rig, ui);
                 assertTrue(before.startsWith("on 1 "), "precondition: the Track Diagram tab is shown: " + before);
 
