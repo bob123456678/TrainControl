@@ -819,7 +819,7 @@ public class testSeveralStationsAtOnce
      * Stations agree on Allowed trains only where their whole grids per side do (FR-260): a grid on one of two shows the
      * row mixed, its triangle in sight, the same grid on both shows no triangle and the row's (i) says it is set per
      * side, and one cell apart shows it mixed again; grids that differ only in a list kept under All show no triangle.
-     * Several never show a grid.
+     * Several never show the lists per side.
      *
      * MUTATION: have `fill` agree on `getWhichTrains` alone, and the first pick shows the row as All; compare grids by
      * `JSONObject.toMap()`, and the last pick shows it mixed; have `trainsRule` read a pass-through's Stop column, and two pass-throughs
@@ -845,7 +845,7 @@ public class testSeveralStationsAtOnce
             return new java.awt.Rectangle(mixed.getParent().getSize()).contains(mixed.getBounds());
         }), "the row's triangle is out of sight");
         assertFalse(StationDoors.on(window, "station.whichAll"), "a grid on one station showed the row as All");
-        assertFalse(showing(window, "station.whichGrid"), "several stations showed a grid");
+        assertFalse(showing(window, "station.which." + side.name() + ".stop"), "several stations showed lists per side");
 
         StationDoors.press(panel, "autonomy.pickStations");
         gridOn(two.get(1), side, train);

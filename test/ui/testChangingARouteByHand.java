@@ -382,7 +382,7 @@ public class testChangingARouteByHand
 
         javax.swing.JPopupMenu menu = RouteListDoors.rightClick(ui, name);
 
-        Components.press(Components.withText(menu, I18n.t("route.ui.menuDuplicateRoute")));
+        support.Mouse.choose((javax.swing.JMenuItem) Components.withText(menu, I18n.t("route.ui.menuDuplicateRoute")));
 
         assertTrue(Components.waitFor(() -> model.getRoute(copy) != null, 30000), "Duplicate Route made no " + copy);
         assertTrue(Components.waitFor(() -> !RouteListDoors.duplicating(), 60000), "Duplicate Route's worker was still"

@@ -114,7 +114,7 @@ public class testEveryTestIsInTheBattery
         "\\b(TrainControlUI|MarklinControlStation|NetworkProxy|DatagramSocket|LayoutSandbox|Scenario)\\b");
 
     /** The only support helpers a unit test may use: each builds no window, station or sandbox, and opens no layout. */
-    private static final List<String> UNIT_SUPPORT = java.util.Arrays.asList("Components", "Pixels");
+    private static final List<String> UNIT_SUPPORT = java.util.Arrays.asList("Components", "Pixels", "FaultWatch");
 
     private static final java.util.regex.Pattern SUPPORT_USE = java.util.regex.Pattern.compile("\\bsupport\\.(\\w+)");
 

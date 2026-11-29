@@ -193,7 +193,7 @@ public class testRestoreFromBackup
 
         List<String> said = restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
 
-        assertTrue(Components.waitFor(() -> guard.exits().contains(0), 30000), "TrainControl did not close after the"
+        assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after the"
             + " restore.  Asked: " + said);
 
         assertFalse(Components.onTheEventThread(ui::isDisplayable), "the window is still open after the restore");
@@ -407,7 +407,7 @@ public class testRestoreFromBackup
 
         restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
 
-        assertTrue(Components.waitFor(() -> guard.exits().contains(0), 30000), "TrainControl did not close after the"
+        assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after the"
             + " restore");
 
         assertEquals(trainOn(entriesOf(newBeforeRestore()), sandbox.getFolder().getName(), where), RUN_TRAIN, "the"
@@ -638,7 +638,7 @@ public class testRestoreFromBackup
 
             restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
 
-            assertTrue(Components.waitFor(() -> guard.exits().contains(0), 30000), "TrainControl did not close after"
+            assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after"
                 + " the restore");
 
             assertTrue(kept.isFile(), "emptying the layout's folder deleted a file in the folder a link there points at");
@@ -683,7 +683,7 @@ public class testRestoreFromBackup
 
             restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
 
-            assertTrue(Components.waitFor(() -> guard.exits().contains(0), 30000), "TrainControl did not close after"
+            assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after"
                 + " the restore");
 
             assertTrue(Util.isLink(config.toFile()), "the restore replaced the linked config with a folder of its own");
@@ -720,7 +720,7 @@ public class testRestoreFromBackup
 
         restore(zip, I18n.t("ui.restoreButton"), 2, 1000);
 
-        assertTrue(Components.waitFor(() -> guard.exits().size() == 1, 30000), "TrainControl did not close after"
+        assertTrue(closed(() -> guard.exits().size() == 1), "TrainControl did not close after"
             + " the restore");
 
         assertEquals(new File(TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""))
@@ -742,7 +742,7 @@ public class testRestoreFromBackup
 
         restore(undo, I18n.t("ui.restoreButton"), 2, 1000);
 
-        assertTrue(Components.waitFor(() -> guard.exits().size() == 2, 30000), "TrainControl did not close after"
+        assertTrue(closed(() -> guard.exits().size() == 2), "TrainControl did not close after"
             + " restoring " + undo.getName());
 
         assertEquals(new File(TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""))
@@ -938,6 +938,8 @@ public class testRestoreFromBackup
         {
             List<String> said = restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
 
+            assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after the restore");
+
             for (String question : said)
             {
                 assertFalse(question.contains(stationQuestion()), "the restore asked about the Central Station's layout: "
@@ -971,6 +973,18 @@ public class testRestoreFromBackup
 
             return null;
         });
+    }
+
+    /** Waits for the restore's exit, which `NoExit` refuses by a throw on the event thread: this fixture's, so taken. */
+    private static boolean closed(java.util.function.BooleanSupplier exited) throws Exception
+    {
+        boolean closed = Components.waitFor(exited, 30000);
+
+        Components.settle();
+
+        if (closed) support.FaultWatch.takeExpected("no exit in a test");
+
+        return closed;
     }
 
     /**

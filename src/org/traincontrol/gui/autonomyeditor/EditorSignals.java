@@ -35,6 +35,9 @@ import org.traincontrol.gui.widgets.UiStyle;
 final class EditorSignals
 {
     private final AutonomyEditorPanel editor;
+    /** The guard window up, and its station. */
+    private JDialog guardWindow;
+    private TileKey guardStation;
 
     EditorSignals(AutonomyEditorPanel editor)
     {
@@ -98,7 +101,8 @@ final class EditorSignals
      */
     void askAboutSignals(final AutonomyEditorPanel.Guard guard, TileKey station)
     {
-        // A dialog of its own, held open while the list is worked on: an option pane re-shown in a loop blinks.
+        // Station Settings aside first, so this hangs off a window that stays up (MT-956)
+        editor.stationWindows.followTheGuardPick();
         final JDialog dialog = new JDialog(
             editor.ownerWindow(),
             I18n.t(guard.title),
@@ -236,7 +240,16 @@ final class EditorSignals
 
         place(dialog, station);
 
+        guardWindow = dialog;
+        guardStation = station;
         dialog.setVisible(true);
+        guardWindow = null;
+    }
+
+    /** Station Settings on this square closed: its guard window goes too. */
+    void closeTheGuardWindow(TileKey square)
+    {
+        if (guardWindow != null && square.equals(guardStation)) guardWindow.dispose();
     }
 
     /** At most this wide, its sentence wrapping, unless its buttons need more (MT-948). */
