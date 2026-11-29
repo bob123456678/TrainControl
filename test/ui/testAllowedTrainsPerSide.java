@@ -347,7 +347,8 @@ public class testAllowedTrainsPerSide
 
         int step = bounds(window, "autosetup.ui.menuAutoDestination").x - bounds(window, "station.stops").x;
 
-        assertTrue(step > 0, "the rows under Trains can stop here do not sit in from it");
+        // At least StationWindowBase.PAD, the window's margin, so the step reads as one
+        assertTrue(step >= 10, "the rows under Trains can stop here sit in by " + step + " px, under the margin's 10");
 
         for (String[] heading : HEADED)
         {

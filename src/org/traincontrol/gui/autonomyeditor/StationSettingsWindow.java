@@ -1926,7 +1926,7 @@ public final class StationSettingsWindow extends StationWindowBase
         JPanel boxIn = bySide ? whichSidesLine : whichButtons;
         if (whichPerSide.getParent() != boxIn) boxIn.add(whichPerSide);
         for (JComponent part : sideRows) part.setVisible(bySide);
-        throughLine.setVisible(bySide);
+        throughLine.setVisible(bySide && !sideRows.isEmpty());
     }
 
     /** A row per side trains arrive from under each heading: stopping under the first, running through the second (FR-263). */
