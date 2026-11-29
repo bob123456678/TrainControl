@@ -123,7 +123,7 @@ public class DialogWatchdog implements ISuiteListener, IInvokedMethodListener
     }
 
     /** The message of the option pane in the dialog, else the text of its labels and fields, on one line. */
-    private static String textOf(Dialog dialog)
+    static String textOf(Window dialog)
     {
         StringBuilder out = new StringBuilder();
 

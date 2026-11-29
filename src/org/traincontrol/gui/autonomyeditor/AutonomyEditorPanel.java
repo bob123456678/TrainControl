@@ -4353,8 +4353,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).  The guard
-     * window, which hangs off Station Settings, closes with it.
+     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).
      */
     void endGuardPick(TileKey station)
     {

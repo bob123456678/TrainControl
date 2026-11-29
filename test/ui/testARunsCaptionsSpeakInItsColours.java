@@ -40,6 +40,37 @@ public class testARunsCaptionsSpeakInItsColours
         for (int i = 0; i < 4; i++) SwingUtilities.invokeAndWait(() -> { });
     }
 
+    /** The window's station captions drawn as pills and visible, read on the event thread. */
+    @SuppressWarnings("unchecked")
+    private static List<StationCaption> pillsOn(TrainControlUI ui) throws Exception
+    {
+        Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
+        List<StationCaption> pills = new ArrayList<>();
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                for (Set<JLabel> labels : ((Map<Object, Set<JLabel>>) stations.get(ui)).values())
+                {
+                    for (JLabel label : labels)
+                    {
+                        if (label instanceof StationCaption && ((StationCaption) label).isPill() && label.isVisible())
+                        {
+                            pills.add((StationCaption) label);
+                        }
+                    }
+                }
+            }
+            catch (IllegalAccessException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        return pills;
+    }
+
     private static boolean rgb(Color c, int r, int g, int b)
     {
         return c != null && c.getRed() == r && c.getGreen() == g && c.getBlue() == b;
@@ -176,32 +207,7 @@ public class testARunsCaptionsSpeakInItsColours
 
             settle(1200);
 
-            Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
-
-            final List<StationCaption> pills = new ArrayList<>();
-
-            final TrainControlUI window = ui;
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    for (Set<JLabel> labels : ((Map<Object, Set<JLabel>>) stations.get(window)).values())
-                    {
-                        for (JLabel label : labels)
-                        {
-                            if (label instanceof StationCaption && ((StationCaption) label).isPill() && label.isVisible())
-                            {
-                                pills.add((StationCaption) label);
-                            }
-                        }
-                    }
-                }
-                catch (IllegalAccessException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            final List<StationCaption> pills = pillsOn(ui);
 
             assertFalse(pills.isEmpty(), "precondition: the window shows no station captions");
 
@@ -380,31 +386,7 @@ public class testARunsCaptionsSpeakInItsColours
         {
             final TrainControlUI ui = open.ui;
 
-            Field stations = Reflect.field(TrainControlUI.class, "layoutStations");
-
-            final List<StationCaption> pills = new ArrayList<>();
-            final TrainControlUI window = ui;
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    for (Set<JLabel> labels : ((Map<Object, Set<JLabel>>) stations.get(window)).values())
-                    {
-                        for (JLabel label : labels)
-                        {
-                            if (label instanceof StationCaption && ((StationCaption) label).isPill() && label.isVisible())
-                            {
-                                pills.add((StationCaption) label);
-                            }
-                        }
-                    }
-                }
-                catch (IllegalAccessException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            final List<StationCaption> pills = pillsOn(ui);
 
             double nameContrast = -1, dashContrast = -1;
 

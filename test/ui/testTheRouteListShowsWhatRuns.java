@@ -435,7 +435,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertTrue(execute.isEnabled(), "the menu's Execute Route is grayed out");
 
-            SwingUtilities.invokeLater(execute::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) execute);
 
             assertTrue(until(() -> switched(246) && switched(247), 10000), "Execute did not switch the route's"
                 + " accessories");
@@ -1022,7 +1022,7 @@ public class testTheRouteListShowsWhatRuns
                 final javax.swing.AbstractButton again = support.Components.withText(rightClickTheRoute(route),
                     org.traincontrol.util.I18n.t("route.ui.menuEditRoute"));
 
-                SwingUtilities.invokeLater(again::doClick);
+                support.Mouse.choose((javax.swing.JMenuItem) again);
 
                 assertTrue(answering.awaitAsked(1, 10000), "a second Edit Route said nothing");
 
@@ -1068,7 +1068,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(change, "the route's right-click menu has no Change Route ID");
 
-            SwingUtilities.invokeLater(change::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) change);
 
             assertTrue(answering.awaitAsked(1, 10000), "Change Route ID asked nothing");
 
@@ -1110,7 +1110,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(change, "the route's right-click menu has no Change Route ID");
 
-            SwingUtilities.invokeLater(change::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) change);
 
             assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to a taken id did not say so: "
                 + answering.asked());
@@ -1173,7 +1173,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(delete, "the route's right-click menu has no Delete Route");
 
-            SwingUtilities.invokeLater(delete::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) delete);
 
             assertTrue(answering.awaitAsked(1, 10000), "Delete Route asked nothing");
 
@@ -1217,7 +1217,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(delete, "the route's right-click menu has no Delete Route");
 
-            SwingUtilities.invokeLater(delete::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) delete);
 
             assertTrue(answering.awaitAsked(1, 10000), "Delete Route asked nothing");
 
@@ -1255,7 +1255,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(enable, "the right-click menu of a route with a sensor has no Enable Auto Execution");
 
-            SwingUtilities.invokeLater(enable::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) enable);
 
             assertTrue(until(() -> model.getRoute(route) != null && model.getRoute(route).isEnabled(), 10000),
                 "Enable Auto Execution did not arm the route");
@@ -1301,7 +1301,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(disable, "the right-click menu of an armed route has no Disable Auto Execution");
 
-            SwingUtilities.invokeLater(disable::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) disable);
 
             assertTrue(until(() -> model.getRoute(route) != null && !model.getRoute(route).isEnabled(), 10000),
                 "Disable Auto Execution did not disarm the route");
