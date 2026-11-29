@@ -478,6 +478,8 @@ Tab icons provided by Freepik.
         - Interface
             - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
             - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
+        - Autonomy
+            - Renamed locomotives are no longer lost from the autonomy setup if you quit while one of its files could not be updated: TrainControl tries again as it closes, and asks before closing if it still cannot.
     - Notes
         - For developers: a simulation started from code with `MarklinControlStation.init` is now always a debug session.
 * v3.1.2 [11/27/2026]
