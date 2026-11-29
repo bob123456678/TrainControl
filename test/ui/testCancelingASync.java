@@ -288,13 +288,7 @@ public class testCancelingASync
                 new Thread(sync, "claim's sync").start();
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the sync never asked for the locomotives");
 
-                BusyDialog busy = showing();
-                assertNotNull(busy, "the busy window is up");
-                AbstractButton cancel = Components.withText(busy, I18n.t("ui.cancel"));
-                assertNotNull(cancel, "with its Cancel");
-                assertTrue(Components.waitFor(() -> !cancel.isEnabled(), 1000), "grayed once the station answered");
-                assertFalse(rig.model.isSyncWaiting());
-                assertFalse(rig.model.cancelSync(), "a sync whose data flows is not given up");
+                BusyDialog busy = grayedOnceDataFlows(rig);
                 SwingUtilities.invokeAndWait(() -> Keys.press(busy.getRootPane(), KeyEvent.VK_ESCAPE));
                 assertFalse(sync.isDone(), "Escape left the sync running");
 
@@ -339,13 +333,7 @@ public class testCancelingASync
                 assertTrue(Components.waitFor(() -> rig.station.requests(LOCOS) > asked, 30000),
                     "the rename check never asked for the locomotives");
 
-                BusyDialog busy = showing();
-                assertNotNull(busy, "the rename check's busy window is up");
-                AbstractButton cancel = Components.withText(busy, I18n.t("ui.cancel"));
-                assertNotNull(cancel, "with its Cancel");
-                assertTrue(Components.waitFor(() -> !cancel.isEnabled(), 1000), "grayed once the list started arriving");
-                assertFalse(rig.model.isSyncWaiting());
-                assertFalse(rig.model.cancelSync(), "a read whose data flows is not given up");
+                grayedOnceDataFlows(rig);
             }
             finally
             {
@@ -356,6 +344,19 @@ public class testCancelingASync
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }
+    }
+
+    /** The busy window up, its Cancel grayed within 1 s as data flows, and nothing to give up; the window. */
+    private static BusyDialog grayedOnceDataFlows(StationRig rig)
+    {
+        BusyDialog busy = showing();
+        assertNotNull(busy, "the busy window is up");
+        AbstractButton cancel = Components.withText(busy, I18n.t("ui.cancel"));
+        assertNotNull(cancel, "with its Cancel");
+        assertTrue(Components.waitFor(() -> !cancel.isEnabled(), 1000), "grayed once the station's data flows");
+        assertFalse(rig.model.isSyncWaiting());
+        assertFalse(rig.model.cancelSync(), "a read whose data flows is not given up");
+        return busy;
     }
 
     /** How each door test gives the sync up, on its busy window. */

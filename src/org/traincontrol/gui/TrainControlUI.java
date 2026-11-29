@@ -5234,13 +5234,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         setVisible(true);
     }
 
-    @Override
+    /** Offers the start-up's notice a Cancel that runs `cancel`, enabled while `offered` (FR-265). */
     public void offerToCancelTheSync(java.util.function.BooleanSupplier cancel,
         java.util.function.BooleanSupplier offered)
     {
+        // Under the notice's spinner, in the panel StartupSplash centers it in
         SwingUtilities.invokeLater(() ->
         {
-            if (contentBehindTheNotice != null) StartupSplash.offerCancel(getContentPane(), cancel, offered);
+            if (contentBehindTheNotice == null) return;
+            java.awt.GridBagConstraints below = new java.awt.GridBagConstraints();
+            below.gridy = 1;
+            below.insets = new java.awt.Insets(8, 0, 0, 0);
+            ((Container) getContentPane().getComponent(0)).add(BusyDialog.cancelRow(cancel, offered, null), below);
+            getContentPane().revalidate();
         });
     }
 

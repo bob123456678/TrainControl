@@ -38,7 +38,6 @@ public final class CS2File
     // network, but reads are given time to transfer potentially large database files.
     public static final int CONNECT_TIMEOUT_MS = 2000;
     public static final int READ_TIMEOUT_MS = 15000;
-
     /** Run on the reading thread each time the station answers a request with data (FR-265). */
     public static final ThreadLocal<Runnable> WHEN_ANSWERED = ThreadLocal.withInitial(() -> () -> { });
 

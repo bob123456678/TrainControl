@@ -64,24 +64,14 @@ public final class BusyDialog extends JDialog
         says.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
         content.add(spinner, BorderLayout.CENTER);
-
         if (cancel == null) content.add(says, BorderLayout.SOUTH);
         else
         {
             JPanel bottom = new JPanel(new BorderLayout(0, 8));
             bottom.add(says, BorderLayout.NORTH);
-            bottom.add(cancelRow(cancel, offered), BorderLayout.SOUTH);
+            bottom.add(cancelRow(cancel, offered, this), BorderLayout.SOUTH);
             content.add(bottom, BorderLayout.SOUTH);
-
             setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-            addWindowListener(new java.awt.event.WindowAdapter()
-            {
-                @Override
-                public void windowClosing(java.awt.event.WindowEvent e)
-                {
-                    cancel.getAsBoolean();
-                }
-            });
         }
 
         setContentPane(content);
@@ -90,16 +80,23 @@ public final class BusyDialog extends JDialog
     }
 
     /**
-     * The red X Cancel, centered, which Escape presses while its window has the focus, enabled while `offered`; `cancel`
-     * gives the work up, and the work's own end takes the window down.
+     * The red X Cancel, centered, which Escape presses while its window has the focus, enabled while `offered`, as
+     * does closing `closes` unless null; `cancel` gives the work up, and the work's own end takes the window down.
      */
-    public static JPanel cancelRow(BooleanSupplier cancel, BooleanSupplier offered)
+    public static JPanel cancelRow(BooleanSupplier cancel, BooleanSupplier offered, Window closes)
     {
+        if (closes != null) closes.addWindowListener(new java.awt.event.WindowAdapter()
+        {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e)
+            {
+                cancel.getAsBoolean();
+            }
+        });
         JButton stop = UiStyle.button(new JButton(I18n.t("ui.cancel"), RowIcons.cross(16)));
         stop.setToolTipText(I18n.t("ui.busyCancelTip"));
         stop.addActionListener(e -> cancel.getAsBoolean());
         stop.setEnabled(offered.getAsBoolean());
-
         // Asked again until the row has come and gone, as the answer only changes off the event thread
         final boolean[] shown = {false};
         new javax.swing.Timer(100, e ->
@@ -108,13 +105,11 @@ public final class BusyDialog extends JDialog
             if (shown[0] && !stop.isDisplayable()) ((javax.swing.Timer) e.getSource()).stop();
             shown[0] |= stop.isDisplayable();
         }).start();
-
         JPanel row = new JPanel();
         row.setOpaque(false);
         row.add(stop);
         row.registerKeyboardAction(e -> cancel.getAsBoolean(), KeyStroke.getKeyStroke("ESCAPE"),
             JComponent.WHEN_IN_FOCUSED_WINDOW);
-
         return row;
     }
 
@@ -127,7 +122,6 @@ public final class BusyDialog extends JDialog
     {
         return showUntilClosed(parent, message, null, null);
     }
-
     /** The same with a Cancel that runs `cancel` while `offered`, unless they are null. */
     public static Closer showUntilClosed(Window parent, String message, BooleanSupplier cancel,
         BooleanSupplier offered)
@@ -227,7 +221,6 @@ public final class BusyDialog extends JDialog
     {
         run(parent, message, null, null, work, whenDone);
     }
-
     /** The same with a Cancel that runs `cancel` while `offered`, unless they are null. */
     public static void run(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered, Runnable work,
         Runnable whenDone)

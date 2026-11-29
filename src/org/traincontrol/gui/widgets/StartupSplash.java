@@ -54,15 +54,4 @@ public final class StartupSplash
 
         return content;
     }
-
-    /** Puts BusyDialog's Cancel under a notice `panel` made, running `cancel` (FR-265). */
-    public static void offerCancel(java.awt.Container notice, java.util.function.BooleanSupplier cancel,
-        java.util.function.BooleanSupplier offered)
-    {
-        java.awt.GridBagConstraints below = new java.awt.GridBagConstraints();
-        below.gridy = 1;
-        below.insets = new java.awt.Insets(8, 0, 0, 0);
-        ((java.awt.Container) notice.getComponent(0)).add(BusyDialog.cancelRow(cancel, offered), below);
-        notice.revalidate();
-    }
 }

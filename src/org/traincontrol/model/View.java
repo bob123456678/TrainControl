@@ -128,12 +128,6 @@ public interface View
      */
     public boolean offerResync(String error);
 
-    /** Offers the start-up's notice a Cancel that runs `cancel`, enabled while `offered` (FR-265). */
-    public default void offerToCancelTheSync(java.util.function.BooleanSupplier cancel,
-        java.util.function.BooleanSupplier offered)
-    {
-    }
-
     /**
      * Tells the user the sync reached the Central Station but could not read part of what it sent, which was left as it
      * was (FR-169).  Must not block the calling thread.

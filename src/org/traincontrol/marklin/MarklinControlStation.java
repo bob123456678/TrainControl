@@ -486,8 +486,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // Asked again until it connects or the user exits, where a window can ask (OB-338)
         Predicate<String> asker = resyncAsker(this.cs2Address(), simulate, GraphicsEnvironment.isHeadless() ? null : view);
 
-        if (view != null) view.offerToCancelTheSync(this::cancelSync, this::isSyncWaiting);
-
+        if (view instanceof TrainControlUI)
+            ((TrainControlUI) view).offerToCancelTheSync(this::cancelSync, this::isSyncWaiting);
         if (syncUntilConnected(this::syncWithCS2, this::getLastSyncError, asker, MarklinControlStation::exitUnconnected) >= 0)
         {
             this.logf("log.csDataImported", network.getIP());
@@ -1768,11 +1768,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /** The read waiting for the station's first answer, which cancelSync gives up; null once the station answers. */
     private final java.util.concurrent.atomic.AtomicReference<java.util.concurrent.FutureTask<?>> waitingForTheStation =
         new java.util.concurrent.atomic.AtomicReference<>();
-
-    /**
-     * Runs `read` on a thread of its own and waits for it, or for cancelSync, which throws CancellationException here
-     * at once and leaves the thread to end against the station, its answer unused; not once data flows (FR-265).
-     */
+    /** Runs `read` on its own thread and waits; until the station answers, cancelSync ends the wait (FR-265). */
     private <T> T firstAnswer(java.util.concurrent.Callable<T> read) throws Exception
     {
         final Object[] self = new Object[1];
@@ -1793,20 +1789,26 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         catch (java.util.concurrent.ExecutionException e)
         {
-            if (e.getCause() instanceof Error) throw (Error) e.getCause();
-            throw (Exception) e.getCause();
+            // As the read threw it, through a call whose throws clause SpotBugs can see
+            final Throwable failure = e.getCause();
+            return ((java.util.concurrent.Callable<T>) () ->
+            {
+                if (failure instanceof Error) throw (Error) failure;
+                if (failure instanceof Exception) throw (Exception) failure;
+                throw e;
+            }).call();
         }
     }
 
+    /** Gives up a read still waiting for the station's first answer; whether it did. */
     @Override
-    public boolean cancelSync()
+    public final boolean cancelSync()
     {
         final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation.getAndSet(null);
         return task != null && task.cancel(false);
     }
-
     @Override
-    public boolean isSyncWaiting()
+    public final boolean isSyncWaiting()
     {
         final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation.get();
         return task != null && !task.isDone();
@@ -2059,7 +2061,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 this.logf("loc.syncCanceled");
                 return TrainControlUI.SYNC_REFUSED;
             }
-
             this.lastSyncError = describe(e);
 
             this.logf(unlessSimulating(Level.SEVERE), "loc.dbSyncFailed");
