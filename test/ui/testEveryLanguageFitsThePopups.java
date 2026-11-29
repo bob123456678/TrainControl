@@ -164,8 +164,8 @@ public class testEveryLanguageFitsThePopups
     /**
      * The popups 3.1.0 added or changed, and those the menus open, fit in every language: the failed sync with Retry
      * and Close, About, the update question, the backup question, the restore refusal, the CSV nothing-to-import
-     * message, the setup a rename could not update, the editor-open refusals, Clear All's question and the Cancel
-     * question that names the trains going back.
+     * message, the setup a rename could not update, the exit's question about renames left unwritten, the editor-open
+     * refusals, Clear All's question and the Cancel question that names the trains going back.
      * No line of their text, a failed sync's exception text and path included, is wider than the cap (FR-254).
      *
      * MUTATION: put a label of fixed preferred width 20 pixels into `AboutPanel`'s form, and this fails in every language.
@@ -195,6 +195,8 @@ public class testEveryLanguageFitsThePopups
             String.class, String.class, List.class);
         java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
+        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         List<String> unnamed = new ArrayList<>();
 
         LanguageFit.assertNothingClipped("popups", LanguageFit.everyLanguage(language ->
@@ -233,6 +235,18 @@ public class testEveryLanguageFitsThePopups
                 unrepaired.invoke(railway.ui.autonomyLifecycle(), "BR 103 137-6", "BR 103 137-6 Rheingold", left);
                 return sayAfterRenames.invoke(railway.ui.autonomyLifecycle(), railway.ui, null, Collections.emptyList(),
                     I18n.t("sync.ui.title"));
+            }), null));
+            found.addAll(popup("popup-exit-renames", language, m -> Answering.pressAt(1), null, later(() ->
+            {
+                // Only a layout folder out of reach, so the exit's retry writes nothing and asks
+                Object record = Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(),
+                    "lacking");
+                for (String map : new String[] {"files", "folders"}) ((java.util.Map<?, ?>) Reflect.get(
+                    org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, record, map)).clear();
+                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).lacks(
+                    (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) record, java.util.Arrays.asList("Main",
+                    "Weekend timetable"), "BR 103 137-6", "BR 103 137-6 Rheingold");
+                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
             }), null));
 
             FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);

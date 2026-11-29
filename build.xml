@@ -764,6 +764,7 @@
         <test-one-class class="testAllowedTrainsPerSide"/>
         <test-one-class class="testEveryDialogHasARealParent"/>
         <test-one-class class="testFaultsDuringATestFailIt"/>
+        <test-one-class class="testCancelingASync"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

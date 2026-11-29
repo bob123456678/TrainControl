@@ -719,6 +719,8 @@ public class testAStalledCutOrHandDrivenTrain
         Journey(Locomotive train, String... names) throws Exception
         {
             rail = new Layout(model);
+            // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+            rail.setSimulate(false);
 
             for (int i = 0; i < names.length; i++)
             {

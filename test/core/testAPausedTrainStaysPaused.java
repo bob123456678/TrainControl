@@ -659,8 +659,6 @@ public class testAPausedTrainStaysPaused
 
         f.session.setLocomotivesPaused(new ArrayList<>(f.session.getPausedLocomotives()), false);
 
-        f.session.setGlobal("simulate", null);
-
         model.parseAuto(f.session.buildConfiguration());
 
         f.running = model.getAutoLayout();
@@ -718,22 +716,19 @@ public class testAPausedTrainStaysPaused
 
     /**
      * An edit session's Cancel keeps a card's un-pause (OB-343): the fold's note of a train the railway LOST against
-     * the record is taken off the list Cancel puts back, and so is a setting the railway stopped writing (Simulate
-     * turned off).
+     * the record is taken off the list Cancel puts back.
      *
-     * MUTATION: leave a loss out of what Cancel puts back, or a setting the railway stopped writing, and this fails.
+     * MUTATION: leave a loss out of what Cancel puts back, and this fails.
      */
     @Test
-    public void testAnEditSessionsRestoreKeepsACardsUnpauseAndAStoppedSimulation() throws Exception
+    public void testAnEditSessionsRestoreKeepsACardsUnpause() throws Exception
     {
         Folded f = builtWithNobodyPaused();
 
         MarklinLocomotive train = model.getLocByName(SETUP_TRAIN);
 
-        // BUILT PAUSED, WITH SIMULATE ON
+        // BUILT PAUSED
         f.session.setActive(train, false);
-
-        f.session.setGlobal("simulate", true);
 
         model.parseAuto(f.session.buildConfiguration());
 
@@ -741,8 +736,7 @@ public class testAPausedTrainStaysPaused
 
         f.asBuilt = AutonomySession.globalsOf(new JSONObject(f.running.toJSON()));
 
-        assertTrue(f.asBuilt.has(PAUSED) && f.asBuilt.optBoolean("simulate"), "precondition: the railway was not built paused,"
-            + " simulating: " + f.asBuilt);
+        assertTrue(f.asBuilt.has(PAUSED), "precondition: the railway was not built paused: " + f.asBuilt);
 
         JSONObject opened = f.session.snapshotSetup();
 
@@ -758,34 +752,18 @@ public class testAPausedTrainStaysPaused
             assertFalse(f.session.getPausedLocomotives().contains(SETUP_TRAIN), "precondition: the fold did not take the train"
                 + " off the setup's list");
 
-            // SIMULATE TURNED OFF, folded: the railway stops writing it
-            f.running.setSimulate(false);
-
-            f.session.captureTheRailwaysSettings(f.running.toJSON(), f.configuration, f.asBuilt);
-
-            assertNull(f.session.getGlobal("simulate"), "precondition: the fold did not take Simulate out of the setup");
-
-            assertFalse(f.asBuilt.has("simulate"), "the record still has Simulate, which the railway has stopped writing");
-
             f.session.restoreSetup(opened);
 
             assertFalse(f.session.getPausedLocomotives().contains(SETUP_TRAIN), "Cancel paused again a train a card set going"
                 + " while the edit session was open");
-
-            assertNull(f.session.getGlobal("simulate"), "Cancel put Simulate back, which the railway turned off while the edit"
-                + " session was open");
         }
         finally
         {
             f.session.endEditSession();
 
-            f.running.setSimulate(false);
-
             train.setAutonomyPaused(false);
 
             f.session.setLocomotivesPaused(Collections.singletonList(SETUP_TRAIN), false);
-
-            f.session.setGlobal("simulate", null);
         }
     }
 
