@@ -19618,10 +19618,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return page == null ? null : this.model.getLayout(page.toString());
     }
 
-    /**
-     * After a sync: where the model holds `before`'s page as a new object, or holds pages with none shown (OB-536), the
-     * pages are compared, posted.
-     */
+    /** After a sync that read `before`'s page again, or read pages with none shown (OB-536): compared, posted. */
     private void followIfReadAgain(LayoutDiagram before)
     {
         if (before == null ? !this.model.getLayoutList().isEmpty() : before != this.model.getLayout(before.getName()))

@@ -539,8 +539,9 @@ public class testCancelingASync
     }
 
     /**
-     * After a switch to the station's layout that failed and whose Retry was closed, a Sync that reads the station's
-     * pages does not turn the Track Diagram tab back on over the layout left's grid with no page listed (OB-536).
+     * After a switch to the station's layout that failed and whose Retry was closed, a repaint after the station's
+     * pages are read, before the page list follows them, does not turn the Track Diagram tab back on over the layout
+     * left's grid with no page listed (OB-536).
      *
      * MUTATION: in TrainControlUI.repaintLayout, enable the tab before the check for a selected page, and it is enabled
      * with the page list empty.
@@ -554,7 +555,7 @@ public class testCancelingASync
 
             try
             {
-                String after = failTheSwitchThenSync(rig, ui);
+                String after = failTheSwitchThenSync(rig, ui, false);
 
                 assertTrue(after.contains(" tab false") || !after.contains(" listed []"),
                     "the Track Diagram tab is on over the layout left's grid with no page listed: " + after);
@@ -582,7 +583,7 @@ public class testCancelingASync
 
             try
             {
-                String after = failTheSwitchThenSync(rig, ui);
+                String after = failTheSwitchThenSync(rig, ui, true);
 
                 assertTrue(after.endsWith(" listed " + rig.model.getLayoutList() + " windows [] tab true"),
                     "the Sync did not list the station's pages with the tab on: " + after);
@@ -769,8 +770,11 @@ public class testCancelingASync
         }
     }
 
-    /** Fails a switch to the station's layout, closes its Retry popup, then Syncs: the layout the window shows then. */
-    private static String failTheSwitchThenSync(StationRig rig, TrainControlUI ui) throws Exception
+    /**
+     * Fails a switch to the station's layout, closes its Retry popup, then presses Sync, or reads the station through
+     * the model and repaints: the layout the window shows then.
+     */
+    private static String failTheSwitchThenSync(StationRig rig, TrainControlUI ui, boolean pressSync) throws Exception
     {
         final String retry = I18n.f("ui.syncFailedRetry", "\u0000").split("\u0000")[0];
         final String close = I18n.t("ui.syncFailedCloseButton");
@@ -790,7 +794,13 @@ public class testCancelingASync
             assertTrue(inUse(rig, ui).endsWith(" listed [] windows [] tab false"), "precondition: the failed switch "
                 + "left no page: " + inUse(rig, ui));
 
-            sync(ui, answering);
+            if (pressSync) sync(ui, answering);
+            else
+            {
+                assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the station's sync failed");
+                ui.repaintLayout();
+                Components.settle();
+            }
             assertFalse(rig.model.getLayoutList().isEmpty(), "precondition: the Sync read the station's pages");
 
             return inUse(rig, ui);
