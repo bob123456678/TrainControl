@@ -31,7 +31,7 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 63;
+    private static final int GROUPS_ALLOWED = 62;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
@@ -103,7 +103,6 @@ public class testNoNewCopies
         "TrainControlUI:2 (62)",
         "TrainControlUI:2 (60)",
         "TrainControlUI:3 (107)",
-        "TrainControlUI:3 (101)",
     };
 
     private static final String ADVICE = "Call the method that already does it, or move the code into one both call "

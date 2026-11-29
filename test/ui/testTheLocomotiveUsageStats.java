@@ -595,6 +595,78 @@ public class testTheLocomotiveUsageStats
             "the folder remembered is not the one that was written");
     }
 
+    /**
+     * Every heading fits its column in a font a quarter larger than Segoe UI, as a machine without Segoe UI draws it
+     * wider, and the columns stay inside the table's view (FR-279: Linux cut Overall Runtime and Today's Runtime).
+     *
+     * MUTATION: drop the heading loop from `LocomotiveStats.refresh`, and this fails.
+     */
+    @Test
+    public void testEveryHeadingFitsAWiderFont() throws Exception
+    {
+        JTable table = table();
+        JTabbedPane sidebar = (JTabbedPane) stats.getParent();
+        java.awt.Font was = Components.onTheEventThread(() -> table.getTableHeader().getFont());
+        int tabWas = Components.onTheEventThread(() -> sidebar.getSelectedIndex());
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                table.getTableHeader().setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(),
+                    Math.round(was.getSize() * 1.25f)));
+                sidebar.setSelectedComponent(stats);
+                ((LocomotiveStats) stats).refresh();
+
+                return null;
+            });
+
+            Components.settle();
+
+            String cut = Components.onTheEventThread(() ->
+            {
+                ui.validate();
+
+                StringBuilder found = new StringBuilder();
+
+                for (int column = 0; column < table.getColumnCount(); column++)
+                {
+                    String heading = String.valueOf(table.getColumnModel().getColumn(column).getHeaderValue());
+                    int wants = support.LanguageFit.headingWidth(table, column, heading);
+                    int has = table.getColumnModel().getColumn(column).getWidth();
+
+                    if (wants > has + support.LanguageFit.SLACK)
+                    {
+                        found.append(" \"").append(heading).append("\" needs ").append(wants).append(" px, has ").append(has);
+                    }
+                }
+
+                if (table.getWidth() > table.getParent().getWidth() + support.LanguageFit.SLACK)
+                {
+                    found.append(" the columns are wider than the table's view");
+                }
+
+                return found.toString();
+            });
+
+            assertTrue(table.getWidth() > 0, "the table was never laid out, so nothing was measured");
+            assertEquals(cut, "", "headings cut in a wider font:");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                table.getTableHeader().setFont(was);
+                sidebar.setSelectedIndex(tabWas);
+                ((LocomotiveStats) stats).refresh();
+
+                return null;
+            });
+
+            Components.settle();
+        }
+    }
+
     // The table
 
     private static JTable table()

@@ -34,8 +34,12 @@ import org.traincontrol.util.I18n;
  */
 public final class LanguageFit
 {
-    /** The eight the bundles carry. */
-    public static final String[] LANGUAGES = {"en", "de", "fr", "es", "it", "nl", "da", "pl"};
+    /** The eight the bundles carry, or those TC_LANGUAGES lists (`en,de` for docs/tools/linuxvis.sh). */
+    public static final String[] LANGUAGES = System.getenv("TC_LANGUAGES") != null ? System.getenv("TC_LANGUAGES").split(",")
+        : new String[] {"en", "de", "fr", "es", "it", "nl", "da", "pl"};
+
+    /** TC_TREE_DUMP set: every picture gets its component tree beside it, which docs/tools/linuxvis.sh compares. */
+    private static final boolean TREE = System.getenv("TC_TREE_DUMP") != null;
 
     /** Where the pictures and reports go: the run's scratch folder when it has one. */
     public static final File OUT = System.getenv("TC_SCRATCH") != null
@@ -741,7 +745,53 @@ public final class LanguageFit
             // A missing picture is not a reason to fail the measurement it illustrates
         }
 
+        if (TREE) tree(pane, new File(OUT, file.replace(".png", ".tree.txt")));
+
         return file;
+    }
+
+    /**
+     * The pane's components, one tab-separated line each: path, class, bounds in the pane, shown, font family and the
+     * name asked for, the width its text needs, its icon's size and file, its text.  The first line holds the window's size.
+     */
+    private static void tree(JComponent pane, File into)
+    {
+        Window w = SwingUtilities.getWindowAncestor(pane);
+        StringBuilder out = new StringBuilder(String.format("#window\t%d\t%d\t%s\t%s%n", w == null ? 0 : w.getWidth(),
+            w == null ? 0 : w.getHeight(), System.getProperty("os.name"), System.getProperty("java.version")));
+
+        for (Component c : Components.all(pane, Component.class, null))
+        {
+            Rectangle at = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), pane);
+            String text = textOf(c);
+            javax.swing.Icon icon = c instanceof JLabel ? ((JLabel) c).getIcon()
+                : c instanceof AbstractButton ? ((AbstractButton) c).getIcon() : null;
+            java.awt.Font f = c.getFont();
+
+            out.append(String.format("%s\t%s\t%d,%d,%d,%d\t%d\t%s\t%d\t%s\t%s%n", pathOf(c, pane), c.getClass().getName(),
+                at.x, at.y, at.width, at.height, shownIn(c, pane) && c.getWidth() > 0 ? 1 : 0,
+                f == null ? "-" : f.getFamily() + "|" + f.getName() + "|" + f.getStyle() + "|" + f.getSize(),
+                text == null || text.trim().isEmpty() || f == null ? -1 : requiredWidth(c, text),
+                icon == null ? "-" : icon.getIconWidth() + "x" + icon.getIconHeight() + ":" + iconName(icon),
+                text == null ? "" : oneLine(text)));
+        }
+
+        try
+        {
+            java.nio.file.Files.write(into.toPath(), out.toString().getBytes("UTF-8"));
+        }
+        catch (java.io.IOException ignored)
+        {
+            // As for the picture: a missing dump is not a reason to fail the measurement
+        }
+    }
+
+    /** The file an image icon was read from, or its class: what tells two icons apart. */
+    private static String iconName(javax.swing.Icon icon)
+    {
+        String from = icon instanceof javax.swing.ImageIcon ? ((javax.swing.ImageIcon) icon).getDescription() : null;
+
+        return from == null ? icon.getClass().getSimpleName() : from.substring(from.lastIndexOf('/') + 1);
     }
 
     /** Whether two files hold the same bytes, for the "did the language change anything" guard. */

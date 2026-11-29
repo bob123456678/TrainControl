@@ -4661,6 +4661,45 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardPanel.add(Box.createGlue(), at);
     }
 
+    /** Set once the Routes tab's sort choice has a row of its own (`wrapTheRoutesRowIfCut`). */
+    private boolean routesRowWrapped;
+    /** The Routes tab's sort choice gets a row over the buttons once the form's row would run past the page (FR-279). */
+    private void wrapTheRoutesRowIfCut()
+    {
+        GroupLayout layout = (GroupLayout) RoutePanel.getLayout();
+        if (routesRowWrapped || RoutePanel.getWidth() <= 0
+            || layout.minimumLayoutSize(RoutePanel).width <= RoutePanel.getWidth()) return;
+        routesRowWrapped = true;
+        LayoutStyle.ComponentPlacement related = LayoutStyle.ComponentPlacement.RELATED;
+        layout.setHorizontalGroup(layout.createSequentialGroup()
+            .addContainerGap()
+            .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
+                .addComponent(routeScrollPane)
+                .addComponent(routeLabel)
+                .addGroup(GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                    .addComponent(jLabel1).addPreferredGap(related)
+                    .addComponent(sortByName).addPreferredGap(related)
+                    .addComponent(sortByID))
+                .addGroup(layout.createSequentialGroup()
+                    .addComponent(AddRouteButton).addGap(9)
+                    .addComponent(jSeparator2, GroupLayout.PREFERRED_SIZE, 6, GroupLayout.PREFERRED_SIZE)
+                    .addPreferredGap(related).addComponent(BulkEnable)
+                    .addPreferredGap(related).addComponent(BulkDisable)))
+            .addContainerGap());
+        layout.setVerticalGroup(layout.createSequentialGroup()
+            .addContainerGap()
+            .addComponent(routeLabel).addPreferredGap(related)
+            .addComponent(routeScrollPane, GroupLayout.DEFAULT_SIZE, 525, Short.MAX_VALUE).addPreferredGap(related)
+            .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
+                .addComponent(jLabel1).addComponent(sortByName).addComponent(sortByID))
+            .addPreferredGap(related)
+            .addGroup(layout.createParallelGroup(GroupLayout.Alignment.CENTER)
+                .addComponent(AddRouteButton)
+                .addComponent(jSeparator2, GroupLayout.PREFERRED_SIZE, 23, GroupLayout.PREFERRED_SIZE)
+                .addComponent(BulkEnable).addComponent(BulkDisable))
+            .addGap(6));
+    }
+
     /**
      * Fetches and scales a resource icon
      */
@@ -4669,6 +4708,32 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         ImageIcon icon = new ImageIcon(TrainControlUI.class.getResource("resources/" + file)); 
         Image scaledImage = icon.getImage().getScaledInstance(-1, size, Image.SCALE_SMOOTH);
         return new SharpIcon(scaledImage, icon.getImage());
+    }
+
+    /**
+     * The sidebar as icons without titles, each tab found by its page, so a window still in the form's order gets the
+     * same strip (OB-528: the fit test measured the titles' narrower one).  The first tab's icon is switchLocMapping's.
+     */
+    public void showTabIcons()
+    {
+        this.KeyboardTab.setTitleAt(0, "");
+        Object[][] tabs = {
+            {this.layoutPanel, TAB_ICON_LAYOUT, I18n.t("ui.tooltip.Layout")},
+            {this.autoPanel, TAB_ICON_AUTONOMY, I18n.t("ui.tooltip.FullAutomation")},
+            {this.RoutePanel, TAB_ICON_ROUTES, I18n.t("ui.tooltip.Routes")},
+            {this.KeyboardPanel, TAB_ICON_KEYBOARD, I18n.t("ui.tooltip.SignalsAndSwitches")},
+            {this.stats, TAB_ICON_STATS, I18n.t("ui.tooltip.Statistics")},
+            {this.logPanel, TAB_ICON_LOG, I18n.t("ui.tooltip.Log")}
+        };
+        for (Object[] tab : tabs)
+        {
+            // The statistics tab comes with the railway
+            int at = this.KeyboardTab.indexOfComponent((Component) tab[0]);
+            if (at < 0) continue;
+            this.KeyboardTab.setIconAt(at, (Icon) tab[1]);
+            this.KeyboardTab.setToolTipTextAt(at, (String) tab[2]);
+            this.KeyboardTab.setTitleAt(at, "");
+        }
     }
     
     public void setViewListener(ViewListener listener, CountDownLatch latch) throws IOException
@@ -4858,46 +4923,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardTab.remove(routesAt);
         this.KeyboardTab.insertTab("Rout", null, routes, null, 3);
 
-        // Set pane icons   
-        // this.KeyboardTab.setIconAt(0, TAB_ICON_CONTROL);
-        // this.KeyboardTab.setToolTipTextAt(0, "Locomotive Control");
-        this.KeyboardTab.setTitleAt(0, "");
-        this.KeyboardTab.setIconAt(1, TAB_ICON_LAYOUT);
-        this.KeyboardTab.setToolTipTextAt(
-            1,
-            I18n.t("ui.tooltip.Layout")
-        );
-        this.KeyboardTab.setTitleAt(1, "");
-        this.KeyboardTab.setIconAt(3, TAB_ICON_ROUTES);
-        this.KeyboardTab.setToolTipTextAt(
-            3,
-            I18n.t("ui.tooltip.Routes")
-        );
-        this.KeyboardTab.setTitleAt(3, "");
-        this.KeyboardTab.setIconAt(4, TAB_ICON_KEYBOARD);
-        this.KeyboardTab.setToolTipTextAt(
-            4,
-            I18n.t("ui.tooltip.SignalsAndSwitches")
-        );
-        this.KeyboardTab.setTitleAt(4, "");
-        this.KeyboardTab.setIconAt(2, TAB_ICON_AUTONOMY);
-        this.KeyboardTab.setToolTipTextAt(
-            2,
-            I18n.t("ui.tooltip.FullAutomation")
-        );
-        this.KeyboardTab.setTitleAt(2, "");
-        this.KeyboardTab.setIconAt(5, TAB_ICON_STATS);
-        this.KeyboardTab.setToolTipTextAt(
-            5,
-            I18n.t("ui.tooltip.Statistics")
-        );
-        this.KeyboardTab.setTitleAt(5, "");
-        this.KeyboardTab.setIconAt(6, TAB_ICON_LOG);
-        this.KeyboardTab.setToolTipTextAt(
-            6,
-            I18n.t("ui.tooltip.Log")
-        );
-        this.KeyboardTab.setTitleAt(6, "");
+        showTabIcons();
         
         // The hover wrench (FR-104), which needs locIcon to exist and so cannot be in the designer.
         buildIconWrench();
@@ -7733,7 +7759,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         KeyboardLabel1 = new javax.swing.JLabel();
         MM2 = new javax.swing.JRadioButton();
         DCC = new javax.swing.JRadioButton();
-        RoutePanel = new javax.swing.JPanel();
+        RoutePanel = new javax.swing.JPanel() {
+            @Override
+            public void doLayout()
+            {
+                wrapTheRoutesRowIfCut();
+                super.doLayout();
+            }
+        };
         routeLabel = new javax.swing.JLabel();
         routeScrollPane = new javax.swing.JScrollPane();
         RouteList = new javax.swing.JTable();
@@ -9390,7 +9423,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     .addGap(6, 6, 6)
                                     .addComponent(SixButton, javax.swing.GroupLayout.DEFAULT_SIZE, 66, Short.MAX_VALUE))
                                 .addComponent(AltEmergencyStop, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                            .addComponent(EStopLabel, javax.swing.GroupLayout.PREFERRED_SIZE, 82, javax.swing.GroupLayout.PREFERRED_SIZE))
+                            .addComponent(EStopLabel))
                         .addGap(6, 6, 6)
                         .addGroup(controlsPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addGroup(controlsPanelLayout.createSequentialGroup()
