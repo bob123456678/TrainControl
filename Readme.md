@@ -472,6 +472,7 @@ Tab icons provided by Freepik.
     - Bug Fixes
         - Interface
             - The locomotive picture's tooltip, `Turn the power off to manage the icon.`, now shows while the power is on, also for a locomotive without a picture.
+            - The `Autonomy Controls` checkbox above the track diagram now lines up with the diagram's left edge.
             - On first start, or with `Remember Window Locations` unticked, the main window opens in the middle of the screen instead of its top left corner.
         - Autonomy
             - A new, empty autonomy setup starts with the same settings as a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.

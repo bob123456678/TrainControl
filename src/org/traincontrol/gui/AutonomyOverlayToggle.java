@@ -90,7 +90,7 @@ public class AutonomyOverlayToggle extends JPanel
         });
 
         // Checkbox and count to the left, the run button hard right, as the window's own toolbars do
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         left.setOpaque(false);
         left.add(show);
 
@@ -98,6 +98,7 @@ public class AutonomyOverlayToggle extends JPanel
         // and the setting lives three menus deep.
         left_out.setFont(AutonomyBanner.MESSAGE_FONT);
         left_out.setForeground(EXCLUDED_TEXT);
+        left_out.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
         left_out.setVisible(false);
         left_out.setCursor(HandPointer.cursor());
         left_out.setToolTipText(I18n.t("autosetup.ui.tooltipPageLeftOut"));
@@ -148,9 +149,8 @@ public class AutonomyOverlayToggle extends JPanel
             if (source != null) source.doClick();
         });
 
-        // The banner's own insets, so the two bands read as one thing stacked (OB-149, OB-151), but none on the right:
-        // the run button ends where the diagram does (OB-473).
-        setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 0));
+        // None at the sides: the box starts where the diagram does (OB-521) and the run button ends there (OB-473).
+        setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         right.setOpaque(false);
