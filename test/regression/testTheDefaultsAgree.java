@@ -199,10 +199,7 @@ public class testTheDefaultsAgree
 
         Layout configured = Layout.fromJSON(new AutonomyBuilder(reducer, null).build(), QUIET);
 
-        JSONObject bare = new JSONObject().put("points", new org.json.JSONArray()).put("edges", new org.json.JSONArray())
-            .put("minDelay", 1).put("maxDelay", 5).put("defaultLocSpeed", 35);
-
-        Layout file = Layout.fromJSON(bare.toString(), QUIET);
+        Layout file = Layout.fromJSON(bareFile(1, 5).toString(), QUIET);
 
         assertEquals(settings(blank), "1 5 35 departure:true arrival:false 0.5 atomic:true 0 0 0 RANDOM", "a blank"
             + " railway does not start at the agreed defaults");
@@ -226,8 +223,7 @@ public class testTheDefaultsAgree
     @Test
     public void testAFileWithZeroDelaysStillLoads() throws Exception
     {
-        JSONObject zero = new JSONObject().put("points", new org.json.JSONArray()).put("edges", new org.json.JSONArray())
-            .put("minDelay", 0).put("maxDelay", 0).put("defaultLocSpeed", 35);
+        JSONObject zero = bareFile(0, 0);
 
         Layout read = Layout.fromJSON(zero.toString(), QUIET);
 
@@ -237,6 +233,13 @@ public class testTheDefaultsAgree
         Layout crossed = Layout.fromJSON(zero.put("minDelay", 4).put("maxDelay", 2).toString(), QUIET);
 
         assertEquals(crossed.isValid(), false, "a file whose minimum delay is above its maximum was not refused");
+    }
+
+    /** A setup file with no squares, these delays, speed 35 and none of the optional settings. */
+    private static JSONObject bareFile(int minDelay, int maxDelay)
+    {
+        return new JSONObject().put("points", new org.json.JSONArray()).put("edges", new org.json.JSONArray())
+            .put("minDelay", minDelay).put("maxDelay", maxDelay).put("defaultLocSpeed", 35);
     }
 
     private static String settings(Layout l)
