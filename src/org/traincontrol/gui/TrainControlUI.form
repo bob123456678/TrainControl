@@ -2895,7 +2895,7 @@
                                           </Group>
                                           <Component id="AltEmergencyStop" max="32767" attributes="0"/>
                                       </Group>
-                                      <Component id="EStopLabel" alignment="0" min="-2" pref="82" max="-2" attributes="0"/>
+                                      <Component id="EStopLabel" alignment="0" min="-2" max="-2" attributes="0"/>
                                   </Group>
                                   <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
                                   <Group type="103" groupAlignment="0" attributes="0">
@@ -6523,6 +6523,9 @@
               <Dimension value="[806, 589]"/>
             </Property>
           </Properties>
+          <AuxValues>
+            <AuxValue name="JavaCodeGenerator_CreateCodeCustom" type="java.lang.String" value="new javax.swing.JPanel() {&#xa;    @Override&#xa;    public void doLayout()&#xa;    {&#xa;        wrapTheRoutesRowIfCut();&#xa;        super.doLayout();&#xa;    }&#xa;}"/>
+          </AuxValues>
           <Constraints>
             <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout" value="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout$JTabbedPaneConstraintsDescription">
               <JTabbedPaneConstraints tabName="Rout">

@@ -87,62 +87,37 @@ public class testSidebarIcons
     /**
      * Each tab's icon is set on the tab that icon is for.
      *
-     * The sidebar is built by the GUI designer, which fixes the order the panels are added in, and the icons are
-     * applied afterwards BY INDEX, so a tab moved without recounting wears the wrong icon with correct tooltips and
-     * nothing throws.
+     * `showTabIcons` pairs each icon with its tab's page and finds the tab by the page, so moving a tab cannot move its
+     * icon (OB-528).  What can still drift: a page paired with another tab's icon, and `setViewListener` applying the
+     * icons before the routes tab is moved, whose `insertTab` gives the tab its title back.  This reads the source: the
+     * real order needs a model and a control station.
      *
-     * This reads the source, which is weaker than running it: the reorder happens in `setViewListener`, not in the
-     * constructor, so a window built as the other tests here build one has the DESIGNER's order, and reaching the real
-     * order would mean standing up a model and a control station.  What it checks is the one thing that can silently
-     * drift: that the index a tab is moved to is the index its icon is set on.
-     *
-     * MUTATION: swapping either the two `insertTab` positions or the two `setIconAt` indices - but not
-     * both - fails this.
+     * MUTATION: swap two icons in `showTabIcons`' table, or call it before the routes tab's `insertTab`, and this fails.
      */
     @Test
     public void testEachTabIconIsOnTheTabItNames() throws Exception
     {
-        // COMMENTS OUT FIRST: the file holds a commented-out `setIconAt`, which a rule matching the raw text could be
-        // satisfied by.
-        String source = SourceOf.withoutComments(SourceOf.declaration("public void setViewListener("));
+        String table = SourceOf.withoutComments(SourceOf.declaration("public void showTabIcons("));
+        java.util.Map<String, String> icons = new java.util.TreeMap<>();
+        java.util.regex.Matcher pair = java.util.regex.Pattern.compile("\\{this\\.(\\w+), (TAB_ICON_\\w+),").matcher(table);
 
-        // Where the routes panel is put back, and where the routes icon is put.
-        java.util.regex.Matcher moved = java.util.regex.Pattern
-            .compile("insertTab\\(\"Rout\"[^;]*?(\\d+)\\);").matcher(source);
+        while (pair.find()) icons.put(pair.group(1), pair.group(2));
 
-        assertTrue(moved.find(), "the routes tab is no longer moved at all - if the designer's order "
-            + "is wanted again, this test and the reorder should go together");
+        java.util.Map<String, String> expected = new java.util.TreeMap<>();
+        expected.put("layoutPanel", "TAB_ICON_LAYOUT");
+        expected.put("autoPanel", "TAB_ICON_AUTONOMY");
+        expected.put("RoutePanel", "TAB_ICON_ROUTES");
+        expected.put("KeyboardPanel", "TAB_ICON_KEYBOARD");
+        expected.put("stats", "TAB_ICON_STATS");
+        expected.put("logPanel", "TAB_ICON_LOG");
 
-        int routesAt = Integer.parseInt(moved.group(1));
+        assertEquals(icons, expected, "a tab's page is paired with another tab's icon, or has none");
 
-        assertEquals(iconIndex(source, "TAB_ICON_ROUTES"), routesAt,
-            "the routes panel is moved to tab " + routesAt + " and the routes icon is put on a "
-            + "different one, so the routes tab is wearing somebody else's picture");
+        String listener = SourceOf.withoutComments(SourceOf.declaration("public void setViewListener("));
+        int moved = listener.indexOf("insertTab(\"Rout\""), shown = listener.indexOf("showTabIcons();");
 
-        // And the keyboard tab, which is the one the routes tab displaced.
-        int keyboardAt = iconIndex(source, "TAB_ICON_KEYBOARD");
-
-        // WHERE it is, not merely that it differs: `iconIndex` answers -1 when the constant is never applied at all.
-        assertEquals(keyboardAt, 4,
-            "the keyboard icon is on tab " + keyboardAt + " rather than tab 4, so either it moved or "
-            + "- if this says -1 - it is never applied and that tab has no icon at all");
-
-        assertNotEquals(keyboardAt, routesAt,
-            "the routes icon and the keyboard icon are both set on tab " + routesAt + ", so one of "
-            + "them is overwriting the other and a tab is left with no icon at all");
-
-        // The two that were never asked to move, as a control: everything else could have been renumbered.
-        assertEquals(iconIndex(source, "TAB_ICON_LAYOUT"), 1, "the diagram tab has moved");
-        assertEquals(iconIndex(source, "TAB_ICON_AUTONOMY"), 2, "the autonomy tab has moved");
-    }
-
-    /** Which tab index an icon constant is applied to in TrainControlUI's text, or -1 when it is never applied. */
-    private int iconIndex(String source, String icon)
-    {
-        java.util.regex.Matcher at = java.util.regex.Pattern
-            .compile("setIconAt\\((\\d+), " + icon + "\\)").matcher(source);
-
-        return at.find() ? Integer.parseInt(at.group(1)) : -1;
+        assertTrue(moved >= 0 && shown > moved, "the icons are not applied after the routes tab is moved, so its "
+            + "title comes back beside its icon");
     }
 
     /**
