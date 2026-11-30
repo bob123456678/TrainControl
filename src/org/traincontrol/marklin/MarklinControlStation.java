@@ -5301,7 +5301,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         );
 
         JDialog dialog = optionPane.createDialog(I18n.t("ui.ipAddressInputTitle"));
-        // On top, as no window of ours is up to bring it back from behind another program's (OB-480)
+        // On top, so it is never left behind another program's window or the start-up notice (OB-480)
         dialog.setAlwaysOnTop(true);
 
         // The application's own icon (OB-105): with no owner window Swing would give it the coffee cup.  Quietly, since
