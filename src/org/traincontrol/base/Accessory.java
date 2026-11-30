@@ -290,7 +290,7 @@ abstract public class Accessory
         return numActuations;
     }
 
-    public void resetNumActuations()
+    synchronized public void resetNumActuations()
     {
         this.numActuations = 0;
     }
