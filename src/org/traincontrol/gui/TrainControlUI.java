@@ -13741,7 +13741,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void WindowClosed(java.awt.event.WindowEvent evt)//GEN-FIRST:event_WindowClosed
     {//GEN-HEADEREND:event_WindowClosed
         // Under the start-up notice the application is not up yet: the close ends it with nothing saved (OB-541)
-        if (contentBehindTheNotice != null) System.exit(0);
+        if (contentBehindTheNotice != null)
+        {
+            // Left on purpose with this version's window on screen: it started (FR-125)
+            org.traincontrol.util.SelfUpdate.reportStarted();
+            System.exit(0);
+        }
 
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
