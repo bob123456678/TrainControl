@@ -511,6 +511,29 @@ public class testSyncDifferences
         }
     }
 
+    /**
+     * The station's rename of a locomotive here is offered with a multi-unit set up beside it at its address, as
+     * without one: the multi-unit is no second match for the station's locomotive there.
+     *
+     * MUTATION: in `MarklinControlStation.differences`, leave out the `hasLinkedLocomotives` filter, and the rename is
+     * declined as an ambiguous address.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLocomotiveBesideAMultiUnitIsOfferedItsStationRename() throws Exception
+    {
+        try (StationRig rig = rig(station("SD ICE2", 1)))
+        {
+            here(rig, "SD ICE", 1, "SD Member", 5, "SD MU", 1);
+            assertEquals(rig.model.getLocByName("SD MU").setLinkedLocomotives(Collections.singletonMap("SD Member",
+                1.0)), 1, "precondition: the head was not linked");
+            RenameProposals d = synced(rig);
+
+            assertEquals(d.getRows().stream().map(r -> r.loco.getName() + " to " + r.stationName).collect(
+                Collectors.toList()), Collections.singletonList("SD ICE to SD ICE2"), "the rows");
+            assertEquals(d.getRefusedCount(), 0, "the rename was declined");
+        }
+    }
+
     /** The row of the locomotive here by this name, which must differ. */
     private static Row row(StationRig rig, RenameProposals d, String name)
     {

@@ -116,9 +116,9 @@ public final class SyncDifferencesWindow
     }
 
     /**
-     * Asks over owner about only's row, or with only null every row with something to answer but an ignored one's, and
-     * returns once it is closed: the answers by row, empty with nothing to ask, or null when canceled or closed.  On
-     * the event thread.
+     * Asks over owner about only's row, or with only null every row with something to answer but an ignored one's (one
+     * left to fix by hand still shows), and returns once it is closed: the answers by row, empty with nothing to ask,
+     * or null when canceled or closed.  On the event thread.
      */
     public static Map<Row, Answer> ask(Window owner, RenameProposals proposals, Locomotive only)
     {
