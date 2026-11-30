@@ -467,6 +467,8 @@ Tab icons provided by Freepik.
 
 * v3.1.4
     - New Features
+        - Autonomy
+            - In `Station Settings`, with `Different per side` ticked, the `Trains can stop here` list for a side trains cannot arrive from is grayed out, and hovering over it says why.
         - Interface
             - The keyboard tab has a `Show Counts` checkbox that shows on each key how many times its accessory has been switched, and a `Reset Counts` button that sets every count back to zero, after asking.
 * v3.1.3 [11/30/2026]

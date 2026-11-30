@@ -980,6 +980,27 @@ public class testTrainsBySide
             + " turn, and where the square is no station: " + Arrays.toString(none));
     }
 
+    /**
+     * A side trains may not arrive by stops no train, yet its run-through list still decides who passes from it, which
+     * is why Station Settings grays only its stop row (FR-291): from the barred east, MX 26 runs through, Q does not.
+     *
+     * MUTATION: have `Layout.barsPassing` read a copy's through cell only where it is a destination, and this fails.
+     */
+    @Test
+    public void testABarredSidesRunThroughListStillApplies() throws Exception
+    {
+        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.setStopsAndRunsThrough(approach, true, true);
+        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.setBarredArrivals(approach, Collections.singleton(Side.E));
+
+        Layout barred = build();
+
+        assertTrue(runsOver(barred, mx, "MainPlatform", "WestEnd"), "MX 26 cannot pass from the barred east");
+        assertFalse(runsOver(barred, q, "MainPlatform", "WestEnd"), "Q passed from the barred east against its list");
+    }
+
     private static List<String> said()
     {
         List<String> out = new ArrayList<>();
