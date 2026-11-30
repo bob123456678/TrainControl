@@ -12,8 +12,9 @@ says what each column means and how it is measured.
 Tokens come from the local Claude Code transcripts (~/.claude/projects/*/<session>.jsonl and
 */<session>/subagents/*.jsonl), read only, by lineage: a session counts whole when most of its turns in the window ran
 in the checkout or a builder worktree (a scratchpad/w-* folder; --root adds a folder), and an agent counts when its
-session counts or its brief names one of those.  Nothing depends on which worktrees still exist.  Each message id
-counts once, at its first timestamp, inside the window.
+session counts or its brief names one of those, or a file in the scratch folder holding them (any folder a
+scratchpad/w-* worktree seen in the transcripts sits in).  Nothing depends on which worktrees still exist.  Each
+message id counts once, at its first timestamp, inside the window.
 
 Work: the OB and FR ids that first-parent merges on dev name in their subject, and the ids leading the subject of any
 other commit between the two code refs ("FR-269, FR-270: ..."), plus tracker receipts that name the release and are
@@ -40,6 +41,7 @@ TRACKER = "docs/manual-tests/triage.db"
 ITEM = re.compile(r"\b(OB|FR)-(\d+)\b")
 TAG = re.compile(r"^v(\d+)_(\d+)_(\d+)$")
 WORKTREE = re.compile(r"[\\/]scratchpad[\\/]+w-[^\\/\"]+", re.I)
+SCRATCH = re.compile(r"((?:[a-z]:)?[\\/][^\"*?<>|\s]*?[\\/]scratchpad)[\\/]+w-", re.I)
 
 
 def git(*args):
@@ -62,9 +64,9 @@ def ours(cwd, roots):
     return bool(WORKTREE.search(c)) or any(c == r or c.startswith(r.rstrip(os.sep) + os.sep) for r in roots)
 
 
-def turns_of(path, roots):
+def turns_of(path, roots, scratch):
     """The transcript's first prompt, then each assistant turn: (id, time, model, usage, TrainControl cwd?, session,
-    agent, agents launched)."""
+    agent, agents launched).  Adds the scratch folders holding the builder worktrees its turns ran in to scratch."""
     agent = os.path.splitext(os.path.basename(path))[0] if os.path.basename(os.path.dirname(path)) == "subagents" else None
     prompt = None
 
@@ -89,6 +91,7 @@ def turns_of(path, roots):
             content = m.get("content") if isinstance(m.get("content"), list) else []
             launched = {c.get("id") for c in content if isinstance(c, dict) and c.get("name") in ("Agent", "Task")}
 
+            scratch.update(norm(f) for f in SCRATCH.findall(d.get("cwd") or ""))
             yield (m.get("id") or d.get("requestId") or d.get("uuid"), parse_time(d["timestamp"]), m["model"],
                    m["usage"], ours(d.get("cwd") or "", roots), d.get("sessionId"), agent, launched)
 
@@ -97,7 +100,7 @@ def tokens(projects, roots, start, end):
     """Per model [turns, input, cache writes, cache reads, output] of the TrainControl turns in (start, end], the
     sessions and agents they came from, each session's TrainControl share, and the agents launched by sessions whose
     agent transcripts are gone."""
-    roots, read, shares = [norm(r) for r in roots], [], {}
+    roots, read, shares, scratch = [norm(r) for r in roots], [], {}, set()
     files = (glob.glob(os.path.join(projects, "*", "*.jsonl"))
              + glob.glob(os.path.join(projects, "*", "*", "subagents", "*.jsonl")))
 
@@ -105,12 +108,13 @@ def tokens(projects, roots, start, end):
         if os.path.getmtime(path) < start.timestamp():
             continue
 
-        found = list(turns_of(path, roots))
+        found = list(turns_of(path, roots, scratch))
         prompt = os.path.normcase("".join(x for x in found if isinstance(x, str)).replace("\\\\", "\\"))
         found = [x for x in found if not isinstance(x, str)]
         agent = os.path.basename(os.path.dirname(path)) == "subagents"
         owner = os.path.basename(os.path.dirname(os.path.dirname(path)) if agent else path[:-len(".jsonl")])
         read.append((path, agent, owner, prompt, found))
+        scratch.update(norm(f) for f in SCRATCH.findall(prompt))
 
         if not agent:
             within = {t[0]: t[4] for t in found if start < t[1] <= end}
@@ -120,7 +124,8 @@ def tokens(projects, roots, start, end):
     seen, spawns = {}, {}
 
     for path, agent, owner, prompt, found in read:
-        counted = owner in whole or (agent and (bool(WORKTREE.search(prompt)) or any(r in prompt for r in roots)))
+        named = any(r in prompt for r in roots) or any(f + os.sep in prompt for f in scratch)
+        counted = owner in whole or (agent and named)
         lost = not agent and not os.path.isdir(os.path.join(path[:-len(".jsonl")], "subagents"))
 
         for t in found:
@@ -359,7 +364,11 @@ def selftest_tokens(work_dir):
                              line("k3", "2026-01-02T02:00:00Z", elsewhere, session="s3")],
         ("p1", "s1", "subagents", "agent-x.jsonl"): [line("x1", "2026-01-02T04:00:00Z", elsewhere)],
         ("p2", "s3", "subagents", "agent-y.jsonl"): [line("y1", "2026-01-02T04:00:00Z", repo, session="s3")],
-        ("p2", "s3", "subagents", "agent-z.jsonl"): [brief(tree),
+        ("p2", "s3", "subagents", "agent-q.jsonl"): [brief(os.path.dirname(tree)),
+                                                     line("q1", "2026-01-02T08:00:00Z", elsewhere, "m-b", session="s3")],
+        ("p2", "s3", "subagents", "agent-v.jsonl"): [brief(os.path.join(work_dir, "two", "scratchpad", "w-y")),
+                                                     line("v1", "2026-01-02T09:00:00Z", elsewhere, "m-b", session="s3")],
+        ("p2", "s3", "subagents", "agent-z.jsonl"): [brief(repo),
                                                      line("z1", "2026-01-02T07:00:00Z", elsewhere, "m-b", session="s3")],
     }
 
@@ -377,13 +386,15 @@ def selftest_tokens(work_dir):
     # s1 counts whole (b too, though run elsewhere): a once though written three times, its launches t1 and t4 on two of
     # its lines; c on the open start and d and i (01-03 01:00 UTC) after are out, h on the closed end is in; f
     # synthetic, g a user line.  s2 counts by its worktree turn and keeps no agent transcripts (t2, t3 missing).  s3
-    # is mostly elsewhere: k1 and its agent y out, though run in the checkout; z in by its brief; x in by its session.
-    assert got["models"] == {"m-a": [4, 4, 40, 400, 4000], "m-b": [2, 2, 20, 200, 2000]}, got["models"]
-    assert (got["sessions"], got["agents"], got["launched"], got["missing"]) == (3, 2, 4, 2), got
+    # is mostly elsewhere: k1 and its agent y out, though run in the checkout; z in by its brief naming the checkout, v
+    # by its brief naming a worktree, q by its brief naming a file in the scratch folder s2's worktree turn ran in; x
+    # in by its session.
+    assert got["models"] == {"m-a": [4, 4, 40, 400, 4000], "m-b": [4, 4, 40, 400, 4000]}, got["models"]
+    assert (got["sessions"], got["agents"], got["launched"], got["missing"]) == (3, 4, 4, 2), got
     assert got["shares"] == [(2, 3), (2, 2), (1, 3)], got["shares"]
 
     late = tokens(projects, [repo], parse_time("2026-01-02T03:00:00Z"), parse_time("2026-01-04"))
-    assert late["models"] == {"m-a": [4, 4, 40, 400, 4000], "m-b": [1, 1, 10, 100, 1000]}, late["models"]
+    assert late["models"] == {"m-a": [4, 4, 40, 400, 4000], "m-b": [3, 3, 30, 300, 3000]}, late["models"]
 
 
 def selftest_work(work_dir):
