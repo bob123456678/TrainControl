@@ -1740,7 +1740,7 @@ public class testDrivingFromTheKeyboard
      * Export Counts and Reset Counts are as tall as the app's other buttons (`AutonomyOverlayToggle.BUTTON_HEIGHT`),
      * not stretched to the MM2/DCC row (OB-556).
      *
-     * MUTATION: drop the `setPreferredSize` from `TrainControlUI.countsButton`, and this fails.
+     * MUTATION: set `cell.fill = GridBagConstraints.VERTICAL` for the buttons in `mountKeyboardPanel`, and this fails.
      */
     @Test
     public void testTheCountButtonsAreAsTallAsTheAppsButtons() throws Exception

@@ -4639,7 +4639,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         protocol.setOpaque(false);
         protocol.add(this.MM2);
         protocol.add(this.DCC);
-
         this.showCountsBox = new JCheckBox(I18n.t("acc.ui.showCounts"), Preference.KEYBOARD_COUNTS.flag());
         this.showCountsBox.setFont(this.MM2.getFont());
         this.showCountsBox.setOpaque(false);
@@ -4655,7 +4654,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             event -> AccessoryCountsExport.save(this));
 
         // The row is as wide as the keys, so Export Counts' right edge is the last key column's (FR-178); a grid bag
-        // keeps the buttons at their own height, centered on the row (OB-556).
+        // keeps the buttons at the app's button height, centered on the row, not stretched to it (OB-556).
         JPanel row = new JPanel(new GridBagLayout());
         row.setOpaque(false);
         GridBagConstraints cell = new GridBagConstraints();
@@ -4677,13 +4676,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardPanel.add(Box.createGlue(), at);
     }
 
-    /** A button of the keyboard tab's counts row: Bold 12, at the app's button height. */
+    /** A button of the keyboard tab's counts row, in Bold 12. */
     private static JButton countsButton(String key, String tip, java.awt.event.ActionListener action)
     {
         JButton b = UiStyle.button(new JButton(I18n.t(key)));
         b.setToolTipText(I18n.t(tip));
         b.setFocusable(false);
-        b.setPreferredSize(new Dimension(b.getPreferredSize().width, AutonomyOverlayToggle.BUTTON_HEIGHT));
         b.addActionListener(action);
         return b;
     }
