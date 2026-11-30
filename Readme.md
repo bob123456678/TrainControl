@@ -467,6 +467,8 @@ Tab icons provided by Freepik.
 
 * v3.1.4
     - New Features
+        - Autonomy
+            - In `Station Settings`, with `Different per side` ticked, the `Trains can stop here` list for a side trains cannot arrive from is grayed out, and hovering over it says why.
         - Interface
             - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
 * v3.1.3 [11/30/2026]
