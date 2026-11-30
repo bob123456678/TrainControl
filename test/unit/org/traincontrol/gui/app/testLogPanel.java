@@ -13,8 +13,8 @@ import org.traincontrol.util.I18n;
 import support.Components;
 
 /**
- * `LogPanel` on its own (FR-190, FR-257, FR-285): the level a key names, the boxes that hide a type, the search, newest on top, the plain text, the triangles beside the first
- * line of warnings and errors, and the cap.  `regression.testTheLogIsStampedAndExports` is its integration test,
+ * `LogPanel` on its own (FR-190, FR-257, FR-285): the level a key names, the boxes that hide a type, the search,
+ * newest on top, the plain text, the triangles beside the first line of warnings and errors, and the cap.  `regression.testTheLogIsStampedAndExports` is its integration test,
  * through the real window.
  */
 public class testLogPanel

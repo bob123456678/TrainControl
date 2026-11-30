@@ -137,7 +137,7 @@ public final class LogPanel extends JPanel
         add(this.scroll, BorderLayout.CENTER);
     }
 
-    /** The search filters as typed and takes the keyboard only when clicked; Escape clears it and gives it up (OB-548). */
+    /** The search filters as typed, takes the keyboard only when clicked, and gives it up on Escape (OB-548). */
     private void searchable()
     {
         this.search.setFocusable(false);
