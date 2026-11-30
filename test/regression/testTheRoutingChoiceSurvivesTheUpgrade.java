@@ -60,7 +60,10 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         if (realPrefs != null) Reflect.set(org.traincontrol.gui.TrainControlUI.class, null, "prefs", realPrefs);
 
-        if (ourPrefs != null) ourPrefs.removeNode();
+        // Emptied, not removed: compiled code may still read the swapped-in node as a constant (the field is final) and
+        // a window's queued events read it after this method, so removing it made them throw "Node has been removed" on
+        // the event thread, after the last test, where no test could take the fault (OB-552)
+        if (ourPrefs != null) ourPrefs.clear();
     }
 
     /** The key as it was spelled before the setting moved - written out, as the migration writes it. */
