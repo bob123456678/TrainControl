@@ -289,6 +289,11 @@ abstract public class Accessory
     {
         return numActuations;
     }
+
+    public void resetNumActuations()
+    {
+        this.numActuations = 0;
+    }
     
     // Helper methods to convert accessory state to human-readable strings
     

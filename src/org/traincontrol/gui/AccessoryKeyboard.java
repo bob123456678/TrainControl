@@ -49,6 +49,7 @@ public class AccessoryKeyboard extends JPanel
     }
 
     private static final Font NUMBER_FONT = new Font("Segoe UI", Font.BOLD, 12);
+    public static final Font COUNT_FONT = new Font("Segoe UI", Font.PLAIN, 11);
     private static final int KEY_HEIGHT = 43;
     private static final int NUMBER_HEIGHT = 16;
     private static final int TAB_HEIGHT = 26;
@@ -69,9 +70,6 @@ public class AccessoryKeyboard extends JPanel
 
         /** A half was clicked: the accessory at this address should go red or green. */
         void clicked(int address, boolean red);
-
-        /** The text for a pointer resting on this address, or null for none. */
-        String tooltip(int address);
     }
 
     private final Listener listener;
@@ -79,6 +77,9 @@ public class AccessoryKeyboard extends JPanel
     private final JLabel[] numbers = new JLabel[KEYS];
     private final Half[] reds = new Half[KEYS];
     private final Half[] greens = new Half[KEYS];
+    /** Each key's actuation count, or -1 for none; shown over the halves while `countsShown` (FR-289). */
+    private final int[] counts = new int[KEYS];
+    private boolean countsShown;
 
     private int page = 1;
 
@@ -87,6 +88,7 @@ public class AccessoryKeyboard extends JPanel
         super(new BorderLayout(0, 6));
 
         this.listener = listener;
+        java.util.Arrays.fill(this.counts, -1);
 
         this.setBackground(Color.WHITE);
         this.setFocusable(false);
@@ -161,6 +163,8 @@ public class AccessoryKeyboard extends JPanel
 
                 g.setColor(OUTLINE);
                 g.drawRoundRect(0, 0, this.getWidth() - 1, this.getHeight() - 1, 3, 3);
+                String count = AccessoryKeyboard.this.countShown(index + 1);
+                if (count != null) paintCount(g, count, AccessoryKeyboard.this.reds[index].getParent().getBounds());
             }
         };
 
@@ -169,20 +173,11 @@ public class AccessoryKeyboard extends JPanel
         key.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
 
         final int at = index;
-
-        JLabel number = new JLabel("", SwingConstants.CENTER)
-        {
-            @Override
-            public String getToolTipText(MouseEvent e)
-            {
-                return AccessoryKeyboard.this.listener.tooltip(AccessoryKeyboard.this.addressOf(at));
-            }
-        };
+        JLabel number = new JLabel("", SwingConstants.CENTER);
 
         number.setFont(NUMBER_FONT);
         number.setForeground(Color.BLACK);
         number.setPreferredSize(new Dimension(10, NUMBER_HEIGHT));
-        number.setToolTipText(" ");
         number.setCursor(HAND);
         this.numbers[index] = number;
 
@@ -259,6 +254,52 @@ public class AccessoryKeyboard extends JPanel
         g.setCursor(usable ? HAND : null);
         r.repaint();
         g.repaint();
+    }
+
+    /** Sets the count a key shows while counts are shown; -1 for none, as on an address the protocol does not have. */
+    public void setCount(int index, int count)
+    {
+        this.counts[index - 1] = count;
+        this.reds[index - 1].getParent().getParent().repaint();
+    }
+
+    /** Shows or hides every key's count. */
+    public void showCounts(boolean shown)
+    {
+        this.countsShown = shown;
+        this.repaint();
+    }
+
+    /** The count a key shows, or null while counts are hidden or the key has none. */
+    public String countShown(int index)
+    {
+        int count = this.counts[index - 1];
+        return !this.countsShown || count < 0 ? null : countText(count);
+    }
+
+    /** A count short enough for the narrowest key: five digits at most, then thousands or millions. */
+    public static String countText(int count)
+    {
+        if (count < 100000) return Integer.toString(count);
+        return count < 1000000 ? count / 1000 + "k" : count / 1000000 + "M";
+    }
+
+    /** A count centered over a key's halves, dark on a white plate so it reads on red, green and gray alike. */
+    private static void paintCount(Graphics g, String count, java.awt.Rectangle halves)
+    {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setFont(COUNT_FONT);
+        java.awt.FontMetrics fm = g2.getFontMetrics();
+        int w = fm.stringWidth(count) + 4;
+        int h = fm.getAscent() + 1;
+        int x = halves.x + (halves.width - w) / 2;
+        int y = halves.y + (halves.height - h) / 2;
+        g2.setColor(new Color(255, 255, 255, 210));
+        g2.fillRoundRect(x, y, w, h, 4, 4);
+        g2.setColor(Color.BLACK);
+        g2.drawString(count, x + 2, y + fm.getAscent());
+        g2.dispose();
     }
 
     /** The key on this page for an address, or 0 when it is on another page. */
@@ -384,15 +425,8 @@ public class AccessoryKeyboard extends JPanel
             this.setBorderPainted(false);
             this.setRolloverEnabled(true);
             this.setOpaque(false);
-            this.setToolTipText(" ");
             this.setCursor(HAND);
             this.addActionListener(e -> AccessoryKeyboard.this.listener.clicked(AccessoryKeyboard.this.addressOf(this.index), this.red));
-        }
-
-        @Override
-        public String getToolTipText(MouseEvent e)
-        {
-            return AccessoryKeyboard.this.listener.tooltip(AccessoryKeyboard.this.addressOf(this.index));
         }
 
         @Override

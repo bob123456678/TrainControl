@@ -466,6 +466,9 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.4
+    - New Features
+        - Interface
+            - The keyboard tab has a `Show Counts` checkbox that shows on each key how many times its accessory has been switched, and a `Reset Counts` button that sets every count back to zero, after asking.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy
