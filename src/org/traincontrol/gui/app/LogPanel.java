@@ -1,20 +1,30 @@
 package org.traincontrol.gui.app;
 
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Level;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.Icon;
@@ -25,11 +35,13 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
+import org.traincontrol.gui.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
@@ -41,14 +53,17 @@ import org.traincontrol.util.I18n;
  * key takes the level the key names ({@link #levelOf}), so it is the same in every language.  A gutter shows the red
  * or yellow triangle beside an error's or a warning's first line, a blank of the same width beside a notice.  The text
  * stays plain for selection, copy and Export Log.  Three boxes above the text (FR-257) hide the notices, the warnings
- * or the errors: every message stays kept, in order, and shows again when its box is ticked again.  The cap counts the
- * hidden messages too.  {@link #log} takes any thread; the rest is event thread.
+ * or the errors: every message stays kept, in order, and shows again when its box is ticked again.  The search box
+ * beside them (FR-285) hides the messages without its text, case ignored, the stamp not searched.  The cap counts
+ * the hidden messages too.  {@link #log} takes any thread; the rest is event thread.
  */
 public final class LogPanel extends JPanel
 {
     /** About five thousand lines: inserting at the front stays cheap for the life of a session. */
     static final int MAX_CHARS = 500000;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("HH:mm:ss");
+    /** The stamp and the space after it, which the search skips. */
+    private static final int STAMPED = "HH:mm:ss ".length();
     final JTextArea area = new JTextArea(5, 20);
     private final JScrollPane scroll = new JScrollPane(this.area);
     final Gutter gutter = new Gutter();
@@ -61,6 +76,15 @@ public final class LogPanel extends JPanel
     final JCheckBox infoBox;
     final JCheckBox warningBox;
     final JCheckBox errorBox;
+    final JTextField search = new JTextField(16);
+    /** The search text in lower case. */
+    private String needle = "";
+    /** A click elsewhere in the window that left the search the keyboard (its part takes none) gives it to the log. */
+    private final AWTEventListener pressAway = e ->
+    {
+        if (e.getID() == MouseEvent.MOUSE_RELEASED && e.getSource() != this.search && SwingUtilities.isDescendingFrom(
+            (Component) e.getSource(), SwingUtilities.getWindowAncestor(this))) this.area.requestFocusInWindow();
+    };
 
     private static final class Entry implements java.io.Serializable
     {
@@ -68,6 +92,8 @@ public final class LogPanel extends JPanel
         final Level level;
         String text;
         int lines;
+        /** Whether the text area holds it, as the boxes and search said when it came or last changed. */
+        boolean shown;
         Entry(Level level, String text)
         {
             this.level = level;
@@ -112,10 +138,56 @@ public final class LogPanel extends JPanel
         this.infoBox = box(row, "ui.log.showInfo", null);
         this.warningBox = box(row, "ui.log.showWarnings", this.warning);
         this.errorBox = box(row, "ui.log.showErrors", this.error);
+        row.add(Box.createHorizontalStrut(24));
+        row.add(UiStyle.label(I18n.t("ui.log.search")));
+        row.add(Box.createHorizontalStrut(6));
+        row.add(this.search);
+        row.add(Box.createHorizontalStrut(4));
+        row.add(InfoMark.label(I18n.t("ui.log.searchInfo")));
+        searchable();
         add(row, BorderLayout.NORTH);
         add(this.scroll, BorderLayout.CENTER);
     }
 
+    /** The search filters as typed, takes the keyboard only when clicked, and gives it up on Escape (OB-548). */
+    private void searchable()
+    {
+        this.search.setFocusable(false);
+        this.search.getDocument().addUndoableEditListener(e -> refilter());
+        this.search.addMouseListener(new MouseAdapter()
+        {
+            @Override
+            public void mousePressed(MouseEvent e)
+            {
+                LogPanel.this.search.setFocusable(true);
+                LogPanel.this.search.requestFocusInWindow();
+            }
+        });
+        this.search.addFocusListener(new FocusAdapter()
+        {
+            @Override
+            public void focusGained(FocusEvent e)
+            {
+                Toolkit.getDefaultToolkit().addAWTEventListener(LogPanel.this.pressAway, AWTEvent.MOUSE_EVENT_MASK);
+            }
+            @Override
+            public void focusLost(FocusEvent e)
+            {
+                Toolkit.getDefaultToolkit().removeAWTEventListener(LogPanel.this.pressAway);
+                if (!e.isTemporary()) LogPanel.this.search.setFocusable(false);
+            }
+        });
+        this.search.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clear");
+        this.search.getActionMap().put("clear", new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                LogPanel.this.search.setText("");
+                LogPanel.this.area.requestFocusInWindow();
+            }
+        });
+    }
     /** A type's show/hide box, its triangle close after; none takes the window's keys (OB-549). */
     private JCheckBox box(JPanel row, String key, Icon icon)
     {
@@ -139,11 +211,21 @@ public final class LogPanel extends JPanel
         return (level.intValue() >= Level.WARNING.intValue() ? this.warningBox : this.infoBox).isSelected();
     }
 
-    /** Shows the messages whose boxes are ticked, in their order, and no others. */
+    /** Whether a message is on show: its box is ticked and it holds the search text after its stamp. */
+    private boolean shows(Entry entry)
+    {
+        return shows(entry.level) && entry.text.toLowerCase(Locale.ROOT).indexOf(this.needle, STAMPED) >= 0;
+    }
+    /** Shows the messages whose boxes are ticked and that hold the search text, in their order, and no others. */
     private void refilter()
     {
+        this.needle = this.search.getText().toLowerCase(Locale.ROOT);
         StringBuilder shown = new StringBuilder();
-        for (Entry entry : this.entries) if (shows(entry.level)) shown.append(entry.text);
+        for (Entry entry : this.entries)
+        {
+            entry.shown = shows(entry);
+            if (entry.shown) shown.append(entry.text);
+        }
         this.area.setText(shown.toString());
         this.area.setCaretPosition(0);
         this.gutter.revalidate();
@@ -180,9 +262,11 @@ public final class LogPanel extends JPanel
         final String entry = LocalTime.now().format(STAMP) + " " + message + "\n";
         SwingUtilities.invokeLater(() ->
         {
-            this.entries.addFirst(new Entry(level, entry));
+            Entry added = new Entry(level, entry);
+            added.shown = shows(added);
+            this.entries.addFirst(added);
             this.chars += entry.length();
-            if (shows(level))
+            if (added.shown)
             {
                 // The newest line shows at the top, but a sideways position the reader chose stays (OB-471)
                 int across = this.scroll.getHorizontalScrollBar().getValue();
@@ -207,7 +291,7 @@ public final class LogPanel extends JPanel
             Entry last = this.entries.getLast();
             int cut = Math.min(excess, last.text.length());
             // The oldest message's text ends the shown text only while it is shown
-            if (shows(last.level))
+            if (last.shown)
             {
                 try
                 {
@@ -238,7 +322,7 @@ public final class LogPanel extends JPanel
 
         for (Entry entry : this.entries)
         {
-            if (!shows(entry.level)) continue;
+            if (!entry.shown) continue;
             if (start == line) return entry.level;
             start += entry.lines;
             if (start > line) break;
