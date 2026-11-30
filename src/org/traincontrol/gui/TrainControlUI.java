@@ -5159,8 +5159,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Lets the locomotive keys work anywhere in this window.  A post-processor, not a dispatcher: it sees only keys
-     * the focused component left unconsumed, skips text components, and answers no outside this window (it is global
-     * to the JVM).
+     * the focused component left unconsumed, skips editable text components, and answers no outside this window (it is
+     * global to the JVM).
      */
     private void letTheWholeWindowDriveTrains()
     {
@@ -5180,8 +5180,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             if (owner == null) return false;
             if ((owner instanceof Window ? owner : SwingUtilities.getWindowAncestor(owner)) != this) return false;
 
-            // A text component claims a letter on KEY_TYPED, after this, so the consumed test cannot cover typing.
-            if (owner instanceof JTextComponent) return false;
+            // A text box claims a letter on KEY_TYPED, after this, so the consumed test cannot cover typing; the read-only
+            // log types nothing, so its letters drive trains (OB-548).
+            if (owner instanceof JTextComponent && ((JTextComponent) owner).isEditable()) return false;
 
             // Insurance, not a measured need: the map is also a KeyListener on the tabbed pane and some panels, so a
             // handled event could fire every shortcut twice.

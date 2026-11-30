@@ -25,8 +25,8 @@ import support.Reflect;
  * (OB-170) cannot work when the operator is USING what has it.  `letTheWholeWindowDriveTrains` registers a key event
  * POST processor for keys that came back unconsumed.  Its claims: it reaches a component that is not the keyboard, and
  * the run keys reach it wherever the keyboard is; it does NOT fire twice when the focused component is one the map
- * listens to, it leaves a text component's letters alone, and a dialog the window owns keeps its keys.  ON THE FROZEN
- * RAILWAY, never `cs2_sample_layout`.
+ * listens to, it leaves an editable text box's letters alone, and a dialog the window owns keeps its keys.  ON THE
+ * FROZEN RAILWAY, never `cs2_sample_layout`.
  *
  * MUTATION: remove the `letTheWholeWindowDriveTrains()` call from `display()` (first test, and the third's control);
  * drop the `JTextComponent` guard (third).  The second test is not mutation-backed and says so.
@@ -365,6 +365,80 @@ public class testTheKeyMapReachesTheWholeWindow
             + " (the keyboard was held by " + places + ")");
     }
 
+    /**
+     * The read-only log is no place to type: a letter pressed while its text holds the keyboard picks a locomotive, and
+     * Control+C there still copies; an editable box keeps its letters (OB-548).  Each key is handed to the component as
+     * the focus manager hands one to the focus owner (its own bindings, then the post-processors), so the claim needs
+     * no real focus and runs on a hidden desktop.
+     *
+     * MUTATION: drop `&& ((JTextComponent) owner).isEditable()` from the text guard in `letTheWholeWindowDriveTrains`
+     * (the log's letter); drop the whole guard (the editable box's letter); `setFocusable(false)` on `LogPanel.area`
+     * (Control+C).
+     */
+    @Test
+    public void testTheReadOnlyLogPassesItsLettersOn() throws Exception
+    {
+        int wasOn = tabs().getSelectedIndex();
+
+        try
+        {
+            javax.swing.JTextArea log = (javax.swing.JTextArea) Reflect.get(
+                org.traincontrol.gui.app.LogPanel.class, field("logView"), "area");
+            java.awt.Component logTab = (java.awt.Component) field("logPanel");
+            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
+            Components.drain(5);
+
+            javax.swing.JButton before = currentButton();
+            int letter = aLetterOtherThan(before);
+            hand(log, letter, 0);
+
+            assertSame(currentButton(), mapping().get(letter), "a letter pressed while the read-only log held the "
+                + "keyboard picked no locomotive: nothing can be typed there, so the letter is a shortcut (OB-548)");
+
+            final boolean[] copied = {false};
+            javax.swing.TransferHandler real = log.getTransferHandler();
+            log.setTransferHandler(new javax.swing.TransferHandler()
+            {
+                @Override
+                public void exportToClipboard(javax.swing.JComponent from, java.awt.datatransfer.Clipboard to, int how)
+                {
+                    copied[0] = true;
+                }
+            });
+            try
+            {
+                hand(log, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+            }
+            finally
+            {
+                log.setTransferHandler(real);
+            }
+
+            org.testng.Assert.assertTrue(copied[0], "Control+C in the log no longer copies its selection");
+
+            javax.swing.text.JTextComponent typing = findSomewhereToType();
+            assertNotNull(typing, "no tab has an editable text box, so the other half cannot be asked");
+            javax.swing.JButton picked = currentButton();
+            hand(typing, aLetterOtherThan(picked), 0);
+
+            assertSame(currentButton(), picked, "a letter typed into an editable "
+                + typing.getClass().getSimpleName() + " also picked a locomotive");
+        }
+        finally
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
+            Components.drain(5);
+        }
+    }
+
+    /** A key handed to a component as the focus manager hands one to the focus owner, without the desktop's focus. */
+    private static void hand(java.awt.Component to, int keyCode, int modifiers) throws Exception
+    {
+        javax.swing.SwingUtilities.invokeAndWait(() -> to.dispatchEvent(new java.awt.event.KeyEvent(to,
+            java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), modifiers, keyCode, (char) keyCode)));
+        Components.drain(5);
+    }
+
     private static boolean autonomyRuns()
     {
         return model.hasAutoLayout() && model.getAutoLayout().isRunning();
@@ -540,14 +614,14 @@ public class testTheKeyMapReachesTheWholeWindow
         return null;
     }
 
-    /** A place in this window somebody could be typing in. */
+    /** A place in this window somebody could be typing in: editable, as the read-only log passes letters on. */
     private static javax.swing.text.JTextComponent somewhereToType(java.awt.Container in)
     {
         for (java.awt.Component child : in.getComponents())
         {
             // SHOWING AND FOCUSABLE, because this one has to actually take the keyboard.
             if (child instanceof javax.swing.text.JTextComponent && child.isEnabled()
-                && child.isShowing() && child.isFocusable())
+                && child.isShowing() && child.isFocusable() && ((javax.swing.text.JTextComponent) child).isEditable())
             {
                 return (javax.swing.text.JTextComponent) child;
             }

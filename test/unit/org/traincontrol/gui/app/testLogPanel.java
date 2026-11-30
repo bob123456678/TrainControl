@@ -354,4 +354,46 @@ public class testLogPanel
         tick(panel.warningBox, true);
         assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
     }
+
+    /**
+     * The boxes sit flush with the log's left edge and take no keyboard from the window's keys, and a triangle sits
+     * right beside its own box, clearly nearer to it than to the next box (OB-549).
+     *
+     * MUTATION: in `LogPanel.box`, drop `box.setFocusable(false)`; give the row's FlowLayout its old gap of 8 (flush
+     * and spacing); drop the strut of 3 (beside).
+     */
+    @Test
+    public void testTheBoxesSitFlushAndEachTriangleBesideItsOwn() throws Exception
+    {
+        int[] measured = Components.onTheEventThread(() ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            panel.doLayout();
+            java.awt.Container row = panel.warningBox.getParent();
+            row.doLayout();
+
+            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
+            java.awt.Component triangle = null;
+            for (java.awt.Component part : row.getComponents())
+            {
+                if (triangle == null && part instanceof javax.swing.JLabel && part.getX() > panel.warningBox.getX())
+                {
+                    triangle = part;
+                }
+            }
+            JCheckBox box = panel.warningBox;
+            JCheckBox next = panel.errorBox;
+            int focusable = 0;
+            for (JCheckBox each : new JCheckBox[] {panel.infoBox, box, next}) if (each.isFocusable()) focusable++;
+            return new int[] {row.getX() + panel.infoBox.getX() + panel.infoBox.getInsets().left - log.getX(),
+                triangle.getX() - (box.getX() + box.getWidth() - box.getInsets().right),
+                next.getX() + next.getInsets().left - triangle.getX() - triangle.getWidth(), focusable};
+        });
+
+        assertEquals(measured[3], 0, "boxes that take the keyboard from the locomotive keys");
+        assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
+        assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
+            + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
+    }
 }

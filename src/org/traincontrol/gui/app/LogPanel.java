@@ -11,6 +11,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.logging.Level;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -92,7 +94,7 @@ public final class LogPanel extends JPanel
         ToolTipManager.sharedInstance().registerComponent(this.gutter);
         this.scroll.setRowHeaderView(this.gutter);
         setOpaque(false);
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         row.setOpaque(false);
         this.infoBox = box(row, "ui.log.showInfo", null);
         this.warningBox = box(row, "ui.log.showWarnings", this.warning);
@@ -101,14 +103,21 @@ public final class LogPanel extends JPanel
         add(this.scroll, BorderLayout.CENTER);
     }
 
-    /** A ticked box that shows or hides its type, followed by the type's triangle when it has one. */
+    /**
+     * A ticked box that shows or hides its type, followed close by the type's triangle when it has one; the first sits
+     * flush with the log's left edge, and none takes the keyboard from the window's keys (OB-549).
+     */
     private JCheckBox box(JPanel row, String key, Icon icon)
     {
         JCheckBox box = new JCheckBox(I18n.t(key), true);
         box.setFont(UiStyle.LABEL_FONT);
         box.setOpaque(false);
+        box.setFocusable(false);
+        box.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
         box.addActionListener(e -> refilter());
+        if (row.getComponentCount() > 0) row.add(Box.createHorizontalStrut(16));
         row.add(box);
+        if (icon != null) row.add(Box.createHorizontalStrut(3));
         if (icon != null) row.add(new JLabel(icon));
         return box;
     }
