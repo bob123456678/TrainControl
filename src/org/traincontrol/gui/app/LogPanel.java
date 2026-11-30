@@ -79,11 +79,11 @@ public final class LogPanel extends JPanel
     final JTextField search = new JTextField(16);
     /** The search text in lower case. */
     private String needle = "";
-    /** While the search has the keyboard, a press elsewhere in the tab gives it to the log: most parts take none. */
+    /** A click elsewhere in the window that left the search the keyboard (its part takes none) gives it to the log. */
     private final AWTEventListener pressAway = e ->
     {
-        if (e.getID() == MouseEvent.MOUSE_PRESSED && e.getSource() != this.search
-            && SwingUtilities.isDescendingFrom((Component) e.getSource(), this)) this.area.requestFocusInWindow();
+        if (e.getID() == MouseEvent.MOUSE_RELEASED && e.getSource() != this.search && SwingUtilities.isDescendingFrom(
+            (Component) e.getSource(), SwingUtilities.getWindowAncestor(this))) this.area.requestFocusInWindow();
     };
 
     private static final class Entry implements java.io.Serializable
