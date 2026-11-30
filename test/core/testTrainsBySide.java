@@ -1105,4 +1105,41 @@ public class testTrainsBySide
             scenario.getModel().renameLoc(now, was);
         }
     }
+
+    /**
+     * Automation.md's Example 5, set up by blacklist: Changing direction May, cells per side, Q blacklisted under Run
+     * through from the east and the only train on the Stop list from the east.  Q may be sent there and turns; the
+     * others run over it and are never sent to stop there.
+     *
+     * MUTATION: have `Layout.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the
+     * stop cell from `Point.excludes` and MX 26 and the plain train are offered the copy; have `Layout.barsPassing`
+     * answer false and Q runs east to west.
+     */
+    @Test
+    public void testOneTrainTurnsWhereTheOthersRunThrough() throws Exception
+    {
+        st31();
+        session.setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
+
+        Layout railway = build();
+        Point turning = copy(railway, "E", true);
+
+        assertEquals(endsFrom(railway, q, "MainPlatform"), Collections.singletonList(turning.getName()),
+            "Q may not be sent to the copy it turns on, or may be sent to another");
+        assertFalse(runsOver(railway, q, "MainPlatform", "WestEnd"), "Q runs east to west over a station it is barred from");
+
+        List<List<Edge>> setOff = pathsFrom(railway, q, copy(railway, "W", false));
+
+        assertFalse(setOff.isEmpty(), "Q standing on the plain copy has no route, so it cannot turn");
+
+        for (List<Edge> path : setOff) assertEquals(path.get(0).getStart(), turning, "Q set off without turning: " + path);
+
+        for (Locomotive other : Arrays.asList(mx, plain))
+        {
+            assertTrue(runsOver(railway, other, "MainPlatform", "WestEnd"), other.getName() + " cannot run through");
+            assertTrue(runsOver(railway, other, "WestEnd", "MainPlatform"), other.getName() + " cannot run through");
+            assertEquals(endsFrom(railway, other, "MainPlatform"), Collections.emptyList(), other.getName() + " sent there");
+            assertEquals(endsFrom(railway, other, "WestEnd"), Collections.emptyList(), other.getName() + " sent there");
+        }
+    }
 }
