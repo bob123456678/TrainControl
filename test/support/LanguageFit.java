@@ -346,6 +346,13 @@ public final class LanguageFit
     public static List<String> measure(Ledger ledger, String window, String language, RootPaneContainer frame,
         int[] inspected)
     {
+        return measure(ledger, window, language, frame, inspected, true);
+    }
+
+    /** {@link #measure}, with {@link #alignment} only when `align`. */
+    public static List<String> measure(Ledger ledger, String window, String language, RootPaneContainer frame,
+        int[] inspected, boolean align)
+    {
         Window w = (Window) frame;
         JComponent content = (JComponent) frame.getContentPane();
         Walk walk = new Walk(ledger, window, language, content);
@@ -395,7 +402,7 @@ public final class LanguageFit
 
         titles(content, walk.found);
 
-        walk.found.addAll(alignment(window, language, frame));
+        if (align) walk.found.addAll(alignment(window, language, frame));
 
         return walk.found;
     }
@@ -536,7 +543,43 @@ public final class LanguageFit
     private static String kind(Component c)
     {
         return c instanceof javax.swing.JSlider ? "slider" : c instanceof javax.swing.JComboBox ? "combo box"
-            : c instanceof javax.swing.JSpinner ? "spinner" : c instanceof javax.swing.JTextField ? "text field" : null;
+            : c instanceof javax.swing.JSpinner ? "spinner" : c instanceof javax.swing.JTextField ? "text field"
+            : c instanceof javax.swing.JCheckBox ? "check box" : c instanceof javax.swing.JRadioButton ? "radio button"
+            : null;
+    }
+
+    /** {@link #kind} of a column member: a check box or radio button is one only as the first toggle in its row. */
+    private static String member(Component c)
+    {
+        for (Component d : c.getParent().getComponents())
+        {
+            if (c instanceof javax.swing.JToggleButton && d instanceof javax.swing.JToggleButton && d.isVisible()
+                && d.getX() < c.getX() && d.getY() < c.getY() + c.getHeight() / 2
+                && c.getY() + c.getHeight() / 2 < d.getY() + d.getHeight()) return null;
+        }
+
+        return kind(c);
+    }
+
+    /** Two controls of a kind meant to run one width: asking for one, or holding the same columns or items. */
+    private static boolean twins(Component c, Component d)
+    {
+        return c.getPreferredSize().width == d.getPreferredSize().width || c instanceof javax.swing.JTextField
+            && ((javax.swing.JTextField) c).getColumns() > 0
+            && ((javax.swing.JTextField) c).getColumns() == ((javax.swing.JTextField) d).getColumns()
+            || c instanceof javax.swing.JComboBox && !items(c).isEmpty() && items(c).equals(items(d));
+    }
+
+    private static List<String> items(Component c)
+    {
+        List<String> out = new ArrayList<>();
+
+        for (int i = 0; i < ((javax.swing.JComboBox<?>) c).getItemCount(); i++)
+        {
+            out.add(String.valueOf(((javax.swing.JComboBox<?>) c).getItemAt(i)));
+        }
+
+        return out;
     }
 
     private static void alignIn(Container parent, List<String> lines, List<Component[]> parts)
@@ -550,9 +593,9 @@ public final class LanguageFit
             if (!c.isVisible() || c.getWidth() <= 0 || c instanceof org.traincontrol.gui.LayoutLabel
                 || c instanceof org.traincontrol.gui.widgets.StationCaption) continue;
 
-            if (kind(c) != null) kinds.computeIfAbsent(kind(c), k -> new ArrayList<>()).add(c);
+            if (member(c) != null) kinds.computeIfAbsent(member(c), k -> new ArrayList<>()).add(c);
 
-            if (kind(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
+            if (member(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
 
             if (kind(c) != null || c instanceof AbstractButton) controls.add(c);
             else if (c instanceof JLabel && textOf(c) != null && !textOf(c).trim().isEmpty()) captions.add(c);
@@ -561,13 +604,14 @@ public final class LanguageFit
 
         List<List<Component>> columns = columns(kinds, Component::getBounds, false, lines, parts);
 
-        // A caption over a column that runs past it pushes the column beside it (OB-547)
+        // A caption over a column of fields running past it pushes the column beside it (OB-547)
         for (List<Component> column : columns)
         {
             int x = most(column, c -> c.getX()).getX();
             int right = column.stream().mapToInt(c -> c.getX() + c.getWidth()).max().getAsInt();
 
-            if (columns.stream().noneMatch(o -> o.get(0).getX() >= right)) continue;
+            if (column.get(0) instanceof javax.swing.JToggleButton
+                || columns.stream().noneMatch(o -> o.get(0).getX() >= right)) continue;
 
             for (Component l : parent.getComponents())
             {
@@ -630,6 +674,9 @@ public final class LanguageFit
         for (Map.Entry<String, List<Component>> e : kinds.entrySet())
         {
             List<Component> all = e.getValue();
+
+            // A check box or radio button lines up with its own kind only: it often stands in a caption column or a bar
+            if (e.getKey().equals("control")) all.removeIf(c -> c instanceof javax.swing.JToggleButton);
             List<Component> column = new ArrayList<>();
 
             all.sort(java.util.Comparator.comparingInt(c -> box.apply(c).x));
@@ -684,8 +731,9 @@ public final class LanguageFit
             {
                 if (across && c.getParent() == at.getParent() || mixed && kind(c).equals(kind(at))) continue;
 
-                lines.add(where + kind + " " + called(c) + " starts at x " + box.apply(c).x + ", its column (" + called(at)
-                    + ") at x " + box.apply(at).x + " (widths " + c.getWidth() + ", " + at.getWidth() + ")");
+                lines.add(where + kind(c) + " " + called(c) + " starts at x " + box.apply(c).x + ", its column ("
+                    + called(at) + ") at x " + box.apply(at).x + " (widths " + c.getWidth() + ", " + at.getWidth()
+                    + ")");
                 parts.add(new Component[] {c, at});
                 continue;
             }
@@ -696,7 +744,7 @@ public final class LanguageFit
 
             for (Component d : column)
             {
-                if (box.apply(d).x == box.apply(at).x && d.getPreferredSize().width == c.getPreferredSize().width
+                if (box.apply(d).x == box.apply(at).x && twins(c, d)
                     && (!across || d == c || d.getParent() != c.getParent())) same.add(d);
             }
 
@@ -705,7 +753,7 @@ public final class LanguageFit
             if (c.getWidth() != wide.getWidth())
             {
                 lines.add(where + kind + " " + called(c) + " is " + c.getWidth() + " px wide at x " + box.apply(c).x + ", "
-                    + called(wide) + " " + wide.getWidth() + ", asking for the same " + c.getPreferredSize().width);
+                    + called(wide) + " " + wide.getWidth() + ", its twin");
                 parts.add(new Component[] {c, wide});
             }
             else if (c instanceof javax.swing.JSlider)
@@ -734,9 +782,9 @@ public final class LanguageFit
         {
             if (!c.isVisible() || c.getWidth() <= 0) continue;
 
-            if (kind(c) != null) kinds.computeIfAbsent(kind(c), k -> new ArrayList<>()).add(c);
+            if (member(c) != null) kinds.computeIfAbsent(member(c), k -> new ArrayList<>()).add(c);
 
-            if (kind(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
+            if (member(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
             else if (c instanceof Container && !(c instanceof AbstractButton)) gather((Container) c, kinds);
         }
     }

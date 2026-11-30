@@ -82,8 +82,9 @@ public class testEveryLanguageFits
     }
 
     /**
-     * The alignment rule can fail (FR-286): a field 3 px off its column, a combo box narrower than its twin, and a caption
-     * running into the field in its row are each found; the same controls in line, and an X button beside a field, are not.
+     * The alignment rule can fail (FR-286): a field, a check box and a spinner 3 px off their column, a combo box and a
+     * field set to another width than their twins (same items, same columns), and a caption running into the field in
+     * its row are each found; controls in line, an X button beside a field and a row's second check box are not.
      *
      * MUTATION: set `LanguageFit.COLUMN` to 0, so no two fields make a column, and the field 3 px off is not found.
      */
@@ -97,21 +98,36 @@ public class testEveryLanguageFits
         javax.swing.JTextField one = new javax.swing.JTextField(10);
         javax.swing.JTextField two = new javax.swing.JTextField(10);
         javax.swing.JComboBox<String> three = new javax.swing.JComboBox<>(new String[] {"a"});
-        javax.swing.JComboBox<String> four = new javax.swing.JComboBox<>(new String[] {"b"});
+        javax.swing.JComboBox<String> four = new javax.swing.JComboBox<>(new String[] {"a"});
         javax.swing.JButton x = new javax.swing.JButton("X");
+        javax.swing.JTextField five = new javax.swing.JTextField(10);
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox("on");
+        javax.swing.JCheckBox yes = new javax.swing.JCheckBox("yes");
+        javax.swing.JCheckBox no = new javax.swing.JCheckBox("no");
+        javax.swing.JSpinner spin = new javax.swing.JSpinner();
 
-        java.util.Arrays.asList(caption, one, two, three, four, x).forEach(form::add);
+        java.util.Arrays.asList(caption, one, two, three, four, x, five, box, yes, no, spin).forEach(form::add);
         caption.setBounds(0, 0, 90, 24);
         one.setBounds(100, 0, 120, 24);
         two.setBounds(100, 30, 120, 24);
         three.setBounds(100, 60, 120, 24);
         four.setBounds(100, 90, 120, 24);
         x.setBounds(104, 120, 24, 24);
+        five.setBounds(100, 150, 120, 24);
+        box.setBounds(100, 180, 120, 24);
+        yes.setBounds(100, 210, 36, 24);
+        no.setBounds(136, 210, 40, 24);
+        spin.setBounds(100, 240, 60, 24);
 
         assertEquals(LanguageFit.outOfLine(form), new ArrayList<String>(), "controls in line were called out of line");
 
         two.setLocation(103, 30);
+        four.setPreferredSize(new Dimension(four.getPreferredSize().width + 20, 24));
         four.setSize(110, 24);
+        five.setFont(five.getFont().deriveFont(24f));
+        five.setSize(130, 24);
+        box.setLocation(103, 180);
+        spin.setLocation(103, 240);
         caption.setText("A caption far too long for its ninety pixels");
         caption.setSize(caption.getPreferredSize().width, 24);
 
@@ -121,9 +137,15 @@ public class testEveryLanguageFits
             "a field 3 px off its column was not found: " + found);
         assertTrue(found.stream().anyMatch(f -> f.startsWith("combo box") && f.contains("110 px wide")),
             "a combo box 10 px narrower than its twin was not found: " + found);
+        assertTrue(found.stream().anyMatch(f -> f.startsWith("text field") && f.contains("130 px wide")),
+            "a field 10 px wider than its twin was not found: " + found);
+        assertTrue(found.stream().anyMatch(f -> f.startsWith("check box") && f.contains("starts at x 103")),
+            "a check box 3 px off its column was not found: " + found);
+        assertTrue(found.stream().anyMatch(f -> f.startsWith("mixed kinds: spinner") && f.contains("starts at x 103")),
+            "a spinner 3 px off its column was not found: " + found);
         assertTrue(found.stream().anyMatch(f -> f.startsWith("caption")), "a caption over its field was not found: "
             + found);
-        assertEquals(found.size(), 3, "more than the three were found: " + found);
+        assertEquals(found.size(), 6, "more than the six were found: " + found);
     }
 
     /**
