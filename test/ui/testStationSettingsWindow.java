@@ -3892,10 +3892,11 @@ public class testStationSettingsWindow
 
     /**
      * The window keeps its width while open, whatever is edited (Adam: "we don't want it to get wider as station edits
-     * change"), in English, German and Polish at 100% and 150%, with nothing cut off: the form and the table still fit.
+     * change"), in English, German and Polish at 100% and 150%, with nothing cut off: the form and the table still fit,
+     * and a long list leaves its pencil and X in sight.
      *
      * MUTATION: drop `lockTheWidth`'s columns, or have `pack` take the width it asks for, and this fails on the edit that
-     * moves it.
+     * moves it; drop `StationSettingsWindow.setting`'s minimum width, and it fails on the long lists.
      */
     @Test(timeOut = 420000)
     public void testTheWidthNeverChanges() throws Exception
@@ -4007,6 +4008,24 @@ public class testStationSettingsWindow
         StationDoors.press(window, "station.fullAutonomy");
         StationDoors.current(window);
         assertTheWidthHolds(window, width, where + ", long lists");
+
+        // A long list gives way, so its pencil and X stay in sight right after it (OB-555)
+        Components.onTheEventThread(() ->
+        {
+            java.awt.Component form = Components.named(window, "station.form", java.awt.Component.class);
+
+            for (String each : new String[] {"station.exitGuardChange", "station.exitGuardReset", "station.entryGuardChange",
+                "station.unavailableChoose", "station.unavailableReset"})
+            {
+                java.awt.Component x = Components.named(window, each, java.awt.Component.class);
+                java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(x.getParent(), x.getBounds(), form);
+
+                assertTrue(x.isShowing() && at.x + at.width <= form.getWidth(), each + " is cut off by a long list at " + at
+                    + " in a form " + form.getWidth() + " wide, after: " + where);
+            }
+
+            return null;
+        });
 
         // Folded again, and on to another square, which may have other sides
         StationDoors.press(window, "station.advanced");

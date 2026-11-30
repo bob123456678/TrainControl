@@ -466,6 +466,9 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.4
+    - New Features
+        - Autonomy
+            - In `Station Settings`, with `Different per side` ticked, the lists for a side trains cannot arrive from are grayed out, and hovering over them says why.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy

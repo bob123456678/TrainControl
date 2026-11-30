@@ -268,6 +268,72 @@ public class testAllowedTrainsPerSide
     }
 
     /**
+     * Unticking a side under May arrive from grays both its rows, each label and choice saying why, and keeps its lists;
+     * the other side's rows stay live, and ticking it again brings the rows back (FR-291).
+     *
+     * MUTATION: drop `&& !shut` from `sideRow`'s refill, or set no tooltip there, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testASideTrainsCannotArriveFromGraysItsRows() throws Exception
+    {
+        on(() ->
+        {
+            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
+            for (Side side : new Side[] {Side.W, Side.E})
+            {
+                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
+            }
+        });
+
+        StationSettingsWindow window = opened();
+        String lists = grid();
+        String why = AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut", I18n.t("autosetup.ui.sideW"),
+            I18n.t("autosetup.ui.menuArrivalsGroup")));
+
+        assertTrue(rowsLive(window, "W", true) && rowsLive(window, "E", true), "precondition: a row is gray");
+
+        StationDoors.press(window, "station.arrive.W");
+
+        assertTrue(Components.onTheEventThread(() -> session.getBarredArrivals(approach).contains(Side.W)),
+            "precondition: unticking the west did not bar it");
+        assertTrue(rowsLive(window, "W", false), "a row of a side trains cannot arrive from takes clicks");
+        assertTrue(rowsLive(window, "E", true), "a row of a side trains arrive from grayed");
+        assertEquals(grid(), lists, "graying a side's rows changed its lists");
+        assertEquals(shown(window, "station.which.W.through"), I18n.t("autosetup.ui.stationWhichBlack"),
+            "a grayed row does not show its list");
+
+        for (String part : new String[] {".stop.label", ".stop", ".through.label", ".through"})
+        {
+            assertEquals(tip(window, "station.which.W" + part), why, part + " of the west does not say why it is gray");
+            assertEquals(tip(window, "station.which.E" + part), null, part + " of the east says it is gray");
+        }
+
+        StationDoors.press(window, "station.arrive.W");
+
+        assertTrue(rowsLive(window, "W", true), "a side allowed again keeps its rows gray");
+        assertEquals(tip(window, "station.which.W.stop.label"), null, "a side allowed again still says why it is gray");
+    }
+
+    /** Whether both rows of this side are live as wanted: label, choice, pencil and names. */
+    private static boolean rowsLive(StationSettingsWindow window, String side, boolean wanted)
+    {
+        for (String kind : new String[] {".stop", ".through"})
+        {
+            for (String part : new String[] {".label", "", ".choose", ".names"})
+            {
+                if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static String tip(StationSettingsWindow window, String name)
+    {
+        return Components.onTheEventThread(() -> Components.named(window, name, JComponent.class).getToolTipText());
+    }
+
+    /**
      * On a square never set, the line's X with Yes writes nothing, not even an empty entry for the square, leaves the
      * setup as clean or dirty as it was, and unticks.
      *
