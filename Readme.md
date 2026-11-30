@@ -465,7 +465,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
-* v3.1.3
+* v3.1.3 [11/30/2026]
     - New Features
         - Autonomy
             - `Allowed trains` in `Station Settings` can now be set separately for each side a train arrives from: tick `Different per side`, and lists appear under `Trains can stop here` and `Trains can pass through`.
