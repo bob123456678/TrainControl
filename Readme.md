@@ -496,6 +496,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Exclude Page` was cut off when setting up autonomy in the track diagram editor in German on Linux.
             - Fixed a bug where `Sort by:` and its choices ran past the right edge when opening the `Routes` tab in German on Linux.
             - Fixed a bug where the `Autonomy Settings` page and the start button above it were cut off when using TrainControl in Spanish, French, Italian or Polish.
+            - Fixed a bug where the sliders did not line up with each other when you opened the `Autonomy Settings` page, most visibly in Spanish, French and Polish.
         - Autonomy
             - Fixed a bug where a new, empty autonomy setup did not start with the settings of a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
             - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now tries again as it closes, and asks before closing if it still cannot.
