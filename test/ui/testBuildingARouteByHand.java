@@ -432,7 +432,7 @@ public class testBuildingARouteByHand
         final String label = CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE);
         final String loc = model().getLocList().get(0);
 
-        assertEquals(I18n.root("route.kind.LOCOMOTIVE_REVERSE"), "Loc. Stop & Reverse Direction", "the command's English"
+        assertEquals(I18n.root("route.kind.LOCOMOTIVE_REVERSE"), "Locomotive Stop & Reverse Direction", "the command's English"
             + " name is not the one Adam gave it");
 
         RouteEditorWindow frame = addRoute(name);
