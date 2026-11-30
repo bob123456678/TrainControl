@@ -482,7 +482,7 @@ public final class AutonomyLifecycle
             String path = ui.localLayoutPath();
             String held = ui.heldLayoutFolder();
 
-            // A folder that would not read at the start (D224) owes it to every configuration, at its read or at exit
+            // A folder that would not read at the start (D224) owes it to every configuration, at its read
             if (held != null) new AutonomyCompanionStore(new File(held)).lacksAll(lacking, from, to);
             if (path == null || path.isEmpty()) return;
 
@@ -681,46 +681,6 @@ public final class AutonomyLifecycle
                 ? ((AutonomyCompanionStore.NotWritten) e).configurations
                 : session != null ? session.getStore().getUnwritten() : Collections.emptyList();
             return left.isEmpty() ? String.valueOf(ui.localLayoutPath()) : String.join(", ", left);
-        }
-    }
-
-    /** At exit, rewrites the setups renames left lacking; while one still lacks, asks Retry or Exit Anyway (FR-261). */
-    void writeRenamesBeforeExit(Component c, boolean databaseSaved)
-    {
-        // With the database unsaved, only log: the next start reads the old names, which the setups still have
-        if (!databaseSaved)
-        {
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
-            if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING,
-                "autosetup.log.renamesDroppedAtExit", String.join("; ", left));
-            return;
-        }
-        Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
-        while (true)
-        {
-            String path = ui.localLayoutPath();
-            for (File layout : AutonomyCompanionStore.layoutsLacking(lacking))
-            {
-                try
-                {
-                    if (path != null && layout.equals(new File(path))) writeAgain();
-                    else AutonomyCompanionStore.saveOnDisk(layout, lacking);
-                }
-                catch (Exception e)
-                {
-                    ui.getModel().log(e);
-                }
-            }
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
-            if (left.isEmpty()) return;
-            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t("ui.exitRenamesNotWritten"), left),
-                I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
-                null, options, options[0]) == 1)
-            {
-                ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
-                    String.join("; ", left));
-                return;
-            }
         }
     }
 

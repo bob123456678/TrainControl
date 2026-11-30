@@ -767,42 +767,6 @@ public class AutonomyCompanionStore
     {
         record.folders.computeIfAbsent(folder(), k -> new ArrayList<>()).add(new String[] {from, to});
     }
-    /** The layout folders whose setups `record` says still lack a repair. */
-    public static Set<File> layoutsLacking(Lacking record)
-    {
-        Set<File> out = new LinkedHashSet<>();
-        // FOLDER is two deep: a configuration file is three below its layout folder
-        synchronized (record.files)
-        {
-            for (File file : record.files.keySet()) out.add(file.getParentFile().getParentFile().getParentFile());
-        }
-        synchronized (record.folders)
-        {
-            for (File folder : record.folders.keySet()) out.add(folder.getParentFile().getParentFile());
-        }
-        return out;
-    }
-    /** Per file (or folder) whose setup `record` says lacks a rename, a line naming it and the new names (FR-261). */
-    public static List<String> renamesLacking(Lacking record)
-    {
-        Map<File, List<String[]>> all = new LinkedHashMap<>();
-        synchronized (record.files)
-        {
-            all.putAll(record.files);
-        }
-        synchronized (record.folders)
-        {
-            all.putAll(record.folders);
-        }
-        List<String> out = new ArrayList<>();
-        for (Map.Entry<File, List<String[]>> e : all.entrySet())
-        {
-            String names = e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull).distinct()
-                .collect(Collectors.joining(", "));
-            if (!names.isEmpty()) out.add(e.getKey().getPath() + ": " + names);
-        }
-        return out;
-    }
     /** Those of these configurations whose files `record` says lack a repair. */
     public List<String> lacking(Lacking record, List<String> configurations)
     {

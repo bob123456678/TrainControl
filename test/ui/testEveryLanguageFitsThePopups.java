@@ -195,8 +195,6 @@ public class testEveryLanguageFitsThePopups
             String.class, String.class, List.class);
         java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
-        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         List<String> unnamed = new ArrayList<>();
 
         LanguageFit.assertNothingClipped("popups", LanguageFit.everyLanguage(language ->
@@ -236,19 +234,6 @@ public class testEveryLanguageFitsThePopups
                 return sayAfterRenames.invoke(railway.ui.autonomyLifecycle(), railway.ui, null, Collections.emptyList(),
                     I18n.t("sync.ui.title"));
             }), null));
-            found.addAll(popup("popup-exit-renames", language, m -> Answering.pressAt(1), null, later(() ->
-            {
-                // Only a layout folder out of reach, so the exit's retry writes nothing and asks
-                Object record = Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(),
-                    "lacking");
-                for (String map : new String[] {"files", "folders"}) ((java.util.Map<?, ?>) Reflect.get(
-                    org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, record, map)).clear();
-                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).lacks(
-                    (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) record, java.util.Arrays.asList("Main",
-                    "Weekend timetable"), "BR 103 137-6", "BR 103 137-6 Rheingold");
-                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
-            }), null));
-
             FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);
 
             LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);

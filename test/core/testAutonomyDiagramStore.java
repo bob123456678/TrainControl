@@ -1349,27 +1349,19 @@ public class testAutonomyDiagramStore
     }
 
     /**
-     * What a layout folder held at the start owes (FR-261): a deletion alone names nothing; a rename names the folder
-     * until it reads, when a folder with no setup owes nothing and one with a setup has it written.
+     * What a layout folder held at the start owes (FR-261): a rename until it reads, when a folder with no setup owes
+     * nothing and one with a setup has it written.
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, keep the folder's record when it reads with no setup; or in
-     * `renamesLacking`, name deletions too; and this fails.
+     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, keep the folder's record when it reads with no setup; and this
+     * fails.
      */
     @Test
-    public void testAHeldFoldersRenameIsOwedUntilItReads() throws IOException
+    public void testAHeldFoldersRenameIsOwedUntilItReads() throws Exception
     {
         AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
-        store.lacksAll(record, "Gone", null);
-        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "a deletion"
-            + " alone was named");
-
         store.lacksAll(record, "Was", "Kept");
-        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Arrays.asList(
-            new File(layout, "config/autonomy").getPath() + ": Kept"), "the rename is not named with its folder");
-        assertEquals(AutonomyCompanionStore.layoutsLacking(record), java.util.Collections.singleton(layout));
         assertFalse(AutonomyCompanionStore.saveOnDisk(layout, record), "a folder with no setup was written");
-        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "a folder"
-            + " with no setup still owes the rename");
+        assertFalse(owes(record), "a folder with no setup still owes the rename");
 
         store.createConfiguration("Main", null);
         place(store.getConfiguration("Main"), "1:4,4", "Was");
@@ -1379,18 +1371,17 @@ public class testAutonomyDiagramStore
         String main = new String(Files.readAllBytes(new File(layout, "config/autonomy/configuration-Main.json")
             .toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(main.contains("\"Kept\"") && !main.contains("\"Was\""), "the setup lacks the rename: " + main);
-        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "the write left"
-            + " the rename owed");
+        assertFalse(owes(record), "the write left the rename owed");
     }
 
     /**
      * A full save leaves no file of its folder lacking a rename, and Delete Everything leaves nothing the folder owes
-     * (FR-261): the exit would otherwise ask, again at every Retry, about a file that is gone.
+     * (FR-261): a later Retry would otherwise name a file that is gone.
      *
      * MUTATION: in `AutonomyCompanionStore.save` and `deleteEverything`, leave out `lacksNothing`; and this fails.
      */
     @Test
-    public void testNoFileIsLeftLackingOnceTheFolderIsWrittenOrEmptied() throws IOException
+    public void testNoFileIsLeftLackingOnceTheFolderIsWrittenOrEmptied() throws Exception
     {
         AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
         store.shareLacking(record);
@@ -1399,14 +1390,25 @@ public class testAutonomyDiagramStore
 
         store.lacks(record, java.util.Arrays.asList("Gone"), "Was", "Kept");
         store.save();
-        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "a full save"
-            + " left a file that is no configuration lacking");
+        assertFalse(owes(record), "a full save left a file that is no configuration lacking");
 
         store.lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
         store.lacksAll(record, "Old", "New");
         store.deleteEverything();
-        assertEquals(AutonomyCompanionStore.renamesLacking(record), java.util.Collections.emptyList(), "Delete"
-            + " Everything left the folder owing renames");
+        assertFalse(owes(record), "Delete Everything left the folder owing renames");
+    }
+
+    /** Whether `record` still holds a repair some file or folder lacks. */
+    private static boolean owes(AutonomyCompanionStore.Lacking record) throws Exception
+    {
+        for (String map : new String[] {"files", "folders"})
+        {
+            if (!((java.util.Map<?, ?>) support.Reflect.get(AutonomyCompanionStore.Lacking.class, record, map)).isEmpty())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
