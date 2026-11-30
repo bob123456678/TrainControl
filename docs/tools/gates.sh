@@ -4,6 +4,8 @@
 #
 #     TC_SCRATCH=<C:/ dir> sh docs/tools/gates.sh <base> [--layouts | --full]
 #
+# Builders: run `sh docs/tools/precheck.sh` before reporting; it runs the window-free guards and SpotBugs without a window.
+#
 # Run from the project root, as one background command; each run waits for its own test slot.  <base> is what the
 # branch is merged onto (dev).  The gates, in order:
 #
