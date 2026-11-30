@@ -1036,6 +1036,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
            
         // Restore UI component state
         autonomySettingsTab.mountRoutingLogic();
+        // Numbers every 20: every 10, its 90 and 100 run together (OB-547)
+        preArrivalSpeedReduction.setLabelTable(preArrivalSpeedReduction.createStandardLabels(20, 20));
+        autonomySettingsTab.alignSliders(jPanel3,
+            new JComponent[] {jLabel46, minDelay, jLabel47, maxDelay, jLabel49, preArrivalSpeedReduction, jLabel50,
+                atomicRoutes, turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture, simulate},
+            new JComponent[] {jLabel48, maxLocInactiveSeconds, jLabel43, defaultLocSpeed, jLabel44, maximumLatency,
+                jLabel53, maxActiveTrains, jLabel2, algorithmType});
         layoutMenus.buildDiagramDrawingMenu();
         layoutMenus.buildDiagramExportMenu();
         layoutMenus.mountRightClickTipsMenu();
