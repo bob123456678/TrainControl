@@ -486,8 +486,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // Asked again until it connects or the user exits, where a window can ask (OB-338)
         Predicate<String> asker = resyncAsker(this.cs2Address(), simulate, GraphicsEnvironment.isHeadless() ? null : view);
 
-        if (view instanceof TrainControlUI)
-            ((TrainControlUI) view).offerToCancelTheSync(this::cancelSync, this::isSyncWaiting);
         if (syncUntilConnected(this::syncWithCS2, this::getLastSyncError, asker, MarklinControlStation::exitUnconnected) >= 0)
         {
             this.logf("log.csDataImported", network.getIP());

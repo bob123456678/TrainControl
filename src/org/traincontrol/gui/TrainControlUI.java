@@ -5241,22 +5241,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         setVisible(true);
     }
 
-    /** Offers the start-up's notice a Cancel that runs `cancel`, enabled while `offered` (FR-265). */
-    public void offerToCancelTheSync(java.util.function.BooleanSupplier cancel,
-        java.util.function.BooleanSupplier offered)
-    {
-        // Under the notice's spinner, in the panel StartupSplash centers it in
-        SwingUtilities.invokeLater(() ->
-        {
-            if (contentBehindTheNotice == null) return;
-            java.awt.GridBagConstraints below = new java.awt.GridBagConstraints();
-            below.gridy = 1;
-            below.insets = new java.awt.Insets(8, 0, 0, 0);
-            ((Container) getContentPane().getComponent(0)).add(BusyDialog.cancelRow(cancel, offered, null), below);
-            getContentPane().revalidate();
-        });
-    }
-
     final List<Runnable> afterTheNotice = new ArrayList<>();
 
     final List<JMenu> menusGreyedByTheNotice = new ArrayList<>();
@@ -13756,6 +13740,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     private void WindowClosed(java.awt.event.WindowEvent evt)//GEN-FIRST:event_WindowClosed
     {//GEN-HEADEREND:event_WindowClosed
+        // Under the start-up notice the application is not up yet: the close ends it with nothing saved (OB-541)
+        if (contentBehindTheNotice != null)
+        {
+            // Left on purpose with this version's window on screen: it started (FR-125)
+            org.traincontrol.util.SelfUpdate.reportStarted();
+            System.exit(0);
+        }
+
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
         // writes the discarded work, as a Save does not clear `canUndo()`.  Cancel cancels the exit.

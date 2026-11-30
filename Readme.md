@@ -500,6 +500,7 @@ Tab icons provided by Freepik.
         - Central Station
             - Fixed a bug where the question asking for the Central Station's address could fall behind other programs when you started TrainControl without reaching the Central Station.
             - Fixed a bug where the track diagram of the layout you had left came back with no page chosen, instead of the Central Station's, when you used `Sync Database w/ Central Station` after `Switch to Central Station Layout` failed.
+            - Fixed a bug where TrainControl stayed open when you closed its window while it was still reaching the Central Station at start-up.
         - Routes
             - Fixed a bug where hand-made speed and direction steps for one locomotive were merged when using `Capture from the layout` in the route editor.
     - Notes
