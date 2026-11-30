@@ -278,23 +278,18 @@ public class testTheSyncAsksAboutRenamedLocomotives
         final String line = I18n.f("sync.ui.setupNotWritten", "Main");
         final String retry = I18n.t("loc.ui.renameSetupRetry");
         final AtomicInteger said = new AtomicInteger();
-        final List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
             Scenario.folderFor("live-snapshot"), (rig, ui) ->
         {
-            java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the sync that imports the fixtures failed");
             renamedHere(rig, old);
+            List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
+            java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
             String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
             Files.write(file.toPath(), text.replace("\"EN57-947\"", "\"" + old + "\"").getBytes(StandardCharsets.UTF_8));
             byte[] before = Files.readAllBytes(file.toPath());
-            // No setup built, as before a user's first opening: the rename goes to the file
-            Components.onTheEventThread(() ->
-            {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
-                return null;
-            });
+            noSetupBuilt(ui);
 
             List<Answering.Question> asked;
             try (Holding held = new Holding(new java.io.File[] {file}))
@@ -388,12 +383,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             Files.write(file.toPath(), text.replace("\"75 407 DB\"", "\"" + STATION_NAME + "\"")
                 .replace("\"EN57-947\"", "\"" + old + "\"").getBytes(StandardCharsets.UTF_8));
             byte[] before = Files.readAllBytes(file.toPath());
-            // No setup built yet, as before a user's first opening: the repair goes to the file
-            Components.onTheEventThread(() ->
-            {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
-                return null;
-            });
+            noSetupBuilt(ui);
 
             try (Holding held = new Holding(new java.io.File[] {file}))
             {
@@ -428,6 +418,16 @@ public class testTheSyncAsksAboutRenamedLocomotives
             assertEquals(points.getJSONObject("1 - Main:20,13").optString("home"), STATION_NAME, "the renamed home");
             assertEquals(after.getJSONObject("globals").getJSONArray("timetable").getJSONObject(0).getString("loc"),
                 STATION_NAME, "the renamed locomotive's timetable row");
+        });
+    }
+
+    /** No setup built in the window, as before a user's first opening: a repair goes to the file. */
+    private static void noSetupBuilt(TrainControlUI ui)
+    {
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
         });
     }
 
