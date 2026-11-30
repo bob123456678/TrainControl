@@ -6,20 +6,26 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.List;
 import java.util.logging.Level;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.Icon;
+import javax.swing.InputMap;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import javax.swing.text.BadLocationException;
@@ -40,8 +46,8 @@ import org.traincontrol.util.I18n;
  */
 public final class LogPanel extends JPanel
 {
-    /** About a thousand lines: inserting at the front stays cheap for the life of a session. */
-    static final int MAX_CHARS = 100000;
+    /** About five thousand lines: inserting at the front stays cheap for the life of a session. */
+    static final int MAX_CHARS = 500000;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("HH:mm:ss");
     final JTextArea area = new JTextArea(5, 20);
     private final JScrollPane scroll = new JScrollPane(this.area);
@@ -87,6 +93,13 @@ public final class LogPanel extends JPanel
         super(new BorderLayout());
         // Read-only (MT-362): typed text would sit among the program's messages.
         this.area.setEditable(false);
+        // Every other key goes past the log and its scroll pane to the trains.  Adam (OB-548): "for the log, override
+        // common ones like control+A, control+C, control+V, and shift selection.  the rest can go to locomotives."
+        InputMap scrolling = this.scroll.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        for (InputMap keys : new InputMap[] {this.area.getInputMap(), scrolling})
+        {
+            for (KeyStroke key : keys.allKeys()) if (!kept(key)) keys.put(key, "none");
+        }
         this.area.setFont(new Font("Monospaced", Font.PLAIN, 12));
         this.warning = RowIcons.warning(rowHeight() - 2, false);
         this.error = RowIcons.warning(rowHeight() - 2, true);
@@ -138,6 +151,24 @@ public final class LogPanel extends JPanel
         this.area.setCaretPosition(0);
         this.gutter.revalidate();
         this.gutter.repaint();
+    }
+
+    /** The keys that move the caret, so select with Shift held. */
+    private static final List<Integer> MOVES = Arrays.asList(KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT,
+        KeyEvent.VK_RIGHT, KeyEvent.VK_KP_UP, KeyEvent.VK_KP_DOWN, KeyEvent.VK_KP_LEFT, KeyEvent.VK_KP_RIGHT,
+        KeyEvent.VK_HOME, KeyEvent.VK_END, KeyEvent.VK_PAGE_UP, KeyEvent.VK_PAGE_DOWN);
+
+    /** Whether the log keeps a key: Control+A, C or V, or Shift (Control too or not) with a key in {@link #MOVES}. */
+    static boolean kept(KeyStroke key)
+    {
+        int held = key.getModifiers() & (InputEvent.SHIFT_DOWN_MASK | InputEvent.CTRL_DOWN_MASK
+            | InputEvent.ALT_DOWN_MASK | InputEvent.META_DOWN_MASK | InputEvent.ALT_GRAPH_DOWN_MASK);
+        int code = key.getKeyCode();
+        if (held == InputEvent.CTRL_DOWN_MASK)
+        {
+            return code == KeyEvent.VK_A || code == KeyEvent.VK_C || code == KeyEvent.VK_V;
+        }
+        return (held & ~InputEvent.CTRL_DOWN_MASK) == InputEvent.SHIFT_DOWN_MASK && MOVES.contains(code);
     }
 
     /** A key's level: SEVERE when its last part starts "error" or "fatalError", WARNING when "warn", else INFO. */

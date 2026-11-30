@@ -4932,6 +4932,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         InputMap inputMap = this.KeyboardTab.getInputMap(JComponent.WHEN_FOCUSED);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "none");
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "none");
+        // Control+Up fine-tunes the speed from inside the tabs, as Control+Down does, rather than focusing the tab strip
+        this.KeyboardTab.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+            .put(KeyStroke.getKeyStroke("ctrl UP"), "none");
         
         // Monitor for network activity and show a warning if CS2/3 seems unresponsive
         new Thread(() ->
@@ -5181,8 +5184,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             if ((owner instanceof Window ? owner : SwingUtilities.getWindowAncestor(owner)) != this) return false;
 
             // A text box claims a letter on KEY_TYPED, after this, so the consumed test cannot cover typing; the read-only
-            // log types nothing, so its letters drive trains (OB-548).
-            if (owner instanceof JTextComponent && ((JTextComponent) owner).isEditable()) return false;
+            // log types nothing, so its letters drive trains (OB-548), but a bare Shift there starts a selection.
+            if (owner instanceof JTextComponent
+                && (((JTextComponent) owner).isEditable() || pressed.getKeyCode() == KeyEvent.VK_SHIFT)) return false;
 
             // Insurance, not a measured need: the map is also a KeyListener on the tabbed pane and some panels, so a
             // handled event could fire every shortcut twice.
