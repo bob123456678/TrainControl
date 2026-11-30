@@ -23,10 +23,11 @@ public class testEveryDialogHasARealParent
     private static final String[][] ALLOWED = {
         {"src/org/traincontrol/marklin/MarklinControlStation.java",
             ".createDialog(null, javax.swing.UIManager.getString(\"OptionPane.messageDialogTitle\"));",
-            "a start-up message (also `TrainControl.main`'s failure), shown before or over the start-up notice, set always on"
-            + " top itself (OB-480)"},
+            "a start-up message (also `TrainControl.main`'s failure), shown before or over the start-up notice,"
+            + " set always on top itself (OB-480)"},
         {"src/org/traincontrol/marklin/MarklinControlStation.java", "optionPane.createDialog(I18n.t(",
-            "the start-up address question, shown before or over the start-up notice, set always on top itself (OB-480)"},
+            "the start-up address question, shown before or over the start-up notice, set always on top itself"
+            + " (OB-480)"},
         {"src/org/traincontrol/examples/FeedbackEvents.java", "showMessageDialog(null,",
             "sample code for API users, which has no window"},
         {"src/org/traincontrol/examples/FullAutonomyExample.java", "showMessageDialog(null,",
