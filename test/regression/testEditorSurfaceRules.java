@@ -1583,7 +1583,7 @@ public class testEditorSurfaceRules
      * unknown (the keyboard paints once registered sixty-four).  An ABSENCE across the whole window, since a list of
      * known sites would miss a new one.
      *
-     * MUTATION: restoring either call to getAccessoryState.
+     * MUTATION: restoring either call to getAccessoryState, or paintKey calling getAccessoryByAddress.
      */
     @Test
     public void testDrawingAnAccessoryDoesNotCreateOne() throws Exception
@@ -1601,9 +1601,17 @@ public class testEditorSurfaceRules
             + " Every use in the window is a paint - use getAccessoryStateIfPresent, which gives the same"
             + " answer and invents nothing (C13)");
 
-        assertTrue(SourceOf.allCode().contains("model.getAccessoryStateIfPresent("),
-            "the window no longer reads accessory state at all, so the check above passes for the"
-            + " wrong reason - it is now asserting that a call that is not there is not there");
+        // The keyboard key paint is the one place the window reads an accessory to draw it: through the lookup
+        // that creates nothing, and never the one that registers a switch on a miss.
+        String paint = codeOf("private void paintKey(int key, int address)");
+
+        assertTrue(paint.contains("model.getAccessoryByAddressIfPresent("),
+            "the key paint no longer reads accessory state through the non-creating lookup, so the check above"
+            + " passes for the wrong reason - it is asserting that a call that is not there is not there");
+
+        assertFalse(paint.contains("getAccessoryByAddress(") || paint.contains("getAccessoryState("),
+            "drawing a key calls a lookup that REGISTERS a switch when the address is unknown, so the keyboard"
+            + " paints would create phantom accessories (C13)");
 
         assertFalse(codeOf("public static boolean evaluate(RouteCommand rc, ViewListener control)")
                 .contains("getAccessoryState("),

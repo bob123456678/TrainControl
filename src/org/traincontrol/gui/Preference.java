@@ -23,6 +23,7 @@ public enum Preference
     PAGE_NUMBERS(TrainControlUI.SHOW_PAGE_NUMBERS, false, "the page's name alone reads cleaner"),
     KEYBOARD_LAYOUT(TrainControlUI.KEYBOARD_LAYOUT, 0, "Adam's ruling: QWERTY, the first of KEYBOARD_TYPES"),
     ACCESSORIES_MM2(TrainControlUI.PREFERRED_KEYBOARD_MM2, true, "Marklin's accessory decoders are MM2"),
+    KEYBOARD_COUNTS("KeyboardShowCounts", false, "Adam's ruling: the keys show only their addresses (FR-289)"),
     DIAGRAM_ADDRESSES(TrainControlUI.LAYOUT_SHOW_ADDRESSES, false, "a clean diagram first"),
     PATH_VALIDATION(perFolder("EnhancedPathValidation"), true, "a safety check"),
     INACTIVE_LABELS(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, true, "a caption that vanishes surprises more"),

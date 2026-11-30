@@ -18,6 +18,7 @@
 #   testEveryDialogHasARealParent     dialog calls in src, by text
 #   testEveryMessageKeyIsAskedFor     every bundle key is used in src, by text
 #   testEveryScenarioIsUsedAndSaysSo  test/layouts folders against the tests that name them, by text
+#   testEditorSurfaceRules            source rules (paint never creates an accessory, ...) by text; only static calls
 #   core.testMessageBundles           the 8 bundles hold the same keys and escapes (properties files only)
 #   core.testMessagesStayShort        bundle value lengths
 # A guard that opens a window (ui.* classes) is not here; the merge check runs it.
@@ -38,7 +39,8 @@ mkdir -p "$OUT"
 CLASSES="regression.testEveryTestIsInTheBattery regression.testNoNewCopies regression.testCommentsStayLean
 regression.testBlankLinesStayLean regression.testTestSleepsOnlyGoDown regression.testJavadocsAreAttached
 regression.testEveryDialogHasARealParent regression.testEveryMessageKeyIsAskedFor
-regression.testEveryScenarioIsUsedAndSaysSo core.testMessageBundles core.testMessagesStayShort"
+regression.testEveryScenarioIsUsedAndSaysSo regression.testEditorSurfaceRules
+core.testMessageBundles core.testMessagesStayShort"
 
 started=$(date +%s)
 failed=0

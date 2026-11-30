@@ -26,6 +26,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.AccessoryKeyboard;
+import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.marklin.MarklinAccessory;
@@ -1313,24 +1314,7 @@ public class testDrivingFromTheKeyboard
 
                 AccessoryKeyboard built = Components.onTheEventThread(() ->
                 {
-                    AccessoryKeyboard k = new AccessoryKeyboard(new AccessoryKeyboard.Listener()
-                    {
-                        @Override
-                        public void pageChosen(int page)
-                        {
-                        }
-
-                        @Override
-                        public void clicked(int address, boolean red)
-                        {
-                        }
-
-                        @Override
-                        public String tooltip(int address)
-                        {
-                            return null;
-                        }
-                    }, width);
+                    AccessoryKeyboard k = new AccessoryKeyboard(NO_LISTENER, width);
 
                     k.setSize(k.getPreferredSize());
                     layOut(k);
@@ -1365,6 +1349,86 @@ public class testDrivingFromTheKeyboard
                     + out[0] + " pixels apart (at most " + allowed + ")");
                 assertTrue(out[1] <= allowed, "at " + scale + " a range button's edges are " + out[1]
                     + " pixels from those of the two key columns under it (at most " + allowed + ")");
+            }
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (was == null) System.clearProperty("flatlaf.uiScale");
+                else System.setProperty("flatlaf.uiScale", was);
+
+                com.formdev.flatlaf.FlatLightLaf.setup();
+
+                return null;
+            });
+        }
+    }
+
+    /** A keyboard's listener that does nothing, for one built apart from the window. */
+    private static final AccessoryKeyboard.Listener NO_LISTENER = new AccessoryKeyboard.Listener()
+    {
+        @Override
+        public void pageChosen(int page)
+        {
+        }
+
+        @Override
+        public void clicked(int address, boolean red)
+        {
+        }
+    };
+
+    /**
+     * A count stays inside its key's halves, the longest it can show included, on every key at 100% and at 150%
+     * interface scale (FR-289).
+     *
+     * MUTATION: return `Integer.toString(count)` alone from `AccessoryKeyboard.countText`, and this fails.
+     */
+    @Test
+    public void testEveryCountFitsItsKey() throws Exception
+    {
+        int width = Components.onTheEventThread(() -> keys0().getPreferredSize().width);
+        String was = System.getProperty("flatlaf.uiScale");
+
+        try
+        {
+            for (String scale : new String[] {"1.0", "1.5"})
+            {
+                List<String> cut = Components.onTheEventThread(() ->
+                {
+                    System.setProperty("flatlaf.uiScale", scale);
+                    com.formdev.flatlaf.FlatLightLaf.setup();
+
+                    AccessoryKeyboard k = new AccessoryKeyboard(NO_LISTENER, width);
+                    List<String> out = new java.util.ArrayList<>();
+
+                    k.setSize(k.getPreferredSize());
+                    layOut(k);
+                    k.showCounts(true);
+
+                    for (int count : new int[] {99999, 999999, Integer.MAX_VALUE})
+                    {
+                        for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
+                        {
+                            k.setCount(i, count);
+
+                            Component halves = k.half(i, true).getParent();
+                            java.awt.FontMetrics fm = halves.getFontMetrics(AccessoryKeyboard.COUNT_FONT);
+                            String text = k.countShown(i);
+
+                            if (fm.stringWidth(text) + 4 > halves.getWidth() || fm.getAscent() + 1 > halves.getHeight())
+                            {
+                                out.add("key " + i + " shows " + text + " " + fm.stringWidth(text) + " wide in "
+                                    + halves.getWidth() + "x" + halves.getHeight());
+                            }
+                        }
+                    }
+
+                    return out;
+                });
+
+                assertTrue(cut.isEmpty(), "at " + scale + " a count runs past its key: " + cut);
             }
         }
         finally
@@ -1447,21 +1511,7 @@ public class testDrivingFromTheKeyboard
         chooseProtocol(false);
 
         int address = 9;
-
-        click(address, true);
-
-        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address,
-            Accessory.accessoryDecoderType.MM2);
-
-        assertNotNull(acc, "precondition: the click made no accessory");
-
-        int before = acc.getNumActuations();
-
-        model.receiveMessage(support.Packets.accessoryEcho(acc, false));
-        model.receiveMessage(support.Packets.accessoryEcho(acc, true));
-
-        // The station's echo is read on its own thread: wait for it to count
-        assertTrue(waitFor(() -> acc.getNumActuations() > before), "precondition: the echoes did not count");
+        MarklinAccessory acc = clickedAndCounted(address);
 
         java.io.File chosen = java.io.File.createTempFile("tc-actuations", ".csv");
 
@@ -1505,13 +1555,12 @@ public class testDrivingFromTheKeyboard
     }
 
     /**
-     * Pointed at, a key says its accessory's name and actuation count, "<name> actuation count: <n>" in English.
+     * A key's count is no tooltip (FR-289): pointed at, neither half nor the number says anything.
      *
-     * MUTATION: return null from the keyboard listener's `tooltip` in `TrainControlUI.mountKeyboardPanel`, and this
-     * fails.
+     * MUTATION: give `AccessoryKeyboard.Half` a `getToolTipText(MouseEvent)` that returns its address, and this fails.
      */
     @Test
-    public void testAKeySaysItsActuationCount() throws Exception
+    public void testAKeyHasNoCountTooltip() throws Exception
     {
         goToPage(1);
         chooseProtocol(false);
@@ -1520,34 +1569,297 @@ public class testDrivingFromTheKeyboard
 
         click(address, true);
 
-        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address,
-            Accessory.accessoryDecoderType.MM2);
-
-        assertNotNull(acc, "precondition: the click made no accessory");
+        assertNotNull(model.getAccessoryByAddressIfPresent(address, Accessory.accessoryDecoderType.MM2),
+            "precondition: the click made no accessory");
 
         AccessoryKeyboard keys = keys();
 
         try
         {
-            String said = Components.onTheEventThread(() ->
+            List<String> said = Components.onTheEventThread(() ->
             {
-                AbstractButton half = keys.half(keys.keyOf(address), true);
+                int key = keys.keyOf(address);
+                List<String> out = new java.util.ArrayList<>();
 
-                return half.getToolTipText(new MouseEvent(half, MouseEvent.MOUSE_MOVED, 0, 0, 2, 2, 0, false));
+                for (javax.swing.JComponent c : new javax.swing.JComponent[] {keys.half(key, true), keys.half(key, false),
+                    keys.number(key)})
+                {
+                    String tip = c.getToolTipText(new MouseEvent(c, MouseEvent.MOUSE_MOVED, 0, 0, 2, 2, 0, false));
+
+                    if (tip != null) out.add(tip);
+                }
+
+                return out;
             });
 
-            assertEquals(said, I18n.f("acc.ui.tooltip.actuationCount", acc.getName(), acc.getNumActuations()),
-                "pointed at, the key for " + address + " said");
-
-            if (I18n.f("acc.ui.tooltip.actuationCount", "x", 1).equals("x actuation count: 1"))
-            {
-                assertEquals(said, acc.getName() + " actuation count: " + acc.getNumActuations(), "in English");
-            }
+            assertTrue(said.isEmpty(), "pointed at, the key for " + address + " says " + said);
         }
         finally
         {
             click(address, false);
         }
+    }
+
+    /**
+     * Show Counts, unticked by default, puts each key's actuation count on it: none while unticked; once ticked, the
+     * stored count on every key of the tab (0 where there is no accessory yet), painted on the key, and the new count
+     * as soon as the station echoes a press.  The choice is kept as a preference (FR-289).
+     *
+     * MUTATION: drop the `setCount` call from `TrainControlUI.paintKey`, and this fails.
+     */
+    @Test
+    public void testShowCountsPutsEachKeysCountOnIt() throws Exception
+    {
+        goToPage(1);
+        chooseProtocol(false);
+
+        int address = 13;
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox) field("showCountsBox");
+        AccessoryKeyboard keys = keys();
+
+        assertFalse(box.isSelected(), "Show Counts is ticked before anyone ticked it");
+
+        click(address, true);
+
+        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address,
+            Accessory.accessoryDecoderType.MM2);
+
+        assertNotNull(acc, "precondition: the click made no accessory");
+
+        int key = Components.onTheEventThread(() -> keys.keyOf(address));
+        java.awt.image.BufferedImage unticked = paintedKey(keys, key);
+
+        assertEquals(countsShown(keys), new java.util.HashMap<>(), "unticked, keys show counts");
+
+        try
+        {
+            assertTrue(repaintedByPress(keys, box), "ticking Show Counts did not repaint the keys");
+            Components.settle();
+
+            assertTrue(TrainControlUI.getPrefs().getBoolean(Preference.KEYBOARD_COUNTS.key, false),
+                "ticking Show Counts was not kept");
+
+            Map<Integer, String> stored = new java.util.HashMap<>();
+
+            for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
+            {
+                Accessory a = model.getAccessoryByAddressIfPresent(i, Accessory.accessoryDecoderType.MM2);
+
+                stored.put(i, String.valueOf(a == null ? 0 : a.getNumActuations()));
+            }
+
+            assertEquals(countsShown(keys), stored, "ticked, the keys do not show the stored counts");
+            assertFalse(java.util.Arrays.equals(pixels(unticked), pixels(paintedKey(keys, key))),
+                "ticked, nothing new is painted on the key for " + address);
+
+            echoed(acc);
+
+            assertTrue(waitFor(() -> String.valueOf(acc.getNumActuations()).equals(countsShown(keys).get(key))),
+                "after the station's echo the key shows " + countsShown(keys).get(key) + ", not " + acc.getNumActuations());
+
+            assertTrue(repaintedByPress(keys, box), "unticking Show Counts did not repaint the keys");
+            Components.settle();
+
+            assertEquals(countsShown(keys), new java.util.HashMap<>(), "unticked again, keys still show counts");
+        }
+        finally
+        {
+            if (box.isSelected()) Components.press(box);
+
+            TrainControlUI.getPrefs().remove(Preference.KEYBOARD_COUNTS.key);
+            click(address, false);
+        }
+    }
+
+    /** Presses the box on the event thread and tells whether the keyboard was asked to repaint, as a user's click does. */
+    private static boolean repaintedByPress(AccessoryKeyboard keys, javax.swing.JCheckBox box) throws Exception
+    {
+        Components.settle();
+
+        final boolean[] asked = new boolean[1];
+        javax.swing.RepaintManager before = javax.swing.RepaintManager.currentManager(keys);
+
+        try
+        {
+            return Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+                {
+                    @Override
+                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+                    {
+                        if (c == keys) asked[0] = true;
+
+                        super.addDirtyRegion(c, x, y, w, h);
+                    }
+                });
+                box.doClick();
+
+                return asked[0];
+            });
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(before);
+
+                return null;
+            });
+        }
+    }
+
+    /**
+     * Reset Counts asks first, with No the default button (Enter must not wipe the counts): No keeps the counts; Yes sets each back to 0, on the keys and in what Export Counts saves
+     * (FR-289).
+     *
+     * MUTATION: drop the question from `AccessoryCountsExport.reset`, resetting at once, and this fails; so does making
+     * Yes the default button.
+     */
+    @Test
+    public void testResetCountsAsksAndYesClears() throws Exception
+    {
+        goToPage(1);
+        chooseProtocol(false);
+
+        int address = 15;
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox) field("showCountsBox");
+        JButton reset = (JButton) field("resetActuationsButton");
+        AccessoryKeyboard keys = keys();
+
+        MarklinAccessory acc = clickedAndCounted(address);
+        int counted = acc.getNumActuations();
+        int key = Components.onTheEventThread(() -> keys.keyOf(address));
+
+        try
+        {
+            Components.press(box);
+            Components.settle();
+
+            String[] defaultButton = new String[1];
+
+            try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.no")))
+                .looking(d -> defaultButton[0] = d.getRootPane().getDefaultButton() == null ? null
+                    : d.getRootPane().getDefaultButton().getText()))
+            {
+                SwingUtilities.invokeLater(reset::doClick);
+
+                assertTrue(answering.awaitAsked(1, WAIT), "Reset Counts did not ask first");
+
+                Components.settle();
+            }
+
+            assertEquals(defaultButton[0], I18n.t("ui.no"), "Enter in the Reset Counts question would not press No");
+            assertEquals(acc.getNumActuations(), counted, "No still reset the count");
+
+            try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.yes"))))
+            {
+                SwingUtilities.invokeLater(reset::doClick);
+
+                assertTrue(answering.awaitAsked(1, WAIT), "Reset Counts did not ask the second time");
+
+                Components.settle();
+            }
+
+            assertTrue(waitFor(() -> acc.getNumActuations() == 0), "Yes left the count at " + acc.getNumActuations());
+            assertTrue(waitFor(() -> "0".equals(countsShown(keys).get(key))), "after Yes the key shows "
+                + countsShown(keys).get(key));
+
+            String row = acc.getName() + "," + address + ",MM2," + Accessory.accessoryTypeToPrettyString(acc.getType())
+                + ",0";
+
+            assertTrue(java.util.Arrays.asList(model.exportAccessoryActuationsToCSV().split("\n")).contains(row),
+                "after Yes, Export Counts has no row " + row);
+        }
+        finally
+        {
+            if (box.isSelected()) Components.press(box);
+
+            TrainControlUI.getPrefs().remove(Preference.KEYBOARD_COUNTS.key);
+            click(address, false);
+        }
+    }
+
+    /**
+     * Export Counts and Reset Counts are as tall as the app's other buttons (`AutonomyOverlayToggle.BUTTON_HEIGHT`),
+     * not stretched to the MM2/DCC row (OB-556).
+     *
+     * MUTATION: set `cell.fill = GridBagConstraints.VERTICAL` for the buttons in `mountKeyboardPanel`, and this fails.
+     */
+    @Test
+    public void testTheCountButtonsAreAsTallAsTheAppsButtons() throws Exception
+    {
+        int standard = (Integer) Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
+        JButton export = (JButton) field("exportActuationsButton");
+        JButton reset = (JButton) field("resetActuationsButton");
+
+        showing(export);
+
+        int[] tall = Components.onTheEventThread(() -> new int[] {export.getHeight(), reset.getHeight()});
+
+        assertEquals(tall[0], standard, "Export Counts' height");
+        assertEquals(tall[1], standard, "Reset Counts' height");
+    }
+
+    /** The accessory a click on red makes at an address of the tab showing, once the station's echoes count it. */
+    private static MarklinAccessory clickedAndCounted(int address) throws Exception
+    {
+        click(address, true);
+
+        MarklinAccessory acc = (MarklinAccessory) model.getAccessoryByAddressIfPresent(address,
+            Accessory.accessoryDecoderType.MM2);
+
+        assertNotNull(acc, "precondition: the click made no accessory");
+        echoed(acc);
+
+        return acc;
+    }
+
+    /** The station's echoes of both positions, waited for: they are read on the station's own thread. */
+    private static void echoed(MarklinAccessory acc)
+    {
+        int before = acc.getNumActuations();
+
+        model.receiveMessage(support.Packets.accessoryEcho(acc, false));
+        model.receiveMessage(support.Packets.accessoryEcho(acc, true));
+
+        assertTrue(waitFor(() -> acc.getNumActuations() > before), "precondition: the echoes did not count");
+    }
+
+    /** Each key's count as shown, by key; keys showing none are left out. */
+    private static Map<Integer, String> countsShown(AccessoryKeyboard keys)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Map<Integer, String> out = new java.util.HashMap<>();
+
+            for (int i = 1; i <= AccessoryKeyboard.KEYS; i++)
+            {
+                if (keys.countShown(i) != null) out.put(i, keys.countShown(i));
+            }
+
+            return out;
+        });
+    }
+
+    /** A key as it paints. */
+    private static java.awt.image.BufferedImage paintedKey(AccessoryKeyboard keys, int key)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Component c = keys.half(key, true).getParent().getParent();
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(c.getWidth(), c.getHeight(),
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+
+            c.paint(image.getGraphics());
+
+            return image;
+        });
+    }
+
+    private static int[] pixels(java.awt.image.BufferedImage image)
+    {
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 
     /**
