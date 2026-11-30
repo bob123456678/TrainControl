@@ -436,29 +436,26 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
                 startUp.start();
                 assertTrue(checked.await(30, java.util.concurrent.TimeUnit.SECONDS), "the address was never checked");
 
-                final TrainControlUI[] ui = new TrainControlUI[1];
-                assertTrue(support.Components.waitFor(() ->
-                {
-                    for (java.awt.Window w : java.awt.Window.getWindows())
-                        if (w instanceof TrainControlUI && w.isShowing()) ui[0] = (TrainControlUI) w;
-                    return ui[0] != null;
-                }, 10000), "no window is on screen while the station is slow to answer the address check");
+                final java.util.function.Supplier<TrainControlUI> shown = () -> (TrainControlUI) java.util.Arrays
+                    .stream(java.awt.Frame.getFrames()).filter(f -> f instanceof TrainControlUI && f.isShowing())
+                    .findAny().orElse(null);
+                assertTrue(support.Components.waitFor(() -> shown.get() != null, 10000),
+                    "no window is on screen while the station is slow to answer the address check");
                 System.out.println("The window showed " + (System.nanoTime() - began) / 1000000 + " ms into the start");
-                assertTrue(support.Reflect.field(TrainControlUI.class, "contentBehindTheNotice").get(ui[0]) != null,
+                final TrainControlUI ui = shown.get();
+                assertTrue(support.Reflect.field(TrainControlUI.class, "contentBehindTheNotice").get(ui) != null,
                     "the window shows no start-up notice while the address is checked");
 
-                SwingUtilities.invokeAndWait(() ->
+                try
                 {
-                    try
-                    {
-                        ui[0].dispatchEvent(new java.awt.event.WindowEvent(ui[0],
-                            java.awt.event.WindowEvent.WINDOW_CLOSING));
-                    }
-                    catch (RuntimeException refused)
-                    {
-                        // The exit, refused
-                    }
-                });
+                    SwingUtilities.invokeAndWait(() -> ui.dispatchEvent(
+                        new java.awt.event.WindowEvent(ui, java.awt.event.WindowEvent.WINDOW_CLOSING)));
+                }
+                catch (java.lang.reflect.InvocationTargetException refused)
+                {
+                    // The exit, refused
+                }
+
                 assertEquals(noExit.exits(), Collections.singletonList(0), "closing the window did not end the start");
             }
             finally
