@@ -256,7 +256,7 @@ public class AccessoryKeyboard extends JPanel
         g.repaint();
     }
 
-    /** Sets the count a key shows while counts are shown; -1 for none, as on an address the protocol does not have. */
+    /** Sets the count a key shows while counts are shown; -1 only until the key is first painted. */
     public void setCount(int index, int count)
     {
         this.counts[index - 1] = count;

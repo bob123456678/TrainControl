@@ -1633,7 +1633,7 @@ public class testDrivingFromTheKeyboard
 
         try
         {
-            Components.press(box);
+            assertTrue(repaintedByPress(keys, box), "ticking Show Counts did not repaint the keys");
             Components.settle();
 
             assertTrue(TrainControlUI.getPrefs().getBoolean(Preference.KEYBOARD_COUNTS.key, false),
@@ -1657,7 +1657,7 @@ public class testDrivingFromTheKeyboard
             assertTrue(waitFor(() -> String.valueOf(acc.getNumActuations()).equals(countsShown(keys).get(key))),
                 "after the station's echo the key shows " + countsShown(keys).get(key) + ", not " + acc.getNumActuations());
 
-            Components.press(box);
+            assertTrue(repaintedByPress(keys, box), "unticking Show Counts did not repaint the keys");
             Components.settle();
 
             assertEquals(countsShown(keys), new java.util.HashMap<>(), "unticked again, keys still show counts");
@@ -1671,11 +1671,50 @@ public class testDrivingFromTheKeyboard
         }
     }
 
+    /** Presses the box on the event thread and tells whether the keyboard was asked to repaint, as a user's click does. */
+    private static boolean repaintedByPress(AccessoryKeyboard keys, javax.swing.JCheckBox box) throws Exception
+    {
+        Components.settle();
+
+        final boolean[] asked = new boolean[1];
+        javax.swing.RepaintManager before = javax.swing.RepaintManager.currentManager(keys);
+
+        try
+        {
+            return Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+                {
+                    @Override
+                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+                    {
+                        if (c == keys) asked[0] = true;
+
+                        super.addDirtyRegion(c, x, y, w, h);
+                    }
+                });
+                box.doClick();
+
+                return asked[0];
+            });
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(before);
+
+                return null;
+            });
+        }
+    }
+
     /**
-     * Reset Counts asks first: No keeps the counts; Yes sets each back to 0, on the keys and in what Export Counts saves
+     * Reset Counts asks first, with No the default button (Enter must not wipe the counts): No keeps the counts; Yes sets each back to 0, on the keys and in what Export Counts saves
      * (FR-289).
      *
-     * MUTATION: drop the question from `AccessoryCountsExport.reset`, resetting at once, and this fails.
+     * MUTATION: drop the question from `AccessoryCountsExport.reset`, resetting at once, and this fails; so does making
+     * Yes the default button.
      */
     @Test
     public void testResetCountsAsksAndYesClears() throws Exception
@@ -1697,7 +1736,11 @@ public class testDrivingFromTheKeyboard
             Components.press(box);
             Components.settle();
 
-            try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.no"))))
+            String[] defaultButton = new String[1];
+
+            try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.no")))
+                .looking(d -> defaultButton[0] = d.getRootPane().getDefaultButton() == null ? null
+                    : d.getRootPane().getDefaultButton().getText()))
             {
                 SwingUtilities.invokeLater(reset::doClick);
 
@@ -1706,6 +1749,7 @@ public class testDrivingFromTheKeyboard
                 Components.settle();
             }
 
+            assertEquals(defaultButton[0], I18n.t("ui.no"), "Enter in the Reset Counts question would not press No");
             assertEquals(acc.getNumActuations(), counted, "No still reset the count");
 
             try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.yes"))))
