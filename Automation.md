@@ -522,7 +522,7 @@ A station on a through line, Dunmore, with track to the west and to the east. Th
 
 **What it does not do.**
 
-- Q turns around only when Dunmore is where it was sent. Full autonomy never turns a train partway through a trip, so it never routes Q through Dunmore to turn it on the way somewhere else. Return Home, a trip you send by hand and the staging planner may turn a train on the way.
+- Q turns around only when Dunmore is where it was sent. Full autonomy never turns a train partway through a trip: the copy of Dunmore that Q turns on is where a route ends, never one it runs through. Return Home, a trip you send by hand and the staging planner may turn a train on the way.
 - Q cannot stop at Dunmore and carry on in the direction it was going, as the blacklist under `Trains can pass through` forbids it. Without `Changing direction` set to `May`, Q would be stuck there, and the setup check warns about it.
 
 ---
