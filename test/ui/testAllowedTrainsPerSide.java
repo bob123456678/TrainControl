@@ -259,10 +259,11 @@ public class testAllowedTrainsPerSide
     }
 
     /**
-     * Unticking a side under May arrive from grays both its rows, each label and choice saying why, and keeps its lists;
-     * the other side's rows stay live, and ticking it again brings the rows back (FR-291).
+     * Unticking a side under May arrive from grays its stop row, label and choice saying why, and keeps its lists; its
+     * run-through row stays live, as autonomy still applies it, as do the other side's rows; ticking it again brings the
+     * stop row back (FR-291).
      *
-     * MUTATION: drop `&& !shut` from `sideRow`'s refill, or set no tooltip there, and this fails.
+     * MUTATION: drop `&& !shut` or `!through &&` from `sideRow`'s refill, or set no tooltip there, and this fails.
      */
     @Test(timeOut = 120000)
     public void testASideTrainsCannotArriveFromGraysItsRows() throws Exception
@@ -278,15 +279,17 @@ public class testAllowedTrainsPerSide
 
         assertTrue(Components.onTheEventThread(() -> session.getBarredArrivals(approach).contains(Side.W)),
             "precondition: unticking the west did not bar it");
-        assertTrue(rowsLive(window, "W", false), "a row of a side trains cannot arrive from takes clicks");
+        assertTrue(rowLive(window, "W", ".stop", false), "the stop row of a side trains cannot arrive from takes clicks");
+        assertTrue(rowLive(window, "W", ".through", true), "a barred side's run-through row, which still applies, grayed");
         assertTrue(rowsLive(window, "E", true), "a row of a side trains arrive from grayed");
         assertEquals(grid(), lists, "graying a side's rows changed its lists");
-        assertEquals(shown(window, "station.which.W.through"), I18n.t("autosetup.ui.stationWhichBlack"),
+        assertEquals(shown(window, "station.which.W.stop"), I18n.t("autosetup.ui.stationWhichBlack"),
             "a grayed row does not show its list");
 
         for (String part : new String[] {".stop.label", ".stop", ".through.label", ".through"})
         {
-            assertEquals(tip(window, "station.which.W" + part), why, part + " of the west does not say why it is gray");
+            assertEquals(tip(window, "station.which.W" + part), part.startsWith(".stop") ? why : null,
+                part + " of the west says the wrong thing about being gray");
             assertEquals(tip(window, "station.which.E" + part), null, part + " of the east says it is gray");
         }
 

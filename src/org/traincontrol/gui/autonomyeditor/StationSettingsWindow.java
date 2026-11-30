@@ -1950,7 +1950,6 @@ public final class StationSettingsWindow extends StationWindowBase
         for (JRadioButton each : new JRadioButton[] {whichAll, whichBlack, whichWhite}) each.setVisible(!bySide);
         whichSidesLine.setVisible(bySide);
         whichChooseRoom.setVisible(one && !bySide);
-        whichButtons.setVisible(!bySide);
         JPanel boxIn = bySide ? whichSidesLine : whichButtons;
         if (whichPerSide.getParent() != boxIn) boxIn.add(whichPerSide);
         for (JComponent part : sideRows) part.setVisible(bySide);
@@ -2008,8 +2007,8 @@ public final class StationSettingsWindow extends StationWindowBase
         sideRows.add(cell);
         sideCells.add((stopLive, throughLive) ->
         {
-            // A side trains cannot arrive from grays, its list kept, as no train is checked against it (FR-291)
-            boolean shut = editor.session.getBarredArrivals(tile).contains(side);
+            // A side trains cannot arrive from grays its stop row, list kept; its run-through list still applies (FR-291)
+            boolean shut = !through && editor.session.getBarredArrivals(tile).contains(side);
             boolean live = (through ? throughLive : stopLive) && !shut;
             String why = shut ? AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut",
                 I18n.t("autosetup.ui.side" + side.name()), I18n.t("autosetup.ui.menuArrivalsGroup"))) : null;

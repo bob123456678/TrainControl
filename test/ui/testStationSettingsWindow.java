@@ -446,11 +446,11 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Stop off grays that section, Full Autonomy included, and leaves May Depart and Changing Direction; both off grays
-     * those too and says nothing can pass.  A grayed field still shows its value.
+     * Stop off grays that section, Full Autonomy and the guards' signals included, and leaves May Depart and Changing
+     * Direction; both off grays those too and says nothing can pass.  A grayed field still shows its value.
      *
      * MUTATION: have `fill` enable `throughSection` on Running Through alone, and this fails with Stop on and Running
-     * through off, where they stay live.
+     * through off, where they stay live; leave a guard's signals out of `stopSection` in `guardRow`, and it fails too.
      */
     @Test(timeOut = 120000)
     public void testAnOffSectionGraysItsSettings() throws Exception
@@ -462,7 +462,7 @@ public class testStationSettingsWindow
         StationSettingsWindow window = StationDoors.open(panel, square);
 
         String[] stopParts = {"station.fullAutonomy", "station.maxLength", "station.exitGuardChange",
-            "station.entryGuardChange", "station.home"};
+            "station.entryGuardChange", "station.home", "station.exitGuard", "station.entryGuard"};
 
         for (String part : stopParts) assertTrue(StationDoors.live(window, part), part + " is gray on a station");
 
@@ -2739,10 +2739,10 @@ public class testStationSettingsWindow
 
     /**
      * While a run holds the setup, a click on a station still opens its Station Settings, read-only, as its other doors
-     * do, `Per side...` grayed (FR-260).
+     * do, `Per side...` and Unavailable while's signals grayed (FR-260).
      *
      * MUTATION: have `tileClicked` ask `heldByARun` before every click again, and no window opens; leave `Per side...`
-     * live in `fill`, and this fails.
+     * live in `fill`, or Unavailable while's signals out of `otherControls`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAClickDuringARunOpensStationSettingsReadOnly() throws Exception
@@ -2765,8 +2765,10 @@ public class testStationSettingsWindow
             assertNotNull(window, "a click during a run opened no Station Settings");
             assertTrue(Components.onTheEventThread(window::isReadOnly),
                 "Station Settings opened editable during a run");
-            assertFalse(Components.onTheEventThread(() -> Components.named(window, "station.whichPerSide",
-                javax.swing.JComponent.class).isEnabled()), "Per side... is live during a run");
+            for (String part : new String[] {"station.whichPerSide", "station.unavailable"})
+            {
+                assertFalse(StationDoors.live(window, part), part + " is live during a run");
+            }
             assertEquals(setup(), before, "a click during a run changed the setup");
 
             StationDoors.close(window);
