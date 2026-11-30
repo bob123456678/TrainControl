@@ -538,7 +538,8 @@ public class testBuildingARouteByHand
 
     /**
      * A command added to a route longer than its list, by Add Command, Capture from the layout and Insert Command Below,
-     * is scrolled into view and selected as a click on its address selects it (OB-551): the user sees where it went.
+     * is scrolled into view and selected as a click on its address selects it, and a Duplicate's copy is scrolled into
+     * view (OB-551): the user sees where it went.
      *
      * MUTATION: drop `pick` from `CommandTable.place` and the new row is neither shown nor selected.
      */
@@ -603,15 +604,7 @@ public class testBuildingARouteByHand
                 "Capture from the layout left the captured row where the user cannot see it, or unselected");
 
             // Insert Command Below on the last line wholly in view puts the new one just under the view's edge
-            final int last = Components.onTheEventThread(() ->
-            {
-                commands.changeSelection(0, COMMAND_KIND, false, false);
-
-                java.awt.Rectangle view = commands.getVisibleRect();
-                int line = commands.rowAtPoint(new java.awt.Point(0, view.y + view.height - 1));
-
-                return view.contains(commands.getCellRect(line, COMMAND_TARGET, true)) ? line : line - 1;
-            });
+            final int last = lastWhollyShownFromTheTop(commands);
 
             rightClickAndChoose(commands, last, "route.ui.menuInsertCommandBelow");
             Components.settle();
@@ -619,12 +612,36 @@ public class testBuildingARouteByHand
             assertEquals(shownAndSelected(commands, last + 1), "shown, selected [" + (last + 1) + "] at column "
                 + COMMAND_TARGET, "Insert Command Below left the new row where the user cannot see it, or not chosen as"
                 + " a click on it would choose it");
+
+            // So does the copy mark on that line; the copy stays selected as Duplicate selects it
+            final int copied = lastWhollyShownFromTheTop(commands);
+
+            clickCell(commands, copied, COMMAND_COPY, 0, 1);
+            Components.settle();
+
+            assertTrue(shownAndSelected(commands, copied + 1).startsWith("shown, selected [" + (copied + 1) + "]"),
+                "Duplicate left its copy where the user cannot see it, or unselected: "
+                + shownAndSelected(commands, copied + 1));
         }
         finally
         {
             closeEditors();
             model().deleteRoute(name);
         }
+    }
+
+    /** Scrolls the list to its top, the first line chosen, and gives the last line wholly in view. */
+    private static int lastWhollyShownFromTheTop(final JTable commands)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            commands.changeSelection(0, COMMAND_KIND, false, false);
+
+            java.awt.Rectangle view = commands.getVisibleRect();
+            int line = commands.rowAtPoint(new java.awt.Point(0, view.y + view.height - 1));
+
+            return view.contains(commands.getCellRect(line, COMMAND_TARGET, true)) ? line : line - 1;
+        });
     }
 
     /** Whether a line is inside the list's view, and which lines are selected with the keyboard on which column. */

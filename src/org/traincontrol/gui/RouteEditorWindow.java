@@ -4106,7 +4106,9 @@ public class RouteEditorWindow extends JFrame
             rows.addAll(first, copies);
             fireTableDataChanged();
 
+            // Selected and scrolled into view, as an added command is (OB-551)
             setRowSelectionInterval(first, first + copies.size() - 1);
+            scrollRectToVisible(getCellRect(first, 0, true).union(getCellRect(first + copies.size() - 1, 0, true)));
         }
 
         @Override
