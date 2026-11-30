@@ -708,14 +708,14 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testAnImportsRenameTheLockedSetupCannotTakeIsRefusedWithRetry() throws Exception
     {
+        final int address = freeAddress(13000);
         final String was = "AU import here", name = "AU import";
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
         final String line = I18n.f("loc.ui.editSetupNotWritten", configuration);
         final String key = I18n.t("loc.ui.renameSetupNotUpdated");
         final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
-        final int address = freeAddress(13000);
         final java.io.File csv = rows(name, address);
         final Locomotive loc = model.newMFXLocomotive(was, address);
 
@@ -782,13 +782,13 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testAnUnwrittenRenameWithNoSetupBuiltIsSaidOnce() throws Exception
     {
-        final String was = "AU unbuilt was", name = "AU unbuilt renamed";
-        final String configuration = session.getStore().getActiveConfiguration();
-        final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        final String line = I18n.f("loc.ui.renameSetupNotUpdated", configuration, name);
         final java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
+        final String configuration = session.getStore().getActiveConfiguration();
+        final java.io.File file = configurationFile(configuration);
+        final String was = "AU unbuilt was", name = "AU unbuilt renamed";
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final String line = I18n.f("loc.ui.renameSetupNotUpdated", configuration, name);
         model.newMFXLocomotive(was, 0xCF3);
 
         try
