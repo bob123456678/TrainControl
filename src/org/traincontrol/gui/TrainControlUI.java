@@ -4652,7 +4652,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             event -> AccessoryCountsExport.reset(this));
         this.exportActuationsButton = countsButton("acc.ui.exportActuations", "acc.ui.tooltip.exportActuations",
             event -> AccessoryCountsExport.save(this));
-
         // The row is as wide as the keys, so Export Counts' right edge is the last key column's (FR-178); a grid bag
         // keeps the buttons at the app's button height, centered on the row, not stretched to it (OB-556).
         JPanel row = new JPanel(new GridBagLayout());
@@ -6273,9 +6272,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             if (this.model == null) return;
 
             int key = this.keyboardKeys.keyOf(address);
-
             if (key > 0) paintKey(key, address);
-            
             if (this.routeEditor != null)
             {
                 // Throttle to ensure commands are not duplicated
