@@ -1100,6 +1100,9 @@ else
 
         start_the_reaper
 
+        # The lanes' temp folder can be gone by now (OB-540): a class that makes a temp directory failed in setUp.
+        if [ "$LANES" -gt 1 ]; then mkdir -p "$ISOLATED/tmp"; fi
+
         for cls in $(cat "$WORK/serial")
         do
             echo "serial lane: $cls"

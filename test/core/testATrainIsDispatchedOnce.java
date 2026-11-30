@@ -3273,6 +3273,9 @@ public class testATrainIsDispatchedOnce
         // on the same sensor
         final Layout rail = new Layout(model);
 
+        // The test reports the sensors itself: a simulation's own pulses would clear them under it (OB-554)
+        rail.setSimulate(false);
+
         try
         {
             x.setSpeed(0);
@@ -3312,6 +3315,15 @@ public class testATrainIsDispatchedOnce
                 "precondition: the first train's journey did not record passing the shared sensor");
 
             model.setFeedbackState(s[1].getName(), false);
+
+            // The journey is waiting on the next sensor (OB-554): one already on when its wait begins proves nothing
+            // of where the head is, so a train sent before then gives no rail back
+            @SuppressWarnings("unchecked")
+            final java.util.Map<Locomotive, String> pending = (java.util.Map<Locomotive, String>)
+                support.Reflect.field(Layout.class, "locomotivePendingS88").get(rail);
+
+            assertTrue(until(() -> s[4].getName().equals(pending.get(x)), 5000), "precondition: the first train's"
+                + " journey is not waiting on the next sensor");
 
             // AND ONE SENSOR ON, where the rail to the shared sensor is given back
             model.setFeedbackState(s[4].getName(), true);
@@ -3647,6 +3659,9 @@ public class testATrainIsDispatchedOnce
         Thread sent = null;
 
         final Layout rail = new Layout(model);
+
+        // As above (OB-554)
+        rail.setSimulate(false);
 
         try
         {
