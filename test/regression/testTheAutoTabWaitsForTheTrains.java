@@ -698,6 +698,9 @@ public class testTheAutoTabWaitsForTheTrains
 
             openTheEditorOnAPageChosenWithTheListenersOff(ui[0], failing);
 
+            support.Components.settle();
+            support.FaultWatch.takeExpected("RSA30-C6: an Error in the editor's build");
+
             java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
 
             assertEquals(editorWindows(ui[0]), 0, "an editor whose build raised an Error left its frame");
@@ -753,6 +756,9 @@ public class testTheAutoTabWaitsForTheTrains
             pages.add(aPageThatFailsToDraw(failing, ui[0]), failing, failing);
 
             openTheEditorOnAPageChosenWithTheListenersOff(ui[0], failing);
+
+            support.Components.settle();
+            support.FaultWatch.takeExpected("an Error in the drawing");
 
             assertEquals(editorWindows(ui[0]), 0, "an editor whose drawing raised an Error left its frame, counted as open"
                 + " (RSA31-C3)");

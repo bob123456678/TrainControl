@@ -45,6 +45,10 @@ public class testDownloadingTheStationsLayout
     private volatile CountDownLatch pagesHeld;
     private volatile CountDownLatch pageAsked;
 
+    /** While set, the station holds the device file, which only a sync asks for, until it is counted down. */
+    private volatile CountDownLatch deviceHeld;
+    private volatile CountDownLatch deviceAsked;
+
     /** How many page requests from now get a page with a square no parser can place, so the copy will not open. */
     private final java.util.concurrent.atomic.AtomicInteger unreadablePages = new java.util.concurrent.atomic.AtomicInteger();
 
@@ -64,8 +68,22 @@ public class testDownloadingTheStationsLayout
 
         rig = new StationRig(root, (path, n) ->
         {
-            CountDownLatch held = pagesHeld;
+            CountDownLatch held = pagesHeld, device = deviceHeld;
             String index = servedIndex;
+
+            if (device != null && "/config/geraet.vrs".equals(path))
+            {
+                deviceAsked.countDown();
+
+                try
+                {
+                    device.await(20, TimeUnit.SECONDS);
+                }
+                catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
 
             if (index != null && "/config/gleisbild.cs2".equals(path)) return index.getBytes(StandardCharsets.UTF_8);
 
@@ -426,6 +444,55 @@ public class testDownloadingTheStationsLayout
             assertFalse(java.util.Arrays.equals(Files.readAllBytes(index.toPath()), mine),
                 "Replace left the folder's old layout");
             assertTrue(!ui.isRemoteLayout(), "the copy is not the layout in use after Replace");
+        }
+    }
+
+    /**
+     * A copy whose opening sync is canceled says that the layout was not switched and where the copy is saved, not
+     * "Download complete".
+     *
+     * MUTATION: in `LayoutFileActions.downloadAndOpen`, call `openLayoutFolder(File)`, and the folder is not named.
+     */
+    @Test(timeOut = 120000)
+    public void testACanceledOpenOfTheCopySaysWhereItIsSaved() throws Exception
+    {
+        final File into = aFolder("canceled");
+        final String said = I18n.f("layout.ui.errorNotSwitchedCopySavedIn", into.getAbsolutePath());
+
+        deviceAsked = new CountDownLatch(1);
+        deviceHeld = new CountDownLatch(1);
+
+        try (Answering answering = press(into, message -> Answering.pressAt(0)))
+        {
+            assertTrue(deviceAsked.await(60, TimeUnit.SECONDS), "the copy's open never asked the station: "
+                + answering.asked());
+
+            final javax.swing.AbstractButton[] cancel = new javax.swing.AbstractButton[1];
+
+            assertTrue(Components.waitFor(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows())
+                {
+                    if (w instanceof BusyDialog && w.isShowing() && cancel[0] == null)
+                        cancel[0] = Components.withText(w, I18n.t("ui.cancel"));
+                }
+
+                return cancel[0] != null && cancel[0].isEnabled();
+            }, 10000), "the open's sync offers no Cancel");
+
+            Components.press(cancel[0]);
+            settledOn(answering, said, completeFor(into));
+
+            assertTrue(answering.asked().contains(said) && !answering.asked().contains(completeFor(into)),
+                "a canceled open did not say where the copy is saved: " + answering.asked());
+        }
+        finally
+        {
+            CountDownLatch held = deviceHeld;
+
+            deviceHeld = null;
+
+            if (held != null) held.countDown();
         }
     }
 

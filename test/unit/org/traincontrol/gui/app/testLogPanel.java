@@ -3,6 +3,7 @@ package org.traincontrol.gui.app;
 import java.awt.event.MouseEvent;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
@@ -12,7 +13,7 @@ import org.traincontrol.util.I18n;
 import support.Components;
 
 /**
- * `LogPanel` on its own (FR-190): the level a key names, newest on top, the plain text, the triangles beside the first
+ * `LogPanel` on its own (FR-190, FR-257): the level a key names, the boxes that hide a type, newest on top, the plain text, the triangles beside the first
  * line of warnings and errors, and the cap.  `regression.testTheLogIsStampedAndExports` is its integration test,
  * through the real window.
  */
@@ -172,6 +173,9 @@ public class testLogPanel
         assertNull(panel.iconFor(Level.INFO), "a notice is marked");
     }
 
+    /** The notices of 100 characters that fill the cap. */
+    private static final int FULL = LogPanel.MAX_CHARS / 100;
+
     /** Logs `count` notices of 100 characters each, stamp and line break included. */
     private static void hundreds(LogPanel panel, int count)
     {
@@ -192,15 +196,34 @@ public class testLogPanel
 
         panel.log("older warning", Level.WARNING);
         panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
-        hundreds(panel, 999);
+        hundreds(panel, FULL - 1);
 
         String text = Components.onTheEventThread(settled(panel)::text);
 
         assertEquals(text.length(), LogPanel.MAX_CHARS, "the text is not cut at the cap");
-        assertTrue(Pattern.compile("^" + STAMP + String.format("%090d", 998) + "\n").matcher(text).find(),
+        assertTrue(Pattern.compile("^" + STAMP + String.format("%090d", FULL - 2) + "\n").matcher(text).find(),
             "the newest entry is not on top");
-        assertEquals(levels(panel, 1001)[999], Level.WARNING, "the warning whose first line shows lost its mark");
-        assertEquals(levels(panel, 1001)[1000], Level.INFO, "the warning cut off entirely is still remembered");
+        assertEquals(levels(panel, FULL + 1)[FULL - 1], Level.WARNING,
+            "the warning whose first line shows lost its mark");
+        assertEquals(levels(panel, FULL + 1)[FULL], Level.INFO, "the warning cut off entirely is still remembered");
+    }
+
+    /**
+     * The log keeps half a million characters, about five thousand lines (OB-546): 150,000 stay whole, oldest last.
+     *
+     * MUTATION: put `LogPanel.MAX_CHARS` back to 100000, and the oldest lines are cut.
+     */
+    @Test
+    public void testTheLogKeepsFiveTimesAsMuchAsBefore() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        hundreds(panel, 1500);
+
+        String text = Components.onTheEventThread(settled(panel)::text);
+
+        assertEquals(text.length(), 150000, "the log cut lines short of half a million characters");
+        assertTrue(text.endsWith(String.format("%090d", 0) + "\n"), "the oldest line is gone");
     }
 
     /**
@@ -215,11 +238,185 @@ public class testLogPanel
         LogPanel panel = Components.onTheEventThread(LogPanel::new);
 
         panel.log("cut warning", Level.WARNING);
-        hundreds(panel, 1000);
+        hundreds(panel, FULL);
 
         String text = Components.onTheEventThread(settled(panel)::text);
 
         assertTrue(text.endsWith(String.format("%090d", 0) + "\n"), "the cut is not at a line break");
-        assertEquals(levels(panel, 1001)[1000], Level.INFO, "the empty line left by the cut is marked");
+        assertEquals(levels(panel, FULL + 1)[FULL], Level.INFO, "the empty line left by the cut is marked");
+    }
+
+    private static void tick(JCheckBox box, boolean on) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            if (box.isSelected() != on) box.doClick();
+
+            return null;
+        });
+    }
+
+    private static String shown(LogPanel panel) throws Exception
+    {
+        return Components.onTheEventThread(settled(panel)::text).replaceAll(STAMP, "").replace('\n', '|');
+    }
+
+    /**
+     * Each box hides its type and shows it again, the rest in their order, nothing lost while hidden; all three are
+     * ticked at the start (FR-257).
+     *
+     * MUTATION: in `LogPanel.shows`, test `infoBox` for a warning, and Warnings hides the wrong lines.
+     */
+    @Test
+    public void testEachBoxHidesItsTypeAndTickingShowsItInOrder() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("n1", Level.INFO);
+        panel.log("w1", Level.WARNING);
+        panel.log("e1", Level.SEVERE);
+        panel.log("n2", Level.CONFIG);
+        assertEquals(shown(panel), "n2|e1|w1|n1|", "not all shown at the start");
+
+        tick(panel.warningBox, false);
+        assertEquals(shown(panel), "n2|e1|n1|");
+        tick(panel.warningBox, true);
+        tick(panel.errorBox, false);
+        assertEquals(shown(panel), "n2|w1|n1|");
+        tick(panel.errorBox, true);
+        tick(panel.infoBox, false);
+        assertEquals(shown(panel), "e1|w1|");
+        tick(panel.warningBox, false);
+        tick(panel.errorBox, false);
+        assertEquals(shown(panel), "", "everything hidden still shows something");
+        tick(panel.infoBox, true);
+        tick(panel.warningBox, true);
+        tick(panel.errorBox, true);
+        assertEquals(shown(panel), "n2|e1|w1|n1|", "the hidden lines did not come back as they were");
+    }
+
+    /**
+     * A line logged while its type is hidden stays hidden, and shows in its place when the box is ticked; one of a
+     * shown type still shows at once.
+     *
+     * MUTATION: in `LogPanel.log`, keep an entry only when `shows(level)`, and the hidden line never comes back.
+     */
+    @Test
+    public void testALineArrivingWhileHiddenAppearsOnTick() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("w1", Level.WARNING);
+        tick(panel.warningBox, false);
+        panel.log("w2", Level.WARNING);
+        panel.log("n1", Level.INFO);
+        assertEquals(shown(panel), "n1|", "a hidden line showed, or a shown one did not");
+        tick(panel.warningBox, true);
+        assertEquals(shown(panel), "n1|w2|w1|");
+    }
+
+    /**
+     * The triangles follow the lines shown: with notices hidden the first line is the warning's.
+     *
+     * MUTATION: in `LogPanel.levelAt`, drop `if (!shows(entry.level)) continue;`, and the marks sit on hidden lines.
+     */
+    @Test
+    public void testTheMarksFollowTheLinesShown() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("a warning", Level.WARNING);
+        panel.log("a notice\nmore", Level.INFO);
+        panel.log("an error", Level.SEVERE);
+        tick(panel.infoBox, false);
+        settled(panel);
+
+        assertEquals(levels(panel, 2), new Level[] {Level.SEVERE, Level.WARNING});
+    }
+
+    /**
+     * The cap counts the hidden lines too: with notices hidden, a capful of them cut the older warning, and ticking
+     * Info shows exactly the capped text.
+     *
+     * MUTATION: in `LogPanel.trim`, count only the shown lines, and the older warning is still there.
+     */
+    @Test
+    public void testTheCapHoldsWithAFilterOn() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("older warning", Level.WARNING);
+        tick(panel.infoBox, false);
+        hundreds(panel, FULL);
+        assertEquals(shown(panel), "", "the warning outlived the cap");
+
+        tick(panel.infoBox, true);
+        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+    }
+
+    /**
+     * A cut that falls in a hidden line leaves the shown text alone, and one that falls in a shown line cuts the shown
+     * text at its end.
+     *
+     * MUTATION: in `LogPanel.trim`, remove from the document whether or not the oldest line is shown, and a shown line
+     * loses its end for a hidden one's cut.
+     */
+    @Test
+    public void testACutInAHiddenLineLeavesTheShownTextWhole() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
+        tick(panel.warningBox, false);
+        hundreds(panel, FULL - 1);
+
+        // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
+        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
+            "the shown text was cut");
+
+        tick(panel.warningBox, true);
+        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+    }
+
+    /**
+     * The boxes sit flush with the log's left edge and take no keyboard from the window's keys, and a triangle sits
+     * right beside its own box, clearly nearer to it than to the next box (OB-549).
+     *
+     * MUTATION: in `LogPanel.box`, drop `box.setFocusable(false)`; give the row's FlowLayout its old gap of 8 (flush
+     * and spacing); drop the strut of 3 (beside).
+     */
+    @Test
+    public void testTheBoxesSitFlushAndEachTriangleBesideItsOwn() throws Exception
+    {
+        int[] measured = Components.onTheEventThread(() ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            panel.doLayout();
+            java.awt.Container row = panel.warningBox.getParent();
+            row.doLayout();
+
+            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
+            java.awt.Component triangle = null;
+            for (java.awt.Component part : row.getComponents())
+            {
+                if (triangle == null && part instanceof javax.swing.JLabel && part.getX() > panel.warningBox.getX())
+                {
+                    triangle = part;
+                }
+            }
+            JCheckBox box = panel.warningBox;
+            JCheckBox next = panel.errorBox;
+            int focusable = 0;
+            for (JCheckBox each : new JCheckBox[] {panel.infoBox, box, next}) if (each.isFocusable()) focusable++;
+            return new int[] {row.getX() + panel.infoBox.getX() + panel.infoBox.getInsets().left - log.getX(),
+                triangle.getX() - (box.getX() + box.getWidth() - box.getInsets().right),
+                next.getX() + next.getInsets().left - triangle.getX() - triangle.getWidth(), focusable};
+        });
+
+        assertEquals(measured[3], 0, "boxes that take the keyboard from the locomotive keys");
+        assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
+        assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
+            + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
     }
 }

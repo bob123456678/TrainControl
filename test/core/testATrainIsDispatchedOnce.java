@@ -143,9 +143,10 @@ public class testATrainIsDispatchedOnce
         claimsField.set(layout, claims);
 
         java.lang.reflect.Method lock = Reflect.method(Layout.class,
-            "configureAndLockPath", List.class, Locomotive.class, Layout.ReversalPolicy.class);
+            "configureAndLockPath", List.class, Locomotive.class, Layout.ReversalPolicy.class,
+            org.traincontrol.automation.Point.class);
 
-        boolean locked = (boolean) lock.invoke(layout, theRoute(layout), train, thisRuns);
+        boolean locked = (boolean) lock.invoke(layout, theRoute(layout), train, thisRuns, null);
 
         try
         {
@@ -1768,6 +1769,8 @@ public class testATrainIsDispatchedOnce
     {
         Layout railway = new Layout(model);
 
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        railway.setSimulate(false);
         railway.createPoint("GA", true, s[0].getName());
         railway.createPoint("GB", false, s[1].getName());
         railway.createPoint("GC", true, s[2].getName());
@@ -1791,6 +1794,8 @@ public class testATrainIsDispatchedOnce
         String... names) throws Exception
     {
         Layout railway = new Layout(control);
+
+        railway.setSimulate(false);
 
         for (int i = 0; i < names.length; i++)
         {

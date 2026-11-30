@@ -102,7 +102,7 @@ public class testNoSetupEditWhileARouteRuns
                 setupItems.put("Facing " + i, ((javax.swing.JMenuItem) facing.getComponent(i)).getText());
             }
 
-            String start = I18n.t("autolayout.ui.menuStartAutonomy");
+            String start = I18n.t("autolayout.ui.menuSimulateAutonomy");
 
             List<String> rest = texts(diagramMenu(ui, square, standing));
 
@@ -763,7 +763,7 @@ public class testNoSetupEditWhileARouteRuns
                     {
                         for (String name : new String[] {"minDelay", "maxDelay", "maxLocInactiveSeconds", "defaultLocSpeed",
                             "preArrivalSpeedReduction", "maxActiveTrains", "maximumLatency", "atomicRoutes",
-                            "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "simulate", "toggleSpecifiedRoutes",
+                            "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "toggleSpecifiedRoutes",
                             "autoRouteList", "algorithmType", "timetableCapture", "executeTimetable"})
                         {
                             javax.swing.JComponent control = testNoSetupEditDuringARun.control(window, name);

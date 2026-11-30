@@ -81,6 +81,111 @@ public class testEveryLanguageFits
             + "TEXT, because `setPreferredSize` has already decided what the component will ask for");
     }
 
+    /**
+     * The alignment rule can fail (FR-286): a field, a check box and a spinner 3 px off their column, a combo box and a
+     * field set to another width than their twins (same items, same columns), and a caption running into the field in
+     * its row are each found; controls in line, an X button beside a field and a row's second check box are not.
+     *
+     * MUTATION: set `LanguageFit.COLUMN` to 0, so no two fields make a column, and the field 3 px off is not found.
+     */
+    @Test
+    public void testTheAlignmentRuleCanActuallyFail()
+    {
+        Display.needed("a font has to be measured");
+
+        javax.swing.JPanel form = new javax.swing.JPanel(null);
+        JLabel caption = new JLabel("Name");
+        javax.swing.JTextField one = new javax.swing.JTextField(10);
+        javax.swing.JTextField two = new javax.swing.JTextField(10);
+        javax.swing.JComboBox<String> three = new javax.swing.JComboBox<>(new String[] {"a"});
+        javax.swing.JComboBox<String> four = new javax.swing.JComboBox<>(new String[] {"a"});
+        javax.swing.JButton x = new javax.swing.JButton("X");
+        javax.swing.JTextField five = new javax.swing.JTextField(10);
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox("on");
+        javax.swing.JCheckBox yes = new javax.swing.JCheckBox("yes");
+        javax.swing.JCheckBox no = new javax.swing.JCheckBox("no");
+        javax.swing.JSpinner spin = new javax.swing.JSpinner();
+
+        java.util.Arrays.asList(caption, one, two, three, four, x, five, box, yes, no, spin).forEach(form::add);
+        caption.setBounds(0, 0, 90, 24);
+        one.setBounds(100, 0, 120, 24);
+        two.setBounds(100, 30, 120, 24);
+        three.setBounds(100, 60, 120, 24);
+        four.setBounds(100, 90, 120, 24);
+        x.setBounds(104, 120, 24, 24);
+        five.setBounds(100, 150, 120, 24);
+        box.setBounds(100, 180, 120, 24);
+        yes.setBounds(100, 210, 36, 24);
+        no.setBounds(136, 210, 40, 24);
+        spin.setBounds(100, 240, 60, 24);
+
+        assertEquals(LanguageFit.outOfLine(form), new ArrayList<String>(), "controls in line were called out of line");
+
+        two.setLocation(103, 30);
+        four.setPreferredSize(new Dimension(four.getPreferredSize().width + 20, 24));
+        four.setSize(110, 24);
+        five.setFont(five.getFont().deriveFont(24f));
+        five.setSize(130, 24);
+        box.setLocation(103, 180);
+        spin.setLocation(103, 240);
+        caption.setText("A caption far too long for its ninety pixels");
+        caption.setSize(caption.getPreferredSize().width, 24);
+
+        List<String> found = LanguageFit.outOfLine(form);
+
+        assertFound(found, "text field", "starts at x 103", "a field 3 px off its column");
+        assertFound(found, "combo box", "110 px wide", "a combo box 10 px narrower than its twin");
+        assertFound(found, "text field", "130 px wide", "a field 10 px wider than its twin");
+        assertFound(found, "check box", "starts at x 103", "a check box 3 px off its column");
+        assertFound(found, "mixed kinds: spinner", "starts at x 103", "a spinner 3 px off its column");
+        assertFound(found, "caption", "", "a caption over its field");
+        assertEquals(found.size(), 6, "more than the six were found: " + found);
+    }
+
+    private static void assertFound(List<String> found, String starts, String has, String what)
+    {
+        assertTrue(found.stream().anyMatch(f -> f.startsWith(starts) && f.contains(has)), what + " was not found: "
+            + found);
+    }
+
+    /**
+     * A checkbox's box counts (OB-523): FlatLaf draws it with no icon on the button, so the German Station Settings
+     * box `autosetup.ui.stationMayChoose`, given only the room its words and insets need, is clipped; at its preferred
+     * width it fits.
+     *
+     * MUTATION: drop the default icon from `LanguageFit.requiredWidth`, and the first assertion fails.
+     */
+    @Test
+    public void testTheClippingRuleCountsACheckBoxsBox()
+    {
+        Display.needed("a font has to be measured");
+
+        Locale was = Locale.getDefault();
+
+        try
+        {
+            LanguageFit.speak("de");
+
+            javax.swing.JCheckBox box = new javax.swing.JCheckBox(I18n.t("autosetup.ui.stationMayChoose"));
+            java.awt.Insets insets = box.getInsets();
+            int words = box.getFontMetrics(box.getFont()).stringWidth(box.getText()) + insets.left + insets.right;
+
+            box.setSize(words + LanguageFit.SLACK, 20);
+
+            assertTrue(LanguageFit.clips(box), "a checkbox " + box.getWidth() + " px wide, room for its words but not "
+                + "its box, was called a fit: the rule does not count the box the look and feel draws");
+
+            box.setSize(box.getPreferredSize());
+
+            assertFalse(LanguageFit.clips(box), "a checkbox at its own preferred width, " + box.getWidth()
+                + " px, was called clipped");
+        }
+        finally
+        {
+            LanguageFit.speak(was);
+        }
+    }
+
     @Test
     public void testNoLabelIsClippedInAnyLanguage() throws Exception
     {
@@ -258,21 +363,31 @@ public class testEveryLanguageFits
      * overlaps another button or label of the panel.
      *
      * MUTATION: laying the window out at the form's declared 1110 (the test's `setMinimumSize(getSize())` removed) cuts the ON button, the ">>>>>>>" button and the F3/F7/F11 column, and this fails.
+     *
+     * The keyboard tab the same way, beside the sidebar's icons (OB-528).  MUTATION: drop `showTabIcons()` from
+     * `measure`, and the page walk gives the first tab an icon beside its title, which cuts Latency in every language.
      */
-    private static List<String> locomotivePanelCut(TrainControlUI ui, String language)
+    private static List<String> panelCut(TrainControlUI ui, String name, String called, String language, int least)
     {
         List<String> out = new ArrayList<>();
 
         try
         {
-            java.lang.reflect.Field field = TrainControlUI.class.getDeclaredField("LocFunctionsPanel");
+            java.lang.reflect.Field field = TrainControlUI.class.getDeclaredField(name);
 
             field.setAccessible(true);
 
             java.awt.Container panel = (java.awt.Container) field.get(ui);
             List<java.awt.Component> leaves = new ArrayList<>();
 
-            cutIn(panel, panel, language, leaves, out);
+            // Its own tab selected, as cutIn skips a hidden page; a tabbed pane sizes every page, shown or not, so this
+            // measures the page as the packed window lays it out
+            if (panel.getParent() instanceof javax.swing.JTabbedPane)
+                ((javax.swing.JTabbedPane) panel.getParent()).setSelectedComponent(panel);
+
+            ui.validate();
+
+            cutIn(panel, panel, language, called, leaves, out);
 
             for (int a = 0; a < leaves.size(); a++)
             {
@@ -286,25 +401,300 @@ public class testEveryLanguageFits
 
                     if (both.width > LanguageFit.SLACK && both.height > LanguageFit.SLACK)
                     {
-                        out.add(language + " locomotive panel: " + named(leaves.get(a)) + " is pushed under "
+                        out.add(language + " " + called + ": " + named(leaves.get(a)) + " is pushed under "
                             + named(leaves.get(b)));
                     }
                 }
             }
 
-            assertTrue(leaves.size() >= 20, "the locomotive panel held only " + leaves.size() + " buttons and "
+            assertTrue(leaves.size() >= least, "the " + called + " held only " + leaves.size() + " buttons and "
                 + "labels, so it was not laid out and nothing was measured");
         }
         catch (ReflectiveOperationException e)
         {
-            throw new AssertionError("the locomotive panel field is gone: " + e);
+            throw new AssertionError("the " + called + " field is gone: " + e);
         }
 
         return out;
     }
 
+    /**
+     * Stop All in a font a quarter larger than Segoe UI 14, as a machine without Segoe UI draws it wider (FR-279).
+     *
+     * MUTATION: give `EStopLabel` its fixed 82 px again, and German fails.
+     */
+    private static List<String> stopAllInAWiderFont(TrainControlUI ui, String language)
+    {
+        JLabel label;
+
+        try
+        {
+            label = (JLabel) support.Reflect.get(TrainControlUI.class, ui, "EStopLabel");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Stop All label's field is gone: " + e);
+        }
+
+        java.awt.Font was = label.getFont();
+
+        label.setFont(wider(was));
+        ui.validate();
+
+        List<String> out = new ArrayList<>();
+
+        if (LanguageFit.clips(label))
+        {
+            out.add(language + " \"" + label.getText() + "\" in a wider font needs "
+                + LanguageFit.requiredWidth(label, label.getText()) + " px, has " + label.getWidth());
+        }
+
+        label.setFont(was);
+        ui.validate();
+
+        return out;
+    }
+
+    /** A font a quarter larger than `font`, in Dialog, as a machine without Segoe UI draws it wider. */
+    private static java.awt.Font wider(java.awt.Font font)
+    {
+        return new java.awt.Font(java.awt.Font.DIALOG, font.getStyle(), Math.round(font.getSize() * 1.25f));
+    }
+
+    /**
+     * The Routes tab's sort choice shares the buttons' row in the fonts the row names: it moves to a row of its own
+     * only once the row is cut (FR-279).  Where those fonts fall back (Linux without Segoe UI) German is cut and wraps,
+     * which `routesRowInAWiderFont` covers.
+     *
+     * MUTATION: drop `wrapTheRoutesRowIfCut`'s minimum-width condition, or its `getWidth() <= 0` guard (the hidden
+     * page's first layout then wraps), and English fails.
+     */
+    private static List<String> routesRowWraps(TrainControlUI ui, String language)
+    {
+        java.awt.Component sortBy, add;
+
+        try
+        {
+            sortBy = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, "jLabel1");
+            add = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, "AddRouteButton");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("a field of the Routes tab's row is gone: " + e);
+        }
+
+        for (java.awt.Component c : new java.awt.Component[] {sortBy, add})
+        {
+            if (!c.getFont().getFamily(java.util.Locale.ROOT).equals(c.getFont().getName())) return new ArrayList<>();
+        }
+
+        boolean oneRow = sortBy.getY() < add.getY() + add.getHeight() && add.getY() < sortBy.getY() + sortBy.getHeight();
+
+        return oneRow ? new ArrayList<>() : java.util.Collections.singletonList(language + " Routes tab: \""
+            + ((JLabel) sortBy).getText() + "\" wraps to its own row, at y " + sortBy.getY() + " over the buttons' "
+            + add.getY());
+    }
+
+    /**
+     * The Routes tab's bottom row in fonts a quarter larger than Segoe UI, as a machine without Segoe UI draws it wider
+     * (FR-279: German on Linux ran 47 px past the page).
+     *
+     * MUTATION: have `wrapTheRoutesRowIfCut` return at once, and German fails.
+     */
+    private static List<String> routesRowInAWiderFont(TrainControlUI ui, String language)
+    {
+        Map<java.awt.Component, java.awt.Font> was = new LinkedHashMap<>();
+
+        try
+        {
+            for (String name : new String[] {"AddRouteButton", "BulkEnable", "BulkDisable", "jLabel1", "sortByName", "sortByID"})
+            {
+                java.awt.Component c = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, name);
+
+                was.put(c, c.getFont());
+                c.setFont(wider(c.getFont()));
+            }
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("a field of the Routes tab's row is gone: " + e);
+        }
+
+        List<String> out = panelCut(ui, "RoutePanel", "Routes tab in a wider font", language, 7);
+
+        was.forEach(java.awt.Component::setFont);
+        ui.validate();
+
+        return out;
+    }
+
+    /**
+     * The Auto tab's three pages as the packed window lays them out, which the window walk skips as hidden (FR-279:
+     * Spanish cut the start button and a Train Behavior label), and the start button reading Simulate Autonomous
+     * Operation.
+     *
+     * MUTATION: give `ui.main.defaultLocSpeed` and `autolayout.ui.toggleRoutes` their old Spanish texts, and Spanish fails.
+     *
+     * The measure's alignment rule holds the Autonomy Settings sliders in line (OB-547).  MUTATION: drop
+     * `AutonomySettingsTab.alignSliders` from the constructor, and `maximumLatency`'s track is out of line in every language.
+     */
+    private static List<String> autoTabCut(TrainControlUI ui, String language)
+    {
+        List<String> out = new ArrayList<>();
+
+        out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page", language, 3));
+        out.addAll(panelCut(ui, "timetablePanel", "Timetable page", language, 2));
+        out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
+        out.addAll(sliderNumbers(ui, language));
+        out.addAll(settingsInAWiderFont(ui, language));
+
+        javax.swing.JButton start;
+
+        try
+        {
+            start = (javax.swing.JButton) support.Reflect.get(TrainControlUI.class, ui, "startAutonomy");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the start button's field is gone: " + e);
+        }
+
+        String was = start.getText();
+
+        start.setText(I18n.t("ui.main.simulateAutonomy"));
+        out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page in simulation", language, 3));
+        start.setText(was);
+        ui.validate();
+
+        return out;
+    }
+
+    /**
+     * The Autonomy Settings captions in a font a quarter larger than Segoe UI, as a machine without Segoe UI draws them
+     * wider (linuxvis: English turnOnFunctionsOnDeparture ran 17 px past its column on Linux): no caption runs past its
+     * column's sliders, and the sliders stay in line.
+     *
+     * MUTATION: give `alignSliders`'s sliders their default maximum again, and every language fails.
+     */
+    private static List<String> settingsInAWiderFont(TrainControlUI ui, String language)
+    {
+        java.awt.Container box;
+
+        try
+        {
+            box = (java.awt.Container) support.Reflect.get(TrainControlUI.class, ui, "jPanel3");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Autonomy Settings box's field is gone: " + e);
+        }
+
+        Map<java.awt.Component, java.awt.Font> was = new LinkedHashMap<>();
+
+        for (java.awt.Component c : box.getComponents())
+        {
+            if (!(c instanceof JLabel || c instanceof javax.swing.AbstractButton)) continue;
+
+            was.put(c, c.getFont());
+            c.setFont(wider(c.getFont()));
+        }
+
+        assertTrue(was.size() >= 10, "the Autonomy Settings box held only " + was.size() + " captions");
+        ui.validate();
+
+        List<String> out = new ArrayList<>();
+
+        for (String line : LanguageFit.outOfLine(box)) out.add(language + " Autonomy Settings page in a wider font: " + line);
+
+        was.forEach(java.awt.Component::setFont);
+        ui.validate();
+
+        return out;
+    }
+
+    /**
+     * Every Autonomy Settings slider is shown and no two of its numbers touch (OB-547); their columns are
+     * `LanguageFit.alignment`'s.
+     *
+     * MUTATION: label the pre-arrival slider every 10 again, and every language fails on its 90 and 100.
+     */
+    private static List<String> sliderNumbers(TrainControlUI ui, String language)
+    {
+        List<String> out = new ArrayList<>();
+        Map<javax.swing.JSlider, String> sliders = new LinkedHashMap<>();
+
+        try
+        {
+            for (java.lang.reflect.Field f : TrainControlUI.class.getDeclaredFields())
+            {
+                f.setAccessible(true);
+
+                if (f.get(ui) instanceof javax.swing.JSlider && javax.swing.SwingUtilities.isDescendingFrom(
+                    (java.awt.Component) f.get(ui), (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui,
+                    "autoSettingsPanel"))) sliders.put((javax.swing.JSlider) f.get(ui), f.getName());
+            }
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Autonomy Settings page's fields are gone: " + e);
+        }
+
+        assertTrue(sliders.size() >= 7, "the Autonomy Settings page showed only " + sliders.size() + " sliders");
+
+        for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
+        {
+            javax.swing.JSlider s = e.getKey();
+
+            // Named, as the alignment rule passes a hidden one by
+            if (!s.isVisible() || s.getWidth() == 0)
+            {
+                out.add(language + " Autonomy Settings page: slider " + e.getValue() + " is not shown");
+                continue;
+            }
+
+            // Its geometry as painted: the slider works it out on a resize event, which has not run yet
+            try
+            {
+                support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
+
+                // Its numbers, in value order, each centered on its tick: neighbors' texts must not touch
+                java.lang.reflect.Method at = support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class,
+                    "xPositionForValue", int.class);
+                java.util.TreeMap<Integer, JLabel> numbers = new java.util.TreeMap<>();
+
+                for (Object k : java.util.Collections.list(s.getLabelTable().keys()))
+                    numbers.put((Integer) k, (JLabel) s.getLabelTable().get(k));
+
+                Map.Entry<Integer, JLabel> was = null;
+
+                for (Map.Entry<Integer, JLabel> n : numbers.entrySet())
+                {
+                    if (was != null && (int) at.invoke(s.getUI(), n.getKey()) - (int) at.invoke(s.getUI(), was.getKey())
+                        < (textWidth(was.getValue()) + textWidth(n.getValue())) / 2 + 4)
+                    {
+                        out.add(language + " Autonomy Settings page: slider " + e.getValue() + "'s numbers "
+                            + was.getValue().getText() + " and " + n.getValue().getText() + " run together");
+                    }
+
+                    was = n;
+                }
+            }
+            catch (ReflectiveOperationException ex)
+            {
+                throw new AssertionError("a slider's numbers are out of reach: " + ex);
+            }
+        }
+
+        return out;
+    }
+
+    private static int textWidth(JLabel label)
+    {
+        return label.getFontMetrics(label.getFont()).stringWidth(label.getText());
+    }
+
     private static void cutIn(java.awt.Container panel, java.awt.Container in, String language,
-        List<java.awt.Component> leaves, List<String> out)
+        String called, List<java.awt.Component> leaves, List<String> out)
     {
         for (java.awt.Component c : in.getComponents())
         {
@@ -314,7 +704,7 @@ public class testEveryLanguageFits
 
             if (each.getVisibleRect().width < each.getWidth() - LanguageFit.SLACK)
             {
-                out.add(language + " locomotive panel: " + named(each) + " is cut, " + each.getVisibleRect().width
+                out.add(language + " " + called + ": " + named(each) + " is cut, " + each.getVisibleRect().width
                     + " of " + each.getWidth() + " px show");
             }
 
@@ -323,7 +713,7 @@ public class testEveryLanguageFits
 
             if (leaf) leaves.add(each);
 
-            cutIn(panel, each, language, leaves, out);
+            cutIn(panel, each, language, called, leaves, out);
         }
     }
 
@@ -362,6 +752,9 @@ public class testEveryLanguageFits
             {
                 ui[0] = new TrainControlUI();
 
+                // The sidebar as the app shows it (OB-528): the form's titles are a narrower strip
+                ui[0].showTabIcons();
+
                 // PACKED, which makes the window displayable; without it nothing is laid out and eight identical blank
                 // pictures come out.
                 ui[0].pack();
@@ -384,7 +777,17 @@ public class testEveryLanguageFits
                 // free layout grants the wider preferred size and the overflow lands elsewhere.
                 found.addAll(LanguageFit.measure(LEDGER, "window", language, ui[0], inspected));
 
-                found.addAll(locomotivePanelCut(ui[0], language));
+                found.addAll(panelCut(ui[0], "LocFunctionsPanel", "locomotive panel", language, 20));
+
+                found.addAll(panelCut(ui[0], "LocControlPanel", "keyboard tab", language, 20));
+
+                found.addAll(stopAllInAWiderFont(ui[0], language));
+
+                found.addAll(routesRowWraps(ui[0], language));
+
+                found.addAll(routesRowInAWiderFont(ui[0], language));
+
+                found.addAll(autoTabCut(ui[0], language));
 
                 localised.put(language, LanguageFit.textByPath(ui[0]));
             });

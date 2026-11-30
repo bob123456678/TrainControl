@@ -41,9 +41,9 @@ public class AutonomyBuilder
         public Globals()
         {
             // the three parseAuto insists on, at the model's own defaults
-            values.put("minDelay", 1);
-            values.put("maxDelay", 5);
-            values.put("defaultLocSpeed", 35);
+            values.put("minDelay", org.traincontrol.automation.Layout.DEFAULT_MIN_DELAY);
+            values.put("maxDelay", org.traincontrol.automation.Layout.DEFAULT_MAX_DELAY);
+            values.put("defaultLocSpeed", org.traincontrol.automation.Layout.DEFAULT_LOC_SPEED);
         }
 
         public Globals set(String key, Object value)
@@ -922,6 +922,12 @@ public class AutonomyBuilder
                     }
                 }
 
+                // Which row of the square's cells per side is this copy's (FR-260)
+                if (extras != null && extras.has(org.traincontrol.automation.Point.TRAINS_BY_SIDE)
+                    && node.getArrival() != null && !node.nothingArrives)
+                {
+                    json.put(org.traincontrol.automation.Point.ARRIVAL_SIDE, node.getArrival().name());
+                }
                 // A station turns at a terminus (a destination that reverses on arrival), anything else at a reversing
                 // point (one autonomy never stops at): the copy that turns trains, or, where the square was marked and
                 // nothing arrives by a side of the grid, the single Point it became: must, as every arriving train

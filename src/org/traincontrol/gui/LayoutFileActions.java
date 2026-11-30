@@ -199,15 +199,29 @@ public final class LayoutFileActions
     private static final String[] SWITCH_PREFS = {TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF,
         TrainControlUI.LAST_LOCAL_LAYOUT_PREF, TrainControlUI.RECENT_LAYOUTS_PREF};
 
-    /**
-     * Makes `folder` the layout in use; asked after its sync, the answer is whether it read, and if not puts all back.
-     */
-    java.util.function.BooleanSupplier switchTo(String folder)
+    /** Remembers the preferences a switch of the layout in use writes; the answer puts them back. */
+    Runnable switchPrefsPutBack()
     {
         final String[] was = new String[SWITCH_PREFS.length];
 
         for (int i = 0; i < was.length; i++) was[i] = TrainControlUI.getPrefs().get(SWITCH_PREFS[i], null);
 
+        return () ->
+        {
+            for (int i = 0; i < was.length; i++)
+            {
+                if (was[i] == null) TrainControlUI.getPrefs().remove(SWITCH_PREFS[i]);
+                else TrainControlUI.getPrefs().put(SWITCH_PREFS[i], was[i]);
+            }
+        };
+    }
+
+    /**
+     * Makes `folder` the layout in use; asked after its sync, the answer is whether it read, and if not puts all back.
+     */
+    java.util.function.BooleanSupplier switchTo(String folder)
+    {
+        final Runnable putBack = switchPrefsPutBack();
         final List<LayoutDiagram> pages = everyLoadedPage();
 
         TrainControlUI.layoutFolderIs(folder);
@@ -223,11 +237,7 @@ public final class LayoutFileActions
 
             if (!same && folder.equals(this.ui.localLayoutPath())) return true;
 
-            for (int i = 0; i < was.length; i++)
-            {
-                if (was[i] == null) TrainControlUI.getPrefs().remove(SWITCH_PREFS[i]);
-                else TrainControlUI.getPrefs().put(SWITCH_PREFS[i], was[i]);
-            }
+            putBack.run();
 
             // Read again, as after a page edit: the session and the page list follow the new objects
             if (!same) this.ui.layoutEditingComplete(null);
@@ -790,7 +800,7 @@ public final class LayoutFileActions
 
                     // Prompt the user to choose a folder
                     JFileChooser fc = new QuickFileChooser(
-                        TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, new File(".").getAbsolutePath())
+                        Preference.LAST_USED_FOLDER.text()
                     );
 
                     fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -865,7 +875,8 @@ public final class LayoutFileActions
             {
                 // Opened as Open Layout opens a folder, which checks it first, says why when it will not open, and
                 // otherwise rebuilds the page list, the autonomy session and the Autonomy menu and records the source
-                if (this.ui.openLayoutFolder(path.getAbsoluteFile()))
+                if (this.ui.openLayoutFolder(path.getAbsoluteFile(),
+                    I18n.f("layout.ui.errorNotSwitchedCopySavedIn", path.getAbsolutePath())))
                 {
                     this.ui.showLayoutTab();
 

@@ -1905,6 +1905,7 @@ public class testRoutes
         final org.traincontrol.automation.Layout rail = model.getAutoLayout();
 
         assertTrue(rail != null && rail.isValid(), "precondition: the line did not load");
+        rail.setSimulate(false);
 
         final String name = model.getLocList().get(0);
 
@@ -2027,6 +2028,7 @@ public class testRoutes
         final org.traincontrol.automation.Layout rail = model.getAutoLayout();
 
         assertTrue(rail != null && rail.isValid(), "precondition: the line did not load");
+        rail.setSimulate(false);
 
         final String name = model.getLocList().get(0);
 
@@ -2163,5 +2165,208 @@ public class testRoutes
         }
 
         assertFalse(run.isAlive(), "precondition: the run did not end");
+    }
+
+    /**
+     * Stop & Reverse Direction, with a wait after it, comes back the same through the database a route is saved in and
+     * loaded from, and through Export Routes and the route import (FR-264).
+     *
+     * MUTATION: drop the KEY_REVERSE branch from `RouteCommand.fromJSON` and the import brings it back as Forward.
+     */
+    @Test
+    public void testStopAndReverseDirectionSurvivesSaveLoadExportAndImport() throws Exception
+    {
+        final String name = "RT stop and reverse";
+        final String loc = model.getLocList().get(0);
+
+        RouteCommand reverse = RouteCommand.locomotiveReverse(loc);
+
+        reverse.setDelay(500);
+
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandLocomotiveSpeed(loc, 40));
+        commands.add(reverse);
+        commands.add(RouteCommand.RouteCommandLocomotiveSpeed(loc, 30));
+
+        assertTrue(model.newRoute(name, 8897, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: the route was not made");
+
+        try
+        {
+            // The database: each route is saved as a MarklinSimpleComponent and read back by restoreState's reader
+            assertEquals(((org.traincontrol.marklin.MarklinSimpleComponent) throughTheDatabase(
+                new org.traincontrol.marklin.MarklinSimpleComponent(model.getRoute(name)))).getRoute(), commands,
+                "Stop & Reverse Direction did not come back from the database as it was saved");
+
+            String json = model.exportRoutes();
+
+            model.importRoutes(json);
+
+            assertNotNull(model.getRoute(name), "the import lost the route");
+
+            assertEquals(model.getRoute(name).getRoute(), commands,
+                "Stop & Reverse Direction did not come back through Export Routes and the import");
+
+            assertTrue(model.getRoute(name).getRoute().get(1).isLocomotiveReverse(), "the reversal came back as something"
+                + " else: " + model.getRoute(name).getRoute().get(1));
+        }
+        finally
+        {
+            model.deleteRoute(name);
+        }
+    }
+
+    /**
+     * Stop & Reverse Direction is saved, in the database and in Export Routes, as a Forward Locomotive Direction with a
+     * marker (FR-264): types and fields 3.1.2 knows, so 3.1.2 reads the whole file and runs that step as Forward.
+     *
+     * MUTATION: give the reversal a commandType of its own and 3.1.2 reads neither the database nor the export.
+     */
+    @Test
+    public void testStopAndReverseDirectionIsSavedAsAForwardDirection() throws Exception
+    {
+        RouteCommand reverse = RouteCommand.locomotiveReverse(model.getLocList().get(0));
+
+        org.json.JSONObject json = reverse.toJSON();
+
+        assertEquals(json.getString("type"), TYPE_LOCOMOTIVE_DIRECTION.toString(), "the export names a command type 3.1.2"
+            + " does not know: " + json);
+        assertEquals(json.getJSONObject("state").getString(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
+            "3.1.2 would not read the export's reversal as Forward: " + json);
+
+        RouteCommand saved = (RouteCommand) throughTheDatabase(reverse);
+
+        assertEquals(saved.getType(), TYPE_LOCOMOTIVE_DIRECTION, "the database holds a command type 3.1.2 cannot read,"
+            + " which loses it the whole file");
+        assertEquals(saved.getCommandConfig().get(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
+            "3.1.2 would not read the database's reversal as Forward: " + saved);
+        assertTrue(saved.isLocomotiveReverse(), "this version read its own save as something else: " + saved);
+        assertTrue(saved.toString().startsWith("Loc. Stop & Reverse Direction:"), "the log names the reversal as something"
+            + " else: " + saved);
+    }
+
+    /** What the database's writer and restoreState's reader make of an object. */
+    private static Object throughTheDatabase(Object saved) throws Exception
+    {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes))
+        {
+            out.writeObject(saved);
+        }
+
+        try (java.io.ObjectInputStream in = model.databaseReader(new java.io.ByteArrayInputStream(bytes.toByteArray())))
+        {
+            return in.readObject();
+        }
+    }
+
+    /**
+     * A REVERSE marker counts by its value, not by being there (FR-264): "false", as a file edited by hand may hold,
+     * leaves a plain Locomotive Direction, from a route file and from the database.
+     *
+     * MUTATION: test `has(KEY_REVERSE)` in `RouteCommand.fromJSON` instead of its value and the import reverses it.
+     */
+    @Test
+    public void testAFalseReverseMarkerIsAPlainDirection() throws Exception
+    {
+        final String loc = model.getLocList().get(0);
+
+        RouteCommand imported = RouteCommand.fromJSON(new org.json.JSONObject("{\"type\":\"TYPE_LOCOMOTIVE_DIRECTION\","
+            + "\"state\":{\"NAME\":" + org.json.JSONObject.quote(loc) + ",\"DIRECTION\":\"DIR_BACKWARD\",\"REVERSE\":\"false\"}}"));
+
+        assertEquals(imported, RouteCommand.RouteCommandLocomotiveDirection(loc, DIR_BACKWARD), "a route file's"
+            + " REVERSE=false did not import as a plain Backward step: " + imported);
+
+        RouteCommand marked = RouteCommand.RouteCommandLocomotiveDirection(loc, DIR_BACKWARD);
+
+        marked.getCommandConfig().put(RouteCommand.KEY_REVERSE, Boolean.toString(false));
+
+        RouteCommand saved = (RouteCommand) throughTheDatabase(marked);
+
+        assertTrue(saved.isLocomotiveDirection() && !saved.isLocomotiveReverse(), "the database's REVERSE=false read"
+            + " as a reversal: " + saved);
+    }
+
+    /**
+     * A route file holding a command this version does not know, as a newer TrainControl may write, is refused whole
+     * with a message, and the routes already here stay as they were (FR-264).
+     *
+     * MUTATION: in `parseRoutesFromJson`, skip an entry whose `MarklinRoute.fromJSON` throws, and this fails.
+     */
+    @Test
+    public void testAnUnknownCommandInARouteFileIsRefusedAndTheRoutesStay() throws Exception
+    {
+        final String name = "RT kept";
+
+        assertTrue(model.newRoute(name, 8898, java.util.Arrays.asList(RouteCommand.RouteCommandStop()), 0,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: the route was not made");
+
+        try
+        {
+            List<String> before = new ArrayList<>(model.getRouteList());
+
+            String json = "{\"routes\":[{\"name\":\"RT newer\",\"id\":8899,\"auto\":false,\"commands\":"
+                + "[{\"type\":\"TYPE_FROM_A_LATER_VERSION\",\"state\":{\"NAME\":\"x\"}}]}]}";
+
+            try
+            {
+                model.importRoutes(json);
+
+                fail("a route file with a command this version does not know was taken");
+            }
+            catch (IllegalArgumentException refused)
+            {
+                // RouteListPanel shows route.ui.errorFailedToImportRoutesCheckLog for it and logs this message
+            }
+
+            assertEquals(model.getRouteList(), before, "the refused import changed the routes already here");
+            assertNull(model.getRoute("RT newer"), "the refused route was added anyway");
+        }
+        finally
+        {
+            model.deleteRoute(name);
+        }
+    }
+
+    /**
+     * Stop & Reverse Direction follows its locomotive as the other locomotive commands do (FR-264): renamed, the
+     * command names the new name; deleted, the command goes, as it would turn nothing.
+     *
+     * MUTATION: leave `isLocomotiveReverse()` out of `Route.namesALocomotive` and this fails.
+     */
+    @Test
+    public void testStopAndReverseDirectionFollowsItsLocomotive() throws Exception
+    {
+        final String name = "RT reverse follows";
+        final String loc = "RT reversed loc";
+        final String renamed = loc + " renamed";
+
+        if (model.getLocByName(loc) == null) model.newMM2Locomotive(loc, 77);
+
+        assertTrue(model.newRoute(name, 8896, new ArrayList<>(java.util.Arrays.asList(
+            RouteCommand.locomotiveReverse(loc))), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+            null), "precondition: the route was not made");
+
+        try
+        {
+            assertTrue(model.renameLoc(loc, renamed), "precondition: the locomotive was not renamed");
+
+            assertEquals(model.getRoute(name).getRoute().get(0).getName(), renamed, "the reversal still names the"
+                + " locomotive's old name, so it would turn nothing");
+
+            model.deleteLoc(renamed);
+
+            assertTrue(model.getRoute(name).getRoute().isEmpty(), "deleting the locomotive left its reversal behind: "
+                + model.getRoute(name).getRoute());
+        }
+        finally
+        {
+            model.deleteRoute(name);
+
+            if (model.getLocByName(loc) != null) model.deleteLoc(loc);
+            if (model.getLocByName(renamed) != null) model.deleteLoc(renamed);
+        }
     }
 }

@@ -32,7 +32,7 @@ import support.Reflect;
  * Routes > Import, driven as Adam drives it: the file chooser answered with an export of his routes, the question about
  * automatic firing answered No (MT-496) or Yes (MT-497), and what the door then says and leaves armed read.
  *
- * The file is `exportRoutes()`; the Export door itself is not pressed because it copies to the machine's clipboard.
+ * The file is `exportRoutes()`.
  * An import deletes every route in the data it runs on, so this runs only where the run has its own copy of the data
  * (one.sh, battery.sh), as `core.testAnImportSaysItsRoutesAreOff` does.
  *

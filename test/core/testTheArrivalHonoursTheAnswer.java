@@ -62,6 +62,8 @@ public class testTheArrivalHonoursTheAnswer
         model = support.TestStation.simulated();
 
         layout = new Layout(model);
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        layout.setSimulate(false);
 
         MarklinFeedback a = model.newFeedback(2210, null);
         MarklinFeedback b = model.newFeedback(2211, null);
@@ -528,8 +530,9 @@ public class testTheArrivalHonoursTheAnswer
 
             run.interrupt();
 
-            layout.setMinDelay(minWas);
+            // Max first: min may never pass it
             layout.setMaxDelay(maxWas);
+            layout.setMinDelay(minWas);
         }
 
         assertEquals(loc.goingForward(), forward, "a train arriving at a terminus on a railway retired on its way was"
@@ -562,6 +565,7 @@ public class testTheArrivalHonoursTheAnswer
         final Integer lengthWas = x.getTrainLength();
 
         final Layout rail = new Layout(model);
+        rail.setSimulate(false);
 
         rail.createPoint("RSMS", true, ms.getName());
         rail.createPoint("RSMT", true, mm.getName());
@@ -675,6 +679,7 @@ public class testTheArrivalHonoursTheAnswer
         final Integer lengthWas = x.getTrainLength();
 
         final Layout rail = new Layout(model);
+        rail.setSimulate(false);
 
         rail.createPoint("ICFS", true, ms.getName());
         rail.createPoint("ICFT", true, mm.getName());
@@ -841,6 +846,7 @@ public class testTheArrivalHonoursTheAnswer
         final boolean reversibleWas = x.isReversible();
 
         final Layout rail = new Layout(model);
+        rail.setSimulate(false);
 
         // THE END OF A LINE: one copy, the turning one
         rail.createPoint("NCF1S", true, s1.getName());
@@ -1013,6 +1019,7 @@ public class testTheArrivalHonoursTheAnswer
         final int speedWas = x.getPreferredSpeed();
 
         final Layout rail = new Layout(model);
+        rail.setSimulate(false);
 
         rail.setMaxDelay(1);
         rail.setMinDelay(1);

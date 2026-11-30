@@ -223,6 +223,7 @@ DM_CONVERT_CASE	org.traincontrol.util.JarUpdater	backupName		1
 DM_CONVERT_CASE	org.traincontrol.util.SelfUpdate	jarAt		1
 DM_CONVERT_CASE	org.traincontrol.util.SelfUpdate	whyNotAWholeJar		1
 DM_DEFAULT_ENCODING	org.traincontrol.marklin.MarklinControlStation	init		1
+DM_EXIT	TrainControl	failed		1
 DM_EXIT	org.traincontrol.gui.widgets.RestoreAction	closeWithoutSaving		1
 DM_EXIT	org.traincontrol.marklin.MarklinControlStation	init		1
 DM_INVALID_MIN_MAX	org.traincontrol.gui.layouteditor.LayoutEditor	scrollable		1

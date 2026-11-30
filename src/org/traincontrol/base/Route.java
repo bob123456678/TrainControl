@@ -281,7 +281,7 @@ abstract public class Route
     private static boolean namesALocomotive(RouteCommand rc)
     {
         return rc != null && (rc.isLocomotiveSpeed() || rc.isFunction()
-            || rc.isAutoLocomotive() || rc.isLocomotiveDirection());
+            || rc.isAutoLocomotive() || rc.isLocomotiveDirection() || rc.isLocomotiveReverse());
     }
     
     /**

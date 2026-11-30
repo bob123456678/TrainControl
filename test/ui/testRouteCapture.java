@@ -138,6 +138,126 @@ public class testRouteCapture
     }
 
     /**
+     * A captured throw leaves every Stop & Reverse Direction where it was (FR-264): two reversals of one locomotive turn
+     * it twice, so they are not one command, and a reversal does not stand in for the absolute direction before it.
+     *
+     * MUTATION: in `RouteCapture.filterConfigCommands`, key a reversal on `key` like any other line and this fails.
+     */
+    @Test
+    public void testACapturedThrowKeepsEveryReversal() throws Exception
+    {
+        Display.needed("the route editor is a window - this needs a display");
+
+        // Each captured line settles the captured rows before it; the last is a throw
+        final org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
+            "locdir,BR 86,forward", "locdir,BR 86,reverse", "locdir,BR 86,reverse,5000",
+            switchLine(1, true).toLine(null));
+
+        assertEquals(savedAs(frame), "locdir,BR 86,forward | locdir,BR 86,reverse | locdir,BR 86,reverse,5000 | 1,1",
+            "a captured throw merged the reversals, or let one replace the direction before it");
+
+        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
+    }
+
+    /**
+     * A switch thrown with Capture ticked leaves the user's own "speed 40, Stop & Reverse Direction, speed 30" for one
+     * locomotive as it was (OB-529), the shape the Readme recommends: only the rows Capture added are settled.
+     *
+     * MUTATION: in `RouteEditorWindow.appendCommand`, settle the whole table through `RouteCapture.filterConfigCommands`
+     * on each capture, rather than only the earlier captured rows against the new one, and this fails.
+     */
+    @Test
+    public void testACaptureLeavesHandMadeStepsAroundAReversal() throws Exception
+    {
+        Display.needed("the route editor is a window - this needs a display");
+
+        assertHandStepsSurviveACapture(RouteCommand.locomotiveReverse("BR 86"));
+    }
+
+    /**
+     * The same with a plain Locomotive Direction between the two speeds (OB-529).
+     *
+     * MUTATION: as testACaptureLeavesHandMadeStepsAroundAReversal's, and this fails.
+     */
+    @Test
+    public void testACaptureLeavesHandMadeStepsAroundADirection() throws Exception
+    {
+        Display.needed("the route editor is a window - this needs a display");
+
+        assertHandStepsSurviveACapture(RouteCommand.RouteCommandLocomotiveDirection("BR 86",
+            org.traincontrol.base.Locomotive.locDirection.DIR_BACKWARD));
+    }
+
+    /** Speed 40, `middle`, speed 30 as a saved route, then one captured throw: all four rows, in that order. */
+    private static void assertHandStepsSurviveACapture(RouteCommand middle) throws Exception
+    {
+        org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(
+            RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 40), middle,
+            RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 30)), switchLine(1, true).toLine(null));
+
+        assertEquals(savedAs(frame), "locspeed,BR 86,40 | " + middle.toLine(null).trim() + " | locspeed,BR 86,30 | 1,1",
+            "a captured throw merged or dropped the user's own locomotive steps");
+
+        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
+    }
+
+    /**
+     * Capture still collapses its own throws: one switch thrown three times is one row with the value it ended on.  The
+     * user's own row for that switch, and a command the editor has no controls for, stay where they were (OB-529).
+     *
+     * MUTATION: in `RouteEditorWindow.appendCommand`, delete the `commands.rows.removeIf` call and this fails.
+     */
+    @Test
+    public void testACaptureCollapsesItsOwnThrowsOnly() throws Exception
+    {
+        Display.needed("the route editor is a window - this needs a display");
+
+        org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(switchLine(7, false),
+            RouteCommand.RouteCommandRoute("Yard")), switchLine(7, true).toLine(null), switchLine(7, false).toLine(null),
+            switchLine(7, true).toLine(null));
+
+        assertEquals(savedAs(frame), "7,0 | Route Yard | 7,1",
+            "three throws of one switch did not settle to one row, or took the user's own rows with them");
+
+        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
+    }
+
+    private static RouteCommand switchLine(int address, boolean turn)
+    {
+        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, turn);
+    }
+
+    /** A route editor opened on these saved commands, with these lines then captured into it, on the event thread. */
+    private static org.traincontrol.gui.RouteEditorWindow handMadeThenCaptured(List<RouteCommand> saved,
+        String... captured) throws Exception
+    {
+        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, "Hand",
+                new org.traincontrol.marklin.MarklinRoute(model, "Hand", 47529, saved, 0, null, false, null));
+
+            for (String line : captured) frame[0].appendCommand(line);
+        });
+
+        return frame[0];
+    }
+
+    /** What Save would write, one line a command, joined by " | ". */
+    private static String savedAs(org.traincontrol.gui.RouteEditorWindow frame)
+    {
+        StringBuilder lines = new StringBuilder();
+
+        for (RouteCommand command : frame.commandsAsSaved())
+        {
+            lines.append(lines.length() == 0 ? "" : " | ").append(command.toLine(null).trim());
+        }
+
+        return lines.toString();
+    }
+
+    /**
      * A command the editor has no controls for keeps its PLACE when the rows around it are edited.
      *
      * The order is the route.  A sub-route call sitting between two turnouts has to still sit between
@@ -198,21 +318,13 @@ public class testRouteCapture
     {
         Display.needed("the route editor is a window - this needs a display");
 
-        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+        final org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
+            "this is not a command", null, "");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
-
-            frame[0].appendCommand("this is not a command");
-            frame[0].appendCommand(null);
-            frame[0].appendCommand("");
-        });
-
-        assertEquals(frame[0].commandCount(), 0,
+        assertEquals(frame.commandCount(), 0,
             "rubbish was captured as a command");
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+        javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
     }
 
     /**

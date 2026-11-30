@@ -29,6 +29,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
@@ -563,6 +564,9 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         final List<String> seen = Collections.synchronizedList(new ArrayList<>());
 
+        /** Where a Save window saves; null cancels every file window. */
+        volatile java.io.File saveInto;
+
         private final AtomicBoolean going = new AtomicBoolean(true);
 
         Doors()
@@ -577,9 +581,22 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                 {
                     if (!handled.add(chooser)) return;
 
-                    seen.add(chooser.getDialogType() == JFileChooser.SAVE_DIALOG ? "save a file" : "open a file");
+                    final boolean saving = chooser.getDialogType() == JFileChooser.SAVE_DIALOG;
+                    final java.io.File into = saveInto;
 
-                    SwingUtilities.invokeLater(chooser::cancelSelection);
+                    seen.add(saving ? "save a file" : "open a file");
+
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        if (!saving || into == null)
+                        {
+                            chooser.cancelSelection();
+                            return;
+                        }
+
+                        chooser.setSelectedFile(into);
+                        chooser.approveSelection();
+                    });
 
                     return;
                 }
@@ -782,6 +799,134 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             {
                 if (window instanceof org.traincontrol.gui.RouteEditorWindow && window.isShowing()
                     && title.equals(((java.awt.Frame) window).getTitle())) return true;
+            }
+
+            return false;
+        });
+    }
+
+    /**
+     * Export Routes opens its Save window: a save writes the routes' JSON to the file, a cancel ends the export with no
+     * panel, and neither copies anything to the system clipboard.
+     *
+     * MUTATION: in `TrainControlUI.showExport`, copy the export to the clipboard once the panel closes, or in
+     * `JsonExportPanel.save`, write nothing, and this fails.
+     */
+    @Test
+    public void testExportRoutesSavesTheJsonAndLeavesTheClipboardAlone() throws Exception
+    {
+        onItsOwnWindow(ui ->
+        {
+            final java.awt.datatransfer.Clipboard clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
+            final java.awt.datatransfer.Transferable[] before = {null};
+            final JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "exportRoutesMenuItem");
+            final String json = ui.getModel().exportRoutes();
+            final java.io.File folder = java.nio.file.Files.createTempDirectory("tc-export-routes").toFile();
+            final java.io.File into = new java.io.File(folder, "routes.json");
+
+            // A known text first, so a copy shows; the clipboard is shared with every program, so a busy one is asked
+            // again, and only the routes' JSON counts as a copy.
+            assertTrue(Components.waitFor(() ->
+            {
+                try
+                {
+                    before[0] = clipboard.getContents(null);
+                    clipboard.setContents(new java.awt.datatransfer.StringSelection("FR-262 marker"), null);
+                    return true;
+                }
+                catch (IllegalStateException busy)
+                {
+                    return false;
+                }
+            }, 10000), "precondition: the system clipboard cannot be opened");
+
+            try (Doors doors = new Doors())
+            {
+                doors.saveInto = into;
+                SwingUtilities.invokeLater(door::doClick);
+
+                assertTrue(Components.waitFor(() -> json.equals(textOf(into)), 30000),
+                    "the Save window did not write the routes' JSON: " + doors.seen);
+
+                // The panel closes itself once the file is written; a copy would follow on the event thread
+                assertTrue(Components.waitFor(() -> !aWindowShows(JsonExportPanel.class), 30000),
+                    "the export panel stayed open");
+                Components.drain(6);
+
+                doors.saveInto = null;
+                final int asked = doors.seen.size();
+                SwingUtilities.invokeLater(door::doClick);
+
+                assertTrue(Components.waitFor(() -> doors.seen.size() > asked, 30000), "Export Routes opened no Save window");
+                assertEquals(doors.seen.get(asked), "save a file", "Export Routes did not open its Save window");
+
+                Components.drain(6);
+                assertFalse(Components.waitFor(() -> doors.seen.size() > asked + 1 || aWindowShows(JsonExportPanel.class),
+                    1000), "a panel followed Cancel: " + doors.seen);
+
+                final Object[] now = {null};
+
+                assertTrue(Components.waitFor(() ->
+                {
+                    try
+                    {
+                        now[0] = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                        return true;
+                    }
+                    catch (IllegalStateException busy)
+                    {
+                        return false;
+                    }
+                    catch (Exception notText)
+                    {
+                        return true;
+                    }
+                }, 10000), "the system clipboard cannot be read back");
+
+                assertFalse(json.equals(now[0]), "Export Routes copied the routes' JSON to the clipboard");
+            }
+            finally
+            {
+                into.delete();
+                folder.delete();
+
+                if (before[0] != null) Components.waitFor(() ->
+                {
+                    try
+                    {
+                        clipboard.setContents(before[0], null);
+                        return true;
+                    }
+                    catch (IllegalStateException busy)
+                    {
+                        return false;
+                    }
+                }, 5000);
+            }
+        });
+    }
+
+    /** The file's text, or null while it cannot be read. */
+    private static String textOf(java.io.File file)
+    {
+        try
+        {
+            return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        catch (java.io.IOException notYet)
+        {
+            return null;
+        }
+    }
+
+    /** Whether a showing window holds a component of this type. */
+    private static boolean aWindowShows(final Class<?> type)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                if (window.isShowing() && Components.inside(window, type) != null) return true;
             }
 
             return false;

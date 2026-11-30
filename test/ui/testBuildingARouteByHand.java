@@ -8,6 +8,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
@@ -414,6 +415,437 @@ public class testBuildingARouteByHand
         for (String name : new ArrayList<>(on.getRouteList()))
         {
             if (name.startsWith(PREFIX)) on.deleteRoute(name);
+        }
+    }
+
+    /**
+     * Loc. Stop & Reverse Direction is in the command drop-down by the name Adam gave it (OB-550), with a tooltip saying
+     * it also stops the locomotive; a row of it asks for a locomotive and no setting, Save writes the reversal, and the
+     * route opens again showing it by that name (FR-264).
+     *
+     * MUTATION: leave LOCOMOTIVE_REVERSE out of `CommandRow.canBeACommand` and the drop-down does not offer it.
+     */
+    @Test
+    public void testStopAndReverseDirectionIsOfferedAndShownByItsName() throws Exception
+    {
+        final String name = PREFIX + "Turn back";
+        final String label = CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE);
+        final String loc = model().getLocList().get(0);
+
+        assertEquals(I18n.root("route.kind.LOCOMOTIVE_REVERSE"), "Loc. Stop & Reverse Direction", "the command's English"
+            + " name is not the one Adam gave it");
+
+        RouteEditorWindow frame = addRoute(name);
+
+        try
+        {
+            final JTable commands = commandTable(frame);
+
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            pick(commands, 0, COMMAND_KIND, label);
+            pick(commands, 0, COMMAND_TARGET, loc);
+
+            assertEquals(Components.onTheEventThread(() -> commands.getValueAt(0, COMMAND_KIND)), label,
+                "the row does not show the command by its name");
+            assertEquals(Components.onTheEventThread(() -> commands.isCellEditable(0, COMMAND_SETTING) + " "
+                + commands.isCellEditable(0, COMMAND_DELAY)), "false true", "the reversal has a setting to fill in,"
+                + " though it flips whatever direction the locomotive has, or no wait after it as every locomotive"
+                + " command has");
+
+            assertEquals(Components.onTheEventThread(() -> ((javax.swing.JComponent) commands.prepareRenderer(
+                commands.getCellRenderer(0, COMMAND_KIND), 0, COMMAND_KIND)).getToolTipText()),
+                I18n.t("route.tipReverseDirection"), "the row does not say the reversal stops the locomotive");
+
+            // The drop-down's own item for it carries the tooltip
+            String tip = Components.onTheEventThread(() ->
+            {
+                javax.swing.JComboBox<?> kinds = (javax.swing.JComboBox<?>) ((javax.swing.DefaultCellEditor) commands
+                    .getColumnModel().getColumn(COMMAND_KIND).getCellEditor()).getComponent();
+
+                @SuppressWarnings("unchecked")
+                javax.swing.ListCellRenderer<Object> renderer = (javax.swing.ListCellRenderer<Object>) kinds.getRenderer();
+
+                return ((javax.swing.JComponent) renderer.getListCellRendererComponent(new javax.swing.JList<>(), label,
+                    0, false, false)).getToolTipText();
+            });
+
+            assertEquals(tip, I18n.t("route.tipReverseDirection"), "the drop-down does not say the reversal stops the"
+                + " locomotive");
+
+            assertEquals(save(frame), "[]", "Save asked a question about a route it should take");
+        }
+        finally
+        {
+            closeEditors();
+        }
+
+        try
+        {
+            assertEquals(commandsOf(model().getRoute(name)), "locdir," + loc + ",reverse", "Save did not write the"
+                + " reversal");
+
+            frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTable reopened = commandTable(frame);
+
+            assertEquals(Components.onTheEventThread(() -> reopened.getValueAt(0, COMMAND_KIND) + " / "
+                + reopened.getValueAt(0, COMMAND_TARGET)), label + " / " + loc, "the saved route does not open showing"
+                + " the reversal by its name");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /**
+     * A Stop & Reverse Direction row naming a locomotive the layout does not have is marked with the reason, as every
+     * locomotive command's is, so Save cannot keep a reversal that turns nothing (FR-264).
+     *
+     * MUTATION: leave LOCOMOTIVE_REVERSE out of the locomotive cases of `RouteEditorWindow.problemsWith` and this fails.
+     */
+    @Test
+    public void testAStopAndReverseOfAMissingLocomotiveIsMarked() throws Exception
+    {
+        final String name = PREFIX + "Turn a ghost";
+        final String ghost = PREFIX + "no such locomotive";
+
+        assertTrue(model().newRoute(name, java.util.Arrays.asList(RouteCommand.locomotiveReverse(ghost)), 0,
+            org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTable commands = commandTable(frame);
+
+            assertEquals(Components.onTheEventThread(() -> ((javax.swing.JComponent) commands.prepareRenderer(
+                commands.getCellRenderer(0, COMMAND_TARGET), 0, COMMAND_TARGET)).getToolTipText()),
+                I18n.f("route.ui.frameNoSuchLocomotive", ghost), "a reversal of a locomotive that is not there is not"
+                + " marked");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /**
+     * A command added to a route longer than its list, by Add Command, Capture from the layout and Insert Command Below,
+     * is scrolled into view and selected as a click on its address selects it, and a Duplicate's copy is scrolled into
+     * view (OB-551): the user sees where it went.
+     *
+     * MUTATION: drop `pick` from `CommandTable.place` and the new row is neither shown nor selected.
+     */
+    @Test
+    public void testAnAddedCommandIsScrolledToAndSelected() throws Exception
+    {
+        final String name = PREFIX + "Long list";
+        List<RouteCommand> many = new ArrayList<>();
+
+        for (int i = 1; i <= 30; i++) many.add(RouteCommand.RouteCommandAccessory(i, Accessory.accessoryDecoderType.MM2,
+            i % 2 == 0));
+
+        assertTrue(model().newRoute(name, many, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            final RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTable commands = commandTable(frame);
+
+            assertFalse(shownAndSelected(commands, 29).contains("shown"), "precondition: the list is short enough to"
+                + " show its last row, so there is nothing to scroll to");
+
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            Components.settle();
+
+            String added = shownAndSelected(commands, 30);
+
+            assertEquals(added, "shown, selected [30] at column " + COMMAND_TARGET, "Add Command left the new row"
+                + " where the user cannot see it, or unselected");
+
+            clickCell(commands, 30, COMMAND_TARGET, 0, 1);
+            Components.settle();
+
+            assertEquals(shownAndSelected(commands, 30), added, "a click on the new row selects it otherwise than"
+                + " Add Command did");
+
+            // Back to the top with the first row chosen, as a user looking there when the capture comes
+            Components.onTheEventThread(() ->
+            {
+                if (commands.isEditing()) commands.getCellEditor().cancelCellEditing();
+
+                commands.changeSelection(0, COMMAND_KIND, false, false);
+
+                return null;
+            });
+
+            Components.onTheEventThread(() ->
+            {
+                frame.appendCommand(RouteCommand.RouteCommandAccessory(31, Accessory.accessoryDecoderType.MM2, true)
+                    .toLine(null));
+
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(shownAndSelected(commands, 31), "shown, selected [31] at column " + COMMAND_TARGET,
+                "Capture from the layout left the captured row where the user cannot see it, or unselected");
+
+            // Insert Command Below on the last line wholly in view puts the new one just under the view's edge
+            final int last = lastWhollyShownFromTheTop(commands);
+
+            rightClickAndChoose(commands, last, "route.ui.menuInsertCommandBelow");
+            Components.settle();
+
+            assertEquals(shownAndSelected(commands, last + 1), "shown, selected [" + (last + 1) + "] at column "
+                + COMMAND_TARGET, "Insert Command Below left the new row where the user cannot see it, or not chosen as"
+                + " a click on it would choose it");
+
+            // So does the copy mark on that line; the copy stays selected as Duplicate selects it
+            final int copied = lastWhollyShownFromTheTop(commands);
+
+            clickCell(commands, copied, COMMAND_COPY, 0, 1);
+            Components.settle();
+
+            assertTrue(shownAndSelected(commands, copied + 1).startsWith("shown, selected [" + (copied + 1) + "]"),
+                "Duplicate left its copy where the user cannot see it, or unselected: "
+                + shownAndSelected(commands, copied + 1));
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /**
+     * A capture selects its row but leaves the keyboard in the route's name, where the user is typing (OB-551): the next
+     * keys still go into the name, not into the captured row's address.  Add Command, the user's own add, does move it
+     * to the new row, as a click there would.
+     *
+     * MUTATION: pass true for focus in `appendCommand`'s `place` and the commands table takes the keyboard.
+     */
+    @Test
+    public void testACaptureLeavesTheKeyboardInTheName() throws Exception
+    {
+        final String name = PREFIX + "Typing";
+        List<RouteCommand> one = new ArrayList<>();
+        one.add(RouteCommand.RouteCommandAccessory(1, Accessory.accessoryDecoderType.MM2, true));
+
+        assertTrue(model().newRoute(name, one, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            final RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTextField field = beside(frame, "route.ui.frameName", JTextField.class);
+
+            Components.onTheEventThread(() -> field.requestFocusInWindow());
+            Components.settle();
+
+            assertSame(support.Keys.focusOwnerOf(frame), field, "precondition: the keyboard is in the route's name");
+
+            Components.onTheEventThread(() ->
+            {
+                frame.appendCommand(RouteCommand.RouteCommandAccessory(2, Accessory.accessoryDecoderType.MM2, false)
+                    .toLine(null));
+
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(shownAndSelected(commandTable(frame), 1), "shown, selected [1] at column " + COMMAND_TARGET,
+                "the capture did not add and select its row");
+            assertSame(support.Keys.focusOwnerOf(frame), field, "a capture took the keyboard from the route's name, so"
+                + " the next keys the user types edit the captured row");
+
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            Components.settle();
+
+            assertSame(support.Keys.focusOwnerOf(frame), commandTable(frame), "Add Command, the user's own add, left"
+                + " the keyboard off the new row, unlike a click on it");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /**
+     * The Kind cell opened on a Loc. Stop & Reverse Direction row shows the whole name in every language, and the open
+     * drop-down has room for every other kind's name too (OB-550): its arrow takes room the closed cell does not have.
+     *
+     * MUTATION: put back the Kind column's fixed preferred width of 170 and the opened cell cuts the name off in English.
+     */
+    @Test(timeOut = 240000)
+    public void testTheKindCellOpensWithTheWholeNameInEveryLanguage() throws Exception
+    {
+        final String name = PREFIX + "Turn back opened";
+        List<RouteCommand> one = new ArrayList<>();
+        one.add(RouteCommand.fromLine("locdir," + model().getLocList().get(0) + ",reverse", false));
+
+        assertTrue(model().newRoute(name, one, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            java.util.Map<String, List<String>> cut = support.LanguageFit.everyLanguage(language ->
+            {
+                RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+                Components.settle();
+
+                try
+                {
+                    return cutOffWhenOpened(commandTable(frame));
+                }
+                finally
+                {
+                    closeEditors();
+                }
+            });
+
+            assertTrue(cut.values().stream().allMatch(List::isEmpty), "the opened Kind cell cuts names off (name"
+                + " needed/room in pixels): " + cut);
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /** Opens line 0's Kind cell; each kind's name wider than the open drop-down's text room, and what it opened on. */
+    private static List<String> cutOffWhenOpened(final JTable commands)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+
+            commands.editCellAt(0, COMMAND_KIND);
+
+            javax.swing.JComboBox<?> combo = (javax.swing.JComboBox<?>) commands.getEditorComponent();
+            combo.validate();
+
+            if (!CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE).equals(combo.getSelectedItem()))
+            {
+                out.add("opened on " + combo.getSelectedItem());
+            }
+
+            java.lang.reflect.Method rect = javax.swing.plaf.basic.BasicComboBoxUI.class.getDeclaredMethod(
+                "rectangleForCurrentValue");
+            rect.setAccessible(true);
+            int room = ((java.awt.Rectangle) rect.invoke(combo.getUI())).width;
+
+            @SuppressWarnings("unchecked")
+            javax.swing.ListCellRenderer<Object> renderer = (javax.swing.ListCellRenderer<Object>) combo.getRenderer();
+
+            for (int i = 0; i < combo.getItemCount(); i++)
+            {
+                String label = String.valueOf(combo.getItemAt(i));
+                int needed = support.LanguageFit.requiredWidth(renderer.getListCellRendererComponent(
+                    new javax.swing.JList<>(), label, -1, false, false), label);
+
+                if (needed > room) out.add(label + " " + needed + "/" + room);
+            }
+
+            commands.getCellEditor().cancelCellEditing();
+
+            return out;
+        });
+    }
+
+    /** Scrolls the list to its top, the first line chosen, and gives the last line wholly in view. */
+    private static int lastWhollyShownFromTheTop(final JTable commands)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            commands.changeSelection(0, COMMAND_KIND, false, false);
+
+            java.awt.Rectangle view = commands.getVisibleRect();
+            int line = commands.rowAtPoint(new java.awt.Point(0, view.y + view.height - 1));
+
+            return view.contains(commands.getCellRect(line, COMMAND_TARGET, true)) ? line : line - 1;
+        });
+    }
+
+    /** Whether a line is inside the list's view, and which lines are selected with the keyboard on which column. */
+    private static String shownAndSelected(final JTable table, final int line)
+    {
+        return Components.onTheEventThread(() -> (table.getVisibleRect().contains(table.getCellRect(line, COMMAND_TARGET,
+            true)) ? "shown" : "hidden") + ", selected " + java.util.Arrays.toString(table.getSelectedRows())
+            + " at column " + table.getColumnModel().getSelectionModel().getLeadSelectionIndex());
+    }
+
+    /**
+     * `RouteListDoors.rightClick` clicks once more when the route's menu closes as it opens, as a menu at the window's
+     * edge does when the hidden desktop takes the focus for a moment, and still fails when the menu closes twice.
+     *
+     * MUTATION: drop the second click from `RouteListDoors.rightClick` and the first assertion fails.
+     */
+    @Test
+    public void testTheRightClickDoorClicksAgainOnceAfterAMenuClosesAsItOpens() throws Exception
+    {
+        assertNotNull(rightClickClosingTheMenu(LIGHTS, 1), "the door gave up on a menu that closed once as it opened");
+
+        support.Mouse.closeMenus();
+
+        try
+        {
+            rightClickClosingTheMenu(LIGHTS, 2);
+
+            throw new IllegalStateException("the door took a menu that closed every time it opened");
+        }
+        catch (AssertionError refused)
+        {
+            assertEquals(refused.getMessage(), "a right-click on the route opened no menu");
+        }
+    }
+
+    /** The route's menu by the door, with the first menus that open closed again at once, as the focus blink does. */
+    private static javax.swing.JPopupMenu rightClickClosingTheMenu(String route, int closes)
+    {
+        final int[] left = {closes};
+        final javax.swing.event.ChangeListener closer = e ->
+        {
+            javax.swing.MenuElement[] path = javax.swing.MenuSelectionManager.defaultManager().getSelectedPath();
+
+            if (left[0] > 0 && path.length == 1 && path[0] instanceof javax.swing.JPopupMenu)
+            {
+                left[0]--;
+                javax.swing.SwingUtilities.invokeLater(() -> ((javax.swing.JPopupMenu) path[0]).setVisible(false));
+            }
+        };
+
+        javax.swing.MenuSelectionManager.defaultManager().addChangeListener(closer);
+
+        try
+        {
+            return support.RouteListDoors.rightClick(ui(), route);
+        }
+        finally
+        {
+            javax.swing.MenuSelectionManager.defaultManager().removeChangeListener(closer);
+            support.Mouse.closeMenus();
         }
     }
 }

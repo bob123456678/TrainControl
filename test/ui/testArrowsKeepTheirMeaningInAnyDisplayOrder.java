@@ -479,7 +479,8 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
         Components.press(Components.all(support.EditorsOpen.editorOn("1 - Main"), javax.swing.AbstractButton.class,
             b -> I18n.t("layout.ui.tooltipMovePageDown").equals(b.getToolTipText())).get(0));
 
-        assertTrue(Components.waitFor(() -> namesInTheIndex().get(0).equals("2 - Bottom"), 15000), "the page did not move");
+        // An index read while the writer swaps it in is empty: not moved yet, asked again
+        assertTrue(Components.waitFor(() -> namesInTheIndex().indexOf("2 - Bottom") == 0, 15000), "the page did not move");
 
         Components.settle();
 

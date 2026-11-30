@@ -899,8 +899,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     /** A file chooser opened where the last one was, like every other in the application. */
     private JFileChooser chooser()
     {
-        return new QuickFileChooser(TrainControlUI.getPrefs()
-            .get(TrainControlUI.LAST_USED_FOLDER, new File(".").getAbsolutePath()));
+        return new QuickFileChooser(Preference.LAST_USED_FOLDER.text());
     }
 
     /** Remembers the folder a file was chosen in, so the next chooser opens there. */

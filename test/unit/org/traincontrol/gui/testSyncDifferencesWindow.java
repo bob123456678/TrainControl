@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
@@ -28,11 +29,12 @@ import static support.Components.onTheEventThread;
 public class testSyncDifferencesWindow
 {
     /**
-     * A row for each locomotive with something to answer: a name, an address, an ignored one, and one that differs
-     * both ways, shown by hand with no choices; none for a name already kept, only `only`'s when given, and no table
-     * with nothing to ask.
+     * A row for each locomotive with something to answer: a name, an address, and one that differs both ways, shown by
+     * hand with no choices even when ignored; none for a name already kept or an ignored locomotive (OB-542), only
+     * `only`'s when given, ignored or not, and no table with nothing to ask.
      *
-     * MUTATION: in `SyncDifferencesWindow.over`, leave out `|| r.byHand`, and Twice has no row.
+     * MUTATION: in `SyncDifferencesWindow.over`, leave out the last `|| r.byHand`, and Twice has no row; or the first
+     * `r.byHand ||`, and ignored Twice has none; or `!r.loco.isSyncIgnored()`, and Ign has one.
      */
     @Test
     public void testARowForEachLocomotiveWithSomethingToAnswer()
@@ -43,15 +45,17 @@ public class testSyncDifferencesWindow
             return Arrays.asList(rows(w).toString(), byHand == null ? "no by-hand row" : byHand.getToolTipText());
         });
 
-        assertEquals(said, Arrays.asList("[D, Ign, Locked, Shunter, Twice, Uri]", I18n.t("sync.ui.byHandTip")));
+        assertEquals(said, Arrays.asList("[D, Locked, Shunter, Twice, Uri]", I18n.t("sync.ui.byHandTip")));
         assertEquals(onTheTable("Uri", testSyncDifferencesWindow::rows), Arrays.asList("Uri"), "only Uri's row");
-        assertNull(onTheEventThread(() -> SyncDifferencesWindow.over(null, proposals("Kept"), null)),
-            "a table for a kept name alone");
+        assertEquals(onTheTable("Ign", testSyncDifferencesWindow::rows), Arrays.asList("Ign"), "only Ign's row");
+        for (String alone : new String[] {"Kept", "Ign"})
+            assertNull(onTheEventThread(() -> SyncDifferencesWindow.over(null, proposals(alone), null)),
+                "a table for " + alone + " alone");
     }
 
     /**
      * A name row offers Keep As Is, Rename, Keep Both, Ignore and Ask Again; an address row Change Address in place of
-     * Rename; each starts on Ask Again, an ignored locomotive's on Ignore.
+     * Rename; each starts on Ask Again, an ignored locomotive's, in its own table, on Ignore.
      *
      * MUTATION: in `SyncDifferencesWindow.addRow`, start every row on Ask Again, and Ign starts there too.
      */
@@ -72,8 +76,9 @@ public class testSyncDifferencesWindow
         assertEquals(said.get(0), Arrays.asList("D:KEEP", "D:RENAME", "D:BOTH", "D:IGNORE", "D:ASK", "Locked:KEEP",
             "Locked:RENAME", "Locked:BOTH", "Locked:IGNORE", "Locked:ASK", "Shunter:KEEP", "Shunter:RENAME",
             "Shunter:BOTH", "Shunter:IGNORE", "Shunter:ASK", "Uri:KEEP", "Uri:ADDRESS", "Uri:BOTH", "Uri:IGNORE",
-            "Uri:ASK", "Ign:KEEP", "Ign:RENAME", "Ign:BOTH", "Ign:IGNORE", "Ign:ASK").toString(), "the choices");
-        assertEquals(said.get(1), "[D:ASK, Locked:ASK, Shunter:ASK, Uri:ASK, Ign:IGNORE]", "where each row starts");
+            "Uri:ASK").toString(), "the choices");
+        assertEquals(said.get(1), "[D:ASK, Locked:ASK, Shunter:ASK, Uri:ASK]", "where each row starts");
+        assertEquals(onTheTable("Ign", testSyncDifferencesWindow::picked), "[Ign:IGNORE]", "where Ign's starts");
     }
 
     /**
@@ -124,11 +129,11 @@ public class testSyncDifferencesWindow
     }
 
     /**
-     * A heading sets every row it can to its answer: Central Station only the rows Apply may take, none ignored, and
-     * Keep Both only where it is lit.
+     * A heading sets every row it can to its answer: Central Station only the rows Apply may take, and Keep Both only
+     * where it is lit; in an ignored locomotive's own table, its row too, Central Station excepted.
      *
      * MUTATION: in `SyncDifferencesWindow.setAllTo`, leave out `c.isEnabled()`, and Keep Both's heading picks a grayed
-     * Keep Both.
+     * Keep Both; or skip an ignored row, and Ign stays on Ignore.
      */
     @Test
     public void testAHeadingSetsEveryRowItCan()
@@ -144,9 +149,62 @@ public class testSyncDifferencesWindow
             return out;
         });
 
-        assertEquals(said, Arrays.asList("[D:ASK, Locked:ASK, Shunter:RENAME, Uri:ADDRESS, Ign:IGNORE]",
-            "[D:KEEP, Locked:KEEP, Shunter:KEEP, Uri:KEEP, Ign:IGNORE]",
-            "[D:KEEP, Locked:BOTH, Shunter:BOTH, Uri:KEEP, Ign:IGNORE]"), "Central Station, This Computer, Keep Both");
+        assertEquals(said, Arrays.asList("[D:ASK, Locked:ASK, Shunter:RENAME, Uri:ADDRESS]",
+            "[D:KEEP, Locked:KEEP, Shunter:KEEP, Uri:KEEP]", "[D:KEEP, Locked:BOTH, Shunter:BOTH, Uri:KEEP]"),
+            "Central Station, This Computer, Keep Both");
+        assertEquals(onTheTable("Ign", w ->
+        {
+            List<String> out = new ArrayList<>();
+            for (String key : new String[] {"sync.ui.centralStation", "sync.ui.thisComputer"})
+            {
+                Components.withText(w.dialog.getContentPane(), I18n.t(key)).doClick();
+                out.add(picked(w));
+            }
+            return out;
+        }), Arrays.asList("[Ign:IGNORE]", "[Ign:KEEP]"), "Ign's own table: Central Station, This Computer");
+    }
+
+    /**
+     * Set all to Apply counts a locomotive told by hand to take the station's address as leaving its own: Mover, whose
+     * new address Held keeps, frees its old one for Quick only once picked.
+     *
+     * MUTATION: in `SyncDifferencesWindow.setAllTo`, judge `applicable` against no picks (`new ArrayList<>()`).
+     */
+    @Test
+    public void testSetAllCountsAnAddressPickedByHandAsLeft()
+    {
+        List<String> said = onTheEventThread(() ->
+        {
+            Map<String, MarklinLocomotive> here = new HashMap<>();
+            Map<Integer, List<MarklinLocomotive>> held = new HashMap<>();
+            for (Object[] l : new Object[][] {{"Mover", 50}, {"Quick", 49}, {"Held", 52}})
+            {
+                MarklinLocomotive m = new MarklinLocomotive(null, (Integer) l[1], Locomotive.decoderType.DCC,
+                    (String) l[0]);
+                here.put((String) l[0], m);
+                held.put(m.getIntUID(), new ArrayList<>(Arrays.asList(m)));
+            }
+            List<Row> rows = Arrays.asList(row(here.get("Mover"), null, 52, null, null, here.get("Held").getIntUID()),
+                row(here.get("Quick"), null, 50, null, null, here.get("Mover").getIntUID()));
+            SyncDifferencesWindow w = SyncDifferencesWindow.over(null, new RenameProposals(new ArrayList<>(), 0, rows,
+                held, false), null);
+            try
+            {
+                AbstractButton apply = Components.withText(w.dialog.getContentPane(), I18n.t("sync.ui.centralStation"));
+                apply.doClick();
+                String before = picked(w);
+                radio(w, "Mover:ADDRESS").doClick();
+                apply.doClick();
+                return Arrays.asList(before, picked(w));
+            }
+            finally
+            {
+                w.dialog.dispose();
+            }
+        });
+
+        assertEquals(said, Arrays.asList("[Mover:ASK, Quick:ASK]", "[Mover:ADDRESS, Quick:ADDRESS]"),
+            "Set all before and after Mover's pick");
     }
 
     /**
@@ -197,7 +255,7 @@ public class testSyncDifferencesWindow
             return String.valueOf(w.answers());
         });
 
-        assertEquals(said, Arrays.asList("null", "[D=ASK, Locked=ASK, Shunter=RENAME, Uri=ADDRESS, Ign=IGNORE]"));
+        assertEquals(said, Arrays.asList("null", "[D=ASK, Locked=ASK, Shunter=RENAME, Uri=ADDRESS]"));
         assertEquals(canceled, "null", "canceled");
     }
 
@@ -205,7 +263,7 @@ public class testSyncDifferencesWindow
 
     /**
      * The station renames Shunter, D onto Held (a name held here), Locked (refused) and ignored Ign, moves Uri, and
-     * differs from Twice both ways; Kept's station name was kept.  Rows only for the names given, when any.
+     * differs from ignored Twice both ways; Kept's station name was kept.  Rows only for the names given, when any.
      */
     private static RenameProposals proposals(String... only)
     {
@@ -215,6 +273,7 @@ public class testSyncDifferencesWindow
             here.put((String) l[0], new MarklinLocomotive(null, (Integer) l[1], Locomotive.decoderType.DCC,
                 (String) l[0]));
         here.get("Ign").setSyncIgnored(true);
+        here.get("Twice").setSyncIgnored(true);
         here.get("Kept").setDeclinedStationName("K2");
         Map<Integer, List<MarklinLocomotive>> held = new HashMap<>();
         for (MarklinLocomotive l : here.values()) held.put(l.getIntUID(), new ArrayList<>(Arrays.asList(l)));

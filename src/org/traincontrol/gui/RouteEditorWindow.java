@@ -1246,6 +1246,13 @@ public class RouteEditorWindow extends JFrame
         return setting.substring(colon + 1).trim();
     }
 
+    /** What a kind's label leaves unsaid, in the dropdown and on its row (FR-264), or null. */
+    private static String kindTip(Object label)
+    {
+        return CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE).equals(label)
+            ? I18n.t("route.tipReverseDirection") : null;
+    }
+
     /** The closed set of words a kind's setting may take, or null when it takes a number or a name. */
     private String[] settingWords(CommandRow row)
     {
@@ -1507,90 +1514,49 @@ public class RouteEditorWindow extends JFrame
         // A cell being typed into keeps its own row when the capture adds one
         commitOpenEdits();
 
+        RouteCommand parsed;
+
         try
         {
-            RouteCommand parsed = RouteCommand.fromLine(command, false);
-
-            if (parsed == null) return;
-
-            if (capturingIntoConditions())
-            {
-                // Only into a condition list rows can express.  A bracketed expression is kept exactly
-                // as found and its table is read-only, so appending to it would be building something
-                // that Save is going to throw away.
-                if (!conditionsEditable) return;
-
-                // Joined by the word of the last condition's level, as Add Condition joins one
-                conditions.append(parsed);
-
-                conditions.fireTableDataChanged();
-
-                updateReadsAs();
-
-                return;
-            }
-
-            commands.rows.add(Entry.of(parsed));
-
-            // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
-            // way and back).  Through the lines, which RouteCapture's filter reads.  Caught on its own: a row this
-            // could not express must not stop the table being told about the row just added.
-            try
-            {
-                settleCapturedRows();
-            }
-            catch (Exception cannot)
-            {
-                // The rows as they stand are the better answer
-            }
-
-            commands.fireTableDataChanged();
+            parsed = RouteCommand.fromLine(command, false);
         }
         catch (Exception e)
         {
-            // A line that will not parse is not worth interrupting a capture for
+            // A line that will not parse is not worth interrupting a capture for: noted at debug level only
+            java.util.logging.Logger.getLogger(RouteEditorWindow.class.getName()).fine(e.getMessage());
+
+            return;
         }
-    }
 
-    /**
-     * Collapses repeated captures of the same thing down to the last one.  Kept commands are left where they are:
-     * rewriting them through a text round trip is the one way to lose them.
-     */
-    private void settleCapturedRows() throws Exception
-    {
-        StringBuilder text = new StringBuilder();
+        if (parsed == null) return;
 
-        for (Entry entry : commands.rows)
+        if (capturingIntoConditions())
         {
-            if (!entry.isEditable()) return;
+            // Only into a condition list rows can express.  A bracketed expression is kept exactly
+            // as found and its table is read-only, so appending to it would be building something
+            // that Save is going to throw away.
+            if (!conditionsEditable) return;
 
-            // A three-way row stands for a pair of commands and refuses to answer as one; the rows on screen are
-            // better.
-            if (entry.getRow() != null && entry.getRow().getKind() == CommandRow.Kind.THREE_WAY) return;
+            // Joined by the word of the last condition's level, as Add Condition joins one
+            conditions.append(parsed);
 
-            text.append(entry.toCommand().toLine(null));
+            conditions.fireTableDataChanged();
+
+            updateReadsAs();
+
+            return;
         }
 
-        String settled = org.traincontrol.base.RouteCapture.filterConfigCommands(text.toString());
+        Entry added = Entry.of(parsed);
 
-        List<Entry> rebuilt = new ArrayList<>();
+        added.capturedAs = parsed.toLine(null).trim();
 
-        for (String line : settled.split("\n"))
-        {
-            if (line.trim().isEmpty()) continue;
+        // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
+        // way and back), by RouteCapture's rule.  Only captured rows settle: a row the user made stays (OB-529).
+        commands.rows.removeIf(earlier -> earlier.capturedAs != null && !org.traincontrol.base.RouteCapture
+            .filterConfigCommands(earlier.capturedAs + "\n" + added.capturedAs).contains("\n"));
 
-            RouteCommand one = RouteCommand.fromLine(line, false);
-
-            // A line the parser will not take back: the rows already on screen are the better answer.
-            if (one == null) return;
-
-            rebuilt.add(Entry.of(one));
-        }
-
-        if (rebuilt.isEmpty()) return;
-
-        commands.rows.clear();
-        commands.rows.addAll(rebuilt);
+        commands.place(commands.rows.size(), added, false);
     }
 
     /**
@@ -2144,7 +2110,8 @@ public class RouteEditorWindow extends JFrame
 
                 // What a cell means where its column's name does not say (FR-141); not a refusal, so the ink stays.
                 String explained = which instanceof ConditionTable
-                    ? ((ConditionTable) which).explains(row, column) : null;
+                    ? ((ConditionTable) which).explains(row, column)
+                    : (column == CommandTable.KIND ? kindTip(shown) : null);
 
                 if (out instanceof JComponent)
                 {
@@ -2654,6 +2621,7 @@ public class RouteEditorWindow extends JFrame
             // locomotive command kept its address as the name.
             case LOCOMOTIVE_SPEED:
             case LOCOMOTIVE_DIRECTION:
+            case LOCOMOTIVE_REVERSE:
             case FUNCTION:
             case AUTO_LOCOMOTIVE:
             case AUTO_LOCOMOTIVE_NOT_AT:
@@ -3167,6 +3135,9 @@ public class RouteEditorWindow extends JFrame
         private final CommandRow row;
         private final RouteCommand kept;
 
+        /** The line Capture made this row from; null for a row the user made (an edit makes a new Entry). */
+        private String capturedAs;
+
         private Entry(CommandRow row, RouteCommand kept)
         {
             this.row = row;
@@ -3325,9 +3296,7 @@ public class RouteEditorWindow extends JFrame
         {
             boolean editing = super.editCellAt(line, column, e);
 
-            int address = this instanceof CommandTable ? CommandTable.TARGET : ConditionTable.TARGET;
-
-            if (editing && column == address && getEditorComponent() instanceof JTextComponent)
+            if (editing && column == address() && getEditorComponent() instanceof JTextComponent)
             {
                 JTextComponent field = (JTextComponent) getEditorComponent();
 
@@ -3335,6 +3304,21 @@ public class RouteEditorWindow extends JFrame
             }
 
             return editing;
+        }
+
+        private int address()
+        {
+            return this instanceof CommandTable ? CommandTable.TARGET : ConditionTable.TARGET;
+        }
+
+        /**
+         * Selects a line with the keyboard on its address, as one click there does, scrolled into view, so a digit
+         * starts editing it (FR-151): a refresh of the table forgets the column a key edits.
+         */
+        void pick(int line)
+        {
+            changeSelection(line, address(), false, false);
+            requestFocusInWindow();
         }
 
         /** @return whether the rows may be changed */
@@ -3965,6 +3949,13 @@ public class RouteEditorWindow extends JFrame
                 if (CommandRow.canBeACommand(kind)) kinds.addItem(CommandRow.labelFor(kind));
             }
 
+            final javax.swing.ListCellRenderer<? super String> plain = kinds.getRenderer();
+            kinds.setRenderer((list, value, index, selected, focused) ->
+            {
+                Component out = plain.getListCellRendererComponent(list, value, index, selected, focused);
+                if (out instanceof JComponent) ((JComponent) out).setToolTipText(kindTip(value));
+                return out;
+            });
             getColumnModel().getColumn(KIND).setCellEditor(new DefaultCellEditor(kinds));
 
             JComboBox<String> protocols = new JComboBox<>();
@@ -3985,8 +3976,10 @@ public class RouteEditorWindow extends JFrame
             positionColumn.setPreferredWidth(30);
             positionColumn.setMaxWidth(40);
 
+            // The open drop-down needs room for its widest kind in this language and its arrow (OB-550)
             TableColumn kindColumn = getColumnModel().getColumn(KIND);
-            kindColumn.setPreferredWidth(170);
+            kindColumn.setMinWidth(kinds.getPreferredSize().width + getIntercellSpacing().width);
+            kindColumn.setPreferredWidth(kindColumn.getMinWidth());
 
             getColumnModel().getColumn(NUMBER).setPreferredWidth(60);
             getColumnModel().getColumn(PROTOCOL).setPreferredWidth(70);
@@ -4080,6 +4073,7 @@ public class RouteEditorWindow extends JFrame
 
                 if (kind == CommandRow.Kind.LOCOMOTIVE_SPEED
                     || kind == CommandRow.Kind.LOCOMOTIVE_DIRECTION
+                    || kind == CommandRow.Kind.LOCOMOTIVE_REVERSE
                     || kind == CommandRow.Kind.FUNCTION
                     || CommandRow.asksWhereATrainIs(kind))
                 {
@@ -4114,7 +4108,9 @@ public class RouteEditorWindow extends JFrame
             rows.addAll(first, copies);
             fireTableDataChanged();
 
+            // Selected and scrolled into view, as an added command is (OB-551)
             setRowSelectionInterval(first, first + copies.size() - 1);
+            scrollRectToVisible(getCellRect(first, 0, true).union(getCellRect(first + copies.size() - 1, 0, true)));
         }
 
         @Override
@@ -4247,12 +4243,7 @@ public class RouteEditorWindow extends JFrame
         {
             if (locked || row < 0 || row >= rows.size()) return;
 
-            int at = by < 0 ? row : row + 1;
-
-            rows.add(at, Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
-            fireTableDataChanged();
-
-            setRowSelectionInterval(at, at);
+            place(by < 0 ? row : row + 1, null, true);
         }
 
         /** Whether the selected rows can move one place that way: none moves where the leading one cannot. */
@@ -4301,8 +4292,16 @@ public class RouteEditorWindow extends JFrame
 
         void addRow()
         {
-            rows.add(Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
+            place(rows.size(), null, true);
+        }
+
+        /** Puts a row in, a fresh one for null, selected as a click on it would; a capture leaves the focus (OB-551). */
+        void place(int at, Entry added, boolean focus)
+        {
+            rows.add(at, added != null ? added : Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
             fireTableDataChanged();
+            if (focus) pick(at);
+            else changeSelection(at, TARGET, false, false);
         }
 
         void removeAt(int at)
@@ -5635,16 +5634,6 @@ public class RouteEditorWindow extends JFrame
                     first = false;
                 }
             }
-        }
-
-        /**
-         * Selects a line with the keyboard on its address, as one click there does, so a digit starts editing it
-         * (FR-151): a refresh of the table forgets the column a key edits.
-         */
-        private void pick(int line)
-        {
-            changeSelection(line, TARGET, false, false);
-            requestFocusInWindow();
         }
 
         /**

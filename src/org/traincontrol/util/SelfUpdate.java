@@ -159,8 +159,8 @@ public final class SelfUpdate
 
     /**
      * Tells an update that is waiting to hear from this version that it has started (FR-125).  Called once the main
-     * window is on screen, and when the user leaves by canceling the IP address or giving up the first sync: a version
-     * that asks a question runs.  Not earlier, or a version that fails in its own start-up would be kept.
+     * window is on screen, and when the user leaves by canceling the IP address, giving up the first sync or closing
+     * the window under the start-up notice.  Not earlier, or a version that fails in its own start-up would be kept.
      *
      * Only when `JarUpdater.STARTED_ENVIRONMENT` names a file.  Never throws: nothing may stop TrainControl starting.
      */

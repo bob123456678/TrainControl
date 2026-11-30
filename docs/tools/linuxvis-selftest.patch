@@ -1,0 +1,16 @@
+diff --git a/src/org/traincontrol/gui/LocomotiveSettingsWindow.java b/src/org/traincontrol/gui/LocomotiveSettingsWindow.java
+index b7aa004cb..259b5a1fa 100644
+--- a/src/org/traincontrol/gui/LocomotiveSettingsWindow.java
++++ b/src/org/traincontrol/gui/LocomotiveSettingsWindow.java
+@@ -1169,7 +1169,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
+             gbc.gridwidth = 1;
+ 
+             gbc.gridy = 8;
+-            add(label(I18n.t("loc.ui.settingsPresetSpeed")), gbc);
++            JLabel narrowed = label(I18n.t("loc.ui.settingsPresetSpeed"));
++            narrowed.setPreferredSize(new java.awt.Dimension(20, narrowed.getPreferredSize().height));
++            narrowed.setMinimumSize(narrowed.getPreferredSize());
++            add(narrowed, gbc);
+             gbc.gridx = 1;
+             gbc.insets = inner;
+             JPanel speedRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));

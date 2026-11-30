@@ -14,8 +14,7 @@ import javax.swing.text.JTextComponent;
 
 /**
  * The window's arrival on screen: the menus the connecting notice holds and gives back, the work that waits for the
- * notice to go, and the one raise to the foreground with the keyboard after it (OB-170).  The notice's state stays on
- * the window, which puts the notice up.
+ * notice to go, and the one raise to the foreground with the keyboard after it (OB-170).
  */
 final class ConnectingNotice
 {
@@ -94,7 +93,7 @@ final class ConnectingNotice
         {
             JMenu menu = bar.getMenu(i);
 
-            // getMenu returns null for anything in the bar that is not a JMenu - a glue or a strut.
+            // Null for a glue or a strut.
             if (menu == null || !menu.isEnabled()) continue;
 
             menu.setEnabled(false);
@@ -169,14 +168,13 @@ final class ConnectingNotice
             this.ui.setExtendedState(this.ui.getExtendedState() & ~Frame.ICONIFIED);
         }
 
-        // The operator's setting, not `isAlwaysOnTop()`: the window arrives topmost on purpose.
-        raiseOnce(TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF, TrainControlUI.ONTOP_SETTING_DEFAULT), 1);
+        raiseOnce(1);
     }
 
     /**
      * One attempt at the front; tried twice, not looped, as an application that keeps pulling itself forward is worse.
      */
-    void raiseOnce(final boolean wasOnTop, final int attempt)
+    void raiseOnce(final int attempt)
     {
         this.ui.setAlwaysOnTop(true);
 
@@ -186,12 +184,12 @@ final class ConnectingNotice
 
         javax.swing.Timer settle = new javax.swing.Timer(FOREGROUND_SETTLE_MS, event ->
         {
-            // The operator's setting back, always: stuck above everything would disagree with the menu item.
-            this.ui.setAlwaysOnTop(wasOnTop);
+            // The setting back, off under an editor, which a second try would cover
+            this.ui.editorWindows.applyAlwaysOnTop();
 
-            if (!this.ui.isActive() && attempt < 2)
+            if (!this.ui.isActive() && attempt < 2 && !this.ui.editorWindows.isLayoutEditorOpen())
             {
-                raiseOnce(wasOnTop, attempt + 1);
+                raiseOnce(attempt + 1);
 
                 return;
             }

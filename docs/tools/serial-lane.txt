@@ -17,3 +17,5 @@ ui.testTheKeyboardDrag                       # reads the system clipboard back a
 ui.testTheLengthPromptHasTheKeyboard         # brings its window to the front and asks for the keyboard focus, for all three walks
 ui.testTheEditorsFindingsCanBeFiltered       # reads and sets the system clipboard, and asks whether a box can take the keyboard
 ui.testTheLengthBoxAndTheKeyboard           # brings Station Settings to the front and asks which field has the keyboard
+regression.testTheAutonomyAndRoutesMenusKeepTheirWiring  # sets and reads back the system clipboard (Export Routes must not copy)
+ui.testBuildingARouteByHand                  # asks whether a capture left the keyboard in the route's name field

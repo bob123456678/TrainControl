@@ -539,7 +539,12 @@ source_before=$(sourceprint)
 WORK="$S/build/battery-$$-work"
 
 rm -rf "$WORK"
-mkdir -p "$WORK/verdicts" "$WORK/claims" "$WORK/hung"
+mkdir -p "$WORK/verdicts" "$WORK/claims" "$WORK/hung" "$WORK/wall"
+
+# EACH CLASS'S WALL TIME, "<class> <ms>" a line, kept in the git folder every worktree of this repository shares, so the
+# next battery of any of them orders longest first: a fresh worktree's scratch has no tng-run to read (the 3.1.2 battery
+# read "0 timings").  TC_TIMINGS names another file.
+TIMINGS="${TC_TIMINGS:-$(cd "$(git rev-parse --git-common-dir)" && pwd)/tc-battery-timings.txt}"
 
 verdict()
 {
@@ -691,8 +696,11 @@ run_class()
         extra=$(printf '%s' "$TC_JVM_ARGS" | sed "s/%s/$(printf '%s' "$cls" | tr -c 'A-Za-z0-9._-' '_')/g")
     fi
 
+    local t0
+    t0=$(date +%s%3N)
+
     # NO UPDATE CHECK: support.NoUpdateCheck turns it off in the lane's preference node before any test (FR-136)
-    "$JAVA" $2 $extra -cp "$CP" org.testng.TestNG -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.DataFolderWatch -testclass "$cls" \
+    "$JAVA" $2 $extra -cp "$CP" org.testng.TestNG -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.FaultWatch,support.DataFolderWatch -testclass "$cls" \
         -d "$S/tng-run/$cls" > "$RUN_OUT" 2>&1 &
 
     local JVM=$!
@@ -711,6 +719,8 @@ run_class()
 
     kill "$WATCHER" 2>/dev/null
     wait "$WATCHER" 2>/dev/null
+
+    echo "$cls $(( $(date +%s%3N) - t0 ))" > "$WORK/wall/$cls"
 
     HUNG=""
 
@@ -1045,16 +1055,24 @@ else
     done
 
     # LONGEST FIRST, by the last run's timings, so the long classes do not all land at the end of one lane.  A class
-    # with no timing goes first: it may be new, and it may be long.
-    DURATIONS="${TC_DURATIONS:-$S/tng-run}"
+    # with no timing goes first: it may be new, and it may be long.  The wall times every battery of this repository
+    # leaves in $TIMINGS (below), which a fresh worktree's scratch reads too; TC_DURATIONS names a tng-run folder instead.
+    DURATIONS="${TC_DURATIONS:-$TIMINGS}"
 
-    grep -o -m1 'duration-ms="[0-9]*"' "$DURATIONS"/*/testng-results.xml 2>/dev/null \
-        | sed 's|^.*/\([^/]*\)/testng-results.xml:duration-ms="\([0-9]*\)"$|\1 \2|' > "$WORK/timings"
+    if [ -n "${TC_DURATIONS:-}" ]
+    then
+        grep -o -m1 'duration-ms="[0-9]*"' "$DURATIONS"/*/testng-results.xml 2>/dev/null \
+            | sed 's|^.*/\([^/]*\)/testng-results.xml:duration-ms="\([0-9]*\)"$|\1 \2|' > "$WORK/timings"
+    else
+        cp "$TIMINGS" "$WORK/timings" 2>/dev/null || : > "$WORK/timings"
+    fi
 
     awk 'FILENAME == ARGV[1] { ms[$1] = $2; next } { print (($1 in ms) ? ms[$1] : 999999999), $1 }' \
-        "$WORK/timings" "$WORK/rest" | sort -k1,1nr -k2,2 | awk '{ print $2 }' > "$WORK/queue"
+        "$WORK/timings" "$WORK/rest" | sort -k1,1nr -k2,2 > "$WORK/queue-ms"
+    awk '{ print $2 }' "$WORK/queue-ms" > "$WORK/queue"
 
     echo "lanes: $(wc -l < "$WORK/queue") classes, $(wc -l < "$WORK/timings") timings from $DURATIONS"
+    echo "first: $(head -3 "$WORK/queue-ms" | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, ($1 == 999999999 ? "no timing" : int($1 / 1000) " s") }')"
 
     k=1
 
@@ -1099,9 +1117,8 @@ fi
 # (its lane's data folder, preference node and temp folder, with what every class of the lane left there), so a
 # failure caused by a lane-mate's leftovers fails again and is counted.  Each flaky class, and each that fails both
 # times, gets a line in the flake log, naming the claims that failed first; `python docs/tools/flakes.py` adds them up
-# per class.  The log is docs/tools/flakes.tsv for a full run of the main checkout without TC_JVM_ARGS, and
-# $TC_SCRATCH/flakes.tsv for a subset, a worktree or a coverage run, so only like runs are added up; TC_FLAKES names
-# another.  The first run's console output is kept beside the rerun's, as <class>.first.out.  More than TC_RERUN_MAX
+# per class.  A flaky class goes to docs/tools/flakes.tsv from any run; one that failed twice goes there only from a
+# full run of the main checkout without TC_JVM_ARGS, else to $TC_SCRATCH/flakes.tsv; TC_FLAKES names another log.  The first run's console output is kept beside the rerun's, as <class>.first.out.  More than TC_RERUN_MAX
 # failures (10) is the tree or the machine, not flakes, and is not rerun; TC_RERUN=0 turns it off.
 mkdir -p "$WORK/first"
 
@@ -1149,6 +1166,13 @@ then
     done
 fi
 
+# This run's wall times replace those classes' old ones; a coverage run's do not count (its agent slows every class).
+if [ -z "${TC_JVM_ARGS:-}" ] && cat "$WORK/wall/"* > "$WORK/wall-now" 2>/dev/null
+then
+    { awk 'FILENAME == ARGV[1] { now[$1] = 1; next } !($1 in now)' "$WORK/wall-now" "$TIMINGS" 2>/dev/null
+      cat "$WORK/wall-now"; } | sort > "$TIMINGS.$$" && mv "$TIMINGS.$$" "$TIMINGS"
+fi
+
 # The main checkout is the one whose git folder is the shared one; a worktree's is not.
 if [ -n "${TC_FLAKES:-}" ]
 then
@@ -1160,6 +1184,10 @@ then
 else
     FLAKES="$S/flakes.tsv"
 fi
+
+# A FLAKE, from any battery, goes to the tracked log (FR-275): a worktree's or a subset's flake is the same flake, and
+# the release batteries run in worktrees.  Commit it with the next change.
+FLAKY_LOG="${TC_FLAKES:-docs/tools/flakes.tsv}"
 
 # The claims that failed in a class's first run, from its TestNG results: "testA,testB".
 first_failures()
@@ -1196,9 +1224,14 @@ do
 
         if [ -n "$claims" ]; then first="$first ($claims)"; fi
 
-        if [ "$kind" = pass ]; then outcome=flaky; else outcome=failed-twice; fi
+        if [ "$kind" = pass ]; then outcome=flaky; log="$FLAKY_LOG"; else outcome=failed-twice; log="$FLAKES"; fi
 
-        printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%Y-%m-%d)" "$COMMIT" "$cls" "$outcome" "$first" >> "$FLAKES"
+        # Once a commit and class, in the log's own line endings
+        nl=$'\n'
+        if grep -q $'\r' "$log" 2>/dev/null; then nl=$'\r\n'; fi
+
+        grep -qF "$(printf '\t%s\t%s\t%s\t' "$COMMIT" "$cls" "$outcome")" "$log" 2>/dev/null \
+            || printf '%s\t%s\t%s\t%s\t%s%s' "$(date +%Y-%m-%d)" "$COMMIT" "$cls" "$outcome" "$first" "$nl" >> "$log"
 
         if [ "$kind" = pass ]
         then
@@ -1250,7 +1283,7 @@ printf '%s\n' "$failed"
 
 if [ "$flaky" -gt 0 ]
 then
-    echo "classes that failed, then passed alone (flaky, in $FLAKES): $flaky"
+    echo "classes that failed, then passed alone (flaky, in $FLAKY_LOG): $flaky"
     printf '%s\n' "$flakies"
 fi
 

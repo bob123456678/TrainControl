@@ -25,8 +25,8 @@ import support.Reflect;
  * (OB-170) cannot work when the operator is USING what has it.  `letTheWholeWindowDriveTrains` registers a key event
  * POST processor for keys that came back unconsumed.  Its claims: it reaches a component that is not the keyboard, and
  * the run keys reach it wherever the keyboard is; it does NOT fire twice when the focused component is one the map
- * listens to, it leaves a text component's letters alone, and a dialog the window owns keeps its keys.  ON THE FROZEN
- * RAILWAY, never `cs2_sample_layout`.
+ * listens to, it leaves an editable text box's letters alone, and a dialog the window owns keeps its keys.  ON THE
+ * FROZEN RAILWAY, never `cs2_sample_layout`.
  *
  * MUTATION: remove the `letTheWholeWindowDriveTrains()` call from `display()` (first test, and the third's control);
  * drop the `JTextComponent` guard (third).  The second test is not mutation-backed and says so.
@@ -365,6 +365,147 @@ public class testTheKeyMapReachesTheWholeWindow
             + " (the keyboard was held by " + places + ")");
     }
 
+    /**
+     * The read-only log is no place to type.  Adam: "for the log, override common ones like control+A, control+C,
+     * control+V, and shift selection.  the rest can go to locomotives."  So Control+C copies, and Control+C, Control+V,
+     * Control+A and Shift selecting (a bare Shift, Shift+Up, Shift+Home, Control+Shift+End) leave the train's speed,
+     * direction and button alone; a letter, Up, Home, Control+Up and Control+Down alike, and Backspace from the log
+     * reach the trains; an editable box keeps its letters (OB-548).  Each key is handed to the component as the focus
+     * manager hands one to the focus owner (its own bindings, then the post-processors), so the claim needs no real
+     * focus and runs on a hidden desktop.
+     *
+     * MUTATION: drop `((JTextComponent) owner).isEditable() ||` from the text guard in `letTheWholeWindowDriveTrains`
+     * (the log's letter); drop the whole guard (the editable box's letter); `setFocusable(false)` on `LogPanel.area`
+     * (Control+C); drop `|| pressed.isConsumed()` (Shift+Up); drop the bare Shift test (Shift); drop the Control+V
+     * case from `LogPanel.kept` (Control+V); drop the loop over the log's keys (Up), or its scroll pane's map (Up);
+     * drop the "ctrl UP" removal from the tabbed pane (Control+Up).
+     */
+    @Test
+    public void testTheReadOnlyLogPassesItsLettersOn() throws Exception
+    {
+        int wasOn = tabs().getSelectedIndex();
+
+        try
+        {
+            javax.swing.JTextArea log = (javax.swing.JTextArea) Reflect.get(
+                org.traincontrol.gui.app.LogPanel.class, field("logView"), "area");
+            java.awt.Component logTab = (java.awt.Component) field("logPanel");
+            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
+            Components.drain(5);
+
+            javax.swing.JButton before = currentButton();
+            int letter = aLetterOtherThan(before);
+            hand(log, letter, 0);
+
+            assertSame(currentButton(), mapping().get(letter), "a letter pressed while the read-only log held the "
+                + "keyboard picked no locomotive: nothing can be typed there, so the letter is a shortcut (OB-548)");
+
+            final boolean[] copied = {false};
+            javax.swing.TransferHandler real = log.getTransferHandler();
+            log.setTransferHandler(new javax.swing.TransferHandler()
+            {
+                @Override
+                public void exportToClipboard(javax.swing.JComponent from, java.awt.datatransfer.Clipboard to, int how)
+                {
+                    copied[0] = true;
+                }
+            });
+            try
+            {
+                hand(log, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+            }
+            finally
+            {
+                log.setTransferHandler(real);
+            }
+
+            org.testng.Assert.assertTrue(copied[0], "Control+C in the log no longer copies its selection");
+
+            // A locomotive on the picked button, so the speed keys have a train to change
+            final org.traincontrol.base.Locomotive loc = model.getLocByName(model.getLocList().get(0));
+            if (field("activeLoc") != loc)
+            {
+                javax.swing.SwingUtilities.invokeAndWait(() -> ui.mapLocToCurrentButton(loc.getName()));
+                Components.drain(5);
+            }
+            assertSame(field("activeLoc"), loc, "precondition: the picked button does not drive " + loc.getName());
+            loc.setSpeed(50);
+            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
+
+            int shift = java.awt.event.InputEvent.SHIFT_DOWN_MASK;
+            int control = java.awt.event.InputEvent.CTRL_DOWN_MASK;
+            String[] names = {"Shift+Up", "a bare Shift", "Shift+Home", "Control+Shift+End", "Control+C", "Control+V",
+                "Control+A"};
+            int[][] keptKeys = {{java.awt.event.KeyEvent.VK_UP, shift}, {java.awt.event.KeyEvent.VK_SHIFT, shift},
+                {java.awt.event.KeyEvent.VK_HOME, shift}, {java.awt.event.KeyEvent.VK_END, shift | control},
+                {java.awt.event.KeyEvent.VK_C, control}, {java.awt.event.KeyEvent.VK_V, control},
+                {java.awt.event.KeyEvent.VK_A, control}};
+            javax.swing.JButton button = currentButton();
+            Object facing = loc.getDirection();
+            for (int k = 0; k < keptKeys.length; k++)
+            {
+                java.awt.event.KeyEvent sent = hand(log, keptKeys[k][0], keptKeys[k][1]);
+                assertNotSame(field("theKeyTheMapAlreadySaw"), sent, names[k] + " is the log's, yet it reached the "
+                    + "window's key table");
+                // Control+Up after it lands one step above 50 only if the kept key left the train alone
+                hand(log, java.awt.event.KeyEvent.VK_UP, control);
+                org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 51 && loc.getDirection() == facing,
+                    5000), names[k] + " is the log's, yet it changed the train: speed " + loc.getSpeed() + ", "
+                    + loc.getDirection());
+                loc.setSpeed(50);
+                org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
+                assertSame(currentButton(), button, names[k] + " is the log's, yet it picked another button");
+                assertSame(ui.getButtonLocomotive(button), loc, names[k] + " is the log's, yet it changed the button");
+            }
+
+            hand(log, java.awt.event.KeyEvent.VK_UP, 0);
+            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() > 50, 5000),
+                "Up in the log did not speed the train up");
+
+            loc.setSpeed(50);
+            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
+            hand(log, java.awt.event.KeyEvent.VK_UP, control);
+            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 51, 5000),
+                "Control+Up in the log did not fine-tune the speed up, as Control+Down tunes it down");
+            hand(log, java.awt.event.KeyEvent.VK_DOWN, control);
+            org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000),
+                "Control+Down in the log did not fine-tune the speed down");
+            loc.setSpeed(0);
+
+            hand(log, java.awt.event.KeyEvent.VK_HOME, 0);
+            java.awt.event.KeyEvent saw = (java.awt.event.KeyEvent) field("theKeyTheMapAlreadySaw");
+            org.testng.Assert.assertTrue(saw != null && saw.getKeyCode() == java.awt.event.KeyEvent.VK_HOME
+                && saw.getSource() == log, "Home in the log never reached the window's key table, which saw " + saw);
+
+            hand(log, java.awt.event.KeyEvent.VK_BACK_SPACE, 0);
+            assertNotSame(tabs().getSelectedComponent(), logTab,
+                "Backspace in the read-only log deletes nothing, yet it did not move to the next keyboard tab");
+
+            javax.swing.text.JTextComponent typing = findSomewhereToType();
+            assertNotNull(typing, "no tab has an editable text box, so the other half cannot be asked");
+            javax.swing.JButton picked = currentButton();
+            hand(typing, aLetterOtherThan(picked), 0);
+
+            assertSame(currentButton(), picked, "a letter typed into an editable "
+                + typing.getClass().getSimpleName() + " also picked a locomotive");
+        }
+        finally
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
+            Components.drain(5);
+        }
+    }
+
+    /** A key handed to a component as the focus manager hands one to the focus owner, without the desktop's focus. */
+    private static java.awt.event.KeyEvent hand(java.awt.Component to, int keyCode, int modifiers) throws Exception
+    {
+        java.awt.event.KeyEvent pressed = new java.awt.event.KeyEvent(to, java.awt.event.KeyEvent.KEY_PRESSED,
+            System.currentTimeMillis(), modifiers, keyCode, (char) keyCode);
+        javax.swing.SwingUtilities.invokeAndWait(() -> to.dispatchEvent(pressed));
+        Components.drain(5);
+        return pressed;
+    }
+
     private static boolean autonomyRuns()
     {
         return model.hasAutoLayout() && model.getAutoLayout().isRunning();
@@ -540,14 +681,14 @@ public class testTheKeyMapReachesTheWholeWindow
         return null;
     }
 
-    /** A place in this window somebody could be typing in. */
+    /** A place in this window somebody could be typing in: editable, as the read-only log passes letters on. */
     private static javax.swing.text.JTextComponent somewhereToType(java.awt.Container in)
     {
         for (java.awt.Component child : in.getComponents())
         {
             // SHOWING AND FOCUSABLE, because this one has to actually take the keyboard.
             if (child instanceof javax.swing.text.JTextComponent && child.isEnabled()
-                && child.isShowing() && child.isFocusable())
+                && child.isShowing() && child.isFocusable() && ((javax.swing.text.JTextComponent) child).isEditable())
             {
                 return (javax.swing.text.JTextComponent) child;
             }

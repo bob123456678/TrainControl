@@ -19,6 +19,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.util.Conversion;
@@ -187,6 +188,13 @@ public class LocomotiveStats extends javax.swing.JPanel
                 // Widen locomotive name column
                 TableColumn locCol = statsTable.getColumnModel().getColumn(0);
                 locCol.setPreferredWidth(145);
+                // No column narrower than its heading in the font in use: without Segoe UI, Linux cut two (FR-279)
+                for (int i = 0; i < statsTable.getColumnCount(); i++)
+                {
+                    TableColumn column = statsTable.getColumnModel().getColumn(i);
+                    column.setMinWidth(statsTable.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(
+                        statsTable, column.getHeaderValue(), false, false, -1, i).getPreferredSize().width);
+                }
             }
             catch (Exception e)
             {
@@ -482,7 +490,7 @@ public class LocomotiveStats extends javax.swing.JPanel
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            JFileChooser fc = new QuickFileChooser(TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, new File(".").getAbsolutePath()));
+            JFileChooser fc = new QuickFileChooser(Preference.LAST_USED_FOLDER.text());
             fc.setSelectedFile(new File("TC_locstats_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(System.currentTimeMillis()) + ".csv"));
 
             if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) chosen[0] = fc.getSelectedFile();

@@ -88,7 +88,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.2";
+    public static final String RAW_VERSION = "3.1.3";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
@@ -573,7 +573,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
             try
             {
-                overrideLayoutPath = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+                overrideLayoutPath = org.traincontrol.gui.Preference.LAYOUT_FOLDER.text();
             }
             catch (Exception e)
             {                
@@ -1334,7 +1334,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     /**
-     * The rename check proper: the station's locomotives read now, and what they differ on here (FR-249).
+     * The rename check proper: the station's locomotives read now, and what they differ on here (FR-249).  Throws
+     * CancellationException when cancelSync gave the read up.
      *
      * @param log whether to log; without, a second look within one Sync, a failed read is logged and gives null
      * @throws java.lang.Exception
@@ -1346,12 +1347,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
         try
         {
             // The parse runs before the second count is taken
-            return differences(this.isCS3 ? fileParser.parseLocomotivesCS3() : fileParser.parseLocomotives(),
-                this.fileParser.getUnreadableRecords() > unreadable, log);
+            return differences(this.firstAnswer(() -> this.isCS3 ? fileParser.parseLocomotivesCS3()
+                : fileParser.parseLocomotives()), this.fileParser.getUnreadableRecords() > unreadable, log);
         }
         catch (Exception e)
         {
-            if (log) throw e;
+            if (log || e instanceof java.util.concurrent.CancellationException) throw e;
             this.log(e);
             return null;
         }
@@ -1384,8 +1385,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // A name the station lists twice is offered no address: either may be this one
             MarklinLocomotive elsewhere = addressedElsewhere(l);
             if (elsewhere != null && stationNames.get(l.getName()) == 1) addressedAt.put(elsewhere, l);
-            List<MarklinLocomotive> matches = byAddress.get(l.getIntUID());
-            if (matches == null) continue;
+            List<MarklinLocomotive> matches = byAddress.getOrDefault(l.getIntUID(), Collections.emptyList());
+            // A multi-unit set up here beside another locomotive at its address is never that one's match (OB-542)
+            if (matches.size() > 1) matches = matches.stream().filter(m -> !m.hasLinkedLocomotives()).collect(
+                Collectors.toList());
+            if (matches.isEmpty()) continue;
             // Checked after the match lookup so a Central Station duplicate with no local counterpart
             // stays silent - there is nothing to propose for it either way
             if (parsedCountByAddress.get(l.getIntUID()) > 1)
@@ -1762,6 +1766,55 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return I18n.t("sync.failedUnreadable");
     }
 
+    /** The read waiting for the station's first answer, which cancelSync gives up; null once the station answers. */
+    private final java.util.concurrent.atomic.AtomicReference<java.util.concurrent.FutureTask<?>> waitingForTheStation =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    /** Runs `read` on its own thread and waits; until the station answers, cancelSync ends the wait (FR-265). */
+    private <T> T firstAnswer(java.util.concurrent.Callable<T> read) throws Exception
+    {
+        final Object[] self = new Object[1];
+        final java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(() ->
+        {
+            CS2File.WHEN_ANSWERED.set(() -> this.waitingForTheStation.compareAndSet(
+                (java.util.concurrent.FutureTask<?>) self[0], null));
+            return read.call();
+        });
+        self[0] = task;
+        this.waitingForTheStation.set(task);
+        Thread reading = new Thread(task, "Central Station read");
+        reading.setDaemon(true);
+        reading.start();
+        try
+        {
+            return task.get();
+        }
+        catch (java.util.concurrent.ExecutionException e)
+        {
+            // As the read threw it, through a call whose throws clause SpotBugs can see
+            final Throwable failure = e.getCause();
+            return ((java.util.concurrent.Callable<T>) () ->
+            {
+                if (failure instanceof Error) throw (Error) failure;
+                if (failure instanceof Exception) throw (Exception) failure;
+                throw e;
+            }).call();
+        }
+    }
+
+    /** Gives up a read still waiting for the station's first answer; whether it did. */
+    @Override
+    public final boolean cancelSync()
+    {
+        final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation.getAndSet(null);
+        return task != null && task.cancel(false);
+    }
+    @Override
+    public final boolean isSyncWaiting()
+    {
+        final java.util.concurrent.FutureTask<?> task = this.waitingForTheStation.get();
+        return task != null && !task.isDone();
+    }
+
     /**
      * Synchronizes CS2 state
      */
@@ -1818,12 +1871,16 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
             try
             {
-                String device = CS2File.fetchText(CS2File.getDeviceInfoURL(cs2Address()));
-                this.isCS3 = device.contains(CS2File.CS3_PRODUCT);
+                String device = this.firstAnswer(() -> CS2File.fetchText(CS2File.getDeviceInfoURL(cs2Address())));
+                this.isCS3 = CS2File.isCS3Device(device);
                 this.stationFirmware = null;
                 this.stationSerial = CS2File.deviceSerial(device);
                 this.typeLearned = true;
                 this.logf("log.csTypeDetectionResult", (this.isCS3 ? "CS3" : "CS2"));
+            }
+            catch (java.util.concurrent.CancellationException e)
+            {
+                throw e;
             }
             catch (Exception e)
             {
@@ -1998,6 +2055,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         catch (Exception e)
         {
+            // Given up while the station had not answered: as if it had not, and said so
+            if (e instanceof java.util.concurrent.CancellationException)
+            {
+                this.lastSyncError = I18n.t("loc.syncCanceled");
+                this.logf("loc.syncCanceled");
+                return TrainControlUI.SYNC_REFUSED;
+            }
             this.lastSyncError = describe(e);
 
             this.logf(unlessSimulating(Level.SEVERE), "loc.dbSyncFailed");
@@ -4046,8 +4110,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // needs none.
             if (this.view != null) this.view.autonomyLocomotiveRenamed(name, newName);
 
-            // AND THE RUNNING LAYOUT'S RECORD OF WHERE IT WAS TURNED, which is keyed by name for the reason the
-            // setup is: a rename before the window drains it would otherwise lose the turn.
+            // AND THE RUNNING LAYOUT'S RECORDS BY NAME (where it was turned, the cells per side `toJSON` writes), for
+            // the reason the setup is: a rename before the window drains it would otherwise lose the turn.
             // Asked once, not built
             final Layout loadedNow = this.getAutoLayoutIfLoaded();
 
@@ -5164,9 +5228,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
     /**
      * A start-up message box, waited for: what start-up does next (ask again, or exit) must follow it (OB-445).  On top,
-     * as no window of ours is up to bring it back from behind another program's (OB-480).
+     * as no shown window of ours can bring it back from behind another program's (OB-480).
      */
-    private static void tellAtStartUp(String said) throws InterruptedException
+    public static void tellAtStartUp(String said) throws InterruptedException
     {
         onTheEventThread(() ->
         {
@@ -5231,6 +5295,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
         );
 
         JDialog dialog = optionPane.createDialog(I18n.t("ui.ipAddressInputTitle"));
+        // On top, as no window of ours is up to bring it back from behind another program's (OB-480)
+        dialog.setAlwaysOnTop(true);
 
         // The application's own icon (OB-105): with no owner window Swing would give it the coffee cup.  Quietly, since
         // a missing icon must not stop the question (OB-124).
@@ -5277,6 +5343,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     public static MarklinControlStation init(String initIP, boolean simulate, boolean showUI, boolean autoPowerOn, boolean debug) throws UnknownHostException, IOException, InterruptedException
     {        
+        // Every simulation is a debug session (FR-267)
+        debug = debug || simulate;
+
         System.out.println(I18n.f("app.starting", I18n.f("app.title", MarklinControlStation.versionForDisplay())));
         
         // User interface - only initialize if needed

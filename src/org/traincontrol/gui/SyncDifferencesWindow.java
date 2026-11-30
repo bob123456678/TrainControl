@@ -116,9 +116,9 @@ public final class SyncDifferencesWindow
     }
 
     /**
-     * Asks over owner about every row with something to answer, ignored ones included, or only's row unless null, and
-     * returns once it is closed: the answers by row, empty with nothing to ask, or null when canceled or closed.  On
-     * the event thread.
+     * Asks over owner about only's row, or with only null every row with something to answer but an ignored one's (one
+     * left to fix by hand still shows), and returns once it is closed: the answers by row, empty with nothing to ask,
+     * or null when canceled or closed.  On the event thread.
      */
     public static Map<Row, Answer> ask(Window owner, RenameProposals proposals, Locomotive only)
     {
@@ -133,7 +133,8 @@ public final class SyncDifferencesWindow
     {
         List<Row> rows = new ArrayList<>();
         for (Row r : proposals.getRows())
-            if ((only == null || r.loco == only) && (r.asksName() || r.asksAddress() || r.byHand)) rows.add(r);
+            if ((only == null ? r.byHand || !r.loco.isSyncIgnored() : r.loco == only) && (r.asksName()
+                || r.asksAddress() || r.byHand)) rows.add(r);
         return rows.isEmpty() ? null : new SyncDifferencesWindow(owner, proposals, rows);
     }
 
@@ -286,7 +287,7 @@ public final class SyncDifferencesWindow
         return p;
     }
 
-    /** A linked heading: each row not ignored gets what `to` gives it, from the rows Apply may take, if enabled. */
+    /** A linked heading: each row gets what `to` gives it, from the rows Apply may take, if enabled. */
     private JButton setAllTo(String key, BiFunction<Row, Set<Row>, Answer> to)
     {
         return ChoiceTable.link(I18n.t(key), () ->
@@ -295,8 +296,7 @@ public final class SyncDifferencesWindow
             this.settingAll = true;
             for (Map.Entry<Row, Map<Answer, JRadioButton>> each : this.choices.entrySet())
             {
-                Row r = each.getKey();
-                JRadioButton c = r.loco.isSyncIgnored() ? null : each.getValue().get(to.apply(r, can));
+                JRadioButton c = each.getValue().get(to.apply(each.getKey(), can));
                 if (c != null && c.isEnabled()) c.setSelected(true);
             }
             this.settingAll = false;

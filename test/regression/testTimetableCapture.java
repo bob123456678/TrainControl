@@ -160,6 +160,8 @@ public class testTimetableCapture
 
         assertNotNull(layout, "the fixture did not parse: " + Layout.getLastError());
         assertTrue(layout.isValid(), "the fixture is invalid: " + Layout.getLastError());
+        // The sensors stay as the class set them, which a simulated run would otherwise move (FR-267)
+        layout.setSimulate(false);
 
         return layout;
     }

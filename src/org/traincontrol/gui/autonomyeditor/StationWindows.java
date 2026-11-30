@@ -62,7 +62,8 @@ final class StationWindows
 
     /**
      * Station Settings steps aside while guard signals are picked, their window up or its click awaited, and comes back
-     * where it was when that ends, however it ends (MT-956).  Before the guard window shows, which would hide with it.
+     * where it was when that ends, however it ends (MT-956).  Before the guard window is made, which hangs off a window
+     * that stays up.
      */
     void followTheGuardPick()
     {
@@ -102,6 +103,7 @@ final class StationWindows
         {
             editor.endGuardPick(square);
             editor.endTailPick(square);
+            editor.signalPairing.closeTheGuardWindow(square);
         }
 
         if (window == station) station = null;

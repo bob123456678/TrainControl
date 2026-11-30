@@ -1,6 +1,7 @@
 package ui;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JPopupMenu;
@@ -114,14 +115,17 @@ public class testEveryLanguageFitsTheSettingsWindows
 
     /**
      * Station Settings, its settings tab with the station row table and its train tab with a train on the station, fits
-     * in every language; the German row headings, the German and Polish Arrived and the Polish Presets are named.
+     * in every language, Advanced open with Allowed trains' row and with its grid per side; the German row headings,
+     * the German and Polish Arrived, the Polish Presets and in every language Per side... and Run through are named.
+     * Every pencil's X shows, a gap clear of its pencil and inside the window as it opens, its narrowest (FR-263).
      *
-     * MUTATION: see the class.
+     * MUTATION: see the class; for the X, take the gap out of `StationSettingsWindow.withReset`, and this fails.
      */
     @Test(timeOut = 240000)
     public void testStationSettingsFitsInEveryLanguage() throws Exception
     {
         List<String> unseen = new ArrayList<>();
+        List<String> crowded = new ArrayList<>();
 
         Map<String, List<String>> clipped = LanguageFit.everyLanguage(language ->
         {
@@ -134,12 +138,34 @@ public class testEveryLanguageFitsTheSettingsWindows
                 TileKey station = aStationWithATrain();
 
                 // A priority, so the Advanced heading wears its * (FR-226)
-                Components.onTheEventThread(() -> { railway.session.setPointProperty(station, "priority", 5); return null; });
+                Components.onTheEventThread(() ->
+                {
+                    railway.session.setPointProperty(station, "priority", 5);
+                    awayFromTheDefaults(station);
+                    return null;
+                });
 
                 StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
                     station);
 
                 List<String> found = LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20);
+
+                // Advanced open, Allowed trains' row with Different per side, then ticked: its rows per side under each
+                // heading, which never widen the form (FR-263)
+                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
+                crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " with the row")));
+                StationDoors.press(window, "station.whichPerSide");
+                found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
+                crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " set per side")));
+                crowded.addAll(Components.onTheEventThread(() ->
+                {
+                    java.awt.Component form = Components.named(window, "station.form", java.awt.Component.class);
+
+                    return form.getPreferredSize().width > form.getWidth() ? Collections.singletonList(language
+                        + ": the rows per side widen the form to " + form.getPreferredSize().width + " from " + form.getWidth())
+                        : Collections.<String>emptyList();
+                }));
 
                 List<String> named = new ArrayList<>();
 
@@ -155,6 +181,8 @@ public class testEveryLanguageFitsTheSettingsWindows
                 }
 
                 if ("de".equals(language) || "pl".equals(language)) named.add("autosetup.ui.trainArrived");
+
+                for (String key : new String[] {"autosetup.ui.stationWhichPerSide", "autosetup.ui.stationWhichSetPerSide"}) named.add(key);
                 if ("pl".equals(language)) named.add("autosetup.ui.stationPresets");
 
                 for (String key : named)
@@ -173,8 +201,80 @@ public class testEveryLanguageFitsTheSettingsWindows
         });
 
         assertTrue(unseen.isEmpty(), "named labels were never measured: " + unseen);
+        assertTrue(crowded.isEmpty(), "an X crowds its pencil or is cut off: " + crowded);
 
         LanguageFit.assertNothingClipped("station-settings", clipped);
+    }
+
+    /** Both guards, Unavailable while and a blacklist of the shortest name set, so every pencil's X shows. */
+    private static void awayFromTheDefaults(TileKey station)
+    {
+        List<TileKey> signals = new ArrayList<>();
+
+        for (Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> each : railway.session.getGraph().getTiles().entrySet())
+        {
+            if (each.getValue() != null && each.getValue().isSignal()) signals.add(each.getKey());
+        }
+
+        TileKey other = railway.session.getStore().getNamedTiles().stream()
+            .filter(each -> !each.equals(station) && railway.session.getStore().isStation(each)).findFirst().get();
+
+        railway.session.setProtectingSignals(station, signals.subList(0, 1));
+        railway.session.setEntrySignals(station, signals.subList(1, 2));
+        railway.session.getStore().setBlockingPoints(station, java.util.Collections.singletonList(other));
+        railway.session.setWhichTrains(station, org.traincontrol.automationui.AutonomySession.WhichTrains.BLACKLIST,
+            java.util.Collections.singletonList(railway.model.getLocList().stream()
+                .min(java.util.Comparator.comparingInt(String::length)).get()));
+    }
+
+    /** What is wrong with the Xs showing: fewer than four, one within 8 pixels of its pencil, or one cut off. */
+    private static List<String> xsClear(StationSettingsWindow window, String where)
+    {
+        List<String> out = new ArrayList<>();
+        java.awt.Container root = window.getContentPane();
+        List<javax.swing.AbstractButton> xs = new ArrayList<>();
+
+        everyX(root, xs);
+
+        for (javax.swing.AbstractButton x : xs)
+        {
+            String name = x.getName();
+            String pencilName = name.endsWith(".reset") ? name.replace(".reset", ".choose")
+                : name.replace("GuardReset", "GuardChange").replace("Reset", "Choose");
+            java.awt.Component pencil = Components.named(root, pencilName, java.awt.Component.class);
+
+            // The line set per side has no pencil: its X keeps the gap after the line's words
+            if (pencil == null) pencil = Components.named(root, name.replace("Reset", ""), java.awt.Component.class);
+            java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(x.getParent(), x.getBounds(), root);
+            java.awt.Rectangle pencilAt = javax.swing.SwingUtilities.convertRectangle(pencil.getParent(), pencil.getBounds(), root);
+            int gap = at.x - (pencilAt.x + pencilAt.width);
+
+            if (gap < 8 || at.y >= pencilAt.y + pencilAt.height || pencilAt.y >= at.y + at.height)
+            {
+                out.add(where + ": " + name + " is " + gap + " px after its pencil, at " + at + " beside " + pencilAt);
+            }
+
+            if (at.x + at.width > root.getWidth() || at.width < x.getPreferredSize().width)
+            {
+                out.add(where + ": " + name + " is cut off at " + at + " in a window " + root.getWidth() + " wide");
+            }
+        }
+
+        if (xs.size() < 4) out.add(where + ": only " + xs.size() + " Xs show");
+
+        return out;
+    }
+
+    private static void everyX(java.awt.Container in, List<javax.swing.AbstractButton> into)
+    {
+        for (java.awt.Component each : in.getComponents())
+        {
+            String name = each.getName();
+
+            if (each instanceof javax.swing.AbstractButton && each.isShowing() && name != null
+                && (name.endsWith("Reset") || name.endsWith(".reset"))) into.add((javax.swing.AbstractButton) each);
+            if (each instanceof java.awt.Container) everyX((java.awt.Container) each, into);
+        }
     }
 
     /** A locomotive with named functions, made the head of a multi-unit through its own Multi-Unit tab. */

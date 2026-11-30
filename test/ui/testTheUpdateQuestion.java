@@ -153,6 +153,8 @@ public class testTheUpdateQuestion
         {
             dialog[0] = new javax.swing.JDialog((java.awt.Frame) null, "FR-125", true);
 
+            // On top, as a dialog with no owner must be to be answerable
+            dialog[0].setAlwaysOnTop(true);
             dialog[0].setSize(120, 60);
         });
 

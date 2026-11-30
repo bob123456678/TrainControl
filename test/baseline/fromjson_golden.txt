@@ -91,7 +91,6 @@ json=8c68964e9ae8dce1
 valid=true reason=null
 run=[]
 said: Auto layout: trains will yield to other trains inactive longer than 30 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive Auto Test Loc 1 is standing at Station 1 but is not in the database.  The placement has been removed.
 said: Locomotive Auto Test Loc 2 is standing at Station 2 but is not in the database.  The placement has been removed.
@@ -107,7 +106,6 @@ json=5841470dace58e5f
 valid=true reason=null
 run=[]
 said: Auto layout: trains will yield to other trains inactive longer than 30 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive Auto Test Loc 1 is standing at Station 1 but is not in the database.  The placement has been removed.
 said: Locomotive Auto Test Loc 2 is standing at Station 2 but is not in the database.  The placement has been removed.
@@ -123,12 +121,10 @@ json=c4f06a7993b9f01a
 valid=true reason=null
 run=[]
 said: Auto layout: trains will yield to other trains inactive longer than 120 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 json=aed3d3aaa1746820
 -- again
 valid=true reason=null
 run=[]
-said: Auto layout: trains will yield to other trains inactive longer than 120 seconds
 json=aed3d3aaa1746820
 == file test/autonomy_formats/autonomy-2.7.4c.json
 valid=true reason=null
@@ -167,7 +163,6 @@ json=d51ca23bdb8adfec
 valid=true reason=null
 run=[065 001-0 DB, 2-8-4 3505 SP, EN57-1000, SM31-108, SP45-204]
 said: Auto layout: trains will yield to other trains inactive longer than 120 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Set max train length of 3 for BottomInnerOtherside
 said: Set max train length of 4 for BottomMainB
@@ -280,7 +275,6 @@ json=86cc0ef1d2282608
 == built from live-snapshot
 valid=true reason=null
 run=[2-8-4 3505 SP, 75 407 DB, EN57-203, EN57-947]
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Set max train length of 4 for TopMainR2Inter
 said: Set max train length of 4 for TopMainR1Inter
 said: Set max train length of 2 for TunnelRightPark
@@ -508,68 +502,97 @@ json=632612a4466a9ba9
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
 said: Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == points absent + points=x
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == points=x
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == points=x + points=null
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == points=null
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == points=null + edges absent
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == edges absent
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == edges absent + minDelay=a
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == minDelay=a
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == minDelay=a + maxDelay absent
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == maxDelay absent
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
-== maxDelay absent + defaultLocSpeed=a
+json=0308ca7ac8ce079d
+== maxDelay absent + minDelay=0 maxDelay=0
+valid=true reason=null
+run=[FJ one, FJ two]
+said: Auto layout: set maximum of 2 concurrently active trains
+said: Auto layout: trains will yield to other trains inactive longer than 60 seconds
+said: Paused locomotives: FJ two
+said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
+said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
+said: Set max train length of 50 for FJ A
+said: Set train length of 40 for FJ one
+said: Flagged as reversible: FJ one
+said: A timetable entry could not be loaded and was skipped: JSONObject["loc"] not found.
+said: The restriction on FJ A names FJ none, which is not a point on this layout.  It has been dropped.
+json=4c44a840767b9ead
+== minDelay=0 maxDelay=0
+valid=true reason=null
+run=[FJ one, FJ two]
+said: Auto layout: set maximum of 2 concurrently active trains
+said: Auto layout: trains will yield to other trains inactive longer than 60 seconds
+said: Paused locomotives: FJ two
+said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
+said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
+said: Set max train length of 50 for FJ A
+said: Set train length of 40 for FJ one
+said: Flagged as reversible: FJ one
+said: A timetable entry could not be loaded and was skipped: JSONObject["loc"] not found.
+said: The restriction on FJ A names FJ none, which is not a point on this layout.  It has been dropped.
+json=4c44a840767b9ead
+== minDelay=0 maxDelay=0 + defaultLocSpeed=a
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+said: Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
+json=0308ca7ac8ce079d
 == defaultLocSpeed=a
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == defaultLocSpeed=a + turnOffFunctionsOnArrival=x
 valid=false reason=Auto layout error: missing or invalid keys (points, edges, minDelay, maxDelay, defaultLocSpeed)
 run=[]
-json=952a7ac8968b229d
+json=0308ca7ac8ce079d
 == turnOffFunctionsOnArrival=x
 valid=false reason=Auto layout error: JSONObject["turnOffFunctionsOnArrival"] is not a Boolean (class java.lang.String : x).
 run=[]
 said: Auto layout error: JSONObject["turnOffFunctionsOnArrival"] is not a Boolean (class java.lang.String : x).
-json=8ee57d0146f5ef65
+json=882a1bf45cb6a3f8
 == turnOffFunctionsOnArrival=x + pathPreference=NOPE
 valid=false reason=Auto layout error: JSONObject["turnOffFunctionsOnArrival"] is not a Boolean (class java.lang.String : x).
 run=[]
-json=8ee57d0146f5ef65
+json=882a1bf45cb6a3f8
 == pathPreference=NOPE
 valid=true reason=null
 run=[FJ one, FJ two]
@@ -616,11 +639,11 @@ json=c91ff4cbe5d7d894
 valid=false reason=Auto layout error: JSONObject["turnOnFunctionsOnDeparture"] is not a Boolean (class java.lang.String : x).
 run=[]
 said: Auto layout error: JSONObject["turnOnFunctionsOnDeparture"] is not a Boolean (class java.lang.String : x).
-json=3d023ad54dbf3176
+json=755091149b70fd4c
 == turnOnFunctionsOnDeparture=x
 valid=false reason=Auto layout error: JSONObject["turnOnFunctionsOnDeparture"] is not a Boolean (class java.lang.String : x).
 run=[]
-json=fe52c8f3995cf929
+json=c7cbb7f88a198153
 == turnOnFunctionsOnDeparture=x + turnOnFunctionsOnDeparture absent
 valid=true reason=null
 run=[FJ one, FJ two]
@@ -807,7 +830,6 @@ json=69889d29679ea57e
 valid=true reason=null
 run=[FJ one, FJ two]
 said: Auto layout: set maximum of 2 concurrently active trains
-said: Auto layout simulation warning: JSONObject["simulate"] is not a Boolean (class java.lang.String : x).
 said: Paused locomotives: FJ two
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
@@ -822,7 +844,6 @@ valid=true reason=null
 run=[FJ one, FJ two]
 said: Auto layout: set maximum of 2 concurrently active trains
 said: Auto layout: trains will yield to other trains inactive longer than 60 seconds
-said: Auto layout simulation warning: JSONObject["simulate"] is not a Boolean (class java.lang.String : x).
 said: Paused locomotives: FJ two
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
@@ -837,7 +858,6 @@ valid=true reason=null
 run=[FJ one, FJ two]
 said: Auto layout: set maximum of 2 concurrently active trains
 said: Auto layout: trains will yield to other trains inactive longer than 60 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Paused locomotives: FJ two
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
@@ -852,7 +872,6 @@ valid=true reason=null
 run=[FJ one, FJ two]
 said: Auto layout: set maximum of 2 concurrently active trains
 said: Auto layout: trains will yield to other trains inactive longer than 60 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Paused locomotives: FJ two
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
@@ -867,7 +886,6 @@ valid=true reason=null
 run=[FJ one, FJ two]
 said: Auto layout: set maximum of 2 concurrently active trains
 said: Auto layout: trains will yield to other trains inactive longer than 60 seconds
-said: Auto layout simulation warning: Simulation works only in debug mode, turned on by a second command-line argument, and with no Central Station connected.
 said: Auto layout notice: disabled atomic routes. Edges will be unlocked as trains pass them instead of at the end of the route.
 said: Locomotive FJ none is excluded from a station but is not in the database.  The exclusion has been removed.
 said: Set max train length of 50 for FJ A

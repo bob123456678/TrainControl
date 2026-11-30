@@ -276,12 +276,75 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     }
 
     /**
+     * With the window always on top, a failed Sync's message is on top too, as every other message is, so no window of
+     * ours that follows Always on Top can cover it (OB-544).
+     *
+     * MUTATION: in `TrainControlUI.choseFirst`, set the dialog's always-on-top to `onTop` again, and it is not on top.
+     */
+    @Test(timeOut = 180000)
+    public void testSyncFailedIsOnTopOverAWindowOnTop() throws Exception
+    {
+        final AtomicBoolean dropping = new AtomicBoolean();
+        final BiFunction<String, Integer, byte[]> cs3 = StandInStation.cs3("260", INFO);
+
+        try (StationRig rig = new StationRig(Files.createTempDirectory("tc-sync-on-top").toFile(), (path, n) ->
+        {
+            if (dropping.get() && "/config/geraet.vrs".equals(path)) throw new IllegalStateException("dropped");
+            return cs3.apply(path, n);
+        }, true))
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+            final String title = I18n.t("ui.syncFailedTitle");
+            final long[] offSince = {0};
+
+            try
+            {
+                startUpSyncDone(ui);
+                // The raise tries twice, 400 ms each: off for longer than one try, it is over
+                assertTrue(Settle.until(() ->
+                {
+                    if (Components.onTheEventThread(ui::isAlwaysOnTop)) offSince[0] = 0;
+                    else if (offSince[0] == 0) offSince[0] = System.currentTimeMillis();
+                    return offSince[0] != 0 && System.currentTimeMillis() - offSince[0] > 600;
+                }, 10000), "precondition: the start-up raise kept the window on top");
+                SwingUtilities.invokeAndWait(() -> ui.setAlwaysOnTop(true));
+                rig.model.setNetworkCommState(true);
+                dropping.set(true);
+
+                try (Answering answering = Answering.start(m -> Answering.pressAt(1));
+                    support.SyncTable table = support.SyncTable.answering(support.SyncTable.answer()))
+                {
+                    SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                    assertTrue(Components.waitFor(() -> answering.questions().stream().anyMatch(q ->
+                        title.equals(q.title)), 60000), "the sync did not fail: " + answering.asked());
+                    support.AskingWindows.awaitAnswered();
+                    assertTrue(syncEnded(ui), "a sync never ended");
+                    assertTrue(answering.questions().stream().filter(q -> title.equals(q.title)).findFirst().get()
+                        .alwaysOnTop, "Sync failed is not on top over a window on top");
+                }
+            }
+            finally
+            {
+                dropping.set(false);
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    ui.setAlwaysOnTop(false);
+                    ui.dispose();
+                });
+            }
+        }
+    }
+
+    /**
      * The window lays out its demo diagram as it opens and syncs behind a spinner, posted from its start-up; a Sync
-     * pressed meanwhile is rightly turned away as already running, so a claim starts once that sync has ended.
+     * pressed meanwhile is rightly turned away as already running, so a claim starts once that sync has ended, and once
+     * the start-up raise has handed Always on Top back: a question asked meanwhile stands under the window.
      */
     private static void startUpSyncDone(TrainControlUI ui) throws Exception
     {
         assertTrue(syncEnded(ui), "precondition: the window's start-up sync never ended");
+        assertTrue(Settle.until(() -> !support.Components.onTheEventThread(ui::isAlwaysOnTop), 3000),
+            "precondition: the start-up raise kept the window on top");
     }
 
     /** True once the sync a press posted has ended; a wait of fixed length would let a slow sync outlive its claim. */
@@ -673,7 +736,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
         withAWindowWhoseRoutesDrop(new AtomicBoolean(), (rig, ui) ->
         {
             java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
-            java.lang.reflect.Method tail = Reflect.method(TrainControlUI.class, "fetchTheStationsPages");
+            java.lang.reflect.Method tail = Reflect.method(TrainControlUI.class, "fetchTheStationsPages", Runnable.class, int.class);
             int syncs = rig.station.requests("/config/geraet.vrs");
             String retry = I18n.f("ui.syncFailedRetry", I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"));
 
@@ -698,7 +761,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 {
                     onItsWay.setBoolean(ui, true);
 
-                    return tail.invoke(ui);
+                    return tail.invoke(ui, (Runnable) () -> { }, 0);
                 });
 
                 assertTrue(answering.awaitAsked(1, 60000), "the refused sync said nothing");

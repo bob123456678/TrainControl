@@ -67,6 +67,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.gui.Preference;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
@@ -312,24 +313,10 @@ public class AutonomyEditorPanel extends JPanel
     private static final java.util.prefs.Preferences VIEW_PREFS =
         org.traincontrol.util.Util.preferencesFor(TrainControlUI.class);
 
-    private static final String PREF_DIRECTIONS = "autonomyEditorDirections";
-    private static final String PREF_LENGTHS = "autonomyEditorLengths";
-
-    private static final String PREF_UNMEASURED = "autonomyEditorUnmeasured";
-
-    private static final String PREF_TRAINS = "autonomyEditorTrains";
-
-    private static final String PREF_IGNORED = "autonomyEditorIgnoredSquares";
-
     /**
-     * What the captions say, as one choice, not three switches that could contradict (FR-061, OB-174).  Adam:
-     * *"Station Names should be default, with the setting remembered between open."*
+     * What the captions say, one choice (`Preference.EDITOR_CAPTIONS`), not three switches that could contradict.  This
+     * one, the default, names the station: this window is where a railway is named.
      */
-    private static final String PREF_CAPTION_MODE = "autonomyEditorCaptionMode";
-
-    private static final String PREF_TEXT_LABELS = "autonomyEditorTextLabels";
-
-    /** Captions name the station, the default: this window is where a railway is named. */
     public static final int CAPTIONS_STATIONS = 0;
 
     public static final int CAPTIONS_PARKED = 1;
@@ -342,8 +329,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The stored Labels Only (OB-272), no longer offered: opens as Station Names with Text Labels ticked (FR-133). */
     private static final int LEGACY_LABELS_ONLY = 4;
 
-    /** Restrictions only by default: open track is most of a layout. */
-    private static final int DIRECTIONS_DEFAULT = 1;
+    private static final int DIRECTIONS_DEFAULT = (Integer) Preference.EDITOR_DIRECTIONS.fallback;
     private final JCheckBox showLengths = new JCheckBox(I18n.t("autosetup.ui.btnShowLengths"), false);
 
     private final JCheckBox showUnmeasured = new JCheckBox(I18n.t("autosetup.ui.btnShowUnmeasured"), false);
@@ -678,10 +664,9 @@ public class AutonomyEditorPanel extends JPanel
         button(nameAll);
 
         // Leaving the page out, from the page itself; ticked, it grays at once and waits for Save.
-        excludePage = new JCheckBox(I18n.t("autosetup.ui.btnExcludeThisPage"));
+        excludePage = newExcludePage();
         excludePage.setToolTipText(wrapped(I18n.t("autosetup.ui.hintExcludeThisPage")));
         excludePage.setFocusable(false);
-        excludePage.setFont(FONT_CONTROL);
         excludePage.addActionListener(e -> setPageExcluded(excludePage.isSelected()));
 
         fillWidth(testButton, whyButton, oneWayButton, nameAll, pickButton);
@@ -710,19 +695,19 @@ public class AutonomyEditorPanel extends JPanel
 
         // The toggles only redraw; they live in the window's Toggle visibility box.  Restored first, before anything
         // listens, as setting a combo box fires a redraw of a half-built panel.
-        showDirectionsView(VIEW_PREFS.getInt(PREF_DIRECTIONS, DIRECTIONS_DEFAULT));
+        showDirectionsView(Preference.EDITOR_DIRECTIONS.number(VIEW_PREFS));
 
-        showLengths.setSelected(VIEW_PREFS.getBoolean(PREF_LENGTHS, false));
+        showLengths.setSelected(Preference.EDITOR_LENGTHS.flag(VIEW_PREFS));
 
-        showUnmeasured.setSelected(VIEW_PREFS.getBoolean(PREF_UNMEASURED, false));
+        showUnmeasured.setSelected(Preference.EDITOR_UNMEASURED.flag(VIEW_PREFS));
 
-        showTrains.setSelected(VIEW_PREFS.getBoolean(PREF_TRAINS, true));
+        showTrains.setSelected(Preference.EDITOR_TRAINS.flag(VIEW_PREFS));
 
-        showIgnored.setSelected(VIEW_PREFS.getBoolean(PREF_IGNORED, true));
+        showIgnored.setSelected(Preference.EDITOR_IGNORED.flag(VIEW_PREFS));
 
         // One remembered setting, which the two boxes follow (FR-061); the older preferences could contradict it.
-        int rememberedMode = VIEW_PREFS.getInt(PREF_CAPTION_MODE, CAPTIONS_STATIONS);
-        boolean rememberedText = VIEW_PREFS.getBoolean(PREF_TEXT_LABELS, false);
+        int rememberedMode = Preference.EDITOR_CAPTIONS.number(VIEW_PREFS);
+        boolean rememberedText = Preference.EDITOR_TEXT_LABELS.flag(VIEW_PREFS);
 
         // A remembered Labels Only opens as Station Names with Text Labels ticked, stored so (FR-133).
         if (rememberedMode == LEGACY_LABELS_ONLY)
@@ -730,8 +715,8 @@ public class AutonomyEditorPanel extends JPanel
             rememberedMode = CAPTIONS_STATIONS;
             rememberedText = true;
 
-            VIEW_PREFS.putInt(PREF_CAPTION_MODE, rememberedMode);
-            VIEW_PREFS.putBoolean(PREF_TEXT_LABELS, rememberedText);
+            VIEW_PREFS.putInt(Preference.EDITOR_CAPTIONS.key, rememberedMode);
+            VIEW_PREFS.putBoolean(Preference.EDITOR_TEXT_LABELS.key, rememberedText);
         }
 
         captions.setSelectedIndex(Math.max(CAPTIONS_STATIONS, Math.min(CAPTIONS_NONE, rememberedMode)));
@@ -771,18 +756,18 @@ public class AutonomyEditorPanel extends JPanel
 
         directions.addActionListener(e ->
         {
-            VIEW_PREFS.putInt(PREF_DIRECTIONS, directionsView());
+            VIEW_PREFS.putInt(Preference.EDITOR_DIRECTIONS.key, directionsView());
             refresh();
         });
 
-        remembers(showLengths, PREF_LENGTHS);
-        remembers(showUnmeasured, PREF_UNMEASURED);
-        remembers(showIgnored, PREF_IGNORED);
+        remembers(showLengths, Preference.EDITOR_LENGTHS.key);
+        remembers(showUnmeasured, Preference.EDITOR_UNMEASURED.key);
+        remembers(showIgnored, Preference.EDITOR_IGNORED.key);
 
         // Redrawn, and the whole window, as train icons come from the railway, which may hold trains the setup lacks.
         showTrains.addActionListener(e ->
         {
-            VIEW_PREFS.putBoolean(PREF_TRAINS, showTrains.isSelected());
+            VIEW_PREFS.putBoolean(Preference.EDITOR_TRAINS.key, showTrains.isSelected());
             refresh();
 
             javax.swing.JRootPane window = SwingUtilities.getRootPane(this);
@@ -793,14 +778,14 @@ public class AutonomyEditorPanel extends JPanel
         // The text follows the box alone (FR-133); captions are the dropdown's.
         showText.addActionListener(e ->
         {
-            VIEW_PREFS.putBoolean(PREF_TEXT_LABELS, showText.isSelected());
+            VIEW_PREFS.putBoolean(Preference.EDITOR_TEXT_LABELS.key, showText.isSelected());
 
             applyTextLabels();
         });
 
         captions.addActionListener(e ->
         {
-            VIEW_PREFS.putInt(PREF_CAPTION_MODE, captions.getSelectedIndex());
+            VIEW_PREFS.putInt(Preference.EDITOR_CAPTIONS.key, captions.getSelectedIndex());
 
             applyCaptionMode();
 
@@ -2585,6 +2570,14 @@ public class AutonomyEditorPanel extends JPanel
         return stationWindows.stationWindow();
     }
 
+    /** The setup put back under the panel by the editor's undo or redo: read again, Station Settings too (OB-533). */
+    public void setupPutBack()
+    {
+        // Different per side ticked over lists that agree goes with it: the setup put back decides the box
+        if (stationWindows.stationWindow() != null) stationWindows.stationWindow().perSideAsked = false;
+        refresh();
+    }
+
     /** Closes this surface's windows, whose square may be about to move. */
     public void closeStationWindows()
     {
@@ -3985,25 +3978,27 @@ public class AutonomyEditorPanel extends JPanel
         return chosen;
     }
 
-    boolean promptTrainList(TileKey tile, AutonomySession.WhichTrains which)
+    /** `side` null for the square's one list, else that side's Stop or Run through cell (FR-260). */
+    boolean promptTrainList(TileKey tile, TilePorts.Side side, boolean through, AutonomySession.WhichTrains which)
     {
-        return prompts.promptTrainList(tile, which);
+        return prompts.promptTrainList(tile, side, through, which);
     }
 
     /**
-     * Allowed trains (FR-111), asking about a home the choice would break as the list does (OB-022).
+     * Allowed trains (FR-111), the square's one list for a null `side`, else one cell (FR-260), asking about a home the
+     * choice would break as the list does (OB-022); running through breaks none.
      * @return false where the operator kept it as it was
      */
-    boolean setWhichTrains(TileKey tile, AutonomySession.WhichTrains which)
+    boolean setWhichTrains(TileKey tile, TilePorts.Side side, boolean through, AutonomySession.WhichTrains which)
     {
-        if (which != AutonomySession.WhichTrains.ALL
-            && !prompts.homeMayBeBroken(tile, session.getTrainList(tile), which))
+        List<String> listed = side == null ? session.getTrainList(tile) : session.getTrainList(tile, side, through);
+        if (which != AutonomySession.WhichTrains.ALL && !through && !prompts.homeMayBeBroken(tile, listed, which))
         {
             return false;
         }
 
-        session.setWhichTrains(tile, which);
-
+        if (side == null) session.setWhichTrains(tile, which);
+        else session.setWhichTrains(tile, side, through, which, listed);
         setupChanged();
 
         return true;
@@ -4357,8 +4352,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).  The guard
-     * window, which hangs off Station Settings, closes with it.
+     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).
      */
     void endGuardPick(TileKey station)
     {
@@ -4574,8 +4568,8 @@ public class AutonomyEditorPanel extends JPanel
      */
     public static boolean rememberedTextLabels()
     {
-        return VIEW_PREFS.getBoolean(PREF_TEXT_LABELS, false)
-            || VIEW_PREFS.getInt(PREF_CAPTION_MODE, CAPTIONS_STATIONS) == LEGACY_LABELS_ONLY;
+        return Preference.EDITOR_TEXT_LABELS.flag(VIEW_PREFS)
+            || Preference.EDITOR_CAPTIONS.number(VIEW_PREFS) == LEGACY_LABELS_ONLY;
     }
 
     /** Makes the diagram's text switch agree with the remembered Text Labels box (FR-133), at open and on a click. */
@@ -4625,7 +4619,7 @@ public class AutonomyEditorPanel extends JPanel
 
         showText.setSelected(shown);
 
-        VIEW_PREFS.putBoolean(PREF_TEXT_LABELS, shown);
+        VIEW_PREFS.putBoolean(Preference.EDITOR_TEXT_LABELS.key, shown);
     }
 
     /** Turns the editor's text switch off for an unticked box (FR-133); idempotent, unlike `toggleText`. */
@@ -7202,6 +7196,14 @@ public class AutonomyEditorPanel extends JPanel
     public JCheckBox getShowIgnored()
     {
         return control(showIgnored);
+    }
+
+    /** @return an Exclude Page box as the panel shows it, its text and font, for the window to measure */
+    public static JCheckBox newExcludePage()
+    {
+        JCheckBox box = new JCheckBox(I18n.t("autosetup.ui.btnExcludeThisPage"));
+        box.setFont(FONT_CONTROL);
+        return box;
     }
 
     /** @return the Exclude Page box, for the window to mount under its Page Settings heading, below the mode buttons */

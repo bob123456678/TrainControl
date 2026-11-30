@@ -3,9 +3,15 @@ package org.traincontrol.gui;
 import java.awt.Dimension;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import javax.swing.GroupLayout;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.LayoutStyle;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
@@ -128,12 +134,6 @@ final class AutonomySettingsTab
             .setTurnOnFunctionsOnDeparture(this.ui.turnOnFunctionsOnDeparture().isSelected()));
     }
 
-    /** The simulate box, let go. */
-    void simulateMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setSimulate(this.ui.simulate().isSelected()));
-    }
-
     /** The functions-off-on-arrival box, let go. */
     void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
     {
@@ -202,6 +202,39 @@ final class AutonomySettingsTab
     }
 
     /**
+     * Two columns at one x on every row, so a caption widens its column, never one slider; one readout width (OB-547).
+     */
+    void alignSliders(JPanel box, JComponent[] left, JComponent[] right)
+    {
+        GroupLayout layout = (GroupLayout) box.getLayout();
+        List<JComponent> numbers = new ArrayList<>();
+        GroupLayout.ParallelGroup[] columns = {layout.createParallelGroup(GroupLayout.Alignment.LEADING, false),
+            layout.createParallelGroup(GroupLayout.Alignment.LEADING, false)};
+
+        for (int at = 0; at < 2; at++)
+        {
+            for (JComponent c : at == 0 ? left : right)
+            {
+                // No floor: the routing choice's would be its longest rule.  Sliders fill the column a caption widens
+                columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE,
+                    c instanceof JSlider ? Short.MAX_VALUE : GroupLayout.DEFAULT_SIZE);
+                if (c instanceof JSlider)
+                {
+                    for (Object n : Collections.list(((JSlider) c).getLabelTable().elements())) numbers.add((JComponent) n);
+                }
+            }
+        }
+        layout.setHorizontalGroup(layout.createSequentialGroup().addContainerGap().addGroup(columns[0])
+            .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED).addGroup(columns[1]).addGap(25));
+        int widest = numbers.stream().mapToInt(n -> n.getPreferredSize().width).max().orElse(0);
+        for (JComponent n : numbers)
+        {
+            n.setPreferredSize(new Dimension(widest, n.getPreferredSize().height));
+            n.setSize(n.getPreferredSize());
+        }
+    }
+
+    /**
      * Loads all current settings into the UI
      */
     void loadAutoLayoutSettings()
@@ -214,7 +247,9 @@ final class AutonomySettingsTab
         this.ui.preArrivalSpeedReduction().setValue((int) Math.round(auto.getPreArrivalSpeedReduction() * 100));
         this.ui.maxLocInactiveSeconds().setValue(Double.valueOf(auto.getMaxLocInactiveSeconds() / 60).intValue());
         this.ui.maxActiveTrains().setValue(auto.getMaxActiveTrains());
+        // Shown, never chosen: a simulation simulates (FR-267)
         this.ui.simulate().setSelected(auto.isSimulate());
+        this.ui.simulate().setEnabled(false);
         this.ui.atomicRoutes().setSelected(auto.isAtomicRoutes());
         this.ui.turnOffFunctionsOnArrival().setSelected(auto.isTurnOffFunctionsOnArrival());
         this.ui.turnOnFunctionsOnDeparture().setSelected(auto.isTurnOnFunctionsOnDeparture());

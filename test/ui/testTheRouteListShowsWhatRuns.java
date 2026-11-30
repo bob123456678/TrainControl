@@ -435,7 +435,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertTrue(execute.isEnabled(), "the menu's Execute Route is grayed out");
 
-            SwingUtilities.invokeLater(execute::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) execute);
 
             assertTrue(until(() -> switched(246) && switched(247), 10000), "Execute did not switch the route's"
                 + " accessories");
@@ -500,6 +500,126 @@ public class testTheRouteListShowsWhatRuns
         {
             closeAnyMenu();
         }
+    }
+
+    /**
+     * A row whose route the model has just dropped, as a sync's re-read of a station route does before the list is
+     * rebuilt, is still drawn under its own name and id, and the list paints (OB-534).
+     *
+     * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, read the lock, id and armed state from
+     * `model.getRoute(name)` again instead of `shown`, and the paint throws.
+     */
+    @Test
+    public void testARouteTheModelHasJustDroppedIsStillDrawn() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "dropped", 247);
+        final int id = model.getRouteId(route);
+
+        try
+        {
+            model.deleteRoute(route);
+
+            String text = drawn(route).getText().trim();
+
+            assertTrue(text.equals(route) || text.equals(id + ". " + route), "the row of a route the model has just"
+                + " dropped reads \"" + text + "\", not its name or \"" + id + ". " + route + "\"");
+        }
+        finally
+        {
+            refresh();
+        }
+    }
+
+    /**
+     * A route replaced under the list, as Enable Auto Execution's delete-and-re-add does before the list is rebuilt, is
+     * drawn as the model now has it, armed in red bold, not as the disabled object it replaced (OB-534).
+     *
+     * MUTATION: in `CustomTableRenderer.getTableCellRendererComponent`, `shown = live != null ? live : (Route) value`
+     * to `shown = (Route) value`, and the row stays plain.
+     */
+    @Test
+    public void testARouteReplacedUnderTheListIsDrawnAsTheModelHasIt() throws Exception
+    {
+        final String route = aSensorRoute(PREFIX + "replaced", 4792, false, 249);
+
+        try
+        {
+            MarklinRoute r = model.getRoute(route);
+
+            assertTrue(model.editRoute(route, route, r.getRoute(), r.getS88(), r.getTriggerType(), true,
+                r.getConditions()), "precondition: the route was not armed");
+
+            javax.swing.JLabel drawn = drawn(route);
+
+            assertEquals(drawn.getForeground(), Color.RED, "a route armed under the list is not drawn red");
+            assertTrue(drawn.getFont().isBold(), "a route armed under the list is not drawn bold");
+        }
+        finally
+        {
+            disarm(route);
+            refresh();
+        }
+    }
+
+    /**
+     * The right-click menu of a row whose route the model has just dropped opens, naming the route and its id (OB-534);
+     * every item on it asks the model again and does nothing for a route that has gone.
+     *
+     * MUTATION: in `RouteContextMenu.getRouteTooltip`, look the route up by name in the model, and the menu throws.
+     */
+    @Test
+    public void testTheMenuOfARouteTheModelHasJustDroppedStillOpens() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "dropped menu", 247);
+        final String header = route + " (" + org.traincontrol.util.I18n.t("route.ui.id") + ": "
+            + model.getRouteId(route) + ")";
+
+        try
+        {
+            model.deleteRoute(route);
+
+            Component first = rightClickTheRoute(route).getComponent(0);
+
+            assertEquals(((javax.swing.JMenuItem) first).getText(), header, "the menu of a route the model has just"
+                + " dropped does not name it and its id");
+        }
+        finally
+        {
+            closeAnyMenu();
+            refresh();
+        }
+    }
+
+    /** The route's cell as the list draws it, once the whole list has painted. */
+    private static javax.swing.JLabel drawn(String route)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            JTable table = routeTable();
+            BufferedImage image = new BufferedImage(Math.max(1, table.getWidth()), Math.max(1, table.getHeight()),
+                BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = image.createGraphics();
+
+            try
+            {
+                g.setClip(0, 0, image.getWidth(), image.getHeight());
+                table.paint(g);
+            }
+            finally
+            {
+                g.dispose();
+            }
+
+            Rectangle cell = cellOf(route);
+
+            assertNotNull(cell, "precondition: the list does not hold " + route);
+
+            int row = table.rowAtPoint(cell.getLocation());
+            int column = table.columnAtPoint(cell.getLocation());
+
+            return (javax.swing.JLabel) table.getCellRenderer(row, column).getTableCellRendererComponent(table,
+                table.getValueAt(row, column), false, false, row, column);
+        });
     }
 
     /** The station reporting the power on or off, as a Central Station's GO or STOP does (a simulation sends no echo). */
@@ -1022,7 +1142,7 @@ public class testTheRouteListShowsWhatRuns
                 final javax.swing.AbstractButton again = support.Components.withText(rightClickTheRoute(route),
                     org.traincontrol.util.I18n.t("route.ui.menuEditRoute"));
 
-                SwingUtilities.invokeLater(again::doClick);
+                support.Mouse.choose((javax.swing.JMenuItem) again);
 
                 assertTrue(answering.awaitAsked(1, 10000), "a second Edit Route said nothing");
 
@@ -1068,7 +1188,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(change, "the route's right-click menu has no Change Route ID");
 
-            SwingUtilities.invokeLater(change::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) change);
 
             assertTrue(answering.awaitAsked(1, 10000), "Change Route ID asked nothing");
 
@@ -1110,7 +1230,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(change, "the route's right-click menu has no Change Route ID");
 
-            SwingUtilities.invokeLater(change::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) change);
 
             assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to a taken id did not say so: "
                 + answering.asked());
@@ -1173,7 +1293,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(delete, "the route's right-click menu has no Delete Route");
 
-            SwingUtilities.invokeLater(delete::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) delete);
 
             assertTrue(answering.awaitAsked(1, 10000), "Delete Route asked nothing");
 
@@ -1217,7 +1337,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(delete, "the route's right-click menu has no Delete Route");
 
-            SwingUtilities.invokeLater(delete::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) delete);
 
             assertTrue(answering.awaitAsked(1, 10000), "Delete Route asked nothing");
 
@@ -1255,7 +1375,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(enable, "the right-click menu of a route with a sensor has no Enable Auto Execution");
 
-            SwingUtilities.invokeLater(enable::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) enable);
 
             assertTrue(until(() -> model.getRoute(route) != null && model.getRoute(route).isEnabled(), 10000),
                 "Enable Auto Execution did not arm the route");
@@ -1301,7 +1421,7 @@ public class testTheRouteListShowsWhatRuns
 
             assertNotNull(disable, "the right-click menu of an armed route has no Disable Auto Execution");
 
-            SwingUtilities.invokeLater(disable::doClick);
+            support.Mouse.choose((javax.swing.JMenuItem) disable);
 
             assertTrue(until(() -> model.getRoute(route) != null && !model.getRoute(route).isEnabled(), 10000),
                 "Disable Auto Execution did not disarm the route");
@@ -2160,5 +2280,61 @@ public class testTheRouteListShowsWhatRuns
         org.traincontrol.marklin.MarklinRoute route = model.getRoute(name);
 
         return route != null && route.isEnabled() == enabled;
+    }
+
+    /**
+     * A route that has been marked running longer than the play button's minimum gets the button back at once when it
+     * ends, not after another wait.
+     *
+     * MUTATION: drop the closing `clearRunningRoute(route);` of `RouteListPanel.releaseTheRoutePlayButton`, and this
+     * fails.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testARouteThatRanLongEnoughHasItsPlayButtonBackAtOnce() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "ran long", 246);
+
+        final Color atRest = backgroundOf(route);
+
+        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(TrainControlUI.class, ui,
+            "routesExecuting");
+        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(TrainControlUI.class, ui,
+            "startedRunningAt");
+        final java.lang.reflect.Method release = Reflect.method(org.traincontrol.gui.RouteListPanel.class,
+            "releaseTheRoutePlayButton", String.class);
+
+        try
+        {
+            running.add(route);
+            since.put(route, System.currentTimeMillis() - 10 * 60000L);
+
+            refresh();
+
+            assertNotEquals(backgroundOf(route), atRest, "precondition: a running route's cell is not gray");
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    release.invoke(ui.routeListPanel(), route);
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            assertFalse(running.contains(route), "a route that ran long enough was still marked running at its end");
+
+            refresh();
+
+            assertEquals(backgroundOf(route), atRest, "the play button stayed gray after the route ended");
+        }
+        finally
+        {
+            running.remove(route);
+            since.remove(route);
+        }
     }
 }

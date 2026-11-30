@@ -312,6 +312,8 @@ public class testARunningTrainHasOneTail
     private static Layout aRunThroughAJunction(int s88) throws Exception
     {
         Layout built = new Layout(model);
+        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
+        built.setSimulate(false);
 
         built.createPoint("TR_B", true, model.newFeedback(s88, null).getName());
         built.createPoint("TR_A", true, model.newFeedback(s88 + 1, null).getName());
@@ -345,6 +347,7 @@ public class testARunningTrainHasOneTail
     private static Layout aRunIntoAMeasuredStation(int s88) throws Exception
     {
         Layout built = new Layout(model);
+        built.setSimulate(false);
 
         built.createPoint("MR_B", true, model.newFeedback(s88, null).getName());
         built.createPoint("MR_A", true, model.newFeedback(s88 + 1, null).getName());

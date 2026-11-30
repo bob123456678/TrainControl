@@ -321,6 +321,66 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         assertEquals(asked.get(2).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for again");
     }
 
+    /**
+     * A failed start-up whose box itself fails still exits, rather than leaving a process with no window.  `main`'s
+     * failure step is called by reflection, as `main` builds the window first; the box fails as the window system can,
+     * refusing to keep it on top.
+     *
+     * MUTATION: move `System.exit(1)` in `TrainControl.failed` out of its finally, after the try, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAFailedStartUpExitsWhenItsBoxFails() throws Exception
+    {
+        final List<Integer> exits = Collections.synchronizedList(new ArrayList<>());
+        java.lang.reflect.Method failed = Class.forName("TrainControl").getDeclaredMethod("failed", Exception.class);
+        failed.setAccessible(true);
+
+        System.setSecurityManager(new SecurityManager()
+        {
+            @Override
+            public void checkExit(int status)
+            {
+                exits.add(status);
+                throw new SecurityException("no exit in a test");
+            }
+
+            @Override
+            public void checkPermission(java.security.Permission permission)
+            {
+                if ("setWindowAlwaysOnTop".equals(permission.getName())) throw new SecurityException("not on top");
+            }
+
+            @Override
+            public void checkPermission(java.security.Permission permission, Object context)
+            {
+            }
+        });
+
+        try
+        {
+            failed.invoke(null, new Exception("a test's start-up failure"));
+        }
+        catch (java.lang.reflect.InvocationTargetException refused)
+        {
+            // The exit refused, or with the exit skipped, the box's own failure
+        }
+        finally
+        {
+            System.setSecurityManager(null);
+
+            // The box that was built but never shown
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows())
+                {
+                    if (!w.isShowing() && support.Components.inside(w, JOptionPane.class) != null) w.dispose();
+                }
+            });
+        }
+
+        assertEquals(exits, Collections.singletonList(1), "a start-up failure whose box failed did not exit");
+    }
+
     /** The two subnets searched: documentation ranges (RFC 5737), where nobody ever answers. */
     private static final String FIRST = "192.0.2.", SECOND = "198.51.100.";
 

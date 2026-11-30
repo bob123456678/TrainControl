@@ -811,9 +811,10 @@ public class testWhereHisTrainsMayBeSent
     /** The editor's Unavailable While Occupied window on this square, with one square ticked and OK; then saved. */
     private static void watch(TileKey square, TileKey watched) throws Exception
     {
-        final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, square.getPage(), () -> { });
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, square.getPage());
 
-        org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, square);
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings =
+            support.StationDoors.open(panel, square);
 
         support.Components.press(support.StationDoors.part(settings, "station.unavailableChoose",
             javax.swing.AbstractButton.class));
