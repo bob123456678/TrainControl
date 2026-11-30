@@ -596,4 +596,42 @@ public class testTheLogIsStampedAndExports
             assertTrue(stamped(logOf(ui), "FR257 notice").find(), "the notice did not come back");
         });
     }
+
+    /**
+     * The Log tab's search box in the real window (FR-285): typing shows only the lines holding the text, case
+     * ignored; a matching line arrives as it is logged; Export Log saves just what shows; clearing it shows all again.
+     *
+     * MUTATION: the search box is not added to the tab, or `LogPanel.shows(Entry)` ignores the search, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheLogSearchFiltersWhatShowsAndIsExported() throws Exception
+    {
+        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), ui ->
+        {
+            Object view = Reflect.get(TrainControlUI.class, ui, "logView");
+            javax.swing.JTextField search = (javax.swing.JTextField) Reflect.get(view.getClass(), view, "search");
+
+            assertTrue(SwingUtilities.isDescendingFrom(search, (java.awt.Component) view),
+                "the search box is not on the tab");
+
+            ui.log("FR285 Alpha one");
+            ui.log("FR285 beta");
+            logOf(ui);
+            SwingUtilities.invokeAndWait(() -> search.setText("fr285 ALPHA"));
+            ui.log("FR285 alpha two");
+            ui.log("FR285 beta two");
+
+            String shown = logOf(ui);
+
+            assertTrue(stamped(shown, "FR285 Alpha one").find() && stamped(shown, "FR285 alpha two").find(),
+                "a line holding the search text does not show: " + shown);
+            assertEquals(shown.split("\n").length, 2, "lines without the search text show: " + shown);
+
+            exportedAsShown(ui, shown, "searched-log.txt", (file, answering) -> { });
+
+            SwingUtilities.invokeAndWait(() -> search.setText(""));
+
+            assertTrue(stamped(logOf(ui), "FR285 beta two").find(), "clearing the search does not show every line");
+        });
+    }
 }

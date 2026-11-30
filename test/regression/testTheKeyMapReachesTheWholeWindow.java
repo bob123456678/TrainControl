@@ -496,6 +496,64 @@ public class testTheKeyMapReachesTheWholeWindow
         }
     }
 
+    /**
+     * The Log tab's search box (FR-285) takes the keyboard only when clicked, and then a letter typed there picks no
+     * locomotive; Escape clears it and gives the keyboard back, so the next letter picks one again (OB-548).  Keys are
+     * posted as the operating system delivers them, to whatever really holds the keyboard.
+     *
+     * MUTATION: drop `area.requestFocusInWindow()` from the search box's Escape (the letter after Escape); drop
+     * `requestFocusInWindow()` from its press (the click); drop the focus loss's `setFocusable(false)` (after Escape).
+     */
+    @Test
+    public void testEscapeInTheLogSearchGivesTheLocomotiveKeysBack() throws Exception
+    {
+        int wasOn = tabs().getSelectedIndex();
+        Object view = field("logView");
+        javax.swing.JTextField search = (javax.swing.JTextField) Reflect.get(
+            org.traincontrol.gui.app.LogPanel.class, view, "search");
+
+        java.awt.Component logTab = (java.awt.Component) field("logPanel");
+
+        try
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
+            focusOn(tabs());
+            org.testng.Assert.assertFalse(search.isFocusable(), "the search box takes the keyboard without a click");
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> search.dispatchEvent(new java.awt.event.MouseEvent(search,
+                java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 5, 5, 1, false,
+                java.awt.event.MouseEvent.BUTTON1)));
+            Components.drain(5);
+            assertSame(focusOwner(), search, "a click on the search box did not give it the keyboard");
+
+            javax.swing.JButton before = currentButton();
+            post(search, aLetterOtherThan(before), 0);
+            assertSame(currentButton(), before, "a letter typed into the search box also picked a locomotive");
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> search.setText("FR285"));
+            post(search, java.awt.event.KeyEvent.VK_ESCAPE, 0);
+            assertEquals(search.getText(), "", "Escape did not clear the search box");
+            assertNotSame(focusOwner(), search, "the search box kept the keyboard after Escape");
+            org.testng.Assert.assertFalse(search.isFocusable(), "the search box can take the keyboard after Escape "
+                + "without another click");
+
+            int letter = aLetterOtherThan(currentButton());
+            post(focusOwner(), letter, 0);
+            assertSame(currentButton(), mapping().get(letter), "a letter after Escape in the search box picked no "
+                + "locomotive: the keyboard did not go back to the locomotive keys");
+        }
+        finally
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
+            Components.drain(5);
+        }
+    }
+
+    private static java.awt.Component focusOwner()
+    {
+        return java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+    }
+
     /** A key handed to a component as the focus manager hands one to the focus owner, without the desktop's focus. */
     private static java.awt.event.KeyEvent hand(java.awt.Component to, int keyCode, int modifiers) throws Exception
     {

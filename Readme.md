@@ -466,6 +466,9 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.4
+    - New Features
+        - Interface
+            - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy
