@@ -169,6 +169,7 @@ import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.gui.widgets.RestoreAction;
 import org.traincontrol.gui.widgets.StartupSplash;
 import org.traincontrol.gui.widgets.StationCaption;
+import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.gui.widgets.UpdateFlow;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
@@ -421,6 +422,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** Saves the accessories' actuation counts as CSV (FR-178), at the right of the MM2/DCC row. */
     private JButton exportActuationsButton;
+    /** Beside Export Counts: Reset Counts, and Show Counts, which puts each key's count on it (FR-289). */
+    private JButton resetActuationsButton;
+    private JCheckBox showCountsBox;
     
     // Custom labels for mapping pages
     // Package-private for `LocomotiveActions.findSimilarLocs`, which reads it on the event thread to name the pages; no lock
@@ -4613,18 +4617,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 keyboardKeyClicked(address, red);
             }
-
-            @Override
-            public String tooltip(int address)
-            {
-                // Without creating: this runs on every mouse movement over the keyboard, and the creating lookup
-                // would register an accessory for any address that had none.
-                Accessory acc = model == null ? null : model.getAccessoryByAddressIfPresent(address, keyboardProtocolFor(address));
-
-                // No accessory yet means nothing has ever been actuated here, so there is no count to show.
-                return acc == null ? null : I18n.f("acc.ui.tooltip.actuationCount", acc.getName(), acc.getNumActuations());
-            }
         }, this.keyboardButtonPanel.getPreferredSize().width);
+        this.keyboardKeys.showCounts(Preference.KEYBOARD_COUNTS.flag());
 
         GridBagConstraints at = new GridBagConstraints();
 
@@ -4646,23 +4640,36 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         at.gridy = 2;
         at.insets = new Insets(6, 0, 0, 6);
-
         JPanel protocol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         protocol.setOpaque(false);
         protocol.add(this.MM2);
         protocol.add(this.DCC);
-
-        // The row is as wide as the keys, so the button's right edge is the last key column's (FR-178).
-        this.exportActuationsButton = new JButton(I18n.t("acc.ui.exportActuations"));
-        this.exportActuationsButton.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        this.exportActuationsButton.setToolTipText(I18n.t("acc.ui.tooltip.exportActuations"));
-        this.exportActuationsButton.setFocusable(false);
-        this.exportActuationsButton.addActionListener(event -> AccessoryCountsExport.save(this));
-
-        JPanel row = new JPanel(new BorderLayout());
+        this.showCountsBox = new JCheckBox(I18n.t("acc.ui.showCounts"), Preference.KEYBOARD_COUNTS.flag());
+        this.showCountsBox.setFont(this.MM2.getFont());
+        this.showCountsBox.setOpaque(false);
+        this.showCountsBox.setFocusable(false);
+        this.showCountsBox.addActionListener(event ->
+        {
+            prefs.putBoolean(Preference.KEYBOARD_COUNTS.key, this.showCountsBox.isSelected());
+            this.keyboardKeys.showCounts(this.showCountsBox.isSelected());
+        });
+        this.resetActuationsButton = countsButton("acc.ui.resetActuations", "acc.ui.tooltip.resetActuations",
+            event -> AccessoryCountsExport.reset(this));
+        this.exportActuationsButton = countsButton("acc.ui.exportActuations", "acc.ui.tooltip.exportActuations",
+            event -> AccessoryCountsExport.save(this));
+        // The row is as wide as the keys, so Export Counts' right edge is the last key column's (FR-178); a grid bag
+        // keeps the buttons at the app's button height, centered on the row, not stretched to it (OB-556).
+        JPanel row = new JPanel(new GridBagLayout());
         row.setOpaque(false);
-        row.add(protocol, BorderLayout.WEST);
-        row.add(this.exportActuationsButton, BorderLayout.EAST);
+        GridBagConstraints cell = new GridBagConstraints();
+        cell.weightx = 1;
+        cell.anchor = GridBagConstraints.WEST;
+        row.add(protocol, cell);
+        cell.weightx = 0;
+        cell.insets = new Insets(0, 8, 0, 0);
+        row.add(this.showCountsBox, cell);
+        row.add(this.resetActuationsButton, cell);
+        row.add(this.exportActuationsButton, cell);
 
         at.fill = GridBagConstraints.HORIZONTAL;
         this.KeyboardPanel.add(row, at);
@@ -4671,6 +4678,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.gridy = 3;
         at.weighty = 1;
         this.KeyboardPanel.add(Box.createGlue(), at);
+    }
+
+    /** A button of the keyboard tab's counts row, in Bold 12. */
+    private static JButton countsButton(String key, String tip, java.awt.event.ActionListener action)
+    {
+        JButton b = UiStyle.button(new JButton(I18n.t(key)));
+        b.setToolTipText(I18n.t(tip));
+        b.setFocusable(false);
+        b.addActionListener(action);
+        return b;
     }
 
     /** Set once the Routes tab's sort choice has a row of its own (`wrapTheRoutesRowIfCut`). */
@@ -6260,13 +6277,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             if (this.model == null) return;
 
             int key = this.keyboardKeys.keyOf(address);
-
-            if (key > 0)
-            {
-                this.keyboardKeys.setKey(key, this.model.getAccessoryStateIfPresent(address, keyboardProtocolFor(address)),
-                    keyboardAddressExists(address));
-            }
-            
+            if (key > 0) paintKey(key, address);
             if (this.routeEditor != null)
             {
                 // Throttle to ensure commands are not duplicated
@@ -6340,13 +6351,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 this.MM2.setSelected(Preference.ACCESSORIES_MM2.flag());
             }  
 
-            for (int i = 1; i <= TrainControlUI.KEYBOARD_KEYS; i++)
-            {
-                // Painting is looking: getAccessoryState creates a switch on a miss, registering every address.
-                this.keyboardKeys.setKey(i, this.model.getAccessoryStateIfPresent(i + offset, keyboardProtocolFor(i + offset)),
-                    keyboardAddressExists(i + offset));
-            }
+            for (int i = 1; i <= TrainControlUI.KEYBOARD_KEYS; i++) paintKey(i, i + offset);
         });
+    }
+
+    /** Lights a key and gives it its accessory's count, 0 with none; never through the lookup that creates one. */
+    private void paintKey(int key, int address)
+    {
+        Accessory acc = this.model.getAccessoryByAddressIfPresent(address, keyboardProtocolFor(address));
+        this.keyboardKeys.setKey(key, acc != null && acc.isSwitched(), keyboardAddressExists(address));
+        this.keyboardKeys.setCount(key, acc == null ? 0 : acc.getNumActuations());
     }
 
     /** Whether a key's address exists in the protocol it would send. */

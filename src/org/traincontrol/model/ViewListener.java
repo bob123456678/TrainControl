@@ -302,6 +302,8 @@ public interface ViewListener
      * @return the file's text
      */
     public String exportAccessoryActuationsToCSV();
+    /** Sets every accessory's actuation count back to 0 (FR-289). */
+    public void resetAccessoryActuations();
     public void logf(String key, Object... args);
     /** As {@link #logf(String, Object...)}, at a level the log window marks. */
     public default void logf(java.util.logging.Level level, String key, Object... args)

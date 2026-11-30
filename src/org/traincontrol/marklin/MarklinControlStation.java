@@ -5191,6 +5191,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return csv.toString();
     }
 
+    @Override
+    public void resetAccessoryActuations()
+    {
+        this.accDB.getItems().forEach(Accessory::resetNumActuations);
+    }
+
     /**
      * Runs `task` on the event thread, waits for it and returns its result; what it throws is thrown here.  Start-up's
      * Swing goes through this (OB-444, OB-445).
