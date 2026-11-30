@@ -649,11 +649,9 @@ public final class AutonomyLifecycle
         if (session != null && session.exists()) session.getStore().save();
         else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
     }
-
     /**
-     * Whether the autonomy setup can take a locomotive rename or deletion now, asked before one is made (OB-537): while
-     * it cannot be written, a warning over c names it, Retry asks again and Cancel answers false.  `sync` words it for a
-     * sync, which is then rejected whole.
+     * Whether the autonomy setup can take a locomotive rename or deletion, asked before one is made (OB-537): while it
+     * cannot be written, a warning over c (worded for a sync with `sync`) names it; Retry asks again, Cancel says false.
      */
     boolean setupTakesLocomotiveEdits(Component c, boolean sync)
     {

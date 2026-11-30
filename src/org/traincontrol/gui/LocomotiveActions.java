@@ -110,7 +110,6 @@ public final class LocomotiveActions
             if (RunGates.refuseWhileAutonomyRunning(this.ui, source)) return false;
 
             if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, l.getName())) return false;
-
             // A rename the autonomy setup cannot take is not made (OB-537)
             if (renaming && !this.ui.autonomyLifecycle.setupTakesLocomotiveEdits(source, false)) return false;
 
