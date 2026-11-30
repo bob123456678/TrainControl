@@ -39,7 +39,7 @@ public final class CommandRow
         FUNCTION,
         LOCOMOTIVE_SPEED,
         LOCOMOTIVE_DIRECTION,
-        // Loc. Stop & Reverse Direction (FR-264): a locomotive and no setting, as it flips whatever direction it has.
+        // Locomotive Stop & Reverse Direction (FR-264): a locomotive and no setting, as it flips whatever direction it has.
         LOCOMOTIVE_REVERSE,
         STOP,
         FUNCTIONS_OFF,
