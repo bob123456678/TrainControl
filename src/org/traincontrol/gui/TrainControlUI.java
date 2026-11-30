@@ -16186,7 +16186,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void exportRoutesMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_exportRoutesMenuItemActionPerformed
 
         showExport(() -> this.getModel().exportRoutes(), "routes", "json", "route.ui.dialogExportRouteData",
-            "autolayout.errorJsonExportFailedWithMessage", "route.ui.errorFailedToGenerateOrExportRouteJsonCheckLog", true);
+            "autolayout.errorJsonExportFailedWithMessage", "route.ui.errorFailedToGenerateOrExportRouteJsonCheckLog");
     }//GEN-LAST:event_exportRoutesMenuItemActionPerformed
 
     /** Generates one export; may be slow, so it is never asked on the event thread. */
@@ -16197,10 +16197,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Generates an export off the event thread and shows its panel on it; a failure either side is logged under
-     * `logKey` and reported with `errorKey`.  `toClipboard` also copies the export once the panel is closed.
+     * `logKey` and reported with `errorKey`.
      */
     private void showExport(ExportText export, String type, String extension, String titleKey, String logKey,
-        String errorKey, boolean toClipboard)
+        String errorKey)
     {
         new Thread(() ->
         {
@@ -16238,14 +16238,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     if (panel.isCancelled()) return;
 
                     JOptionPane.showMessageDialog(this, panel, I18n.t(titleKey), JOptionPane.PLAIN_MESSAGE);
-
-                    if (toClipboard)
-                    {
-                        StringSelection selection = new StringSelection(payload);
-                        Toolkit.getDefaultToolkit()
-                            .getSystemClipboard()
-                            .setContents(selection, selection);
-                    }
                 }
                 catch (Exception e)
                 {
@@ -16930,7 +16922,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void exportLocsToCSVMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_exportLocsToCSVMenuItemActionPerformed
 
         showExport(() -> this.getModel().exportLocsToCSV(), "locs", "csv", "loc.ui.dialogExportLocomotiveData",
-            "loc.errorExportFailedWithMessage", "loc.ui.errorFailedToGenerateOrExportLocomotiveDatabaseCheckLog", false);
+            "loc.errorExportFailedWithMessage", "loc.ui.errorFailedToGenerateOrExportLocomotiveDatabaseCheckLog");
     }//GEN-LAST:event_exportLocsToCSVMenuItemActionPerformed
 
     private void popUpAllMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_popUpAllMenuItemActionPerformed
