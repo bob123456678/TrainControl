@@ -654,7 +654,7 @@ public final class AutonomyLifecycle
     {
         // While it cannot be written, a warning over c (worded for a sync) names it; Retry asks again, Cancel refuses
         Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
-        for (String where = unwritable(); where != null; where = unwritable())
+        for (String where = unwritable(c); where != null; where = unwritable(c))
         {
             if (JOptionPane.showOptionDialog(c, I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten",
                 where), I18n.t(sync ? "sync.ui.title" : "autolayout.ui.tabAutonomy"), JOptionPane.DEFAULT_OPTION,
@@ -663,9 +663,11 @@ public final class AutonomyLifecycle
         return true;
     }
     /** The configurations (or folder) of the setup that cannot be written now, or null when all of it can. */
-    private String unwritable()
+    private String unwritable(Component c)
     {
-        // A folder that would not read at the start (D224) cannot be written into
+        // A folder that would not read at the start (D224) is read again first; while it still will not, it cannot be
+        // written into
+        if (ui.heldLayoutFolder() != null) ui.readTheHeldFolderAgain(c);
         String held = ui.heldLayoutFolder();
         if (held != null) return held;
         AutonomySession session = ui.autonomySession;

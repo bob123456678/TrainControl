@@ -154,7 +154,6 @@ final class LocomotiveCsvImport
         Map<MarklinLocomotiveCsv.Row, Choice> picks = table == null ? new HashMap<>() : table.picks();
         if ((picks.containsValue(Choice.MERGE) || picks.containsValue(Choice.REPLACE))
             && !ui.autonomyLifecycle.setupTakesLocomotiveEdits(ui, false)) return;
-
         // The question was modal; a run or a route may have begun behind it.
         if (RunGates.refuseWhileAutonomyRunning(ui, source) || RunGates.refuseWhileARouteDrivesAny(ui, ui,
             csv.existingNames(model)) || refuseWhileMoving(ui, csv, plan, model)

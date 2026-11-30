@@ -1087,13 +1087,15 @@ public class AutonomyCompanionStore
         AutonomyCompanionStore store = new AutonomyCompanionStore(layoutFolder);
         store.shareLacking(lacking);
 
-        // Nothing is created for a layout that has never had a setup; one read before and out of reach now is left
+        // Nothing is created for a layout that has never had a setup; one out of reach now is left, by its
+        // configurations when read before, or by its folder when none was read this run (it may hold one)
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
             if (store.isUsable()) store.lacking.folders.remove(store.folder());
-            if (store.isUsable() || held == null || held.isEmpty()) return false;
-            throw new NotWritten(held, new IOException(I18n.t(ERROR_NOT_LOCAL)));
+            if (store.isUsable() || held != null && held.isEmpty()) return false;
+            throw new NotWritten(held != null ? held : Collections.singletonList(layoutFolder.getPath()),
+                new IOException(I18n.t(ERROR_NOT_LOCAL)));
         }
 
         try

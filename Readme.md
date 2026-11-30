@@ -473,7 +473,7 @@ Tab icons provided by Freepik.
             - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
     - Bug Fixes
         - Autonomy
-            - Fixed a bug where a train could lose its places, home and timetable rows in the autonomy setup when you renamed or deleted its locomotive while the setup's files could not be written, in `Locomotive Settings` or a sync with the Central Station.
+            - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy

@@ -4578,7 +4578,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
     }
-
     public void renameCurrentPage()
     {
         this.locMappingPages.renameCurrentPage(this);
@@ -19482,7 +19481,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return layoutFolderHeld() ? Preference.LAYOUT_FOLDER.text() : null;
     }
-    
+    /** Reads the layout folder again behind the spinner over c, as a layout reload does, so a held one can let go. */
+    void readTheHeldFolderAgain(Component c)
+    {
+        refreshesUnderWay.incrementAndGet();
+        BusyDialog.run(c instanceof Window ? (Window) c : SwingUtilities.getWindowAncestor(c),
+            I18n.t("layout.ui.busyLoadingLayout"), this.model::refreshLayouts, () -> layoutRefreshComplete(null));
+    }
     /**
      * The folder the local layout lives in, or null when the layout is not a local one (OB-127).  Null for the empty
      * string that switching to a Central Station layout stores: it would disagree with `isLocalLayout`, and `new

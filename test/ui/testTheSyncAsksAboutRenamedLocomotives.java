@@ -702,6 +702,74 @@ public class testTheSyncAsksAboutRenamedLocomotives
         });
     }
 
+    /**
+     * A layout folder that would not read at the start (D224), back before Retry, is read again then: a deletion and a
+     * sync's rename are each made after one refusal naming the folder, and the folder is held no more (OB-537).
+     *
+     * MUTATION: in `AutonomyLifecycle.unwritable`, leave out reading the held folder again, or the held folder; and
+     * this fails.
+     */
+    @Test(timeOut = 400000)
+    public void testAFolderHeldAtTheStartIsReadAgainAtRetry() throws Exception
+    {
+        final String old = "RV2 start held";
+
+        for (boolean sync : new boolean[] {false, true})
+        {
+            java.io.File root = Files.createTempDirectory("tc-sync-held").toFile();
+            List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+            // The folder is put back at the first refusal; a second is canceled
+            try (Answering answering = Answering.start(m ->
+            {
+                String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+                String line = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", folder);
+                if (!m.contains(line)) return Answering.pressAt(0);
+                said.add(m);
+                if (said.size() > 1) return Answering.press(I18n.t("ui.cancel"));
+                try
+                {
+                    support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(folder));
+                }
+                catch (Exception e)
+                {
+                    throw new IllegalStateException(e);
+                }
+                return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
+            });
+                StationRig rig = new StationRig(root, StandInStation.cs3("260", INFO), true, true,
+                    new java.io.File(root, "none")))
+            {
+                TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+                try
+                {
+                    assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
+                    assertNotNull(rig.model.getLayoutFolderHeld(), "precondition: the start held no folder");
+                    renamedHere(rig, old);
+                    rig.model.setNetworkCommState(true);
+
+                    try (SyncTable table = SyncTable.answering(SyncTable.answer(old, "RENAME")))
+                    {
+                        SwingUtilities.invokeLater(sync ? () -> ui.doSync(ui) : () -> ui.deleteLoc(old));
+                        assertTrue(Components.waitFor(() -> rig.model.getLocByName(old) == null || said.size() > 1,
+                            60000), "nothing was made: " + answering.asked());
+                        AskingWindows.awaitAnswered();
+                        assertTrue(syncEnded(ui), "a sync never ended");
+                    }
+
+                    assertEquals(said.size(), 1, "the folder was not said once, then read again, at a sync: " + sync);
+                    assertNull(rig.model.getLocByName(old), "Retry made nothing, at a sync: " + sync);
+                    assertNull(rig.model.getLayoutFolderHeld(), "the folder is still held, at a sync: " + sync);
+                }
+                finally
+                {
+                    SwingUtilities.invokeAndWait(ui::dispose);
+                }
+            }
+        }
+    }
+
     /** The station's locomotive at address 10 held here as `old`, as though renamed at the station since. */
     private static void renamedHere(StationRig rig, String old)
     {
