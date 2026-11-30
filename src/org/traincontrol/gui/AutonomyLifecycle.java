@@ -631,17 +631,60 @@ public final class AutonomyLifecycle
     /** Writes the setup's files again, with what they lack: the session's store, or a bare one. */
     private void writeAgain()
     {
-        AutonomySession session = ui.autonomySession;
-        String path = ui.localLayoutPath();
         try
         {
-            // A session with no setup saved would create one
-            if (session != null && session.exists()) session.getStore().save();
-            else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
+            write();
         }
         catch (Exception e)
         {
             ui.getModel().log(e);
+        }
+    }
+    /** As writeAgain, throwing what stopped the write. */
+    private void write() throws java.io.IOException
+    {
+        AutonomySession session = ui.autonomySession;
+        String path = ui.localLayoutPath();
+        // A session with no setup saved would create one
+        if (session != null && session.exists()) session.getStore().save();
+        else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
+    }
+
+    /**
+     * Whether the autonomy setup can take a locomotive rename or deletion now, asked before one is made (OB-537): while
+     * it cannot be written, a warning over c names it, Retry asks again and Cancel answers false.  `sync` words it for a
+     * sync, which is then rejected whole.
+     */
+    boolean setupTakesLocomotiveEdits(Component c, boolean sync)
+    {
+        Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
+        for (String where = unwritable(); where != null; where = unwritable())
+        {
+            if (JOptionPane.showOptionDialog(c, I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten",
+                where), I18n.t(sync ? "sync.ui.title" : "autolayout.ui.tabAutonomy"), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, options, options[0]) != 0) return false;
+        }
+        return true;
+    }
+    /** The configurations (or folder) of the setup that cannot be written now, or null when all of it can. */
+    private String unwritable()
+    {
+        // A folder that would not read at the start (D224) cannot be written into
+        String held = ui.heldLayoutFolder();
+        if (held != null) return held;
+        AutonomySession session = ui.autonomySession;
+        try
+        {
+            write();
+            return null;
+        }
+        catch (Exception e)
+        {
+            ui.getModel().log(e);
+            List<String> left = e instanceof AutonomyCompanionStore.NotWritten
+                ? ((AutonomyCompanionStore.NotWritten) e).configurations
+                : session != null ? session.getStore().getUnwritten() : Collections.emptyList();
+            return left.isEmpty() ? String.valueOf(ui.localLayoutPath()) : String.join(", ", left);
         }
     }
 

@@ -4573,6 +4573,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return ManualSync.renamed(this, c, r);
     }
 
+    @Override
+    public boolean setupTakesTheRenames(Component c)
+    {
+        return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
+    }
+
     public void renameCurrentPage()
     {
         this.locMappingPages.renameCurrentPage(this);

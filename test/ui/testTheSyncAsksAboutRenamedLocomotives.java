@@ -261,72 +261,83 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A rename answered in the table that the setup cannot write, its configuration files held, is said at the Sync,
-     * under its title: after a sync that then fails, and in the summary of one that ends.  A record a rename made
-     * elsewhere left unsaid is not said at the next Sync.
+     * A rename answered in the table that the setup cannot write, its configuration file held, rejects the whole sync
+     * (OB-537): a warning under the Sync's title names the configuration, Retry first; Cancel takes nothing, the name
+     * and the file as they were and no summary.  Retry while held says it again; Retry once it is let go renames, writes
+     * the new name and ends in the summary.  A record a rename made elsewhere left unsaid is not said at the next Sync.
      *
-     * MUTATION: in `TrainControlUI.saidTheSyncDidNotRun`, leave out the `sayAfterRenames` line; or, in
-     * `ManualSync.apply`, the `forgetUnrepaired()` call; each fails its own assertion.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; or, there, the `forgetUnrepaired()`
+     * call; each fails its own assertion.
      */
     @Test(timeOut = 240000)
-    public void testARenameTheHeldSetupCannotTakeIsSaidAtTheSync() throws Exception
+    public void testARenameTheHeldSetupCannotTakeRejectsTheSync() throws Exception
     {
-        final String old = "RV2 held old", old2 = "RV2 held old two", stray = "RV2 stray";
+        final String old = "RV2 held old", stray = "RV2 stray";
         final String key = I18n.t("loc.ui.renameSetupNotUpdated");
         final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
-        final AtomicBoolean dropping = new AtomicBoolean();
-        final BiFunction<String, Integer, byte[]> cs3 = StandInStation.cs3("260", INFO);
-        final java.util.function.Function<String, Answering.Answer> closing = m -> Answering.pressAt(m.contains(start)
-            || m.startsWith(I18n.f("ui.syncFailedRetry", "").split("\n")[0]) ? 1 : 0);
+        final String line = I18n.f("sync.ui.setupNotWritten", "Main");
+        final String retry = I18n.t("loc.ui.renameSetupRetry");
+        final AtomicInteger said = new AtomicInteger();
+        final List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-        inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), (path, n) ->
+        inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
+            Scenario.folderFor("live-snapshot"), (rig, ui) ->
         {
-            if (dropping.get() && "/config/geraet.vrs".equals(path)) throw new IllegalStateException("dropped");
-            return cs3.apply(path, n);
-        }, Scenario.folderFor("live-snapshot"), (rig, ui) ->
-        {
-            java.io.File[] files = new java.io.File(ui.localLayoutPath(), "config/autonomy").listFiles((d, f) ->
-                f.startsWith("configuration-") && f.endsWith(".json"));
-            assertTrue(files != null && files.length > 0, "precondition: the railway has no configuration file");
-            String configuration = files[0].getName().replace("configuration-", "").replace(".json", "");
-
-            // Over this railway the start-up sync reads nothing, so the station's type and locomotives come from one here
+            java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the sync that imports the fixtures failed");
-
-            // The sync after the table fails: the line is said alone, under the Sync's title
             renamedHere(rig, old);
-            byte[] before = Files.readAllBytes(files[0].toPath());
-            List<Answering.Question> asked;
-            try (Holding held = new Holding(files))
+            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            Files.write(file.toPath(), text.replace("\"EN57-947\"", "\"" + old + "\"").getBytes(StandardCharsets.UTF_8));
+            byte[] before = Files.readAllBytes(file.toPath());
+            // No setup built, as before a user's first opening: the rename goes to the file
+            Components.onTheEventThread(() ->
             {
-                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), shown -> dropping.set(true), closing,
-                    a -> a.asked().stream().anyMatch(m -> m.contains(start)));
-                assertEquals(Files.readAllBytes(files[0].toPath()), before, "the held configuration was written");
-            }
-            finally
-            {
-                dropping.set(false);
-            }
-            assertNotNull(rig.model.getLocByName(STATION_NAME), "precondition: the table did not rename " + old);
-            assertTrue(asked.stream().anyMatch(q -> q.message.startsWith(I18n.f("ui.syncFailedRetry", "")
-                .split("\n")[0])), "precondition: the sync did not fail");
-            Answering.Question line = said(asked, start);
-            assertTrue(line.message.startsWith(key.substring(0, key.indexOf("{1}"))) && line.message.contains(STATION_NAME)
-                && line.message.contains(configuration), "not the line alone, naming both: " + line.message);
-            assertEquals(line.title, I18n.t("sync.ui.title"), "not under the Sync's title");
+                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                return null;
+            });
 
-            // The sync ends: the line sits in its summary
-            if (rig.model.getLocByName(AT_3) == null) rig.model.newMM2Locomotive(old2, 3);
-            else rig.model.renameLoc(AT_3, old2);
-            try (Holding held = new Holding(files))
+            List<Answering.Question> asked;
+            try (Holding held = new Holding(new java.io.File[] {file}))
             {
-                asked = pressSync(rig, ui, SyncTable.answer(old2, "RENAME"), closing,
-                    a -> a.asked().stream().anyMatch(m -> m.contains(start)));
+                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> m.contains(line)
+                    ? Answering.press(I18n.t("ui.cancel")) : Answering.pressAt(0),
+                    a -> a.asked().stream().anyMatch(m -> m.contains(line)));
             }
-            line = said(asked, start);
-            assertTrue(line.message.startsWith(I18n.t("ui.infoSyncComplete")) && line.message.contains(AT_3)
-                && line.message.contains(I18n.f("ui.infoSyncRenamed", 1)), "not in the summary: " + line.message);
-            assertEquals(line.title, I18n.t("sync.ui.title"), "the summary is not under the Sync's title");
+            Answering.Question warning = said(asked, line);
+            assertEquals(warning.title, I18n.t("sync.ui.title"), "not under the Sync's title");
+            assertEquals(warning.buttons, Arrays.asList(retry, I18n.t("ui.cancel")), "the buttons");
+            assertTrue(rig.model.getLocByName(old) != null && rig.model.getLocByName(STATION_NAME) == null,
+                "the rejected sync renamed " + old);
+            assertEquals(Files.readAllBytes(file.toPath()), before, "the rejected sync reached the setup");
+            assertFalse(asked.stream().anyMatch(q -> q.message != null && q.message.startsWith(
+                I18n.t("ui.infoSyncComplete"))), "the rejected sync ran");
+
+            try (Holding held = new Holding(new java.io.File[] {file}))
+            {
+                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m ->
+                {
+                    if (!m.contains(line)) return Answering.pressAt(0);
+                    unchanged.add(rig.model.getLocByName(old) != null);
+                    try
+                    {
+                        if (said.incrementAndGet() == 2) held.close();
+                    }
+                    catch (java.io.IOException e)
+                    {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                    return Answering.press(retry);
+                }, testTheSyncAsksAboutRenamedLocomotives::saidDone);
+            }
+            assertEquals(unchanged, Arrays.asList(true, true), "not said, nothing taken, at the Sync and the Retry that"
+                + " met the file still held");
+            assertNotNull(rig.model.getLocByName(STATION_NAME), "Retry did not rename " + old);
+            String after = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            assertTrue(after.contains("\"" + STATION_NAME + "\"") && !after.contains("\"" + old + "\""),
+                "Retry did not write the new name");
+            assertTrue(said(asked, I18n.t("ui.infoSyncComplete")).message.contains(I18n.f("ui.infoSyncRenamed", 1)),
+                "the summary does not say the rename");
+            java.io.File[] files = new java.io.File[] {file};
 
             // A rename no door said leaves its record; the next Sync's rename says nothing of it
             rig.model.newMM2Locomotive(stray, 77);
@@ -337,8 +348,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
             assertFalse(((java.util.Collection<?>) Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class,
                 ui.autonomyLifecycle(), "unrepaired")).isEmpty(), "precondition: the held rename left no record");
             renamedHere(rig, old);
-            asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), closing,
-                testTheSyncAsksAboutRenamedLocomotives::saidDone);
+            asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(m.contains(start) ? 1
+                : 0), testTheSyncAsksAboutRenamedLocomotives::saidDone);
             assertNotNull(rig.model.getLocByName(STATION_NAME), "precondition: the last table did not rename " + old);
             assertFalse(asked.stream().anyMatch(q -> q.message != null && q.message.contains(start)), "a record left"
                 + " elsewhere was said at this Sync: " + asked.stream().map(q -> q.message).collect(
@@ -347,21 +358,20 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A table rename onto a held name, its delete answered Yes, that the setup cannot write, no session open as the door
-     * begins, names the rename alone; Retry once the file is let go writes the deletion before the rename, so the
-     * deleted locomotive's place goes and the renamed one keeps its home and timetable row.  The deletion's refresh
-     * opens a session over the held file, which is why the session takes the failed deletion as it opens.
+     * A table rename onto a held name, its delete to be answered Yes, that the setup cannot write, no session open as
+     * the door begins, rejects the sync before the delete is asked, naming the configuration (OB-537); Retry once the
+     * file is let go writes the deletion before the rename, so the deleted locomotive's place goes and the renamed one
+     * keeps its home and timetable row.
      *
-     * MUTATION: in `AutonomyLifecycle.leftUnrepaired`, keep no deletion (`to == null`); or, in `getAutonomySession`,
-     * leave out the loop that applies the repairs only the file lacked; each fails.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; and this fails.
      */
     @Test(timeOut = 240000)
     public void testARenameOntoAHeldNameTheSetupCannotTakeRetriesTheDeleteFirst() throws Exception
     {
         final String old = "RV2 onto held", yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String start = I18n.f("sync.ui.setupNotWritten", "Main");
         final List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
         final List<byte[]> whileHeld = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
@@ -391,6 +401,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 {
                     if (!m.contains(start)) return m.contains(old) ? Answering.press(yes) : Answering.pressAt(0);
                     said.add(m);
+                    unchanged.add(rig.model.getLocByName(old) != null && rig.model.getLocByName(STATION_NAME) != null);
                     try
                     {
                         whileHeld.add(Files.readAllBytes(file.toPath()));
@@ -405,9 +416,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
             }
 
             assertNull(rig.model.getLocByName(old), "precondition: the table did not rename " + old);
-            assertEquals(said.size(), 1, "not said once, then Retry written: " + said);
-            assertTrue(!said.get(0).contains("null") && said.get(0).contains(STATION_NAME + start), "not the rename"
-                + " alone: " + said.get(0));
+            assertEquals(said, Arrays.asList(start), "not said once, naming the configuration, then Retry written");
+            assertEquals(unchanged, Arrays.asList(true), "something was renamed or deleted before the warning");
             assertEquals(whileHeld.get(0), before, "the held configuration was written");
 
             org.json.JSONObject after = new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()),
@@ -633,30 +643,29 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A rename answered in the table while the layout folder will not read, with no setup built and with one: the
-     * Sync's summary says the folder was not read and the setup was not updated, naming the configuration.
+     * A rename answered in the table while the layout folder will not read, with no setup built and with one, rejects
+     * the sync, naming the configuration, with nothing renamed (OB-537); Retry once the folder is back renames.
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; or in
-     * `AutonomyLifecycle.repairAutonomyLocomotive`, return for every session whose setup does not exist; and this fails.
+     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; and this
+     * fails.
      */
     @Test(timeOut = 400000)
-    public void testARenameWhileTheFolderWillNotReadIsSaidAtTheSync() throws Exception
+    public void testARenameWhileTheFolderWillNotReadRejectsTheSync() throws Exception
     {
         final String old = "RV2 away old";
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String line = I18n.f("sync.ui.setupNotWritten", "Main");
 
         inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
             Scenario.folderFor("live-snapshot"), (rig, ui) ->
         {
             java.io.File layout = new java.io.File(ui.localLayoutPath());
             java.io.File away = new java.io.File(layout.getPath() + "-away");
-            String folderLine = I18n.f("layout.ui.errorFolderUnreadLayoutKept", ui.localLayoutPath());
 
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the sync that imports the fixtures failed");
 
             for (boolean built : new boolean[] {false, true})
             {
+                List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
                 renamedHere(rig, old);
                 Components.onTheEventThread(() ->
                 {
@@ -670,19 +679,25 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
                 try
                 {
-                    asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(m.contains(start)
-                        ? 1 : 0), testTheSyncAsksAboutRenamedLocomotives::saidDone);
+                    asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m ->
+                    {
+                        if (!m.contains(line)) return Answering.pressAt(0);
+                        unchanged.add(rig.model.getLocByName(old) != null);
+                        away.renameTo(layout);
+                        return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
+                    }, testTheSyncAsksAboutRenamedLocomotives::saidDone);
                 }
                 finally
                 {
-                    away.renameTo(layout);
+                    if (away.isDirectory()) away.renameTo(layout);
                 }
 
-                assertNotNull(rig.model.getLocByName(STATION_NAME), "precondition: the table did not rename " + old);
-                Answering.Question summary = said(asked, I18n.t("ui.infoSyncComplete"));
-                assertTrue(summary.message.contains(folderLine) && summary.message.contains(I18n.f(
-                    "loc.ui.renameSetupNotUpdated", "Main", STATION_NAME)), "the summary does not say the folder and the setup, with the"
-                    + " setup built: " + built + ": " + summary.message);
+                assertEquals(unchanged, Arrays.asList(true), "not said once, nothing taken, with the setup built: "
+                    + built);
+                assertNotNull(rig.model.getLocByName(STATION_NAME), "Retry did not rename " + old + ", with the setup"
+                    + " built: " + built);
+                assertTrue(said(asked, I18n.t("ui.infoSyncComplete")).message.contains(I18n.f("ui.infoSyncRenamed",
+                    1)), "the summary does not say the rename, with the setup built: " + built);
             }
         });
     }

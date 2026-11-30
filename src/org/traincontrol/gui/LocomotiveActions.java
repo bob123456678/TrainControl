@@ -111,6 +111,9 @@ public final class LocomotiveActions
 
             if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, l.getName())) return false;
 
+            // A rename the autonomy setup cannot take is not made (OB-537)
+            if (renaming && !this.ui.autonomyLifecycle.setupTakesLocomotiveEdits(source, false)) return false;
+
             if (newAddress != null && !"".equals(newAddress.trim()))
             {
                 Integer proposedAddress;
@@ -658,6 +661,9 @@ public final class LocomotiveActions
             Locomotive l = this.ui.getModel().getLocByName(value);
 
             if (LocomotiveEditRule.refuseIfNotEditable(this.ui, l, source)) return false;
+
+            // A deletion the autonomy setup cannot take is not made (OB-537)
+            if (l != null && !this.ui.autonomyLifecycle.setupTakesLocomotiveEdits(source, false)) return false;
 
             if (l != null)
             {

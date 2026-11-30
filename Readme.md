@@ -466,6 +466,9 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.4
+    - Bug Fixes
+        - Autonomy
+            - Fixed a bug where a train could lose its places, home and timetable rows in the autonomy setup when you renamed or deleted its locomotive while the setup's files could not be written, in `Locomotive Settings` or a sync with the Central Station.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy
