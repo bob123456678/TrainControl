@@ -486,7 +486,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the locomotive picture's tooltip, `Turn the power off to manage the icon.`, sometimes did not show when you pointed at the picture with the power on after start-up, including for a locomotive without a picture.
             - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it.
             - Fixed a bug where the main window could cover the layout editor when you opened it just after start-up with `Window Always on Top` ticked.
-            - Fixed a bug where the `Sync failed` message could be covered by other TrainControl windows when a sync with the Central Station failed with `Window Always on Top` ticked.
+            - Fixed a bug where the `Sync failed` message could be hidden behind other TrainControl windows when you synced with the Central Station with `Window Always on Top` ticked.
             - Fixed a bug where the `Exit Guard Signal...` and `Entry Guard Signal...` windows could fall behind the editor when you picked a guard signal in `Station Settings`.
             - Fixed a bug where the route list could be left partly drawn, or a route's right-click menu not open, when a sync with the Central Station or `Enable Auto Execution` changed a route in the `Routes` tab.
             - Fixed a bug where `Alle stoppen` was cut off on the `Locomotive Control` tab in German on Linux.
