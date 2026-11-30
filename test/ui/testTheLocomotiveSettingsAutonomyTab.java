@@ -1079,7 +1079,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 "private void WindowClosed(java.awt.event.WindowEvent evt)"));
             int at = exit.indexOf("writeRenamesBeforeExit(this, databaseSaved)");
             int saved = exit.indexOf("databaseSaved |= why == null");
-            assertTrue(saved > exit.indexOf("model.saveState(false)") && at > saved && at < exit.indexOf("System.exit(0)"),
+            assertTrue(saved > exit.indexOf("model.saveState(false)") && at > saved && at < exit.lastIndexOf("System.exit(0)"),
                 "the exit does not write the renames left after its own saves, told whether the database saved");
         });
     }

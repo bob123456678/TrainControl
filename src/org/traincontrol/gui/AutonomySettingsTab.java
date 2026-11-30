@@ -202,9 +202,7 @@ final class AutonomySettingsTab
     }
 
     /**
-     * Lays the settings box out in two columns, each starting at one x on every row, so a long caption widens its
-     * column instead of pushing one slider, which keeps the form's 230 px; every slider keeps the widest number's room
-     * at its ends, so the tracks line up too (OB-547).
+     * Two columns at one x on every row, so a caption widens its column, never one slider; one readout width (OB-547).
      */
     void alignSliders(JPanel box, JComponent[] left, JComponent[] right)
     {
@@ -219,19 +217,15 @@ final class AutonomySettingsTab
             {
                 // No floor of its own: the routing choice's would be its longest rule
                 columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE);
-
                 if (c instanceof JSlider)
                 {
                     for (Object n : Collections.list(((JSlider) c).getLabelTable().elements())) numbers.add((JComponent) n);
                 }
             }
         }
-
         layout.setHorizontalGroup(layout.createSequentialGroup().addContainerGap().addGroup(columns[0])
             .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED).addGroup(columns[1]).addGap(25));
-
         int widest = numbers.stream().mapToInt(n -> n.getPreferredSize().width).max().orElse(0);
-
         for (JComponent n : numbers)
         {
             n.setPreferredSize(new Dimension(widest, n.getPreferredSize().height));

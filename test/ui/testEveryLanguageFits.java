@@ -517,6 +517,7 @@ public class testEveryLanguageFits
         out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page", language, 3));
         out.addAll(panelCut(ui, "timetablePanel", "Timetable page", language, 2));
         out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
+        out.addAll(sliderNumbers(ui, language));
 
         javax.swing.JButton start;
 
@@ -537,6 +538,87 @@ public class testEveryLanguageFits
         ui.validate();
 
         return out;
+    }
+
+    /**
+     * Every Autonomy Settings slider is shown and no two of its numbers touch (OB-547); their columns are
+     * `LanguageFit.alignment`'s.
+     *
+     * MUTATION: label the pre-arrival slider every 10 again, and every language fails on its 90 and 100.
+     */
+    private static List<String> sliderNumbers(TrainControlUI ui, String language)
+    {
+        List<String> out = new ArrayList<>();
+        Map<javax.swing.JSlider, String> sliders = new LinkedHashMap<>();
+
+        try
+        {
+            for (java.lang.reflect.Field f : TrainControlUI.class.getDeclaredFields())
+            {
+                f.setAccessible(true);
+
+                if (f.get(ui) instanceof javax.swing.JSlider && javax.swing.SwingUtilities.isDescendingFrom(
+                    (java.awt.Component) f.get(ui), (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui,
+                    "autoSettingsPanel"))) sliders.put((javax.swing.JSlider) f.get(ui), f.getName());
+            }
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Autonomy Settings page's fields are gone: " + e);
+        }
+
+        assertTrue(sliders.size() >= 7, "the Autonomy Settings page showed only " + sliders.size() + " sliders");
+
+        for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
+        {
+            javax.swing.JSlider s = e.getKey();
+
+            // Named, as the alignment rule passes a hidden one by
+            if (!s.isVisible() || s.getWidth() == 0)
+            {
+                out.add(language + " Autonomy Settings page: slider " + e.getValue() + " is not shown");
+                continue;
+            }
+
+            // Its geometry as painted: the slider works it out on a resize event, which has not run yet
+            try
+            {
+                support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
+
+                // Its numbers, in value order, each centered on its tick: neighbors' texts must not touch
+                java.lang.reflect.Method at = support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class,
+                    "xPositionForValue", int.class);
+                java.util.TreeMap<Integer, JLabel> numbers = new java.util.TreeMap<>();
+
+                for (Object k : java.util.Collections.list(s.getLabelTable().keys()))
+                    numbers.put((Integer) k, (JLabel) s.getLabelTable().get(k));
+
+                Map.Entry<Integer, JLabel> was = null;
+
+                for (Map.Entry<Integer, JLabel> n : numbers.entrySet())
+                {
+                    if (was != null && (int) at.invoke(s.getUI(), n.getKey()) - (int) at.invoke(s.getUI(), was.getKey())
+                        < (textWidth(was.getValue()) + textWidth(n.getValue())) / 2 + 4)
+                    {
+                        out.add(language + " Autonomy Settings page: slider " + e.getValue() + "'s numbers "
+                            + was.getValue().getText() + " and " + n.getValue().getText() + " run together");
+                    }
+
+                    was = n;
+                }
+            }
+            catch (ReflectiveOperationException ex)
+            {
+                throw new AssertionError("a slider's numbers are out of reach: " + ex);
+            }
+        }
+
+        return out;
+    }
+
+    private static int textWidth(JLabel label)
+    {
+        return label.getFontMetrics(label.getFont()).stringWidth(label.getText());
     }
 
     private static void cutIn(java.awt.Container panel, java.awt.Container in, String language,
