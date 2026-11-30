@@ -241,16 +241,7 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 120000)
     public void testTheRowsGrayWithTheirHeadings() throws Exception
     {
-        on(() ->
-        {
-            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
-            for (Side side : new Side[] {Side.W, Side.E})
-            {
-                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
-            }
-        });
-
-        StationSettingsWindow window = opened();
+        StationSettingsWindow window = listedEverywhere();
 
         assertTrue(StationDoors.on(window, "station.whichPerSide"), "precondition: lists per side opened unticked");
         assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");
@@ -276,21 +267,12 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 120000)
     public void testASideTrainsCannotArriveFromGraysItsRows() throws Exception
     {
-        on(() ->
-        {
-            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
-            for (Side side : new Side[] {Side.W, Side.E})
-            {
-                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
-            }
-        });
-
-        StationSettingsWindow window = opened();
+        StationSettingsWindow window = listedEverywhere();
         String lists = grid();
         String why = AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut", I18n.t("autosetup.ui.sideW"),
             I18n.t("autosetup.ui.menuArrivalsGroup")));
 
-        assertTrue(rowsLive(window, "W", true) && rowsLive(window, "E", true), "precondition: a row is gray");
+        assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");
 
         StationDoors.press(window, "station.arrive.W");
 
@@ -314,18 +296,27 @@ public class testAllowedTrainsPerSide
         assertEquals(tip(window, "station.which.W.stop.label"), null, "a side allowed again still says why it is gray");
     }
 
-    /** Whether both rows of this side are live as wanted: label, choice, pencil and names. */
+    /** Approach's one list and each run-through row on a list, so every row's pencil is live; the window open. */
+    private StationSettingsWindow listedEverywhere() throws Exception
+    {
+        on(() ->
+        {
+            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
+            for (Side side : new Side[] {Side.W, Side.E})
+            {
+                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
+            }
+        });
+
+        StationSettingsWindow window = opened();
+
+        return window;
+    }
+
+    /** Whether both rows of this side are live as wanted. */
     private static boolean rowsLive(StationSettingsWindow window, String side, boolean wanted)
     {
-        for (String kind : new String[] {".stop", ".through"})
-        {
-            for (String part : new String[] {".label", "", ".choose", ".names"})
-            {
-                if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
-            }
-        }
-
-        return true;
+        return rowLive(window, side, ".stop", wanted) && rowLive(window, side, ".through", wanted);
     }
 
     private static String tip(StationSettingsWindow window, String name)
@@ -511,12 +502,14 @@ public class testAllowedTrainsPerSide
     /** Whether every row of this kind (".stop" or ".through") is live as wanted: its label, choice, pencil and names. */
     private static boolean allLive(StationSettingsWindow window, String kind, boolean wanted)
     {
-        for (String side : new String[] {"W", "E"})
+        return rowLive(window, "W", kind, wanted) && rowLive(window, "E", kind, wanted);
+    }
+
+    private static boolean rowLive(StationSettingsWindow window, String side, String kind, boolean wanted)
+    {
+        for (String part : new String[] {".label", "", ".choose", ".names"})
         {
-            for (String part : new String[] {".label", "", ".choose", ".names"})
-            {
-                if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
-            }
+            if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
         }
 
         return true;

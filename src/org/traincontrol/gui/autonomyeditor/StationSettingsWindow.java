@@ -1061,16 +1061,13 @@ public final class StationSettingsWindow extends StationWindowBase
     private static JPanel fitted(JComponent setting, JComponent after)
     {
         JPanel out = new RoomyPanel(null);
-
         out.setLayout(new javax.swing.BoxLayout(out, javax.swing.BoxLayout.X_AXIS));
         out.add(setting);
-
         if (after != null)
         {
             out.add(Box.createHorizontalStrut(4));
             out.add(after);
         }
-
         out.add(Box.createHorizontalGlue());
 
         return out;
