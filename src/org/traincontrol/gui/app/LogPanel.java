@@ -137,10 +137,7 @@ public final class LogPanel extends JPanel
         add(this.scroll, BorderLayout.CENTER);
     }
 
-    /**
-     * The search box filters as typed; it takes the keyboard only when clicked, and Escape clears it and gives the
-     * keyboard back to the log, so the locomotive keys work again (OB-548).
-     */
+    /** The search filters as typed and takes the keyboard only when clicked; Escape clears it and gives it up (OB-548). */
     private void searchable()
     {
         this.search.setFocusable(false);
