@@ -215,8 +215,9 @@ final class AutonomySettingsTab
         {
             for (JComponent c : at == 0 ? left : right)
             {
-                // No floor of its own: the routing choice's would be its longest rule
-                columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE);
+                // No floor: the routing choice's would be its longest rule.  Sliders fill the column a caption widens
+                columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE,
+                    c instanceof JSlider ? Short.MAX_VALUE : GroupLayout.DEFAULT_SIZE);
                 if (c instanceof JSlider)
                 {
                     for (Object n : Collections.list(((JSlider) c).getLabelTable().elements())) numbers.add((JComponent) n);

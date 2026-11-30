@@ -438,7 +438,7 @@ public class testEveryLanguageFits
 
         java.awt.Font was = label.getFont();
 
-        label.setFont(new java.awt.Font(java.awt.Font.DIALOG, was.getStyle(), Math.round(was.getSize() * 1.25f)));
+        label.setFont(wider(was));
         ui.validate();
 
         List<String> out = new ArrayList<>();
@@ -453,6 +453,12 @@ public class testEveryLanguageFits
         ui.validate();
 
         return out;
+    }
+
+    /** A font a quarter larger than `font`, in Dialog, as a machine without Segoe UI draws it wider. */
+    private static java.awt.Font wider(java.awt.Font font)
+    {
+        return new java.awt.Font(java.awt.Font.DIALOG, font.getStyle(), Math.round(font.getSize() * 1.25f));
     }
 
     /**
@@ -506,7 +512,7 @@ public class testEveryLanguageFits
                 java.awt.Component c = (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui, name);
 
                 was.put(c, c.getFont());
-                c.setFont(new java.awt.Font(java.awt.Font.DIALOG, c.getFont().getStyle(), Math.round(c.getFont().getSize() * 1.25f)));
+                c.setFont(wider(c.getFont()));
             }
         }
         catch (ReflectiveOperationException e)
@@ -540,6 +546,7 @@ public class testEveryLanguageFits
         out.addAll(panelCut(ui, "timetablePanel", "Timetable page", language, 2));
         out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
         out.addAll(sliderNumbers(ui, language));
+        out.addAll(settingsInAWiderFont(ui, language));
 
         javax.swing.JButton start;
 
@@ -557,6 +564,49 @@ public class testEveryLanguageFits
         start.setText(I18n.t("ui.main.simulateAutonomy"));
         out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page in simulation", language, 3));
         start.setText(was);
+        ui.validate();
+
+        return out;
+    }
+
+    /**
+     * The Autonomy Settings captions in a font a quarter larger than Segoe UI, as a machine without Segoe UI draws them
+     * wider (linuxvis: English turnOnFunctionsOnDeparture ran 17 px past its column on Linux): no caption runs past its
+     * column's sliders, and the sliders stay in line.
+     *
+     * MUTATION: give `alignSliders`'s sliders their default maximum again, and every language fails.
+     */
+    private static List<String> settingsInAWiderFont(TrainControlUI ui, String language)
+    {
+        java.awt.Container box;
+
+        try
+        {
+            box = (java.awt.Container) support.Reflect.get(TrainControlUI.class, ui, "jPanel3");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Autonomy Settings box's field is gone: " + e);
+        }
+
+        Map<java.awt.Component, java.awt.Font> was = new LinkedHashMap<>();
+
+        for (java.awt.Component c : box.getComponents())
+        {
+            if (!(c instanceof JLabel || c instanceof javax.swing.AbstractButton)) continue;
+
+            was.put(c, c.getFont());
+            c.setFont(wider(c.getFont()));
+        }
+
+        assertTrue(was.size() >= 10, "the Autonomy Settings box held only " + was.size() + " captions");
+        ui.validate();
+
+        List<String> out = new ArrayList<>();
+
+        for (String line : LanguageFit.outOfLine(box)) out.add(language + " Autonomy Settings page in a wider font: " + line);
+
+        was.forEach(java.awt.Component::setFont);
         ui.validate();
 
         return out;
