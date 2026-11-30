@@ -593,9 +593,7 @@ public final class LanguageFit
             if (!c.isVisible() || c.getWidth() <= 0 || c instanceof org.traincontrol.gui.LayoutLabel
                 || c instanceof org.traincontrol.gui.widgets.StationCaption) continue;
 
-            if (member(c) != null) kinds.computeIfAbsent(member(c), k -> new ArrayList<>()).add(c);
-
-            if (member(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
+            file(c, kinds);
 
             if (kind(c) != null || c instanceof AbstractButton) controls.add(c);
             else if (c instanceof JLabel && textOf(c) != null && !textOf(c).trim().isEmpty()) captions.add(c);
@@ -775,6 +773,17 @@ public final class LanguageFit
         return !mixed;
     }
 
+    /** Files a column member under its kind and under "control"; whether it is one. */
+    private static boolean file(Component c, Map<String, List<Component>> kinds)
+    {
+        if (member(c) == null) return false;
+
+        kinds.computeIfAbsent(member(c), k -> new ArrayList<>()).add(c);
+        kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
+
+        return true;
+    }
+
     /** Every control of a column kind shown under `in`, by kind. */
     private static void gather(Container in, Map<String, List<Component>> kinds)
     {
@@ -782,10 +791,10 @@ public final class LanguageFit
         {
             if (!c.isVisible() || c.getWidth() <= 0) continue;
 
-            if (member(c) != null) kinds.computeIfAbsent(member(c), k -> new ArrayList<>()).add(c);
-
-            if (member(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
-            else if (c instanceof Container && !(c instanceof AbstractButton)) gather((Container) c, kinds);
+            if (!file(c, kinds) && c instanceof Container && !(c instanceof AbstractButton))
+            {
+                gather((Container) c, kinds);
+            }
         }
     }
 

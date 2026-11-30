@@ -133,19 +133,19 @@ public class testEveryLanguageFits
 
         List<String> found = LanguageFit.outOfLine(form);
 
-        assertTrue(found.stream().anyMatch(f -> f.startsWith("text field") && f.contains("starts at x 103")),
-            "a field 3 px off its column was not found: " + found);
-        assertTrue(found.stream().anyMatch(f -> f.startsWith("combo box") && f.contains("110 px wide")),
-            "a combo box 10 px narrower than its twin was not found: " + found);
-        assertTrue(found.stream().anyMatch(f -> f.startsWith("text field") && f.contains("130 px wide")),
-            "a field 10 px wider than its twin was not found: " + found);
-        assertTrue(found.stream().anyMatch(f -> f.startsWith("check box") && f.contains("starts at x 103")),
-            "a check box 3 px off its column was not found: " + found);
-        assertTrue(found.stream().anyMatch(f -> f.startsWith("mixed kinds: spinner") && f.contains("starts at x 103")),
-            "a spinner 3 px off its column was not found: " + found);
-        assertTrue(found.stream().anyMatch(f -> f.startsWith("caption")), "a caption over its field was not found: "
-            + found);
+        assertFound(found, "text field", "starts at x 103", "a field 3 px off its column");
+        assertFound(found, "combo box", "110 px wide", "a combo box 10 px narrower than its twin");
+        assertFound(found, "text field", "130 px wide", "a field 10 px wider than its twin");
+        assertFound(found, "check box", "starts at x 103", "a check box 3 px off its column");
+        assertFound(found, "mixed kinds: spinner", "starts at x 103", "a spinner 3 px off its column");
+        assertFound(found, "caption", "", "a caption over its field");
         assertEquals(found.size(), 6, "more than the six were found: " + found);
+    }
+
+    private static void assertFound(List<String> found, String starts, String has, String what)
+    {
+        assertTrue(found.stream().anyMatch(f -> f.startsWith(starts) && f.contains(has)), what + " was not found: "
+            + found);
     }
 
     /**
