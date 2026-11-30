@@ -482,7 +482,7 @@ public final class AutonomyLifecycle
             String path = ui.localLayoutPath();
             String held = ui.heldLayoutFolder();
 
-            // A folder that would not read at the start (D224) owes it to every configuration, at its read or at exit
+            // A folder that would not read at the start (D224) owes it to every configuration, at its read
             if (held != null) new AutonomyCompanionStore(new File(held)).lacksAll(lacking, from, to);
             if (path == null || path.isEmpty()) return;
 
@@ -631,57 +631,61 @@ public final class AutonomyLifecycle
     /** Writes the setup's files again, with what they lack: the session's store, or a bare one. */
     private void writeAgain()
     {
-        AutonomySession session = ui.autonomySession;
-        String path = ui.localLayoutPath();
         try
         {
-            // A session with no setup saved would create one
-            if (session != null && session.exists()) session.getStore().save();
-            else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
+            write();
         }
         catch (Exception e)
         {
             ui.getModel().log(e);
         }
     }
-
-    /** At exit, rewrites the setups renames left lacking; while one still lacks, asks Retry or Exit Anyway (FR-261). */
-    void writeRenamesBeforeExit(Component c, boolean databaseSaved)
+    /** As writeAgain, throwing what stopped the write. */
+    private void write() throws java.io.IOException
     {
-        // With the database unsaved, only log: the next start reads the old names, which the setups still have
-        if (!databaseSaved)
+        AutonomySession session = ui.autonomySession;
+        String path = ui.localLayoutPath();
+        // A session with no setup saved would create one
+        if (session != null && session.exists()) session.getStore().save();
+        else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
+    }
+    /** Whether the autonomy setup can take a locomotive rename or deletion, asked before one is made (OB-537). */
+    boolean setupTakesLocomotiveEdits(Component c, boolean sync)
+    {
+        // While it cannot be written, a warning over c (worded for a sync) names it; Retry asks again, Cancel refuses
+        Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
+        // A held folder is read again below: a reload, refused first as a sync's is while a run or an editor holds it
+        if (ui.heldLayoutFolder() != null && (RunGates.refuseWhileAutonomyRunning(ui, c)
+            || RunGates.refuseALinkOrSyncWhileEditorOpen(ui, c))) return false;
+        for (String where = unwritable(c); where != null; where = unwritable(c))
         {
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
-            if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING,
-                "autosetup.log.renamesDroppedAtExit", String.join("; ", left));
-            return;
+            if (JOptionPane.showOptionDialog(c, I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten",
+                where), I18n.t(sync ? "sync.ui.title" : "autolayout.ui.tabAutonomy"), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, options, options[0]) != 0) return false;
         }
-        Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
-        while (true)
+        return true;
+    }
+    /** The configurations (or folder) of the setup that cannot be written now, or null when all of it can. */
+    private String unwritable(Component c)
+    {
+        // A folder that would not read at the start (D224) is read again first; while it still will not, it cannot be
+        // written into
+        if (ui.heldLayoutFolder() != null) ui.readTheHeldFolderAgain(c);
+        String held = ui.heldLayoutFolder();
+        if (held != null) return held;
+        AutonomySession session = ui.autonomySession;
+        try
         {
-            String path = ui.localLayoutPath();
-            for (File layout : AutonomyCompanionStore.layoutsLacking(lacking))
-            {
-                try
-                {
-                    if (path != null && layout.equals(new File(path))) writeAgain();
-                    else AutonomyCompanionStore.saveOnDisk(layout, lacking);
-                }
-                catch (Exception e)
-                {
-                    ui.getModel().log(e);
-                }
-            }
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
-            if (left.isEmpty()) return;
-            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t("ui.exitRenamesNotWritten"), left),
-                I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
-                null, options, options[0]) == 1)
-            {
-                ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
-                    String.join("; ", left));
-                return;
-            }
+            write();
+            return null;
+        }
+        catch (Exception e)
+        {
+            ui.getModel().log(e);
+            List<String> left = e instanceof AutonomyCompanionStore.NotWritten
+                ? ((AutonomyCompanionStore.NotWritten) e).configurations
+                : session != null ? session.getStore().getUnwritten() : Collections.emptyList();
+            return left.isEmpty() ? String.valueOf(ui.localLayoutPath()) : String.join(", ", left);
         }
     }
 

@@ -475,6 +475,8 @@ Tab icons provided by Freepik.
             - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
             - The keyboard tab has a `Show Counts` checkbox that shows on each key how many times its accessory has been switched, and a `Reset Counts` button that sets every count back to zero, after asking.
     - Bug Fixes
+        - Autonomy
+            - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
         - Central Station
             - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
 * v3.1.3 [11/30/2026]

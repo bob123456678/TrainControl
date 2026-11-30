@@ -150,6 +150,10 @@ final class LocomotiveCsvImport
             return;
         }
 
+        // A rename the autonomy setup cannot take refuses the whole import, before anything is taken (OB-537)
+        Map<MarklinLocomotiveCsv.Row, Choice> picks = table == null ? new HashMap<>() : table.picks();
+        if ((picks.containsValue(Choice.MERGE) || picks.containsValue(Choice.REPLACE))
+            && !ui.autonomyLifecycle.setupTakesLocomotiveEdits(ui, false)) return;
         // The question was modal; a run or a route may have begun behind it.
         if (RunGates.refuseWhileAutonomyRunning(ui, source) || RunGates.refuseWhileARouteDrivesAny(ui, ui,
             csv.existingNames(model)) || refuseWhileMoving(ui, csv, plan, model)
@@ -159,7 +163,7 @@ final class LocomotiveCsvImport
         }
 
         ui.autonomyLifecycle.forgetUnrepaired();
-        MarklinLocomotiveCsv.Result result = csv.apply(model, plan, table == null ? new HashMap<>() : table.picks());
+        MarklinLocomotiveCsv.Result result = csv.apply(model, plan, picks);
 
         TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, chosen.getParent());
 

@@ -107,6 +107,9 @@ public final class LocomotiveActions
                 }
             }
 
+            // A rename the autonomy setup cannot take is not made (OB-537); its Retry is modal, so the gates come after
+            if (renaming && !this.ui.autonomyLifecycle.setupTakesLocomotiveEdits(source, false)) return false;
+
             if (RunGates.refuseWhileAutonomyRunning(this.ui, source)) return false;
 
             if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, l.getName())) return false;
@@ -651,11 +654,14 @@ public final class LocomotiveActions
 
         if (JOptionPane.YES_OPTION == this.answered)
         {
-            // ASKED AGAIN AT YES, BEFORE ANYTHING IS WRITTEN: the question at the top was put before this
-            // confirmation opened, and an s88 trigger can start a route that drives the locomotive while it is open.
-            if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, value)) return false;
-
             Locomotive l = this.ui.getModel().getLocByName(value);
+
+            // A deletion the autonomy setup cannot take is not made (OB-537)
+            if (l != null && !this.ui.autonomyLifecycle.setupTakesLocomotiveEdits(source, false)) return false;
+
+            // ASKED AGAIN AT YES AND AFTER THE CHECK'S RETRY, BEFORE ANYTHING IS WRITTEN: the question at the top was put
+            // before these opened, and an s88 trigger can start a route that drives the locomotive while one is open.
+            if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, value)) return false;
 
             if (LocomotiveEditRule.refuseIfNotEditable(this.ui, l, source)) return false;
 

@@ -4577,6 +4577,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return ManualSync.renamed(this, c, r);
     }
 
+    @Override
+    public boolean setupTakesTheRenames(Component c)
+    {
+        return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
+    }
     public void renameCurrentPage()
     {
         this.locMappingPages.renameCurrentPage(this);
@@ -13808,13 +13813,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The only save of the session's locomotive and key page changes: one that fails is asked about until it works
         // or the user lets it go.
         Object[] retryOrExit = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitWithoutSaving")};
-        boolean databaseSaved = false;
 
         while (true)
         {
             List<String> failed = new ArrayList<>();
             String why = model.saveState(false);
-            databaseSaved |= why == null;
 
             if (why != null) failed.add(MarklinControlStation.DATA_FILE_NAME + ": " + why);
             if ((why = this.saveState(false)) != null) failed.add(DATA_FILE_NAME + ": " + why);
@@ -13823,7 +13826,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 String.join("\n", failed)), I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.ERROR_MESSAGE, null, retryOrExit, retryOrExit[0]) == 1) break;
         }
-        autonomyLifecycle.writeRenamesBeforeExit(this, databaseSaved);
 
         // The update starts here, or not at all (FR-125), after everything above that can still refuse the exit, or an
         // updater would wait for an exit that never came.  If it cannot start or does not say it is running
@@ -19493,7 +19495,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return layoutFolderHeld() ? Preference.LAYOUT_FOLDER.text() : null;
     }
-    
+    /** Reads the layout folder again behind the spinner over c, as a layout reload does, so a held one can let go. */
+    void readTheHeldFolderAgain(Component c)
+    {
+        refreshesUnderWay.incrementAndGet();
+        BusyDialog.run(c instanceof Window ? (Window) c : SwingUtilities.getWindowAncestor(c),
+            I18n.t("layout.ui.busyLoadingLayout"), this.model::refreshLayouts, () -> layoutRefreshComplete(null));
+    }
     /**
      * The folder the local layout lives in, or null when the layout is not a local one (OB-127).  Null for the empty
      * string that switching to a Central Station layout stores: it would disagree with `isLocalLayout`, and `new
