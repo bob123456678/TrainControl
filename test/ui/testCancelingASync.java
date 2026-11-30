@@ -13,8 +13,6 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.AbstractButton;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
@@ -31,7 +29,6 @@ import support.Answering;
 import support.Components;
 import support.Display;
 import support.Keys;
-import support.LogTap;
 import support.Reflect;
 import support.StandInStation;
 import support.StationRig;
@@ -39,8 +36,8 @@ import support.StationRig;
 /**
  * A Central Station sync can be canceled while it waits for the station's first answer (FR-265): the busy window offers
  * Cancel (Escape and closing the window do the same), control comes back at once and nothing changes; once data flows
- * Cancel grays out and the sync runs to its end; a canceled start-up goes on as if the station had not answered.  The
- * hang hook is this class's `hang`: a stand-in CS3 whose answer to one path waits until released.
+ * Cancel grays out and the sync runs to its end.  The start-up notice offers no Cancel: closing the window ends the
+ * start (OB-541).  The hang hook is this class's `hang`: a stand-in CS3 whose answer to one path waits until released.
  *
  * @author Adam
  */
@@ -461,68 +458,127 @@ public class testCancelingASync
         }
     }
 
-    /**
-     * Cancel on the start-up notice, while the station hangs, goes on as if the station had not answered (in a
-     * simulation, the not-connected notice and no question), with nothing from the sync applied.
-     *
-     * MUTATION: leave out the constructor's `view.offerToCancelTheSync`, and the notice has no Cancel.
-     */
-    @Test
-    public void testACanceledStartUpGoesOnAsIfTheStationHadNotAnswered() throws Exception
+    /** The application starting with its window, its start-up sync held at the station's first answer. */
+    private static FutureTask<StationRig> startingUp() throws Exception
     {
-        List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(logged);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
         File root = Files.createTempDirectory("tc-cancel-start").toFile();
         hang(DEVICE);
         FutureTask<StationRig> starting = new FutureTask<>(() -> new StationRig(root, hangingCS3(), true, true));
         new Thread(starting, "claim's start-up").start();
-        StationRig rig = null;
+        assertTrue(arrived.await(30, TimeUnit.SECONDS), "the start-up never asked the station");
+        return starting;
+    }
+
+    /** The window showing the start-up notice. */
+    private static TrainControlUI theNotice() throws Exception
+    {
+        TrainControlUI[] ui = new TrainControlUI[1];
+        assertTrue(Components.waitFor(() ->
+        {
+            for (Window w : Window.getWindows())
+                if (w instanceof TrainControlUI && w.isShowing()) ui[0] = (TrainControlUI) w;
+            return ui[0] != null;
+        }, 10000), "the start-up notice is on screen");
+        assertNotNull(Reflect.field(TrainControlUI.class, "contentBehindTheNotice").get(ui[0]),
+            "precondition: the window shows the start-up notice");
+        return ui[0];
+    }
+
+    /** Releases the start, lets it finish and closes what it built. */
+    private static void startEnded(FutureTask<StationRig> starting) throws Exception
+    {
+        stopHanging();
+        StationRig rig = starting.get(120, TimeUnit.SECONDS);
 
         try
         {
-            assertTrue(arrived.await(30, TimeUnit.SECONDS), "the start-up never asked the station");
-            AbstractButton[] cancel = new AbstractButton[1];
-            assertTrue(Components.waitFor(() ->
-            {
-                for (Window w : Window.getWindows())
-                {
-                    if (w instanceof TrainControlUI && w.isShowing())
-                        cancel[0] = Components.withText(w, I18n.t("ui.cancel"));
-                }
-                return cancel[0] != null;
-            }, 10000), "the start-up notice shows Cancel");
-
-            Components.press(cancel[0]);
-            assertTrue(Components.waitFor(() -> logged.contains(I18n.t("log.csNotConnected")), 1000),
-                "the start went on, not connected, within 1 s");
-            assertTrue(logged.contains(I18n.t("loc.syncCanceled")), "the log says it was canceled");
-
-            stopHanging();
-            rig = starting.get(120, TimeUnit.SECONDS);
             readsEnded();
-            assertEquals(state(rig.model), "[] | [] | []", "nothing from the canceled sync was applied");
-
-            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            SwingUtilities.invokeAndWait(ui::dispose);
+            SwingUtilities.invokeAndWait(((TrainControlUI) rig.model.getGUI())::dispose);
         }
         finally
         {
-            stopHanging();
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-            // A start that failed its claim still ends, now released, and its rig is closed
-            if (rig == null)
+            rig.close();
+        }
+    }
+
+    /** Every file under `root` with its size and time, one per line. */
+    private static String files(File root) throws Exception
+    {
+        try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(root.toPath()))
+        {
+            StringBuilder out = new StringBuilder();
+            all.filter(Files::isRegularFile).sorted().forEach(p -> out.append(p).append(' ')
+                .append(p.toFile().length()).append(' ').append(p.toFile().lastModified()).append('\n'));
+            return out.toString();
+        }
+    }
+
+    /**
+     * The start-up notice offers no Cancel while the station hangs, as closing the window ends the start (OB-541).
+     *
+     * MUTATION: put `BusyDialog.cancelRow` under the notice's spinner again, and the notice shows Cancel.
+     */
+    @Test
+    public void testTheStartUpNoticeOffersNoCancel() throws Exception
+    {
+        FutureTask<StationRig> starting = startingUp();
+
+        try
+        {
+            TrainControlUI ui = theNotice();
+            // Two turns of the event queue, so a row posted as the sync began is in by now
+            SwingUtilities.invokeAndWait(() -> { });
+            SwingUtilities.invokeAndWait(() -> { });
+            assertNull(Components.withText(ui, I18n.t("ui.cancel")), "the start-up notice shows no Cancel");
+        }
+        finally
+        {
+            startEnded(starting);
+        }
+    }
+
+    /**
+     * Closing the window while the start-up waits for the station's first answer ends the application at once, before
+     * any window is built, with nothing written to the data folder (OB-541).
+     *
+     * MUTATION: drop the notice check at the top of `TrainControlUI.WindowClosed`, and the close meets a window with no
+     * model yet and nothing ends.
+     */
+    @Test
+    public void testClosingTheWindowWhileStartingEndsTheApplication() throws Exception
+    {
+        FutureTask<StationRig> starting = startingUp();
+        support.NoExit noExit = new support.NoExit();
+
+        try
+        {
+            TrainControlUI ui = theNotice();
+            File data = new File(System.getProperty(org.traincontrol.util.Util.DATA_DIR_PROPERTY));
+            String before = files(data);
+            List<Throwable> thrown = Collections.synchronizedList(new ArrayList<>());
+            System.setSecurityManager(noExit);
+            SwingUtilities.invokeAndWait(() ->
             {
                 try
                 {
-                    rig = starting.get(120, TimeUnit.SECONDS);
+                    ui.dispatchEvent(new WindowEvent(ui, WindowEvent.WINDOW_CLOSING));
                 }
-                catch (Exception e)
+                catch (RuntimeException e)
                 {
-                    rig = null;
+                    thrown.add(e);
                 }
-            }
-            if (rig != null) rig.close();
+            });
+            System.setSecurityManager(null);
+
+            assertEquals(noExit.exits(), Collections.singletonList(0), "the close ends the application: " + thrown);
+            assertNotNull(Reflect.field(TrainControlUI.class, "contentBehindTheNotice").get(ui),
+                "the exit came before the application's window was built");
+            assertEquals(files(data), before, "the close wrote nothing to the data folder");
+        }
+        finally
+        {
+            System.setSecurityManager(null);
+            startEnded(starting);
         }
     }
 
