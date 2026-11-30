@@ -22,7 +22,7 @@ TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  I
 
 * Tick whether trains can stop there and whether they can run through, or press a button under `Presets` to set it up in one click.
 * Choose which ways trains may leave the station under `May depart`, or click a station in the autonomy editor to open its window.
-* Under `Advanced`, `Allowed trains` keeps some trains away or lets only the ones you pick stop there, and `Per side...` sets this for each side trains arrive from.
+* Under `Advanced`, `Allowed trains` keeps some trains away or lets only the ones you pick stop there, and ticking `Different per side` gives each side trains arrive from its own lists under `Trains can stop here` and `Trains can pass through`.
 * A table beside the picture tells you what trains may do at the station, whether autonomy sends them or you do.
 
 *Locomotive Settings.*  All of a locomotive's settings are now in one window, with tabs for `Basic Settings`, `Functions`, `Notes`, `Multi-Unit` and `Autonomy`: right-click its button and choose `Locomotive Settings...`, or press Ctrl+E.
@@ -485,22 +485,22 @@ Tab icons provided by Freepik.
         - Interface
             - Fixed a bug where the main window opened in the top left corner of the screen instead of the middle when TrainControl started for the first time or with `Remember Window Locations` unticked.
             - Fixed a bug where the locomotive picture's tooltip, `Turn the power off to manage the icon.`, sometimes did not show when hovering over the picture with the power on after start-up, including for locomotives without a picture.
-            - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it.
+            - Fixed a bug where the `Autonomy Controls` checkbox above the track diagram sat to the right of the diagram's left edge instead of lining up with it when you opened the track diagram.
             - Fixed a bug where the main window could cover the layout editor when you opened it just after start-up with `Window Always on Top` ticked.
             - Fixed a bug where the `Sync failed` message could be hidden behind other TrainControl windows when you synced with the Central Station with `Window Always on Top` ticked.
             - Fixed a bug where the `Exit Guard Signal...` and `Entry Guard Signal...` windows could fall behind the editor when you picked a guard signal in `Station Settings`.
             - Fixed a bug where the route list could be left partly drawn, or a route's right-click menu not open, when a sync with the Central Station or `Enable Auto Execution` changed a route in the `Routes` tab.
-            - Fixed a bug where locomotive keyboard shortcuts did nothing after clicking into the text of the `Log` tab.
-            - Fixed a bug where `Alle stoppen` was cut off on the `Locomotive Control` tab in German on Linux.
-            - Fixed a bug where the `Overall Runtime` and `Today’s Runtime` headings were cut off on the `Statistics` tab on Linux.
+            - Fixed a bug where locomotive keyboard shortcuts did nothing when you used them after clicking into the text of the `Log` tab.
+            - Fixed a bug where `Alle stoppen` was cut off when you opened the `Locomotive Control` tab in German on Linux.
+            - Fixed a bug where the `Overall Runtime` and `Today’s Runtime` headings were cut off when you opened the `Statistics` tab on Linux.
             - Fixed a bug where `Exclude Page` was cut off when setting up autonomy in the track diagram editor in German on Linux.
             - Fixed a bug where `Sort by:` and its choices ran past the right edge when opening the `Routes` tab in German on Linux.
             - Fixed a bug where the `Autonomy Settings` page and the start button above it were cut off when using TrainControl in Spanish, French, Italian or Polish.
             - Fixed a bug where the sliders did not line up with each other when you opened the `Autonomy Settings` page, most visibly in Spanish, French and Polish.
         - Autonomy
-            - Fixed a bug where a new, empty autonomy setup did not start with the settings of a new configuration: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
+            - Fixed a bug where a new, empty autonomy setup did not start with the settings of a new configuration when you set up autonomy for a layout for the first time: 1 s and 5 s delays, speed 35 and `Turn On Functions on Departure` ticked.
             - Fixed a bug where a renamed locomotive was lost from the autonomy setup when you quit TrainControl while one of the setup's files could not be updated. TrainControl now retries when closing, and asks before closing if it still fails.
-            - Fixed a bug where the `Station Settings` window kept showing the old choices after Undo or Redo in the autonomy editor.
+            - Fixed a bug where the `Station Settings` window kept showing the old choices when you used Undo or Redo in the autonomy editor.
         - Central Station
             - Fixed a bug where the question asking for the Central Station's address could fall behind other programs when you started TrainControl without a connection to the Central Station.
             - Fixed a bug where the previous layout's track diagram came back with no page selected, instead of the Central Station's, when you used `Sync Database w/ Central Station` after `Switch to Central Station Layout` failed.
