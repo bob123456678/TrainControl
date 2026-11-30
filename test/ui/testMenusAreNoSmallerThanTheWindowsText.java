@@ -168,7 +168,8 @@ public class testMenusAreNoSmallerThanTheWindowsText
                             + bar.getWidth());
                     }
 
-                    for (String one : LanguageFit.measure(new LanguageFit.Ledger(), "window", language, ui[0], new int[1]))
+                    for (String one : LanguageFit.measure(new LanguageFit.Ledger(), "window", language, ui[0],
+                        new int[1], false))
                     {
                         if (one.contains("menu")) found.add(language + ": " + one);
                     }

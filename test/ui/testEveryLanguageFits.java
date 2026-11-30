@@ -82,6 +82,73 @@ public class testEveryLanguageFits
     }
 
     /**
+     * The alignment rule can fail (FR-286): a field, a check box and a spinner 3 px off their column, a combo box and a
+     * field set to another width than their twins (same items, same columns), and a caption running into the field in
+     * its row are each found; controls in line, an X button beside a field and a row's second check box are not.
+     *
+     * MUTATION: set `LanguageFit.COLUMN` to 0, so no two fields make a column, and the field 3 px off is not found.
+     */
+    @Test
+    public void testTheAlignmentRuleCanActuallyFail()
+    {
+        Display.needed("a font has to be measured");
+
+        javax.swing.JPanel form = new javax.swing.JPanel(null);
+        JLabel caption = new JLabel("Name");
+        javax.swing.JTextField one = new javax.swing.JTextField(10);
+        javax.swing.JTextField two = new javax.swing.JTextField(10);
+        javax.swing.JComboBox<String> three = new javax.swing.JComboBox<>(new String[] {"a"});
+        javax.swing.JComboBox<String> four = new javax.swing.JComboBox<>(new String[] {"a"});
+        javax.swing.JButton x = new javax.swing.JButton("X");
+        javax.swing.JTextField five = new javax.swing.JTextField(10);
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox("on");
+        javax.swing.JCheckBox yes = new javax.swing.JCheckBox("yes");
+        javax.swing.JCheckBox no = new javax.swing.JCheckBox("no");
+        javax.swing.JSpinner spin = new javax.swing.JSpinner();
+
+        java.util.Arrays.asList(caption, one, two, three, four, x, five, box, yes, no, spin).forEach(form::add);
+        caption.setBounds(0, 0, 90, 24);
+        one.setBounds(100, 0, 120, 24);
+        two.setBounds(100, 30, 120, 24);
+        three.setBounds(100, 60, 120, 24);
+        four.setBounds(100, 90, 120, 24);
+        x.setBounds(104, 120, 24, 24);
+        five.setBounds(100, 150, 120, 24);
+        box.setBounds(100, 180, 120, 24);
+        yes.setBounds(100, 210, 36, 24);
+        no.setBounds(136, 210, 40, 24);
+        spin.setBounds(100, 240, 60, 24);
+
+        assertEquals(LanguageFit.outOfLine(form), new ArrayList<String>(), "controls in line were called out of line");
+
+        two.setLocation(103, 30);
+        four.setPreferredSize(new Dimension(four.getPreferredSize().width + 20, 24));
+        four.setSize(110, 24);
+        five.setFont(five.getFont().deriveFont(24f));
+        five.setSize(130, 24);
+        box.setLocation(103, 180);
+        spin.setLocation(103, 240);
+        caption.setText("A caption far too long for its ninety pixels");
+        caption.setSize(caption.getPreferredSize().width, 24);
+
+        List<String> found = LanguageFit.outOfLine(form);
+
+        assertFound(found, "text field", "starts at x 103", "a field 3 px off its column");
+        assertFound(found, "combo box", "110 px wide", "a combo box 10 px narrower than its twin");
+        assertFound(found, "text field", "130 px wide", "a field 10 px wider than its twin");
+        assertFound(found, "check box", "starts at x 103", "a check box 3 px off its column");
+        assertFound(found, "mixed kinds: spinner", "starts at x 103", "a spinner 3 px off its column");
+        assertFound(found, "caption", "", "a caption over its field");
+        assertEquals(found.size(), 6, "more than the six were found: " + found);
+    }
+
+    private static void assertFound(List<String> found, String starts, String has, String what)
+    {
+        assertTrue(found.stream().anyMatch(f -> f.startsWith(starts) && f.contains(has)), what + " was not found: "
+            + found);
+    }
+
+    /**
      * A checkbox's box counts (OB-523): FlatLaf draws it with no icon on the button, so the German Station Settings
      * box `autosetup.ui.stationMayChoose`, given only the room its words and insets need, is clipped; at its preferred
      * width it fits.
@@ -461,6 +528,9 @@ public class testEveryLanguageFits
      * Operation.
      *
      * MUTATION: give `ui.main.defaultLocSpeed` and `autolayout.ui.toggleRoutes` their old Spanish texts, and Spanish fails.
+     *
+     * The measure's alignment rule holds the Autonomy Settings sliders in line (OB-547).  MUTATION: drop
+     * `AutonomySettingsTab.alignSliders` from the constructor, and `maximumLatency`'s track is out of line in every language.
      */
     private static List<String> autoTabCut(TrainControlUI ui, String language)
     {
@@ -469,7 +539,7 @@ public class testEveryLanguageFits
         out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page", language, 3));
         out.addAll(panelCut(ui, "timetablePanel", "Timetable page", language, 2));
         out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
-        out.addAll(slidersOutOfLine(ui, language));
+        out.addAll(sliderNumbers(ui, language));
 
         javax.swing.JButton start;
 
@@ -493,15 +563,12 @@ public class testEveryLanguageFits
     }
 
     /**
-     * The Autonomy Settings page's sliders stand in two columns: within each, every slider and its track start at one x
-     * and run one width; no caption overlaps a slider or its numbers, none in the left column runs past its sliders,
-     * which would push the right column, and no two numbers of a slider touch (OB-547: the clipping rule saw none).
+     * Every Autonomy Settings slider is shown and no two of its numbers touch (OB-547); their columns are
+     * `LanguageFit.alignment`'s.
      *
-     * MUTATION: drop `AutonomySettingsTab.alignSliders` from the constructor, and Spanish fails on `maximumLatency`;
-     * give `ui.main.preSpeedMulti` its old Polish text back, and Polish fails on that caption.
-     * Label the pre-arrival slider every 10 again, and every language fails on its 90 and 100.
+     * MUTATION: label the pre-arrival slider every 10 again, and every language fails on its 90 and 100.
      */
-    private static List<String> slidersOutOfLine(TrainControlUI ui, String language)
+    private static List<String> sliderNumbers(TrainControlUI ui, String language)
     {
         List<String> out = new ArrayList<>();
         Map<javax.swing.JSlider, String> sliders = new LinkedHashMap<>();
@@ -524,28 +591,21 @@ public class testEveryLanguageFits
 
         assertTrue(sliders.size() >= 7, "the Autonomy Settings page showed only " + sliders.size() + " sliders");
 
-        java.awt.Container box = sliders.keySet().iterator().next().getParent();
-        Map<Boolean, String> first = new LinkedHashMap<>();
-        Map<Boolean, int[]> line = new LinkedHashMap<>();
-
         for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
         {
             javax.swing.JSlider s = e.getKey();
-            java.awt.Rectangle track;
 
-            // Named first and left out, so a missing slider is not blamed on the column it would land in
+            // Named, as the alignment rule passes a hidden one by
             if (!s.isVisible() || s.getWidth() == 0)
             {
                 out.add(language + " Autonomy Settings page: slider " + e.getValue() + " is not shown");
                 continue;
             }
 
-            // Its track as it is painted: the slider works it out on a resize event, which has not run yet
+            // Its geometry as painted: the slider works it out on a resize event, which has not run yet
             try
             {
                 support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
-                track = (java.awt.Rectangle) support.Reflect.get(javax.swing.plaf.basic.BasicSliderUI.class, s.getUI(),
-                    "trackRect");
 
                 // Its numbers, in value order, each centered on its tick: neighbors' texts must not touch
                 java.lang.reflect.Method at = support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class,
@@ -571,46 +631,7 @@ public class testEveryLanguageFits
             }
             catch (ReflectiveOperationException ex)
             {
-                throw new AssertionError("a slider's track is out of reach: " + ex);
-            }
-
-            // Left column or right, by which half of the box the slider's middle falls in
-            boolean right = s.getX() + s.getWidth() / 2 > box.getWidth() / 2;
-            int[] here = {s.getX(), s.getWidth(), s.getX() + track.x, track.width};
-
-            if (!line.containsKey(right))
-            {
-                line.put(right, here);
-                first.put(right, e.getValue());
-            }
-            else if (!java.util.Arrays.equals(line.get(right), here))
-            {
-                out.add(language + " Autonomy Settings page: slider " + e.getValue() + " is out of line with "
-                    + first.get(right) + " in the " + (right ? "right" : "left") + " column (x, width, track x, "
-                    + "track width " + java.util.Arrays.toString(here) + " against "
-                    + java.util.Arrays.toString(line.get(right)) + ")");
-            }
-        }
-
-        int[] left = line.get(false);
-
-        for (java.awt.Component c : box.getComponents())
-        {
-            if (!c.isVisible() || !(c instanceof JLabel || c instanceof javax.swing.AbstractButton)) continue;
-
-            if (Math.abs(c.getX() - left[0]) <= LanguageFit.SLACK
-                && c.getX() + c.getWidth() > left[0] + left[1] + LanguageFit.SLACK)
-            {
-                out.add(language + " Autonomy Settings page: " + named(c) + " runs " + (c.getX() + c.getWidth()
-                    - left[0] - left[1]) + " px past the left column's sliders, pushing the right column");
-            }
-
-            for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
-            {
-                java.awt.Rectangle both = e.getKey().getBounds().intersection(c.getBounds());
-
-                if (both.width > LanguageFit.SLACK && both.height > LanguageFit.SLACK)
-                    out.add(language + " Autonomy Settings page: " + named(c) + " overlaps slider " + e.getValue());
+                throw new AssertionError("a slider's numbers are out of reach: " + ex);
             }
         }
 
