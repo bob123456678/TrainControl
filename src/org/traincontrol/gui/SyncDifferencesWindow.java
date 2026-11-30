@@ -287,7 +287,7 @@ public final class SyncDifferencesWindow
         return p;
     }
 
-    /** A linked heading: each row not ignored gets what `to` gives it, from the rows Apply may take, if enabled. */
+    /** A linked heading: each row gets what `to` gives it, from the rows Apply may take, if enabled. */
     private JButton setAllTo(String key, BiFunction<Row, Set<Row>, Answer> to)
     {
         return ChoiceTable.link(I18n.t(key), () ->
@@ -296,8 +296,7 @@ public final class SyncDifferencesWindow
             this.settingAll = true;
             for (Map.Entry<Row, Map<Answer, JRadioButton>> each : this.choices.entrySet())
             {
-                Row r = each.getKey();
-                JRadioButton c = r.loco.isSyncIgnored() ? null : each.getValue().get(to.apply(r, can));
+                JRadioButton c = each.getValue().get(to.apply(each.getKey(), can));
                 if (c != null && c.isEnabled()) c.setSelected(true);
             }
             this.settingAll = false;

@@ -103,8 +103,7 @@ public class RenameProposals
         this.refused = refused;
         this.rows = new ArrayList<>(rows);
         held.forEach((uid, here) -> this.held.put(uid, new ArrayList<>(here)));
-        this.rows.sort(Comparator.comparing((Row r) -> r.loco.isSyncIgnored()).thenComparing(r -> r.loco.getName(),
-            String.CASE_INSENSITIVE_ORDER));
+        this.rows.sort(Comparator.comparing((Row r) -> r.loco.getName(), String.CASE_INSENSITIVE_ORDER));
     }
 
     /**
@@ -142,7 +141,7 @@ public class RenameProposals
             || r.asksAddress())).count();
     }
 
-    /** Every locomotive here that differs, by name, ignored ones last. */
+    /** Every locomotive here that differs, by name. */
     public List<Row> getRows()
     {
         return Collections.unmodifiableList(this.rows);

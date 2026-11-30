@@ -218,10 +218,10 @@ public class testSyncDifferences
     }
 
     /**
-     * The rows: one per locomotive here that differs, by name with ignored ones last; a swap's rows say to rename one by
+     * The rows: one per locomotive here that differs, by name, an ignored one too; a swap's rows say to rename one by
      * hand; two here at one address are no row.  An empty station list has none.
      *
-     * MUTATION: in `RenameProposals`, sort without `isSyncIgnored`.
+     * MUTATION: in `RenameProposals`, sort ignored ones last.
      */
     @Test(timeOut = 120000)
     public void testTheRowsAndWhatTheyCount() throws Exception
@@ -237,7 +237,7 @@ public class testSyncDifferences
             RenameProposals d = rig.model.getRenameProposals(true);
 
             assertEquals(d.getRows().stream().map(r -> r.loco.getName()).collect(Collectors.toList()),
-                Arrays.asList("SD B", "SD C", "SD D", "SD A"), "the rows or their order");
+                Arrays.asList("SD A", "SD B", "SD C", "SD D"), "the rows or their order");
             assertEquals(row(rig, d, "SD C").whyNot(true), I18n.f("sync.ui.whyCycle", "SD C", "SD D"),
                 "a swap's row does not say to rename one by hand");
             assertNull(row(rig, d, "SD B").whyNot(true));

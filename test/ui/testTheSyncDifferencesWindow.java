@@ -645,9 +645,10 @@ public class testTheSyncDifferencesWindow
     /**
      * An mfx locomotive the station has under the same name at another address starts on Apply Change; not a DCC one,
      * and not one whose address another locomotive here keeps (Ask Again, with its triangle); an ignored one has no
-     * row.
+     * row, and in its own Sync in Locomotive Settings starts on Ignore.
      *
-     * MUTATION: in `SyncDifferencesWindow`, leave out the mfx preselection; or preselect without `applicable`.
+     * MUTATION: in `SyncDifferencesWindow`, leave out the mfx preselection; or preselect without `applicable`; or in
+     * `RenameProposals.applicable`, leave out `!r.loco.isSyncIgnored()`, and SW Ign's own Sync starts on Apply.
      */
     @Test(timeOut = 180000)
     public void testAnMfxAddressStartsOnApplyWhereSetAllWould() throws Exception
@@ -671,6 +672,18 @@ public class testTheSyncDifferencesWindow
             assertEquals(s.startsOn.toString(), "{SW Col=ASK, SW Dcc=ASK, SW Holder=ASK, SW Mfx=ADDRESS}",
                 "what each row starts on");
             assertEquals(problems, new ArrayList<String>(), "the marks");
+
+            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            try (Answering answering = Answering.start(m -> Answering.pressAt(0));
+                SyncTable own = SyncTable.canceling(null))
+            {
+                SwingUtilities.invokeLater(() -> ui.syncLocomotiveFrom(rig.model.getLocByName("SW Ign"), ui,
+                    done::countDown));
+                assertTrue(done.await(60, java.util.concurrent.TimeUnit.SECONDS), "its own Sync never ended");
+                AskingWindows.awaitAnswered();
+                assertEquals(own.shown().size(), 1, "its own Sync's tables");
+                assertEquals(own.shown().get(0).startsOn.toString(), "{SW Ign=IGNORE}", "its own Sync's row");
+            }
         });
     }
 

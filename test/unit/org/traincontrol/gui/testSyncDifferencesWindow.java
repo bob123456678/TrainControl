@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
@@ -129,10 +130,10 @@ public class testSyncDifferencesWindow
 
     /**
      * A heading sets every row it can to its answer: Central Station only the rows Apply may take, and Keep Both only
-     * where it is lit.
+     * where it is lit; in an ignored locomotive's own table, its row too, Central Station excepted.
      *
      * MUTATION: in `SyncDifferencesWindow.setAllTo`, leave out `c.isEnabled()`, and Keep Both's heading picks a grayed
-     * Keep Both.
+     * Keep Both; or skip an ignored row, and Ign stays on Ignore.
      */
     @Test
     public void testAHeadingSetsEveryRowItCan()
@@ -151,6 +152,59 @@ public class testSyncDifferencesWindow
         assertEquals(said, Arrays.asList("[D:ASK, Locked:ASK, Shunter:RENAME, Uri:ADDRESS]",
             "[D:KEEP, Locked:KEEP, Shunter:KEEP, Uri:KEEP]", "[D:KEEP, Locked:BOTH, Shunter:BOTH, Uri:KEEP]"),
             "Central Station, This Computer, Keep Both");
+        assertEquals(onTheTable("Ign", w ->
+        {
+            List<String> out = new ArrayList<>();
+            for (String key : new String[] {"sync.ui.centralStation", "sync.ui.thisComputer"})
+            {
+                Components.withText(w.dialog.getContentPane(), I18n.t(key)).doClick();
+                out.add(picked(w));
+            }
+            return out;
+        }), Arrays.asList("[Ign:IGNORE]", "[Ign:KEEP]"), "Ign's own table: Central Station, This Computer");
+    }
+
+    /**
+     * Set all to Apply counts a locomotive told by hand to take the station's address as leaving its own: Mover, whose
+     * new address Held keeps, frees its old one for Quick only once picked.
+     *
+     * MUTATION: in `SyncDifferencesWindow.setAllTo`, judge `applicable` against no picks (`new ArrayList<>()`).
+     */
+    @Test
+    public void testSetAllCountsAnAddressPickedByHandAsLeft()
+    {
+        List<String> said = onTheEventThread(() ->
+        {
+            Map<String, MarklinLocomotive> here = new HashMap<>();
+            Map<Integer, List<MarklinLocomotive>> held = new HashMap<>();
+            for (Object[] l : new Object[][] {{"Mover", 50}, {"Quick", 49}, {"Held", 52}})
+            {
+                MarklinLocomotive m = new MarklinLocomotive(null, (Integer) l[1], Locomotive.decoderType.DCC,
+                    (String) l[0]);
+                here.put((String) l[0], m);
+                held.put(m.getIntUID(), new ArrayList<>(Arrays.asList(m)));
+            }
+            List<Row> rows = Arrays.asList(row(here.get("Mover"), null, 52, null, null, here.get("Held").getIntUID()),
+                row(here.get("Quick"), null, 50, null, null, here.get("Mover").getIntUID()));
+            SyncDifferencesWindow w = SyncDifferencesWindow.over(null, new RenameProposals(new ArrayList<>(), 0, rows,
+                held, false), null);
+            try
+            {
+                AbstractButton apply = Components.withText(w.dialog.getContentPane(), I18n.t("sync.ui.centralStation"));
+                apply.doClick();
+                String before = picked(w);
+                radio(w, "Mover:ADDRESS").doClick();
+                apply.doClick();
+                return Arrays.asList(before, picked(w));
+            }
+            finally
+            {
+                w.dialog.dispose();
+            }
+        });
+
+        assertEquals(said, Arrays.asList("[Mover:ASK, Quick:ASK]", "[Mover:ADDRESS, Quick:ADDRESS]"),
+            "Set all before and after Mover's pick");
     }
 
     /**
