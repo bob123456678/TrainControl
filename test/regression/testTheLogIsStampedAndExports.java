@@ -58,6 +58,21 @@ public class testTheLogIsStampedAndExports
         }
     }
 
+    /** The same, in a simulated window in debug mode. */
+    private static void inADebugWindow(Claim claim) throws Exception
+    {
+        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), claim);
+    }
+
+    /** A part of the Log tab, by its field name in `LogPanel`. */
+    @SuppressWarnings("unchecked")
+    private static <T> T logPart(TrainControlUI ui, String name) throws ReflectiveOperationException
+    {
+        Object view = Reflect.get(TrainControlUI.class, ui, "logView");
+
+        return (T) Reflect.get(view.getClass(), view, name);
+    }
+
     /** The log's text once everything logged so far has reached it. */
     private static String logOf(TrainControlUI ui) throws Exception
     {
@@ -567,10 +582,9 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testTheLogTabBoxesHideAType() throws Exception
     {
-        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), ui ->
+        inADebugWindow(ui ->
         {
-            Object view = Reflect.get(TrainControlUI.class, ui, "logView");
-            javax.swing.JCheckBox info = (javax.swing.JCheckBox) Reflect.get(view.getClass(), view, "infoBox");
+            javax.swing.JCheckBox info = logPart(ui, "infoBox");
 
             assertEquals(info.getText(), I18n.t("ui.log.showInfo"));
 
@@ -606,12 +620,11 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testTheLogSearchFiltersWhatShowsAndIsExported() throws Exception
     {
-        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), ui ->
+        inADebugWindow(ui ->
         {
-            Object view = Reflect.get(TrainControlUI.class, ui, "logView");
-            javax.swing.JTextField search = (javax.swing.JTextField) Reflect.get(view.getClass(), view, "search");
+            javax.swing.JTextField search = logPart(ui, "search");
 
-            assertTrue(SwingUtilities.isDescendingFrom(search, (java.awt.Component) view),
+            assertNotNull(SwingUtilities.getAncestorOfClass(org.traincontrol.gui.app.LogPanel.class, search),
                 "the search box is not on the tab");
 
             ui.log("FR285 Alpha one");

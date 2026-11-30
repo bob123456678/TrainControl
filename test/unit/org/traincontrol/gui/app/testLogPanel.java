@@ -355,27 +355,32 @@ public class testLogPanel
     }
 
     /**
-     * A cut that falls in a hidden line leaves the shown text alone, and one that falls in a shown line cuts the shown
-     * text at its end.
+     * A cut that falls in a line hidden by its box or by the search leaves the shown text alone, and one that falls in
+     * a shown line cuts the shown text at its end.
      *
-     * MUTATION: in `LogPanel.trim`, remove from the document whether or not the oldest line is shown, and a shown line
-     * loses its end for a hidden one's cut.
+     * MUTATION: in `LogPanel.trim`, remove from the document whether or not the oldest line is shown (box), or test
+     * `shows(last.level)` in place of `last.shown` (search), and a shown line loses its end for a hidden one's cut.
      */
     @Test
     public void testACutInAHiddenLineLeavesTheShownTextWhole() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        for (boolean bySearch : new boolean[] {false, true})
+        {
+            LogPanel panel = Components.onTheEventThread(LogPanel::new);
 
-        panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
-        tick(panel.warningBox, false);
-        hundreds(panel, FULL - 1);
+            panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
+            if (bySearch) search(panel, "0000");
+            else tick(panel.warningBox, false);
+            hundreds(panel, FULL - 1);
 
-        // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
-            "the shown text was cut");
+            // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
+            assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
+                "the shown text was cut" + (bySearch ? " for a line the search hides" : ""));
 
-        tick(panel.warningBox, true);
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+            if (bySearch) search(panel, "");
+            else tick(panel.warningBox, true);
+            assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+        }
     }
 
     /**
@@ -418,25 +423,6 @@ public class testLogPanel
         assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
         assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
             + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
-    }
-
-    /**
-     * A cut that falls in a line the search hides leaves the shown text alone.
-     *
-     * MUTATION: in `LogPanel.trim`, test `shows(last.level)` in place of `last.shown`, and a shown line loses its end.
-     */
-    @Test
-    public void testACutInALineTheSearchHidesLeavesTheShownTextWhole() throws Exception
-    {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
-
-        panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
-        search(panel, "0000");
-        hundreds(panel, FULL - 1);
-
-        // 110 over the cap, all taken from the hidden warning, as in testACutInAHiddenLineLeavesTheShownTextWhole
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
-            "the shown text was cut");
     }
 
     private static void search(LogPanel panel, String text) throws Exception
