@@ -5368,6 +5368,33 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (showUI) ui = buildTheWindow();
 
+        // SOMETHING ON SCREEN while the station is reached (FR-041), from the address check on: a silent station holds
+        // that check for up to 17 s (OB-538).  Only when a window was asked for: every test passes showUI false.
+        //
+        // ON THE WINDOW ITSELF, not a splash of its own (OB-170): a second always-on-top window spends the process's
+        // single chance at the foreground, so the main window would arrive behind it.  With a spinner, on the event
+        // thread and waited for; showing it again does nothing.
+        final org.traincontrol.gui.TrainControlUI showing = ui;
+        final Runnable showTheNotice = () ->
+        {
+            if (!showUI || showing == null) return;
+
+            try
+            {
+                javax.swing.SwingUtilities.invokeAndWait(() ->
+                    showing.showConnecting(I18n.t("ui.splashConnecting")));
+            }
+            catch (InterruptedException interrupted)
+            {
+                Thread.currentThread().interrupt();
+            }
+            catch (java.lang.reflect.InvocationTargetException couldNotShow)
+            {
+                // Nothing here is worth failing a start-up over: the application works perfectly well without
+                // the reassurance, and the alternative is refusing to start because it could not be drawn.
+            }
+        };
+
         if (initIP == null)
         {
             try
@@ -5472,6 +5499,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     }
                             
                     System.out.println(I18n.f("ui.connectingToIp", initIP));
+                    showTheNotice.run();
 
                     if (!CS2File.ping(initIP))
                     {
@@ -5524,34 +5552,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         else
         {
             initIP = null;
+            showTheNotice.run();
         }
         
-        // SOMETHING ON SCREEN while the station is reached (FR-041): until the window is built a slow start is
-        // indistinguishable from a failed one.  Only when a window was asked for: every test passes showUI false.
-        //
-        // ON THE WINDOW ITSELF, not a splash of its own (OB-170): a second always-on-top window spends the process's
-        // single chance at the foreground, so the main window would arrive behind it.  `ui` is built at the third
-        // statement of this method and put on screen now with a spinner, on the event thread and waited for.
-        if (showUI && ui != null)
-        {
-            final org.traincontrol.gui.TrainControlUI showing = ui;
-
-            try
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                    showing.showConnecting(I18n.t("ui.splashConnecting")));
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
-            catch (java.lang.reflect.InvocationTargetException couldNotShow)
-            {
-                // Nothing here is worth failing a start-up over: the application works perfectly well without
-                // the reassurance, and the alternative is refusing to start because it could not be drawn.
-            }
-        }
-
         final NetworkProxy proxy;
         final MarklinControlStation model;
 
