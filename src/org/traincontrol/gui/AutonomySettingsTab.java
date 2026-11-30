@@ -203,6 +203,7 @@ final class AutonomySettingsTab
 
     /**
      * Two columns at one x on every row, so a caption widens its column, never one slider; one readout width (OB-547).
+     * A column's sliders fill it, so a caption wider than them in the font drawn never runs past them.
      */
     void alignSliders(JPanel box, JComponent[] left, JComponent[] right)
     {
@@ -216,7 +217,8 @@ final class AutonomySettingsTab
             for (JComponent c : at == 0 ? left : right)
             {
                 // No floor of its own: the routing choice's would be its longest rule
-                columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE);
+                columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE,
+                    c instanceof JSlider ? Short.MAX_VALUE : GroupLayout.DEFAULT_SIZE);
                 if (c instanceof JSlider)
                 {
                     for (Object n : Collections.list(((JSlider) c).getLabelTable().elements())) numbers.add((JComponent) n);
