@@ -469,6 +469,8 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - In `Station Settings`, with `Different per side` ticked, the `Trains can stop here` list for a side trains cannot arrive from is grayed out, and hovering over it says why.
+        - Interface
+            - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where a train could lose its places, home and timetable rows in the autonomy setup when you renamed or deleted its locomotive while the setup's files could not be written, in `Locomotive Settings` or a sync with the Central Station.
