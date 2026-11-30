@@ -1,11 +1,15 @@
 package org.traincontrol.gui.app;
 
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -50,14 +54,16 @@ import org.traincontrol.util.I18n;
  * or yellow triangle beside an error's or a warning's first line, a blank of the same width beside a notice.  The text
  * stays plain for selection, copy and Export Log.  Three boxes above the text (FR-257) hide the notices, the warnings
  * or the errors: every message stays kept, in order, and shows again when its box is ticked again.  The search box
- * beside them (FR-285) hides the messages without its text, case ignored.  The cap counts the hidden messages too.
- * {@link #log} takes any thread; the rest is event thread.
+ * beside them (FR-285) hides the messages without its text, case ignored, the stamp not searched.  The cap counts
+ * the hidden messages too.  {@link #log} takes any thread; the rest is event thread.
  */
 public final class LogPanel extends JPanel
 {
     /** About five thousand lines: inserting at the front stays cheap for the life of a session. */
     static final int MAX_CHARS = 500000;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("HH:mm:ss");
+    /** The stamp and the space after it, which the search skips. */
+    private static final int STAMPED = "HH:mm:ss ".length();
     final JTextArea area = new JTextArea(5, 20);
     private final JScrollPane scroll = new JScrollPane(this.area);
     final Gutter gutter = new Gutter();
@@ -73,6 +79,12 @@ public final class LogPanel extends JPanel
     final JTextField search = new JTextField(16);
     /** The search text in lower case. */
     private String needle = "";
+    /** While the search has the keyboard, a press elsewhere in the tab gives it to the log: most parts take none. */
+    private final AWTEventListener pressAway = e ->
+    {
+        if (e.getID() == MouseEvent.MOUSE_PRESSED && e.getSource() != this.search
+            && SwingUtilities.isDescendingFrom((Component) e.getSource(), this)) this.area.requestFocusInWindow();
+    };
 
     private static final class Entry implements java.io.Serializable
     {
@@ -154,8 +166,15 @@ public final class LogPanel extends JPanel
         this.search.addFocusListener(new FocusAdapter()
         {
             @Override
+            public void focusGained(FocusEvent e)
+            {
+                Toolkit.getDefaultToolkit().addAWTEventListener(LogPanel.this.pressAway, AWTEvent.MOUSE_EVENT_MASK);
+            }
+
+            @Override
             public void focusLost(FocusEvent e)
             {
+                Toolkit.getDefaultToolkit().removeAWTEventListener(LogPanel.this.pressAway);
                 if (!e.isTemporary()) LogPanel.this.search.setFocusable(false);
             }
         });
@@ -194,10 +213,10 @@ public final class LogPanel extends JPanel
         return (level.intValue() >= Level.WARNING.intValue() ? this.warningBox : this.infoBox).isSelected();
     }
 
-    /** Whether a message is on show: its box is ticked and it holds the search text. */
+    /** Whether a message is on show: its box is ticked and it holds the search text after its stamp. */
     private boolean shows(Entry entry)
     {
-        return shows(entry.level) && entry.text.toLowerCase(Locale.ROOT).contains(this.needle);
+        return shows(entry.level) && entry.text.toLowerCase(Locale.ROOT).indexOf(this.needle, STAMPED) >= 0;
     }
 
     /** Shows the messages whose boxes are ticked and that hold the search text, in their order, and no others. */

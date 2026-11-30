@@ -436,33 +436,40 @@ public class testLogPanel
     }
 
     /**
-     * The search shows only the lines holding its text, case ignored, together with the boxes; cleared, it shows
-     * everything again (FR-285).
+     * The search shows only the messages holding its text, case ignored, together with the boxes, a message of two
+     * lines whole when its second holds it; the stamp is not searched; cleared, it shows everything again (FR-285).
      *
      * MUTATION: in `LogPanel.shows(Entry)`, drop `toLowerCase` from the entry's text (case); drop
-     * `shows(entry.level) &&` (with the boxes); drop the search document's listener (filters at all); in
-     * `LogPanel.refilter`, leave `entry.shown` as it was (the marks).
+     * `shows(entry.level) &&` (with the boxes); search the first line only (two lines); search from 0, not `STAMPED`
+     * (the stamp); drop the search document's listener (filters at all); in `LogPanel.refilter`, leave `entry.shown`
+     * as it was (the marks).
      */
     @Test
     public void testTheSearchShowsOnlyTheLinesWithItsText() throws Exception
     {
         LogPanel panel = Components.onTheEventThread(LogPanel::new);
 
+        panel.log("gamma w\nan alpha too", Level.WARNING);
         panel.log("Alpha n", Level.INFO);
         panel.log("beta w", Level.WARNING);
         panel.log("ALPHA w", Level.WARNING);
         panel.log("alpha e", Level.SEVERE);
         search(panel, "aLpHa");
-        assertEquals(shown(panel), "alpha e|ALPHA w|Alpha n|", "the search does not show just its lines, case ignored");
-        assertEquals(levels(panel, 3), new Level[] {Level.SEVERE, Level.WARNING, Level.INFO},
+        assertEquals(shown(panel), "alpha e|ALPHA w|Alpha n|gamma w|an alpha too|",
+            "the search does not show just its messages, whole and case ignored");
+        assertEquals(levels(panel, 5), new Level[] {Level.SEVERE, Level.WARNING, Level.INFO, Level.WARNING, Level.INFO},
             "the marks do not follow the search");
 
         tick(panel.warningBox, false);
         assertEquals(shown(panel), "alpha e|Alpha n|", "the search shows a type whose box is unticked");
         tick(panel.warningBox, true);
 
+        search(panel, ":");
+        assertEquals(shown(panel), "", "the search finds its text in the time stamps");
+
         search(panel, "");
-        assertEquals(shown(panel), "alpha e|ALPHA w|beta w|Alpha n|", "clearing the search does not show everything");
+        assertEquals(shown(panel), "alpha e|ALPHA w|beta w|Alpha n|gamma w|an alpha too|",
+            "clearing the search does not show everything");
     }
 
     /**

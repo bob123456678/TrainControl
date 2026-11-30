@@ -498,11 +498,15 @@ public class testTheKeyMapReachesTheWholeWindow
 
     /**
      * The Log tab's search box (FR-285) takes the keyboard only when clicked, and then a letter typed there picks no
-     * locomotive; Escape clears it and gives the keyboard back, so the next letter picks one again (OB-548).  Keys are
-     * posted as the operating system delivers them, to whatever really holds the keyboard.
+     * locomotive.  A press elsewhere in the Log tab, on a part that takes no keyboard, gives the keyboard to the log
+     * text; another in the box, the pointer passing or a press outside the tab does not.  Escape clears it and gives
+     * the keyboard back, so the next letter picks one again (OB-548).  Keys are posted as the operating system delivers
+     * them, to whatever really holds the keyboard.
      *
      * MUTATION: drop `area.requestFocusInWindow()` from the search box's Escape (the letter after Escape); drop
-     * `requestFocusInWindow()` from its press (the click); drop the focus loss's `setFocusable(false)` (after Escape).
+     * `requestFocusInWindow()` from its press (the click); drop the focus loss's `setFocusable(false)` (after Escape);
+     * in `LogPanel`, drop `addAWTEventListener` from the focus gain (the press beside it), drop `removeAWTEventListener`
+     * from the loss (still watching), or drop `pressAway`'s `MOUSE_PRESSED`, `!= this.search` or `isDescendingFrom`.
      */
     @Test
     public void testEscapeInTheLogSearchGivesTheLocomotiveKeysBack() throws Exception
@@ -519,16 +523,29 @@ public class testTheKeyMapReachesTheWholeWindow
             javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
             focusOn(tabs());
             org.testng.Assert.assertFalse(search.isFocusable(), "the search box takes the keyboard without a click");
+            int listening = java.awt.Toolkit.getDefaultToolkit().getAWTEventListeners().length;
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> search.dispatchEvent(new java.awt.event.MouseEvent(search,
-                java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 5, 5, 1, false,
-                java.awt.event.MouseEvent.BUTTON1)));
-            Components.drain(5);
+            mouse(search, java.awt.event.MouseEvent.MOUSE_PRESSED);
             assertSame(focusOwner(), search, "a click on the search box did not give it the keyboard");
 
             javax.swing.JButton before = currentButton();
             post(search, aLetterOtherThan(before), 0);
             assertSame(currentButton(), before, "a letter typed into the search box also picked a locomotive");
+
+            mouse(search, java.awt.event.MouseEvent.MOUSE_PRESSED);
+            mouse(search.getParent(), java.awt.event.MouseEvent.MOUSE_ENTERED);
+            mouse(tabs().getParent(), java.awt.event.MouseEvent.MOUSE_PRESSED);
+            assertSame(focusOwner(), search, "another click in the search box, the pointer passing, or a click outside "
+                + "the Log tab took the keyboard from it");
+            mouse(search.getParent(), java.awt.event.MouseEvent.MOUSE_PRESSED);
+            assertNotSame(focusOwner(), search, "a click beside the search box left it the keyboard");
+            int next = aLetterOtherThan(currentButton());
+            post(focusOwner(), next, 0);
+            assertSame(currentButton(), mapping().get(next), "a letter after a click beside the search box picked no "
+                + "locomotive");
+
+            mouse(search, java.awt.event.MouseEvent.MOUSE_PRESSED);
+            assertSame(focusOwner(), search, "a second click on the search box did not give it the keyboard");
 
             javax.swing.SwingUtilities.invokeAndWait(() -> search.setText("FR285"));
             post(search, java.awt.event.KeyEvent.VK_ESCAPE, 0);
@@ -541,12 +558,22 @@ public class testTheKeyMapReachesTheWholeWindow
             post(focusOwner(), letter, 0);
             assertSame(currentButton(), mapping().get(letter), "a letter after Escape in the search box picked no "
                 + "locomotive: the keyboard did not go back to the locomotive keys");
+            assertEquals(java.awt.Toolkit.getDefaultToolkit().getAWTEventListeners().length, listening,
+                "the search box still watches the mouse after it let go of the keyboard");
         }
         finally
         {
             javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedIndex(wasOn));
             Components.drain(5);
         }
+    }
+
+    /** A mouse event handed to a component on the event thread, then the queue drained. */
+    private static void mouse(java.awt.Component on, int id) throws Exception
+    {
+        javax.swing.SwingUtilities.invokeAndWait(() -> on.dispatchEvent(new java.awt.event.MouseEvent(on, id,
+            System.currentTimeMillis(), 0, 5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1)));
+        Components.drain(5);
     }
 
     private static java.awt.Component focusOwner()
