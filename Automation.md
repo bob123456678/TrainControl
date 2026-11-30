@@ -228,7 +228,7 @@ Everything else about a station is in its `Station Settings`: its name, whether 
 - `Advanced`, folded away until you open it, and marked with a `*` while a setting under it is not at its default (or, for several stations, while they differ on one): `Importance` (higher is chosen first; 0 is the default; a negative one makes the station a last choice, though how much that matters depends on the Routing Logic), `Speed into here` (trains run at this percentage of their speed on the track leading in), `Allowed trains` and `Unavailable while`.
     - `Allowed trains` is `All`, `Blacklist` or `Whitelist`. For the last two, the pencil beside it opens the list of trains. A blacklisted train may not stop here, though it can still pass through; on a sensor that is not a station it may not pass at all. On a whitelist only the trains you pick are allowed: every other train, including any you add later, is kept out, and an empty whitelist keeps every train out. Going back to `All` keeps the list for next time.
     - `Different per side`, at the end of the `Allowed trains` row, gives each side trains arrive from its own lists. The row then says `Set per side, under each heading`, and a row for each side, such as `Allowed from the north`, appears under `Trains can stop here` (which trains arriving from that side may stop here) and under `Trains can pass through` (which may pass without stopping). Each is `All`, `Blacklist` or `Whitelist`, with its own list behind the pencil beside it. The rows under a heading are grayed while it is unticked, so on a sensor that is not a station only the rows under `Trains can pass through` matter. The red X on the `Allowed trains` row, or unticking `Different per side` while the sides differ, asks and then puts every side back to one list of `All`. Where every side's lists agree, the setup is saved just as with one list. A train kept out under `Trains can pass through` from a side may not stop there and then carry on either: it can only leave the way it came, by changing direction.
-    - To make one train turn around at a station while others run through, keep that train out under `Trains can pass through` for the side it arrives from, and set `Changing direction` to `May`. For example, on a sensor where every train runs from north to east without stopping, only the railcar MX 26 may run through from the east, and the train Q arriving from the east must turn around. Under `Trains can stop here`, `Allowed from the north` is a whitelist with nobody on it and `Allowed from the east` is a whitelist with Q; under `Trains can pass through`, `Allowed from the north` is `All` and `Allowed from the east` is a whitelist with MX 26; `Changing direction` is `May`. The setup check warns where a train kept out under `Trains can pass through` cannot change direction, as it would be stuck there.
+    - To make one train turn around at a station while the others run through, see [Example 5](#example-5-one-train-turns-around-at-a-station-the-others-run-through). The setup check warns where a train kept out under `Trains can pass through` cannot change direction, as it would be stuck there.
     - `Unavailable while` lists other stations that keep trains away from this one while they are occupied.
 
 **`Presets`**, at the top of the right-hand column (above the other settings when you set several stations at once), has five buttons: `Station`, `Terminus`, `Parking`, `Reversing` and `Off`. Each sets the settings in its row of the table below and leaves everything else as it was. A button shows as pressed whenever those settings match its row, however they got there.
@@ -501,6 +501,32 @@ Set `Track Directions` to `Station Arrivals` to see, for every station at once, 
 
 ---
 
+## Example 5: one train turns around at a station, the others run through
+
+A station on a through line, Dunmore, with track to the west and to the east. The locomotive Q must stop at Dunmore when it comes from the east and turn around there. Every other train runs through Dunmore without stopping.
+
+```
+    [ A ]=========[ Dunmore ]=========[ B ]
+      west                              east
+```
+
+**What to set.** Right-click Dunmore and open `Station Settings...`.
+
+1. Set `Changing direction` to `May`.
+2. Under `Advanced`, tick `Different per side` at the end of the `Allowed trains` row. Each side now has its own rows under `Trains can stop here` and under `Trains can pass through`.
+3. Under `Trains can pass through`, set `Allowed from the east` to `Blacklist` and put Q on it. Leave `Allowed from the west` at `All`. Q may no longer run over Dunmore from the east, so it can only turn there.
+4. Under `Trains can stop here`, set `Allowed from the east` to `Whitelist` with Q on it, so Q is the only train that may stop there from the east. Set `Allowed from the west` to `Whitelist` with nobody on it, so no train stops there from the west.
+5. In Q's `Locomotive Settings`, on the `Autonomy` tab, tick `Can change direction` in the `Reversible` row. A train that cannot change direction is never turned at a station where turning is optional.
+
+**What autonomy does.** It sends Q to Dunmore like any other destination. Q arrives from the east, stops, turns around and leaves toward the east again, the way it came. Every other train, and Q itself when it comes from the west, runs over Dunmore without stopping.
+
+**What it does not do.**
+
+- Q turns around only when Dunmore is where it was sent. Full autonomy never turns a train partway through a trip, so it never routes Q through Dunmore to turn it on the way somewhere else. Return Home, a trip you send by hand and the staging planner may turn a train on the way.
+- Q cannot stop at Dunmore and carry on in the direction it was going, as the blacklist under `Trains can pass through` forbids it. Without `Changing direction` set to `May`, Q would be stuck there, and the setup check warns about it.
+
+---
+
 ## Track lengths
 
 Nothing above this section needs lengths. A layout with none set works: TrainControl then does not judge whether a train fits anywhere. Lengths only ever **refuse**. They stop a train being sent somewhere it physically will not fit, and they tell TrainControl that a long train standing at a short platform hangs back over the track behind it.
@@ -764,7 +790,7 @@ Change any of these and every configuration sees the change.
 - each station's home locomotive, longest train, importance, speed and the locomotives kept out of it
 - the settings in [Autonomy settings](#autonomy-settings), including how trains pick their route, and the timetable
 
-So two configurations can offer different routes over the same track. Whether trains may or must change direction at a station changes the routes that use it: where trains *may* change direction, autonomy can also turn trains around there; where they *must*, every train that arrives turns around. Autonomy and the trips you send by hand never route through a station trains cannot pass through. What two configurations cannot differ in is the track itself, its directions, its links, or which pages are in play: those belong to every configuration at once.
+So two configurations can offer different routes over the same track. Whether trains may or must change direction at a station changes the routes that use it: where trains *may* change direction, a train sent there can turn around and carry on (full autonomy never turns a train partway through a trip); where they *must*, every train that arrives turns around. Autonomy and the trips you send by hand never route through a station trains cannot pass through. What two configurations cannot differ in is the track itself, its directions, its links, or which pages are in play: those belong to every configuration at once.
 
 ---
 
