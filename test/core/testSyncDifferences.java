@@ -218,10 +218,10 @@ public class testSyncDifferences
     }
 
     /**
-     * The rows: one per locomotive here that differs, by name with ignored ones last; a swap's rows say to rename one by
+     * The rows: one per locomotive here that differs, by name, an ignored one too; a swap's rows say to rename one by
      * hand; two here at one address are no row.  An empty station list has none.
      *
-     * MUTATION: in `RenameProposals`, sort without `isSyncIgnored`.
+     * MUTATION: in `RenameProposals`, sort ignored ones last.
      */
     @Test(timeOut = 120000)
     public void testTheRowsAndWhatTheyCount() throws Exception
@@ -237,7 +237,7 @@ public class testSyncDifferences
             RenameProposals d = rig.model.getRenameProposals(true);
 
             assertEquals(d.getRows().stream().map(r -> r.loco.getName()).collect(Collectors.toList()),
-                Arrays.asList("SD B", "SD C", "SD D", "SD A"), "the rows or their order");
+                Arrays.asList("SD A", "SD B", "SD C", "SD D"), "the rows or their order");
             assertEquals(row(rig, d, "SD C").whyNot(true), I18n.f("sync.ui.whyCycle", "SD C", "SD D"),
                 "a swap's row does not say to rename one by hand");
             assertNull(row(rig, d, "SD B").whyNot(true));
@@ -481,6 +481,56 @@ public class testSyncDifferences
 
             assertFalse(rig.model.wasLastSyncPartial(), "precondition: the locomotive list did not read");
             assertFalse(x.keepsItsNameOver("SD Y"), "a full sync kept a station name the station no longer lists");
+        }
+    }
+
+    /**
+     * A multi-unit head set up here at another locomotive's address, which the station has under its own name, is no
+     * row: both stay, and nothing is asked.  A head alone at the address the station names otherwise is still offered
+     * the rename (FR-247).
+     *
+     * MUTATION: in `MarklinControlStation.differences`, leave out the `hasLinkedLocomotives` skip, and the head is
+     * offered a rename that deletes the other.
+     */
+    @Test(timeOut = 120000)
+    public void testAMultiUnitBesideAnotherLocomotiveAtItsAddressIsNoRow() throws Exception
+    {
+        try (StationRig rig = rig(station("SD ICE", 1, "SD Lone2", 2)))
+        {
+            here(rig, "SD ICE", 1, "SD Member", 5, "SD MU", 1, "SD Lone", 2, "SD Member2", 6);
+            assertEquals(rig.model.getLocByName("SD MU").setLinkedLocomotives(Collections.singletonMap("SD Member",
+                1.0)), 1, "precondition: the head was not linked");
+            assertEquals(rig.model.getLocByName("SD Lone").setLinkedLocomotives(Collections.singletonMap("SD Member2",
+                1.0)), 1, "precondition: the lone head was not linked");
+            RenameProposals d = synced(rig);
+
+            assertEquals(d.getRows().stream().map(r -> r.loco.getName() + " to " + r.stationName).collect(
+                Collectors.toList()), Collections.singletonList("SD Lone to SD Lone2"), "the rows");
+            assertEquals(d.getRefusedCount(), 0, "something was declined");
+            assertNotNull(rig.model.getLocByName("SD ICE"), "the head's neighbor is gone");
+        }
+    }
+
+    /**
+     * The station's rename of a locomotive here is offered with a multi-unit set up beside it at its address, as
+     * without one: the multi-unit is no second match for the station's locomotive there.
+     *
+     * MUTATION: in `MarklinControlStation.differences`, leave out the `hasLinkedLocomotives` filter, and the rename is
+     * declined as an ambiguous address.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLocomotiveBesideAMultiUnitIsOfferedItsStationRename() throws Exception
+    {
+        try (StationRig rig = rig(station("SD ICE2", 1)))
+        {
+            here(rig, "SD ICE", 1, "SD Member", 5, "SD MU", 1);
+            assertEquals(rig.model.getLocByName("SD MU").setLinkedLocomotives(Collections.singletonMap("SD Member",
+                1.0)), 1, "precondition: the head was not linked");
+            RenameProposals d = synced(rig);
+
+            assertEquals(d.getRows().stream().map(r -> r.loco.getName() + " to " + r.stationName).collect(
+                Collectors.toList()), Collections.singletonList("SD ICE to SD ICE2"), "the rows");
+            assertEquals(d.getRefusedCount(), 0, "the rename was declined");
         }
     }
 

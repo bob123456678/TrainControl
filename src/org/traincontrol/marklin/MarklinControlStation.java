@@ -1385,8 +1385,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // A name the station lists twice is offered no address: either may be this one
             MarklinLocomotive elsewhere = addressedElsewhere(l);
             if (elsewhere != null && stationNames.get(l.getName()) == 1) addressedAt.put(elsewhere, l);
-            List<MarklinLocomotive> matches = byAddress.get(l.getIntUID());
-            if (matches == null) continue;
+            List<MarklinLocomotive> matches = byAddress.getOrDefault(l.getIntUID(), Collections.emptyList());
+            // A multi-unit set up here beside another locomotive at its address is never that one's match (OB-542)
+            if (matches.size() > 1) matches = matches.stream().filter(m -> !m.hasLinkedLocomotives()).collect(
+                Collectors.toList());
+            if (matches.isEmpty()) continue;
             // Checked after the match lookup so a Central Station duplicate with no local counterpart
             // stays silent - there is nothing to propose for it either way
             if (parsedCountByAddress.get(l.getIntUID()) > 1)
