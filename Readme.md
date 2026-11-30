@@ -474,6 +474,7 @@ Tab icons provided by Freepik.
             - In simulation, `Simulate` in `Autonomy Settings` is ticked by itself and grayed, so autonomy always simulates and starting it no longer asks about `Simulate`.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
+            - The `Log` tab now keeps five times as many lines.
             - The lower right of the main window shows a small dot in green, yellow or red beside the Central Station's answer time, which now shows in full past one second (for example `4500 ms`) and as `>10 s` past ten seconds.
             - When the Central Station stops answering, a turning red mark says `Reconnecting...` while TrainControl reaches it again by itself; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.
             - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
@@ -489,6 +490,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Sync failed` message could be hidden behind other TrainControl windows when you synced with the Central Station with `Window Always on Top` ticked.
             - Fixed a bug where the `Exit Guard Signal...` and `Entry Guard Signal...` windows could fall behind the editor when you picked a guard signal in `Station Settings`.
             - Fixed a bug where the route list could be left partly drawn, or a route's right-click menu not open, when a sync with the Central Station or `Enable Auto Execution` changed a route in the `Routes` tab.
+            - Fixed a bug where the locomotive keys did nothing when you pressed them after clicking into the text in the `Log` tab.
             - Fixed a bug where `Alle stoppen` was cut off on the `Locomotive Control` tab in German on Linux.
             - Fixed a bug where the `Overall Runtime` and `Today’s Runtime` headings were cut off on the `Statistics` tab on Linux.
             - Fixed a bug where `Exclude Page` was cut off when setting up autonomy in the track diagram editor in German on Linux.
