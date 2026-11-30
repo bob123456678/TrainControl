@@ -162,7 +162,7 @@ Conditional routes can be defined for semi-automatic layout operation, such as s
 
 In addition to all Central Station functionality, complex logical expressions are supported.
 
-A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  `Stop & Reverse Direction` turns a locomotive the other way from whichever way it faces when that step runs.  This also stops the locomotive, so to keep it moving, add a `Locomotive Speed` step after it.
+A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  `Loc. Stop & Reverse Direction` turns a locomotive the other way from whichever way it faces when that step runs.  This also stops the locomotive, so to keep it moving, add a `Locomotive Speed` step after it.
 
 ![TrainControl's route editor: each command a row of dropdowns, and its conditions in outlined groups, each with its rule written on its outline](assets/ui_route3.png?raw=true)
 
@@ -474,12 +474,13 @@ Tab icons provided by Freepik.
             - In simulation, `Simulate` in `Autonomy Settings` is ticked by itself and grayed, so autonomy always simulates and starting it no longer asks about `Simulate`.
         - Interface
             - The `Log` tab has `Info`, `Warnings` and `Errors` boxes: untick one to hide those messages, tick it to see them again; `Export Log...` saves what is shown.
+            - The `Log` tab now keeps five times as many lines.
             - The lower right of the main window shows a small dot in green, yellow or red beside the Central Station's answer time, which now shows in full past one second (for example `4500 ms`) and as `>10 s` past ten seconds.
             - When the Central Station stops answering, a turning red mark says `Reconnecting...` while TrainControl reaches it again by itself; when TrainControl started without reaching one, `Not Connected`; in simulation, a yellow triangle says `Simulation Mode`.
             - In simulation, the start button above the track diagram and the diagram's right-click menu read `Simulate Autonomous Operation`, `Echo Sent Commands` stays on, and the line beside `Primary Keyboard Controls` is left blank.
             - A sync can now be canceled while TrainControl is still waiting for the Central Station to answer: `Cancel` stops waiting and leaves everything as it was. Once data arrives, the sync finishes. If you cancel during `Switch to Central Station Layout`, or while the copy opens after `Download Central Station Layout Files...`, you stay on the layout you had, and a message says where the copy was saved.
         - Routes
-            - You can now add `Stop & Reverse Direction` to a route: it turns a locomotive around from whichever way it faces.
+            - You can now add `Loc. Stop & Reverse Direction` to a route: it turns a locomotive around from whichever way it faces.
     - Bug Fixes
         - Interface
             - Fixed a bug where the main window opened in the top left corner of the screen instead of the middle when TrainControl started for the first time or with `Remember Window Locations` unticked.
@@ -489,6 +490,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Sync failed` message could be hidden behind other TrainControl windows when you synced with the Central Station with `Window Always on Top` ticked.
             - Fixed a bug where the `Exit Guard Signal...` and `Entry Guard Signal...` windows could fall behind the editor when you picked a guard signal in `Station Settings`.
             - Fixed a bug where the route list could be left partly drawn, or a route's right-click menu not open, when a sync with the Central Station or `Enable Auto Execution` changed a route in the `Routes` tab.
+            - Fixed a bug where the locomotive keys did nothing when you pressed them after clicking into the text in the `Log` tab.
             - Fixed a bug where `Alle stoppen` was cut off on the `Locomotive Control` tab in German on Linux.
             - Fixed a bug where the `Overall Runtime` and `Today’s Runtime` headings were cut off on the `Statistics` tab on Linux.
             - Fixed a bug where `Exclude Page` was cut off when setting up autonomy in the track diagram editor in German on Linux.
@@ -507,8 +509,9 @@ Tab icons provided by Freepik.
             - Fixed a bug where locomotives set to `Ignore` were listed again in the `Sync With Central Station` table when you used `Sync Database w/ Central Station`.
         - Routes
             - Fixed a bug where hand-made speed and direction steps for one locomotive were merged when using `Capture from the layout` in the route editor.
+            - Fixed a bug where a new command was not scrolled into view and selected when you added it with `Add Command` or `Capture from the layout` in the route editor.
     - Notes
-        - If you go back to 3.1.2 after adding `Stop & Reverse Direction` to a route, 3.1.2 still opens your locomotive database but runs that step as a plain change of direction to forward.
+        - If you go back to 3.1.2 after adding `Loc. Stop & Reverse Direction` to a route, 3.1.2 still opens your locomotive database but runs that step as a plain change of direction to forward.
         - If you go back to 3.1.2 after ticking `Different per side` for `Allowed trains` in `Station Settings`, 3.1.2 ignores the lists per side and uses the station's one `Allowed trains` list.
 * v3.1.2 [11/27/2026]
     - New Features

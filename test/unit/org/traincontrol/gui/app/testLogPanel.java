@@ -173,6 +173,9 @@ public class testLogPanel
         assertNull(panel.iconFor(Level.INFO), "a notice is marked");
     }
 
+    /** The notices of 100 characters that fill the cap. */
+    private static final int FULL = LogPanel.MAX_CHARS / 100;
+
     /** Logs `count` notices of 100 characters each, stamp and line break included. */
     private static void hundreds(LogPanel panel, int count)
     {
@@ -193,15 +196,34 @@ public class testLogPanel
 
         panel.log("older warning", Level.WARNING);
         panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
-        hundreds(panel, 999);
+        hundreds(panel, FULL - 1);
 
         String text = Components.onTheEventThread(settled(panel)::text);
 
         assertEquals(text.length(), LogPanel.MAX_CHARS, "the text is not cut at the cap");
-        assertTrue(Pattern.compile("^" + STAMP + String.format("%090d", 998) + "\n").matcher(text).find(),
+        assertTrue(Pattern.compile("^" + STAMP + String.format("%090d", FULL - 2) + "\n").matcher(text).find(),
             "the newest entry is not on top");
-        assertEquals(levels(panel, 1001)[999], Level.WARNING, "the warning whose first line shows lost its mark");
-        assertEquals(levels(panel, 1001)[1000], Level.INFO, "the warning cut off entirely is still remembered");
+        assertEquals(levels(panel, FULL + 1)[FULL - 1], Level.WARNING,
+            "the warning whose first line shows lost its mark");
+        assertEquals(levels(panel, FULL + 1)[FULL], Level.INFO, "the warning cut off entirely is still remembered");
+    }
+
+    /**
+     * The log keeps half a million characters, about five thousand lines (OB-546): 150,000 stay whole, oldest last.
+     *
+     * MUTATION: put `LogPanel.MAX_CHARS` back to 100000, and the oldest lines are cut.
+     */
+    @Test
+    public void testTheLogKeepsFiveTimesAsMuchAsBefore() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        hundreds(panel, 1500);
+
+        String text = Components.onTheEventThread(settled(panel)::text);
+
+        assertEquals(text.length(), 150000, "the log cut lines short of half a million characters");
+        assertTrue(text.endsWith(String.format("%090d", 0) + "\n"), "the oldest line is gone");
     }
 
     /**
@@ -216,12 +238,12 @@ public class testLogPanel
         LogPanel panel = Components.onTheEventThread(LogPanel::new);
 
         panel.log("cut warning", Level.WARNING);
-        hundreds(panel, 1000);
+        hundreds(panel, FULL);
 
         String text = Components.onTheEventThread(settled(panel)::text);
 
         assertTrue(text.endsWith(String.format("%090d", 0) + "\n"), "the cut is not at a line break");
-        assertEquals(levels(panel, 1001)[1000], Level.INFO, "the empty line left by the cut is marked");
+        assertEquals(levels(panel, FULL + 1)[FULL], Level.INFO, "the empty line left by the cut is marked");
     }
 
     private static void tick(JCheckBox box, boolean on) throws Exception
@@ -313,7 +335,7 @@ public class testLogPanel
     }
 
     /**
-     * The cap counts the hidden lines too: with notices hidden, a thousand of them cut the older warning, and ticking
+     * The cap counts the hidden lines too: with notices hidden, a capful of them cut the older warning, and ticking
      * Info shows exactly the capped text.
      *
      * MUTATION: in `LogPanel.trim`, count only the shown lines, and the older warning is still there.
@@ -325,7 +347,7 @@ public class testLogPanel
 
         panel.log("older warning", Level.WARNING);
         tick(panel.infoBox, false);
-        hundreds(panel, 1000);
+        hundreds(panel, FULL);
         assertEquals(shown(panel), "", "the warning outlived the cap");
 
         tick(panel.infoBox, true);
@@ -346,12 +368,55 @@ public class testLogPanel
 
         panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
         tick(panel.warningBox, false);
-        hundreds(panel, 999);
+        hundreds(panel, FULL - 1);
 
-        // 210 and 99900 are 110 over the cap, all taken from the hidden warning
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), 99900, "the shown text was cut");
+        // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
+        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
+            "the shown text was cut");
 
         tick(panel.warningBox, true);
         assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+    }
+
+    /**
+     * The boxes sit flush with the log's left edge and take no keyboard from the window's keys, and a triangle sits
+     * right beside its own box, clearly nearer to it than to the next box (OB-549).
+     *
+     * MUTATION: in `LogPanel.box`, drop `box.setFocusable(false)`; give the row's FlowLayout its old gap of 8 (flush
+     * and spacing); drop the strut of 3 (beside).
+     */
+    @Test
+    public void testTheBoxesSitFlushAndEachTriangleBesideItsOwn() throws Exception
+    {
+        int[] measured = Components.onTheEventThread(() ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            panel.doLayout();
+            java.awt.Container row = panel.warningBox.getParent();
+            row.doLayout();
+
+            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
+            java.awt.Component triangle = null;
+            for (java.awt.Component part : row.getComponents())
+            {
+                if (triangle == null && part instanceof javax.swing.JLabel && part.getX() > panel.warningBox.getX())
+                {
+                    triangle = part;
+                }
+            }
+            JCheckBox box = panel.warningBox;
+            JCheckBox next = panel.errorBox;
+            int focusable = 0;
+            for (JCheckBox each : new JCheckBox[] {panel.infoBox, box, next}) if (each.isFocusable()) focusable++;
+            return new int[] {row.getX() + panel.infoBox.getX() + panel.infoBox.getInsets().left - log.getX(),
+                triangle.getX() - (box.getX() + box.getWidth() - box.getInsets().right),
+                next.getX() + next.getInsets().left - triangle.getX() - triangle.getWidth(), focusable};
+        });
+
+        assertEquals(measured[3], 0, "boxes that take the keyboard from the locomotive keys");
+        assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
+        assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
+            + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
     }
 }
