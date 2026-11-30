@@ -2242,7 +2242,7 @@ public class testRoutes
         assertEquals(saved.getCommandConfig().get(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
             "3.1.2 would not read the database's reversal as Forward: " + saved);
         assertTrue(saved.isLocomotiveReverse(), "this version read its own save as something else: " + saved);
-        assertTrue(saved.toString().startsWith("Stop & Reverse Direction:"), "the log names the reversal as something"
+        assertTrue(saved.toString().startsWith("Loc. Stop & Reverse Direction:"), "the log names the reversal as something"
             + " else: " + saved);
     }
 
