@@ -654,6 +654,9 @@ public final class AutonomyLifecycle
     {
         // While it cannot be written, a warning over c (worded for a sync) names it; Retry asks again, Cancel refuses
         Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
+        // A held folder is read again below: a reload, refused first as a sync's is while a run or an editor holds it
+        if (ui.heldLayoutFolder() != null && (RunGates.refuseWhileAutonomyRunning(ui, c)
+            || RunGates.refuseALinkOrSyncWhileEditorOpen(ui, c))) return false;
         for (String where = unwritable(c); where != null; where = unwritable(c))
         {
             if (JOptionPane.showOptionDialog(c, I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten",

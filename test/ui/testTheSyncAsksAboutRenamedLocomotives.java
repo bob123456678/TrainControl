@@ -716,7 +716,6 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
         for (boolean sync : new boolean[] {false, true})
         {
-            java.io.File root = Files.createTempDirectory("tc-sync-held").toFile();
             List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
 
             // The folder is put back at the first refusal; a second is canceled
@@ -737,8 +736,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 }
                 return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
             });
-                StationRig rig = new StationRig(root, StandInStation.cs3("260", INFO), true, true,
-                    new java.io.File(root, "none")))
+                StationRig rig = heldAtTheStart())
             {
                 TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
 
@@ -768,6 +766,71 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 }
             }
         }
+    }
+
+    /**
+     * With a run or an editor up, Save's rename while the folder held at the start reads again is refused as a sync is,
+     * before the folder is read: nothing is reloaded under them, the folder stays held and the name stays (OB-537).
+     *
+     * MUTATION: in `AutonomyLifecycle.setupTakesLocomotiveEdits`, leave out the run or the editor gate, and this fails.
+     */
+    @Test(timeOut = 400000)
+    public void testAHeldFolderIsNotReadAgainUnderARunOrAnEditor() throws Exception
+    {
+        final String old = "B4 held";
+        for (boolean running : new boolean[] {true, false})
+        {
+            try (Answering answering = Answering.start(m -> Answering.pressAt(0)); StationRig rig = heldAtTheStart())
+            {
+                TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+                org.traincontrol.automation.Layout railway = new org.traincontrol.automation.Layout(rig.model);
+                try
+                {
+                    assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
+                    assertNotNull(rig.model.getLayoutFolderHeld(), "precondition: the start held no folder");
+                    // The folder would read now, so only the gates keep it held
+                    support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(
+                        TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "")));
+                    renamedHere(rig, old);
+                    Locomotive loc = rig.model.getLocByName(old);
+                    java.util.function.Supplier<List<?>> shown = () -> rig.model.getLayoutList().stream()
+                        .map(rig.model::getLayout).collect(java.util.stream.Collectors.toList());
+                    List<?> pages = shown.get();
+                    int before = answering.asked().size();
+                    if (running) Reflect.set(MarklinControlStation.class, rig.model, "autoLayout", railway);
+                    railway.setStagingInProgress(running);
+                    Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", !running);
+                    Object actions = Reflect.get(TrainControlUI.class, ui, "locomotiveActions");
+                    java.lang.reflect.Method save = Reflect.method(actions.getClass(), "writeNameAndAddress",
+                        java.awt.Component.class, Locomotive.class, String.class, String.class,
+                        Locomotive.decoderType.class);
+                    Object done = Components.onTheEventThread(() -> save.invoke(actions, ui, loc, old + " new", "",
+                        loc.getDecoderType()));
+                    assertEquals(done, Boolean.FALSE, "Save was not refused, running: " + running);
+                    List<String> said = answering.asked();
+                    assertEquals(said.subList(before, said.size()), Arrays.asList(I18n.t(running ? "autolayout.ui"
+                        + ".errorCannotEditLocomotivesWhileRunning" : "loc.ui.errorEditorOpenNoLinkOrSync")),
+                        "not the gate's refusal alone, running: " + running);
+                    assertEquals(loc.getName(), old, "the rename was made, running: " + running);
+                    assertNotNull(rig.model.getLayoutFolderHeld(), "the folder was read again, running: " + running);
+                    assertEquals(shown.get(), pages, "the pages were reloaded, running: " + running);
+                }
+                finally
+                {
+                    railway.setStagingInProgress(false);
+                    Reflect.set(MarklinControlStation.class, rig.model, "autoLayout", null);
+                    Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", false);
+                    SwingUtilities.invokeAndWait(ui::dispose);
+                }
+            }
+        }
+    }
+
+    /** A station rig whose layout folder, empty, is held from the start (D224). */
+    private static StationRig heldAtTheStart() throws Exception
+    {
+        java.io.File root = Files.createTempDirectory("tc-sync-held").toFile();
+        return new StationRig(root, StandInStation.cs3("260", INFO), true, true, new java.io.File(root, "none"));
     }
 
     /** The station's locomotive at address 10 held here as `old`, as though renamed at the station since. */

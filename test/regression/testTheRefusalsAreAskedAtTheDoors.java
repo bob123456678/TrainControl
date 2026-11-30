@@ -216,6 +216,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         {"    static void open(TrainControlUI ui, Component source)", AUTONOMY,
             "Import from CSV adds, merges and re-addresses locomotives (FR-049); asked again after its question, as a"
             + " run can begin behind it"},
+        {"    boolean setupTakesLocomotiveEdits(Component c, boolean sync)",
+            AUTONOMY + "|refuseALinkOrSyncWhileEditorOpen(",
+            "a layout folder held since the start is read again here, a reload no run or open editor may have under it"},
         // Not the excluded-page label (`openAutonomyEditorIfItCan`): opening with an editor already open is not refused
         // anywhere (`openLayoutEditor` brings that window forward), and asking the refusal first would show "Close the
         // editor first" in exactly the state that item handles.
