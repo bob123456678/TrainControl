@@ -469,7 +469,9 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - In `Station Settings`, with `Different per side` ticked, the `Trains can stop here` list for a side trains cannot arrive from is grayed out, and hovering over it says why.
+            - Hovering over the grayed `Simulate` box in `Autonomy Settings` now says how to start simulation mode.  Run `java -jar TrainControl.jar 0 debug simulate`.
         - Interface
+            - The route command names now say `Locomotive` in full everywhere, so `Locomotive Stop & Reverse Direction` no longer starts with `Loc.` beside the other `Locomotive` commands.
             - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
             - The keyboard tab has a `Show Counts` checkbox that shows on each key how many times its accessory has been switched, and a `Reset Counts` button that sets every count back to zero, after asking.
     - Bug Fixes

@@ -507,6 +507,43 @@ public class testMessageBundles
     }
 
     /**
+     * No route-command kind shortens "locomotive" in any language (FR-290): Loc., Lok., Loco. and Locom. sat beside
+     * the full word in the one Kind list.  The grayed Simulate box's tooltip names the start option (FR-284).
+     *
+     * MUTATION: put "Loc. " back in the English LOCOMOTIVE_REVERSE kind, or the tooltip's start option out of any
+     * bundle, and this fails, naming the file.
+     */
+    @Test
+    public void testNoRouteKindAbbreviatesLocomotiveAndTheSimulateTipSaysHowToStart() throws Exception
+    {
+        File[] bundles = new File("src" + BUNDLE_DIR).listFiles((d, n) -> n.startsWith("messages") && n.endsWith(".properties"));
+
+        assertTrue(bundles != null && bundles.length >= 8, "the bundles were not found");
+
+        StringBuilder wrong = new StringBuilder();
+
+        for (File bundle : bundles)
+        {
+            java.util.Properties values = valuesOf(bundle);
+
+            for (String key : values.stringPropertyNames())
+            {
+                if (key.startsWith("route.kind.") && values.getProperty(key).matches("(?i).*\\blo[ck]o?m?\\.(\\s.*)?"))
+                {
+                    wrong.append("\n  ").append(bundle.getName()).append(' ').append(key).append(" = ").append(values.getProperty(key));
+                }
+            }
+
+            if (!values.getProperty("ui.main.tooltip.simulate", "").contains("TrainControl.jar 0 debug simulate"))
+            {
+                wrong.append("\n  ").append(bundle.getName()).append(" ui.main.tooltip.simulate does not say how to start");
+            }
+        }
+
+        assertEquals(wrong.toString(), "", "an abbreviated route kind or a Simulate tooltip without the start option:" + wrong);
+    }
+
+    /**
      * A bundle's key/value pairs.
      *
      * Read as ISO-8859-1, which is what Java 8's PropertyResourceBundle does, so what this sees is
