@@ -1036,6 +1036,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
            
         // Restore UI component state
         autonomySettingsTab.mountRoutingLogic();
+        autonomySettingsTab.alignSliders(jPanel3,
+            new JComponent[] {jLabel46, minDelay, jLabel47, maxDelay, jLabel49, preArrivalSpeedReduction, jLabel50,
+                atomicRoutes, turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture, simulate},
+            new JComponent[] {jLabel48, maxLocInactiveSeconds, jLabel43, defaultLocSpeed, jLabel44, maximumLatency,
+                jLabel53, maxActiveTrains, jLabel2, algorithmType});
         layoutMenus.buildDiagramDrawingMenu();
         layoutMenus.buildDiagramExportMenu();
         layoutMenus.mountRightClickTipsMenu();

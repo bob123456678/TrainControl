@@ -3,9 +3,15 @@ package org.traincontrol.gui;
 import java.awt.Dimension;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import javax.swing.GroupLayout;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.LayoutStyle;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
@@ -193,6 +199,44 @@ final class AutonomySettingsTab
     void minDelayMouseReleased(MouseEvent evt)
     {
         letGo(evt, () -> this.ui.getModel().getAutoLayout().setMinDelay(this.ui.minDelay().getValue()));
+    }
+
+    /**
+     * Lays the settings box out in two columns, each starting at one x on every row, so a long caption widens its
+     * column instead of pushing one slider, which keeps the form's 230 px; every slider keeps the widest number's room
+     * at its ends, so the tracks line up too (OB-547).
+     */
+    void alignSliders(JPanel box, JComponent[] left, JComponent[] right)
+    {
+        GroupLayout layout = (GroupLayout) box.getLayout();
+        List<JComponent> numbers = new ArrayList<>();
+        GroupLayout.ParallelGroup[] columns = {layout.createParallelGroup(GroupLayout.Alignment.LEADING, false),
+            layout.createParallelGroup(GroupLayout.Alignment.LEADING, false)};
+
+        for (int at = 0; at < 2; at++)
+        {
+            for (JComponent c : at == 0 ? left : right)
+            {
+                // No floor of its own: the routing choice's would be its longest rule
+                columns[at].addComponent(c, 0, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE);
+
+                if (c instanceof JSlider)
+                {
+                    for (Object n : Collections.list(((JSlider) c).getLabelTable().elements())) numbers.add((JComponent) n);
+                }
+            }
+        }
+
+        layout.setHorizontalGroup(layout.createSequentialGroup().addContainerGap().addGroup(columns[0])
+            .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED).addGroup(columns[1]).addGap(25));
+
+        int widest = numbers.stream().mapToInt(n -> n.getPreferredSize().width).max().orElse(0);
+
+        for (JComponent n : numbers)
+        {
+            n.setPreferredSize(new Dimension(widest, n.getPreferredSize().height));
+            n.setSize(n.getPreferredSize());
+        }
     }
 
     /**
