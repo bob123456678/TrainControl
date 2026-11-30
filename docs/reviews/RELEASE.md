@@ -52,6 +52,8 @@ The readiness page (`triagedb.py ledger`, `issues`, `check`, open findings, code
 
 The release itself: `IS_PRE_RELEASE` matches the kind of release, the GitHub release name carries `v{RELEASE}`, and the jar built by `ant package-for-store` is its first asset (the updater takes asset 0).
 
+Before the release is reported: `py -3 docs/tools/efficiency.py {RELEASE} --append`, on the machine that holds the session transcripts, writes the release's row into `efficiency.md` (tokens against bugs, features and lines); commit it. Until the tag exists the row reads "(to date)"; once it is tagged, run it again to close the row at the tag.
+
 ## Is the structure enough?
 
 - **Escape log** (`release/escapes.tsv`): every bug found after the freeze, by Adam, a user or anyone outside these steps, gets a row naming the step that should have caught it and what changed in that step's brief.
