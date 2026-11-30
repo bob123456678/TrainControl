@@ -8,6 +8,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
@@ -628,6 +629,149 @@ public class testBuildingARouteByHand
             closeEditors();
             model().deleteRoute(name);
         }
+    }
+
+    /**
+     * A capture selects its row but leaves the keyboard in the route's name, where the user is typing (OB-551): the next
+     * keys still go into the name, not into the captured row's address.  Add Command, the user's own add, does move it
+     * to the new row, as a click there would.
+     *
+     * MUTATION: pass true for focus in `appendCommand`'s `place` and the commands table takes the keyboard.
+     */
+    @Test
+    public void testACaptureLeavesTheKeyboardInTheName() throws Exception
+    {
+        final String name = PREFIX + "Typing";
+        List<RouteCommand> one = new ArrayList<>();
+        one.add(RouteCommand.RouteCommandAccessory(1, Accessory.accessoryDecoderType.MM2, true));
+
+        assertTrue(model().newRoute(name, one, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            final RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTextField field = beside(frame, "route.ui.frameName", JTextField.class);
+
+            Components.onTheEventThread(() -> field.requestFocusInWindow());
+            Components.settle();
+
+            assertSame(support.Keys.focusOwnerOf(frame), field, "precondition: the keyboard is in the route's name");
+
+            Components.onTheEventThread(() ->
+            {
+                frame.appendCommand(RouteCommand.RouteCommandAccessory(2, Accessory.accessoryDecoderType.MM2, false)
+                    .toLine(null));
+
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(shownAndSelected(commandTable(frame), 1), "shown, selected [1] at column " + COMMAND_TARGET,
+                "the capture did not add and select its row");
+            assertSame(support.Keys.focusOwnerOf(frame), field, "a capture took the keyboard from the route's name, so"
+                + " the next keys the user types edit the captured row");
+
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            Components.settle();
+
+            assertSame(support.Keys.focusOwnerOf(frame), commandTable(frame), "Add Command, the user's own add, left"
+                + " the keyboard off the new row, unlike a click on it");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /**
+     * The Kind cell opened on a Loc. Stop & Reverse Direction row shows the whole name in every language, and the open
+     * drop-down has room for every other kind's name too (OB-550): its arrow takes room the closed cell does not have.
+     *
+     * MUTATION: put back the Kind column's fixed preferred width of 170 and the opened cell cuts the name off in English.
+     */
+    @Test(timeOut = 240000)
+    public void testTheKindCellOpensWithTheWholeNameInEveryLanguage() throws Exception
+    {
+        final String name = PREFIX + "Turn back opened";
+        List<RouteCommand> one = new ArrayList<>();
+        one.add(RouteCommand.fromLine("locdir," + model().getLocList().get(0) + ",reverse", false));
+
+        assertTrue(model().newRoute(name, one, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            java.util.Map<String, List<String>> cut = support.LanguageFit.everyLanguage(language ->
+            {
+                RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+                Components.settle();
+
+                try
+                {
+                    return cutOffWhenOpened(commandTable(frame));
+                }
+                finally
+                {
+                    closeEditors();
+                }
+            });
+
+            assertTrue(cut.values().stream().allMatch(List::isEmpty), "the opened Kind cell cuts names off (name"
+                + " needed/room in pixels): " + cut);
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /** Opens line 0's Kind cell; each kind's name wider than the open drop-down's text room, and what it opened on. */
+    private static List<String> cutOffWhenOpened(final JTable commands)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+
+            commands.editCellAt(0, COMMAND_KIND);
+
+            javax.swing.JComboBox<?> combo = (javax.swing.JComboBox<?>) commands.getEditorComponent();
+            combo.validate();
+
+            if (!CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE).equals(combo.getSelectedItem()))
+            {
+                out.add("opened on " + combo.getSelectedItem());
+            }
+
+            java.lang.reflect.Method rect = javax.swing.plaf.basic.BasicComboBoxUI.class.getDeclaredMethod(
+                "rectangleForCurrentValue");
+            rect.setAccessible(true);
+            int room = ((java.awt.Rectangle) rect.invoke(combo.getUI())).width;
+
+            @SuppressWarnings("unchecked")
+            javax.swing.ListCellRenderer<Object> renderer = (javax.swing.ListCellRenderer<Object>) combo.getRenderer();
+
+            for (int i = 0; i < combo.getItemCount(); i++)
+            {
+                String label = String.valueOf(combo.getItemAt(i));
+                int needed = support.LanguageFit.requiredWidth(renderer.getListCellRendererComponent(
+                    new javax.swing.JList<>(), label, -1, false, false), label);
+
+                if (needed > room) out.add(label + " " + needed + "/" + room);
+            }
+
+            commands.getCellEditor().cancelCellEditing();
+
+            return out;
+        });
     }
 
     /** Scrolls the list to its top, the first line chosen, and gives the last line wholly in view. */
