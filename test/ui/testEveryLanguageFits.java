@@ -82,6 +82,51 @@ public class testEveryLanguageFits
     }
 
     /**
+     * The alignment rule can fail (FR-286): a field 3 px off its column, a combo box narrower than its twin, and a caption
+     * running into the field in its row are each found; the same controls in line, and an X button beside a field, are not.
+     *
+     * MUTATION: set `LanguageFit.COLUMN` to 0, so no two fields make a column, and the field 3 px off is not found.
+     */
+    @Test
+    public void testTheAlignmentRuleCanActuallyFail()
+    {
+        Display.needed("a font has to be measured");
+
+        javax.swing.JPanel form = new javax.swing.JPanel(null);
+        JLabel caption = new JLabel("Name");
+        javax.swing.JTextField one = new javax.swing.JTextField(10);
+        javax.swing.JTextField two = new javax.swing.JTextField(10);
+        javax.swing.JComboBox<String> three = new javax.swing.JComboBox<>(new String[] {"a"});
+        javax.swing.JComboBox<String> four = new javax.swing.JComboBox<>(new String[] {"b"});
+        javax.swing.JButton x = new javax.swing.JButton("X");
+
+        java.util.Arrays.asList(caption, one, two, three, four, x).forEach(form::add);
+        caption.setBounds(0, 0, 90, 24);
+        one.setBounds(100, 0, 120, 24);
+        two.setBounds(100, 30, 120, 24);
+        three.setBounds(100, 60, 120, 24);
+        four.setBounds(100, 90, 120, 24);
+        x.setBounds(104, 120, 24, 24);
+
+        assertEquals(LanguageFit.outOfLine(form), new ArrayList<String>(), "controls in line were called out of line");
+
+        two.setLocation(103, 30);
+        four.setSize(110, 24);
+        caption.setText("A caption far too long for its ninety pixels");
+        caption.setSize(caption.getPreferredSize().width, 24);
+
+        List<String> found = LanguageFit.outOfLine(form);
+
+        assertTrue(found.stream().anyMatch(f -> f.startsWith("text field") && f.contains("starts at x 103")),
+            "a field 3 px off its column was not found: " + found);
+        assertTrue(found.stream().anyMatch(f -> f.startsWith("combo box") && f.contains("110 px wide")),
+            "a combo box 10 px narrower than its twin was not found: " + found);
+        assertTrue(found.stream().anyMatch(f -> f.startsWith("caption")), "a caption over its field was not found: "
+            + found);
+        assertEquals(found.size(), 3, "more than the three were found: " + found);
+    }
+
+    /**
      * A checkbox's box counts (OB-523): FlatLaf draws it with no icon on the button, so the German Station Settings
      * box `autosetup.ui.stationMayChoose`, given only the room its words and insets need, is clipped; at its preferred
      * width it fits.
@@ -461,6 +506,9 @@ public class testEveryLanguageFits
      * Operation.
      *
      * MUTATION: give `ui.main.defaultLocSpeed` and `autolayout.ui.toggleRoutes` their old Spanish texts, and Spanish fails.
+     *
+     * The measure's alignment rule holds the Autonomy Settings sliders in line (OB-547).  MUTATION: drop
+     * `AutonomySettingsTab.alignSliders` from the constructor, and `maximumLatency`'s track is out of line in every language.
      */
     private static List<String> autoTabCut(TrainControlUI ui, String language)
     {
@@ -469,7 +517,6 @@ public class testEveryLanguageFits
         out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page", language, 3));
         out.addAll(panelCut(ui, "timetablePanel", "Timetable page", language, 2));
         out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
-        out.addAll(slidersOutOfLine(ui, language));
 
         javax.swing.JButton start;
 
@@ -488,101 +535,6 @@ public class testEveryLanguageFits
         out.addAll(panelCut(ui, "locCommandTab", "Locomotive Commands page in simulation", language, 3));
         start.setText(was);
         ui.validate();
-
-        return out;
-    }
-
-    /**
-     * The Autonomy Settings page's sliders stand in two columns: within each, every slider and its track start at one x
-     * and run one width; no caption overlaps a slider or its numbers, and none in the left column runs past its sliders,
-     * which would push the right column (OB-547: the clipping rule could not see either).
-     *
-     * MUTATION: drop `AutonomySettingsTab.alignSliders` from the constructor, and Spanish fails on `maximumLatency`;
-     * give `ui.main.preSpeedMulti` its old Polish text back, and Polish fails on that caption.
-     */
-    private static List<String> slidersOutOfLine(TrainControlUI ui, String language)
-    {
-        List<String> out = new ArrayList<>();
-        Map<javax.swing.JSlider, String> sliders = new LinkedHashMap<>();
-
-        try
-        {
-            for (java.lang.reflect.Field f : TrainControlUI.class.getDeclaredFields())
-            {
-                f.setAccessible(true);
-
-                if (f.get(ui) instanceof javax.swing.JSlider && javax.swing.SwingUtilities.isDescendingFrom(
-                    (java.awt.Component) f.get(ui), (java.awt.Component) support.Reflect.get(TrainControlUI.class, ui,
-                    "autoSettingsPanel"))) sliders.put((javax.swing.JSlider) f.get(ui), f.getName());
-            }
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the Autonomy Settings page's fields are gone: " + e);
-        }
-
-        assertTrue(sliders.size() >= 7, "the Autonomy Settings page showed only " + sliders.size() + " sliders");
-
-        java.awt.Container box = sliders.keySet().iterator().next().getParent();
-        Map<Boolean, String> first = new LinkedHashMap<>();
-        Map<Boolean, int[]> line = new LinkedHashMap<>();
-
-        for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
-        {
-            javax.swing.JSlider s = e.getKey();
-            java.awt.Rectangle track;
-
-            // Its track as it is painted: the slider works it out on a resize event, which has not run yet
-            try
-            {
-                support.Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
-                track = (java.awt.Rectangle) support.Reflect.get(javax.swing.plaf.basic.BasicSliderUI.class, s.getUI(),
-                    "trackRect");
-            }
-            catch (ReflectiveOperationException ex)
-            {
-                throw new AssertionError("a slider's track is out of reach: " + ex);
-            }
-
-            // Left column or right, by which half of the box the slider's middle falls in
-            boolean right = s.getX() + s.getWidth() / 2 > box.getWidth() / 2;
-            int[] here = {s.getX(), s.getWidth(), s.getX() + track.x, track.width};
-
-            if (!line.containsKey(right))
-            {
-                line.put(right, here);
-                first.put(right, e.getValue());
-            }
-            else if (!java.util.Arrays.equals(line.get(right), here))
-            {
-                out.add(language + " Autonomy Settings page: slider " + e.getValue() + " is out of line with "
-                    + first.get(right) + " in the " + (right ? "right" : "left") + " column (x, width, track x, "
-                    + "track width " + java.util.Arrays.toString(here) + " against "
-                    + java.util.Arrays.toString(line.get(right)) + ")");
-            }
-        }
-
-        int[] left = line.get(false);
-
-        for (java.awt.Component c : box.getComponents())
-        {
-            if (!c.isVisible() || !(c instanceof JLabel || c instanceof javax.swing.AbstractButton)) continue;
-
-            if (Math.abs(c.getX() - left[0]) <= LanguageFit.SLACK
-                && c.getX() + c.getWidth() > left[0] + left[1] + LanguageFit.SLACK)
-            {
-                out.add(language + " Autonomy Settings page: " + named(c) + " runs " + (c.getX() + c.getWidth()
-                    - left[0] - left[1]) + " px past the left column's sliders, pushing the right column");
-            }
-
-            for (Map.Entry<javax.swing.JSlider, String> e : sliders.entrySet())
-            {
-                java.awt.Rectangle both = e.getKey().getBounds().intersection(c.getBounds());
-
-                if (both.width > LanguageFit.SLACK && both.height > LanguageFit.SLACK)
-                    out.add(language + " Autonomy Settings page: " + named(c) + " overlaps slider " + e.getValue());
-            }
-        }
 
         return out;
     }

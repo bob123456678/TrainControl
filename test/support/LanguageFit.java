@@ -395,6 +395,8 @@ public final class LanguageFit
 
         titles(content, walk.found);
 
+        walk.found.addAll(alignment(window, language, frame));
+
         return walk.found;
     }
 
@@ -413,6 +415,400 @@ public final class LanguageFit
         }
 
         return found;
+    }
+
+    /**
+     * What is out of line on a window and on every tab of it, each shown in turn (FR-286).  Controls of one kind (slider,
+     * combo box, text field, spinner) in one container whose left edges lie within {@link #COLUMN} px of the next are a
+     * column, rows apart: they start at one x, run one width where they ask for one, and a slider's track starts and runs
+     * as its column's, and no caption standing over it runs past it into a column beside.  A caption's text overlaps no
+     * control or button by more than {@link #SLACK} px, and ends before the left edge of one in its row.  A finding goes
+     * to {@link #ALIGNMENT}, and with its page's picture and the components' bounds in it to `alignment.txt`;
+     * {@link #measure} counts each as text that does not fit.
+     */
+    public static List<String> alignment(String window, String language, RootPaneContainer frame)
+    {
+        JComponent content = (JComponent) frame.getContentPane();
+        Map<JTabbedPane, Integer> was = new LinkedHashMap<>();
+        List<String> found = new ArrayList<>();
+
+        alignPage(window + " (" + language + ")", content, content, found);
+
+        for (JTabbedPane tabs : tabbedPanes(content)) was.put(tabs, tabs.getSelectedIndex());
+
+        for (JTabbedPane tabs : was.keySet())
+        {
+            for (int at = 0; at < tabs.getTabCount(); at++)
+            {
+                // The tabs around it selected too, so a page inside another tab is laid out and shown
+                for (Component c = tabs; c != content; c = c.getParent())
+                {
+                    if (c.getParent() instanceof JTabbedPane) ((JTabbedPane) c.getParent()).setSelectedComponent(c);
+                }
+
+                tabs.setSelectedIndex(at);
+                ((Window) frame).validate();
+
+                String title = tabs.getTitleAt(at) == null || tabs.getTitleAt(at).trim().isEmpty()
+                    ? tabs.getToolTipTextAt(at) : tabs.getTitleAt(at);
+
+                if (tabs.getComponentAt(at) instanceof Container) alignPage(window + " (" + language + "), tab \""
+                    + oneLine(String.valueOf(title)) + "\"", (Container) tabs.getComponentAt(at), content, found);
+            }
+        }
+
+        for (Map.Entry<JTabbedPane, Integer> e : was.entrySet())
+        {
+            if (e.getValue() >= 0 && e.getValue() < e.getKey().getTabCount()) e.getKey().setSelectedIndex(e.getValue());
+        }
+
+        ((Window) frame).validate();
+        System.out.println("ALIGNMENT reach, " + window + " (" + language + "): " + REACH[0] + " columns, " + REACH[1]
+            + " captions beside a control, " + REACH[2] + " columns across panels");
+        REACH[0] = REACH[1] = REACH[2] = 0;
+
+        return found;
+    }
+
+    /** What {@link #alignment} finds in one container and those under it, for a claim's own control. */
+    public static List<String> outOfLine(Container in)
+    {
+        List<String> lines = new ArrayList<>();
+
+        alignIn(in, lines, new ArrayList<>());
+
+        return lines;
+    }
+
+    /** Left edges this close make one column of controls of a kind: nearer than two columns of fields ever stand. */
+    public static final int COLUMN = 40;
+
+    /** Every alignment finding so far, without its page: one line per cause in a window and language. */
+    public static final Set<String> ALIGNMENT = Collections.synchronizedSet(new java.util.LinkedHashSet<String>());
+
+    /** The columns and the captions beside a control {@link #alignment} has compared, its reach. */
+    private static final int[] REACH = new int[3];
+
+    private static void alignPage(String page, Container in, JComponent content, List<String> found)
+    {
+        List<String> lines = new ArrayList<>();
+        List<Component[]> parts = new ArrayList<>();
+        String shot = null;
+
+        alignIn(in, lines, parts);
+
+        Map<String, List<Component>> kinds = new LinkedHashMap<>();
+
+        gather(in, kinds);
+        columns(kinds, c -> SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), in), true, lines, parts);
+
+        for (int i = 0; i < lines.size(); i++)
+        {
+            if (!ALIGNMENT.add(page.replaceAll(", tab .*", "") + ": " + lines.get(i))) continue;
+
+            found.add(page + ": " + lines.get(i));
+            System.out.println("ALIGNMENT " + page + ": " + lines.get(i));
+
+            if (shot == null) shot = shoot(content, "align-" + ALIGNMENT.size() + ".png");
+
+            StringBuilder line = new StringBuilder(shot + "\t" + page + ": " + lines.get(i));
+
+            for (Component c : parts.get(i))
+            {
+                Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), content);
+
+                line.append('\t').append(r.x).append(',').append(r.y).append(',').append(r.width).append(',').append(r.height);
+            }
+
+            try
+            {
+                java.nio.file.Files.write(new File(OUT, "alignment.txt").toPath(), (line + System.lineSeparator())
+                    .getBytes("UTF-8"), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            }
+            catch (java.io.IOException ignored)
+            {
+                // As for the pictures: the printed line still says it
+            }
+        }
+    }
+
+    /** A control a column is made of, by kind, or null. */
+    private static String kind(Component c)
+    {
+        return c instanceof javax.swing.JSlider ? "slider" : c instanceof javax.swing.JComboBox ? "combo box"
+            : c instanceof javax.swing.JSpinner ? "spinner" : c instanceof javax.swing.JTextField ? "text field" : null;
+    }
+
+    private static void alignIn(Container parent, List<String> lines, List<Component[]> parts)
+    {
+        Map<String, List<Component>> kinds = new LinkedHashMap<>();
+        List<Component> controls = new ArrayList<>();
+        List<Component> captions = new ArrayList<>();
+
+        for (Component c : parent.getComponents())
+        {
+            if (!c.isVisible() || c.getWidth() <= 0 || c instanceof org.traincontrol.gui.LayoutLabel
+                || c instanceof org.traincontrol.gui.widgets.StationCaption) continue;
+
+            if (kind(c) != null) kinds.computeIfAbsent(kind(c), k -> new ArrayList<>()).add(c);
+
+            if (kind(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
+
+            if (kind(c) != null || c instanceof AbstractButton) controls.add(c);
+            else if (c instanceof JLabel && textOf(c) != null && !textOf(c).trim().isEmpty()) captions.add(c);
+            else if (c instanceof Container) alignIn((Container) c, lines, parts);
+        }
+
+        List<List<Component>> columns = columns(kinds, Component::getBounds, false, lines, parts);
+
+        // A caption over a column that runs past it pushes the column beside it (OB-547)
+        for (List<Component> column : columns)
+        {
+            int x = most(column, c -> c.getX()).getX();
+            int right = column.stream().mapToInt(c -> c.getX() + c.getWidth()).max().getAsInt();
+
+            if (columns.stream().noneMatch(o -> o.get(0).getX() >= right)) continue;
+
+            for (Component l : parent.getComponents())
+            {
+                String text = textOf(l);
+
+                if (text == null || text.trim().isEmpty() || !l.isVisible() || Math.abs(l.getX() - x) > SLACK) continue;
+
+                int ends = l.getX() + Math.min(l.getWidth(), requiredWidth(l, text));
+
+                if (ends > right + SLACK)
+                {
+                    lines.add("caption " + called(l) + " runs " + (ends - right) + " px past its column ("
+                        + called(column.get(0)) + "), pushing the column beside it");
+                    parts.add(new Component[] {l, column.get(0)});
+                }
+            }
+        }
+
+        for (Component l : captions)
+        {
+            String text = textOf(l);
+            int shows = Math.min(l.getWidth(), requiredWidth(l, text));
+            int align = ((JLabel) l).getHorizontalAlignment();
+            int from = align == JLabel.RIGHT || align == JLabel.TRAILING ? l.getWidth() - shows
+                : align == JLabel.CENTER ? (l.getWidth() - shows) / 2 : 0;
+            Rectangle drawn = new Rectangle(l.getX() + from, l.getY(), shows, l.getHeight());
+
+            for (Component c : controls)
+            {
+                Rectangle both = drawn.intersection(c.getBounds());
+                boolean row = c.getY() < l.getY() + l.getHeight() / 2 && l.getY() + l.getHeight() / 2 < c.getY() + c.getHeight();
+
+                if (row && l.getX() < c.getX()) REACH[1]++;
+
+                if (both.width > SLACK && both.height > SLACK)
+                {
+                    lines.add("caption " + called(l) + " overlaps " + called(c) + " by " + both.width + " x "
+                        + both.height + " px");
+                    parts.add(new Component[] {l, c});
+                }
+                else if (row && drawn.x < c.getX() && drawn.x + drawn.width > c.getX())
+                {
+                    lines.add("caption " + called(l) + " ends at x " + (drawn.x + drawn.width) + ", past the left edge of "
+                        + called(c) + " at x " + c.getX());
+                    parts.add(new Component[] {l, c});
+                }
+            }
+        }
+    }
+
+    /**
+     * Each kind's controls cut into columns by left edge in the frame `box` gives, checked; `across`, only pairs in two
+     * panels.  Returns the columns of one kind.
+     */
+    private static List<List<Component>> columns(Map<String, List<Component>> kinds,
+        java.util.function.Function<Component, Rectangle> box, boolean across, List<String> lines, List<Component[]> parts)
+    {
+        List<List<Component>> out = new ArrayList<>();
+
+        for (Map.Entry<String, List<Component>> e : kinds.entrySet())
+        {
+            List<Component> all = e.getValue();
+            List<Component> column = new ArrayList<>();
+
+            all.sort(java.util.Comparator.comparingInt(c -> box.apply(c).x));
+
+            for (Component c : all)
+            {
+                if (!column.isEmpty() && box.apply(c).x - box.apply(column.get(column.size() - 1)).x > COLUMN)
+                {
+                    if (column(e.getKey(), column, box, across, lines, parts)) out.add(column);
+
+                    column = new ArrayList<>();
+                }
+
+                column.add(c);
+            }
+
+            if (column(e.getKey(), column, box, across, lines, parts)) out.add(column);
+        }
+
+        return out;
+    }
+
+    /**
+     * One column's controls against its most common left edge, width among those asking for one, and slider track;
+     * whether it is a column of one kind.
+     */
+    private static boolean column(String kind, List<Component> column, java.util.function.Function<Component, Rectangle> box,
+        boolean across, List<String> lines, List<Component[]> parts)
+    {
+        int top = Integer.MAX_VALUE;
+        int bottom = Integer.MIN_VALUE;
+
+        for (Component c : column)
+        {
+            top = Math.min(top, box.apply(c).y + c.getHeight());
+            bottom = Math.max(bottom, box.apply(c).y);
+        }
+
+        // Rows apart, or it is a row of controls, not a column
+        if (column.size() < 2 || bottom < top
+            || across && column.stream().allMatch(c -> c.getParent() == column.get(0).getParent())) return false;
+
+        REACH[across ? 2 : 0]++;
+
+        boolean mixed = kind.equals("control");
+        String where = (across ? "across panels: " : "") + (mixed ? "mixed kinds: " : "");
+        Component at = most(column, c -> box.apply(c).x);
+
+        for (Component c : column)
+        {
+            if (box.apply(c).x != box.apply(at).x)
+            {
+                if (across && c.getParent() == at.getParent() || mixed && kind(c).equals(kind(at))) continue;
+
+                lines.add(where + kind + " " + called(c) + " starts at x " + box.apply(c).x + ", its column (" + called(at)
+                    + ") at x " + box.apply(at).x + " (widths " + c.getWidth() + ", " + at.getWidth() + ")");
+                parts.add(new Component[] {c, at});
+                continue;
+            }
+
+            if (mixed) continue;
+
+            List<Component> same = new ArrayList<>();
+
+            for (Component d : column)
+            {
+                if (box.apply(d).x == box.apply(at).x && d.getPreferredSize().width == c.getPreferredSize().width
+                    && (!across || d == c || d.getParent() != c.getParent())) same.add(d);
+            }
+
+            Component wide = most(same, d -> d.getWidth());
+
+            if (c.getWidth() != wide.getWidth())
+            {
+                lines.add(where + kind + " " + called(c) + " is " + c.getWidth() + " px wide at x " + box.apply(c).x + ", "
+                    + called(wide) + " " + wide.getWidth() + ", asking for the same " + c.getPreferredSize().width);
+                parts.add(new Component[] {c, wide});
+            }
+            else if (c instanceof javax.swing.JSlider)
+            {
+                same.removeIf(d -> d.getWidth() != c.getWidth());
+
+                Component track = most(same, d -> track(d).x * 10000 + track(d).width);
+
+                if (track(c).x != track(track).x || track(c).width != track(track).width)
+                {
+                    lines.add(where + "slider " + called(c) + " has its track at x " + (box.apply(c).x + track(c).x)
+                        + ", " + track(c).width + " px, " + called(track) + " at x " + (box.apply(c).x + track(track).x)
+                        + ", " + track(track).width + " px");
+                    parts.add(new Component[] {c, track});
+                }
+            }
+        }
+
+        return !mixed;
+    }
+
+    /** Every control of a column kind shown under `in`, by kind. */
+    private static void gather(Container in, Map<String, List<Component>> kinds)
+    {
+        for (Component c : in.getComponents())
+        {
+            if (!c.isVisible() || c.getWidth() <= 0) continue;
+
+            if (kind(c) != null) kinds.computeIfAbsent(kind(c), k -> new ArrayList<>()).add(c);
+
+            if (kind(c) != null) kinds.computeIfAbsent("control", k -> new ArrayList<>()).add(c);
+            else if (c instanceof Container && !(c instanceof AbstractButton)) gather((Container) c, kinds);
+        }
+    }
+
+    /** The component holding the most common value, the leftmost of those on a tie. */
+    private static Component most(List<Component> of, java.util.function.ToIntFunction<Component> value)
+    {
+        Component best = of.get(0);
+        int bestCount = 0;
+
+        for (Component c : of)
+        {
+            int count = (int) of.stream().filter(d -> value.applyAsInt(d) == value.applyAsInt(c)).count();
+
+            if (count > bestCount || count == bestCount && c.getX() < best.getX())
+            {
+                best = c;
+                bestCount = count;
+            }
+        }
+
+        return best;
+    }
+
+    /** A slider's track as it is painted, worked out now: the slider does it on a resize event, which may not have run. */
+    private static Rectangle track(Component slider)
+    {
+        javax.swing.JSlider s = (javax.swing.JSlider) slider;
+
+        if (!(s.getUI() instanceof javax.swing.plaf.basic.BasicSliderUI)) return new Rectangle();
+
+        try
+        {
+            Reflect.method(javax.swing.plaf.basic.BasicSliderUI.class, "calculateGeometry").invoke(s.getUI());
+
+            return new Rectangle((Rectangle) Reflect.get(javax.swing.plaf.basic.BasicSliderUI.class, s.getUI(), "trackRect"));
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("a slider's track is out of reach: " + e);
+        }
+    }
+
+    /** A control by the field holding it in the panels around it, else its name, text or class. */
+    private static String called(Component c)
+    {
+        for (Container at = c.getParent(); at != null; at = at.getParent())
+        {
+            for (Class<?> k = at.getClass(); k.getName().startsWith("org.traincontrol"); k = k.getSuperclass())
+            {
+                for (java.lang.reflect.Field f : k.getDeclaredFields())
+                {
+                    try
+                    {
+                        f.setAccessible(true);
+
+                        if (!f.getType().isPrimitive() && f.get(at) == c) return f.getName();
+                    }
+                    catch (ReflectiveOperationException | RuntimeException ignored)
+                    {
+                        // Not this field
+                    }
+                }
+            }
+        }
+
+        String text = textOf(c) != null ? textOf(c) : c instanceof javax.swing.JTextField
+            ? ((javax.swing.JTextField) c).getText() : c instanceof javax.swing.JComboBox
+            ? String.valueOf(((javax.swing.JComboBox<?>) c).getSelectedItem()) : null;
+
+        return c.getName() != null ? c.getName() : c.getClass().getSimpleName()
+            + (text == null || text.trim().isEmpty() ? "" : " \"" + oneLine(text) + "\"");
     }
 
     /** One walk of a window: what it found, each component counted once, and the picture it stands in. */
