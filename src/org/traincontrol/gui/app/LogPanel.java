@@ -116,10 +116,7 @@ public final class LogPanel extends JPanel
         add(this.scroll, BorderLayout.CENTER);
     }
 
-    /**
-     * A ticked box that shows or hides its type, followed close by the type's triangle when it has one; the first sits
-     * flush with the log's left edge, and none takes the keyboard from the window's keys (OB-549).
-     */
+    /** A type's show/hide box, its triangle close after; none takes the window's keys (OB-549). */
     private JCheckBox box(JPanel row, String key, Icon icon)
     {
         JCheckBox box = new JCheckBox(I18n.t(key), true);
