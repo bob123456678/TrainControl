@@ -447,9 +447,13 @@ public class testTheKeyMapReachesTheWholeWindow
                 java.awt.event.KeyEvent sent = hand(log, keptKeys[k][0], keptKeys[k][1]);
                 assertNotSame(field("theKeyTheMapAlreadySaw"), sent, names[k] + " is the log's, yet it reached the "
                     + "window's key table");
-                org.testng.Assert.assertFalse(Components.waitFor(() -> loc.getSpeed() != 50
-                    || loc.getDirection() != facing, 1500), names[k] + " is the log's, yet it changed the train: speed "
-                    + loc.getSpeed() + ", " + loc.getDirection());
+                // Control+Up after it lands one step above 50 only if the kept key left the train alone
+                hand(log, java.awt.event.KeyEvent.VK_UP, control);
+                org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 51 && loc.getDirection() == facing,
+                    5000), names[k] + " is the log's, yet it changed the train: speed " + loc.getSpeed() + ", "
+                    + loc.getDirection());
+                loc.setSpeed(50);
+                org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
                 assertSame(currentButton(), button, names[k] + " is the log's, yet it picked another button");
                 assertSame(ui.getButtonLocomotive(button), loc, names[k] + " is the log's, yet it changed the button");
             }

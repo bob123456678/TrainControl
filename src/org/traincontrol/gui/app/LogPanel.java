@@ -154,7 +154,6 @@ public final class LogPanel extends JPanel
     private static final List<Integer> MOVES = Arrays.asList(KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT,
         KeyEvent.VK_RIGHT, KeyEvent.VK_KP_UP, KeyEvent.VK_KP_DOWN, KeyEvent.VK_KP_LEFT, KeyEvent.VK_KP_RIGHT,
         KeyEvent.VK_HOME, KeyEvent.VK_END, KeyEvent.VK_PAGE_UP, KeyEvent.VK_PAGE_DOWN);
-
     /** Whether the log keeps a key: Control+A, C or V, or Shift (Control too or not) with a key in {@link #MOVES}. */
     static boolean kept(KeyStroke key)
     {
@@ -167,7 +166,6 @@ public final class LogPanel extends JPanel
         }
         return (held & ~InputEvent.CTRL_DOWN_MASK) == InputEvent.SHIFT_DOWN_MASK && MOVES.contains(code);
     }
-
     /** A key's level: SEVERE when its last part starts "error" or "fatalError", WARNING when "warn", else INFO. */
     public static Level levelOf(String key)
     {
