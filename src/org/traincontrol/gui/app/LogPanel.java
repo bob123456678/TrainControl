@@ -170,7 +170,6 @@ public final class LogPanel extends JPanel
             {
                 Toolkit.getDefaultToolkit().addAWTEventListener(LogPanel.this.pressAway, AWTEvent.MOUSE_EVENT_MASK);
             }
-
             @Override
             public void focusLost(FocusEvent e)
             {
@@ -189,7 +188,6 @@ public final class LogPanel extends JPanel
             }
         });
     }
-
     /** A type's show/hide box, its triangle close after; none takes the window's keys (OB-549). */
     private JCheckBox box(JPanel row, String key, Icon icon)
     {
@@ -218,7 +216,6 @@ public final class LogPanel extends JPanel
     {
         return shows(entry.level) && entry.text.toLowerCase(Locale.ROOT).indexOf(this.needle, STAMPED) >= 0;
     }
-
     /** Shows the messages whose boxes are ticked and that hold the search text, in their order, and no others. */
     private void refilter()
     {
