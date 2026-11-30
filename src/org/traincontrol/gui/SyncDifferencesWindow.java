@@ -116,7 +116,7 @@ public final class SyncDifferencesWindow
     }
 
     /**
-     * Asks over owner about every row with something to answer, ignored ones included, or only's row unless null, and
+     * Asks over owner about only's row, or with only null every row with something to answer but an ignored one's, and
      * returns once it is closed: the answers by row, empty with nothing to ask, or null when canceled or closed.  On
      * the event thread.
      */
@@ -133,7 +133,8 @@ public final class SyncDifferencesWindow
     {
         List<Row> rows = new ArrayList<>();
         for (Row r : proposals.getRows())
-            if ((only == null || r.loco == only) && (r.asksName() || r.asksAddress() || r.byHand)) rows.add(r);
+            if ((only == null ? r.byHand || !r.loco.isSyncIgnored() : r.loco == only) && (r.asksName()
+                || r.asksAddress() || r.byHand)) rows.add(r);
         return rows.isEmpty() ? null : new SyncDifferencesWindow(owner, proposals, rows);
     }
 

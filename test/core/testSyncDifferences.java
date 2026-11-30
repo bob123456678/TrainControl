@@ -484,6 +484,33 @@ public class testSyncDifferences
         }
     }
 
+    /**
+     * A multi-unit head set up here at another locomotive's address, which the station has under its own name, is no
+     * row: both stay, and nothing is asked.  A head alone at the address the station names otherwise is still offered
+     * the rename (FR-247).
+     *
+     * MUTATION: in `MarklinControlStation.differences`, leave out the `hasLinkedLocomotives` skip, and the head is
+     * offered a rename that deletes the other.
+     */
+    @Test(timeOut = 120000)
+    public void testAMultiUnitBesideAnotherLocomotiveAtItsAddressIsNoRow() throws Exception
+    {
+        try (StationRig rig = rig(station("SD ICE", 1, "SD Lone2", 2)))
+        {
+            here(rig, "SD ICE", 1, "SD Member", 5, "SD MU", 1, "SD Lone", 2, "SD Member2", 6);
+            assertEquals(rig.model.getLocByName("SD MU").setLinkedLocomotives(Collections.singletonMap("SD Member",
+                1.0)), 1, "precondition: the head was not linked");
+            assertEquals(rig.model.getLocByName("SD Lone").setLinkedLocomotives(Collections.singletonMap("SD Member2",
+                1.0)), 1, "precondition: the lone head was not linked");
+            RenameProposals d = synced(rig);
+
+            assertEquals(d.getRows().stream().map(r -> r.loco.getName() + " to " + r.stationName).collect(
+                Collectors.toList()), Collections.singletonList("SD Lone to SD Lone2"), "the rows");
+            assertEquals(d.getRefusedCount(), 0, "something was declined");
+            assertNotNull(rig.model.getLocByName("SD ICE"), "the head's neighbor is gone");
+        }
+    }
+
     /** The row of the locomotive here by this name, which must differ. */
     private static Row row(StationRig rig, RenameProposals d, String name)
     {

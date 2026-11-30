@@ -1404,6 +1404,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 // Except a pair whose other name the station no longer has: renamed at the station, or renamed here
                 // and given back its station name by the sync.  The station's name wins; the other is renamed onto it.
                 MarklinLocomotive dropped = renamedAwayFrom(l.getName(), matches, stationNames.keySet());
+                // A multi-unit head set up at another locomotive's address is never renamed onto it (OB-542)
+                if (dropped != null && dropped.hasLinkedLocomotives()) continue;
                 if (dropped != null)
                 {
                     renameCandidates.put(dropped, new String[] {dropped.getName(), l.getName()});

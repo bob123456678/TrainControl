@@ -61,11 +61,11 @@ public class testTheSyncDifferencesWindow
      * multi-unit head here) and one for the decoder address, the kind in a gray label and the value that differs bold
      * on both sides, the station's decoder type its own (no "MU"); Apply's radio names the whole change to a screen
      * reader, a locomotive differing in both has none, and Keep Both is lit on name rows only.  The columns run This
-     * Computer (Keep As Is), Central Station (Apply Change), Keep Both, Ignore, Ask Again.  Rows are in name order
-     * with the ignored last on Ignore, the rest on Ask Again, under a heading that counts them, as far in as the
-     * table (E17, E18, E20, E26, E29).
+     * Computer (Keep As Is), Central Station (Apply Change), Keep Both, Ignore, Ask Again.  Rows are in name order on
+     * Ask Again, an ignored locomotive left out (OB-542), under a heading that counts them, as far in as the table
+     * (E17, E18, E20, E26, E29).
      *
-     * MUTATION: in `SyncDifferencesWindow.addRow`, select Ask Again on an ignored row too; or in `kindAndValue`, never
+     * MUTATION: in `SyncDifferencesWindow.over`, list an ignored locomotive's row too; or in `kindAndValue`, never
      * bold.
      */
     @Test(timeOut = 180000)
@@ -83,9 +83,8 @@ public class testTheSyncDifferencesWindow
             List<String> problems = new ArrayList<>();
             SyncTable.Shown s = pressSync(rig, ui, SyncTable.canceling(t ->
             {
-                check(problems, t.heading, I18n.f("sync.ui.heading", 5), "heading");
-                check(problems, t.rows, Arrays.asList("SW Both", "SW Head", "SW Shunter", "SW Uri", "SW Ignored"), "rows");
-                check(problems, t.startsOn.get("SW Ignored"), "IGNORE", "ignored row");
+                check(problems, t.heading, I18n.f("sync.ui.heading", 4), "heading");
+                check(problems, t.rows, Arrays.asList("SW Both", "SW Head", "SW Shunter", "SW Uri"), "rows");
                 check(problems, t.startsOn.get("SW Shunter"), "ASK", "name row");
                 check(problems, text(t, "SW Shunter", "RENAME"), I18n.f("sync.ui.rename", "SW Shunter", "SW V 60"), "rename");
                 check(problems, text(t, "SW Uri", "ADDRESS"), I18n.f("sync.ui.changeAddress", "SW Uri", 22), "address");
@@ -119,8 +118,8 @@ public class testTheSyncDifferencesWindow
 
     /**
      * Set all, a linked heading clicked, to Apply (Central Station) picks only what needs no human pick: not a grayed,
-     * triangle or deleting Apply, not a by-hand row, never an ignored row; Keep As Is (This Computer) and Ask
-     * Again override every other row.  The headings are links the keyboard reaches, Enter pressing them.  The triangle
+     * triangle or deleting Apply, not a by-hand row; Keep As Is (This Computer) and Ask Again override every other
+     * row.  The headings are links the keyboard reaches, Enter pressing them.  The triangle
      * follows the other rows' choices and names who else would answer that decoder (E34, E37, E45, E79, E80, E82).
      *
      * MUTATION: in `SyncDifferencesWindow`, Set all to Apply every row with an enabled Apply (drop `applicable`); or in
@@ -222,8 +221,8 @@ public class testTheSyncDifferencesWindow
     /**
      * Continue applies each answer: Keep As Is keeps, Ignore ignores, Keep Both adds the station's locomotive beside this
      * one at its address, Apply renames or re-addresses, Ask Again does nothing, and the finishing message counts each.
-     * The next Sync shows only what is left: the waiting row, and the ignored one last on Ignore, which Ask Again
-     * un-ignores (E19, E24, E69, E73, E136, Keep Both).
+     * The next Sync shows only what is left: the waiting row, not the ignored one (OB-542); once only that is left, no
+     * table opens and the Sync says everything matches (E19, E24, E69, E73, E136, Keep Both).
      *
      * MUTATION: in `ManualSync.apply`, leave out Keep Both's `addStationLocomotive`, or Keep Both's
      * `setDeclinedStationName`, and the next Sync offers the pair as a deleting rename.
@@ -257,11 +256,15 @@ public class testTheSyncDifferencesWindow
                 "ui.infoSyncMoved", 1), I18n.f("ui.infoSyncKept", 1), I18n.f("ui.infoSyncIgnored", 1), I18n.f(
                 "ui.infoSyncWaiting", 1))), "the finishing message");
 
-            SyncTable.Shown next = pressSync(rig, ui, SyncTable.answering(SyncTable.answer("SW Ign", "ASK")), null);
+            SyncTable.Shown next = pressSync(rig, ui, SyncTable.answering(SyncTable.answer("SW Wait", "KEEP")), null);
             assertNotNull(next, "the next Sync showed no table");
-            assertEquals(next.rows, Arrays.asList("SW Wait", "SW Ign"), "the next Sync's rows");
-            assertEquals(next.startsOn.get("SW Ign"), "IGNORE");
-            assertFalse(rig.model.getLocByName("SW Ign").isSyncIgnored(), "Ask Again did not un-ignore");
+            assertEquals(next.rows, Arrays.asList("SW Wait"), "the next Sync's rows");
+
+            said.clear();
+            assertNull(pressSync(rig, ui, SyncTable.answering(SyncTable.answer()), said),
+                "a table opened for the ignored one alone");
+            assertEquals(said, Arrays.asList(I18n.t("ui.infoSyncNothingDiffers")), "the message with only it left");
+            assertTrue(rig.model.getLocByName("SW Ign").isSyncIgnored(), "the Syncs lifted its Ignore");
         });
     }
 
@@ -561,38 +564,6 @@ public class testTheSyncDifferencesWindow
     }
 
     /**
-     * Set all to Apply judges against the addresses already picked by hand: an ignored row, which Set all leaves alone,
-     * set by hand to the address the station lists twice, keeps Set all from giving that address to the other row.
-     *
-     * MUTATION: in `SyncDifferencesWindow.setAllTo`, judge `applicable` against no picks (`Collections.emptyList()`).
-     */
-    @Test(timeOut = 180000)
-    public void testSetAllApplyHonorsAnAddressPickedByHand() throws Exception
-    {
-        inAWindow((rig, ui, list) ->
-        {
-            here(rig, "SW X", 50, "SW Y", 51);
-            rig.model.getLocByName("SW X").setSyncIgnored(true);
-            // The station has both X and Y at 52
-            list.set(station("SW X", 52, "SW Y", 52));
-
-            List<String> problems = new ArrayList<>();
-            assertNotNull(pressSync(rig, ui, SyncTable.canceling(t ->
-            {
-                AbstractButton apply = Components.withText(t.dialog, I18n.t("sync.ui.centralStation"));
-                apply.doClick();
-                check(problems, selected(t), Arrays.asList("SW Y:ADDRESS", "SW X:IGNORE"), "Set all, nothing picked");
-                Components.withText(t.dialog, I18n.t("sync.ui.askAgain")).doClick();
-                t.in("SW X", "ADDRESS", AbstractButton.class).doClick();
-                apply.doClick();
-                check(problems, selected(t), Arrays.asList("SW Y:ASK", "SW X:ADDRESS"), "Set all after X's by hand");
-                check(problems, visible(t, "SW X", "collision"), false, "X's triangle");
-            }), null), "the table did not open");
-            assertEquals(problems, new ArrayList<String>(), "Set all over a pick by hand");
-        });
-    }
-
-    /**
      * Apply renames in the safe order, so a chain asks no delete question, and a rename onto a held name goes through
      * the delete question: its mark counts the multi-unit it deletes, Yes deletes it and renames, and the deleted
      * locomotive's own row is left with a line saying an earlier answer took it, not counted as still to answer (E39,
@@ -673,8 +644,8 @@ public class testTheSyncDifferencesWindow
 
     /**
      * An mfx locomotive the station has under the same name at another address starts on Apply Change; not a DCC one,
-     * not an ignored one (on Ignore, last), and not one whose address another locomotive here keeps (Ask Again, with
-     * its triangle).
+     * and not one whose address another locomotive here keeps (Ask Again, with its triangle); an ignored one has no
+     * row.
      *
      * MUTATION: in `SyncDifferencesWindow`, leave out the mfx preselection; or preselect without `applicable`.
      */
@@ -696,9 +667,9 @@ public class testTheSyncDifferencesWindow
             SyncTable.Shown s = pressSync(rig, ui, SyncTable.canceling(t -> check(problems, visible(t, "SW Col",
                 "collision"), true, "Col's triangle")), null);
             assertNotNull(s, "the table did not open");
-            assertEquals(s.rows, Arrays.asList("SW Col", "SW Dcc", "SW Holder", "SW Mfx", "SW Ign"), "the rows");
-            assertEquals(s.startsOn.toString(),
-                "{SW Col=ASK, SW Dcc=ASK, SW Holder=ASK, SW Mfx=ADDRESS, SW Ign=IGNORE}", "what each row starts on");
+            assertEquals(s.rows, Arrays.asList("SW Col", "SW Dcc", "SW Holder", "SW Mfx"), "the rows");
+            assertEquals(s.startsOn.toString(), "{SW Col=ASK, SW Dcc=ASK, SW Holder=ASK, SW Mfx=ADDRESS}",
+                "what each row starts on");
             assertEquals(problems, new ArrayList<String>(), "the marks");
         });
     }
@@ -1199,13 +1170,12 @@ public class testTheSyncDifferencesWindow
         if (!java.util.Objects.equals(got, expected)) problems.add(what + ": " + got + " not " + expected);
     }
 
-    /** The rows of the Set all claim on these answers, top to bottom, the ignored last on Ignore; SW Both has none. */
+    /** The rows of the Set all claim on these answers, top to bottom; SW Both has none, ignored SW I no row. */
     private static List<String> rowsOn(String... answers)
     {
         List<String> rows = Arrays.asList("SW A", "SW B", "SW C", "SW D", "SW E", "SW F", "SW Holder", "SW T");
         List<String> out = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) out.add(rows.get(i) + ":" + answers[i]);
-        out.add("SW I:IGNORE");
         return out;
     }
 
