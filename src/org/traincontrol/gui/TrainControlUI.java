@@ -18483,7 +18483,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
 
-    /** An error with its answers on owner's window; whether the first answer was chosen. */
+    /** An error with its answers on owner's window, on top as owner is or with onTop; whether the first was chosen. */
     private boolean choseFirst(Component owner, String message, String title, Object[] options, boolean onTop)
     {
         JOptionPane pane = new JOptionPane(message, JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options,
@@ -18491,7 +18491,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         JDialog dialog = pane.createDialog(owner, title);
 
         applyWindowIcon(dialog);
-        dialog.setAlwaysOnTop(onTop);
+        if (onTop) dialog.setAlwaysOnTop(true);
         dialog.setVisible(true);
         dialog.dispose();
 
