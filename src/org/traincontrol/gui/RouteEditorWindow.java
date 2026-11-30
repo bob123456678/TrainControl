@@ -1556,9 +1556,7 @@ public class RouteEditorWindow extends JFrame
         commands.rows.removeIf(earlier -> earlier.capturedAs != null && !org.traincontrol.base.RouteCapture
             .filterConfigCommands(earlier.capturedAs + "\n" + added.capturedAs).contains("\n"));
 
-        commands.rows.add(added);
-
-        commands.fireTableDataChanged();
+        commands.place(commands.rows.size(), added);
     }
 
     /**
@@ -3298,9 +3296,7 @@ public class RouteEditorWindow extends JFrame
         {
             boolean editing = super.editCellAt(line, column, e);
 
-            int address = this instanceof CommandTable ? CommandTable.TARGET : ConditionTable.TARGET;
-
-            if (editing && column == address && getEditorComponent() instanceof JTextComponent)
+            if (editing && column == address() && getEditorComponent() instanceof JTextComponent)
             {
                 JTextComponent field = (JTextComponent) getEditorComponent();
 
@@ -3308,6 +3304,21 @@ public class RouteEditorWindow extends JFrame
             }
 
             return editing;
+        }
+
+        private int address()
+        {
+            return this instanceof CommandTable ? CommandTable.TARGET : ConditionTable.TARGET;
+        }
+
+        /**
+         * Selects a line with the keyboard on its address, as one click there does, scrolled into view, so a digit
+         * starts editing it (FR-151): a refresh of the table forgets the column a key edits.
+         */
+        void pick(int line)
+        {
+            changeSelection(line, address(), false, false);
+            requestFocusInWindow();
         }
 
         /** @return whether the rows may be changed */
@@ -4228,12 +4239,7 @@ public class RouteEditorWindow extends JFrame
         {
             if (locked || row < 0 || row >= rows.size()) return;
 
-            int at = by < 0 ? row : row + 1;
-
-            rows.add(at, Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
-            fireTableDataChanged();
-
-            setRowSelectionInterval(at, at);
+            place(by < 0 ? row : row + 1, null);
         }
 
         /** Whether the selected rows can move one place that way: none moves where the leading one cannot. */
@@ -4282,8 +4288,18 @@ public class RouteEditorWindow extends JFrame
 
         void addRow()
         {
-            rows.add(Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
+            place(rows.size(), null);
+        }
+
+        /**
+         * Puts a row in, a fresh one for null, and selects it as a click on it would (OB-551): an added command shows
+         * where it went.
+         */
+        void place(int at, Entry added)
+        {
+            rows.add(at, added != null ? added : Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
             fireTableDataChanged();
+            pick(at);
         }
 
         void removeAt(int at)
@@ -5616,16 +5632,6 @@ public class RouteEditorWindow extends JFrame
                     first = false;
                 }
             }
-        }
-
-        /**
-         * Selects a line with the keyboard on its address, as one click there does, so a digit starts editing it
-         * (FR-151): a refresh of the table forgets the column a key edits.
-         */
-        private void pick(int line)
-        {
-            changeSelection(line, TARGET, false, false);
-            requestFocusInWindow();
         }
 
         /**

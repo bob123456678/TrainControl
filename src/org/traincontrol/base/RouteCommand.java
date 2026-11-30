@@ -451,7 +451,7 @@ public class RouteCommand implements java.io.Serializable
         }
         else if (this.type == TYPE_LOCOMOTIVE_DIRECTION)
         {
-            typeString = this.isLocomotiveReverse() ? "Stop & Reverse Direction" : "Locomotive Direction";
+            typeString = this.isLocomotiveReverse() ? "Loc. Stop & Reverse Direction" :"Locomotive Direction";
         }
         else if (this.isFeedback())
         {

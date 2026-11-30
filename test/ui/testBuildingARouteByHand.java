@@ -418,9 +418,9 @@ public class testBuildingARouteByHand
     }
 
     /**
-     * Stop & Reverse Direction is in the command drop-down by the name Adam gave it, with a tooltip saying it also stops
-     * the locomotive; a row of it asks for a locomotive and no setting, Save writes the reversal, and the route opens
-     * again showing it by that name (FR-264).
+     * Loc. Stop & Reverse Direction is in the command drop-down by the name Adam gave it (OB-550), with a tooltip saying
+     * it also stops the locomotive; a row of it asks for a locomotive and no setting, Save writes the reversal, and the
+     * route opens again showing it by that name (FR-264).
      *
      * MUTATION: leave LOCOMOTIVE_REVERSE out of `CommandRow.canBeACommand` and the drop-down does not offer it.
      */
@@ -431,7 +431,7 @@ public class testBuildingARouteByHand
         final String label = CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE);
         final String loc = model().getLocList().get(0);
 
-        assertEquals(I18n.root("route.kind.LOCOMOTIVE_REVERSE"), "Stop & Reverse Direction", "the command's English"
+        assertEquals(I18n.root("route.kind.LOCOMOTIVE_REVERSE"), "Loc. Stop & Reverse Direction", "the command's English"
             + " name is not the one Adam gave it");
 
         RouteEditorWindow frame = addRoute(name);
@@ -534,6 +534,105 @@ public class testBuildingARouteByHand
             closeEditors();
             model().deleteRoute(name);
         }
+    }
+
+    /**
+     * A command added to a route longer than its list, by Add Command, Capture from the layout and Insert Command Below,
+     * is scrolled into view and selected as a click on its address selects it (OB-551): the user sees where it went.
+     *
+     * MUTATION: drop `pick` from `CommandTable.place` and the new row is neither shown nor selected.
+     */
+    @Test
+    public void testAnAddedCommandIsScrolledToAndSelected() throws Exception
+    {
+        final String name = PREFIX + "Long list";
+        List<RouteCommand> many = new ArrayList<>();
+
+        for (int i = 1; i <= 30; i++) many.add(RouteCommand.RouteCommandAccessory(i, Accessory.accessoryDecoderType.MM2,
+            i % 2 == 0));
+
+        assertTrue(model().newRoute(name, many, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the route was not made");
+
+        try
+        {
+            refresh();
+
+            final RouteEditorWindow frame = (RouteEditorWindow) support.RouteListDoors.edit(ui(), name);
+            Components.settle();
+
+            final JTable commands = commandTable(frame);
+
+            assertFalse(shownAndSelected(commands, 29).contains("shown"), "precondition: the list is short enough to"
+                + " show its last row, so there is nothing to scroll to");
+
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            Components.settle();
+
+            String added = shownAndSelected(commands, 30);
+
+            assertEquals(added, "shown, selected [30] at column " + COMMAND_TARGET, "Add Command left the new row"
+                + " where the user cannot see it, or unselected");
+
+            clickCell(commands, 30, COMMAND_TARGET, 0, 1);
+            Components.settle();
+
+            assertEquals(shownAndSelected(commands, 30), added, "a click on the new row selects it otherwise than"
+                + " Add Command did");
+
+            // Back to the top with the first row chosen, as a user looking there when the capture comes
+            Components.onTheEventThread(() ->
+            {
+                if (commands.isEditing()) commands.getCellEditor().cancelCellEditing();
+
+                commands.changeSelection(0, COMMAND_KIND, false, false);
+
+                return null;
+            });
+
+            Components.onTheEventThread(() ->
+            {
+                frame.appendCommand(RouteCommand.RouteCommandAccessory(31, Accessory.accessoryDecoderType.MM2, true)
+                    .toLine(null));
+
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(shownAndSelected(commands, 31), "shown, selected [31] at column " + COMMAND_TARGET,
+                "Capture from the layout left the captured row where the user cannot see it, or unselected");
+
+            // Insert Command Below on the last line wholly in view puts the new one just under the view's edge
+            final int last = Components.onTheEventThread(() ->
+            {
+                commands.changeSelection(0, COMMAND_KIND, false, false);
+
+                java.awt.Rectangle view = commands.getVisibleRect();
+                int line = commands.rowAtPoint(new java.awt.Point(0, view.y + view.height - 1));
+
+                return view.contains(commands.getCellRect(line, COMMAND_TARGET, true)) ? line : line - 1;
+            });
+
+            rightClickAndChoose(commands, last, "route.ui.menuInsertCommandBelow");
+            Components.settle();
+
+            assertEquals(shownAndSelected(commands, last + 1), "shown, selected [" + (last + 1) + "] at column "
+                + COMMAND_TARGET, "Insert Command Below left the new row where the user cannot see it, or not chosen as"
+                + " a click on it would choose it");
+        }
+        finally
+        {
+            closeEditors();
+            model().deleteRoute(name);
+        }
+    }
+
+    /** Whether a line is inside the list's view, and which lines are selected with the keyboard on which column. */
+    private static String shownAndSelected(final JTable table, final int line)
+    {
+        return Components.onTheEventThread(() -> (table.getVisibleRect().contains(table.getCellRect(line, COMMAND_TARGET,
+            true)) ? "shown" : "hidden") + ", selected " + java.util.Arrays.toString(table.getSelectedRows())
+            + " at column " + table.getColumnModel().getSelectionModel().getLeadSelectionIndex());
     }
 
     /**
