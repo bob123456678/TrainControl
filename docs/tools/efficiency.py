@@ -19,7 +19,8 @@ message id counts once, at its first timestamp, inside the window.
 Work: the OB and FR ids that first-parent merges on dev name in their subject, and the ids leading the subject of any
 other commit between the two code refs ("FR-269, FR-270: ..."), plus tracker receipts that name the release and are
 fixed; an id an earlier ledger row counted is skipped.  An item is tooling when the commits naming it (Tracker and
-Markdown-only commits aside; else the merges naming it) touch nothing under src/.  Lines: codesize.py's figures at both
+Markdown-only commits aside; else the merges naming it) touch nothing under src/, or when its tracker title starts with "Tests:" or "Test:" (a
+test-only item whose commits trimmed a line of src/ to meet a guard).  Lines: codesize.py's figures at both
 refs and git's added and removed .java lines.  A release tag on master is a release-tree commit; its second parent is
 the dev commit it was cut from, and that is the code ref.
 """
@@ -39,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LEDGER = "docs/reviews/efficiency.md"
 TRACKER = "docs/manual-tests/triage.db"
 ITEM = re.compile(r"\b(OB|FR)-(\d+)\b")
+TESTS_ITEM = re.compile(r"tests?:", re.I)
 TAG = re.compile(r"^v(\d+)_(\d+)_(\d+)$")
 WORKTREE = re.compile(r"[\\/]scratchpad[\\/]+w-[^\\/\"]+", re.I)
 SCRATCH = re.compile(r"((?:[a-z]:)?[\\/][^\"*?<>|\s]*?[\\/]scratchpad)[\\/]+w-", re.I)
@@ -231,6 +233,10 @@ def work(release, base, head, since):
                 elif state != "declined":
                     open_items.append(ref)
 
+    for ref in items:
+        if items[ref] == "product" and TESTS_ITEM.match(titles.get(ref, "")):
+            items[ref] = "tooling"
+
     pick = lambda prefix, kind: sorted((k for k, v in items.items() if k.startswith(prefix) and v == kind),
                                        key=lambda k: int(k[3:]))
     return {"bugs": pick("OB", "product"), "features": pick("FR", "product"),
@@ -325,7 +331,9 @@ def detail(start, end, base, head, tok, w, ln):
 
 
 def selftest():
-    work_dir = tempfile.mkdtemp(prefix="efficiency-selftest-", dir=os.environ.get("TC_SCRATCH"))
+    # Not under TC_SCRATCH or any scratchpad/w-* folder: the token counts would take the test's folders for worktrees
+    home = next(d for d in (tempfile.gettempdir(), os.path.expanduser("~"), "/") if not WORKTREE.search(norm(d) + os.sep))
+    work_dir = tempfile.mkdtemp(prefix="efficiency-selftest-", dir=home)
     here = os.getcwd()
 
     try:
@@ -430,14 +438,23 @@ def selftest_work(work_dir):
     commit("the fix, no id", "src/C.java")
     run("checkout", "-q", "main")
     run("merge", "-q", "--no-ff", "-m", "Merge c: (OB-8)", "c")
+    commit("FR-11: a watcher", "src/E.java")
     head = commit("OB-7 round 2: a claim", "test/U.java")
+    os.makedirs(os.path.dirname(TRACKER))
+    db = sqlite3.connect(TRACKER)
+    db.execute("create table issue (ref, title)")
+    db.execute("create table receipt (ref, what, state)")
+    db.executemany("insert into issue values (?, ?)", [("FR-11", "Tests: a watcher"), ("FR-2", "A feature")])
+    db.commit()
+    db.close()
 
     # OB-3 leads a branch commit; OB-6 is tooling by the commits naming it though its merge touched src/, OB-7 a product
     # bug by one naming it at the end; OB-8 a product bug by its merge, the Tracker and changelog commits naming it
     # aside; FR-10 only named, OB-9 only by a Tracker commit; OB-5 was counted before the window.
     w = work("9.9.9", base, head, since)
     got = (w["bugs"], w["features"], w["tooling"], w["skipped"])
-    assert got == (["OB-3", "OB-7", "OB-8"], ["FR-2"], ["OB-6"], ["OB-5"]), got
+    # FR-11 touched src/ but its tracker title says Tests:, so it is tooling
+    assert got == (["OB-3", "OB-7", "OB-8"], ["FR-2"], ["OB-6", "FR-11"], ["OB-5"]), got
     assert work("9.9.9", base, head, None)["bugs"] == ["OB-3", "OB-5", "OB-7", "OB-8"]
 
     ledger = os.path.join(work_dir, "ledger.md")

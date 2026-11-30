@@ -9,7 +9,7 @@ One row per release: the tokens Claude spent on TrainControl between two release
 - **Sessions / agents**: the Claude Code sessions and the agent (subagent) transcripts with TrainControl turns in the window.
 - **Turns**: assistant turns, each message once.
 - **Tokens**: input, cache writes, cache reads and output, every model summed. **Output**: output tokens alone (thinking included).
-- **Bugs** and **Features**: the OB and FR items that landed in the window and changed something under `src/`. **Tooling**: the items whose commits changed nothing under `src/` (tests, tools, docs). Each id counts once, in the first row that counts it; one that lands again later (FR-240 in parts) is listed in the detail as skipped. An item folded into another (FR-255 into FR-263, FR-266 and OB-527 into FR-267, OB-526 answered by OB-542) counts only under its host, never on its own.
+- **Bugs** and **Features**: the OB and FR items that landed in the window and changed something under `src/`. **Tooling**: the items whose commits changed nothing under `src/` (tests, tools, docs), and the items whose tracker title starts with "Tests:". Each id counts once, in the first row that counts it; one that lands again later (FR-240 in parts) is listed in the detail as skipped. An item folded into another (FR-255 into FR-263, FR-266 and OB-527 into FR-267, OB-526 answered by OB-542) counts only under its host, never on its own.
 - **src +/-** and **test +/-**: the `.java` lines added and removed between the two code refs (`git diff --numstat`, renames followed). The detail adds `codesize.py`'s net change in code, comment and blank lines.
 - **Per bug**, **Per feature**, **Per 100 src lines**: Tokens / Output divided by that count; per 100 src lines uses the src lines added plus removed. Each divides the whole window's tokens, so they are rates to compare between releases, not what one bug cost.
 
@@ -31,4 +31,4 @@ One row per release: the tokens Claude spent on TrainControl between two release
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 3.1.1 (partial) | v3_1_0 to v3_1_1 | 1 / 0 | 2,929 | 860.6M | 1.8M | 16 | 22 | 8 | +5,119 / -4,931 | +16,468 / -4,990 | 53.8M / 110.9k | 39.1M / 80.6k | 8.6M / 17.6k |
 | 3.1.2 (partial) | v3_1_1 to v3_1_2 | 2 / 16 | 3,416 | 860.3M | 2.3M | 19 | 18 | 6 | +6,485 / -4,333 | +16,609 / -2,071 | 45.3M / 120.3k | 47.8M / 127.0k | 8.0M / 21.1k |
-| 3.1.3 | v3_1_2 to v3_1_3 | 1 / 89 | 8,306 | 1.4B | 6.9M | 18 | 14 | 9 | +2,221 / -912 | +10,756 / -796 | 80.1M / 382.2k | 103.0M / 491.5k | 46.0M / 219.6k |
+| 3.1.3 | v3_1_2 to v3_1_3 | 1 / 89 | 8,306 | 1.4B | 6.9M | 18 | 10 | 13 | +2,221 / -912 | +10,756 / -796 | 80.1M / 382.2k | 144.1M / 688.0k | 46.0M / 219.6k |
