@@ -3328,7 +3328,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Whether an editor holds the diagram or is on its way to it: the editor is built in a posted task, and until
-     * that runs `isLayoutEditorOpen` alone says no.  Package-visible for `TailCrossedPrompt` (OB-305).
+     * that runs `isLayoutEditorOpen` alone says no.  `TailCrossedPrompt` calls it (OB-305).
      */
     public boolean anEditorIsOpenOrOnItsWay()
     {
@@ -15585,7 +15585,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Grays what waits for the trains to stop, with the reason as the tooltip (OB-101); call wherever `theAutoTabWaits`
-     * can change.  Package-private for `ReturnHomeController`.
+     * can change.  `ReturnHomeController` calls it.
      */
     public void refreshWhatWaitsForTheTrains()
     {
@@ -16050,7 +16050,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
 
-    /** Grays the Return Home button and says why.  Package-private for `ReturnHomeController`. */
+    /** Grays the Return Home button and says why.  `ReturnHomeController` calls it. */
     void disableReturnHome(String reason)
     {
         this.returnHomeController.disable(reason);
