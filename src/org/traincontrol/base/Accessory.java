@@ -1,5 +1,6 @@
 package org.traincontrol.base;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.util.I18n;
 
@@ -27,8 +28,8 @@ abstract public class Accessory
     // Name of this accessory
     private final String name;
     
-    // Number of times this accessory has been actuated
-    protected int numActuations;
+    // Number of times this accessory has been actuated; atomic, so Reset Counts never waits on this accessory's lock
+    protected final AtomicInteger numActuations = new AtomicInteger();
     
     // volatile: read without locking by autonomy path validation (which waits on actuationConfirmedMonitor)
     // while parseMessage writes it, so the reader sees updates without taking this accessory's lock.
@@ -287,12 +288,12 @@ abstract public class Accessory
      */
     public int getNumActuations()
     {
-        return numActuations;
+        return numActuations.get();
     }
 
-    synchronized public void resetNumActuations()
+    public void resetNumActuations()
     {
-        this.numActuations = 0;
+        this.numActuations.set(0);
     }
     
     // Helper methods to convert accessory state to human-readable strings
