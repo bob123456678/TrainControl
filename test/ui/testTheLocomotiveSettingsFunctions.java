@@ -2,6 +2,9 @@ package ui;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Arrays;
@@ -30,6 +33,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -681,6 +685,125 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
+     * The wrench shows the hand under the pointer in every row, the selected one and the one being edited included,
+     * and the table's own pointer off it (OB-543).
+     *
+     * MUTATION: leave the wrench out of the table's pointer test, drop the live wrench's own hand, or keep the table's
+     * hand when the pointer leaves it, and this fails.
+     */
+    @Test
+    public void testTheWrenchShowsTheHandInEveryRow() throws Exception
+    {
+        JTable table = table();
+
+        select(2);
+        pointAt(middleOf(wrenchBox(5)));
+        assertTrue(handOn(table), "no hand over an unselected row's wrench");
+
+        pointAt(middleOf(wrenchBox(2)));
+        assertTrue(handOn(table), "no hand over the selected row's wrench");
+
+        // On the dropdown beside it
+        Point off = middleOf(wrenchBox(5));
+        off.translate(-30, 0);
+        pointAt(off);
+        assertFalse(handOn(table), "the hand stayed off the wrench");
+
+        // Straight from a wrench out of the table, as into a live editor's dropdown that has no pointer of its own
+        pointAt(middleOf(wrenchBox(5)));
+        Mouse.exit(table);
+        Components.settle();
+        assertFalse(handOn(table), "the hand stayed on the table after the pointer left it from a wrench");
+
+        JButton live = SettingsWindow.inEditor(2, 1, "functions.wrench", JButton.class);
+
+        assertTrue(handOn(live), "no hand over the wrench of the row being edited");
+    }
+
+    /**
+     * Under the pointer the wrench rolls over in every row.  On the selected row, drawn or being edited, with the table
+     * focused (blue selection) or not (gray), the rollover is darker than the selection and stands out from it at
+     * least as much as an unselected row's from the table (OB-543).
+     *
+     * MUTATION: draw no row's wrench rolled over, or leave the selected row's rollover the toolbar's, and this fails.
+     */
+    @Test
+    public void testTheWrenchRollsOverVisiblyOnTheSelectedRow() throws Exception
+    {
+        JTable table = table();
+
+        select(2);
+        pointAt(middleOf(wrenchBox(5)));
+
+        double plain = rolloverContrast(5);
+
+        assertTrue(plain > 1.1, "an unselected row's wrench does not roll over: " + plain);
+
+        Mouse.exit(table);
+        Components.settle();
+        assertEquals(rolloverContrast(5), 1.0, 0.001, "the wrench stayed rolled over after the pointer left the table");
+
+        String weak = "";
+
+        // FlatLaf's table swaps in these selection colors as it gains and loses the focus
+        for (String state : new String[] {"Table.selectionBackground", "Table.selectionInactiveBackground"})
+        {
+            Color selection = javax.swing.UIManager.getColor(state);
+
+            Components.onTheEventThread(() ->
+            {
+                table.setSelectionBackground(selection);
+
+                return null;
+            });
+            pointAt(middleOf(wrenchBox(2)));
+            weak += weakRollover("drawn", plain, selection);
+
+            JButton live = SettingsWindow.inEditor(2, 1, "functions.wrench", JButton.class);
+
+            Mouse.enter(live);
+            Components.settle();
+            weak += weakRollover("edited", plain, selection);
+            Mouse.exit(live);
+            Components.onTheEventThread(() -> table.getCellEditor().stopCellEditing());
+        }
+
+        assertEquals(weak, "", "an unselected row's rollover is " + plain + " from the table");
+    }
+
+    /** What is wrong with the selected row 2's rollover on this selection color, or nothing. */
+    private static String weakRollover(String how, double plain, Color selection)
+    {
+        Color[] look = rollover(2);
+        double contrast = support.Contrast.between(look[0], look[1]);
+        boolean darker = Color.RGBtoHSB(look[0].getRed(), look[0].getGreen(), look[0].getBlue(), null)[2]
+            < Color.RGBtoHSB(selection.getRed(), selection.getGreen(), selection.getBlue(), null)[2];
+
+        return look[1].equals(selection) && darker && contrast >= plain ? ""
+            : how + " on " + look[1] + ": " + look[0] + ", " + contrast + " from it; ";
+    }
+
+    /**
+     * The table asks to be repainted when the pointer comes onto a wrench and when it leaves the table from one, and
+     * not on a move within the wrench or an exit from no wrench: a drawn wrench is a stamp whose own repaints are dropped
+     * (OB-543).
+     *
+     * MUTATION: drop the repaint on a move onto a wrench or on the exit, or repaint on every exit, and this fails.
+     */
+    @Test
+    public void testTheWrenchRepaintsOnlyWhenItsRolloverChanges() throws Exception
+    {
+        Rectangle box = wrenchBox(5);
+        Point on = middleOf(box);
+
+        pointAt(new Point(on.x - 30, on.y));
+        assertTrue(pointAt(on).contains(box), "no repaint when the pointer came onto the wrench");
+        assertTrue(pointAt(new Point(on.x + 1, on.y)).isEmpty(), "a repaint on a move within the wrench");
+        assertTrue(mouse(MouseEvent.MOUSE_EXITED, on).contains(box), "no repaint when the pointer left the table from the wrench");
+        assertTrue(mouse(MouseEvent.MOUSE_EXITED, on).isEmpty(), "a repaint when the pointer left the table from no wrench");
+    }
+
+    /**
      * The preset ticks, Use Current Functions as Preset and Clear Preset change the table; Save writes the preset and
      * Cancel does not.
      *
@@ -1235,6 +1358,106 @@ public class testTheLocomotiveSettingsFunctions
     private static JTable table()
     {
         return SettingsWindow.part("functions.table", JTable.class);
+    }
+
+    private static void select(int row)
+    {
+        Components.onTheEventThread(() ->
+        {
+            table().setRowSelectionInterval(row, row);
+
+            return null;
+        });
+    }
+
+    /** A row's wrench in the table, where the renderer lays it out. */
+    private static Rectangle wrenchBox(int row)
+    {
+        JTable table = table();
+
+        return Components.onTheEventThread(() ->
+        {
+            Rectangle cell = table.getCellRect(row, 1, false);
+            Component stamp = table.prepareRenderer(table.getCellRenderer(row, 1), row, 1);
+
+            stamp.setBounds(cell);
+            stamp.doLayout();
+
+            Rectangle box = Components.named(stamp, "functions.wrench", JButton.class).getBounds();
+
+            box.translate(cell.x, cell.y);
+
+            return box;
+        });
+    }
+
+    private static Point middleOf(Rectangle r)
+    {
+        return new Point(r.x + r.width / 2, r.y + r.height / 2);
+    }
+
+    /** The pointer moves to a point of the table; what of the table then waits to be repainted. */
+    private static Rectangle pointAt(Point p)
+    {
+        return mouse(MouseEvent.MOUSE_MOVED, p);
+    }
+
+    /** A mouse event at a point of the table, from nothing waiting to be repainted; what then waits, in the same task. */
+    private static Rectangle mouse(int id, Point p)
+    {
+        JTable table = table();
+
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.RepaintManager repaints = javax.swing.RepaintManager.currentManager(table);
+
+            repaints.markCompletelyClean(table);
+            table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(), 0, p.x, p.y, 0, false));
+
+            return repaints.getDirtyRegion(table);
+        });
+    }
+
+    private static boolean handOn(Component c)
+    {
+        return Components.onTheEventThread(() -> HandPointer.isHand(c.getCursor()));
+    }
+
+    /** The contrast of a row's wrench as the table paints it now, by its commonest color, with the row's background. */
+    private static double rolloverContrast(int row)
+    {
+        Color[] look = rollover(row);
+
+        return support.Contrast.between(look[0], look[1]);
+    }
+
+    /** A row's wrench as the table paints it now: its commonest color and the row's background. */
+    private static Color[] rollover(int row)
+    {
+        JTable table = table();
+        Rectangle box = wrenchBox(row);
+
+        return Components.onTheEventThread(() ->
+        {
+            BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = shot.createGraphics();
+
+            table.paint(g);
+            g.dispose();
+
+            java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+
+            for (int x = box.x + 4; x < box.x + box.width - 4; x++)
+            {
+                for (int y = box.y + 4; y < box.y + box.height - 4; y++) counts.merge(shot.getRGB(x, y), 1, Integer::sum);
+            }
+
+            int commonest = java.util.Collections.max(counts.entrySet(), java.util.Map.Entry.comparingByValue()).getKey();
+            Rectangle cell = table.getCellRect(row, 1, false);
+
+            // The cell's left edge, left of the dropdown, is the row's own background
+            return new Color[] {new Color(commonest), new Color(shot.getRGB(cell.x + 1, cell.y + cell.height / 2))};
+        });
     }
 
     private static JPopupMenu menu()
