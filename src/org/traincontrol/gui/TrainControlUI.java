@@ -5560,7 +5560,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         else spin.stop();
     }
 
-    /** The keyboard tab's line: "Central Station 2 v4.2.13 (UDP)", leaving out a part not known, empty in a simulation (FR-267); the serial number goes to the log once (FR-242). */
+    /** The keyboard tab's line: "Central Station 2 v4.2.13 (UDP, 192.168.1.50)", leaving out a part not known, empty in a simulation (FR-267); the serial number goes to the log once (FR-242). */
     private void nameTheStation()
     {
         String protocol = model.isSimulation() ? null : model.getProtocol();
@@ -5573,11 +5573,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         String firmware = model.getStationFirmware();
+        String address = protocol != null ? model.getIP() : null;
         java.util.regex.Matcher version = VERSION.matcher(firmware != null ? firmware : "");
         String line = model.isSimulation() ? ""
             : protocol == null ? I18n.t("ui.labelNotConnectedToCentralStation")
             : I18n.f("ui.main.station", model.isCS3() ? "3" : "2", version.find() ? " v" + version.group(1) : "",
-                protocol);
+                address == null || address.isEmpty() ? protocol : protocol + ", " + address);
         latencyLabel.setText(line);
         latencyLabel.setForeground(protocol != null ? Color.BLACK : Color.RED);
     }
