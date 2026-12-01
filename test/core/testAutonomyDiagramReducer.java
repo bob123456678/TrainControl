@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import static support.AutoPages.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -186,15 +187,7 @@ public class testAutonomyDiagramReducer
     @Test
     public void testTheRoomAfterTheLastSwitchReachesTheRunningLayout() throws Exception
     {
-        LayoutDiagram page = page("main", 9, 4);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
-        wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
-        straight(page, 4, 1);
-        straight(page, 5, 1);
-        feedback(page, 6, 1, 12);
-        feedbackNS(page, 3, 0, 13);
+        LayoutDiagram page = twoSquaresPastASwitch();
 
         Map<TileKey, Integer> lengths = new HashMap<>();
         lengths.put(key("main", 2, 1), 5);
@@ -266,15 +259,7 @@ public class testAutonomyDiagramReducer
     public void testTheEditorAsksOnlyForTheSquaresAfterTheLastSwitch() throws Exception
     {
         // sensor - track - SWITCH - track - track - sensor, the same shape the room test uses.
-        LayoutDiagram page = page("main", 9, 4);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
-        wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
-        straight(page, 4, 1);
-        straight(page, 5, 1);
-        feedback(page, 6, 1, 12);
-        feedbackNS(page, 3, 0, 13);
+        LayoutDiagram page = twoSquaresPastASwitch();
 
         // NOTHING MEASURED, so the switch stop alone decides which squares are asked for.
         GraphReducer reducer = reduce(graph(page), authored(new HashMap<>(), null, null));
@@ -309,15 +294,7 @@ public class testAutonomyDiagramReducer
     @Test
     public void testTheEditorStopsAskingOnceTheStretchIsMeasured() throws Exception
     {
-        LayoutDiagram page = page("main", 9, 4);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
-        wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
-        straight(page, 4, 1);
-        straight(page, 5, 1);
-        feedback(page, 6, 1, 12);
-        feedbackNS(page, 3, 0, 13);
+        LayoutDiagram page = twoSquaresPastASwitch();
 
         // ONE OF THE TWO SQUARES PAST THE SWITCH MEASURED: 10,10 measured and 10,9 still asked for.
         HashMap<TileKey, Integer> lengths = new HashMap<>();
@@ -639,15 +616,7 @@ public class testAutonomyDiagramReducer
     public void testTheRoomAfterTheLastSwitchIsMeasuredSeparately() throws IOException
     {
         // sensor - track - SWITCH - track - track - sensor, the switch's branch going somewhere: a real fork.
-        LayoutDiagram page = page("main", 9, 4);
-        feedback(page, 1, 1, 11);
-        straight(page, 2, 1);
-        add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
-        wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
-        straight(page, 4, 1);
-        straight(page, 5, 1);
-        feedback(page, 6, 1, 12);
-        feedbackNS(page, 3, 0, 13);
+        LayoutDiagram page = twoSquaresPastASwitch();
 
         Map<TileKey, Integer> lengths = new HashMap<>();
         lengths.put(key("main", 2, 1), 5);
@@ -1055,49 +1024,7 @@ public class testAutonomyDiagramReducer
     @Test
     public void testTwoRoutesBetweenTheSameSensorsBecomeOneEdge() throws IOException
     {
-        // A - switch - {straight on, over the top} - switch - B, an ordinary passing loop:
-        //
-        //        (2,0)-(3,0)-(4,0)-(5,0)      the loop, over the top
-        //       /                       \
-        //  A(0,1)-(1,1)-SW-(3,1)-(4,1)-SW-B(6,1)
-        //
-        // Tiles are stated by the two sides they join: a CURVE is E-S at orientation 0, ports rotating (4 -
-        // orientation) quarter turns clockwise.  SWITCH_LEFT orientation 3 is straight E-W with toe west; SWITCH_RIGHT
-        // is the mirror, orientation 1 toe east.
-        LayoutDiagram page = page("main", 10, 5);
-
-        feedback(page, 0, 1, 11);
-        straight(page, 1, 1);
-
-        add(page, componentType.SWITCH_LEFT, 2, 1, 3, 40);   // E-W, and W-N into the loop
-        wire(page, 2, 1, 40, Accessory.accessoryType.SWITCH);
-
-        straight(page, 3, 1);
-        straight(page, 4, 1);
-
-        add(page, componentType.SWITCH_RIGHT, 5, 1, 1, 41);  // W-E, and E-N out of the loop
-        wire(page, 5, 1, 41, Accessory.accessoryType.SWITCH);
-
-        feedback(page, 6, 1, 12);
-
-        add(page, componentType.CURVE, 2, 0, 0);   // E and S
-        straight(page, 3, 0);
-        straight(page, 4, 0);
-        add(page, componentType.CURVE, 5, 0, 3);   // S and W
-
-        // Both switches open both ways: they default to base-to-forks (out of the toe only) and the toes here face each
-        // other, so the far switch would refuse every trailing move and the loop carry nothing.
-        TileGraph graph = graph(page);
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (TileGraph.RouteId routeId : graph.getRoutes(tile).keySet())
-            {
-                graph.setDirection(tile, routeId, TileGraph.Direction.BOTH);
-            }
-        }
-
-        GraphReducer reducer = reduce(graph, null);
+        GraphReducer reducer = passingLoop();
 
         // The fixture has to have built the thing this test is about before any of it means anything: a loop that joins
         // up nowhere emits no edges and the loop below runs zero times.
@@ -1132,39 +1059,7 @@ public class testAutonomyDiagramReducer
         //        (2,0)-(3,0)-(4,0)-(5,0)      the loop over the top, seven tiles
         //       /                       \
         //  A(0,1)-(1,1)-SW-(3,1)-(4,1)-SW-B(6,1)      the direct road, five
-        LayoutDiagram page = page("main", 10, 5);
-
-        feedback(page, 0, 1, 11);
-        straight(page, 1, 1);
-
-        add(page, componentType.SWITCH_LEFT, 2, 1, 3, 40);   // E-W, and W-N into the loop
-        wire(page, 2, 1, 40, Accessory.accessoryType.SWITCH);
-
-        straight(page, 3, 1);
-        straight(page, 4, 1);
-
-        add(page, componentType.SWITCH_RIGHT, 5, 1, 1, 41);  // W-E, and E-N out of the loop
-        wire(page, 5, 1, 41, Accessory.accessoryType.SWITCH);
-
-        feedback(page, 6, 1, 12);
-
-        add(page, componentType.CURVE, 2, 0, 0);   // E and S
-        straight(page, 3, 0);
-        straight(page, 4, 0);
-        add(page, componentType.CURVE, 5, 0, 3);   // S and W
-
-        // Both switches open both ways, as in the test above: what is under test is which road survives.
-        TileGraph graph = graph(page);
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (TileGraph.RouteId routeId : graph.getRoutes(tile).keySet())
-            {
-                graph.setDirection(tile, routeId, TileGraph.Direction.BOTH);
-            }
-        }
-
-        GraphReducer reducer = reduce(graph, null);
+        GraphReducer reducer = passingLoop();
 
         TileKey a = key("main", 0, 1);
         TileKey b = key("main", 6, 1);
@@ -1491,45 +1386,69 @@ public class testAutonomyDiagramReducer
         return null;
     }
 
-    private LayoutDiagram page(String name, int sx, int sy)
+    /** Sensor, track, a wired switch whose branch ends in a sensor, two squares of track, sensor: row 1 of main. */
+    private LayoutDiagram twoSquaresPastASwitch() throws IOException
     {
-        return new LayoutDiagram(name, sx, sy, null, null);
-    }
+        LayoutDiagram page = page("main", 9, 4);
+        feedback(page, 1, 1, 11);
+        straight(page, 2, 1);
+        add(page, componentType.SWITCH_LEFT, 3, 1, 3, 7);
+        wire(page, 3, 1, 7, Accessory.accessoryType.SWITCH);
+        straight(page, 4, 1);
+        straight(page, 5, 1);
+        feedback(page, 6, 1, 12);
+        feedbackNS(page, 3, 0, 13);
 
-    private void add(LayoutDiagram page, componentType type, int x, int y, int orientation)
-        throws IOException
-    {
-        add(page, type, x, y, orientation, 0);
-    }
-
-    private void add(LayoutDiagram page, componentType type, int x, int y, int orientation, int address)
-        throws IOException
-    {
-        page.addComponent(type, x, y, orientation, 0, address, address, accessoryDecoderType.MM2, null);
-    }
-
-    private void straight(LayoutDiagram page, int x, int y) throws IOException
-    {
-        add(page, componentType.STRAIGHT, x, y, 0);
+        return page;
     }
 
     /**
-     * A feedback tile lying east-west (orientation 0).  The address is the RAW one, as in the CS2 file; the logical
-     * address is deliberately different (CS2File halves it), so a Point built from the wrong one shows up at once.
+     * A - switch - {straight on, over the top} - switch - B, an ordinary passing loop, reduced:
+     *
+     *        (2,0)-(3,0)-(4,0)-(5,0)      the loop, over the top
+     *       /                       \
+     *  A(0,1)-(1,1)-SW-(3,1)-(4,1)-SW-B(6,1)
+     *
+     * Both switches open both ways: their toes face each other, so the far one would refuse every trailing move.
      */
-    private void feedback(LayoutDiagram page, int x, int y, int rawAddress) throws IOException
+    private GraphReducer passingLoop() throws IOException
     {
-        Diagrams.feedback(page, x, y, rawAddress / 2, rawAddress);
+        LayoutDiagram page = page("main", 10, 5);
+
+        feedback(page, 0, 1, 11);
+        straight(page, 1, 1);
+
+        add(page, componentType.SWITCH_LEFT, 2, 1, 3, 40);   // E-W, and W-N into the loop
+        wire(page, 2, 1, 40, Accessory.accessoryType.SWITCH);
+
+        straight(page, 3, 1);
+        straight(page, 4, 1);
+
+        add(page, componentType.SWITCH_RIGHT, 5, 1, 1, 41);  // W-E, and E-N out of the loop
+        wire(page, 5, 1, 41, Accessory.accessoryType.SWITCH);
+
+        feedback(page, 6, 1, 12);
+
+        add(page, componentType.CURVE, 2, 0, 0);   // E and S
+        straight(page, 3, 0);
+        straight(page, 4, 0);
+        add(page, componentType.CURVE, 5, 0, 3);   // S and W
+
+        return reduce(bothWays(graph(page)), null);
     }
 
-    /**
-     * A feedback tile lying north-south.  Orientation matters as much here as on the diagram: a horizontal sensor above
-     * a vertical switch has no port facing it and does not connect.
-     */
-    private void feedbackNS(LayoutDiagram page, int x, int y, int rawAddress) throws IOException
+    /** Every route of the graph opened both ways: switches default to base-to-forks, out of the toe only. */
+    private static TileGraph bothWays(TileGraph graph)
     {
-        page.addComponent(componentType.FEEDBACK, x, y, 1, 0, rawAddress / 2, rawAddress,
-            accessoryDecoderType.MM2, null);
+        for (TileKey tile : graph.getTiles().keySet())
+        {
+            for (TileGraph.RouteId routeId : graph.getRoutes(tile).keySet())
+            {
+                graph.setDirection(tile, routeId, TileGraph.Direction.BOTH);
+            }
+        }
+
+        return graph;
     }
 
     /**
@@ -1541,11 +1460,6 @@ public class testAutonomyDiagramReducer
         page.getComponent(x, y).setAccessory(
             new MarklinAccessory(null, address, type, accessoryDecoderType.MM2,
                 (type == Accessory.accessoryType.SIGNAL ? "Signal " : "Switch ") + address, false, 0));
-    }
-
-    private TileGraph graph(LayoutDiagram... pages)
-    {
-        return new TileGraph(new ArrayList<>(Arrays.asList(pages)), Collections.<String>emptySet());
     }
 
     /**
@@ -1635,11 +1549,6 @@ public class testAutonomyDiagramReducer
         };
     }
 
-    private TileKey key(String page, int x, int y)
-    {
-        return new TileKey(page, x, y);
-    }
-
     private List<ReducedEdge> edgesBetween(GraphReducer reducer, TileKey start, TileKey end)
     {
         List<ReducedEdge> out = new ArrayList<>();
@@ -1726,15 +1635,7 @@ public class testAutonomyDiagramReducer
         feedbackNS(page, 3, 5, 12);
 
         // Switches default to base-to-forks, an unrelated variable here, so every route is opened both ways.
-        TileGraph graph = graph(page);
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (RouteId routeId : graph.getRoutes(tile).keySet())
-            {
-                graph.setDirection(tile, routeId, Direction.BOTH);
-            }
-        }
+        TileGraph graph = bothWays(graph(page));
 
         GraphReducer reducer = reduce(graph, null);
 
@@ -1781,15 +1682,7 @@ public class testAutonomyDiagramReducer
         add(page, componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, 0, 22);          // the through-point
         feedback(page, 3, 2, 12);                                            // B -> the DC's E side
 
-        TileGraph graph = graph(page);
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (RouteId routeId : graph.getRoutes(tile).keySet())
-            {
-                graph.setDirection(tile, routeId, Direction.BOTH);
-            }
-        }
+        TileGraph graph = bothWays(graph(page));
 
         GraphReducer reducer = reduce(graph, everySensorAStation());
 
