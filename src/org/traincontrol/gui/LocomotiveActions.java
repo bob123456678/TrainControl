@@ -361,10 +361,7 @@ public final class LocomotiveActions
         }
     }
 
-    /**
-     * Shows the user locomotives similar to searchLoc, by the name and notes the window holds, saved or not, and maps
-     * them to a page if requested; the dialogs hang off {@code source}.
-     */
+    /** Shows locomotives similar to searchLoc by the name and notes the window holds, and maps them to a page if asked. */
     void findSimilarLocs(Locomotive searchLoc, String searchName, LocomotiveNotes notes, Component source)
     {
         String railway = notes.getRailway();

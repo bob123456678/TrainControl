@@ -31,13 +31,7 @@ import org.traincontrol.marklin.file.CS2File;
  */
 public class Util
 {
-    /**
-     * An empty JSONObject that keeps its keys in insertion order (the library's own map is unordered).
-     *
-     * @return the object
-     * @throws NoSuchFieldException if the library no longer has a "map" field
-     * @throws IllegalAccessException if the field cannot be opened
-     */
+    /** An empty JSONObject that keeps its keys in insertion order (the library's own map is unordered). */
     public static JSONObject orderedJSON() throws NoSuchFieldException, IllegalAccessException
     {
         JSONObject jsonObj = new JSONObject();
@@ -107,9 +101,6 @@ public class Util
     /**
      * Where one of the application's data files is: the working directory, unless a test run named a folder of its own
      * in `traincontrol.dataDir`.
-     *
-     * @param name the file's name - `LocDB.data`, `UIState.data`, the backup folder
-     * @return its path
      */
     public static String dataPath(String name)
     {
@@ -124,9 +115,6 @@ public class Util
      * The preference node for a class's package: the user node, unless a test run named a node of its own in
      * `traincontrol.preferences`.  That node starts empty, so a run is the same on any machine and the user's settings
      * never reach it.
-     *
-     * @param owner a class in the package
-     * @return the node
      */
     public static java.util.prefs.Preferences preferencesFor(Class<?> owner)
     {
@@ -169,10 +157,6 @@ public class Util
     /**
      * The name an unreadable data file is kept under, beside the backups: {@link #UNREADABLE_BACKUP_PREFIX}, the time
      * to the second (made safe for a file name), then the file's own name.
-     *
-     * @param timeMillis the time the copy is made
-     * @param fileName the data file's own name
-     * @return the name to hand {@link #getBackupPath}
      */
     public static String unreadableCopyName(long timeMillis, String fileName)
     {

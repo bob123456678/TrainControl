@@ -609,10 +609,7 @@ final class StandingTrains
         return false;
     }
 
-    /**
-     * Claims the squares every rail shares from the platform back to where they part, when they do part (MT-477);
-     * true then, and the walk stops there.  Copies of one neighbor are one road, and an unmeasured rail says nothing.
-     */
+    /** Claims the rails' shared squares up to where they part (MT-477). */
     static boolean claimUpToWhereTheRailsPart(List<Edge> rails, Locomotive loc, Map<String, Locomotive> places,
         Set<String> spent, int remaining, Map<String, Integer> reach)
     {
