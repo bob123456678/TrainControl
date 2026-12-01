@@ -25,6 +25,30 @@ import org.traincontrol.util.I18n;
 final class ReturnHomeController extends SettledQuestion
 {
     private final TrainControlUI ui;
+    /** What Return Home asks of the main window; its widgets and the triage's fields it reads there itself (FR-259). */
+    interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean anEditorIsOpenOrOnItsWay();
+        boolean canUseAutonomy();
+        java.awt.Window dialogParent();
+        AutonomySession getAutonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        boolean isLocalLayout();
+        boolean isReturnHomeOffered();
+        void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+        void refreshWhatWaitsForTheTrains();
+        boolean refusedForAnEditorOnItsWay(java.awt.Window asked);
+        boolean refusedToSendATrain(boolean startingAutonomy);
+        void repaintAutoLocList(boolean external);
+        void showReturnHomeWorking(boolean working);
+        java.awt.Window stillShowing(java.awt.Window asked);
+        TimetableTab timetableTab();
+        String whyAutonomyIsUnavailable();
+        String whyReturnHomeIsNotOffered();
+        String whyTheSetupCannotBeRead();
+    }
 
     ReturnHomeController(TrainControlUI ui)
     {

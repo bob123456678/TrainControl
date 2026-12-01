@@ -11,7 +11,6 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
@@ -213,7 +212,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
             // A session the getter can give here - the window built one when it was set up - so the claim below is
             // not about a fixture that has none to build.  The window keeps it; it is put back at the end.
-            javax.swing.SwingUtilities.invokeAndWait(() -> built[0] = ((AutonomyLifecycle.Main) ui).getAutonomySession());
+            javax.swing.SwingUtilities.invokeAndWait(() -> built[0] = ui.getAutonomySession());
 
             if (built[0] == null) throw new AssertionError("this sandbox builds no autonomy session at all");
 

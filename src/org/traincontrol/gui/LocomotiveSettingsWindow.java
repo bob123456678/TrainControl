@@ -93,6 +93,29 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /** What a test answers the unsaved-changes question with: 0 Save, 1 Discard, 2 Cancel, or null to ask. */
     public static Integer unsavedAnswerForTest;
 
+    /** What the window asks of the main window; the fields it still reads stay on `TrainControlUI` (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        org.traincontrol.automationui.AutonomySession getAutonomySession();
+        boolean isCentralStationConnected();
+        java.util.concurrent.ExecutorService getImageLoader();
+        ImageIcon getLocIcon(String url, int size, int maxHeight) throws java.io.IOException;
+        void clearLocIcon(Locomotive l);
+        LocomotiveIconActions locIconActions();
+        LocomotiveActions locomotiveActions();
+        boolean openLocomotiveSettings(Locomotive l, Tab tab, Integer function);
+        void pressFromWindow(java.awt.Window from, Runnable handler);
+        void recordInTheSetup(Locomotive l, Map<String, Object> values);
+        void recordPresetSpeedInTheSetup(Locomotive l);
+        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
+        void repaintAutoLocList(boolean external);
+        void repaintLoc(boolean force, List<Locomotive> updatedLocs);
+        void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
+        int syncAfterAnEdit();
+        void syncLocomotiveFrom(Locomotive l, java.awt.Component asked, Runnable after);
+        void applyTrainLength(Locomotive l, int units);
+    }
     private final TrainControlUI main;
     private Locomotive loc;
 
@@ -333,7 +356,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         if (reported) return;
 
         reported = true;
-        main.locomotiveActions.reportDuplicates();
+        main.locomotiveActions().reportDuplicates();
     }
 
     /** @return the locomotive the window is showing, or null */
@@ -687,7 +710,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /** Makes the locomotive typed on the first tab, and shows it with all its tabs. */
     private boolean add()
     {
-        Locomotive made = main.locomotiveActions.addLocomotive(this, locomotiveTab.name.getText(),
+        Locomotive made = main.locomotiveActions().addLocomotive(this, locomotiveTab.name.getText(),
             locomotiveTab.address.getText(), (decoderType) locomotiveTab.decoder.getSelectedItem());
 
         if (made == null) return false;
@@ -736,7 +759,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         if (identity && RunGates.refuseWhileARouteDrivesIt(main, this, loc.getName())) return false;
 
-        if (members && main.locomotiveActions.refuseMultiUnitEdit(this, loc, multiUnitTab.chosen().keySet())) return false;
+        if (members && main.locomotiveActions().refuseMultiUnitEdit(this, loc, multiUnitTab.chosen().keySet()))
+            return false;
 
         // A Central Station multi-unit takes no members: changeLocAddress's refusal, asked before anything is written
         if (members && !multiUnitTab.chosen().isEmpty() && locomotiveTab.decoderToWrite() == decoderType.MULTI_UNIT)
@@ -768,7 +792,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         }
 
         // Only what the operator changed from the loaded values: another door may have changed the rest since
-        if (identity && !main.locomotiveActions.writeNameAndAddress(this, loc,
+        if (identity && !main.locomotiveActions().writeNameAndAddress(this, loc,
             locomotiveTab.nameChanged() ? locomotiveTab.name.getText() : null,
             address, locomotiveTab.decoderToWrite()))
         {
@@ -799,7 +823,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         if (autonomyTab.isDirty()) autonomyTab.apply();
 
-        if (members && !main.locomotiveActions.applyLinkedLocomotives(this, loc, multiUnitTab.chosen())) return false;
+        if (members && !main.locomotiveActions().applyLinkedLocomotives(this, loc, multiUnitTab.chosen())) return false;
 
         return true;
     }
@@ -1235,7 +1259,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         {
             if (!moveAllowed()) return;
 
-            main.locomotiveActions.deleteLoc(loc.getName(), LocomotiveSettingsWindow.this);
+            main.locomotiveActions().deleteLoc(loc.getName(), LocomotiveSettingsWindow.this);
         }
 
         decoderType chosenDecoder()
@@ -1476,7 +1500,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             find.setFont(BUTTON_FONT);
             find.setFocusable(false);
             find.setToolTipText(I18n.t("loc.ui.tooltip.findSimilarHint"));
-            find.addActionListener(e -> main.locomotiveActions.findSimilarLocs(loc,
+            find.addActionListener(e -> main.locomotiveActions().findSimilarLocs(loc,
                 locomotiveTab.nameChanged() ? locomotiveTab.name.getText().trim() : loc.getName(), panel.asTyped(loc),
                 LocomotiveSettingsWindow.this));
 

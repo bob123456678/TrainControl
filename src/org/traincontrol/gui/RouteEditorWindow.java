@@ -103,6 +103,15 @@ public class RouteEditorWindow extends JFrame
         if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
     }
 
+    /** What the editor asks of the main window (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        void repaintLayout();
+        int syncAfterAnEdit();
+        DiagramHighlights diagramHighlights();
+        RouteListPanel routeListPanel();
+    }
     private final TrainControlUI parent;
 
     /** The route being edited, or empty when this is a new one. */
@@ -2826,19 +2835,21 @@ public class RouteEditorWindow extends JFrame
         // the route's own trigger, always in checkedSensors.  The removal comes before the paint calls.
         checkedSensors.removeAll(commandedSensors);
 
-        int lit = parent.diagramHighlights.highlightAccessories(commanded, ImageUtil.HIGHLIGHT, HIGHLIGHT_HOLD_MS, null);
+        int lit = parent.diagramHighlights().highlightAccessories(commanded, ImageUtil.HIGHLIGHT, HIGHLIGHT_HOLD_MS,
+            null);
 
-        lit += parent.diagramHighlights.highlightAddresses(commandedRoutes, DiagramHighlights.AddressedAs.ROUTE,
+        lit += parent.diagramHighlights().highlightAddresses(commandedRoutes, DiagramHighlights.AddressedAs.ROUTE,
             ImageUtil.HIGHLIGHT, HIGHLIGHT_HOLD_MS);
 
         // And not a square already lit as commanded (OB-286): a three-way is commanded under one address and checked
         // under the other.
-        lit += parent.diagramHighlights.highlightAccessories(checked, ImageUtil.HIGHLIGHT_CONDITION, HIGHLIGHT_HOLD_MS, commanded);
+        lit += parent.diagramHighlights().highlightAccessories(checked, ImageUtil.HIGHLIGHT_CONDITION,
+            HIGHLIGHT_HOLD_MS, commanded);
 
-        lit += parent.diagramHighlights.highlightAddresses(checkedSensors, DiagramHighlights.AddressedAs.FEEDBACK,
+        lit += parent.diagramHighlights().highlightAddresses(checkedSensors, DiagramHighlights.AddressedAs.FEEDBACK,
             ImageUtil.HIGHLIGHT_CONDITION, HIGHLIGHT_HOLD_MS);
 
-        lit += parent.diagramHighlights.highlightAddresses(commandedSensors, DiagramHighlights.AddressedAs.FEEDBACK,
+        lit += parent.diagramHighlights().highlightAddresses(commandedSensors, DiagramHighlights.AddressedAs.FEEDBACK,
             ImageUtil.HIGHLIGHT, HIGHLIGHT_HOLD_MS);
 
         // Nothing lit is an answer too: a route can name accessories that are not drawn anywhere on the diagram.
@@ -3033,9 +3044,9 @@ public class RouteEditorWindow extends JFrame
             }
 
             // A finished edit puts every play button back (FR-043).
-            parent.routeListPanel.resetRouteSpinners();
+            parent.routeListPanel().resetRouteSpinners();
 
-            parent.routeListPanel.refreshRouteList();
+            parent.routeListPanel().refreshRouteList();
             parent.repaintLayout();
 
             // No diagram edit to complete: a tile follows its route by number (rebindRouteTiles), and

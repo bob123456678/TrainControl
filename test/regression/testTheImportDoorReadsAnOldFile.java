@@ -2245,20 +2245,7 @@ public class testTheImportDoorReadsAnOldFile
 
             remembered.set(ui[0], "");
 
-            final java.lang.reflect.Method downloaded =
-                Reflect.method(TrainControlUI.class, "openLayoutFolder", File.class);
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    downloaded.invoke(ui[0], new File(folder));
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> ui[0].openLayoutFolder(new File(folder)));
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 

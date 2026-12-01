@@ -94,6 +94,28 @@ public class testSourceOfFindsADeclarationAnywhere
         expectFailure(() -> SourceOf.declarationIn("void a() {}\nvoid a() {}", "void a("));
     }
 
+    /** An interface's bodiless line for a method is no second declaration: the one with a body is found (FR-259). */
+    @Test
+    public void testAnInterfaceLineDoesNotHideTheBody()
+    {
+        String declaration = SourceOf.declaration("boolean refuseWhileEditorOpen()");
+
+        assertTrue(declaration.contains("RunGates.refuseWhileEditorOpen(this, this)"),
+            "not the window's declaration with its body: " + declaration);
+    }
+
+    /**
+     * Calls are no declarations: a signature too short to name one still fails when it also matches calls, even
+     * though exactly one of its places has a body.
+     */
+    @Test
+    public void testCallsDoNotPassForAnInterfaceLine()
+    {
+        AssertionError calls = expectFailure(() -> SourceOf.declaration("fitsOnOneLine("));
+
+        assertTrue(calls.getMessage().contains(" times, at "), calls.getMessage());
+    }
+
     /**
      * A comment that quotes a signature is not a second declaration, and braces in strings, characters and comments
      * do not end a body early.

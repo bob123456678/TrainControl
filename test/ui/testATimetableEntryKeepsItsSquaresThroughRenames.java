@@ -383,12 +383,9 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         Components.settle();
 
-        final java.lang.reflect.Method newer =
-            Reflect.method(TrainControlUI.class, "setupNewerThanTheRailway", boolean.class);
-
         try
         {
-            newer.invoke(ui, true);
+            ui.setupNewerThanTheRailway(true);
 
             theRailwayChangesItsTimetable();
 
@@ -434,7 +431,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
             assertEquals(lastLegOf(storedTimetable(session))[1], "MainPlatform", "the entry does not end under the name the"
                 + " setup opened with");
 
-            newer.invoke(ui, false);
+            ui.setupNewerThanTheRailway(false);
 
             theNextLoad();
 
@@ -442,7 +439,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
         }
         finally
         {
-            newer.invoke(ui, false);
+            ui.setupNewerThanTheRailway(false);
         }
     }
 

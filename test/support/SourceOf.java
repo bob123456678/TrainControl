@@ -250,8 +250,10 @@ public final class SourceOf
 
         Found found = null;
 
-        // A method an interface lists (FR-259) is named by its one implementation: the abstract copies do not count
-        List<Found> bodies = new ArrayList<>();
+        // The one match with a body, where every other is a bodiless declaration: an interface's line (FR-259)
+        List<Found> bodied = new ArrayList<>();
+
+        int declared = 0;
 
         for (Map.Entry<String, String> each : code().entrySet())
         {
@@ -262,12 +264,12 @@ public final class SourceOf
                 found = new Found(each.getKey(), text, each.getValue(), at);
 
                 where.add(each.getKey() + ":" + lineOf(text, at));
-
-                if (!isAbstract(each.getValue(), at)) bodies.add(found);
+                if (openingOf(found.code, at) >= 0) bodied.add(found);
+                else if (declaresOnly(found.code, at)) declared++;
             }
         }
 
-        if (where.size() > 1 && bodies.size() == 1) return bodies.get(0);
+        if (where.size() > 1 && bodied.size() == 1 && declared == where.size() - 1) return bodied.get(0);
 
         if (where.isEmpty())
         {
@@ -282,18 +284,6 @@ public final class SourceOf
         }
 
         return found;
-    }
-
-    /** An interface's abstract member: a signature alone on its line, ending in `;` (not a call or a return). */
-    private static final Pattern ABSTRACT = Pattern.compile(
-        "(?!(?:return|new|throw)\\b)[\\w<>\\[\\],.? ]+\\s+\\w+\\s*\\([^;{=]*\\)\\s*(?:throws [\\w., ]+)?;");
-
-    private static boolean isAbstract(String code, int at)
-    {
-        int end = code.indexOf('\n', at);
-
-        return ABSTRACT.matcher(code.substring(code.lastIndexOf('\n', at) + 1, end < 0 ? code.length() : end).trim())
-            .matches();
     }
 
     /** A qualified class name's package: `java.util.` of `java.util.List`, never part of what a claim matches. */
@@ -402,6 +392,20 @@ public final class SourceOf
         }
 
         throw new AssertionError("the body of the declaration at offset " + at + " does not close");
+    }
+
+    /** Whether the line at `at` declares a method without calling anything: a type and a name before its `(`. */
+    private static boolean declaresOnly(String code, int at)
+    {
+        int start = code.lastIndexOf('\n', at) + 1;
+
+        int paren = code.indexOf('(', start);
+
+        if (paren < 0) return false;
+
+        String head = code.substring(start, paren).trim();
+
+        return head.matches("(?:[\\w$<>\\[\\],?]+\\s+)+[\\w$]+") && !head.matches("(?:return|new|throw|else|case)\\b.*");
     }
 
     /** The declaration's opening brace, or -1 when a `;` ends it first. */

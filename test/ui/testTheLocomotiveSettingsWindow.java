@@ -28,7 +28,6 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
-import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.CurrentKeyRow;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
@@ -1277,7 +1276,7 @@ public class testTheLocomotiveSettingsWindow
 
         asks.setAccessible(true);
 
-        Object windows = ((AutonomyLifecycle.Main) ui).editorWindows();
+        Object windows = ui.editorWindows();
 
         assertTrue((Boolean) Components.onTheEventThread(() -> invoke(asks, windows)), "the exit asked about a window with nothing typed");
 
@@ -1513,7 +1512,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheNameAndAddressWriteAsksAboutAutonomy() throws Exception
     {
-        Object actions = Reflect.get(TrainControlUI.class, ui, "locomotiveActions");
+        Object actions = ui.locomotiveActions();
 
         java.lang.reflect.Method write = actions.getClass().getDeclaredMethod("writeNameAndAddress", Component.class,
             Locomotive.class, String.class, String.class, Locomotive.decoderType.class);

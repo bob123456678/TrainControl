@@ -24,6 +24,27 @@ import org.traincontrol.util.I18n;
 final class LayoutMenus
 {
     private final TrainControlUI ui;
+    /** What the Layouts menu asks of the main window; the widgets it reads on the window itself (FR-259). */
+    interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean anEditorIsOpenOrOnItsWay();
+        EditorWindows editorWindows();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        boolean isLocalLayout();
+        String localLayoutPath();
+        void log(String message);
+        void openLayoutEditor(String page, Boolean autonomy,
+            org.traincontrol.automationui.TileGraph.TileKey reveal);
+        boolean openLayoutFolder(File folder);
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileEditorOpen();
+        void repaintLayout();
+        void repaintPathLabel();
+        void showFileExplorer(File path);
+        void showStaticAutonomyLayer(boolean show);
+    }
 
     LayoutMenus(TrainControlUI ui)
     {

@@ -20,6 +20,21 @@ import org.traincontrol.util.I18n;
  */
 public final class TimetableTab
 {
+    /** What the tab asks of the main window; its widgets and last state stay on `TrainControlUI` (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        org.traincontrol.automationui.AutonomySession autonomySession();
+        java.util.concurrent.ExecutorService autonomyRenderer();
+        String getActiveDiagramConfiguration();
+        Object getTimetableEntryAtCursor(java.awt.event.MouseEvent evt);
+        int getTimetableIndexAtCursor(java.awt.event.MouseEvent evt);
+        void prepareTimetableColumns();
+        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
+        void repaintAutoLocListLite();
+        String stationLabel(org.traincontrol.automation.Point point);
+        String timetableSignature(List<TimetablePath> timeTable);
+    }
     private final TrainControlUI ui;
 
     TimetableTab(TrainControlUI ui)

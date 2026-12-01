@@ -37,6 +37,15 @@ final class LocomotiveCsvImport
     {
     }
 
+    /** What the import asks of the main window, besides its place on screen (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
+        javax.swing.JFileChooser getFileChooser(int type, String extension);
+        AutonomyLifecycle autonomyLifecycle();
+        LocomotiveActions locomotiveActions();
+    }
     static void open(TrainControlUI ui, Component source)
     {
         if (RunGates.refuseWhileAutonomyRunning(ui, source)) return;
@@ -153,7 +162,7 @@ final class LocomotiveCsvImport
         // A rename the autonomy setup cannot take refuses the whole import, before anything is taken (OB-537)
         Map<MarklinLocomotiveCsv.Row, Choice> picks = table == null ? new HashMap<>() : table.picks();
         if ((picks.containsValue(Choice.MERGE) || picks.containsValue(Choice.REPLACE))
-            && !ui.autonomyLifecycle.setupTakesLocomotiveEdits(ui, false)) return;
+            && !ui.autonomyLifecycle().setupTakesLocomotiveEdits(ui, false)) return;
         // The question was modal; a run or a route may have begun behind it.
         if (RunGates.refuseWhileAutonomyRunning(ui, source) || RunGates.refuseWhileARouteDrivesAny(ui, ui,
             csv.existingNames(model)) || refuseWhileMoving(ui, csv, plan, model)
@@ -162,14 +171,14 @@ final class LocomotiveCsvImport
             return;
         }
 
-        ui.autonomyLifecycle.forgetUnrepaired();
+        ui.autonomyLifecycle().forgetUnrepaired();
         MarklinLocomotiveCsv.Result result = csv.apply(model, plan, picks);
 
         TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, chosen.getParent());
 
         // Once for the import; only the renamed have their multi-units checked, so a standing train is never swept off
         if (result.readdressed.isEmpty() && result.renamed.isEmpty()) ui.getLocSelector().refreshLocSelectorList();
-        else ui.locomotiveActions.refreshAfterEdit(result.renamed.stream().map(model::getLocByName)
+        else ui.locomotiveActions().refreshAfterEdit(result.renamed.stream().map(model::getLocByName)
             .collect(java.util.stream.Collectors.toList()));
         ManualSync.imported(ui, result);
 
@@ -205,7 +214,7 @@ final class LocomotiveCsvImport
 
         if (!result.skipped.isEmpty()) said += "\n\n" + I18n.f("loc.ui.infoImportCsvSkipped", result.skipped.size());
 
-        ui.autonomyLifecycle.sayAfterRenames(ui, said, lines, null);
+        ui.autonomyLifecycle().sayAfterRenames(ui, said, lines, null);
     }
 
     /** `n` of something, in the singular key when it is 1. */
