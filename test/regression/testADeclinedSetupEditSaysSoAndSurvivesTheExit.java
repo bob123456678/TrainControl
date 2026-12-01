@@ -184,20 +184,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     private static void forget() throws Exception
     {
         // Through the one door the flag is set by, so the track diagram's notice is cleared with it
-        java.lang.reflect.Method newer =
-            Reflect.method(TrainControlUI.class, "setupNewerThanTheRailway", boolean.class);
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                newer.invoke(ui, false);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> ui.setupNewerThanTheRailway(false));
     }
 
     /** Everything the model logs from now on. */

@@ -109,10 +109,8 @@ public class testReturnHomeShowsItIsWorking
     @Test(dependsOnMethods = "testTheButtonTurnsWhileThePlanIsWorkedOut")
     public void testTheGrayedButtonTurnsToo() throws Exception
     {
-        java.lang.reflect.Method show = TrainControlUI.class.getDeclaredMethod("showReturnHomeWorking", boolean.class);
         java.lang.reflect.Field button = TrainControlUI.class.getDeclaredField("returnHomeButton");
 
-        show.setAccessible(true);
         button.setAccessible(true);
 
         final javax.swing.JButton returnHome = (javax.swing.JButton) button.get(ui);
@@ -120,17 +118,10 @@ public class testReturnHomeShowsItIsWorking
 
         SwingUtilities.invokeAndWait(() ->
         {
-            try
-            {
-                show.invoke(ui, true);
-                icons[0] = new javax.swing.Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
-                show.invoke(ui, false);
-                icons[1] = new javax.swing.Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            ui.showReturnHomeWorking(true);
+            icons[0] = new javax.swing.Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
+            ui.showReturnHomeWorking(false);
+            icons[1] = new javax.swing.Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
         });
 
         assertTrue(icons[0][0] != null && icons[0][0] == icons[0][1], "the grayed button does not show the turning mark");
@@ -146,10 +137,8 @@ public class testReturnHomeShowsItIsWorking
     @Test(dependsOnMethods = "testTheGrayedButtonTurnsToo", alwaysRun = true)
     public void testTheMarkStopsWithItsWindow() throws Exception
     {
-        java.lang.reflect.Method show = TrainControlUI.class.getDeclaredMethod("showReturnHomeWorking", boolean.class);
         java.lang.reflect.Field spinner = TrainControlUI.class.getDeclaredField("returnHomeSpinner");
 
-        show.setAccessible(true);
         spinner.setAccessible(true);
 
         final javax.swing.Timer[] timer = {null};
@@ -158,7 +147,7 @@ public class testReturnHomeShowsItIsWorking
         {
             try
             {
-                show.invoke(ui, true);
+                ui.showReturnHomeWorking(true);
                 timer[0] = (javax.swing.Timer) spinner.get(ui);
             }
             catch (ReflectiveOperationException e)

@@ -2152,7 +2152,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
                     // The editor does not come after all
                     Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", false);
-                    Reflect.method(TrainControlUI.class, "editorGone").invoke(ui);
+                    ui.editorGone();
                 }
 
                 assertTrue(Components.waitFor(testTheDiagramIsKeptForWhatItDoesNotShow::theSetupHoldsThePagesNow,

@@ -6,6 +6,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
+import java.awt.Component;
 import java.awt.Frame;
 import java.util.List;
 
@@ -13,6 +14,24 @@ import java.util.List;
 public final class EditorWindows
 {
     private final TrainControlUI ui;
+    /** What the editors ask of the main window; its widgets and editor fields they read there itself (FR-259). */
+    interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        AutonomyLifecycle autonomyLifecycle();
+        void captureRunningLayout();
+        void editorGone();
+        AutonomySession getAutonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isLocalLayout();
+        void rebuildRunningLayoutFromSetup();
+        void refreshPopupsWhoseCaptionsChanged();
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
+        void repaintLayout();
+        String whyTheSetupCannotBeRead();
+        void windowAlwaysOnTopAsChosen();
+    }
 
     EditorWindows(TrainControlUI ui)
     {
