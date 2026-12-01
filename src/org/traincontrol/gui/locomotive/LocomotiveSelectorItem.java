@@ -18,6 +18,8 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
 {    
     private final Locomotive loc;
     private final LocomotiveSelector selector;
+    private static final Font NAME_FONT =
+        org.traincontrol.gui.widgets.FallbackFonts.replacement(new Font("Tahoma", Font.PLAIN, 18));
     
     /**
      * Creates new form LocomotiveSelectorItem
@@ -82,22 +84,15 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
             );            
             //this.setBackground(new Color(254, 255, 212));
             this.setBackground(new Color(222,255,222));
-         
-            // Font font = new Font("Tahoma", Font.BOLD, 17); 
-            Font font = new Font("Tahoma", Font.PLAIN, 18); 
-
-            LocLabel.setFont(font);
         }
         else
         {
             locIcon.setToolTipText(null);
             
             this.setBackground(Color.WHITE);
-            
-            Font font = new Font("Tahoma", Font.PLAIN, 18); 
-            LocLabel.setFont(font);
         }
         
+        LocLabel.setFont(NAME_FONT);
         LocLabel.setToolTipText(this.locIcon.getToolTipText());
         AddrLabel.setToolTipText(this.locIcon.getToolTipText());
         this.setToolTipText(this.locIcon.getToolTipText());

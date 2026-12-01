@@ -3,11 +3,16 @@ package ui;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
@@ -17,6 +22,8 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyChecks;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.RouteEditorWindow;
 import org.traincontrol.gui.widgets.FallbackFonts;
 import support.Components;
@@ -46,11 +53,13 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
 
     /**
      * The route editor, built where the families are installed and opened where they are not, keeps no Segoe UI or
-     * Tahoma, and a label added after it opened gets the look and feel's font too, Semibold its semibold one.  The
-     * look and feel's fonts are Dialog and DialogInput here, as Windows' own are Segoe UI.
+     * Tahoma, and a label added after it opened gets the look and feel's font too, Semibold its semibold one; so does a
+     * font set while the window was hidden, once it is shown again.  The look and feel's fonts are Dialog and
+     * DialogInput here, as Windows' own are Segoe UI.
      *
      * MUTATION: in `TrainControlUI.installLookAndFeel`, leave out `FallbackFonts.install()`, and the window keeps its
-     * written-in fonts.
+     * written-in fonts; in `FallbackFonts.install`, walk on `WINDOW_OPENED` instead of `COMPONENT_SHOWN`, and the
+     * window shown again keeps the Tahoma set while it was hidden.
      */
     @Test
     public void testTheWindowKeepsNoSegoeUIOrTahoma() throws Exception
@@ -83,6 +92,13 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
                 + late.getFont().getName());
             assertEquals(late.getFont().getStyle(), Font.PLAIN, "the style was not kept");
             assertEquals(late.getFont().getSize(), 13, "the size was not kept");
+
+            SwingUtilities.invokeAndWait(() -> frame[0].setVisible(false));
+            late.setFont(new Font("Tahoma", Font.BOLD, 11));
+            SwingUtilities.invokeAndWait(() -> frame[0].setVisible(true));
+            Components.settle();
+            assertEquals(late.getFont().getName(), Font.DIALOG, "a font set while the window was hidden was kept once"
+                + " it was shown again");
         }
         finally
         {
@@ -90,6 +106,115 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
             UIManager.put("semibold.font", semibold);
             FallbackFonts.assumeInstalled(null);
             if (frame[0] != null) SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+        }
+    }
+
+    /**
+     * The fonts built once, in static fields, go through the rule, the painted ones included (the keycaps, the decoder
+     * pill, the page badge, the switch counts): each class loaded afresh with the families missing holds no Segoe UI or
+     * Tahoma.  The diagram's captions ask `FallbackFonts` whether Segoe UI Symbol is installed.
+     *
+     * MUTATION: build any of these fonts, such as `CurrentKeyRow.KEY_FONT`, without `FallbackFonts.replacement`, and
+     * it keeps its written family; in `StationCaption`, ask the system for the families again, and it finds Segoe UI
+     * Symbol on Windows.
+     */
+    @Test
+    public void testTheFontsBuiltOnceFollowTheRule() throws Exception
+    {
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the look and feel's fonts are a window's");
+
+        final Object lookAndFeels = UIManager.get("defaultFont"), semibold = UIManager.get("semibold.font");
+        final java.net.URL[] code = {FallbackFonts.class.getProtectionDomain().getCodeSource().getLocation(),
+            com.formdev.flatlaf.FlatLightLaf.class.getProtectionDomain().getCodeSource().getLocation(),
+            org.json.JSONObject.class.getProtectionDomain().getCodeSource().getLocation()};
+
+        try (java.net.URLClassLoader fresh = new java.net.URLClassLoader(code, ClassLoader.getSystemClassLoader()
+            .getParent()))
+        {
+            UIManager.put("defaultFont", new FontUIResource(Font.DIALOG, Font.PLAIN, 12));
+            UIManager.put("semibold.font", new FontUIResource(Font.DIALOG_INPUT, Font.PLAIN, 12));
+            Predicate<String> none = family -> false;
+            Class.forName(FallbackFonts.class.getName(), true, fresh).getMethod("assumeInstalled", Predicate.class)
+                .invoke(null, none);
+
+            List<String> kept = new ArrayList<>();
+
+            for (String name : new String[] {"org.traincontrol.gui.locomotive.CurrentKeyRow",
+                "org.traincontrol.gui.AccessoryKeyboard", "org.traincontrol.gui.autonomy.AutonomyBanner",
+                "org.traincontrol.gui.LocomotiveKeyboardPages",
+                "org.traincontrol.gui.locomotive.LocomotiveSelectorItem"})
+            {
+                Class<?> loaded = Class.forName(name, true, fresh);
+
+                assertTrue(loaded != Class.forName(name), "precondition: " + name + " was not loaded afresh");
+
+                for (Field f : loaded.getDeclaredFields())
+                {
+                    if (!Modifier.isStatic(f.getModifiers()) || f.getType() != Font.class) continue;
+
+                    f.setAccessible(true);
+
+                    String family = ((Font) f.get(null)).getName();
+
+                    if (family.startsWith("Segoe UI") || family.equals("Tahoma")) kept.add(f.getName() + " " + family);
+                }
+            }
+
+            assertEquals(kept, new ArrayList<String>(), "with Segoe UI and Tahoma missing, these fonts kept them");
+            assertEquals(Class.forName("org.traincontrol.gui.widgets.StationCaption", true, fresh)
+                .getField("LABEL_FONT").get(null), "Segoe UI", "the diagram's captions did not ask FallbackFonts");
+        }
+        finally
+        {
+            UIManager.put("defaultFont", lookAndFeels);
+            UIManager.put("semibold.font", semibold);
+        }
+    }
+
+    /**
+     * The findings lists' renderer, which sets its fonts on every line, draws a heading in the look and feel's semibold
+     * font and a finding in its font where the families are missing.
+     *
+     * MUTATION: in the `FindingRenderer` constructor, keep the fonts as given, and both lines are Segoe UI.
+     */
+    @Test
+    public void testTheFindingsUseTheLookAndFeelsFont() throws Exception
+    {
+        if (GraphicsEnvironment.isHeadless()) throw new SkipException("the look and feel's fonts are a window's");
+
+        final Object lookAndFeels = UIManager.get("defaultFont"), semibold = UIManager.get("semibold.font");
+
+        try
+        {
+            UIManager.put("defaultFont", new FontUIResource(Font.DIALOG, Font.PLAIN, 12));
+            UIManager.put("semibold.font", new FontUIResource(Font.DIALOG_INPUT, Font.PLAIN, 12));
+            FallbackFonts.assumeInstalled(family -> false);
+
+            List<String> drawn = Components.onTheEventThread(() ->
+            {
+                AutonomyConfigurationsPanel.FindingRenderer renderer = new AutonomyConfigurationsPanel.FindingRenderer(
+                    Arrays.asList((AutonomyChecks.Severity) null, AutonomyChecks.Severity.ERROR),
+                    Arrays.asList(null, "a square"), new Font("Segoe UI", Font.PLAIN, 14),
+                    AutonomyConfigurationsPanel.FONT_GROUP);
+                JList<String> list = new JList<>(new String[] {"Station", "a finding"});
+                List<String> out = new ArrayList<>();
+
+                for (int line = 0; line < 2; line++)
+                {
+                    out.add(renderer.getListCellRendererComponent(list, list.getModel().getElementAt(line), line, false,
+                        false).getFont().getName());
+                }
+
+                return out;
+            });
+
+            assertEquals(drawn, Arrays.asList(Font.DIALOG_INPUT, Font.DIALOG), "the heading, then the finding");
+        }
+        finally
+        {
+            UIManager.put("defaultFont", lookAndFeels);
+            UIManager.put("semibold.font", semibold);
+            FallbackFonts.assumeInstalled(null);
         }
     }
 

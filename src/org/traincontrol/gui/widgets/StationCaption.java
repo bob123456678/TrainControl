@@ -476,28 +476,7 @@ public class StationCaption extends JLabel
         // whether it is installed.
         Font symbol = new Font(SYMBOL_FONT, Font.PLAIN, 12);
 
-        boolean installed = false;
-
-        try
-        {
-            for (String family : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-                .getAvailableFontFamilyNames())
-            {
-                if (SYMBOL_FONT.equalsIgnoreCase(family))
-                {
-                    installed = true;
-
-                    break;
-                }
-            }
-        }
-        catch (RuntimeException headless)
-        {
-            // No graphics environment at all, which is a machine with no diagram to draw on either.
-            installed = false;
-        }
-
-        boolean matched = installed && symbol.canDisplay(0x25B6) && symbol.canDisplay(0x25C0)
+        boolean matched = FallbackFonts.installed(SYMBOL_FONT) && symbol.canDisplay(0x25B6) && symbol.canDisplay(0x25C0)
             && symbol.canDisplay(0x25B2) && symbol.canDisplay(0x25BC);
 
         LABEL_FONT = matched ? SYMBOL_FONT : "Segoe UI";

@@ -68,7 +68,8 @@ public class AutonomyBanner extends JPanel
      * docs/UI-standards.md calls regular text (OB-151).  The excluded-page label and the findings count take this font
      * rather than naming a size of their own.
      */
-    public static final Font MESSAGE_FONT = new Font("Segoe UI", Font.PLAIN, 14);
+    public static final Font MESSAGE_FONT =
+        org.traincontrol.gui.widgets.FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14));
 
     /**
      * The message itself: a JEditorPane in a scroll pane rather than a JLabel, since a label fits "this tile is now one

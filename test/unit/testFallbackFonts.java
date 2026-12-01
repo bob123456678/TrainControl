@@ -1,6 +1,9 @@
 package unit;
 
 import java.awt.Font;
+import java.awt.font.TextAttribute;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -87,6 +90,34 @@ public class testFallbackFonts
         assertEquals(bold.getSize(), 12);
         assertEquals(italic.getStyle(), Font.ITALIC);
         assertEquals(italic.getSize2D(), 13.5f, 0.001f);
+    }
+
+    /**
+     * The written font's other attributes come along: a link's underline (`ChoiceTable.link`) and a strikethrough stay,
+     * with the style and size.
+     *
+     * MUTATION: in `replacement`, leave out `.deriveFont(rest)`, and the underline is lost; leave out
+     * `FAMILY` from what is removed, and the font keeps its written family (`WEIGHT`: Black is no longer bold).
+     */
+    @Test
+    public void testOtherAttributesAreKept()
+    {
+        FallbackFonts.assumeInstalled(NONE);
+
+        Map<TextAttribute, Object> marks = new HashMap<>();
+
+        marks.put(TextAttribute.UNDERLINE, TextAttribute.UNDERLINE_ON);
+        marks.put(TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON);
+
+        Font got = FallbackFonts.replacement(new Font("Segoe UI Semibold", Font.BOLD, 13).deriveFont(marks));
+
+        assertEquals(got.getName(), SEMIBOLD.getName(), "the underlined Semibold was not replaced");
+        assertEquals(got.getAttributes().get(TextAttribute.UNDERLINE), TextAttribute.UNDERLINE_ON,
+            "the underline was lost");
+        assertEquals(got.getAttributes().get(TextAttribute.STRIKETHROUGH), TextAttribute.STRIKETHROUGH_ON,
+            "the strikethrough was lost");
+        assertEquals(got.getStyle(), Font.BOLD);
+        assertEquals(got.getSize(), 13);
     }
 
     /**

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.JTable;
+import javax.swing.UIManager;
 import javax.swing.JTextField;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotEquals;
@@ -26,6 +27,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -497,6 +499,85 @@ public class testChangingARouteByHand
 
             return answering.asked().get(0);
         }
+    }
+
+    /**
+     * FR-280: the route list's names and the editor's tables, whose renderers set a font on every cell after the
+     * windows opened, are drawn in the look and feel's font where Segoe UI is missing; the yard route, enabled with a
+     * sensor, in its bold.
+     *
+     * MUTATION: in `TrainControlUI.CustomTableRenderer`, set the bold font without `FallbackFonts.replacement`, and the
+     * yard route's name keeps Segoe UI; in the Kind column's renderer in `RouteEditorWindow`, the same.
+     */
+    @Test
+    public void testTheRouteListAndTheEditorUseTheLookAndFeelsFont() throws Exception
+    {
+        final String name = aYardRoute("Font yard");
+        final Object lookAndFeels = UIManager.get("defaultFont");
+
+        try
+        {
+            UIManager.put("defaultFont", new javax.swing.plaf.FontUIResource(java.awt.Font.DIALOG, java.awt.Font.PLAIN,
+                12));
+            FallbackFonts.assumeInstalled(family -> false);
+
+            JTable routes = RouteListDoors.table(ui);
+            List<String> kept = writtenIn(routes);
+
+            assertTrue(Components.onTheEventThread(() ->
+            {
+                for (int row = 0; row < routes.getRowCount(); row++)
+                {
+                    for (int column = 0; column < routes.getColumnCount(); column++)
+                    {
+                        if (routes.getValueAt(row, column) instanceof Route
+                            && name.equals(((Route) routes.getValueAt(row, column)).getName()))
+                        {
+                            return routes.prepareRenderer(routes.getCellRenderer(row, column), row, column).getFont()
+                                .isBold();
+                        }
+                    }
+                }
+
+                return false;
+            }), "precondition: the yard route is not in the list in bold");
+
+            RouteEditorWindow frame = edit(name);
+
+            kept.addAll(writtenIn(commandTable(frame)));
+            kept.addAll(writtenIn(conditionTable(frame)));
+            assertEquals(kept, new ArrayList<String>(), "with Segoe UI missing, these cells are drawn in it");
+        }
+        finally
+        {
+            UIManager.put("defaultFont", lookAndFeels);
+            FallbackFonts.assumeInstalled(null);
+            closeEditors();
+        }
+    }
+
+    /** The table's cells whose renderer draws them in Segoe UI or Tahoma: "row,column family". */
+    private static List<String> writtenIn(JTable table)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+
+            for (int row = 0; row < table.getRowCount(); row++)
+            {
+                for (int column = 0; column < table.getColumnCount(); column++)
+                {
+                    java.awt.Font font = table.prepareRenderer(table.getCellRenderer(row, column), row, column)
+                        .getFont();
+                    String family = font == null ? "" : font.getName();
+
+                    if (family.startsWith("Segoe UI") || family.equals("Tahoma")) out.add(row + "," + column + " "
+                        + family);
+                }
+            }
+
+            return out;
+        });
     }
 
     /** Opens a route's editor from the route list's Edit Route. */

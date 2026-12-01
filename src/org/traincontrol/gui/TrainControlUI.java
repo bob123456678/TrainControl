@@ -162,6 +162,7 @@ import org.traincontrol.gui.widgets.BackupAction;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.gui.widgets.DragToScroll;
+import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.gui.widgets.LoadingSpinner;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
@@ -722,7 +723,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         FlatLightLaf.setup();
         UIManager.put("OptionPaneUI", org.traincontrol.gui.widgets.WrappingOptionPaneUI.class.getName());
-        org.traincontrol.gui.widgets.FallbackFonts.install();
+        FallbackFonts.install();
         //FlatIntelliJLaf.setup();
 
         // Also as a UI default: a re-installed look and feel consults this key, not the system properties above.
@@ -18833,7 +18834,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      
             int right = 1;
 
-            j.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+            j.setFont(FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14)));
 
             // The strip is reserved from the text (OB-146) as an inset, so the label lays its text out in a narrower
             // box and ellipsises: the text cannot reach the icon.  Not wrapped: a JLabel wraps only as HTML and the
@@ -18885,13 +18886,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     // set to red bold font
                     c.setForeground(Color.RED);
-                    c.setFont(new Font("Segoe UI", Font.BOLD, 14));
+                    c.setFont(FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 14)));
                 } 
                 else 
                 {
                     // stay at default
                     c.setForeground(Color.BLACK);
-                    c.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+                    c.setFont(FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14)));
                 }
             }
   

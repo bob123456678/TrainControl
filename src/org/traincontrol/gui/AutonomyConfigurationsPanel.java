@@ -475,8 +475,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             this.severities = severities;
             this.tiles = tiles;
-            this.font = font;
-            this.headingFont = headingFont;
+            this.font = org.traincontrol.gui.widgets.FallbackFonts.replacement(font);
+            this.headingFont = org.traincontrol.gui.widgets.FallbackFonts.replacement(headingFont);
         }
 
         @Override
