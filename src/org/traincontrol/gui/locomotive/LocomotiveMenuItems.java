@@ -19,10 +19,10 @@ final class LocomotiveMenuItems
     {
     }
 
-    /** Locomotive Settings..., which opens the window on its first tab; a locomotive that cannot be edited opens locked. */
-    static JMenuItem settings(TrainControlUI ui, Locomotive loc)
+    /** The item that opens the window on its first tab, under this label; a locomotive that cannot be edited opens locked. */
+    static JMenuItem settings(TrainControlUI ui, Locomotive loc, String label)
     {
-        JMenuItem item = new JMenuItem(I18n.t("loc.ui.menuLocomotiveSettings"));
+        JMenuItem item = new JMenuItem(label);
 
         item.setName("menu.locomotiveSettings");
         item.addActionListener(event -> ui.openLocomotiveSettings(loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null));

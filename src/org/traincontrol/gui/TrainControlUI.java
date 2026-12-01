@@ -4507,7 +4507,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.CurrentKeyLabel.setLayout(new BorderLayout());
 
         this.currentKeyRow = new CurrentKeyRow();
-
+        this.currentKeyRow.addMouseListener(OnMouse.released(evt ->
+        {
+            if (SwingUtilities.isRightMouseButton(evt)) showLocomotiveMenu(evt, null);
+        }));
         this.CurrentKeyLabel.add(this.currentKeyRow, BorderLayout.CENTER);
     }
 
@@ -7114,6 +7117,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 });
 
                                 this.ActiveLocLabel.setText(name);
+                                this.ActiveLocLabel.setCursor(null);
+                                this.ActiveLocLabel.setToolTipText(I18n.t("ui.main.tooltip.locName"));
 
                                 this.currentKeyRow.setContent(keyLine);
 
@@ -7243,9 +7248,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         // nothing to right-click.
                         showIconWrench();
 
-                        this.ActiveLocLabel.setText(
-                            I18n.t("loc.ui.labelNoLocomotiveClickHere")
-                        );
+                        // A click opens the chooser, and only the hand says so (FR-281)
+                        this.ActiveLocLabel.setText(I18n.t("loc.ui.labelNoLocomotiveClickHere"));
+                        this.ActiveLocLabel.setCursor(HandPointer.cursor());
+                        this.ActiveLocLabel.setToolTipText(null);
                         
                         this.currentKeyRow.setContent(currentKeyContent(null, null));
 
@@ -14156,10 +14162,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     private void ActiveLocLabelMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_ActiveLocLabelMouseReleased
         
-        // A right-click on the active name edits the locomotive; a left-click still opens the database (FR-048).
+        // A right-click on the active name opens the locomotive menu; a left-click still opens the database (FR-048).
         if (SwingUtilities.isRightMouseButton(evt))
         {
-            if (this.activeLoc != null) this.openLocomotiveSettings(this.activeLoc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
+            showLocomotiveMenu(evt, null);
 
             return;
         }
@@ -14453,29 +14459,29 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     private void EditFunction(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_EditFunction
 
-        if (SwingUtilities.isRightMouseButton(evt) && this.activeLoc != null)
+        // The locomotive menu; its Edit Functions... opens on this function, unless the train has none here
+        if (SwingUtilities.isRightMouseButton(evt))
         {
-            javax.swing.SwingUtilities.invokeLater(() ->
-            {
-                javax.swing.JToggleButton b = (javax.swing.JToggleButton) evt.getSource();
-                                
-                if (b != null && b.isEnabled())
-                {
-                    Integer fNumber = this.functionMapping.get(b);
+            javax.swing.JToggleButton b = (javax.swing.JToggleButton) evt.getSource();
 
-                    this.openLocomotiveSettings(this.activeLoc, LocomotiveSettingsWindow.Tab.FUNCTIONS, fNumber);
-                };
-            });
+            showLocomotiveMenu(evt, b.isEnabled() ? this.functionMapping.get(b) : null);
         }
     }//GEN-LAST:event_EditFunction
 
     private void locIconMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_locIconMouseReleased
-        // With the power off only, as the picture's tools
-        if (SwingUtilities.isRightMouseButton(evt) && offersTheIconTools())
-        {
-            this.locIconActions.setLocIcon(this.activeLoc, null);
-        }
+        if (SwingUtilities.isRightMouseButton(evt)) showLocomotiveMenu(evt, null);
     }//GEN-LAST:event_locIconMouseReleased
+
+    /**
+     * The locomotive menu, the same from every door on the active locomotive (FR-281): the line above the name, the
+     * name, the picture, its wrench and the function buttons.  None with no locomotive.
+     */
+    private void showLocomotiveMenu(java.awt.event.MouseEvent evt, Integer function)
+    {
+        if (this.activeLoc == null) return;
+        new LocomotiveButtonContextMenu(this, this.currentButton).locomotiveMenu(this.activeLoc, function)
+            .show(evt.getComponent(), evt.getX(), evt.getY());
+    }
 
     private void syncFullLocStateMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_syncFullLocStateMenuItemActionPerformed
         // The read rewrites what is held of every locomotive a run is driving (MT-141)
@@ -17535,9 +17541,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private javax.swing.JLabel iconWrench;
 
     /**
-     * Puts the hover wrench on the big locomotive picture (FR-104); it opens the locomotive's Locomotive Settings on
-     * Basic Settings (OB-443), where the picture's crop and revert are.  Built here because the designer owns
-     * `locIcon`.  The hover test is `getMousePosition(true)`: moving onto a child fires mouseExited on its parent.
+     * Puts the hover wrench on the big locomotive picture (FR-104); either click opens the locomotive menu (FR-281).
+     * Built here because the designer owns `locIcon`.  The hover test is `getMousePosition(true)`: moving onto a child fires mouseExited on its parent.
      */
     private void buildIconWrench()
     {
@@ -17550,11 +17555,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         iconWrench.addMouseListener(OnMouse.released(evt ->
         {
-            // A right-click over the wrench is a right-click over the picture: it chooses the icon, with the power off.
-            if (activeLoc == null) return;
-
-            if (SwingUtilities.isLeftMouseButton(evt)) openLocomotiveSettings(activeLoc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
-            else if (SwingUtilities.isRightMouseButton(evt) && offersTheIconTools()) locIconActions.setLocIcon(activeLoc, null);
+            if (SwingUtilities.isLeftMouseButton(evt) || SwingUtilities.isRightMouseButton(evt)) showLocomotiveMenu(evt, null);
         }));
 
         // Hard in the upper left corner with no gap, as any inset spends picture rather than margin.
@@ -17732,8 +17733,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return settleAbsentPages(layoutList, renamedFromTo, deliberatelyRemoved, over);
     }
 
-    /** Whether the picture's wrench and right-click are offered: over a locomotive, power off (MT-591). */
-    private boolean offersTheIconTools()
+    /** Whether the picture's wrench and Change Icon... are offered: over a locomotive, power off (MT-591). */
+    public boolean offersTheIconTools()
     {
         return activeLoc != null && !powerIsOn();
     }
@@ -17753,16 +17754,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Whether start-up sent Power On, by Preferences > Startup as it stood then. */
     private volatile boolean poweredOnAtStartUp = false;
 
-    /**
-     * Fits the picture's tooltip to the power (MT-591), before the pointer arrives: over a locomotive, it says to turn
-     * the power off while it is on, and that a right-click changes the icon once it is off.
-     */
+    /** The picture's tooltip, before the pointer arrives: over a locomotive, that a right-click opens its menu. */
     private void fitTheIconTools()
     {
         if (iconWrench == null) return;
 
-        locIcon.setToolTipText(activeLoc == null ? null : powerIsOn() ? I18n.t("loc.ui.tooltip.powerOffToManageIcon")
-            : I18n.t("ui.main.tooltip.locIcon"));
+        locIcon.setToolTipText(activeLoc == null ? null : I18n.t("ui.main.tooltip.locIcon"));
     }
 
     private void showIconWrench()

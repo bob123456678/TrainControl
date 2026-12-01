@@ -5,6 +5,8 @@ import java.awt.event.MouseEvent;
 import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.PopupMenuTrigger;
 import org.traincontrol.util.I18n;
@@ -31,6 +33,48 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
     
+    /**
+     * The main window's locomotive menu, the same from every door on the active locomotive (FR-281).
+     *
+     * @param loc the locomotive shown
+     * @param function the function button it was opened from, or null; Edit Functions... opens on it, else on F0
+     * @return the menu
+     */
+    public JPopupMenu locomotiveMenu(Locomotive loc, Integer function)
+    {
+        JPopupMenu menu = new JPopupMenu();
+        addTop(menu, loc, function, true);
+        return menu;
+    }
+
+    /** The top both locomotive menus share, in one order (FR-281); the locomotive menu adds its own two items. */
+    private void addTop(JPopupMenu menu, Locomotive loc, Integer function, boolean ownItems)
+    {
+        JMenuItem item = new JMenuItem(I18n.t("loc.ui.menuChangeLocomotive"));
+        item.addActionListener(event -> ui.selectLocomotiveActivated(source));
+        keyed(item, "choose a locomotive");
+        menu.add(item);
+        if (loc == null) return;
+
+        menu.addSeparator();
+        item = LocomotiveMenuItems.settings(ui, loc, I18n.t("loc.ui.menuEditLocomotive"));
+        keyed(item, "locomotive settings");
+        menu.add(item);
+        if (!ownItems) return;
+
+        item = new JMenuItem(I18n.t("loc.ui.menuEditFunctions"));
+        item.addActionListener(event -> ui.openLocomotiveSettings(loc, LocomotiveSettingsWindow.Tab.FUNCTIONS,
+            function == null ? Integer.valueOf(0) : function));
+        menu.add(item);
+        menu.addSeparator();
+        // With the power off only (OB-392), also when chosen, and the grayed item says why
+        item = new JMenuItem(I18n.t("loc.ui.menuChangeIcon"));
+        item.addActionListener(event -> { if (ui.offersTheIconTools()) ui.locIconActions().setLocIcon(loc, null); });
+        item.setEnabled(ui.offersTheIconTools());
+        if (!item.isEnabled()) item.setToolTipText(I18n.t("loc.ui.tooltip.powerOffToManageIcon"));
+        menu.add(item);
+    }
+
     /** Shows on the item the key the window's shortcut table gives this row, display only. */
     private static void keyed(JMenuItem item, String row)
     {
@@ -43,23 +87,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 
         public RightClickMenu(TrainControlUI ui)
         {
-            // Select the active locomotive
-            menuItem = new JMenuItem(
-                I18n.t("loc.ui.menuAssignLocomotive")
-            );
-            menuItem.addActionListener(event -> ui.selectLocomotiveActivated(source));
-            keyed(menuItem, "choose a locomotive");
-            add(menuItem);
-
-            if (ui.buttonHasLocomotive(source))
-            {
-                menuItem = LocomotiveMenuItems.settings(ui, ui.getButtonLocomotive(source));
-
-                keyed(menuItem, "locomotive settings");
-
-                add(menuItem);
-            }
-
+            addTop(this, ui.getButtonLocomotive(source), null, false);
             addSeparator();
 
             // Option to copy
