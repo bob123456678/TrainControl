@@ -86,7 +86,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
         assertTrue(code("static String whyNoTrainMayBeSent(TrainControlUI ui").contains(REFUSAL), "the gate every door asks"
             + " does not ask " + REFUSAL + " - a hand send goes out over a setup Start refuses (MT-263)");
 
-        String body = code("static String whyAHandSendIsRefused(TrainControlUI ui)");
+        String body = code("static String whyAHandSendIsRefused(Main ui)");
 
         assertTrue(body.contains("autonomyHasErrors()"), REFUSAL + " does not ask autonomyHasErrors(), the question"
             + " Start is refused on - so a hand send and Start can disagree about the same setup: " + body);

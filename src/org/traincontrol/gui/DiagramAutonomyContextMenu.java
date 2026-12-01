@@ -17,6 +17,39 @@ import org.traincontrol.util.I18n;
  */
 final class DiagramAutonomyContextMenu extends JPopupMenu
 {    
+    /** What the diagram's autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean addAutonomyFacingItems(JPopupMenu menu, org.traincontrol.automationui.TileGraph.TileKey tile);
+        boolean anEditorIsOpenOrOnItsWay();
+        org.traincontrol.automationui.AutonomySession autonomySession();
+        JPopupMenu buildAutonomyTileMenu(org.traincontrol.automationui.TileGraph.TileKey tile);
+        boolean canStartAutonomy();
+        java.awt.Window dialogParent();
+        EditorWindows editorWindows();
+        Locomotive getActiveLoc();
+        org.traincontrol.automationui.AutonomySession getAutonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        boolean isAutonomyLoaded();
+        void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
+        void jumpToAutonomyLocTab();
+        boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
+        void pauseTrainWhileRunning(Locomotive train, boolean paused);
+        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
+        void repaintAutoLocList(boolean external);
+        void requestStartAutonomy() throws Exception;
+        void requestStopAutonomy() throws Exception;
+        void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
+        void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
+        String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
+        JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
+        void stationWindowsFollow(org.traincontrol.automationui.TileGraph.TileKey tile);
+        JMenuItem trainWindowItem(org.traincontrol.automationui.TileGraph.TileKey tile);
+        void updateVisiblePoints();
+        String[] whyStartAndAHandSendAreRefused();
+    }
     /** Its tooltips wrapped where a line will not hold them, as it is shown (FR-112) - whatever set them. */
     @Override
     public void show(java.awt.Component invoker, int x, int y)

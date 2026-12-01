@@ -25,7 +25,19 @@ import org.traincontrol.util.I18n;
  */
 public class AutonomyOverlayToggle extends JPanel
 {
-    private final TrainControlUI ui;
+    /** What the overlay strip asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        boolean autonomyHasErrors();
+        EditorWindows editorWindows();
+        org.traincontrol.gui.autonomy.DiagramMonitorDriver getDiagramMonitorDriver();
+        org.traincontrol.gui.autonomy.DiagramTileRegistry getDiagramTileRegistry();
+        boolean isGracefulStopPending();
+        void openAutonomyEditorIfItCan();
+        void showStaticAutonomyLayer(boolean show);
+        java.util.Set<TileGraph.TileKey> washedSquares();
+    }
+    private final Main ui;
     private final JCheckBox show = new JCheckBox(I18n.t("autosetup.ui.chkShowAutonomy"), true);
 
     // What the strip looks like on a page autonomy has been told to ignore
@@ -63,7 +75,7 @@ public class AutonomyOverlayToggle extends JPanel
     private AbstractButton stop;
 
     /** @param ui the main window, whose monitor driver the checkbox switches */
-    public AutonomyOverlayToggle(TrainControlUI ui)
+    public AutonomyOverlayToggle(Main ui)
     {
         super(new BorderLayout());
 
@@ -559,9 +571,7 @@ public class AutonomyOverlayToggle extends JPanel
 
         // The trains' lines and the fade under them are drawn by their squares, which ask this box as they paint; a
         // square with no autonomy mark is not redrawn by the layer above (OB-496).
-        java.util.Set<TileGraph.TileKey> held = new java.util.HashSet<>(ui.coveredTrack.keySet());
-        held.addAll(ui.blockedTrack.keySet());
-        for (TileGraph.TileKey square : held)
+        for (TileGraph.TileKey square : ui.washedSquares())
         {
             for (LayoutLabel label : ui.getDiagramTileRegistry().labelsFor(square)) label.repaint();
         }

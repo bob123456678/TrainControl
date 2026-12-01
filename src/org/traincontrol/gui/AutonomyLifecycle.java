@@ -27,6 +27,42 @@ import java.util.ArrayList;
 /** The autonomy session's life, and the menu, strip and Auto tabs mounted around it. */
 public final class AutonomyLifecycle
 {
+    /** What the lifecycle asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        void arrangeFileMenu();
+        void autonomyMenuActed();
+        void blankLayoutStationLabels();
+        void captureRunningLayout();
+        void captureRunningLayout(boolean underWayToo);
+        void disableReturnHome(String reason);
+        EditorWindows editorWindows();
+        void forgetTheRailway();
+        AutonomySession getAutonomySession();
+        AutonomyConfigurationsPanel getAutonomyViewerPanel();
+        org.traincontrol.model.ViewListener getModel();
+        String heldLayoutFolder();
+        boolean isAutonomyBusy();
+        boolean isLocalLayout();
+        boolean isPageExcludedFromAutonomy(String page);
+        String localLayoutPath();
+        void newRoute();
+        void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
+        void readTheHeldFolderAgain(Component c);
+        void refreshConfigurationTitles();
+        void refreshCoveredTrack();
+        void refreshStaticAutonomyLayer();
+        void refreshWhatWaitsForTheTrains();
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileEditorOpen();
+        boolean refusedWhileSomethingElseRuns();
+        void repaintAutoLocListLite();
+        void repaintLayout();
+        void resetLayoutStationLabels();
+        void setAutoTabEnabled(boolean enabled);
+        TimetableTab timetableTab();
+        void updateVisiblePoints();
+    }
     private final TrainControlUI ui;
 
     AutonomyLifecycle(TrainControlUI ui)

@@ -28,6 +28,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.CurrentKeyRow;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
@@ -1276,7 +1277,7 @@ public class testTheLocomotiveSettingsWindow
 
         asks.setAccessible(true);
 
-        Object windows = Reflect.get(TrainControlUI.class, ui, "editorWindows");
+        Object windows = ((AutonomyLifecycle.Main) ui).editorWindows();
 
         assertTrue((Boolean) Components.onTheEventThread(() -> invoke(asks, windows)), "the exit asked about a window with nothing typed");
 

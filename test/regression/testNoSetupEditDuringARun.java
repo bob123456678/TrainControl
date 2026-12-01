@@ -17,6 +17,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 import static regression.testTheImportDoorReadsAnOldFile.answeringYes;
@@ -4208,18 +4209,6 @@ public class testNoSetupEditDuringARun
      */
     private static void refreshWhatWaits(final TrainControlUI ui) throws Exception
     {
-        final java.lang.reflect.Method refresh = Reflect.method(TrainControlUI.class, "refreshWhatWaitsForTheTrains");
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                refresh.invoke(ui);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains());
     }
 }

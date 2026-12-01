@@ -4,6 +4,8 @@ import java.lang.reflect.Field;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -301,20 +303,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             assertTrue(onIt, train + " was taken off the railway a declined load left as it was (RSA18-A1)");
 
             // AND THE OTHER DOOR THAT PUTS THE TRAINS BACK AFTER A LOAD (`carryTheTrainsAcross`), its load declined too
-            final java.lang.reflect.Method carry =
-                Reflect.method(TrainControlUI.class, "carryTheTrainsAcross", Runnable.class);
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    carry.invoke(ui, (Runnable) () -> { });
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> ((AutonomyConfigurationsPanel.Main) ui).carryTheTrainsAcross(() -> { }));
 
             Components.drain(3);
 
@@ -447,8 +436,6 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         final Object lengthWas = session.getPointProperty(station, "maxTrainLength");
 
-        final java.lang.reflect.Method capture = Reflect.method(TrainControlUI.class, "captureRunningLayout");
-
         final String tableWas = session.getGlobal("timetable");
 
         final int railwayEntriesWas = railway.getTimetable().size();
@@ -516,14 +503,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
                 set[0] = session.getPointProperty(station, "maxTrainLength");
 
-                try
-                {
-                    capture.invoke(ui);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                ((AutonomyLifecycle.Main) ui).captureRunningLayout();
             });
 
             Components.drain(3);

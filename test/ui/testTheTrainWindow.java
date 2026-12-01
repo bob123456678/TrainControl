@@ -20,6 +20,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
@@ -5196,7 +5197,7 @@ public class testTheTrainWindow
 
         assertTrue(Components.waitFor(() -> underWay.get() == 0 && Components.onTheEventThread(() ->
         {
-            Object now = Reflect.get(TrainControlUI.class, ui, "autonomySession");
+            Object now = ui.autonomySession();
 
             return now != null && now != was;
         }), 60000), "precondition: the pages were not read again after the track editor");
@@ -5802,7 +5803,6 @@ public class testTheTrainWindow
     public void testAnArrivalTurnWrittenWithTheEditorOpenIsKeptByCancel() throws Exception
     {
         final Turnable train = new Turnable();
-        final java.lang.reflect.Method fold = Reflect.method(TrainControlUI.class, "captureRunningLayout");
 
         try
         {
@@ -5826,7 +5826,11 @@ public class testTheTrainWindow
             // Edit's fold, before the editor takes its picture, once what the railway's change posted has run
             Components.settle();
 
-            Components.onTheEventThread(() -> fold.invoke(ui));
+            Components.onTheEventThread(() ->
+            {
+                ((AutonomyLifecycle.Main) ui).captureRunningLayout();
+                return null;
+            });
 
             theEditorsPanel();
 

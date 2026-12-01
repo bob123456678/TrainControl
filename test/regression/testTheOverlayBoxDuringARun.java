@@ -235,7 +235,7 @@ public class testTheOverlayBoxDuringARun
      * square lengthened in the setup since the railway was built, so the line ends on the train's own square while the
      * railway still holds the track behind it, plain and unmarked.
      *
-     * MUTATION: drop `held.addAll(ui.blockedTrack.keySet())` from `AutonomyOverlayToggle.apply`, and this fails.
+     * MUTATION: drop `held.addAll(blockedTrack.keySet())` from `TrainControlUI.washedSquares`, and this fails.
      */
     @Test
     public void testHeldTrackTheLineDoesNotReachIsRedrawnWhenTheBoxIsClicked() throws Exception

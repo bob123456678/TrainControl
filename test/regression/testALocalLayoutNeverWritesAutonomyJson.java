@@ -1,7 +1,6 @@
 package regression;
 
 import java.io.File;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -11,6 +10,7 @@ import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Util;
@@ -127,9 +127,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
     @Test
     public void testTheSaveWritesNoAutonomyJson() throws Exception
     {
-        Method local = Reflect.method(TrainControlUI.class, "isLocalLayout");
-
-        assertTrue((Boolean) local.invoke(ui), "precondition: the sandbox is not a layout stored on this computer");
+        assertTrue(((AutonomyLifecycle.Main) ui).isLocalLayout(), "precondition: the sandbox is not a layout stored on this computer");
 
         assertNull(ui.getActiveDiagramConfiguration(), "precondition: a configuration was loaded at start, so this is"
             + " not the session OB-254 is about");

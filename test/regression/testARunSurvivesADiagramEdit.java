@@ -275,8 +275,7 @@ public class testARunSurvivesADiagramEdit
             set(ui[0], "autonomySession", session);
             set(ui[0], "activeDiagramConfiguration", active);
 
-            java.lang.reflect.Method capture =
-                Reflect.method(org.traincontrol.gui.TrainControlUI.class, "captureRunningLayout");
+            org.traincontrol.gui.AutonomyLifecycle.Main capture = ui[0];
 
             // The run: a train ends up somewhere it did not start.
             org.traincontrol.automation.Point from = occupiedPoint(layout);
@@ -295,7 +294,7 @@ public class testARunSurvivesADiagramEdit
 
             assertFalse(layout.isRunning(), "precondition: the layout must be stopped for the capture");
 
-            capture.invoke(ui[0]);
+            capture.captureRunningLayout();
 
             assertEquals(whereItIsAfterARebuild(session, movedName), destination,
                 "the window's capture did not fold the run into the setup, so the next rebuild puts "
@@ -341,7 +340,7 @@ public class testARunSurvivesADiagramEdit
 
             try
             {
-                capture.invoke(ui[0]);
+                capture.captureRunningLayout();
             }
             finally
             {

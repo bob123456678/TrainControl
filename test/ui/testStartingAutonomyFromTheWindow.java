@@ -22,6 +22,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -887,9 +888,11 @@ public class testStartingAutonomyFromTheWindow
             org.traincontrol.automation.HomeStaging.Outcome.class, List.class).invoke(home(),
             org.traincontrol.automation.HomeStaging.Outcome.ALREADY_HOME, null);
 
-        final java.lang.reflect.Method gray = Reflect.method(TrainControlUI.class, "disableReturnHome", String.class);
-
-        Components.onTheEventThread(() -> gray.invoke(ui, home));
+        Components.onTheEventThread(() ->
+        {
+            ((AutonomyLifecycle.Main) ui).disableReturnHome(home);
+            return null;
+        });
 
         final JButton button = field("returnHomeButton");
 
@@ -1230,11 +1233,10 @@ public class testStartingAutonomyFromTheWindow
         javax.swing.JCheckBox box = field("simulate");
         Object tab = field("autonomySettingsTab");
         java.lang.reflect.Method load = Reflect.method(tab.getClass(), "loadAutoLayoutSettings");
-        java.lang.reflect.Method gates = Reflect.method(TrainControlUI.class, "refreshWhatWaitsForTheTrains");
         java.util.concurrent.Callable<String> shown = () -> Components.onTheEventThread(() ->
         {
             load.invoke(tab);
-            gates.invoke(ui);
+            ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains();
             return "ticked " + box.isSelected() + ", enabled " + box.isEnabled();
         });
 

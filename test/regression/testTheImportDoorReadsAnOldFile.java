@@ -25,6 +25,7 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -2040,20 +2041,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(forgotten.get(ui), null, "Unload remembers the configuration it unloaded, for a load to carry"
                 + " its trains across (RLV7-C2)");
 
-            final java.lang.reflect.Method carry =
-                Reflect.method(TrainControlUI.class, "carryTheTrainsAcross", Runnable.class);
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    carry.invoke(ui, (Runnable) () -> { });
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> ((AutonomyConfigurationsPanel.Main) ui).carryTheTrainsAcross(() -> { }));
 
             assertFalse(ui.getModel().hasAutoLayout(), "a carry with no railway loaded built an empty one, which"
                 + " hasAutoLayout then answers yes about (RLV7-C2, CS3-C4)");
