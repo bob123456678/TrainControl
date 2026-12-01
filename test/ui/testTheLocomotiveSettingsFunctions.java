@@ -2,6 +2,9 @@ package ui;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Arrays;
@@ -30,6 +33,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -681,6 +685,71 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
+     * The wrench shows the hand under the pointer in every row, the selected one and the one being edited included,
+     * and the table's own pointer off it (OB-543).
+     *
+     * MUTATION: leave the wrench out of the table's pointer test, or drop the live wrench's own hand, and this fails.
+     */
+    @Test
+    public void testTheWrenchShowsTheHandInEveryRow() throws Exception
+    {
+        JTable table = table();
+
+        select(2);
+        pointAt(middleOf(wrenchBox(5)));
+        assertTrue(handOn(table), "no hand over an unselected row's wrench");
+
+        pointAt(middleOf(wrenchBox(2)));
+        assertTrue(handOn(table), "no hand over the selected row's wrench");
+
+        // On the dropdown beside it
+        Point off = middleOf(wrenchBox(5));
+        off.translate(-30, 0);
+        pointAt(off);
+        assertFalse(handOn(table), "the hand stayed off the wrench");
+
+        JButton live = SettingsWindow.inEditor(2, 1, "functions.wrench", JButton.class);
+
+        assertTrue(handOn(live), "no hand over the wrench of the row being edited");
+    }
+
+    /**
+     * Under the pointer the wrench rolls over in every row, and on the selected row, drawn or being edited, the
+     * rollover stands out from the selection at least as much as an unselected row's from the table (OB-543).
+     *
+     * MUTATION: draw no row's wrench rolled over, or leave the selected row's rollover the toolbar's, and this fails.
+     */
+    @Test
+    public void testTheWrenchRollsOverVisiblyOnTheSelectedRow() throws Exception
+    {
+        select(2);
+        pointAt(middleOf(wrenchBox(5)));
+
+        double plain = rolloverContrast(5);
+
+        assertTrue(plain > 1.1, "an unselected row's wrench does not roll over: " + plain);
+
+        pointAt(middleOf(wrenchBox(2)));
+
+        double drawn = rolloverContrast(2);
+
+        assertTrue(drawn >= plain, "the selected row's rollover is " + drawn + " from the selection, an unselected row's " + plain);
+
+        Mouse.exit(table());
+        Components.settle();
+        assertEquals(rolloverContrast(2), 1.0, 0.001, "the wrench stayed rolled over after the pointer left the table");
+
+        JButton live = SettingsWindow.inEditor(2, 1, "functions.wrench", JButton.class);
+
+        Mouse.enter(live);
+        Components.settle();
+
+        double edited = rolloverContrast(2);
+
+        assertTrue(edited >= plain, "the edited row's rollover is " + edited + " from the selection, an unselected row's " + plain);
+    }
+
+    /**
      * The preset ticks, Use Current Functions as Preset and Clear Preset change the table; Save writes the preset and
      * Cancel does not.
      *
@@ -1235,6 +1304,89 @@ public class testTheLocomotiveSettingsFunctions
     private static JTable table()
     {
         return SettingsWindow.part("functions.table", JTable.class);
+    }
+
+    private static void select(int row)
+    {
+        Components.onTheEventThread(() ->
+        {
+            table().setRowSelectionInterval(row, row);
+
+            return null;
+        });
+    }
+
+    /** A row's wrench in the table, where the renderer lays it out. */
+    private static Rectangle wrenchBox(int row)
+    {
+        JTable table = table();
+
+        return Components.onTheEventThread(() ->
+        {
+            Rectangle cell = table.getCellRect(row, 1, false);
+            Component stamp = table.prepareRenderer(table.getCellRenderer(row, 1), row, 1);
+
+            stamp.setBounds(cell);
+            stamp.doLayout();
+
+            Rectangle box = Components.named(stamp, "functions.wrench", JButton.class).getBounds();
+
+            box.translate(cell.x, cell.y);
+
+            return box;
+        });
+    }
+
+    private static Point middleOf(Rectangle r)
+    {
+        return new Point(r.x + r.width / 2, r.y + r.height / 2);
+    }
+
+    /** The pointer moves to a point of the table. */
+    private static void pointAt(Point p)
+    {
+        JTable table = table();
+
+        Components.onTheEventThread(() ->
+        {
+            table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, p.x, p.y, 0, false));
+
+            return null;
+        });
+    }
+
+    private static boolean handOn(Component c)
+    {
+        return Components.onTheEventThread(() -> HandPointer.isHand(c.getCursor()));
+    }
+
+    /** The contrast of a row's wrench as the table paints it now, by its commonest color, with the row's background. */
+    private static double rolloverContrast(int row)
+    {
+        JTable table = table();
+        Rectangle box = wrenchBox(row);
+
+        return Components.onTheEventThread(() ->
+        {
+            BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = shot.createGraphics();
+
+            table.paint(g);
+            g.dispose();
+
+            java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+
+            for (int x = box.x + 4; x < box.x + box.width - 4; x++)
+            {
+                for (int y = box.y + 4; y < box.y + box.height - 4; y++) counts.merge(shot.getRGB(x, y), 1, Integer::sum);
+            }
+
+            int commonest = java.util.Collections.max(counts.entrySet(), java.util.Map.Entry.comparingByValue()).getKey();
+            Rectangle cell = table.getCellRect(row, 1, false);
+
+            // The cell's left edge, left of the dropdown, is the row's own background
+            return support.Contrast.between(new Color(commonest), new Color(shot.getRGB(cell.x + 1, cell.y + cell.height / 2)));
+        });
     }
 
     private static JPopupMenu menu()

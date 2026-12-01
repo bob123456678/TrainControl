@@ -479,6 +479,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
         - Central Station
             - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
+        - Interface
+            - Fixed a bug where the wrench next to a function's icon showed no hand pointer, and no highlight or one the same gray as the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy

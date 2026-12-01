@@ -125,6 +125,8 @@ final class LocomotiveFunctionsTab extends JPanel
     /** What Copy Icons took, for the rows a bigger decoder type adds afterwards. */
     private Locomotive.Customizations copiedFrom;
     private boolean blocked;
+    /** The row whose wrench is under the pointer, drawn rolled over; -1 for none. */
+    private int wrenchRow = -1;
 
     LocomotiveFunctionsTab(TrainControlUI ui, Locomotive loc, Runnable onChange)
     {
@@ -184,17 +186,30 @@ final class LocomotiveFunctionsTab extends JPanel
             if (row >= 0 && SwingUtilities.isLeftMouseButton(e)) press(row);
         }));
 
-        table.addMouseMotionListener(new java.awt.event.MouseMotionAdapter()
+        // A drawn row's wrench is a stamp that never gets the mouse: the table gives it the hand and its rollover (OB-543)
+        java.awt.event.MouseAdapter pointer = new java.awt.event.MouseAdapter()
         {
             @Override
             public void mouseMoved(MouseEvent e)
             {
                 boolean over = playRowAt(e) >= 0;
+                int wrench = wrenchRowAt(e);
 
-                table.setCursor(over ? HandPointer.cursor() : null);
+                if (wrench != wrenchRow) table.repaint();
+                wrenchRow = wrench;
+                table.setCursor(over || wrench >= 0 ? HandPointer.cursor() : null);
                 table.setToolTipText(over ? I18n.t("loc.ui.settingsSwitchFunction") : null);
             }
-        });
+
+            @Override
+            public void mouseExited(MouseEvent e)
+            {
+                wrenchRow = -1;
+                table.repaint();
+            }
+        };
+        table.addMouseMotionListener(pointer);
+        table.addMouseListener(pointer);
 
         table.addMouseListener(new PopupMenuTrigger()
         {
@@ -556,8 +571,17 @@ final class LocomotiveFunctionsTab extends JPanel
     private int playRowAt(MouseEvent e)
     {
         int row = table.rowAtPoint(e.getPoint());
-
         return row >= 0 && table.columnAtPoint(e.getPoint()) == TEST ? row : -1;
+    }
+
+    /** The row whose wrench the pointer is over, or -1, with its Icon cell laid out as the renderer draws it. */
+    private int wrenchRowAt(MouseEvent e)
+    {
+        int row = table.rowAtPoint(e.getPoint());
+        java.awt.Rectangle cell = table.getCellRect(row, 1, false);
+        iconRenderer.panel.setBounds(0, 0, cell.width, cell.height);
+        iconRenderer.panel.doLayout();
+        return iconRenderer.wrench.getBounds().contains(e.getX() - cell.x, e.getY() - cell.y) ? row : -1;
     }
 
     /**
@@ -1163,6 +1187,7 @@ final class LocomotiveFunctionsTab extends JPanel
             wrench.setToolTipText(I18n.t("loc.ui.settingsMenuCustomIcon"));
             wrench.setPreferredSize(new Dimension(24, 24));
             wrench.setName("functions.wrench");
+            wrench.setCursor(HandPointer.cursor());
             combo.setName("functions.iconCombo");
 
             panel.setOpaque(true);
@@ -1271,14 +1296,17 @@ final class LocomotiveFunctionsTab extends JPanel
             row = r;
             combo.setSelectedIndex(r.custom != null ? -1 : r.icon);
             filling = false;
-
             panel.setBackground(selected ? t.getSelectionBackground() : t.getBackground());
+            // The toolbar rollover is about as dark as the selection, so on it the wrench rolls over darker still
+            wrench.putClientProperty("FlatLaf.style", selected ? java.util.Collections.singletonMap("toolbar.hoverBackground",
+                com.formdev.flatlaf.util.ColorFunctions.darken(t.getSelectionBackground(), 0.12f)) : null);
         }
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value, boolean selected, boolean focus, int r, int c)
         {
             show((Row) value, selected, t);
+            wrench.getModel().setRollover(r == wrenchRow);
 
             return panel;
         }
