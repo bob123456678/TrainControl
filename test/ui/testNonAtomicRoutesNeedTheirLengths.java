@@ -465,7 +465,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         // AND AFTER THE TWO REFUSALS BELOW THOSE: the conditional-route warning, declined, and a train not at its
         // entry's start square.
-        int warning = handler.indexOf("route.ui.confirmConditionalRoutesActiveProceed");
+        int warning = handler.indexOf("conditionalRoutesAccepted(");
         int notAtStart = handler.indexOf("timetable.ui.infoLocomotiveMustBeMovedToStart");
 
         assertTrue(warning > 0 && notAtStart > 0, "precondition: the handler no longer warns about conditional routes or"

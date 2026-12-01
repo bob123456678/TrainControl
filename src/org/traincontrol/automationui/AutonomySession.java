@@ -1988,13 +1988,19 @@ public class AutonomySession
         return active == null ? null : store.getConfiguration(active);
     }
 
-    private JSONObject pointOf(TileKey tile)
+    /** The active configuration's section under this key ("points", "globals"), or null when there is none. */
+    private JSONObject activeSection(String key)
     {
         JSONObject configuration = activeConfiguration();
 
-        if (configuration == null || !configuration.has("points")) return null;
+        return configuration == null || !configuration.has(key) ? null : configuration.getJSONObject(key);
+    }
 
-        return configuration.getJSONObject("points").optJSONObject(tile.toString());
+    private JSONObject pointOf(TileKey tile)
+    {
+        JSONObject points = activeSection("points");
+
+        return points == null ? null : points.optJSONObject(tile.toString());
     }
     /**
      * Which locomotive the active configuration records on each square (what the next build reads).  Excluded pages
@@ -4698,11 +4704,9 @@ public class AutonomySession
     {
         Map<String, JSONObject> out = new LinkedHashMap<>();
 
-        JSONObject configuration = activeConfiguration();
+        JSONObject points = activeSection("points");
 
-        if (configuration == null || !configuration.has("points")) return out;
-
-        JSONObject points = configuration.getJSONObject("points");
+        if (points == null) return out;
 
         for (String key : points.keySet()) out.put(key, points.getJSONObject(key));
 
@@ -5380,11 +5384,9 @@ public class AutonomySession
     {
         AutonomyBuilder.Globals globals = new AutonomyBuilder.Globals();
 
-        JSONObject configuration = activeConfiguration();
+        JSONObject stored = activeSection("globals");
 
-        if (configuration == null || !configuration.has("globals")) return globals;
-
-        JSONObject stored = configuration.getJSONObject("globals");
+        if (stored == null) return globals;
 
         for (String key : stored.keySet()) globals.set(key, stored.get(key));
 
@@ -5668,11 +5670,9 @@ public class AutonomySession
     {
         List<TileKey> out = new ArrayList<>();
 
-        JSONObject configuration = activeConfiguration();
+        JSONObject points = activeSection("points");
 
-        if (configuration == null || !configuration.has("points")) return out;
-
-        JSONObject points = configuration.getJSONObject("points");
+        if (points == null) return out;
 
         for (String key : points.keySet())
         {
@@ -6997,11 +6997,9 @@ public class AutonomySession
     /** Takes a locomotive off every other square, carrying what was recorded with it into the new placement `into`. */
     private void forgetPlacementsElsewhere(TileKey keep, String name, JSONObject into)
     {
-        JSONObject configuration = activeConfiguration();
+        JSONObject points = activeSection("points");
 
-        if (configuration == null || !configuration.has("points")) return;
-
-        JSONObject points = configuration.getJSONObject("points");
+        if (points == null) return;
 
         boolean swept = false;
 
@@ -8442,11 +8440,9 @@ public class AutonomySession
     /** @return the stored value, or null when this Point has no such property */
     public Object getPointProperty(TileKey tile, String key)
     {
-        JSONObject configuration = activeConfiguration();
+        JSONObject points = activeSection("points");
 
-        if (configuration == null || !configuration.has("points")) return null;
-
-        JSONObject points = configuration.getJSONObject("points");
+        if (points == null) return null;
 
         String id = tile.toString();
 

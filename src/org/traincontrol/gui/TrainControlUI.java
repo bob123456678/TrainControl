@@ -7422,30 +7422,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return SPEED_STEP;
     }
 
-    /** Stops the shown locomotive and runs it backwards off the event thread; buttons follow only while it is shown. */
     private void backwardLoc()
     {
-        final Locomotive loc = this.activeLoc;
-
-        if (loc != null)
-        {
-            new Thread(() ->
-            {
-                loc.stop().setDirection(Locomotive.locDirection.DIR_BACKWARD);
-
-                SwingUtilities.invokeLater(() ->
-                {
-                    if (this.activeLoc != loc) return;
-
-                    this.Forward.setSelected(false);
-                    this.Backward.setSelected(true);
-                });
-            }).start();
-        } 
+        driveLoc(Locomotive.locDirection.DIR_BACKWARD);
     }
-    
-    /** As `backwardLoc`, running forwards. */
+
     private void forwardLoc()
+    {
+        driveLoc(Locomotive.locDirection.DIR_FORWARD);
+    }
+
+    /** Stops the shown locomotive and runs it this way off the event thread; buttons follow only while it is shown. */
+    private void driveLoc(Locomotive.locDirection direction)
     {
         final Locomotive loc = this.activeLoc;
 
@@ -7453,14 +7441,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             new Thread(() ->
             {
-                loc.stop().setDirection(Locomotive.locDirection.DIR_FORWARD);
+                loc.stop().setDirection(direction);
 
                 SwingUtilities.invokeLater(() ->
                 {
                     if (this.activeLoc != loc) return;
 
-                    this.Forward.setSelected(true);
-                    this.Backward.setSelected(false);
+                    this.Forward.setSelected(direction == Locomotive.locDirection.DIR_FORWARD);
+                    this.Backward.setSelected(direction == Locomotive.locDirection.DIR_BACKWARD);
                 });
             }).start();
         }
@@ -16133,6 +16121,34 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
+     * Logs each enabled route and warns of them once a session; false when declined.  Asks on the event thread.
+     */
+    private boolean conditionalRoutesAccepted(java.awt.Window asked)
+    {
+        for (String routeName : this.model.getRouteList())
+        {
+            Route r = this.model.getRoute(routeName);
+
+            // A name from a list is not a route: the lookup is live, and `editRoute` is a delete followed by a re-add.
+            if (r == null || !r.isEnabled()) continue;
+
+            this.model.logf("autolayout.warningActiveConditionalRouteUnpredictable", r.getName());
+
+            if (conditionalRouteWarningShown) continue;
+
+            // Anything but the first option: with a custom option array Escape returns -1, neither yes nor no, and
+            // dismissing a warning is not agreeing with it.
+            if (confirmOnEventThread(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), asked)
+                != JOptionPane.YES_OPTION) return false;
+
+            conditionalRouteWarningShown = true;
+            break;
+        }
+
+        return true;
+    }
+
+    /**
      * The names of every locomotive with a speed above zero.  Not `isAutonomyBusy()`: a train driven by hand is moving
      * while autonomy is not busy.
      */
@@ -17051,50 +17067,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                for (String routeName : this.model.getRouteList())
+                if (!conditionalRoutesAccepted(this))
                 {
-                    Route r = this.model.getRoute(routeName);
+                    // The other early returns re-enable the button; without this, declining the warning killed it for
+                    // the session.
+                    this.executeTimetable.setEnabled(true);
 
-                    // A name from a list is not a route: the lookup is live, and `editRoute` is a delete followed by a
-                    // re-add.
-                    if (r == null) continue;
-
-                    if (r.isEnabled())
-                    {
-                        this.model.logf(
-                            "autolayout.warningActiveConditionalRouteUnpredictable",
-                            r.getName()
-                        );
-
-                        if (!conditionalRouteWarningShown)
-                        {
-                            int dialogResult = JOptionPane.showOptionDialog(
-                                this,
-                                I18n.t("route.ui.confirmConditionalRoutesActiveProceed"),
-                                I18n.t("ui.dialogConfirm"),
-                                JOptionPane.YES_NO_OPTION,
-                                JOptionPane.PLAIN_MESSAGE,
-                                null,
-                                YES_NO_OPTS,
-                                YES_NO_OPTS[0]
-                            );
-
-                            // Anything but Yes - declining is what Escape means.
-                            if (dialogResult != JOptionPane.YES_OPTION)
-                            {
-                                // The other early returns re-enable the button; without this, declining the warning
-                                // killed it for the session.
-                                this.executeTimetable.setEnabled(true);
-
-                                return;
-                            }
-                            else
-                            {
-                                conditionalRouteWarningShown = true;
-                                break;
-                            }
-                        }
-                    }
+                    return;
                 }
 
                 TimetablePath notThere = aTrainNotAtItsStart(this.model.getAutoLayout());
@@ -17227,41 +17206,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 try
                 {
-                    for (String routeName : this.model.getRouteList())
-                    {
-                        Route r = this.model.getRoute(routeName);
-
-                        // A name from a list is not a route: this worker has nothing to catch a route deleted since the
-                        // listing.
-                        if (r == null) continue;
-
-                        if (r.isEnabled())
-                        {
-                            this.model.logf(
-                                "autolayout.warningActiveConditionalRouteUnpredictable",
-                                r.getName()
-                            );
-
-                            if (!conditionalRouteWarningShown)
-                            {
-                                // On the EDT: a modal dialog raised from the worker mispaints or deadlocks.
-                                int dialogResult = confirmOnEventThread(
-                                    I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), asked);
-
-                                // Anything but the first option: with a custom option array Escape returns -1, neither
-                                // yes nor no, and dismissing a warning is not agreeing with it.
-                                if (dialogResult != JOptionPane.YES_OPTION)
-                                {
-                                    return;
-                                }
-                                else
-                                {
-                                    conditionalRouteWarningShown = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
+                    if (!conditionalRoutesAccepted(asked)) return;
 
                     if (this.model.getAutoLayout().getLocomotivesToRun().isEmpty())
                     {

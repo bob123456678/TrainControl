@@ -3670,7 +3670,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheDirectionButtonsCommandTheLocomotiveTheyWerePressedFor() throws Exception
     {
-        for (String declaration : new String[] { "private void backwardLoc()", "private void forwardLoc()" })
+        for (String declaration : new String[] { "private void driveLoc(" })
         {
             String body = codeOf(declaration);
 
