@@ -19,6 +19,11 @@ import javax.swing.text.JTextComponent;
 final class ConnectingNotice
 {
     private final TrainControlUI ui;
+    /** What the notice asks of the main window, besides the frame itself and the notice's fields (FR-259). */
+    interface Main
+    {
+        void refreshAutonomyAnchor();
+    }
 
     ConnectingNotice(TrainControlUI ui)
     {

@@ -24,6 +24,18 @@ import java.util.function.Consumer;
 final class RunningLayoutSync
 {
     private final TrainControlUI ui;
+    /** What the sync asks of the main window; the record of the settings as built it reads there itself (FR-259). */
+    interface Main
+    {
+        AutonomySession autonomySession();
+        void autonomySetupChanged();
+        void blockedTrackChanged();
+        String getActiveDiagramConfiguration();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        void setupNewerThanTheRailway(boolean newer);
+        Map<String, String[]> whereTheTrainsAre();
+    }
 
     RunningLayoutSync(TrainControlUI ui)
     {

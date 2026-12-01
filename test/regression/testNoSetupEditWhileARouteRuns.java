@@ -834,7 +834,7 @@ public class testNoSetupEditWhileARouteRuns
     /** The window's `refreshWhatWaitsForTheTrains`, on the event thread. */
     private static void refreshWhatWaits(final TrainControlUI ui) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> callUi(ui, "refreshWhatWaitsForTheTrains", new Class<?>[0]));
+        SwingUtilities.invokeAndWait(() -> ui.refreshWhatWaitsForTheTrains());
     }
 
     /** Drives a grayed control's door and asserts its tooltip holds the one sentence the door said. */
