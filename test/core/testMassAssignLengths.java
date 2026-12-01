@@ -1338,7 +1338,9 @@ public class testMassAssignLengths
 
     private static String nameForPrompt(AutonomyEditorPanel panel, TileKey tile) throws Exception
     {
-        return (String) Reflect.method(AutonomyEditorPanel.class, "nameForPrompt", TileKey.class).invoke(panel, tile);
+        Object assign = Reflect.get(AutonomyEditorPanel.class, panel, "massAssignment");
+
+        return (String) Reflect.method(assign.getClass(), "nameForPrompt", TileKey.class).invoke(assign, tile);
     }
 
     private static Object initialValueOf(final javax.swing.JDialog dialog) throws Exception

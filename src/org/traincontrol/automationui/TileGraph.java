@@ -576,8 +576,6 @@ public class TileGraph
 
         if (TilePorts.isDisqualified(type) || TilePorts.isTerminator(type)) return out;
 
-        int orientation = component.getOrientation();
-
         // A portal tile is addressed as a null side (arriving by null = through the portal), else a link is a hole.
         if (TilePorts.hasPortal(type))
         {

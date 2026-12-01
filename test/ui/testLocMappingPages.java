@@ -1373,8 +1373,8 @@ public class testLocMappingPages
 
             Class<?> contentClass = Class.forName("org.traincontrol.gui.locomotive.CurrentKeyRow$Content");
 
-            Object content = contentClass.getConstructor(String.class, int.class, String.class, String.class, String.class)
-                .newInstance("Q", p.page, "Egypt jgy Alt", "Multi-Unit", "5120");
+            Object content = contentClass.getConstructor(String.class, int.class, String.class, String.class, String.class,
+                boolean.class).newInstance("Q", p.page, "Egypt jgy Alt", "Multi-Unit", "5120", true);
 
             final java.lang.reflect.Method setter = set;
 

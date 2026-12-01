@@ -324,9 +324,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final Integer MAX_LOC_NAME = 30;
     public static final Integer MAX_MU_SELECTOR_LOC_NAME_LENGTH = 16;
 
-    // Locomotive names shown inside a menu item, where the popup width is what is at stake
-    public static final Integer MAX_MENU_LOC_NAME_LENGTH = 16;
-    
     // Minimum time between possible route repainting in semi-autonmous mode
     public static final Integer REPAINT_ROUTE_INTERVAL = 100;
     
@@ -6034,16 +6031,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /**
-     * Synchronizes the state of a locomotive w/ the Central Station
-     */
-    public void syncLocomotive(Locomotive l)
-    {
-        syncLocomotiveFrom(l, null, null);
-    }
-
-    /**
-     * As {@link #syncLocomotive(Locomotive)}, then runs {@code after} on the event thread once the sync is over, and
-     * says on {@code asked} what `doSync` says of a sync that failed or was already running.
+     * Synchronizes a locomotive's state with the Central Station, then runs {@code after} on the event thread once the
+     * sync is over, and says on {@code asked} what `doSync` says of a sync that failed or was already running.
      * @param asked the window whose Sync was pressed, or null to say nothing
      * @param after what to do afterwards, or null
      */
@@ -7316,16 +7305,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         renderActiveLoc(force, locs);
     }
     
-    private Map<JButton, Locomotive> nextLocMapping()
-    {
-        return this.locMapping.get(this.locMappingNumber % this.numLocMappings);
-    }
-    
-    private Map<JButton, Locomotive> prevLocMapping()
-    {
-        return this.locMapping.get(Math.floorMod(this.locMappingNumber - 2, this.numLocMappings));
-    }
-        
     /** The mapping page on screen, for `LocomotiveActions.findSimilarLocs` and the pages (event thread, no lock). */
     public Map<JButton, Locomotive> currentLocMapping()
     {
@@ -13909,12 +13888,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.routeListPanel.deleteRoute(routeName);
     }
     
-    private void writeIndexAndKeepLinksAimed(List<String> layoutList, Map<String, String> renamed,
-        java.util.Collection<String> keepAbsent) throws java.io.IOException
-    {
-        this.layoutFileActions.writeIndexAndKeepLinksAimed(layoutList, renamed, keepAbsent);
-    }
-
     /**
      * Goes to the page a link tile leads to, found by the page ID it carries (FR-175).  A link to nothing clicks to
      * nothing, its tooltip says so; one to a page that is gone, or a number past the page list, says so in the log.
@@ -14345,14 +14318,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardTab.requestFocus();
     }//GEN-LAST:event_LocFunctionsPanelMouseEntered
 
-    /**
-     * Checks if the current OS is Windows
-     */
-    private boolean isWindows()
-    {
-        return System.getProperty("os.name").startsWith("Windows");
-    }
-    
     /**
      * Restores layout popups
      */

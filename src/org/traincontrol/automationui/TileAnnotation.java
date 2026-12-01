@@ -980,19 +980,6 @@ public class TileAnnotation
         return false;
     }
 
-    /** The side facing this one, or null for null. */
-    private static Side opposite(Side side)
-    {
-        if (side == null) return null;
-
-        switch (side)
-        {
-            case N: return Side.S;
-            case S: return Side.N;
-            case E: return Side.W;
-            default: return Side.E;
-        }
-    }
     /**
      * Where a train may pull in: a chevron at the edge pointing INTO the square, unlike the direction arrows (further
      * in, pointing outward) because they say different things.  Small, so a fully marked station still shows its badge
@@ -1503,12 +1490,6 @@ public class TileAnnotation
         }
 
         return new Polygon(xs, ys, 3);
-    }
-
-    /** Draws `arrowShape`'s arrowhead as the diagram does: green where trains may go that way, a red outline where not. */
-    public static void paintArrow(Graphics2D g, int[] target, double[] heading, boolean allowed, int span)
-    {
-        arrow(g, target, heading, allowed, span);
     }
 
     /** How far short of the tile edge an arrowhead stops, so arrows on neighboring tiles stay separate marks. */

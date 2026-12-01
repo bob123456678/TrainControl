@@ -31,13 +31,7 @@ import org.traincontrol.marklin.file.CS2File;
  */
 public class Util
 {
-    /**
-     * An empty JSONObject that keeps its keys in insertion order (the library's own map is unordered).
-     *
-     * @return the object
-     * @throws NoSuchFieldException if the library no longer has a "map" field
-     * @throws IllegalAccessException if the field cannot be opened
-     */
+    /** An empty JSONObject that keeps its keys in insertion order (the library's own map is unordered). */
     public static JSONObject orderedJSON() throws NoSuchFieldException, IllegalAccessException
     {
         JSONObject jsonObj = new JSONObject();
@@ -107,9 +101,6 @@ public class Util
     /**
      * Where one of the application's data files is: the working directory, unless a test run named a folder of its own
      * in `traincontrol.dataDir`.
-     *
-     * @param name the file's name - `LocDB.data`, `UIState.data`, the backup folder
-     * @return its path
      */
     public static String dataPath(String name)
     {
@@ -124,9 +115,6 @@ public class Util
      * The preference node for a class's package: the user node, unless a test run named a node of its own in
      * `traincontrol.preferences`.  That node starts empty, so a run is the same on any machine and the user's settings
      * never reach it.
-     *
-     * @param owner a class in the package
-     * @return the node
      */
     public static java.util.prefs.Preferences preferencesFor(Class<?> owner)
     {
@@ -169,10 +157,6 @@ public class Util
     /**
      * The name an unreadable data file is kept under, beside the backups: {@link #UNREADABLE_BACKUP_PREFIX}, the time
      * to the second (made safe for a file name), then the file's own name.
-     *
-     * @param timeMillis the time the copy is made
-     * @param fileName the data file's own name
-     * @return the name to hand {@link #getBackupPath}
      */
     public static String unreadableCopyName(long timeMillis, String fileName)
     {
@@ -429,91 +413,6 @@ public class Util
         {
             // Named individually: a file held open by a sync client is the everyday case.
             failed.add(name + ": " + e);
-        }
-    }
-
-    /**
-     * Copies a folder and everything under it into the backup area, best effort per file: the names of what it could
-     * not take are more use than an exception.
-     *
-     * @param source the folder to copy
-     * @param intoName what to call it inside the backup folder
-     * @return the files it could not copy, empty when all was well
-     */
-    public static List<String> backupFolder(File source, String intoName)
-    {
-        List<String> failed = new ArrayList<>();
-
-        if (source == null || !source.isDirectory()) return failed;
-
-        File target = new File(getBackupPath(intoName));
-
-        copyInto(source, target, failed, new java.util.HashSet<String>(), 0);
-
-        return failed;
-    }
-
-    /**
-     * The deepest a backup goes: a guard against junctions pointing at each other, whose recursion would overflow the
-     * stack.
-     */
-    private static final int MAX_BACKUP_DEPTH = 64;
-
-    private static void copyInto(File source, File target, List<String> failed,
-        Set<String> visited, int depth)
-    {
-        if (source.isDirectory())
-        {
-            if (depth > MAX_BACKUP_DEPTH)
-            {
-                failed.add(source.getPath());
-                return;
-            }
-
-            // Followed once: isDirectory follows junctions, so one pointing up its own tree walks forever; the real
-            // path tells two names for one directory apart.
-            String real;
-
-            try
-            {
-                real = source.getCanonicalPath();
-            }
-            catch (IOException e)
-            {
-                failed.add(source.getPath());
-                return;
-            }
-
-            if (!visited.add(real)) return;
-
-            if (!target.isDirectory() && !target.mkdirs())
-            {
-                failed.add(target.getPath());
-                return;
-            }
-
-            File[] children = source.listFiles();
-
-            if (children == null)
-            {
-                failed.add(source.getPath());
-                return;
-            }
-
-            for (File child : children) copyInto(child, new File(target, child.getName()), failed, visited, depth + 1);
-
-            return;
-        }
-
-        try
-        {
-            java.nio.file.Files.copy(source.toPath(), target.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
-        catch (IOException e)
-        {
-            // The path, not the name: same-named files in different folders must be told apart.
-            failed.add(source.getPath());
         }
     }
 

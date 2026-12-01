@@ -85,7 +85,7 @@ public class testNoNewCopies
         "NodeAnd:1,NodeOr:1,NodeRouteCommand:1 (207)",
         "NodeExpression:2 (69)",
         "NodeExpression:2 (66)",
-        "RouteCommand:1,TrainControlUI:1 (138)",
+        "RouteCommand:1,TrainControlUI:1 (130)",
         "RouteCommand:2 (105)",
         "RouteEditorWindow:2 (65)",
         "RowIcons:2 (64)",

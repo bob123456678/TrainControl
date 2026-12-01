@@ -371,12 +371,6 @@ abstract class StationWindowBase extends JDialog
         }
     }
 
-    /** @return what holds the setup now, in words, or null */
-    final String heldBy()
-    {
-        return held;
-    }
-
     /** Whether the window is read-only now. */
     public final boolean isReadOnly()
     {

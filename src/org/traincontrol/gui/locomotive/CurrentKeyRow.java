@@ -138,21 +138,6 @@ public class CurrentKeyRow extends JComponent
         private final boolean showNumber;
 
         /**
-         * With the page's number shown.
-         *
-         * @param key the key's letter, as on its button
-         * @param page the page the key was chosen on
-         * @param pageName that page's name as the operator typed it, or empty for a page with none
-         * @param decoderType the decoder's type as the program words it ("MFX", "Multi-Unit"), or empty when no
-         *        locomotive is on the key
-         * @param address the locomotive's address, or empty
-         */
-        public Content(String key, int page, String pageName, String decoderType, String address)
-        {
-            this(key, page, pageName, decoderType, address, true);
-        }
-
-        /**
          * @param key the key's letter, as on its button
          * @param page the page the key was chosen on
          * @param pageName that page's name as the operator typed it, or empty for a page with none

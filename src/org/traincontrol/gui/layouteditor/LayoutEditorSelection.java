@@ -662,9 +662,8 @@ final class LayoutEditorSelection
     }
 
     /**
-     * Puts the armed tile on every picked square, as ONE undoable step; true if anything was filled.  Needs a tile
-     * armed from the palette; with nothing armed it says so rather than clearing, because "fill with nothing" is Delete
-     * and the two should not be one gesture with a hidden mode.
+     * Puts the armed tile on every picked square, as ONE undoable step; true if anything was filled.  With nothing
+     * armed it says so rather than clearing: "fill with nothing" is Delete, and the two should not be one gesture.
      */
     boolean fillSelection()
     {
@@ -688,8 +687,6 @@ final class LayoutEditorSelection
 
         try
         {
-            AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
             for (TileSelection.At at : this.editor.selection.all())
             {
                 LayoutDiagramComponent placing = new LayoutDiagramComponent(this.editor.lastComponent);

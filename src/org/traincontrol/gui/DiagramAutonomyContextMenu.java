@@ -617,10 +617,6 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         if (session == null || !ui.getModel().hasAutoLayout()) return out;
 
-        // `shut` (the copies barred to arrivals) is counted and not offered, kept as its own bucket for the reasoning
-        // at the foot of this method.
-        java.util.List<String> shut = new java.util.ArrayList<>();
-
         // copies a train could sit on but never be dispatched from
         java.util.List<String> stranded = new java.util.ArrayList<>();
 
@@ -646,16 +642,12 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
             {
                 out.add(name);
             }
-            else
-            {
-                shut.add(name);  // counted, not offered - see the note at the top and the return below
-            }
         }
 
         // Nothing open is not nowhere to go: a square whose copies are all stranded is still somewhere a train stands.
         if (!out.isEmpty()) return out;
 
-        // Not a barred copy, first: `shut` is the copies whose `isDestination()` is explicitly false.  The right-click
+        // Not a barred copy, first: those whose `isDestination()` is explicitly false are left out.  The right-click
         // Place offers every copy a train could leave by (`departableFacingsFor`); this list is only the order a copy
         // is taken in where the heading holds none.  Stranded copies stay, barred or not.
         return stranded;

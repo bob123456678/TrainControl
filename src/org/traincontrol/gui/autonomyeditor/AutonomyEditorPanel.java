@@ -1966,12 +1966,6 @@ public class AutonomyEditorPanel extends JPanel
         return menuItem;
     }
 
-    private JCheckBoxMenuItem toggle(String text, boolean on,
-        final Consumer<Boolean> action)
-    {
-        return toggle(text, null, on, action);
-    }
-
     /**
      * Text wrapped at a width, as `wrapped` wraps a tooltip.
      * @param width the width in pixels, or 0 or less to leave it on one line
@@ -4341,11 +4335,6 @@ public class AutonomyEditorPanel extends JPanel
             && component.getAccessory() != null;
     }
 
-    void pairProtectingSignal(TileKey station)
-    {
-        signalPairing.pairProtectingSignal(station);
-    }
-
     void pairGuardSignals(Guard guard, TileKey station)
     {
         signalPairing.pairGuardSignals(guard, station);
@@ -4365,11 +4354,6 @@ public class AutonomyEditorPanel extends JPanel
         backToEditing();
 
         refresh();
-    }
-
-    private void askAboutSignals(final Guard guard, TileKey station)
-    {
-        signalPairing.askAboutSignals(guard, station);
     }
 
     /**
@@ -6952,11 +6936,6 @@ public class AutonomyEditorPanel extends JPanel
         if (chosen != null && chosen.equals(answers[1])) return ANSWER_SKIP;
 
         return ANSWER_STOP;
-    }
-
-    private String nameForPrompt(TileKey tile)
-    {
-        return massAssignment.nameForPrompt(tile);
     }
 
     /** Opens every one-way and closed piece of track both ways, after a warning (FR-108). */

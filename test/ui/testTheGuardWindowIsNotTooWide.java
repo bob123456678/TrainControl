@@ -140,12 +140,13 @@ public class testTheGuardWindowIsNotTooWide
 
         final Object chosen = which;
 
-        final java.lang.reflect.Method ask =
-            Reflect.method(AutonomyEditorPanel.class, "askAboutSignals", kind, TileKey.class);
+        final java.lang.reflect.Field pairing = Reflect.field(AutonomyEditorPanel.class, "signalPairing");
+        final java.lang.reflect.Method ask = Reflect.method(pairing.getType(), "askAboutSignals", kind, TileKey.class);
 
         SwingUtilities.invokeLater(() ->
         {
-            try { ask.invoke(panel[0], chosen, STATION); } catch (Exception e) { throw new RuntimeException(e); }
+            try { ask.invoke(pairing.get(panel[0]), chosen, STATION); }
+            catch (Exception e) { throw new RuntimeException(e); }
         });
 
         final String title = I18n.t(titleKey);
