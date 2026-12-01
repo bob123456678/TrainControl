@@ -204,8 +204,9 @@ final class LocomotiveFunctionsTab extends JPanel
             @Override
             public void mouseExited(MouseEvent e)
             {
+                if (wrenchRow >= 0) table.repaint();
                 wrenchRow = -1;
-                table.repaint();
+                table.setCursor(null);
             }
         };
         table.addMouseMotionListener(pointer);
