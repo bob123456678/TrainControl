@@ -358,7 +358,7 @@ public class testEveryLanguageFitsThePopups
 
     /**
      * The right-click menus 3.1.0 added or changed fit the menu bar's rule in every language: the diagram's menu over a
-     * train and over an empty station, and the locomotive key's menu.
+     * train and over an empty station, the locomotive key's menu and the locomotive menu (FR-281).
      *
      * MUTATION: give an item of `DiagramAutonomyContextMenu` a preferred width of 2000 pixels, and this fails.
      */
@@ -392,6 +392,21 @@ public class testEveryLanguageFitsThePopups
                 assertNotNull(keyMenu, "the key's right-click menu did not open");
                 assertFalse(Components.onTheEventThread(() -> LanguageFit.popupMenu(keyMenu, "of the locomotive key",
                     ceiling, found)).isEmpty(), "the key's menu says nothing");
+            }
+            finally
+            {
+                Mouse.closeMenus();
+            }
+
+            // The locomotive menu (FR-281), from the name
+            JPopupMenu locMenu = Mouse.rightClick((java.awt.Component) support.Reflect.get(TrainControlUI.class, railway.ui,
+                "ActiveLocLabel"), 8000);
+
+            try
+            {
+                assertNotNull(locMenu, "the locomotive's right-click menu did not open");
+                assertFalse(Components.onTheEventThread(() -> LanguageFit.popupMenu(locMenu, "of the locomotive", ceiling,
+                    found)).isEmpty(), "the locomotive menu says nothing");
             }
             finally
             {

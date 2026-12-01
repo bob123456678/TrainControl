@@ -170,7 +170,7 @@ public class testTheLocomotiveSettingsMovingRule
      */
     private static void everyDoorOpensLocked(String strip) throws Exception
     {
-        String[] entries = { I18n.t("loc.ui.menuLocomotiveSettings"), I18n.t("loc.ui.menuSetAsMultiUnit") };
+        String[] entries = { I18n.t("loc.ui.menuEditLocomotive"), I18n.t("loc.ui.menuSetAsMultiUnit") };
         int[] tabs = { LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), LocomotiveSettingsWindow.Tab.MULTI_UNIT.ordinal() };
 
         for (int i = 0; i < entries.length; i++)
@@ -195,7 +195,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         Component name = (Component) field("ActiveLocLabel");
 
-        Mouse.rightClick(name, 500);
+        SettingsWindow.fromTheLocomotiveMenu(name, I18n.t("loc.ui.menuEditLocomotive"));
 
         assertOpenedLocked("the name", LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), strip);
 
@@ -203,7 +203,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> f3.isEnabled() && f3.isShowing()), WAIT));
 
-        Mouse.rightClick(f3, 500);
+        SettingsWindow.fromTheLocomotiveMenu(f3, I18n.t("loc.ui.menuEditFunctions"));
 
         assertOpenedLocked("a function button", LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal(), strip);
 

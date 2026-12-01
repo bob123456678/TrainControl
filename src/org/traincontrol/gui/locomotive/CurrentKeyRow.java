@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.function.UnaryOperator;
 import javax.accessibility.AccessibleRole;
 import javax.swing.JComponent;
+import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import org.traincontrol.util.I18n;
 
@@ -61,7 +62,7 @@ public class CurrentKeyRow extends JComponent
     /** The ellipsis a cut page name ends in. */
     public static final String ELLIPSIS = String.valueOf((char) 0x2026);
 
-    /** The separator in the tooltip between its parts. */
+    /** The separator between the parts of the line in words. */
     private static final String BULLET = " " + (char) 0x2022 + " ";
 
     /** Measured as drawn (anti-aliased, fractional advances), so a width taken here is the width on screen. */
@@ -179,7 +180,7 @@ public class CurrentKeyRow extends JComponent
             this.showNumber = showNumber;
         }
 
-        /** @return whether the page's number goes before its name in the row (it is always in the tooltip) */
+        /** @return whether the page's number goes before its name in the row */
         public boolean showsNumber()
         {
             return showNumber;
@@ -222,13 +223,12 @@ public class CurrentKeyRow extends JComponent
         }
 
         /**
-         * The whole line in words, for the tooltip and a screen reader: the key, the page as the program words it
-         * everywhere else ("Page 5 (Example)", or "Page 5" with no name) and the decoder ("MFX 54").  It begins with
-         * the key, never a tag, so Swing takes it as plain text.
+         * The whole line in words, for a screen reader: the key, the page as the program words it everywhere else
+         * ("Page 5 (Example)", or "Page 5" with no name) and the decoder ("MFX 54").
          *
          * @return the line, with nothing cut
          */
-        public String getTooltip()
+        public String getWords()
         {
             StringBuilder text = new StringBuilder(key);
 
@@ -270,7 +270,7 @@ public class CurrentKeyRow extends JComponent
         @Override
         public String toString()
         {
-            return getTooltip();
+            return getWords();
         }
     }
 
@@ -365,6 +365,24 @@ public class CurrentKeyRow extends JComponent
         // The panel drives locomotives from bare key presses, and a key must not stop at a row that only shows
         setFocusable(false);
         setRequestFocusEnabled(false);
+        ToolTipManager.sharedInstance().registerComponent(this);
+    }
+
+    /**
+     * "Page 5 (Name)" only for a named page whose number the line does not show, or whose name it cuts (FR-281); else
+     * none, as the line says it all.  The number is shown with "Show Page Numbers" on or in the name as a whole number.
+     */
+    @Override
+    public String getToolTipText()
+    {
+        Content c = content;
+        Geometry at = geometry(getWidth(), getHeight());
+        if (at == null || c.getPageName().isEmpty()) return null;
+
+        boolean numberShown = c.showsNumber()
+            || java.util.regex.Pattern.compile("(?<!\\d)" + c.getPage() + "(?!\\d)").matcher(c.getPageName()).find();
+        return numberShown && at.name.equals(c.getPageName()) ? null
+            : I18n.f("page.ui.plainPageName", c.getPage(), c.getPageName());
     }
 
     /**
@@ -421,7 +439,7 @@ public class CurrentKeyRow extends JComponent
     }
 
     /**
-     * Shows this.  The tooltip and the accessible name are the line in words.
+     * Shows this.  The accessible name is the line in words.
      *
      * @param content what to show; null empties the row
      */
@@ -431,11 +449,7 @@ public class CurrentKeyRow extends JComponent
 
         this.content = content;
 
-        String words = content == null ? null : content.getTooltip();
-
-        setToolTipText(words);
-
-        getAccessibleContext().setAccessibleName(words);
+        getAccessibleContext().setAccessibleName(content == null ? null : content.getWords());
 
         repaint();
     }

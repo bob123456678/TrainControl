@@ -158,13 +158,7 @@ public class testLocIconCrop
             what.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    /** A right-click released over the picture, as the window gets one. */
-    private static void rightClick(final javax.swing.JLabel picture) throws Exception
-    {
-        javax.swing.SwingUtilities.invokeAndWait(() -> picture.dispatchEvent(new java.awt.event.MouseEvent(picture,
-            java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON3_MASK,
-            5, 5, 1, false, java.awt.event.MouseEvent.BUTTON3)));
-    }
+
 
     /**
      * An unreadable picture is refused whether or not Crop is ticked: the guard must not sit inside the `if
@@ -592,16 +586,14 @@ public class testLocIconCrop
     }
 
     /**
-     * The picture's wrench, in its upper left, opens the locomotive's Locomotive Settings on Basic Settings and says so;
-     * the main window's picture offers no crop or revert, and the pointer over it is the plain one; a right-click on it
-     * chooses the icon like one on the picture (FR-104, OB-443).
+     * The picture's wrench sits in its upper left and says it opens the locomotive's menu (its clicks are claimed in
+     * `testTheFunctionButtonMenu.testEveryDoorOpensTheSameMenu`); the main window's picture offers no crop or revert,
+     * and the pointer over it is the plain one (FR-104, OB-443, FR-281).
      *
-     * MUTATION: wire the wrench to the icon chooser again, open Locomotive Settings on either button in
-     * `buildIconWrench`, or put a crop or revert mark back on the picture, or leave the hand on the picture, and this
-     * fails.
+     * MUTATION: put a crop or revert mark back on the picture, or leave the hand on the picture, and this fails.
      */
     @Test
-    public void testTheWrenchOpensTheLocomotivesSettingsAndThePointerIsPlain() throws Exception
+    public void testTheWrenchSaysItOpensTheMenuAndThePointerIsPlain() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
 
@@ -627,7 +619,7 @@ public class testLocIconCrop
             final javax.swing.JLabel wrench = field(ui, "iconWrench", javax.swing.JLabel.class);
 
             assertEquals(wrench.getToolTipText(), org.traincontrol.util.I18n.t("loc.ui.tooltip.openSettingsFromPicture"),
-                "the wrench does not say that it opens the locomotive's settings");
+                "the wrench does not say that it opens the locomotive's menu");
 
             // THE UPPER LEFT, shown as a hover shows it, and laid out
             final java.awt.Point[] at = new java.awt.Point[1];
@@ -655,49 +647,9 @@ public class testLocIconCrop
                 assertFalse(drawn.contains("Crop") || drawn.contains("Revert"), "the main window's picture carries a "
                     + drawn + " (OB-443)");
             }
-
-            // A CLICK ON IT OPENS THE LOCOMOTIVE'S SETTINGS ON BASIC SETTINGS, not the icon chooser
-            final org.traincontrol.marklin.MarklinLocomotive loc = model.newDCCLocomotive("OB-443 wrench", 8443);
-
-            Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> wrench.dispatchEvent(new java.awt.event.MouseEvent(wrench,
-                java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON1_MASK,
-                5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1)));
-
-            assertTrue(Components.waitFor(() -> support.SettingsWindow.showing() != null, 10000),
-                "a click on the wrench opened no Locomotive Settings window (OB-443)");
-
-            assertNotNull(support.SettingsWindow.awaited());
-            assertEquals(support.SettingsWindow.text("settings.name"), loc.getName(), "the window is not the locomotive's");
-            assertEquals(support.SettingsWindow.tabShowing(), 0, "the window did not open on Basic Settings");
-            assertNull(awaitAChooser(500), "the wrench still opened the icon chooser");
-
-            // A RIGHT-CLICK ON IT IS A RIGHT-CLICK ON THE PICTURE: with the power off it chooses the icon, and opens no window
-            support.SettingsWindow.closeIfOpen();
-
-            Reflect.field(org.traincontrol.marklin.MarklinControlStation.class, "powerState").set(model, false);
-
-            ui.updatePowerState();
-
-            Components.drain(4);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> wrench.dispatchEvent(new java.awt.event.MouseEvent(wrench,
-                java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON3_MASK,
-                5, 5, 1, false, java.awt.event.MouseEvent.BUTTON3)));
-
-            final javax.swing.JFileChooser chooser = awaitAChooser(10000);
-
-            assertNotNull(chooser, "a right-click on the wrench did not open the icon chooser");
-
-            javax.swing.SwingUtilities.invokeAndWait(chooser::cancelSelection);
-
-            assertNull(support.SettingsWindow.showing(), "a right-click on the wrench opened Locomotive Settings");
         }
         finally
         {
-            support.SettingsWindow.closeIfOpen();
-
             closeTheWindow(ui);
 
             if (model != null) model.stop();
@@ -1212,12 +1164,11 @@ public class testLocIconCrop
     }
 
     /**
-     * The picture's tools, and a right-click on the picture, wait for the power to be off; the picture says to turn it
-     * off while it is on, and to right-click once it is off (MT-591).  The chooser is answered with a picture that
-     * cannot be read, so its refusal says the chooser opened.
+     * The picture's tools wait for the power to be off (MT-591; Change Icon... is claimed in
+     * `testTheFunctionButtonMenu.testChangeIconWaitsForThePowerOff`); over a locomotive, whatever the power, the picture
+     * says a right-click opens its menu (FR-281).
      *
-     * MUTATION: offer the tools whatever the power, say nothing while it is on, open the chooser on a right-click
-     * whatever the power in `locIconMouseReleased`, leave the tooltip when `renderActiveLoc` lets the locomotive go, or
+     * MUTATION: offer the tools whatever the power, leave the tooltip when `renderActiveLoc` lets the locomotive go, or
      * leave the fit out of its no-picture branch (OB-517), and this fails.
      */
     @Test
@@ -1231,12 +1182,6 @@ public class testLocIconCrop
 
         java.lang.reflect.Field power =
             Reflect.field(org.traincontrol.marklin.MarklinControlStation.class, "powerState");
-
-        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-
-        boolean cropWas = prefs.getBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
-
-        File unreadable = File.createTempFile("mt591-unreadable-", ".png");
 
         try
         {
@@ -1262,22 +1207,10 @@ public class testLocIconCrop
 
             Components.drain(4);
 
+            final String menu = org.traincontrol.util.I18n.t("ui.main.tooltip.locIcon");
+
             assertFalse((Boolean) offers.invoke(ui), "the picture's tools are offered while the power is on (MT-591)");
-
-            assertEquals(picture.getToolTipText(), org.traincontrol.util.I18n.t("loc.ui.tooltip.powerOffToManageIcon"),
-                "the picture does not say to turn the power off while it is on (MT-591)");
-
-            prefs.putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
-
-            write(unreadable, "a png in name only");
-
-            try (support.Answering answering = support.Answering.start(message -> null).choosing(unreadable))
-            {
-                rightClick(picture);
-
-                assertFalse(answering.awaitAsked(1, 3000), "a right-click on the picture opened the file chooser while"
-                    + " the power is on: " + answering.asked());
-            }
+            assertEquals(picture.getToolTipText(), menu, "with the power on the picture does not say it opens the menu");
 
             // AND OFF
             power.set(model, false);
@@ -1287,17 +1220,7 @@ public class testLocIconCrop
             Components.drain(4);
 
             assertTrue((Boolean) offers.invoke(ui), "the picture's tools are not offered with the power off");
-
-            assertEquals(picture.getToolTipText(), org.traincontrol.util.I18n.t("ui.main.tooltip.locIcon"), "the picture"
-                + " does not say to right-click it once the power is off");
-
-            try (support.Answering answering = support.Answering.start(message -> null).choosing(unreadable))
-            {
-                rightClick(picture);
-
-                assertTrue(answering.awaitAsked(1, 10000), "a right-click on the picture did not open the file chooser"
-                    + " with the power off");
-            }
+            assertEquals(picture.getToolTipText(), menu, "with the power off the picture does not say it opens the menu");
 
             // AND THE LOCOMOTIVE LET GO, with nothing left to right-click
             active.set(ui, null);
@@ -1315,7 +1238,6 @@ public class testLocIconCrop
             loc.setLocalImageURL(null);
 
             java.lang.reflect.Field heard = Reflect.field(TrainControlUI.class, "powerHeard");
-            final String on = org.traincontrol.util.I18n.t("loc.ui.tooltip.powerOffToManageIcon");
 
             power.set(model, true);
 
@@ -1332,21 +1254,12 @@ public class testLocIconCrop
                 Components.drain(4);
                 if (!powerFirst) ui.updatePowerState();
 
-                assertTrue(Settle.until(() -> on.equals(picture.getToolTipText()), 5000),
+                assertTrue(Settle.until(() -> menu.equals(picture.getToolTipText()), 5000),
                     "power told " + (powerFirst ? "before" : "after") + " the locomotive was shown: no tooltip");
             }
-
-            power.set(model, false);
-            ui.updatePowerState();
-
-            assertTrue(Settle.until(() -> !on.equals(picture.getToolTipText()), 5000), "power off: the tooltip stays");
         }
         finally
         {
-            prefs.putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, cropWas);
-
-            unreadable.delete();
-
             if (model != null) power.set(model, true);
 
             closeTheWindow(ui);

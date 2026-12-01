@@ -1037,13 +1037,8 @@ public class testLocMappingPages
                         + " in " + box);
                 }
 
-                // and the words in the tooltip are the key, the page as the program words it, and the decoder
-                String tip = ((javax.swing.JComponent) row).getToolTipText();
-
-                assertNotNull(tip, "the row has no tooltip " + said);
-
-                assertTrue(tip.contains(key) && tip.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
-                    "Example")) && tip.contains(kind[1] + " " + kind[2]), "the tooltip " + said + " is not the whole line: " + tip);
+                // and no tooltip, as the line shows the number and the whole name (FR-281)
+                assertNull(((javax.swing.JComponent) row).getToolTipText(), "the row has a tooltip " + said);
             }
 
             // A KEY WITH NO LOCOMOTIVE ON IT has the key and the page and no decoder pill
@@ -1180,11 +1175,9 @@ public class testLocMappingPages
                 assertTrue(bottom(at) <= box.height, "the line is taller than the slot " + said + ": " + bottom(at) + " > "
                     + box.height);
 
-                // and the tooltip has all of it: the name uncut, in the program's own words for a page
-                String tip = row.getToolTipText();
-
-                assertTrue(tip != null && tip.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
-                    WIDE_PAGE_NAME)) && tip.contains(decoderText), "the tooltip does not have the whole line " + said + ": " + tip);
+                // and the tooltip has the name uncut, in the program's own words for a page, and nothing else (FR-281)
+                assertEquals(row.getToolTipText(), org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
+                    WIDE_PAGE_NAME), "the tooltip is not the page's number and whole name " + said);
 
                 // NOTHING BELOW IT MOVED, and the slot is as it was
                 assertEquals(slot.getSize(), box, "the slot changed size " + said);
@@ -1491,11 +1484,9 @@ public class testLocMappingPages
             assertEquals(p.pageWords(), "Example", "with the numbers off the page's words are not just the name.  Adam,"
                 + " round 6: \"When off, 5. MMMM... becomes just MMMM...\"");
 
-            // ... and the tooltip has the page's number whatever the setting
-            String tip = p.row().getToolTipText();
-
-            assertTrue(tip != null && tip.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page, "Example")),
-                "the tooltip does not have the page's number with the numbers off: " + tip);
+            // ... and the tooltip gives the page's number, which the line leaves out
+            assertEquals(p.row().getToolTipText(), org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page, "Example"),
+                "the tooltip does not give the page's number with the numbers off");
 
             // THE 22-M NAME, cut with an ellipsis, and with more of it than the number would have left
             p.nameThePage(WIDE_PAGE_NAME);
@@ -2067,6 +2058,76 @@ public class testLocMappingPages
                 }
             }
         }
+    }
+
+    /**
+     * The line's tooltip is "Page n (Name)" only for a named page whose number the line does not show, or whose name it
+     * cuts; otherwise none, and never the key or the decoder (FR-281).  English and German, on the real line with a DCC
+     * 3301 pill: the number counts as shown with the numbers on or as a whole number in the name.
+     *
+     * MUTATION: in `CurrentKeyRow.getToolTipText`, drop the whole-number test, count a number inside another as shown, or
+     * ignore a cut name, and this fails.
+     */
+    @Test
+    public void testThePageTooltipOnlySaysWhatTheLineDoesNot() throws Exception
+    {
+        final String express = "Express and long-distance passenger trains";
+        final String rhein = "Schnellzüge und Fernverkehr im Rheintal";
+
+        // language, page, name, numbers on, the name the tooltip gives or null for none
+        Object[][] cases = {
+            {"en", 1, "", false, null}, {"en", 1, "", true, null}, {"en", 2, "Yard", false, "Yard"},
+            {"en", 2, "Yard", true, null}, {"en", 5, "Freight 5", false, null}, {"en", 12, "12 Steam", false, null},
+            {"en", 5, "15 Steam", false, "15 Steam"}, {"en", 3, express, false, express}, {"en", 3, express, true, express},
+            {"de", 2, "Bahnhof", false, "Bahnhof"}, {"de", 5, "Güterzüge 5", false, null},
+            {"de", 3, rhein, false, rhein}, {"de", 3, rhein, true, rhein}};
+
+        withPanel(null, p ->
+        {
+            org.traincontrol.gui.locomotive.CurrentKeyRow row = (org.traincontrol.gui.locomotive.CurrentKeyRow) p.row();
+
+            assertTrue(row.getWidth() >= 290, "precondition: the line is not laid out at its 296 pixels: " + row.getWidth());
+
+            java.util.Locale was = java.util.Locale.getDefault(), wasSaying = org.traincontrol.util.I18n.getLocale();
+
+            try
+            {
+                for (Object[] c : cases)
+                {
+                    support.LanguageFit.speak((String) c[0]);
+
+                    org.traincontrol.gui.locomotive.CurrentKeyRow.Content content = new org.traincontrol.gui.locomotive
+                        .CurrentKeyRow.Content("A", (Integer) c[1], (String) c[2], "DCC", "3301", (Boolean) c[3]);
+
+                    String tip = support.Components.onTheEventThread(() ->
+                    {
+                        row.setContent(content);
+
+                        return row.getToolTipText();
+                    });
+
+                    String said = c[0] + ", page " + c[1] + " \"" + c[2] + "\", numbers " + ((Boolean) c[3] ? "on" : "off");
+
+                    // the long names really are cut on the line
+                    if (((String) c[2]).length() > 30)
+                    {
+                        assertTrue(((String) pub(geometry(row, row.getWidth(), row.getHeight()), "name"))
+                            .endsWith(org.traincontrol.gui.locomotive.CurrentKeyRow.ELLIPSIS), "precondition: not cut, " + said);
+                    }
+
+                    assertEquals(tip, c[4] == null ? null : org.traincontrol.util.I18n.f("page.ui.plainPageName", c[1], c[4]),
+                        "the tooltip, " + said);
+                }
+
+                assertEquals(org.traincontrol.util.I18n.f("page.ui.plainPageName", 2, "Bahnhof"), "Seite 2 (Bahnhof)",
+                    "the German words for the tooltip");
+            }
+            finally
+            {
+                java.util.Locale.setDefault(was);
+                org.traincontrol.util.I18n.setLocale(wasSaying);
+            }
+        });
     }
 
     /**

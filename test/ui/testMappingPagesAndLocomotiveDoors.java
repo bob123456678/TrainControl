@@ -1091,7 +1091,7 @@ public class testMappingPagesAndLocomotiveDoors
      */
     private static AbstractButton findSimilarOnTheNotesTab(int key) throws Exception
     {
-        AbstractButton settings = rightClickMenuItem(key, I18n.t("loc.ui.menuLocomotiveSettings"));
+        AbstractButton settings = rightClickMenuItem(key, I18n.t("loc.ui.menuEditLocomotive"));
 
         Components.onTheEventThread(() ->
         {
