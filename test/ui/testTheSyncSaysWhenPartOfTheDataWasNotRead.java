@@ -168,10 +168,11 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     /**
      * While a start holds an unreadable layout folder, Switch to Central Station Layout is offered and lets the folder
      * go, as for any local folder: the preference is emptied and nothing is held, so the next start says nothing
-     * (FR-245).
+     * (FR-245).  The Autonomy menu says the folder could not be read while it is held, and asks for a local copy after.
      *
      * MUTATION: in `TrainControlUI.repaintPathLabel`, keep the switch gray while the folder is held; or leave out the
-     * `layoutFolderHeld = null` of `MarklinControlStation.syncLayoutsFromConfiguredSource`; each fails its assertion.
+     * `layoutFolderHeld = null` of `MarklinControlStation.syncLayoutsFromConfiguredSource`; or the held line of
+     * `TrainControlUI.whyAutonomyIsUnavailable`; each fails its assertion.
      */
     @Test(timeOut = 240000)
     public void testSwitchToTheStationsLayoutLetsAHeldFolderGo() throws Exception
@@ -194,6 +195,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             {
                 startUpSyncDone(ui);
                 assertEquals(rig.model.getLayoutFolderHeld(), folder, "precondition: the start held no folder");
+                assertTrue(autonomyTipIs(ui, I18n.f("autosetup.ui.tooltipFolderHeld", folder)), "the Autonomy menu,"
+                    + " the folder held, does not say the folder could not be read: " + ui.whyAutonomyIsUnavailable());
                 ui.repaintPathLabel();
                 Components.settle();
                 assertEquals(Components.onTheEventThread(door::getToolTipText), I18n.t(
@@ -215,6 +218,9 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     "the station's layout is not shown: " + rig.model.getLayoutList());
                 assertNull(rig.model.getLayoutFolderHeld(), "the folder is still held, so the next start says so again");
                 assertTrue(ui.isRemoteLayout(), "the station's layout is not the one in use");
+                assertTrue(autonomyTipIs(ui, I18n.t("autosetup.ui.tooltipNeedsLocalLayout")), "the Autonomy menu, on"
+                    + " the station's layout with nothing held, does not ask for a local copy: "
+                    + ui.whyAutonomyIsUnavailable());
             }
             finally
             {
@@ -670,6 +676,17 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertFalse(rig.model.getLayoutList().isEmpty(), "the station's diagram is gone though its type was known");
             }
         });
+    }
+
+    /** Whether the Autonomy menu in the bar, brought up to date, shows the text as its tooltip. */
+    private static boolean autonomyTipIs(TrainControlUI ui, String text) throws Exception
+    {
+        SwingUtilities.invokeAndWait(ui::refreshAutonomyAnchor);
+        Object menu = Reflect.field(TrainControlUI.class, "autonomyMenu").get(ui);
+        if (menu == null) menu = Reflect.field(TrainControlUI.class, "autonomyTopMenu").get(ui);
+
+        return org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(text).equals(
+            Components.onTheEventThread(((javax.swing.JMenu) menu)::getToolTipText));
     }
 
     /** The page box's item count, on the event thread. */

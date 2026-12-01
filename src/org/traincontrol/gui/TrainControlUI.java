@@ -2255,6 +2255,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         if (getModel() == null || !editorWindows.isLayoutLoaded()) return I18n.t("autosetup.ui.tooltipNoLayout");
 
+        if (layoutFolderHeld()) return I18n.f("autosetup.ui.tooltipFolderHeld", Preference.LAYOUT_FOLDER.text());
         if (!canUseAutonomy()) return I18n.t("autosetup.ui.tooltipNeedsLocalLayout");
 
         return null;
