@@ -16,6 +16,22 @@ import org.traincontrol.util.I18n;
 /** The diagram's keyboard gestures: cutting, pasting and clearing a train on a square, and writing its turns. */
 public final class DiagramTrainKeys
 {
+    /** What the keys ask of the main window; the cut and landing fields stay on `TrainControlUI` (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        org.traincontrol.automationui.AutonomySession getAutonomySession();
+        boolean aRunHoldsTheSetup();
+        java.awt.Window dialogParent();
+        EditorWindows editorWindows();
+        String getActiveDiagramConfiguration();
+        Locomotive getActiveLoc();
+        boolean isPageExcludedFromAutonomy(String page);
+        void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
+        void repaintAutoLocList(boolean external);
+        StationCaptionText stationCaptions();
+        void updateVisiblePoints();
+    }
     private final TrainControlUI ui;
 
     DiagramTrainKeys(TrainControlUI ui)
@@ -148,7 +164,7 @@ public final class DiagramTrainKeys
         // The square under the pointer, or the station its LABEL is about: pointing at the name is pointing at it.
         TileGraph.TileKey aimed = over;
 
-        Point point = ui.stationCaptions.getAutonomyPointForTile(aimed);
+        Point point = ui.stationCaptions().getAutonomyPointForTile(aimed);
 
         if (point == null)
         {
@@ -159,7 +175,7 @@ public final class DiagramTrainKeys
             if (captioned != null)
             {
                 aimed = captioned;
-                point = ui.stationCaptions.getAutonomyPointForTile(aimed);
+                point = ui.stationCaptions().getAutonomyPointForTile(aimed);
             }
         }
 
@@ -404,7 +420,7 @@ public final class DiagramTrainKeys
                 }
 
                 // Saved with an editor open, as a followed turn is: the railway's, not the editor's work to ask about
-                if (wrote && ui.editorWindows.anEditorWindow() != null) session.saveWithoutReconciling();
+                if (wrote && ui.editorWindows().anEditorWindow() != null) session.saveWithoutReconciling();
             }
         }
         catch (java.io.IOException notSaved)

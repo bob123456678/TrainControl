@@ -312,7 +312,7 @@ public class testTheAutoTabKeepsItsCards
     /** Renames the train through the door Locomotive Settings' Save goes through. */
     private void renamed(Locomotive train, String name) throws Exception
     {
-        Object actions = Reflect.get(TrainControlUI.class, ui, "locomotiveActions");
+        Object actions = ui.locomotiveActions();
 
         Method write = Reflect.method(actions.getClass(), "writeNameAndAddress", Component.class, Locomotive.class,
             String.class, String.class, Locomotive.decoderType.class);
@@ -378,8 +378,7 @@ public class testTheAutoTabKeepsItsCards
     /** Until the event thread and the cards' search thread have both run dry; each queues work on the other. */
     private void quiesce() throws Exception
     {
-        ExecutorService renderer =
-            (ExecutorService) Reflect.method(TrainControlUI.class, "autonomyRenderer").invoke(ui);
+        ExecutorService renderer = ui.autonomyRenderer();
 
         for (int turn = 0; turn < 4; turn++)
         {

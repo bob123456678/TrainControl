@@ -800,7 +800,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                     if (running) Reflect.set(MarklinControlStation.class, rig.model, "autoLayout", railway);
                     railway.setStagingInProgress(running);
                     Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", !running);
-                    Object actions = Reflect.get(TrainControlUI.class, ui, "locomotiveActions");
+                    Object actions = ui.locomotiveActions();
                     java.lang.reflect.Method save = Reflect.method(actions.getClass(), "writeNameAndAddress",
                         java.awt.Component.class, Locomotive.class, String.class, String.class,
                         Locomotive.decoderType.class);

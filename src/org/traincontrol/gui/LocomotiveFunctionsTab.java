@@ -96,6 +96,15 @@ final class LocomotiveFunctionsTab extends JPanel
         }
     }
 
+    /** What the tab asks of the main window (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        Locomotive getCopyTarget();
+        java.util.concurrent.ExecutorService getImageLoader();
+        ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
+        void fireFunction(Locomotive l, int fn, boolean state);
+    }
     private final TrainControlUI ui;
     private final Locomotive loc;
     private final Runnable onChange;

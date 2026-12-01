@@ -447,7 +447,7 @@ public class testASyncOwedWaitsForTheEditor
 
                     out[0] = (Boolean) Reflect.method(TrainControlUI.class, "anEditorIsOpenOrOnItsWay").invoke(ui);
                     out[1] = ui.editorWindows().isLayoutEditorOpen();
-                    out[2] = (Boolean) Reflect.method(TrainControlUI.class, "refuseWhileEditorOpen").invoke(ui);
+                    out[2] = ui.refuseWhileEditorOpen();
                 }
                 catch (Exception e)
                 {

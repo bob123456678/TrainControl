@@ -15,33 +15,33 @@ import org.traincontrol.util.I18n;
  */
 public class RouteContextMenu extends PopupMenuTrigger
 {    
-    protected TrainControlUI ui;
+    private final RouteListPanel routes;
     
-    public RouteContextMenu(TrainControlUI u)
+    public RouteContextMenu(RouteListPanel routes)
     {
-        this.ui = u;
+        this.routes = routes;
     }
     
     @Override
     protected void showPopup(MouseEvent e)
     {
-        openFor(ui, e);
+        openFor(routes, e);
     }
 
     /**
      * Opens this menu wherever the pointer is, for a click that was not a popup trigger (FR-043).  Adam: "make all
      * other left or clicks on the table cells open the right-click menu."  A click not over a route opens nothing.
      *
-     * @param ui the main window
+     * @param routes the route list
      * @param e the click
      */
-    public static void openFor(TrainControlUI ui, MouseEvent e)
+    public static void openFor(RouteListPanel routes, MouseEvent e)
     {
-        if (ui.getRouteAtCursor(e) != null)
+        if (routes.getRouteAtCursor(e) != null)
         {
-            RouteContextMenu owner = new RouteContextMenu(ui);
+            RouteContextMenu owner = new RouteContextMenu(routes);
 
-            RightClickMenu menu = owner.new RightClickMenu(ui, e);
+            RightClickMenu menu = owner.new RightClickMenu(routes, e);
 
             menu.show(e.getComponent(), e.getX(), e.getY());
         }
@@ -57,9 +57,9 @@ public class RouteContextMenu extends PopupMenuTrigger
             return route.getName() + " (" + I18n.t("route.ui.id") + ": " + route.getId() + ")";
         }
         
-        public RightClickMenu(TrainControlUI ui, MouseEvent e)
+        public RightClickMenu(RouteListPanel routes, MouseEvent e)
         {       
-            Route route = ui.getRouteAtCursor(e);
+            Route route = routes.getRouteAtCursor(e);
 
             if (route != null)
             {
@@ -73,7 +73,7 @@ public class RouteContextMenu extends PopupMenuTrigger
                 addSeparator();
 
                 menuItem = new JMenuItem(I18n.t("route.ui.menuExecute"));
-                menuItem.addActionListener(event -> ui.routeListPanel.executeRoute(routeName));
+                menuItem.addActionListener(event -> routes.executeRoute(routeName));
                 add(menuItem);
                 addSeparator();
 
@@ -82,13 +82,13 @@ public class RouteContextMenu extends PopupMenuTrigger
                         ? I18n.t("route.ui.menuViewRouteDetails")
                         : I18n.t("route.ui.menuEditRoute")
                 );
-                menuItem.addActionListener(event -> ui.routeListPanel.editRoute(routeName));
+                menuItem.addActionListener(event -> routes.editRoute(routeName));
                 add(menuItem);
 
                 menuItem = new JMenuItem(
                     I18n.t("route.ui.menuDuplicateRoute")
                 );
-                menuItem.addActionListener(event -> ui.routeListPanel.duplicateRoute(routeName));
+                menuItem.addActionListener(event -> routes.duplicateRoute(routeName));
                 add(menuItem);
 
                 // The predicate `BulkEnableOrDisable` uses: offering DISABLE on an enabled route always works, ENABLE
@@ -102,7 +102,7 @@ public class RouteContextMenu extends PopupMenuTrigger
                         menuItem = new JMenuItem(
                             I18n.t("route.ui.menuEnableAutoExecution")
                         );
-                        menuItem.addActionListener(event -> ui.enableOrDisableRoute(routeName, true));
+                        menuItem.addActionListener(event -> routes.enableOrDisableRoute(routeName, true));
                         add(menuItem);
                     }
                     else
@@ -110,7 +110,7 @@ public class RouteContextMenu extends PopupMenuTrigger
                         menuItem = new JMenuItem(
                             I18n.t("route.ui.menuDisableAutoExecution")
                         );
-                        menuItem.addActionListener(event -> ui.enableOrDisableRoute(routeName, false));
+                        menuItem.addActionListener(event -> routes.enableOrDisableRoute(routeName, false));
                         add(menuItem);
                     }
                 }
@@ -122,14 +122,14 @@ public class RouteContextMenu extends PopupMenuTrigger
                     menuItem = new JMenuItem(
                         I18n.t("route.ui.menuChangeRouteId")
                     );
-                    menuItem.addActionListener(event -> ui.changeRouteId(routeName));
+                    menuItem.addActionListener(event -> routes.changeRouteId(routeName));
                     add(menuItem);
 
                     menuItem = new JMenuItem(
                         I18n.t("route.ui.menuDeleteRoute")
                     );
                     menuItem.setForeground(Color.RED);
-                    menuItem.addActionListener(event -> ui.deleteRoute(routeName));
+                    menuItem.addActionListener(event -> routes.deleteRoute(routeName));
                     add(menuItem);
                 }
             }

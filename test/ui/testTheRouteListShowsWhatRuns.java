@@ -1969,8 +1969,8 @@ public class testTheRouteListShowsWhatRuns
      * A right-click as Windows sends it, the popup trigger on the release and then a click, opens the route's menu and
      * leaves it open, with the power on and off (MT-876).
      *
-     * MUTATION: drop `this.RouteList.addMouseListener(new RouteContextMenu(this))` from `TrainControlUI`, and no
-     * menu opens.
+     * MUTATION: drop `this.RouteList.addMouseListener(new RouteContextMenu(this.routeListPanel))` from
+     * `TrainControlUI`, and no menu opens.
      */
     @Test
     public void testAWindowsRightClickOpensTheRoutesMenu() throws Exception

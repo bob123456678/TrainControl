@@ -1144,8 +1144,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             model.getAutoLayout().setActivateRouteIDs(java.util.Collections.singletonList(a));
 
-            support.Components.onTheEventThread(() -> Reflect.method(org.traincontrol.gui.TrainControlUI.class,
-                "updateAutoRouteList").invoke(ui));
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.updateAutoRouteList());
 
             final javax.swing.JList<?> list = (javax.swing.JList<?>) Reflect.get(org.traincontrol.gui.TrainControlUI.class,
                 ui, "autoRouteList");
