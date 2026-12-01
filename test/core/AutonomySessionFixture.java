@@ -288,11 +288,8 @@ abstract class AutonomySessionFixture
     /** A page whose file really exists, so that "this was not written" is a claim that can be checked. */
     File pageFile;
 
-    /**
-     * A page whose middle sensor has track on BOTH sides, so a train can arrive at it either way: `pageOnDisk` has only
-     * one way in, which leaves nothing to restrict.
-     */
-    LayoutDiagram pageWithATwoEndedStation() throws IOException
+    /** An empty `config/gleisbilder/main.cs2` written in the layout folder as `pageFile`: its file URL. */
+    String pageFileUrl() throws IOException
     {
         File pages = new File(layout, "config/gleisbilder");
 
@@ -303,9 +300,16 @@ abstract class AutonomySessionFixture
         Files.write(pageFile.toPath(),
             "[gleisbildseite]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
 
-        String url = "file:///" + pageFile.getAbsolutePath().replace('\\', '/');
+        return "file:///" + pageFile.getAbsolutePath().replace('\\', '/');
+    }
 
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, url, null);
+    /**
+     * A page whose middle sensor has track on BOTH sides, so a train can arrive at it either way: `pageOnDisk` has only
+     * one way in, which leaves nothing to restrict.
+     */
+    LayoutDiagram pageWithATwoEndedStation() throws IOException
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
 
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.straight(page, 2, 1);
@@ -320,18 +324,7 @@ abstract class AutonomySessionFixture
 
     LayoutDiagram pageOnDisk() throws IOException
     {
-        File pages = new File(layout, "config/gleisbilder");
-
-        assertTrue(pages.mkdirs() || pages.isDirectory(), "could not create " + pages);
-
-        pageFile = new File(pages, "main.cs2");
-
-        Files.write(pageFile.toPath(),
-            "[gleisbildseite]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
-
-        String url = "file:///" + pageFile.getAbsolutePath().replace('\\', '/');
-
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, url, null);
+        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
 
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.straight(page, 2, 1);
@@ -459,28 +452,7 @@ abstract class AutonomySessionFixture
     /** A line with a feedback in the MIDDLE, so that square has two ways in and can be split. */
     LayoutDiagram throughStationPage() throws IOException
     {
-        File pages = new File(layout, "config/gleisbilder");
-
-        assertTrue(pages.mkdirs() || pages.isDirectory(), "could not create " + pages);
-
-        pageFile = new File(pages, "main.cs2");
-
-        Files.write(pageFile.toPath(),
-            "[gleisbildseite]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
-
-        String url = "file:///" + pageFile.getAbsolutePath().replace('\\', '/');
-
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, url, null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.feedback(page, 3, 1, 6, 12);
-        Diagrams.straight(page, 4, 1);
-        Diagrams.feedback(page, 5, 1, 7, 13);
-
-        page.setPageId("1");
-
-        return page;
+        return pageWithATwoEndedStation();
     }
 
     /**
@@ -577,18 +549,7 @@ abstract class AutonomySessionFixture
 
     LayoutDiagram pageWithTwoSignals() throws IOException
     {
-        File pages = new File(layout, "config/gleisbilder");
-
-        assertTrue(pages.mkdirs() || pages.isDirectory(), "could not create " + pages);
-
-        pageFile = new File(pages, "main.cs2");
-
-        Files.write(pageFile.toPath(),
-            "[gleisbildseite]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
-
-        String url = "file:///" + pageFile.getAbsolutePath().replace('\\', '/');
-
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, url, null);
+        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
 
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.put(page, componentType.SIGNAL, 2, 1, 0, 21, 0);

@@ -24,7 +24,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  * The budget is shared: the shortest plan is looked for first, and the last share looks for any plan from the railway
  * as it stands.  It counts route work, not time (OB-413), so the answers are the same on whatever machine runs this.
  *
- * No lengths, as in `core.testTrainsComeHomeFromAPinnedArrangement`: this is about the search, not the room rules.
+ * No lengths, as in the pinned claim of `core.testTrainsComeHomeToTheirPlatforms`: the search, not the room rules.
  *
  * @author Adam
  */
@@ -150,7 +150,7 @@ public class testReturnHomeFindsAPlanOnAFullRailway
 
             loc.setTrainLength(0);
 
-            // A MIXTURE, as the pinned class has it: the ones that cannot reverse turn only on the way home.
+            // A MIXTURE, as the pinned claim has it: the ones that cannot reverse turn only on the way home.
             loc.setReversible(i % 2 == 1);
 
             assertNotNull(layout.getPoint(homes[i]), "precondition: his frozen railway has no " + homes[i]);

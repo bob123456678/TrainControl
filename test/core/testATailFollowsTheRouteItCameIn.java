@@ -1,10 +1,11 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.Map;
+import java.util.Set;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -17,53 +18,45 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static support.Settle.until;
 
 /**
- * A standing train's tail follows the route it arrived along, past a junction (MT-333, MT-335): a tail that runs past a
- * junction follows the route the train actually arrived on; a train placed by hand has no route, and still stops at the
- * fork.
+ * A train's tail follows the road it came in by.  Driven past a junction, it claims the route the train arrived on
+ * (MT-333, MT-335); placed by hand, with no route, it still stops at the fork; and part-way through a run there is ONE
+ * tail, behind where the train is now (MT-438).
  *
- * The fixture is that shape and nothing else: a train drives A -> J -> S, and J is a junction because a second road C
- * -> J also arrives there.  The platform's own approach is one unit and the train three, so two units lie back past J
- * along A -> J, not C -> J.  The run is real (`executePath`, with the destination's sensor thrown), because what has to
- * hold is that an ARRIVAL leaves the route behind for the walk to read.
+ * The runs are real (`executePath`, with the sensors thrown by hand), because what has to hold is what an ARRIVAL
+ * leaves behind for the walk to read, and what a locked path reserves.
  *
  * @author Adam
  */
 public class testATailFollowsTheRouteItCameIn
 {
-    private static support.LayoutSandbox sandbox;
+    private static support.TrackTrain track;
+
     private static MarklinControlStation model;
+
     private static Layout layout;
+
     private static Locomotive loc;
-    private static Integer lengthWas;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        track = support.TrackTrain.open();
 
-        model = support.TestStation.simulated();
+        model = track.model;
 
-        loc = model.getLocByName(model.getLocList().get(0));
-
-        lengthWas = loc.getTrainLength();
+        loc = track.loc;
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (loc != null) loc.setTrainLength(lengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (track != null) track.close(true);
     }
 
     /**
-     * Driven there, the tail claims the road it came in on, beyond the junction.
+     * Driven there, the tail claims the road it came in on, beyond the junction.  The train drives A -> J -> S, and J
+     * is a junction because a second road C -> J also arrives there.  The platform's own approach is one unit and the
+     * train three, so two units lie back past J along A -> J, not C -> J.
      */
     @Test
     public void testADrivenTrainsTailFollowsItsRoutePastTheJunction() throws Exception
@@ -84,10 +77,7 @@ public class testATailFollowsTheRouteItCameIn
 
         final Layout running = layout;
 
-        Thread run = new Thread(() -> running.executePath(path, loc, 20, null));
-
-        run.setDaemon(true);
-        run.start();
+        Thread run = support.TrackRun.start(running, path, loc, "a run past the junction");
 
         try
         {
@@ -166,7 +156,240 @@ public class testATailFollowsTheRouteItCameIn
     }
 
     /**
-     * A -> J -> S, with C -> J making J a junction; every edge measured, the platform's approach at one.
+     * Part-way through a run, one tail is claimed and it is behind the train (MT-438).  Locking a path reserves every
+     * point on it, so the tail walk must anchor one tail where the train IS, along the road it drove, and release
+     * everything further back (`tailHasProvablyPassed`).  Adam: *"There is no ambiguity - the tail is certain at
+     * departure and shouldn't change."*
+     *
+     * MUTATION: walk every Point that holds the locomotive again - drop the `alreadyWalked` guard and the head anchor in
+     * `walkStandingTrains` - and two of the claims below go red: the leg behind the departure square and the leg ahead
+     * of the train are both claimed as its tail.
+     */
+    @Test
+    public void testOnlyOneTailIsClaimedMidRun() throws Exception
+    {
+        layout = aRunThroughAJunction(2710);
+
+        final Point start = layout.getPoint("TR_A");
+        final Point junction = layout.getPoint("TR_J");
+        final Point platform = layout.getPoint("TR_S");
+
+        assertTrue(layout.moveLocomotive(loc.getName(), start.getName(), false),
+            "could not stand the train at the start of its route");
+
+        // ONE UNIT TO DEPART WITH, because the room rule judges the destination before the run is allowed; it stays at
+        // one unit for the whole run, which is what makes the claims below discriminate.
+        loc.setTrainLength(1);
+
+        // AND THE DEPARTURE SQUARE KEEPS A ROAD, or two of the claims below cannot fail: `moveLocomotive` clears
+        // `arrivedFrom` and `arrivedAlong` on a change of occupant and only a completed run writes them, so a
+        // hand-placed train's square records no road and the tail walk meets the fork rule there.
+        start.setArrivedFrom("W");
+        start.setArrivedAlong(java.util.Arrays.asList(layout.getEdge("TR_B", "TR_A")));
+
+        List<Edge> path = new ArrayList<>();
+
+        path.add(layout.getEdge("TR_A", "TR_J"));
+        path.add(layout.getEdge("TR_J", "TR_S"));
+
+        model.setFeedbackState(start.getS88(), true);
+
+        final Layout running = layout;
+
+        Thread run = support.TrackRun.start(running, path, loc, "a run through the junction");
+
+        try
+        {
+            assertTrue(until(() -> running.isRunning() && loc.getSpeed() > 0, 15000),
+                "the train never set off, so there is no run for this claim to be about");
+
+            // THE TRAIN IS AT THE JUNCTION NOW: its own sensor on, the one it came from off.
+            model.setFeedbackState(junction.getS88(), true);
+            model.setFeedbackState(start.getS88(), false);
+
+            // REACHED, NOT RESERVED: `junction.getCurrentLocomotive()` is true the moment the path is LOCKED, which
+            // reserves every point on it, so the milestones are what the run reports having reached.
+            assertTrue(until(() -> reached(junction), 15000),
+                "the train never reached the junction, so this is not about a run in progress."
+                + "  Milestones: " + names(running.getReachedMilestones(loc)));
+
+            // ONE UNIT, AND THAT IS THE WHOLE DISCRIMINATOR.  Each leg measures one, so a one-unit train at the
+            // junction lies on the leg it came in along and can reach nothing further back; a claim on `TR_B>TR_A` can
+            // only come from a SECOND anchor, the Point it departed from, still holding the locomotive because the lock
+            // reserved it.  With three units the same claim would be honest.
+            Set<String> mine = claimedBy(layout.edgesCoveredByStandingTrains());
+
+            // ONE TAIL, and it is the road it drove in on.  Adam: "the tail is certain at departure and
+            // shouldn't change."
+            assertTrue(mine.contains("TR_A>TR_J"),
+                "the tail of a train standing at the junction is not claimed on the road it drove in"
+                + " along.  Claimed: " + mine);
+
+            assertFalse(mine.contains("TR_C>TR_J"),
+                "the tail was claimed along TR_C>TR_J, a road the train has never been on - which is"
+                + " what Adam photographed at switches 99 and 100.  Claimed: " + mine);
+
+            assertFalse(mine.contains("TR_B>TR_A"),
+                "a ONE-unit train at the junction is claimed to be lying on TR_B>TR_A, two legs back."
+                + "  That claim can only come from a second anchor - the square it departed from,"
+                + " still holding the locomotive because the lock reserved it and `Point.reserve`"
+                + " deliberately does not sweep.  A train has one body in one place.  Claimed: "
+                + mine);
+
+            assertFalse(mine.contains("TR_J>TR_S"),
+                "the leg AHEAD of the train is claimed as its tail, which is the destination's own"
+                + " reservation being walked as though the train were standing there - Adam's \"it is"
+                + " almost as if you are shifting the location of the train\".  Claimed: " + mine);
+        }
+        finally
+        {
+            // STOPPED, NOT JUST TOLD TO STOP: `stopLocomotives` clears the autonomy flag and commands nothing, and the
+            // run thread waits for a sensor this test never throws, so the operator's own first locomotive would be
+            // left at speed for the rest of the JVM.
+            layout.stopLocomotives();
+
+            loc.setSpeed(0);
+
+            run.interrupt();
+
+            model.setFeedbackState(junction.getS88(), false);
+        }
+    }
+
+    /**
+     * A milestone part-way along a run is ordinary block, and so is the square a train comes to rest on (OB-278).
+     * Every square a body lies over is spent, the one it stands on first (Adam: *"the 2 length tile with the s88
+     * consumes 2 units of the train"*), so the running train and the train at rest are the same arithmetic.
+     *
+     * Two units, and the milestone measures two, so nothing is left to reach `MR_B>MR_A` with.  The first claim makes
+     * the second one about the rule: a walk that produced nothing would satisfy a negative claim on its own.
+     *
+     * MUTATION: leaving the square a train stands on unspent in `Layout.walkOneTail` fails the second and third claims,
+     * each naming `MR_B>MR_A`.
+     */
+    @Test
+    public void testAMidRunMilestoneIsNotAnAllowance() throws Exception
+    {
+        layout = aRunIntoAMeasuredStation(2730);
+
+        final Point start = layout.getPoint("MR_A");
+        final Point milestone = layout.getPoint("MR_J");
+
+        assertTrue(layout.moveLocomotive(loc.getName(), start.getName(), false),
+            "could not stand the train at the start of its route");
+
+        // TWO UNITS, AND MR_J MEASURES TWO: exempted, the train has one unit left over and reaches the leg behind its
+        // departure square; charged, it has none.
+        loc.setTrainLength(2);
+
+        // THE DEPARTURE SQUARE KEEPS A ROAD, as in the claim above and for the same reason.
+        start.setArrivedFrom("W");
+        start.setArrivedAlong(java.util.Arrays.asList(layout.getEdge("MR_B", "MR_A")));
+
+        List<Edge> path = new ArrayList<>();
+
+        path.add(layout.getEdge("MR_A", "MR_J"));
+        path.add(layout.getEdge("MR_J", "MR_S"));
+
+        model.setFeedbackState(start.getS88(), true);
+
+        final Layout running = layout;
+
+        Thread run = support.TrackRun.start(running, path, loc, "a run into a measured station");
+
+        try
+        {
+            assertTrue(until(() -> running.isRunning() && loc.getSpeed() > 0, 15000),
+                "the train never set off, so there is no run for this claim to be about");
+
+            // THE TRAIN IS AT THE MILESTONE NOW: its own sensor on, the one it came from off.
+            model.setFeedbackState(milestone.getS88(), true);
+            model.setFeedbackState(start.getS88(), false);
+
+            // REACHED, NOT RESERVED - see the note beside testOnlyOneTailIsClaimedMidRun's.
+            assertTrue(until(() -> reached(milestone), 15000),
+                "the train never reached the milestone, so this is not about a run in progress."
+                + "  Milestones: " + names(running.getReachedMilestones(loc)));
+
+            Set<String> mine = claimedBy(layout.edgesCoveredByStandingTrains());
+
+            assertTrue(mine.contains("MR_A>MR_J"),
+                "the running train claims no tail at all on the road it drove in along, so the"
+                + " negative claim below would be satisfied by a walk that did nothing.  Claimed: "
+                + mine);
+
+            assertFalse(mine.contains("MR_B>MR_A"),
+                "a two-unit train whose milestone measures two is claimed on MR_B>MR_A as well, which"
+                + " it can only reach if MR_J was treated as an ALLOWANCE rather than as block it is"
+                + " lying over.  The allowance belongs to the arrival station, not to a milestone"
+                + " part-way along a run (OB-244).  Claimed: " + mine);
+
+            // AND THE SAME TRAIN AT REST ON THE SAME SQUARE SPENDS IT TOO (OB-278), which is what
+            // `edgesATailWouldCover` answers.
+            Set<String> resting = claimedBy(layout.edgesATailWouldCover(milestone, loc,
+                java.util.Arrays.asList(layout.getEdge("MR_A", "MR_J"))));
+
+            assertTrue(resting.contains("MR_A>MR_J"),
+                "a train standing at MR_J claims nothing on the road it drove in along, so the claim"
+                + " below would be satisfied by a walk that did nothing.  Claimed: " + resting);
+
+            assertFalse(resting.contains("MR_B>MR_A"),
+                "a two-unit train STANDING at MR_J, which measures two, is claimed on MR_B>MR_A as well -"
+                + " so the square it stands on was left unspent.  Adam, 2026-09-23: \"the 2 length tile"
+                + " with the s88 consumes 2 units of the train\" (OB-278).  Claimed: " + resting);
+        }
+        finally
+        {
+            // STOPPED, NOT JUST TOLD TO STOP - see the note in testOnlyOneTailIsClaimedMidRun.
+            layout.stopLocomotives();
+
+            loc.setSpeed(0);
+
+            run.interrupt();
+
+            model.setFeedbackState(milestone.getS88(), false);
+        }
+    }
+
+    /** The edges this test's locomotive is claimed on, named start>end. */
+    private static Set<String> claimedBy(Map<Edge, Locomotive> covered)
+    {
+        Set<String> mine = new LinkedHashSet<>();
+
+        for (Map.Entry<Edge, Locomotive> claim : covered.entrySet())
+        {
+            if (loc.equals(claim.getValue()))
+            {
+                mine.add(claim.getKey().getStart().getName() + ">" + claim.getKey().getEnd().getName());
+            }
+        }
+
+        return mine;
+    }
+
+    /** Whether the run has reported reaching a point. */
+    private static boolean reached(Point where)
+    {
+        List<Point> milestones = layout.getReachedMilestones(loc);
+
+        return milestones != null && milestones.contains(where);
+    }
+
+    /** The milestones' names, for a failure message. */
+    private static String names(List<Point> milestones)
+    {
+        if (milestones == null) return "(none)";
+
+        List<String> out = new ArrayList<>();
+
+        for (Point p : milestones) out.add(p.getName());
+
+        return out.toString();
+    }
+
+    /**
+     * A -> J -> S, with C -> J making J a junction; every edge measured, the platform's approach at one, with the side
+     * the train comes in by there, so a placed train has a tail to walk.
      */
     private static Layout aJunctionBehindAPlatform(int s88) throws Exception
     {
@@ -174,21 +397,44 @@ public class testATailFollowsTheRouteItCameIn
         // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
         built.setSimulate(false);
 
-        built.createPoint("TF_A", true, model.newFeedback(s88, null).getName());
-        built.createPoint("TF_C", true, model.newFeedback(s88 + 1, null).getName());
-        built.createPoint("TF_J", false, model.newFeedback(s88 + 2, null).getName());
-        built.createPoint("TF_S", true, model.newFeedback(s88 + 3, null).getName());
+        return support.TrackPlan.on(built, model, s88).stations("TF_A", "TF_C").plain("TF_J").stations("TF_S")
+            .rail("TF_A", "TF_J", 3).rail("TF_C", "TF_J", 3).rail("TF_J", "TF_S", 1, "W").layout();
+    }
 
-        built.createEdge("TF_A", "TF_J");
-        built.createEdge("TF_C", "TF_J");
-        built.createEdge("TF_J", "TF_S");
+    /**
+     * A run of three points with a second road into the junction and a leg behind the start: `TR_B -> TR_A -> TR_J ->
+     * TR_S`, plus `TR_C -> TR_J`.  The leg behind the start is what makes a phantom claim visible.
+     */
+    private static Layout aRunThroughAJunction(int s88) throws Exception
+    {
+        Layout built = new Layout(model);
+        built.setSimulate(false);
 
-        built.getEdge("TF_A", "TF_J").setLength(3);
-        built.getEdge("TF_C", "TF_J").setLength(3);
-        built.getEdge("TF_J", "TF_S").setLength(1);
+        return support.TrackPlan.on(built, model, s88).stations("TR_B", "TR_A", "TR_C").plain("TR_J").stations("TR_S")
+            .rail("TR_B", "TR_A", 1, "W").rail("TR_A", "TR_J", 1, "W").rail("TR_C", "TR_J", 1, "W")
+            .rail("TR_J", "TR_S", 1, "W").layout();
+    }
 
-        // Which side the train comes in by at the platform, so a placed train has a tail to walk.
-        built.getEdge("TF_J", "TF_S").setEntrySide("W");
+    /**
+     * A run into a station whose approach carries its places, with a leg behind the start: `MR_B -> MR_A -> MR_J ->
+     * MR_S`.  The approach `MR_A>MR_J` is written as two places - one unit of plain track, and the two-unit square
+     * `MR_J` at the end of it - which is the shape `GraphReducer` emits.
+     */
+    private static Layout aRunIntoAMeasuredStation(int s88) throws Exception
+    {
+        Layout built = new Layout(model);
+        built.setSimulate(false);
+
+        // ROOM AT THE FAR END (4), because the room rule judges the destination before the run is allowed and this
+        // train is two units long.
+        support.TrackPlan.on(built, model, s88).stations("MR_B", "MR_A", "MR_J", "MR_S")
+            .rail("MR_B", "MR_A", 1, "W").rail("MR_A", "MR_J", 3, "W").rail("MR_J", "MR_S", 4, "W");
+
+        // THE APPROACH, PLACE BY PLACE.  The lengths sum to the edge's own, the arriving square counts
+        // and the departing one does not - the convention `Edge.setPlaces` documents.
+        built.getEdge("MR_A", "MR_J").setPlaces(
+            java.util.Arrays.asList("MR_APPROACH", "MR_J_SQUARE"),
+            java.util.Arrays.asList(1, 2));
 
         return built;
     }

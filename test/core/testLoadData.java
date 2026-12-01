@@ -119,27 +119,19 @@ public class testLoadData
 
     private static final Manifest DB2_5_16 = new Manifest("/LocDB2_5_16.data", 2664,
         counts(109, 22, 18, 4, 2315, 53, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     private static final Manifest DB2_6_5 = new Manifest("/LocDB2_6_5.data", 2663,
         counts(112, 21, 17, 4, 2318, 50, 83, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     private static final Manifest DB2_7_0 = new Manifest("/LocDB2_7_0.data", 2668,
         counts(113, 22, 18, 4, 2316, 52, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     private static final Manifest DB2_8_0 = new Manifest("/LocDB2_8_0.data", 2673,
         counts(115, 23, 20, 4, 2317, 51, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     /**
      * The database the 3.0.0 beta is actually running on.
@@ -150,9 +142,7 @@ public class testLoadData
      */
     private static final Manifest DB3_0_0 = new Manifest("/LocDB3_0_0.data", 2681,
         counts(115, 23, 28, 4, 2304, 64, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     public static MarklinControlStation model;
 
@@ -512,6 +502,13 @@ public class testLoadData
     private static List<Object[]> named(Object[]... entries)
     {
         return new ArrayList<>(Arrays.asList(entries));
+    }
+
+    /** The six every file names, with the multi-unit "MF+ER" and the route "Top Track 1". */
+    private static List<Object[]> theUsualNames()
+    {
+        return named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024, new Object[]{"MF+ER", MULTI, 4, 32},
+            new Object[]{"Top Track 1", ROUTE, 1, -1});
     }
 
     @BeforeClass

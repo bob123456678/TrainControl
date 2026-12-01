@@ -60,15 +60,11 @@ public class testWhereHisTrainsMayBeSent
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
@@ -732,36 +728,11 @@ public class testWhereHisTrainsMayBeSent
     /** The right-click's "-> X" item on this square. */
     private static javax.swing.JMenuItem destination(TileKey square, String to) throws Exception
     {
-        final Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
-
-        final Method gather = Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
-
-        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
-            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions"));
-
-        make.setAccessible(true);
-
-        final Point[] standing = new Point[1];
-
-        SwingUtilities.invokeAndWait(() -> standing[0] = ui.stationCaptions().getAutonomyPointForTile(square));
-
-        final Object options = gather.invoke(null, ui, standing[0]);
+        final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
 
         final javax.swing.JMenuItem[] item = new javax.swing.JMenuItem[1];
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) make.newInstance(ui, square, square, options);
-
-                item[0] = itemExactly(menu, "-> " + to);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> item[0] = itemExactly(menu, "-> " + to));
 
         assertNotNull(item[0], "the right-click on " + name(square) + " offers no -> " + to);
 
@@ -887,34 +858,11 @@ public class testWhereHisTrainsMayBeSent
     /** The destinations the right-click menu on this square offers, by name, as its items read. */
     private static List<String> offered(TileKey square) throws Exception
     {
-        final Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
-
-        final Method gather = Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
-
-        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
-            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions"));
-
-        make.setAccessible(true);
-
-        final Point[] standing = new Point[1];
-
-        SwingUtilities.invokeAndWait(() -> standing[0] = ui.stationCaptions().getAutonomyPointForTile(square));
-
-        final Object options = gather.invoke(null, ui, standing[0]);
+        final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
 
         final List<String> names = new ArrayList<>();
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                collectDestinations((javax.swing.JPopupMenu) make.newInstance(ui, square, square, options), names);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> collectDestinations(menu, names));
 
         return names;
     }

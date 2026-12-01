@@ -32,13 +32,21 @@ import support.Reflect;
  * should appear at idle and be regenerated if a placement or train/track length is changed."  The guard and the
  * affordance have to ask one question (OB-057, OB-090).
  *
- * The gray is asserted in pixels (`support.Rendered`), since it is decided when the tile is PAINTED.  The three
+ * The gray is asserted in pixels (`support.Rendered`), since it is decided when the tile is PAINTED (OB-180).  The three
  * regeneration claims drive a production door and never ask for a refresh (calling `support.CoveredMarks.refresh`
  * would prove only that the recompute works); they only WAIT (`support.CoveredMarks.settle`) on the worker.
  *
  * MUTATION: put the `isAutonomyBusy()` fence back on the blocked set in `CoveredTrackView.workOutCoveredTrack` and
  * five of seven fail; take `blockedTrackChanged()` out of `TrainControlUI.applyTrainLength` and three fail, which the
  * pixel claims cannot tell from the fence's but the set-level claim names.
+ *
+ * MT-309, third ruling: the drawing says "track is blocked" again, in gray.  The orange line as long as the train and
+ * the gray on the tiles stand together, so the drawing and the guard agree: orange on a square (a train lies there),
+ * gray and no orange (track a train's presence has made unusable), neither (free).
+ *
+ * MUTATION: fence the wash on `isAutonomyBusy()` again and `testAStoppedRailwayShowsTheSameGrey` fails. Draw it only
+ * where the line is drawn and `testBlockedTrackIsGreyedWhileAutonomyRuns` fails. Draw the wash OVER the line and
+ * `testASquareWithATrainOnItIsStillOrange` fails. Wash the whole page and `testFreeTrackIsNotTouched` fails.
  *
  * @author Adam
  */
@@ -78,6 +86,30 @@ public class testTheGreyAppearsAtIdleToo
     private static BufferedImage bareCovered;
     private static BufferedImage bareBlocked;
     private static BufferedImage bareFree;
+
+    /** The squares, tiles and pictures of the claims while autonomy runs, chosen at the length that gave them. */
+    private static int runTrainLength;
+
+    private static TileKey runCoveredSquare;
+    private static TileKey runBlockedSquare;
+    private static TileKey runFreeSquare;
+
+    private static LayoutLabel runCoveredTile;
+    private static LayoutLabel runBlockedTile;
+    private static LayoutLabel runFreeTile;
+
+    /** Each of the three squares painted stopped, running, and running with nothing standing anywhere. */
+    private static BufferedImage runningCovered;
+    private static BufferedImage runningBlocked;
+    private static BufferedImage runningFree;
+
+    private static BufferedImage stoppedCovered;
+    private static BufferedImage stoppedBlocked;
+    private static BufferedImage stoppedFree;
+
+    private static BufferedImage emptyCovered;
+    private static BufferedImage emptyBlocked;
+    private static BufferedImage emptyFree;
 
     /** What the WINDOW held blocked after each gesture, with nobody asking it to recompute. */
     private static Set<TileKey> windowBlockedAtIdle;
@@ -127,15 +159,11 @@ public class testTheGreyAppearsAtIdleToo
         // the operator's own railway, and `LayoutSandbox` copies what it names before anything reads it.
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
@@ -180,6 +208,10 @@ public class testTheGreyAppearsAtIdleToo
             return;
         }
 
+        paintWhileRunning();
+
+        if (unbuilt != null) return;
+
         if (!chooseTheThreeSquares())
         {
             unbuilt =
@@ -198,7 +230,7 @@ public class testTheGreyAppearsAtIdleToo
 
         Components.drain(1);
 
-        repaintTheThree();
+        repaint(coveredTile, blockedTile, freeTile);
 
         idleCovered = support.Pixels.paint(coveredTile, TILE);
         idleBlocked = support.Pixels.paint(blockedTile, TILE);
@@ -218,7 +250,7 @@ public class testTheGreyAppearsAtIdleToo
 
         windowBlockedAfterLengthZero = whatTheWindowHoldsBlocked();
 
-        repaintTheThree();
+        repaint(coveredTile, blockedTile, freeTile);
 
         bareCovered = support.Pixels.paint(coveredTile, TILE);
         bareBlocked = support.Pixels.paint(blockedTile, TILE);
@@ -243,6 +275,13 @@ public class testTheGreyAppearsAtIdleToo
     {
         try
         {
+            if (layout != null)
+            {
+                setRunning(false);
+
+                layout.stopLocomotives();
+            }
+
             if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
 
             // PUT BACK: init() opens Adam's own locomotive database, and a length this test chose is
@@ -261,6 +300,133 @@ public class testTheGreyAppearsAtIdleToo
             if (allowedWere == null) prefs.remove(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS);
             else prefs.put(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, allowedWere);
         }
+    }
+
+    // ---------------------------------------------------------------- the gray while autonomy runs
+
+    /** A square nothing is drawn on, but which the railway refuses, is grayed while autonomy runs. */
+    @Test
+    public void testBlockedTrackIsGreyedWhileAutonomyRuns()
+    {
+        assertBuilt();
+
+        // The orange is expected here (MT-373): the square is the one the train stands on, since the wash was narrowed
+        // to the train. The claim that matters is that the tile is drawn FAINTER when the railway refuses it.
+        assertTrue(orangePixels(runningBlocked) > 0,
+            "the orange line is not drawn on " + runBlockedSquare + ", so the train is not shown where"
+            + " this class thinks it is and the fade below is about some other square");
+
+        assertTrue(support.Pixels.contrast(runningBlocked) < support.Pixels.contrast(emptyBlocked) - 2,
+            "the square " + runBlockedSquare + " is drawn no fainter while a train blocks it ("
+            + support.Pixels.contrast(runningBlocked) + ") than with nothing standing anywhere ("
+            + support.Pixels.contrast(emptyBlocked) + "), so nothing says the track is unusable. Adam: \"'train is "
+            + "here' should also mean 'track is blocked' - that is the whole point\"");
+    }
+
+    /** And it is gray rather than another line: the whole square is faded, not a stroke drawn across it. */
+    @Test(dependsOnMethods = "testBlockedTrackIsGreyedWhileAutonomyRuns")
+    public void testTheBlockedMarkIsTheWholeSquareAndNotAStrokeAcrossIt()
+    {
+        assertBuilt();
+
+        int changed = support.Pixels.differing(runningBlocked, emptyBlocked);
+
+        int drawn = support.Pixels.drawn(emptyBlocked);
+
+        // A real fraction of the square, not one pixel: `drawn > 0` admits a tile with eight drawn pixels, and the
+        // claim is meant to tell a fade of the whole tile from a stroke across part of it.
+        assertTrue(drawn > TILE * TILE / 10,
+            "almost nothing is drawn on " + runBlockedSquare + " when it is free, so there is nothing "
+            + "for the fade to move and this claim would pass on a blank square");
+
+        assertTrue(changed >= drawn * 9 / 10,
+            "only " + changed + " of the " + drawn + " drawn pixels on the square change when it "
+            + "becomes blocked, so the mark is a stroke across part of it rather than the tile "
+            + "itself. Adam: \"can we just grey out the tiles just like blocked edges\", and later "
+            + "\"the same tile with more transparency\"");
+    }
+
+    /**
+     * And a stopped railway shows exactly the same gray: the mark is NOT bounded to a run. `Layout.isPathClear` sweeps
+     * the covered edges in every tier at every time, because a tail lying across the rail is physical, so at idle a
+     * manual send across a parked train's tail was refused over track this drew as free.
+     * The claims at idle carry the regeneration when a placement or a train or track length changes.
+     */
+    @Test
+    public void testAStoppedRailwayShowsTheSameGrey()
+    {
+        assertBuilt();
+
+        assertTrue(support.Rendered.same(stoppedBlocked, runningBlocked),
+            "the square " + runBlockedSquare + " is drawn differently with autonomy stopped than with it "
+            + "running, though the train has not moved and the railway refuses the same track either "
+            + "way.  The grey is fenced on a running railway again, and at idle the operator is "
+            + "offered a destination the send will refuse (W7B-B1).  Adam: \"yes, this greyout should "
+            + "appear at idle\"");
+
+        assertTrue(support.Pixels.contrast(stoppedBlocked) < support.Pixels.contrast(emptyBlocked) - 2,
+            "the square " + runBlockedSquare + " is drawn no fainter with a train blocking it and "
+            + "autonomy STOPPED (" + support.Pixels.contrast(stoppedBlocked) + ") than with no train at all ("
+            + support.Pixels.contrast(emptyBlocked) + "), so nothing on a stopped railway says the track is "
+            + "unusable");
+    }
+
+    /** The orange line is untouched by any of it - drawn stopped, drawn running, and the same line. */
+    @Test
+    public void testTheOrangeLineIsDrawnEitherWay()
+    {
+        assertBuilt();
+
+        int stopped = orangePixels(stoppedCovered);
+        int running = orangePixels(runningCovered);
+
+        assertTrue(stopped > 0,
+            "no orange is drawn on " + runCoveredSquare + " with autonomy stopped, so the train is not "
+            + "shown at all and every comparison below says nothing");
+
+        assertTrue(running > 0,
+            "the orange line on " + runCoveredSquare + " disappears when autonomy starts - the grey has "
+            + "been drawn over the train rather than under it");
+
+        assertTrue(running >= stopped * 0.8 && running <= stopped * 1.25,
+            "the line on " + runCoveredSquare + " is " + running + " orange pixels while running and "
+            + stopped + " while stopped, so starting autonomy changed the line itself rather than "
+            + "adding a wash beneath it");
+    }
+
+    /** A square that is both - the train is on it AND it is blocked - reads as both. */
+    @Test(dependsOnMethods = "testTheOrangeLineIsDrawnEitherWay")
+    public void testASquareWithATrainOnItIsStillOrange()
+    {
+        assertBuilt();
+
+        // Against the bare picture: the gray is no longer fenced on a running railway, so "stopped" and "running" are
+        // identical by design, and the square with nothing standing anywhere is the picture that has no wash on it.
+        assertTrue(support.Pixels.contrast(runningCovered) < support.Pixels.contrast(emptyCovered) - 2,
+            "the square the train stands on is drawn no fainter while a train covers it ("
+            + support.Pixels.contrast(runningCovered) + ") than with nothing standing anywhere ("
+            + support.Pixels.contrast(emptyCovered) + "), so the square carrying the train is the one square "
+            + "that does not say it is blocked");
+
+        assertTrue(orangePixels(runningCovered) > 0,
+            "the train on " + runCoveredSquare + " cannot be seen through the wash laid over it");
+    }
+
+    /**
+     * CONTROL: track no train blocks is left alone, running or not. Without it every assertion above is satisfied by
+     * graying the whole page while autonomy runs.
+     */
+    @Test
+    public void testFreeTrackIsNotTouched()
+    {
+        assertBuilt();
+
+        assertTrue(support.Rendered.same(runningFree, emptyFree),
+            "the square " + runFreeSquare + ", which no train covers or blocks, is drawn differently "
+            + "while a train stands elsewhere - the wash is being laid over track that is free");
+
+        assertTrue(support.Rendered.same(stoppedFree, emptyFree),
+            "the square " + runFreeSquare + " changes with autonomy stopped as well");
     }
 
     // ---------------------------------------------------------------- the gray is there at idle
@@ -489,29 +655,12 @@ public class testTheGreyAppearsAtIdleToo
             return;
         }
 
-        final Method gesture =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
+        final Object handled = support.WindowRailway.keyOver(ui, square, KeyEvent.VK_DELETE, false);
 
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
-
-                handled[0] = gesture.invoke(ui, KeyEvent.VK_DELETE, false);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
-
-        assertEquals(handled[0], Boolean.TRUE,
+        assertEquals(handled, Boolean.TRUE,
             "the diagram's Delete door declined the square the train is standing on (" + square
             + "), so nothing was removed and the claim below would pass by having changed nothing: "
-            + handled[0]);
+            + handled);
 
         Components.drain(1);
         Components.drain(1);
@@ -620,6 +769,149 @@ public class testTheGreyAppearsAtIdleToo
     }
 
     /**
+     * The pictures of the claims while autonomy runs: the squares chosen, then each painted stopped, running, and
+     * running with nothing standing, under the default arrows (the claims at idle set none).
+     */
+    private static void paintWhileRunning() throws Exception
+    {
+        TrainControlUI.getPrefs().putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+
+        if (!chooseTheSquaresWhileRunning())
+        {
+            unbuilt =
+                "no train on this railway blocks a square it is not drawn on, so the two marks "
+                + "cannot be told apart here";
+            return;
+        }
+
+        runCoveredTile = drawnTileFor(runCoveredSquare);
+        runBlockedTile = drawnTileFor(runBlockedSquare);
+        runFreeTile = drawnTileFor(runFreeSquare);
+
+        // STOPPED, with the train exactly where it is. Both marks are drawn.
+        setRunning(false);
+
+        refreshCoveredTrack();
+
+        repaint(runCoveredTile, runBlockedTile, runFreeTile);
+
+        stoppedCovered = support.Pixels.paint(runCoveredTile, TILE);
+        stoppedBlocked = support.Pixels.paint(runBlockedTile, TILE);
+        stoppedFree = support.Pixels.paint(runFreeTile, TILE);
+
+        // RUNNING, same train, same squares.
+        setRunning(true);
+
+        refreshCoveredTrack();
+
+        repaint(runCoveredTile, runBlockedTile, runFreeTile);
+
+        runningCovered = support.Pixels.paint(runCoveredTile, TILE);
+        runningBlocked = support.Pixels.paint(runBlockedTile, TILE);
+        runningFree = support.Pixels.paint(runFreeTile, TILE);
+
+        // And running with nothing standing anywhere, the reference every "is this square marked at all" question is
+        // asked against. A length of zero is how this railway says "not set", and an unmeasured train covers nothing.
+        train.setTrainLength(0);
+
+        refreshCoveredTrack();
+
+        repaint(runCoveredTile, runBlockedTile, runFreeTile);
+
+        emptyCovered = support.Pixels.paint(runCoveredTile, TILE);
+        emptyBlocked = support.Pixels.paint(runBlockedTile, TILE);
+        emptyFree = support.Pixels.paint(runFreeTile, TILE);
+
+        train.setTrainLength(runTrainLength);
+
+        setRunning(false);
+
+        TrainControlUI.getPrefs().putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
+    }
+
+    /**
+     * Finds a train length at which the railway blocks a square the train is not drawn on: both marks must be visible
+     * at once, and the line is as long as the train while the blocked extent is whole edges, so a short train on a long
+     * edge separates them.
+     */
+    private static boolean chooseTheSquaresWhileRunning() throws Exception
+    {
+        for (int length = 1; length <= 6; length++)
+        {
+            train.setTrainLength(length);
+
+            refreshCoveredTrack();
+
+            Set<TileKey> blocked = support.CoveredMarks.tilesOfTheCoveredEdges(session, layout);
+
+            TileKey onTheTrain = null;
+
+            for (TileKey square : support.TileLengths.onTheEdges(session))
+            {
+                if (ui.isTrackCovered(square) && drawable(square))
+                {
+                    onTheTrain = square;
+
+                    break;
+                }
+            }
+
+            // A square that is gray and not orange no longer exists for a standing train (MT-373: the blocked path is
+            // greyed out only on a double curve; otherwise greyed out means edge locked or path blocked). The gray's
+            // own meaning is EDGE LOCKED, a square an active route is holding with no train on it: that is
+            // `TileOverlay`'s wash, tested in `ui.testTheWashDoesNotStack`, and needs a running route this class does
+            // not have. The square this class claims is the one the train is on.
+            TileKey blockedOnly = onTheTrain;
+
+            if (onTheTrain == null) continue;
+
+            TileKey free = null;
+
+            for (TileKey square : support.TileLengths.onTheEdges(session))
+            {
+                if (ui.isTrackCovered(square) || blocked.contains(square)) continue;
+
+                if (drawable(square))
+                {
+                    free = square;
+
+                    break;
+                }
+            }
+
+            if (free == null) continue;
+
+            runCoveredSquare = onTheTrain;
+            runBlockedSquare = blockedOnly;
+            runFreeSquare = free;
+            runTrainLength = length;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Sets the railway's own running flag, the way `executeTimetable` sets it, by reflection: `runLocomotives`
+     * dispatches trains down Adam's real railway, and what is under test is a drawing rule fenced on the flag.
+     */
+    private static void setRunning(boolean value) throws Exception
+    {
+        Field running = Reflect.field(Layout.class, "running");
+        running.setBoolean(layout, value);
+    }
+
+    private static void refreshCoveredTrack() throws Exception
+    {
+        // And waited for (OB-192): the window works the marks out on a worker, so asking and reading are two moments,
+        // and `support.CoveredMarks` is the one place that knows it.
+        support.CoveredMarks.refresh(ui);
+
+        Components.drain(1);
+    }
+
+    /**
      * Finds a train length at which the railway blocks a square the train is not drawn on: the line is as long as the
      * train and the blocked extent is whole edges, so a short train on a long edge separates the two marks.
      */
@@ -719,13 +1011,11 @@ public class testTheGreyAppearsAtIdleToo
 
     // ---------------------------------------------------------------- the fixture
 
-    private static void repaintTheThree() throws Exception
+    private static void repaint(LayoutLabel... tiles) throws Exception
     {
         SwingUtilities.invokeAndWait(() ->
         {
-            coveredTile.refreshCoveredMark();
-            blockedTile.refreshCoveredMark();
-            freeTile.refreshCoveredMark();
+            for (LayoutLabel tile : tiles) tile.refreshCoveredMark();
         });
 
         Components.drain(1);

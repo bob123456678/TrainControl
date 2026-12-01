@@ -264,11 +264,7 @@ public class testRouteEditorValidation
     @Test
     public void testConditionsSayTheyAreUncheckedWithoutAutomaticFire() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final boolean[] warns = new boolean[1];
 
@@ -309,11 +305,7 @@ public class testRouteEditorValidation
             });
 
             assertTrue(warns[0], "unticking Automatically Fire again did not bring the warning back");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     private static Object privateField(Object owner, String name) throws Exception
@@ -404,11 +396,7 @@ public class testRouteEditorValidation
     @Test
     public void testDeletingAConditionDoesNotChangeTheGroupAboveIt() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             java.util.List<org.traincontrol.base.ConditionOutline.Row> outline = new java.util.ArrayList<>();
 
@@ -435,11 +423,7 @@ public class testRouteEditorValidation
                 + "one level in - so the outline read back as `A and B`, nothing was flagged, and "
                 + "Save would write a route that fires at times nobody asked for (FR3-B1).  Now: "
                 + reads(frame));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -453,11 +437,7 @@ public class testRouteEditorValidation
     @Test
     public void testDeletingTheFirstConditionOfAGroupKeepsTheOuterWord() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> outline =
                 new java.util.ArrayList<>();
@@ -499,11 +479,7 @@ public class testRouteEditorValidation
             assertFalse(frame.problemsForTest().contains(I18n.t("route.ui.frameLogicDisagrees")),
                 "the outline left by deleting one condition disagrees with itself, so Save refuses the"
                 + " route and the only way out is Discard: " + frame.problemsForTest());
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -516,11 +492,7 @@ public class testRouteEditorValidation
     @Test
     public void testANestedGroupThatIsNotTheFirstTermCanBeBuilt() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, flat(3, "OR", 4, "OR", 1, "OR", 2));
 
@@ -545,11 +517,7 @@ public class testRouteEditorValidation
                 "the outline built by grouping does not mean \"3 or (4 and (1 or 2))\". Depths: "
                 + depths(frame) + ", meaning: " + reads(frame) + ". FR-068 asks whether a bracket that is not the"
                 + " first term can be built at all");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -562,11 +530,7 @@ public class testRouteEditorValidation
     @Test
     public void testAConditionThatStartsWithAGroupCanBeBuilt() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, flat(2, "AND", 3, "AND", 1, "AND", 4));
 
@@ -587,11 +551,7 @@ public class testRouteEditorValidation
                 "(2 or 3) and (1 or 4) could not be built - the first condition cannot go in a group, so a"
                 + " condition cannot start with one. Adam, 2026-09-14: \"the first condition for some reason"
                 + " cannot be indented for proper grouping\". Depths:" + depths(frame));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -601,11 +561,7 @@ public class testRouteEditorValidation
     @Test
     public void testAWordIndentedAloneIsFlagged() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             // 2 or 3 with the OR alone one level in, as a stored route can have it.
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> typed = flat(2, "OR", 3);
@@ -622,11 +578,7 @@ public class testRouteEditorValidation
                 "the OR indented past the conditions either side of it is not flagged - so it is read as nothing and"
                 + " \"2 or 3\" is saved as \"2 and 3\" with nothing in red. Adam, 2026-09-14: \"the first or is read"
                 + " as an and here\". Depths:" + depths(frame));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -636,11 +588,7 @@ public class testRouteEditorValidation
     @Test
     public void testReadsAsBoldsTheWordsAndColoursTheSettings() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> rows = new java.util.ArrayList<>();
 
@@ -666,11 +614,7 @@ public class testRouteEditorValidation
 
             assertTrue(text[0].contains("color=\"" + org.traincontrol.gui.RouteEditorWindow.READS_GO_COLOUR + "\">on</font>"),
                 "\"on\" is not green in \"Reads as\": " + text[0]);
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -681,11 +625,7 @@ public class testRouteEditorValidation
     @Test
     public void testChoosingTheKindALineAlreadyIsKeepsIt() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> rows = new java.util.ArrayList<>();
 
@@ -711,22 +651,14 @@ public class testRouteEditorValidation
 
             assertEquals(shown(frame, 2), before[1],
                 "choosing Sensor on a sensor 5 line changed it - the same reset, on a kind that has no layout question");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /** Switch and Signal are one command, so moving a line between them keeps its address. */
     @Test
     public void testSwitchingBetweenSwitchAndSignalKeepsTheAddress() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> rows = new java.util.ArrayList<>();
 
@@ -742,11 +674,7 @@ public class testRouteEditorValidation
             assertEquals(shown(frame, 0), before,
                 "choosing Signal on a Switch 40 turn line lost its address or its setting - Switch and Signal are"
                 + " stored as the same accessory command, so the line should still be address 40, set the same way");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -760,11 +688,7 @@ public class testRouteEditorValidation
     @Test
     public void testARedWordCarriesAWarningThatSaysWhy() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             // (2 or 3 and 4) and (5 or 6): the AND on line 3 differs from the OR already joining its group.
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> mixed =
@@ -809,11 +733,7 @@ public class testRouteEditorValidation
             assertTrue(String.valueOf(cell[0].tooltip).contains(org.traincontrol.util.I18n.t("route.ui.conditionWordJoinsNothing")),
                 "the stranded OR's caption tooltip does not say that it joins nothing: " + cell[0].tooltip + ". Depths:"
                 + depths(frame));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /** What one painted cell showed, copied out before the renderer's shared label paints the next one. */
@@ -843,11 +763,7 @@ public class testRouteEditorValidation
     @Test
     public void testSeveralConditionsIndentAtOnceAndOneMovesPastTheGroup() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, flat(1, "OR", 2, "OR", 3, "AND", 4));
 
@@ -880,11 +796,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:1 0AND 0:2 0AND 0:3 0AND 0:4",
                 "Ungroup lifts the three into the outer level, joined by its 'and'");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -897,11 +809,7 @@ public class testRouteEditorValidation
     @Test
     public void testAConditionAddedAtTheEndMovesUpIntoTheGroupAbove() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 1:21 1AND 1:22 1AND 1:23 0OR 1:24 1AND 1:25 1AND 1:26"));
 
@@ -927,11 +835,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 1:21 1AND 1:22 1AND 1:23 0OR 1:1 1AND 1:24 1AND 1:25 1AND 1:26",
                 "Alt+Down on g takes it back to the front of the second group");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -946,11 +850,7 @@ public class testRouteEditorValidation
     @Test
     public void testARightClickInsertsAConditionAndOffersTheLinesActions() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 1:21 1OR 1:22 0AND 0:23"));
 
@@ -994,13 +894,7 @@ public class testRouteEditorValidation
             assertEquals(levels(frame), " 1:21 1OR 1:22 1OR 1:1 1OR 1:1 0AND 0:23 0AND 0:1",
                 "Insert Condition Above puts one above, in the same group");
             assertEquals(selectedLine(table), 4, "and selects it");
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1013,11 +907,7 @@ public class testRouteEditorValidation
     @Test
     public void testAddConditionJoinsWithTheLevelsWord() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0OR 0:22"));
 
@@ -1051,13 +941,7 @@ public class testRouteEditorValidation
             assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                 "the outline Add Condition made is flagged: "
                 + org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()));
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1068,11 +952,7 @@ public class testRouteEditorValidation
     @Test
     public void testACaptureIntoTheConditionsJoinsWithTheLevelsWord() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
@@ -1088,11 +968,7 @@ public class testRouteEditorValidation
             assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                 "the outline the capture made is flagged: "
                 + org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1104,11 +980,7 @@ public class testRouteEditorValidation
     @Test
     public void testTheReadingShowsTheConditionAnEditChanged() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, flat(21, "AND", 22, "AND", 23));
 
@@ -1136,11 +1008,7 @@ public class testRouteEditorValidation
 
             assertEquals(selectedLine(table), 6, "the condition Add Condition made is selected");
             assertEquals(bold(frame), "[S88 #1]", "after Add Condition, Reads as: " + frame.readsAsForTest());
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1153,11 +1021,7 @@ public class testRouteEditorValidation
     @Test
     public void testDeletingAnOutdentedConditionKeepsTheWordBetweenTheGroups() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 1:21 1AND 1:22 0OR 0:1 1AND 1:24 1AND 1:25"));
 
@@ -1171,13 +1035,7 @@ public class testRouteEditorValidation
             assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                 "the outline the delete left is flagged: "
                 + org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()));
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1190,11 +1048,7 @@ public class testRouteEditorValidation
     @Test
     public void testDeleteFromTheMenuRemovesEverySelectedLine() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0OR 0:22 0OR 0:23 0OR 0:24"));
 
@@ -1228,13 +1082,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0OR 0:22",
                 "a line's own trash mark removes that line alone, whatever was selected");
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1249,11 +1097,7 @@ public class testRouteEditorValidation
     @Test
     public void testDeletingASelectionAcrossAGroupBoundaryLeavesAValidOutline() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 1:21 1AND 1:22 0OR 1:24 1AND 1:25"));
 
@@ -1292,13 +1136,7 @@ public class testRouteEditorValidation
                 + plainReading(frame));
             assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                 "the outline the trash left is flagged: " + levels(frame));
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -1540,11 +1378,7 @@ public class testRouteEditorValidation
     @Test
     public void testTypingOnAnAddressReplacesIt() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23"));
 
@@ -1570,13 +1404,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:217 0AND 0:22 0AND 0:7 0AND 0:23",
                 "7 typed after a double-click on sensor 21 did not add to it");
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     private static void typeADigit(final java.awt.Component on, final char digit)
@@ -1661,11 +1489,7 @@ public class testRouteEditorValidation
     @Test
     public void testATallerWindowGivesTheConditionsTheRoom() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
@@ -1714,11 +1538,7 @@ public class testRouteEditorValidation
                 + " pixels and the conditions by only " + (tall[2] - packed[2]));
             assertTrue(tall[1] - packed[1] <= grown / 20, "the window grew by " + grown + " pixels and the commands by "
                 + (tall[1] - packed[1]));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /** The section holding a table: its ancestor that sits beside the other table's section. */
@@ -1737,11 +1557,7 @@ public class testRouteEditorValidation
     @Test
     public void testAnEditShowsWhichLinesItChanged() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23"));
 
@@ -1761,13 +1577,7 @@ public class testRouteEditorValidation
             press(frame, "route.ui.menuAddCondition");
 
             assertEquals(marked(table), "[6]", "after Add Condition only the new condition's handle is marked");
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /** The amber of the mark on a changed line's handle. */
@@ -1811,11 +1621,7 @@ public class testRouteEditorValidation
     @Test
     public void testInsertFromAWordLineOrASelection() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23 0AND 0:24"));
 
@@ -1841,13 +1647,7 @@ public class testRouteEditorValidation
             assertEquals(levels(frame), " 0:1 0AND 0:21 0AND 0:22 0AND 0:23 0AND 0:1 0AND 0:24",
                 "Insert Condition Above on a line outside the selection puts one above that line");
             assertEquals(selectedLine(table), 0, "and selects it");
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -2157,22 +1957,14 @@ public class testRouteEditorValidation
     @Test
     public void testANewCommandStartsAtAddressZero() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             javax.swing.SwingUtilities.invokeAndWait(frame::addCommandRowForTest);
 
             int added = frame.commandRowCountForTest() - 1;
 
             assertEquals(frame.commandRowForTest(added).getTarget(), "0", "a new command's address");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -2184,11 +1976,7 @@ public class testRouteEditorValidation
     @Test
     public void testAnUnusedCellSaysSoInGray() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             javax.swing.SwingUtilities.invokeAndWait(frame::addCommandRowForTest);
 
@@ -2217,11 +2005,7 @@ public class testRouteEditorValidation
             assertEquals(ink[3], ink[1], "the unused cell's fill differs from the Address cell's");
             assertTrue(support.Contrast.between(ink[2], ink[3]) >= 3.0, "the unused cell's text " + ink[2] + " on "
                 + ink[3] + " cannot be read");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -2235,11 +2019,7 @@ public class testRouteEditorValidation
     @Test
     public void testAnUnusedCellOnASelectedRowIsDimmedAsPainted() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
@@ -2297,11 +2077,7 @@ public class testRouteEditorValidation
                 assertTrue(seen[1] < seen[0], "the --- is not dimmer than the row's text: " + seen[1] + " against "
                     + seen[0]);
             }
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -2695,11 +2471,7 @@ public class testRouteEditorValidation
     @Test
     public void testSwitchingBetweenAtAndNotAtKeepsTheTrainAndTheSensor() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final java.util.List<org.traincontrol.base.ConditionOutline.Row> rows = new java.util.ArrayList<>();
 
@@ -2721,11 +2493,7 @@ public class testRouteEditorValidation
             assertEquals(frame.conditionRowsForTest().get(0).getCommand(),
                 RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true),
                 "choosing At again did not turn it back");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -2807,11 +2575,7 @@ public class testRouteEditorValidation
     @Test
     public void testOnlyTheKindIndentsAndTheOtherColumnsAlign() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 1:22 1OR 2:23 2AND 2:24"));
 
@@ -2843,11 +2607,7 @@ public class testRouteEditorValidation
                 assertEquals(seen[at][1], seen[0][1], "Name/Address of the depth " + at + " condition starts at another x");
                 assertEquals(seen[at][2], seen[0][2], "Name/Address text of the depth " + at + " condition is indented");
             }
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -2953,11 +2713,7 @@ public class testRouteEditorValidation
     @Test
     public void testTheSelectionCoversKindToProtocolOnly() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             java.util.List<org.traincontrol.base.ConditionOutline.Row> outline = fromLevels(" 0:21 0AND 1:22 1OR 1:23");
 
@@ -3007,11 +2763,7 @@ public class testRouteEditorValidation
             });
 
             assertEquals(sensorRow, "S", "a sensor condition's unused Protocol cell is not painted as selected");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3024,11 +2776,7 @@ public class testRouteEditorValidation
     @Test
     public void testNoWordHasALineAndEachCaptionNamesItsGroupsWord() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             setRows(frame, fromLevels(" 0:21 0OR 1:22 1AND 1:23"));
 
@@ -3062,11 +2810,7 @@ public class testRouteEditorValidation
 
             assertEquals(captions[0], I18n.t("route.ui.conditionCaptionAny"), "the outer group's caption");
             assertEquals(captions[1], I18n.t("route.ui.conditionCaptionAll"), "the nested group's caption");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3080,11 +2824,7 @@ public class testRouteEditorValidation
     @Test
     public void testChoosingACaptionsRuleChangesEveryWordAtItsLevel() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        inAnEditor(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 1:22 1OR 1:23 0AND 0:24"));
 
@@ -3116,13 +2856,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0OR 0:1",
                 "the rule chosen for a group of one condition is not the word the next one joins by");
-        }
-        finally
-        {
-            support.Mouse.closeMenus();
-
-            close(frame);
-        }
+        });
     }
 
     private static String captionText(final javax.swing.JTable table, int caption)
@@ -3146,11 +2880,7 @@ public class testRouteEditorValidation
     @Test
     public void testUndoAndRedoWalkThroughEveryEdit() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23"));
 
@@ -3216,11 +2946,7 @@ public class testRouteEditorValidation
                 frame.setConditionRowsForTest(fromLevels(" 0:21 0AND 0:22")));
 
             assertFalse(enabled(frame, "route.ui.menuUndo"), "Undo is offered on a route just loaded after edits");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3261,11 +2987,7 @@ public class testRouteEditorValidation
     @Test
     public void testTheTrashAndTheDeleteKeyTakeTheWholeSelection() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23 0AND 0:24"));
 
@@ -3304,11 +3026,7 @@ public class testRouteEditorValidation
             support.Keys.press(table, java.awt.event.KeyEvent.VK_DELETE);
 
             assertEquals(levels(frame), " 0:21 0AND 0:22", "the Delete key while an address is being edited");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3323,11 +3041,7 @@ public class testRouteEditorValidation
     @Test
     public void testUngroupLiftsEveryGroupTheSelectionTouches() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final String twoGroups = " 0:21 0AND 1:22 1OR 1:23 0AND 1:24 1OR 1:25";
 
@@ -3359,11 +3073,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0AND 0:22 0AND 1:23 1AND 1:24",
                 "Ungroup with all of (22 or (23 and 24)) selected keeps (23 and 24) a group");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3375,11 +3085,7 @@ public class testRouteEditorValidation
     @Test
     public void testTheActionsStayAtTheFootOfTheFrame() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22"));
 
@@ -3403,11 +3109,7 @@ public class testRouteEditorValidation
 
             assertEquals(support.Components.onTheEventThread(where)[0], two[0],
                 "Add Condition moved when a condition was deleted");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3420,11 +3122,7 @@ public class testRouteEditorValidation
     @Test
     public void testANewConditionAddedToAComplexOneMovesToTheTop() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 1:22 1OR 2:23 2AND 2:24 1OR 1:25 0AND 0:26"));
 
@@ -3468,11 +3166,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), steps[2], "the new condition dragged to the gap above 21");
             assertEquivalent(heldBy(frame), meant, null, "after the drag");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3485,11 +3179,7 @@ public class testRouteEditorValidation
     @Test
     public void testAOrBOrCOrDBecomesTwoAndGroups() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             final String anyOfFour = " 0:21 0OR 0:22 0OR 0:23 0OR 0:24";
             final String pairs = " 1:21 1AND 1:22 0OR 1:23 1AND 1:24";
@@ -3528,11 +3218,7 @@ public class testRouteEditorValidation
             press(frame, "route.ui.menuUndo");
 
             assertEquals(levels(frame), anyOfFour, "two Undos after the caption and Split Here");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3547,11 +3233,7 @@ public class testRouteEditorValidation
     @Test
     public void testAltUpAndDownMoveTheWholeSelection() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23 0AND 0:24"));
 
@@ -3582,11 +3264,7 @@ public class testRouteEditorValidation
             support.Keys.chord(table, java.awt.event.KeyEvent.VK_UP, java.awt.event.InputEvent.ALT_DOWN_MASK);
 
             assertEquals(levels(frame), " 1:23 1OR 1:24 0AND 1:21 1OR 1:22", "and at the top it goes nowhere");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3601,11 +3279,7 @@ public class testRouteEditorValidation
     @Test
     public void testGroupSelectedKeepsTheMeaning() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23"));
 
@@ -3651,11 +3325,7 @@ public class testRouteEditorValidation
             chooseRule(table, 1, "route.ui.conditionCaptionAll");
 
             assertEquals(levels(frame), " 1:21 1AND 1:22 0OR 0:23", "only the caption makes it an 'and' group");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3668,11 +3338,7 @@ public class testRouteEditorValidation
     @Test
     public void testUngroupLiftsIntoTheParentWithItsWord() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0OR 1:22 1AND 2:23 2OR 2:24 1AND 1:25"));
 
@@ -3696,11 +3362,7 @@ public class testRouteEditorValidation
                 "Ctrl+Shift+G should lift the 'and' group into the outer 'or'");
             assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                 "Ungroup left a mixed level: " + levels(frame));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3714,11 +3376,7 @@ public class testRouteEditorValidation
     @Test
     public void testADragIntoANestedGroupTakesItsWord() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 1:22 1OR 1:23 0AND 0:24"));
 
@@ -3749,11 +3407,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 1:22 1OR 1:23 1OR 1:21",
                 "21 dropped below the last line over the nested outline should land at the end of the nested group");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -3766,11 +3420,7 @@ public class testRouteEditorValidation
     @Test
     public void testAClickOnAHandleInASelectionSelectsItsLineAlone() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23"));
 
@@ -3797,11 +3447,7 @@ public class testRouteEditorValidation
             drag(table, 2, new java.awt.Point(8, last.y + last.height - 2));
 
             assertEquals(levels(frame), " 0:23 0AND 0:21 0AND 0:22", "a drag from 22 inside the selection takes 21 too");
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /**
@@ -4558,6 +4204,23 @@ public class testRouteEditorValidation
         return levels(frame);
     }
 
+    /** The claim in a new route's editor, disposed of after it whatever happens. */
+    private static void editing(EditorClaim claim) throws Exception
+    {
+        needsADisplay();
+
+        final org.traincontrol.gui.RouteEditorWindow frame = open();
+
+        try
+        {
+            claim.run(frame);
+        }
+        finally
+        {
+            close(frame);
+        }
+    }
+
     private static void inAnEditor(EditorClaim claim) throws Exception
     {
         inAnEditor(null, claim);
@@ -4886,18 +4549,10 @@ public class testRouteEditorValidation
     @Test
     public void testTheWindowHasARowMoreInEachTableAndAWiderHandle() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             assertTheMinimumHeightAndTheHandles(frame);
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     /** The visible height of each table's viewport with the window laid out at a height and its minimum width. */
@@ -4956,11 +4611,7 @@ public class testRouteEditorValidation
     @Test
     public void testSplitHereCutsTheGroupAboveTheCondition() throws Exception
     {
-        needsADisplay();
-
-        final org.traincontrol.gui.RouteEditorWindow frame = open();
-
-        try
+        editing(frame ->
         {
             showRows(frame, fromLevels(" 0:21 0AND 0:22 0AND 0:23"));
 
@@ -5017,11 +4668,7 @@ public class testRouteEditorValidation
                 "21 and (22 and 23 and 24) split at 23");
             assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                 "Split Here left a mixed group: " + levels(frame));
-        }
-        finally
-        {
-            close(frame);
-        }
+        });
     }
 
     private static org.traincontrol.base.NodeExpression heldBy(org.traincontrol.gui.RouteEditorWindow frame)

@@ -61,15 +61,11 @@ public class testTheActiveTickPausesATrain
         databaseModified = databaseFile.lastModified();
         databaseLength = databaseFile.length();
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
@@ -334,51 +330,16 @@ public class testTheActiveTickPausesATrain
 
     // ---------------------------------------------------------------- the menus
 
-    /** The track diagram's right-click menu on a square, built as a right-click builds it. */
-    private static javax.swing.JPopupMenu diagramMenu(TileKey square) throws Exception
-    {
-        final Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
-
-        final Method gather = Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
-
-        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
-            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions"));
-
-        make.setAccessible(true);
-
-        final Point[] standing = new Point[1];
-
-        SwingUtilities.invokeAndWait(() -> standing[0] = ui.stationCaptions().getAutonomyPointForTile(square));
-
-        final Object options = gather.invoke(null, ui, standing[0]);
-
-        final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, square, square, options);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
-        });
-
-        return menu[0];
-    }
-
     private static javax.swing.JMenuItem diagramMenuItem(TileKey square, String text) throws Exception
     {
-        return itemNamed(diagramMenu(square), text);
+        return itemNamed(support.StationDoors.diagramMenu(ui, square), text);
     }
 
     private static List<String> diagramMenuTexts(TileKey square) throws Exception
     {
         List<String> out = new ArrayList<>();
 
-        texts(diagramMenu(square), out);
+        texts(support.StationDoors.diagramMenu(ui, square), out);
 
         return out;
     }
@@ -402,38 +363,7 @@ public class testTheActiveTickPausesATrain
 
     private static void closeTheEditor(java.awt.Window editor) throws Exception
     {
-        // LATER, NOT AND-WAIT: closing asks whether to leave without saving, and a question asked inside invokeAndWait
-        // waits for an answer this thread can then never give.
-        SwingUtilities.invokeLater(() -> editor.dispatchEvent(
-            new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING)));
-
-        String leaving = I18n.t("layout.ui.dialogExitConfirmation");
-
-        for (long end = System.currentTimeMillis() + 15000; (editor.isDisplayable() || ui.editorWindows().whyLayoutCannotBeEdited() != null)
-            && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()
-                    || !leaving.equals(((javax.swing.JDialog) window).getTitle())) continue;
-
-                final javax.swing.JOptionPane pane = Components.inside(((javax.swing.JDialog) window).getContentPane(),
-                    javax.swing.JOptionPane.class);
-
-                if (pane != null && pane.getOptions() != null && pane.getOptions().length > 0)
-                {
-                    final Object yes = pane.getOptions()[0];
-
-                    SwingUtilities.invokeAndWait(() -> pane.setValue(yes));
-
-                    leavingAsked++;
-                }
-            }
-        }
-
-        if (editor.isDisplayable()) SwingUtilities.invokeLater(editor::dispose);
+        leavingAsked += support.WindowRailway.closeEditor(ui, editor);
     }
 
     /** How many times `closeTheEditor` has answered the question about leaving without saving. */

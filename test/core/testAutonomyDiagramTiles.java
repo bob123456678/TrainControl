@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import static support.AutoPages.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
@@ -610,22 +611,6 @@ public class testAutonomyDiagramTiles
 
     // helpers
 
-    private LayoutDiagram page(String name, int sx, int sy)
-    {
-        return new LayoutDiagram(name, sx, sy, null, null);
-    }
-
-    private void add(LayoutDiagram page, componentType type, int x, int y, int orientation)
-        throws IOException
-    {
-        page.addComponent(type, x, y, orientation, 0, 0, 0, accessoryDecoderType.MM2, null);
-    }
-
-    private void straight(LayoutDiagram page, int x, int y) throws IOException
-    {
-        add(page, componentType.STRAIGHT, x, y, 0);
-    }
-
     private void feedback(LayoutDiagram page, int x, int y, int address) throws IOException
     {
         Diagrams.feedback(page, x, y, address, address);
@@ -679,16 +664,6 @@ public class testAutonomyDiagramTiles
         graph.validatePortals();
 
         return graph;
-    }
-
-    private TileGraph graph(LayoutDiagram... pages)
-    {
-        return new TileGraph(new ArrayList<>(Arrays.asList(pages)), Collections.<String>emptySet());
-    }
-
-    private TileKey key(String page, int x, int y)
-    {
-        return new TileKey(page, x, y);
     }
 
     private Set<Side> exitSides(List<Exit> exits)

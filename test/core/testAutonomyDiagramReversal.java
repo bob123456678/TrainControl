@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import static support.AutoPages.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
@@ -23,7 +24,6 @@ import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.marklin.MarklinAccessory;
-import support.Diagrams;
 
 /**
  * Turning around: one sensor, two things a train may do there.  From the sample layout: BottomMainC and BottomMainCTerm
@@ -626,49 +626,11 @@ public class testAutonomyDiagramReversal
         return out;
     }
 
-    private LayoutDiagram page(String name, int sx, int sy)
-    {
-        return new LayoutDiagram(name, sx, sy, null, null);
-    }
-
-    private void add(LayoutDiagram page, componentType type, int x, int y, int orientation)
-        throws IOException
-    {
-        add(page, type, x, y, orientation, 0);
-    }
-
-    private void add(LayoutDiagram page, componentType type, int x, int y, int orientation, int address)
-        throws IOException
-    {
-        page.addComponent(type, x, y, orientation, 0, address, address, accessoryDecoderType.MM2, null);
-    }
-
-    private void straight(LayoutDiagram page, int x, int y) throws IOException
-    {
-        add(page, componentType.STRAIGHT, x, y, 0);
-    }
-
-    private void feedback(LayoutDiagram page, int x, int y, int rawAddress) throws IOException
-    {
-        Diagrams.feedback(page, x, y, rawAddress / 2, rawAddress);
-    }
-
-    private void feedbackNS(LayoutDiagram page, int x, int y, int rawAddress) throws IOException
-    {
-        page.addComponent(componentType.FEEDBACK, x, y, 1, 0, rawAddress / 2, rawAddress,
-            accessoryDecoderType.MM2, null);
-    }
-
     private void wire(LayoutDiagram page, int x, int y, int address, Accessory.accessoryType type)
     {
         page.getComponent(x, y).setAccessory(
             new MarklinAccessory(null, address, type, accessoryDecoderType.MM2,
                 "Switch " + address, false, 0));
-    }
-
-    private TileKey key(String page, int x, int y)
-    {
-        return new TileKey(page, x, y);
     }
 
     /**

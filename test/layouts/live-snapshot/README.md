@@ -97,7 +97,6 @@ not fix it. Name the square.
 - `regression.testTheHomeLabelIsDrawnOnce`
 - `regression.testTheTurnAtTheDestinationReachesTheDiagram`
 - `regression.testTheWashIsNoLongerThanTheTrain`
-- `ui.testBlockedTrackIsGreyWhileAutonomyRuns`
 - `ui.testTheGreyAppearsAtIdleToo`
 - `ui.testTheShadingIsRedrawnWhenATrainMoves`
 - `ui.testTheTrainIsShownAsALine`

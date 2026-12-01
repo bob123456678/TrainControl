@@ -476,21 +476,6 @@
              failure. -->
         <test-one-class class="testTrainsComeHomeToTheirPlatforms"/>
 
-        <!-- AND THE PINNED HALF OF THE SAME CLAIM, which Adam asked for on 2026-09-15: "make a pinned
-             version and keep the current version, aiming for both to be true.  normal autonomy runs
-             should always have a solution."
-
-             The class above lets autonomy rearrange the railway for twenty seconds and then sends
-             everybody home, so it starts somewhere different on every run.  That is the realistic
-             question and an ambiguous verdict - during the AMW round it failed once and passed once on
-             identical code, and a red from it cannot be told from chance without re-running.  The class
-             below displaces the same five trains to an arrangement that does not move, so a red there is
-             always a regression.
-
-             Both are expected to be true.  A red from the pinned one is a defect; a red from the live one
-             is an arrangement autonomy can reach and Return Home cannot solve, which by his ruling is
-             also a defect - it just needs the arrangement printed before anyone can act on it. -->
-        <test-one-class class="testTrainsComeHomeFromAPinnedArrangement"/>
         <test-one-class class="testReturnHomeFindsAPlanOnAFullRailway"/>
         <test-one-class class="testATrainComesHomeFacingTheWayItWasHomed"/>
         <test-one-class class="testPlaceAllAtTheirHomes"/>
@@ -549,7 +534,6 @@
         <test-one-class class="testTheWashIsNoLongerThanTheTrain"/>
         <test-one-class class="testTheDiagramIsNotRebuiltForAnArrow"/>
         <test-one-class class="testTheTrainIsShownAsALine"/>
-        <test-one-class class="testBlockedTrackIsGreyWhileAutonomyRuns"/>
         <test-one-class class="testARunsCaptionsSpeakInItsColours"/>
         <test-one-class class="testTheGreyAppearsAtIdleToo"/>
         <test-one-class class="testTheWashDoesNotStack"/>
@@ -582,7 +566,6 @@
         <test-one-class class="testPathTypeRedrawsTheTestInTheEditor"/>
         <test-one-class class="testTheWhyAnswerIsOnScreen"/>
         <test-one-class class="testTheMenusComeBackAtOneMoment"/>
-        <test-one-class class="testARunningTrainHasOneTail"/>
         <test-one-class class="testACopiedCustomizationBringsTheIcons"/>
         <test-one-class class="testTheOrangeRunsOverTheSwitchesBehindTheTrain"/>
         <test-one-class class="testATrainWithNoWayOutFacesAlongItsTrack"/>
@@ -610,7 +593,6 @@
         <test-one-class class="testABackupHoldsTheWholeRailway"/>
         <test-one-class class="testDownloadUpdateFetchesTheNewVersion"/>
         <test-one-class class="testDownloadAndUpdateFromAJar"/>
-        <test-one-class class="testThePageMenuEditsTheLayoutFolder"/>
         <test-one-class class="testDrivingFromTheKeyboard"/>
         <test-one-class class="testMappingPagesAndLocomotiveDoors"/>
         <test-one-class class="testARunLeavesItsStateBehind"/>
