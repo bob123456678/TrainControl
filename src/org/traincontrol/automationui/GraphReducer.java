@@ -1173,11 +1173,6 @@ public class GraphReducer
         /** The square the place is on - an overpass's two levels are two places on one square */
         private final TileKey tile;
 
-        Place(String id, int length)
-        {
-            this(id, length, false, null);
-        }
-
         Place(String id, int length, boolean answered, TileKey tile)
         {
             this.id = id;

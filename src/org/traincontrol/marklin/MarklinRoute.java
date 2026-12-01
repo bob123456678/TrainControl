@@ -1159,15 +1159,6 @@ public class MarklinRoute extends Route
     }
     
     /**
-     * Checks if this route has any layout tiles
-     */
-    @Override
-    public boolean hasTiles()
-    {
-        return !this.tiles.isEmpty();
-    }
-    
-    /**
      * Checks routes for equality, but does not care about the sequence of route commands
      */
     public boolean equalsUnordered(Object o)

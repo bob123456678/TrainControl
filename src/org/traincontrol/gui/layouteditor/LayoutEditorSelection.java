@@ -688,8 +688,6 @@ final class LayoutEditorSelection
 
         try
         {
-            AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
             for (TileSelection.At at : this.editor.selection.all())
             {
                 LayoutDiagramComponent placing = new LayoutDiagramComponent(this.editor.lastComponent);

@@ -1492,10 +1492,10 @@ public class LayoutGrid
     }
 
    /**
-    * Retrieves a specific column from the grid.
-    * @param rowIndex The index of the column to retrieve.
-    * @return A List of LayoutLabel objects representing the column.
-    * @throws IndexOutOfBoundsException if the columnIndex is invalid.
+    * Retrieves a specific row from the grid.
+    * @param rowIndex The index of the row to retrieve.
+    * @return A List of LayoutLabel objects representing the row.
+    * @throws IndexOutOfBoundsException if the rowIndex is invalid.
     */
     public List<LayoutLabel> getRow(int rowIndex)
     {

@@ -73,12 +73,13 @@ public class testTheAutonomyEditorWearsTheStandard
             final Object exit = kind.getEnumConstants()[0];
             final TileKey station = Components.onTheEventThread(() -> frozen.session.getReducer().getPoints().keySet()
                 .stream().filter(k -> frozen.session.getStore().isStation(k)).findFirst().get());
+            final Object signals = Reflect.get(AutonomyEditorPanel.class, panel, "signalPairing");
             final java.lang.reflect.Method ask =
-                Reflect.method(AutonomyEditorPanel.class, "askAboutSignals", kind, TileKey.class);
+                Reflect.method(signals.getClass(), "askAboutSignals", kind, TileKey.class);
 
             javax.swing.SwingUtilities.invokeLater(() ->
             {
-                try { ask.invoke(panel, exit, station); } catch (Exception e) { throw new RuntimeException(e); }
+                try { ask.invoke(signals, exit, station); } catch (Exception e) { throw new RuntimeException(e); }
             });
 
             final String title = I18n.t("autosetup.ui.menuPairSignal");

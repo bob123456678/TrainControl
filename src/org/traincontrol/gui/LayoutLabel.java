@@ -1897,11 +1897,6 @@ public final class LayoutLabel extends JLabel
         private int width;
         private int height;
 
-        public EmptyIcon()
-        {
-            this(0, 0);
-        }
-
         public EmptyIcon(int width, int height)
         {
             this.width = width;

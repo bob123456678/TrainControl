@@ -830,9 +830,9 @@ public class testAutoLayout
         {
             loc.setTrainLength(3);
 
-            java.lang.reflect.Method part = Layout.class.getDeclaredMethod("claimUpToWhereTheRailsPart", List.class,
-                org.traincontrol.base.Locomotive.class, java.util.Map.class, java.util.Set.class, int.class,
-                java.util.Map.class);
+            java.lang.reflect.Method part = Class.forName("org.traincontrol.automation.StandingTrains")
+                .getDeclaredMethod("claimUpToWhereTheRailsPart", List.class, org.traincontrol.base.Locomotive.class,
+                java.util.Map.class, java.util.Set.class, int.class, java.util.Map.class);
 
             part.setAccessible(true);
 
