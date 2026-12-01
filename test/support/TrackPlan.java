@@ -61,6 +61,14 @@ public final class TrackPlan
         return this;
     }
 
+    /** A rail from start to end, unmeasured. */
+    public TrackPlan rail(String start, String end) throws Exception
+    {
+        layout.createEdge(start, end);
+
+        return this;
+    }
+
     /** A rail from start to end of this length. */
     public TrackPlan rail(String start, String end, int length) throws Exception
     {
