@@ -82,6 +82,7 @@ public class testEveryLanguageFitsTheSettingsWindows
             LocomotiveSettingsWindow window = SettingsWindow.awaited();
 
             assertNotNull(window, "Locomotive Settings is not on screen");
+            functionIconsLoaded();
 
             List<String> found = LanguageFit.measureNow(LEDGER, "loc-settings", language, window, 30);
             List<String> menu = Components.onTheEventThread(() -> LanguageFit.popupMenu(rowMenu(window),
@@ -348,6 +349,17 @@ public class testEveryLanguageFitsTheSettingsWindows
         SettingsWindow.closeIfOpen();
 
         return train;
+    }
+
+    /**
+     * Waits for the Functions tab's icons, so its picture shows the tab as it stands once loaded: they come one by one
+     * from one loader thread, in order, so a task queued now runs after them, and their hand-over follows it.
+     */
+    private static void functionIconsLoaded() throws Exception
+    {
+        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"),
+            null, "ICON_LOADER")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        Components.settle();
     }
 
     /** The Functions table's right-click menu for its first row, as a right-click builds it. */
