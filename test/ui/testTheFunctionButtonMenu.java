@@ -792,6 +792,38 @@ public class testTheFunctionButtonMenu
             "the grayed item does not say why");
     }
 
+    /**
+     * A key menu closed as it opens, as the window's focus going to the app's hidden locomotive list closes it, opens
+     * on the key helper's second click.
+     */
+    @Test
+    public void testAKeyMenuClosedAsItOpensOpensAgain() throws Exception
+    {
+        final javax.swing.MenuSelectionManager menus = javax.swing.MenuSelectionManager.defaultManager();
+        final javax.swing.event.ChangeListener[] once = new javax.swing.event.ChangeListener[1];
+
+        once[0] = e ->
+        {
+            if (menus.getSelectedPath().length == 0) return;
+
+            menus.removeChangeListener(once[0]);
+            SwingUtilities.invokeLater(menus::clearSelectedPath);
+        };
+
+        Components.onTheEventThread(() -> { menus.addChangeListener(once[0]); return null; });
+
+        try
+        {
+            assertNotNull(SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A)),
+                "a key menu closed as it opened did not open again");
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { menus.removeChangeListener(once[0]); return null; });
+            Mouse.closeMenus();
+        }
+    }
+
     // A picture of one's own for the button
 
     /**
