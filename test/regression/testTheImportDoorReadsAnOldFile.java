@@ -3118,50 +3118,12 @@ public class testTheImportDoorReadsAnOldFile
 
             final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
-            org.traincontrol.automation.Point at = null;
-            List<org.traincontrol.automation.Edge> path = null;
+            final List<org.traincontrol.automation.Edge> path = aPathAwayFromASplitSquare(session, railway);
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
-            {
-                org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
-
-                if (at != null || l == null || p.getArrivedFrom() == null || railway.isAlreadyUnderway(l)) continue;
-
-                TileKey square = session.getStationIndex().squareOf(p.getName());
-
-                if (square == null) continue;
-
-                org.traincontrol.automationui.TilePorts.Side came = null;
-
-                for (org.traincontrol.automationui.TilePorts.Side s : org.traincontrol.automationui.TilePorts.Side.values())
-                {
-                    if (s.name().equals(p.getArrivedFrom())) came = s;
-                }
-
-                if (came == null) continue;
-
-                org.traincontrol.automation.Point target = session.copyFacing(square, came, railway);
-
-                if (target == null || target == p) continue;
-
-                List<org.traincontrol.automation.Edge> away = null;
-
-                for (List<org.traincontrol.automation.Edge> candidate : railway.getPossiblePaths(l, false))
-                {
-                    if (away == null && candidate != null && candidate.size() >= 2 && candidate.get(0).getStart() == p)
-                    {
-                        away = candidate;
-                    }
-                }
-
-                if (away == null) continue;
-
-                at = p;
-                path = away;
-            }
-
-            assertNotNull(at, "precondition: no standing train on a split square whose side has another copy, with a"
+            assertNotNull(path, "precondition: no standing train on a split square whose side has another copy, with a"
                 + " path away");
+
+            org.traincontrol.automation.Point at = path.get(0).getStart();
 
             final org.traincontrol.base.Locomotive train = at.getCurrentLocomotive();
             final List<org.traincontrol.automation.Edge> route = path;
@@ -4056,6 +4018,45 @@ public class testTheImportDoorReadsAnOldFile
     interface OnTheWindow
     {
         void run(TrainControlUI ui) throws Exception;
+    }
+
+    /**
+     * A path of two legs or more away from a standing train, not under way, on a split square whose recorded side has a
+     * copy of its own other than the one it stands on; null if there is none.  The train stands at its first edge's start.
+     */
+    static List<org.traincontrol.automation.Edge> aPathAwayFromASplitSquare(AutonomySession session,
+        org.traincontrol.automation.Layout railway)
+    {
+        for (org.traincontrol.automation.Point p : railway.getPoints())
+        {
+            org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
+
+            if (l == null || p.getArrivedFrom() == null || railway.isAlreadyUnderway(l)) continue;
+
+            TileKey square = session.getStationIndex().squareOf(p.getName());
+
+            if (square == null) continue;
+
+            org.traincontrol.automationui.TilePorts.Side came = null;
+
+            for (org.traincontrol.automationui.TilePorts.Side s : org.traincontrol.automationui.TilePorts.Side.values())
+            {
+                if (s.name().equals(p.getArrivedFrom())) came = s;
+            }
+
+            if (came == null) continue;
+
+            org.traincontrol.automation.Point target = session.copyFacing(square, came, railway);
+
+            if (target == null || target == p) continue;
+
+            for (List<org.traincontrol.automation.Edge> candidate : railway.getPossiblePaths(l, false))
+            {
+                if (candidate != null && candidate.size() >= 2 && candidate.get(0).getStart() == p) return candidate;
+            }
+        }
+
+        return null;
     }
 
     /** What a claim does with its window and the flag a declined setup edit raises. */

@@ -20,6 +20,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import static regression.testTheImportDoorReadsAnOldFile.aPathAwayFromASplitSquare;
 import static regression.testTheImportDoorReadsAnOldFile.answeringYes;
 import static regression.testTheImportDoorReadsAnOldFile.before;
 import static regression.testTheImportDoorReadsAnOldFile.closeTheEditor;
@@ -768,49 +769,12 @@ public class testNoSetupEditDuringARun
             final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
 
             // A STANDING TRAIN ON A SPLIT SQUARE whose recorded side has a copy of its own, not this one, and a path away
-            org.traincontrol.automation.Point at = null;
+            route = aPathAwayFromASplitSquare(session, railway);
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
-            {
-                org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
-
-                if (at != null || l == null || p.getArrivedFrom() == null || railway.isAlreadyUnderway(l)) continue;
-
-                TileKey square = session.getStationIndex().squareOf(p.getName());
-
-                if (square == null) continue;
-
-                org.traincontrol.automationui.TilePorts.Side came = null;
-
-                for (org.traincontrol.automationui.TilePorts.Side s : org.traincontrol.automationui.TilePorts.Side.values())
-                {
-                    if (s.name().equals(p.getArrivedFrom())) came = s;
-                }
-
-                if (came == null) continue;
-
-                org.traincontrol.automation.Point target = session.copyFacing(square, came, railway);
-
-                if (target == null || target == p) continue;
-
-                List<org.traincontrol.automation.Edge> away = null;
-
-                for (List<org.traincontrol.automation.Edge> candidate : railway.getPossiblePaths(l, false))
-                {
-                    if (away == null && candidate != null && candidate.size() >= 2 && candidate.get(0).getStart() == p)
-                    {
-                        away = candidate;
-                    }
-                }
-
-                if (away == null) continue;
-
-                at = p;
-                route = away;
-            }
-
-            assertNotNull(at, "precondition: no standing train on a split square whose side has another copy, with a"
+            assertNotNull(route, "precondition: no standing train on a split square whose side has another copy, with a"
                 + " path away");
+
+            org.traincontrol.automation.Point at = route.get(0).getStart();
 
             train = at.getCurrentLocomotive();
 
