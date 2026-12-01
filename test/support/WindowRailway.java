@@ -2,16 +2,18 @@ package support;
 
 import java.awt.Window;
 import java.awt.event.WindowEvent;
+import java.lang.reflect.Method;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 
 /**
- * The main window in debug over a simulated station, as the classes on the frozen railway open it, and its layout
- * editor closed as the user closes it.
+ * The main window in debug over a simulated station, as the classes on the frozen railway open it, its layout editor
+ * closed as the user closes it, and a key pressed over the diagram.
  *
  * @author Adam
  */
@@ -77,5 +79,32 @@ public final class WindowRailway
         if (editor.isDisplayable()) SwingUtilities.invokeLater(editor::dispose);
 
         return answered;
+    }
+
+    /**
+     * A key pressed over a square through the diagram's own gesture door (`locomotiveGestureOnDiagram`), on the event
+     * thread, with Control held or not: what the door returned, or what it threw.
+     */
+    public static Object keyOver(TrainControlUI ui, TileKey square, int key, boolean control) throws Exception
+    {
+        final Method door = Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
+
+        final Object[] handled = new Object[1];
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
+
+                handled[0] = door.invoke(ui, key, control);
+            }
+            catch (Exception refused)
+            {
+                handled[0] = refused;
+            }
+        });
+
+        return handled[0];
     }
 }

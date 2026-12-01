@@ -729,28 +729,11 @@ public class testThePlaceDoorsKeepTheHeading
     /** Presses a key over a square, through the diagram's own gesture door. */
     private static Object gesture(TileKey over, int key) throws Exception
     {
-        final Method door =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
-
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(over.getPage(), over.getX(), over.getY());
-
-                handled[0] = door.invoke(ui, key, true);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
+        Object handled = support.WindowRailway.keyOver(ui, over, key, true);
 
         Components.drain(1);
 
-        return handled[0];
+        return handled;
     }
 
     // ---------------------------------------------------------------- the railway

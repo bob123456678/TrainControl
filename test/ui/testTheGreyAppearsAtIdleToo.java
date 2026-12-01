@@ -656,29 +656,12 @@ public class testTheGreyAppearsAtIdleToo
             return;
         }
 
-        final Method gesture =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
+        final Object handled = support.WindowRailway.keyOver(ui, square, KeyEvent.VK_DELETE, false);
 
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
-
-                handled[0] = gesture.invoke(ui, KeyEvent.VK_DELETE, false);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
-
-        assertEquals(handled[0], Boolean.TRUE,
+        assertEquals(handled, Boolean.TRUE,
             "the diagram's Delete door declined the square the train is standing on (" + square
             + "), so nothing was removed and the claim below would pass by having changed nothing: "
-            + handled[0]);
+            + handled);
 
         Components.drain(1);
         Components.drain(1);
