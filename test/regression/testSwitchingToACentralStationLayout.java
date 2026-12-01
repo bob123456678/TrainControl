@@ -622,8 +622,8 @@ public class testSwitchingToACentralStationLayout
             // one test that calls it (core.testTheApiExamplesRun) opens its sandbox first (FR-138).
             if (f.getName().equals("SimulatedStation.java")) continue;
 
-            // The station's own helper: its callers are counted, each against its own sandbox.
-            if (f.getName().equals("TestStation.java")) continue;
+            // The station's own helpers: their callers are counted, each against its own sandbox.
+            if (f.getName().equals("TestStation.java") || f.getName().equals("WindowRailway.java")) continue;
 
             String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
@@ -631,7 +631,8 @@ public class testSwitchingToACentralStationLayout
             // ONE SCAN FOR BOTH INDICES: they are compared with each other, so they must come from the same string.
             String code = withoutStringsAndComments(raw);
 
-            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated");
+            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated",
+                "WindowRailway.open(");
 
             if (builds < 0) continue;
 
