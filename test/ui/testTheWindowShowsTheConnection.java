@@ -594,9 +594,9 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * The keyboard tab's line names the station as "Central Station 3 v2.6.1 (TCP, 192.168.1.50)", with no serial number
-     * (it goes to the log), leaving out a part not known with its space; v is the leading dotted number of what a CS3 says; "not
-     * connected" with no station, and empty in a simulation (FR-242, FR-248, FR-267).
+     * The keyboard tab's line names the station as "Central Station 3 v2.6.1 (TCP, 192.168.1.50)", with no serial
+     * number (it goes to the log), leaving out a part not known with its space; v is the leading dotted number of what
+     * a CS3 says; "not connected" with no station, and empty in a simulation (FR-242, FR-248, FR-267).
      *
      * MUTATION: put the serial number back into the line in `TrainControlUI.nameTheStation`, and this fails.
      */
