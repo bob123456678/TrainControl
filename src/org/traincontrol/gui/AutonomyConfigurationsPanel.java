@@ -61,6 +61,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         void autonomySetupRenamed(String from, String to);
         void captureRunningLayout();
         boolean carryTheTrainsAcross(Runnable load);
+        DiagramTrainKeys diagramLocGestures();
         EditorWindows editorWindows();
         String getActiveDiagramConfiguration();
         AutonomySession getAutonomySession();
@@ -711,7 +712,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         else
         {
             // ANOTHER CONFIGURATION: the turns the railway owes are the one running's, written into it before its fold
-            if (captureRunningState && runningNow != null) ui.diagramLocGestures.writeTheTurnsOwed();
+            if (captureRunningState && runningNow != null) ui.diagramLocGestures().writeTheTurnsOwed();
 
             loadPrepared(name, interactive, captureRunningState);
         }

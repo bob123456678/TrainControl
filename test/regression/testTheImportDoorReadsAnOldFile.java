@@ -3454,7 +3454,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: Unload left a railway loaded");
 
-            final Object captions = Reflect.get(TrainControlUI.class, ui, "stationCaptions");
+            final Object captions = ui.stationCaptions();
             final java.lang.reflect.Method arrow = captions.getClass().getDeclaredMethod("facingArrowOf",
                 org.traincontrol.automation.Point.class, TileKey.class);
             final java.lang.reflect.Method labels = captions.getClass().getDeclaredMethod("updateStationLabels",

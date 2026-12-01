@@ -35,6 +35,7 @@ public final class AutonomyLifecycle
         void blankLayoutStationLabels();
         void captureRunningLayout();
         void captureRunningLayout(boolean underWayToo);
+        DiagramTrainKeys diagramLocGestures();
         void disableReturnHome(String reason);
         EditorWindows editorWindows();
         void forgetTheRailway();
@@ -893,7 +894,7 @@ public final class AutonomyLifecycle
 
         if (!prepareAutonomyReload()) return false;
 
-        ui.diagramLocGestures.writeTheTurnsOwed();
+        ui.diagramLocGestures().writeTheTurnsOwed();
 
         // Folded before it is cleared: the reset asks the model for its railway, which Unload empties first.
         ui.captureRunningLayout(true);
