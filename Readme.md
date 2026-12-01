@@ -25,7 +25,7 @@ TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  I
 * Under `Advanced`, `Allowed trains` keeps some trains away or lets only the ones you pick stop there, and ticking `Different per side` gives each side trains arrive from its own lists under `Trains can stop here` and `Trains can pass through`.
 * A table beside the picture tells you what trains may do at the station, whether autonomy sends them or you do.
 
-*Locomotive Settings.*  All of a locomotive's settings are now in one window, with tabs for `Basic Settings`, `Functions`, `Notes`, `Multi-Unit` and `Autonomy`: right-click its button and choose `Edit Locomotive...`, or press Ctrl+E.  Right-clicking the locomotive's name or picture on the main window opens the same items.
+*Locomotive Settings.*  All of a locomotive's settings are now in one window, with tabs for `Basic Settings`, `Functions`, `Notes`, `Multi-Unit` and `Autonomy`: right-click its button and choose `Edit Locomotive...`, or press Ctrl+E.  Right-clicking the locomotive's name or picture on the main window offers `Edit Locomotive...` too.
 
 <img src="assets/ui_right_click.png?raw=true" alt="Right-clicking a locomotive's button, with Change Locomotive... and Edit Locomotive... first in the menu" width="340"> <img src="assets/locomotive_settings.png?raw=true" alt="The Locomotive Settings window on its Basic Settings tab, with the name, decoder type, address and picture of a locomotive, and a gray label saying the picture is a Local File" width="460">
 
