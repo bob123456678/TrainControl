@@ -209,7 +209,8 @@ public class testTheFunctionButtonMenu
      * menu starts with the same first two items (FR-281).
      *
      * MUTATION: put a door back on its old direct jump in `TrainControlUI` (the name, the picture, `EditFunction`, the
-     * wrench's either click), give the line above the name no menu, or build the key menu's top apart from `addTop`.
+     * wrench's either click), give the line above the name no menu or open it on a left click there or in `EditFunction`,
+     * or build the key menu's top apart from `addTop`.
      */
     @Test
     public void testEveryDoorOpensTheSameMenu() throws Exception
@@ -274,6 +275,17 @@ public class testTheFunctionButtonMenu
                 return null;
             });
         }
+
+        // A left click on the line or on a function button is no door: F3 toggles, as before
+        for (int door : new int[] {0, 3})
+        {
+            Mouse.click(doors[door]);
+            Components.settle();
+
+            assertNull(Components.popupShowing(), "a left click on " + said[door] + " opened a menu");
+        }
+
+        assertTrue(Components.waitFor(() -> loc.getF(F), WAIT), "a left click on F" + F + " did not toggle it");
 
         JPopupMenu keyMenu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
 
