@@ -124,12 +124,16 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
         if (GraphicsEnvironment.isHeadless()) throw new SkipException("the look and feel's fonts are a window's");
 
         final Object lookAndFeels = UIManager.get("defaultFont"), semibold = UIManager.get("semibold.font");
-        final java.net.URL[] code = {FallbackFonts.class.getProtectionDomain().getCodeSource().getLocation(),
-            com.formdev.flatlaf.FlatLightLaf.class.getProtectionDomain().getCodeSource().getLocation(),
-            org.json.JSONObject.class.getProtectionDomain().getCodeSource().getLocation()};
+        final List<java.net.URL> code = new ArrayList<>();
 
-        try (java.net.URLClassLoader fresh = new java.net.URLClassLoader(code, ClassLoader.getSystemClassLoader()
-            .getParent()))
+        // The run's own class path, in its order, so a class compiled ahead of the build (a mutation) is the one loaded
+        for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator))
+        {
+            code.add(new java.io.File(entry).toURI().toURL());
+        }
+
+        try (java.net.URLClassLoader fresh = new java.net.URLClassLoader(code.toArray(new java.net.URL[0]),
+            ClassLoader.getSystemClassLoader().getParent()))
         {
             UIManager.put("defaultFont", new FontUIResource(Font.DIALOG, Font.PLAIN, 12));
             UIManager.put("semibold.font", new FontUIResource(Font.DIALOG_INPUT, Font.PLAIN, 12));
