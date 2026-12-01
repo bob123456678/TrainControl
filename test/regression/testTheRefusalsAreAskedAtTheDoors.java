@@ -393,9 +393,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         String source = SourceOf.allCode();
 
         // One of each occurrence is the declaration of the method itself (`refuseWhileAutonomyRunning`'s is `RunGates`').
-        // An interface listing a refusal (`ManualSync.Main`, FR-259's) is no door, nor is the window's one-line delegator
-        // to `RunGates` (its declaration and its one call); `apply`, which calls it, is a declared door.
-        int seam = 2 + listed(source, EDITOR) + listed(source, AUTONOMY) + listed(source, GATE);
+        // Three more are ManualSync's seam, which is no door of its own: `Main`'s declaration, and the window's one-line
+        // delegator to `RunGates` (its declaration and its one call); `apply`, which calls it, is a declared door.
+        int seam = 3;
         int asked = occurrences(source, EDITOR) - 1 + occurrences(source, AUTONOMY) - 1 - seam
             + occurrences(source, GATE) - 1;
 
@@ -597,18 +597,6 @@ public class testTheRefusalsAreAskedAtTheDoors
         }
 
         return found;
-    }
-
-    /** How many times an interface lists this refusal: its signature alone on a line, ending in `;`. */
-    private static int listed(String source, String needle)
-    {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^\\s*(?!return\\b)\\w+\\s+"
-            + java.util.regex.Pattern.quote(needle) + "[^;{\\n]*;\\s*$").matcher(source);
-        int count = 0;
-
-        while (m.find()) count++;
-
-        return count;
     }
 
     private static int occurrences(String source, String needle)
