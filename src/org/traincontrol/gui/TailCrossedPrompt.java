@@ -675,17 +675,9 @@ public class TailCrossedPrompt
 
     /**
      * A click on a sensor of the main diagram, offered first to a tail question waiting there (FR-100): while a
-     * question waits, every such click is the question's.
-     */
-    public static boolean takesTheClick(LayoutLabel label)
-    {
-        return takesTheClick(label, 1);
-    }
-
-    /**
-     * The same, knowing which click of a run this is, so the rest of a double-click on the sensor that answered is the
-     * question's too (no later one, since the next click puts the guard down).  The second click would otherwise flip
-     * the sensor, announced as a real sensor change which an armed route acts on.
+     * question waits, every such click is the question's, and so is the rest of a double-click on the sensor that
+     * answered (no later one, since the next click puts the guard down).  The second click would otherwise flip the
+     * sensor, announced as a real sensor change which an armed route acts on.
      */
     public static boolean takesTheClick(LayoutLabel label, int clickCount)
     {

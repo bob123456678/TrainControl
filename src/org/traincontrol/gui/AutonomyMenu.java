@@ -77,12 +77,6 @@ public class AutonomyMenu extends JMenu
         setToolTipText(AutonomyEditorPanel.wrapped(ui.whyAutonomyIsUnavailable()));
     }
 
-    /**
-     * The pages submenu as it was last built, so that something else can send the user straight to it: the diagram says
-     * when its page is left out of autonomy.
-     */
-    private JMenu lastPagesMenu;
-
     /** Autonomy Settings as last built, or null: the one item a run leaves live. */
     private JMenuItem settingsItem;
 
@@ -166,10 +160,6 @@ public class AutonomyMenu extends JMenu
         removeAll();
 
         settingsItem = null;
-
-        // Dropped, not kept: it is only reassigned on the branch that builds the submenu, so after another branch it
-        // pointed at a JMenu no longer in this popup.
-        lastPagesMenu = null;
 
         final AutonomyConfigurationsPanel actions = actions();
         AutonomySession session = ui.getAutonomySession();
@@ -332,7 +322,6 @@ public class AutonomyMenu extends JMenu
             // Directly under the editor, because it answers the question the editor list raises: a page left out does
             // not appear in the list above.
             JMenu pages = pagesMenu(session);
-            lastPagesMenu = pages;
             pages.setEnabled(chosen);
             pages.setToolTipText(chosen ? null : AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipNeedsLoaded")));
             add(pages);

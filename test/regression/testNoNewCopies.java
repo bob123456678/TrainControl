@@ -77,7 +77,7 @@ public class testNoNewCopies
         "MarklinSimpleComponent:2 (88)",
         "NodeAnd:1,NodeOr:1 (82)",
         "NodeExpression:2 (69)",
-        "RouteCommand:1,TrainControlUI:1 (138)",
+        "RouteCommand:1,TrainControlUI:1 (130)",
         "RouteCommand:2 (105)",
         "RouteEditorWindow:2 (65)",
         "RowIcons:2 (64)",

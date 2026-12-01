@@ -2096,14 +2096,6 @@ public class Layout
     }
 
     /**
-     * Writes a log message that the specified path is impossible
-     */
-    private void logPathError(Locomotive loc, List<Edge> path, String message)
-    {
-        logPathError(loc, path, true, message);
-    }
-
-    /**
      * Records why a path was refused, and optionally says so in the log.
      *
      * lastError is set either way; the flag silences the log line for callers enumerating candidate paths, where a
@@ -6942,16 +6934,6 @@ public class Layout
     synchronized public boolean moveLocomotive(String locomotive, String targetPoint, boolean purge)
     {
         return moveLocomotive(locomotive, targetPoint, purge, false);
-    }
-
-    /**
-     * Claims the squares every rail shares from the platform back to where they part, when they do part (MT-477);
-     * true then, and the walk stops there.  Copies of one neighbor are one road, and an unmeasured rail says nothing.
-     */
-    private static boolean claimUpToWhereTheRailsPart(List<Edge> rails, Locomotive loc, Map<String, Locomotive> places,
-        Set<String> spent, int remaining, Map<String, Integer> reach)
-    {
-        return StandingTrains.claimUpToWhereTheRailsPart(rails, loc, places, spent, remaining, reach);
     }
 
     /**

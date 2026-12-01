@@ -55,18 +55,6 @@ final class EditorSignals
     }
 
     /**
-     * Asks which signals protect a station, and how the user would like to say: by pointing at it on the diagram, or by
-     * its address.  Both ways ADD to a list, because a platform reachable from two directions needs a signal on each
-     * approach.  What is paired so far is on screen the whole time.
-     *
-     * @param station the station's square
-     */
-    void pairProtectingSignal(TileKey station)
-    {
-        pairGuardSignals(AutonomyEditorPanel.Guard.EXIT, station);
-    }
-
-    /**
      * The pairing window, for either of a station's two signal lists (FR-096) - the protecting signals, or the
      * signals guarding the way in.
      *

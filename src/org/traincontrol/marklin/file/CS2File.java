@@ -439,11 +439,6 @@ public final class CS2File
         return "http://" + this.IP + "/app/api/gbs";
     }
     
-    public String getDeviceInfoURL()
-    {
-        return getDeviceInfoURL(this.IP);
-    }
-    
     public static String getDeviceInfoURL(String ipAddress)
     {
         return "http://" + ipAddress + "/config/geraet.vrs";
