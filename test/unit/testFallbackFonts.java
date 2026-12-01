@@ -82,9 +82,8 @@ public class testFallbackFonts
      * one; a family declared missing after `install` adds its hook, once, and before `install` none.  A fresh copy of
      * the class, whose hook nothing has asked for yet.
      *
-     * MUTATION: in `install`, leave out the test of the families, and a listener is added with all installed; leave
-     * out `hooked ||`, and two are added; in `assumeInstalled`, call `install()` without `asked`, and one is added
-     * before `install`.
+     * MUTATION: in `install`, leave out the test of the families, and a listener is added with all installed; in
+     * `assumeInstalled`, call `install()` without `asked`, and one is added before `install`.
      */
     @Test
     public void testWithEveryFamilyInstalledNoListenerIsAdded() throws Exception

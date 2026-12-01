@@ -26,18 +26,17 @@ public final class FallbackFonts
 {
     private static Predicate<String> installed;
     private static Set<String> families;
-    private static boolean asked, hooked;
+    private static boolean asked;
 
     /**
      * Applies the rule to each component as it is shown or added, once a family it swaps is missing: where all are
-     * installed (Windows) no listener is added, so no layout pays for one.
+     * installed (Windows) no listener is added, so no layout pays for one; the same one added again is kept once.
      */
     public static synchronized void install()
     {
         asked = true;
-        if (hooked || Arrays.stream(new String[] {"Segoe UI", "Segoe UI Semibold", "Segoe UI Black", "Segoe UI Symbol",
+        if (Arrays.stream(new String[] {"Segoe UI", "Segoe UI Semibold", "Segoe UI Black", "Segoe UI Symbol",
             "Tahoma"}).allMatch(FallbackFonts::installed)) return;
-        hooked = true;
         Toolkit.getDefaultToolkit().addAWTEventListener(e ->
         {
             Component c = (Component) e.getSource();
