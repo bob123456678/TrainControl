@@ -37,8 +37,17 @@ Each runs from its standing brief in `release/`, with the placeholders filled in
 | Concurrency | `release/concurrency.md` | Opus | locks, threads, timers and gates added or changed since the last tag |
 | Upgrade path | `release/upgrade-path.md` | Sonnet | first run, self-update, old files in the new version and new files in the old |
 | Translation wording | `release/translations.md` | Sonnet | strings added or changed since the last tag |
+| Visual | `release/visual.md` | Opus | every window and tab in English and German, changed windows also at minimum size (Adam, 2026-12-01) |
 
 Findings are catalogued (`docs/tools/catalog-findings.py`) and fixed as usual. Rulings in `docs/reference/behaviour.md` are not defects.
+
+### Refactors: a snapshot to compare against
+
+Adam, 2026-12-01: once the release is in a steady state, use that snapshot to test the refactors against for regressions. A refactor promises no visible or behavior change, so the whole app is compared before and after, not only the classes on its path.
+
+- **The snapshot** is the dev commit just before the first refactor merges (3.1.4: the FR-280 merge). At it, kept in the scratch folder: a full battery (its `tng-run`), the four `ui.testEveryLanguageFits*` classes with `TC_TREE_DUMP=1` in all 8 languages (every window and tab with its component tree), and the public signatures of every built class (`javap -public`).
+- **After the refactors**, the same three on dev: `docs/tools/compare-batteries.py` says the same claims ran and passed, except tests a refactor names as moved or removed with its code; every picture and tree is identical; the public signatures differ only by removals Adam ruled on.
+- A difference is a finding for the refactor that made it, fixed before the release reviews start.
 
 ## 4. One fix review
 
