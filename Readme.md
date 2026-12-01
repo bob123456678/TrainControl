@@ -480,7 +480,7 @@ Tab icons provided by Freepik.
         - Central Station
             - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
         - Interface
-            - Fixed a bug where the wrench next to a function's icon showed no hand pointer, and no highlight or one the same gray as the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
+            - Fixed a bug where the wrench next to a function's icon showed no hand pointer, and its highlight could not be seen on the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy
