@@ -39,8 +39,6 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         void pauseTrainWhileRunning(Locomotive train, boolean paused);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
-        void requestStartAutonomy() throws Exception;
-        void requestStopAutonomy() throws Exception;
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
         void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
