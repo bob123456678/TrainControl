@@ -6,3 +6,4 @@ date	commit	class	outcome	first failure
 2026-11-27	b682858c6	regression.testARouteDoesNotThrowSwitchesUnderATrain	flaky	regression.testARouteDoesNotThrowSwitchesUnderATrain: the dispatch did not complete under load; passed alone
 2026-11-27	8f6dd694f	regression.testTheLogIsStampedAndExports	flaky	regression.testTheLogIsStampedAndExports: Total tests run: 10, Failures: 1, Skips: 0 (testASimulatedStartShowsNoTriangleOnItsOwnLines)
 2026-11-27	8f6dd694f	ui.testEveryWayBackFromALayoutSwitch	flaky	ui.testEveryWayBackFromALayoutSwitch: Total tests run: 4, Failures: 1, Skips: 0 (testAfterAGoneFolderTheOthersStillOpen)
+2026-12-01	62976661c	ui.testTheLayoutEditorManagesPages	flaky	ui.testTheLayoutEditorManagesPages: Total tests run: 38, Failures: 1, Skips: 0 (testEveryQuestionHangsOffTheEditor: not every question was seen, 4 of 5); FR-278 D merge check; passed alone on the same tree
