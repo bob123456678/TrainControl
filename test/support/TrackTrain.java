@@ -28,15 +28,17 @@ public final class TrackTrain
     /** The sandbox opens BEFORE the model: `init` reads the machine-global layout preference (OB-111). */
     public static TrackTrain open() throws Exception
     {
-        LayoutSandbox sandbox = LayoutSandbox.open();
+        LayoutSandbox sandbox = null;
 
         try
         {
+            sandbox = LayoutSandbox.open();
+
             return new TrackTrain(sandbox, TestStation.simulated());
         }
         catch (Throwable failed)
         {
-            sandbox.close();
+            if (sandbox != null) sandbox.close();
 
             throw failed;
         }
