@@ -262,16 +262,12 @@ public final class SettingsWindow
     }
 
     /**
-     * A right-click on a key's button, and the menu it opens.  The window holds the focus first; a menu closed as it
-     * opens, the focus taken by the app's hidden locomotive list on a busy desktop, gets a second click.
+     * A right-click on a key's button, and the menu it opens.  A menu closed as it opens, the focus taken by the app's
+     * hidden locomotive list on a busy desktop, gets a second click.
      */
     public static javax.swing.JPopupMenu rightClickKey(javax.swing.JButton key)
     {
         Components.select(key);
-
-        Window window = javax.swing.SwingUtilities.getWindowAncestor(key);
-
-        Components.waitFor(window::isFocused, 2000);
 
         javax.swing.JPopupMenu menu = Mouse.rightClick(key, 8000);
 

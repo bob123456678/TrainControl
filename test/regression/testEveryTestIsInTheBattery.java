@@ -342,7 +342,6 @@ public class testEveryTestIsInTheBattery
         "testNoSetupEditWhileARouteRuns.java", // toFront on its own window; nothing asks who has the keyboard
         "RouteListDoors.java", // postEvent puts a mouse event on its own JVM's queue
         "testRightClickMenuTipsCanBeHidden.java", // the same: its own JVM's queue
-        "SettingsWindow.java", // waits a bounded time for its own window's focus and goes on either way
         "testRouteEditorValidation.java", // asks the window's own most recent focus owner; swaps the manager in its JVM
         "testTheLocomotiveSettingsWindow.java", // reads KeyboardFocusManager's traversal-key constants
         "testTheUsageChartShowsWhatTheLocomotivesRan.java"); // asserts a segment is not the focus owner: true anywhere
