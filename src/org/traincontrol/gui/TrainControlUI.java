@@ -7118,6 +7118,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                 this.ActiveLocLabel.setText(name);
                                 this.ActiveLocLabel.setCursor(null);
+                                this.ActiveLocLabel.setToolTipText(I18n.t("ui.main.tooltip.locName"));
 
                                 this.currentKeyRow.setContent(keyLine);
 
@@ -7250,6 +7251,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         // A click opens the chooser, and only the hand says so (FR-281)
                         this.ActiveLocLabel.setText(I18n.t("loc.ui.labelNoLocomotiveClickHere"));
                         this.ActiveLocLabel.setCursor(HandPointer.cursor());
+                        this.ActiveLocLabel.setToolTipText(null);
                         
                         this.currentKeyRow.setContent(currentKeyContent(null, null));
 

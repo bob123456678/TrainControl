@@ -215,6 +215,8 @@ public class testTheFunctionButtonMenu
     @Test
     public void testEveryDoorOpensTheSameMenu() throws Exception
     {
+        boolean powerWas = model.getPowerState(), f3Was = loc.getF(F);
+
         SettingsWindow.power(ui, model, false);
 
         java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
@@ -265,6 +267,22 @@ public class testTheFunctionButtonMenu
 
                 Mouse.closeMenus();
             }
+
+            // A left click on the line or on a function button is no door: F3 toggles, as before
+            for (int door : new int[] {0, 3})
+            {
+                Mouse.click(doors[door]);
+                Components.settle();
+
+                assertNull(Components.popupShowing(), "a left click on " + said[door] + " opened a menu");
+            }
+
+            assertTrue(Components.waitFor(() -> loc.getF(F) != f3Was, WAIT), "a left click on F" + F + " did not toggle it");
+
+            JPopupMenu keyMenu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+
+            assertNotNull(keyMenu, "the key opened no menu");
+            assertEquals(itemsOf(keyMenu).subList(0, 3), menu.subList(0, 3), "the key menu's top is not the locomotive menu's");
         }
         finally
         {
@@ -274,30 +292,20 @@ public class testTheFunctionButtonMenu
 
                 return null;
             });
+
+            // The power and F3 as they were, for the claims after this one
+            SettingsWindow.power(ui, model, powerWas);
+            loc.setF(F, f3Was);
         }
-
-        // A left click on the line or on a function button is no door: F3 toggles, as before
-        for (int door : new int[] {0, 3})
-        {
-            Mouse.click(doors[door]);
-            Components.settle();
-
-            assertNull(Components.popupShowing(), "a left click on " + said[door] + " opened a menu");
-        }
-
-        assertTrue(Components.waitFor(() -> loc.getF(F), WAIT), "a left click on F" + F + " did not toggle it");
-
-        JPopupMenu keyMenu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
-
-        assertNotNull(keyMenu, "the key opened no menu");
-        assertEquals(itemsOf(keyMenu).subList(0, 3), menu.subList(0, 3), "the key menu's top is not the locomotive menu's");
     }
 
     /**
      * Change Icon... waits for the power off (OB-392): with it on the item is grayed and says why, with it off the item
-     * opens the icon chooser, answered with a picture that cannot be read, so its refusal says the chooser opened.
+     * opens the icon chooser, answered with a picture that cannot be read, so its refusal says the chooser opened; and
+     * chosen after the power came on with the menu open, it opens nothing.
      *
-     * MUTATION: enable Change Icon... whatever the power in `LocomotiveButtonContextMenu.addTop`, or drop its tooltip.
+     * MUTATION: enable Change Icon... whatever the power in `LocomotiveButtonContextMenu.addTop`, drop its tooltip, or
+     * drop the power check in its action.
      */
     @Test
     public void testChangeIconWaitsForThePowerOff() throws Exception
@@ -334,6 +342,26 @@ public class testTheFunctionButtonMenu
 
                 assertTrue(answering.awaitAsked(1, 10000), "Change Icon... did not open the icon chooser");
             }
+
+            // The power coming on while the menu is open keeps the chooser shut
+            JMenuItem stale = changeIcon();
+
+            assertTrue(stale.isEnabled(), "precondition: Change Icon... is grayed with the power off");
+
+            SettingsWindow.power(ui, model, true);
+
+            try (Answering answering = Answering.start(message -> null).choosing(unreadable))
+            {
+                Mouse.choose(stale);
+                Components.settle();
+
+                // A chooser it opened is on screen by now, or already read by the watcher: no wait needed
+                boolean showing = Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                    .anyMatch(w -> w.isShowing() && Components.find(w, javax.swing.JFileChooser.class, null) != null));
+
+                assertTrue(!showing && answering.choosers().isEmpty(), "Change Icon... opened the icon chooser after the"
+                    + " power came on");
+            }
         }
         finally
         {
@@ -347,11 +375,11 @@ public class testTheFunctionButtonMenu
 
     /**
      * An empty key's menu has only Change Locomotive... above Copy.  With no locomotive on the key, the name says to
-     * click it and shows the hand; a click opens the chooser and a right-click opens no menu.  Once a locomotive shows,
-     * the hand goes (FR-281).
+     * click it and shows the hand, and no tooltip offers a menu; a click opens the chooser and a right-click opens no
+     * menu.  Once a locomotive shows, the hand goes and the tooltip comes back (FR-281).
      *
-     * MUTATION: drop the hand from the no-locomotive branch of `renderActiveLoc`, keep it for a locomotive, or let
-     * `addTop` go on with no locomotive.
+     * MUTATION: drop the hand or the tooltip's removal from the no-locomotive branch of `renderActiveLoc`, keep the hand
+     * or the missing tooltip for a locomotive, or let `addTop` go on with no locomotive.
      */
     @Test
     public void testTheEmptyRowShowsTheHandAndOpensTheChooser() throws Exception
@@ -387,6 +415,7 @@ public class testTheFunctionButtonMenu
                 "precondition: the empty key did not empty the row");
             assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
                 "the empty row's name does not show the hand");
+            assertNull(Components.onTheEventThread(name::getToolTipText), "the empty row's name offers a menu it has not");
 
             assertNull(Mouse.rightClick(name, 1000), "a right click on the empty row opened a menu");
 
@@ -409,6 +438,8 @@ public class testTheFunctionButtonMenu
 
         assertNotEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
             "the hand stayed once a locomotive showed");
+        assertEquals(Components.onTheEventThread(name::getToolTipText), I18n.t("ui.main.tooltip.locName"),
+            "the name's tooltip did not come back once a locomotive showed");
     }
 
     /** An item of the locomotive menu as `itemsOf` words it: its text and the key its shortcut row binds. */

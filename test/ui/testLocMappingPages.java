@@ -1039,6 +1039,13 @@ public class testLocMappingPages
 
                 // and no tooltip, as the line shows the number and the whole name (FR-281)
                 assertNull(((javax.swing.JComponent) row).getToolTipText(), "the row has a tooltip " + said);
+
+                // but the screen reader hears the whole line: the key, the page as the program words it, and the decoder
+                String heard = row.getAccessibleContext().getAccessibleName();
+
+                assertTrue(heard != null && heard.contains(key) && heard.contains(org.traincontrol.util.I18n.f(
+                    "page.ui.plainPageName", p.page, "Example")) && heard.contains(kind[1] + " " + kind[2]),
+                    "the screen reader name " + said + " is not the whole line: " + heard);
             }
 
             // A KEY WITH NO LOCOMOTIVE ON IT has the key and the page and no decoder pill
@@ -1178,6 +1185,13 @@ public class testLocMappingPages
                 // and the tooltip has the name uncut, in the program's own words for a page, and nothing else (FR-281)
                 assertEquals(row.getToolTipText(), org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
                     WIDE_PAGE_NAME), "the tooltip is not the page's number and whole name " + said);
+
+                // but the screen reader hears the whole line, the name uncut and the decoder
+                String heard = row.getAccessibleContext().getAccessibleName();
+
+                assertTrue(heard != null && heard.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
+                    WIDE_PAGE_NAME)) && heard.contains(decoderText), "the screen reader name is not the whole line " + said
+                    + ": " + heard);
 
                 // NOTHING BELOW IT MOVED, and the slot is as it was
                 assertEquals(slot.getSize(), box, "the slot changed size " + said);

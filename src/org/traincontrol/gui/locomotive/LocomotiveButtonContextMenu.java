@@ -67,9 +67,9 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
             function == null ? Integer.valueOf(0) : function));
         menu.add(item);
         menu.addSeparator();
-        // With the power off only (OB-392), and the grayed item says why
+        // With the power off only (OB-392), also when chosen, and the grayed item says why
         item = new JMenuItem(I18n.t("loc.ui.menuChangeIcon"));
-        item.addActionListener(event -> ui.locIconActions().setLocIcon(loc, null));
+        item.addActionListener(event -> { if (ui.offersTheIconTools()) ui.locIconActions().setLocIcon(loc, null); });
         item.setEnabled(ui.offersTheIconTools());
         if (!item.isEnabled()) item.setToolTipText(I18n.t("loc.ui.tooltip.powerOffToManageIcon"));
         menu.add(item);

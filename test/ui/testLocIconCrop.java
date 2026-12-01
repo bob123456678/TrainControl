@@ -158,8 +158,6 @@ public class testLocIconCrop
             what.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-
-
     /**
      * An unreadable picture is refused whether or not Crop is ticked: the guard must not sit inside the `if
      * (crop.isSelected())` branch, or a CMYK JPEG or a `.png` that is really something else goes unread.
