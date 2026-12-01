@@ -160,7 +160,7 @@ public class testErrorsStopTheSetupRunning
         // the affordance asks the WINDOW's wrapper (`autonomyHasErrors()`), so the two literals differ by design and no
         // textual comparison can derive one from the other.  Both are named in one place, so widening one and not the
         // other fails here rather than on Adam's railway.
-        String guard = code("    String whyAutonomyStartIsRefused()");
+        String guard = code("    public String whyAutonomyStartIsRefused()");
 
         assertTrue(guard.contains("hasErrors()"),
             "the guard no longer asks hasErrors().  If that is deliberate the affordance below has to "
@@ -453,7 +453,7 @@ public class testErrorsStopTheSetupRunning
     {
         String[][] sites =
         {
-            {"the guard itself", code("    String whyAutonomyStartIsRefused()")},
+            {"the guard itself", code("    public String whyAutonomyStartIsRefused()")},
             {"the API's exception", code("public void requestStartAutonomy() throws Exception")},
             // THE CONSTRUCTOR for this one: the tooltip is built inside the menu's constructor.
             {"the greyed Start item's tooltip", code("private DiagramAutonomyContextMenu(")},

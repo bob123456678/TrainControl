@@ -53,6 +53,33 @@ import org.traincontrol.automationui.TileGraph;
  */
 public class AutonomyConfigurationsPanel extends JPanel
 {
+    /** What the configurations panel asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        void autonomyLoadedFromDiagram(String name, boolean resumed);
+        void autonomySetupDeleted();
+        void autonomySetupRenamed(String from, String to);
+        void captureRunningLayout();
+        boolean carryTheTrainsAcross(Runnable load);
+        DiagramTrainKeys diagramLocGestures();
+        EditorWindows editorWindows();
+        String getActiveDiagramConfiguration();
+        AutonomySession getAutonomySession();
+        String getConfigurationTheResetForgot();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        boolean isSetupNewerThanTheRunningLayout();
+        void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+        TrainControlUI.SettingsAsBuiltNote noteSettingsAsBuilt();
+        void putSettingsAsBuiltBack(TrainControlUI.SettingsAsBuiltNote noted);
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileEditorOpen();
+        boolean refusedWhileSomethingElseRuns();
+        void repaintLayout();
+        void showAutonomyRunTab();
+        void showFileExplorer(File path);
+        void showLayoutTab();
+    }
     /**
      * The window's current session, asked for every time: the window replaces its own when the layout changes, and a
      * panel holding the old one writes where nobody reads.  Falls back to the construction-time session when the window
@@ -685,7 +712,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         else
         {
             // ANOTHER CONFIGURATION: the turns the railway owes are the one running's, written into it before its fold
-            if (captureRunningState && runningNow != null) ui.diagramLocGestures.writeTheTurnsOwed();
+            if (captureRunningState && runningNow != null) ui.diagramLocGestures().writeTheTurnsOwed();
 
             loadPrepared(name, interactive, captureRunningState);
         }

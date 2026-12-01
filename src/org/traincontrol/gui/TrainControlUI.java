@@ -202,6 +202,8 @@ import org.traincontrol.marklin.file.CS2File;
  * UI for controlling trains and switches using the keyboard
  */
 public class TrainControlUI extends PositionAwareJFrame implements View, DiagramHighlights.Diagrams,
+    AutonomyLifecycle.Main, AutonomySettingsTab.Main, AutonomyConfigurationsPanel.Main, AutonomyMenu.Main,
+    AutonomyOverlayToggle.Main, RunGates.Main, DiagramAutonomyContextMenu.Main,
     LayoutMenus.Main, LayoutFileActions.Main, RunningLayoutSync.Main, EditorWindows.Main,
     ConnectingNotice.Main, ReturnHomeController.Main, ReturnHomeMenuItem.Main,
     LocomotiveKeyboardPages.Keyboard, ManualSync.Main,
@@ -1449,7 +1451,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Puts every station caption, in every window, back as built: no text, no fill painted (OB-519). */
-    void blankLayoutStationLabels()
+    public void blankLayoutStationLabels()
     {
         for (Set<JLabel> labelSet : layoutStations.values()) for (JLabel j : labelSet)
         {
@@ -2128,19 +2130,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** True while a setup edit made as a run started is not in the running layout; every fold into the setup asks. */
-    boolean isSetupNewerThanTheRunningLayout()
+    public boolean isSetupNewerThanTheRunningLayout()
     {
         return setupEditDeclinedDuringRun;
     }
 
     /** The name of the configuration the last reset forgot, or null once another railway, or none, has replaced it. */
-    String getConfigurationTheResetForgot()
+    public String getConfigurationTheResetForgot()
     {
         return forgottenByTheReset;
     }
 
     /** Forgets the loaded railway at the doors that replace it, so its waiting edit cannot carry trains to the next. */
-    void forgetTheRailway()
+    public void forgetTheRailway()
     {
         setupNewerThanTheRailway(false);
 
@@ -2171,7 +2173,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      *
      * @return whether a valid layout now carries the edit
      */
-    boolean carryTheTrainsAcross(Runnable load)
+    public boolean carryTheTrainsAcross(Runnable load)
     {
         Map<String, String[]> standing = whereTheTrainsAre();
 
@@ -2211,7 +2213,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.runningLayoutSync.captureRunningLayout();
     }
 
-    void captureRunningLayout(boolean underWayToo)
+    public void captureRunningLayout(boolean underWayToo)
     {
         Exception failed = this.runningLayoutSync.captureRunningLayout(underWayToo);
 
@@ -2659,7 +2661,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      *
      * @return the note, or null where this window does not know how the running railway was built
      */
-    SettingsAsBuiltNote noteSettingsAsBuilt()
+    public SettingsAsBuiltNote noteSettingsAsBuilt()
     {
         Object railway = this.model == null ? null : this.model.getAutoLayoutIfLoaded();
 
@@ -2669,7 +2671,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Restores the record from a note (null is ignored), only for the railway the note was taken from. */
-    void putSettingsAsBuiltBack(SettingsAsBuiltNote noted)
+    public void putSettingsAsBuiltBack(SettingsAsBuiltNote noted)
     {
         if (noted == null || noted.railway != settingsBuiltFor) return;
 
@@ -2780,7 +2782,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Grays the Auto tab (index 2) and steps off it if showing; guarded because startup may not have filled the pane.
      */
-    void setAutoTabEnabled(boolean enabled)
+    public void setAutoTabEnabled(boolean enabled)
     {
         if (KeyboardTab.getTabCount() <= 2) return;
 
@@ -2902,7 +2904,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Station Settings... for a menu on the track diagram (FR-111), or null with no setup to edit here. */
-    JMenuItem stationSettingsItem(TileGraph.TileKey tile)
+    public JMenuItem stationSettingsItem(TileGraph.TileKey tile)
     {
         if (!offersStationSettings(tile)) return null;
 
@@ -2912,7 +2914,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Change Train at Bramley... or Place a Locomotive Here... for a menu on the track diagram, or null. */
-    JMenuItem trainWindowItem(TileGraph.TileKey tile)
+    public JMenuItem trainWindowItem(TileGraph.TileKey tile)
     {
         if (!offersStationSettings(tile)) return null;
 
@@ -2922,13 +2924,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The track diagram menu's heading for a square, as the editor's menu heads it. */
-    String squareHeading(TileGraph.TileKey tile)
+    public String squareHeading(TileGraph.TileKey tile)
     {
         return this.autonomyLifecycle.liveSetupPanel() == null ? getAutonomySession().describeTile(tile) : autonomyTileMenus.menuHeading(tile);
     }
 
     /** A right-click on another square moves a window already open there (FR-111). */
-    void stationWindowsFollow(TileGraph.TileKey tile)
+    public void stationWindowsFollow(TileGraph.TileKey tile)
     {
         if (autonomyTileMenus != null && tile != null) autonomyTileMenus.stationWindowsFollow(tile);
     }
@@ -3154,9 +3156,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Why autonomy may not start over this setup, or null: Start's half of `whyNoTrainMayBeSent`.  The button's enabled
-     * state goes stale (OB-057), so every way to press it asks this check.  Package-private for `RunGates`.
+     * state goes stale (OB-057), so every way to press it asks this check.  `RunGates` calls it.
      */
-    String whyAutonomyStartIsRefused()
+    public String whyAutonomyStartIsRefused()
     {
         // Checked here as well as on the tab: graying the tab is an affordance, this is the action (OB-104).
         if (isRemoteLayout()) return I18n.t("autosetup.ui.menuNoSetupPossible");
@@ -3758,6 +3760,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     volatile Map<TileGraph.TileKey, Set<TileGraph.RouteId>> blockedTrack = Collections.emptyMap();
 
+    /** The squares a standing train covers or has blocked: what the overlay box redraws when it is switched. */
+    public Set<TileGraph.TileKey> washedSquares()
+    {
+        Set<TileGraph.TileKey> held = new java.util.HashSet<>(coveredTrack.keySet());
+        held.addAll(blockedTrack.keySet());
+        return held;
+    }
+
     /** Whether a standing train has blocked this square, so the diagram can gray it, at idle and during a run. */
     public boolean isTrackBlocked(TileGraph.TileKey square)
     {
@@ -3817,7 +3827,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return roadsAt(coveredTrack, square);
     }
 
-    void refreshCoveredTrack()
+    public void refreshCoveredTrack()
     {
         this.coveredTrackView.refreshCoveredTrack();
     }
@@ -4140,7 +4150,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Puts the File menu in its four groups: Change Address; Backup and Restore; Export Log; Exit. */
-    void arrangeFileMenu()
+    public void arrangeFileMenu()
     {
         arrange(this.fileMenu, 2, new Component[] {this.changeIPMenuItem},
             new Component[] {this.backupDataMenuItem, this.restoreDataMenuItem}, new Component[] {this.exportLogMenuItem},
@@ -6945,7 +6955,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Refreshes the titles of every pop-up and editor of this window that name the configuration (FR-127). */
-    void refreshConfigurationTitles()
+    public void refreshConfigurationTitles()
     {
         if (!SwingUtilities.isEventDispatchThread())
         {
@@ -15514,7 +15524,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Sets the UI route selections to equal what's stored in the model
      */
-    void applyAutoRouteListSelections()
+    public void applyAutoRouteListSelections()
     {
         if (this.model.hasAutoLayout())
         {
@@ -15565,7 +15575,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Grays "Activate Routes" and its list while autonomy is busy, so the affordance agrees with the guard (OB-101).
      */
-    void refreshActivateRoutesControls()
+    public void refreshActivateRoutesControls()
     {
         boolean busy = theAutoTabWaits();
 
@@ -15874,7 +15884,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * that load or unload a configuration keep their own offer to stop the trains.  A load acts on the railway rather
      * than editing the setup, so it waits.
      */
-    boolean refusedWhileSomethingElseRuns()
+    public boolean refusedWhileSomethingElseRuns()
     {
         return !isAutonomyBusy() && RunGates.refuseUntilTheTrainsStop(this, this);
     }
@@ -15883,7 +15893,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Whether a graceful stop was asked for and the trains are still finishing (OB-143): the running flag is cleared
      * and neither button is enabled, so the diagram strip cannot pick its button from those.
      */
-    boolean isGracefulStopPending()
+    public boolean isGracefulStopPending()
     {
         return this.gracefulStopRequested && isAutonomyBusy();
     }
@@ -16054,7 +16064,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Grays the Return Home button and says why.  `ReturnHomeController` calls it. */
-    void disableReturnHome(String reason)
+    public void disableReturnHome(String reason)
     {
         this.returnHomeController.disable(reason);
     }
@@ -17824,7 +17834,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Whether a run holds the setup, saying so and putting the Auto tab back if so.  Event thread: it shows a dialog.
      */
-    boolean isAutoLayoutRunning()
+    public boolean isAutoLayoutRunning()
     {
         // While autonomy is busy, not only while the railway runs: Return Home plans before any train moves.
         if (!refuseWhileARunHoldsTheSetup(this)) return false;
@@ -18576,7 +18586,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     javax.swing.JMenuItem findRouteMenuItem;
 
     /** Routes > New Route...: the Add Route button's own handler, so both doors ask the same things. */
-    void newRoute()
+    public void newRoute()
     {
         AddRouteButtonActionPerformed(null);
     }
@@ -19403,12 +19413,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return held != null && held.equals(Preference.LAYOUT_FOLDER.text());
     }
     /** The preference's folder while it is held as above, else null. */
-    String heldLayoutFolder()
+    public String heldLayoutFolder()
     {
         return layoutFolderHeld() ? Preference.LAYOUT_FOLDER.text() : null;
     }
     /** Reads the layout folder again behind the spinner over c, as a layout reload does, so a held one can let go. */
-    void readTheHeldFolderAgain(Component c)
+    public void readTheHeldFolderAgain(Component c)
     {
         refreshesUnderWay.incrementAndGet();
         BusyDialog.run(c instanceof Window ? (Window) c : SwingUtilities.getWindowAncestor(c),

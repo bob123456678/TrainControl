@@ -19,6 +19,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
@@ -580,7 +581,7 @@ public class testTheTailIsPickedOnTheDiagram
             Reflect.set(TrainControlUI.class, ui, "tailAtTheLanding", "N");
 
             // The paste door is DiagramTrainKeys', which the window holds
-            final Object gestures = Reflect.get(TrainControlUI.class, ui, "diagramLocGestures");
+            final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
 
             final java.lang.reflect.Method remember =
                 Reflect.method(gestures.getClass(), "rememberPlacement", Point.class, TileKey.class);
@@ -845,7 +846,7 @@ public class testTheTailIsPickedOnTheDiagram
         Reflect.set(TrainControlUI.class, ui, "tailAtTheLanding", "N");
 
         // The paste door is DiagramTrainKeys', which the window holds
-        final Object gestures = Reflect.get(TrainControlUI.class, ui, "diagramLocGestures");
+        final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
 
         final java.lang.reflect.Method remember =
             Reflect.method(gestures.getClass(), "rememberPlacement", Point.class, TileKey.class);

@@ -17,6 +17,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -1050,18 +1051,7 @@ public class testCancelUndoesAutonomyEdits
     /** Calls the exit's fold of the running layout back into the setup (`captureRunningLayout`) on the event thread. */
     private static void foldTheRunningLayout() throws Exception
     {
-        final java.lang.reflect.Method fold = Reflect.method(TrainControlUI.class, "captureRunningLayout");
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                fold.invoke(ui);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> ((AutonomyLifecycle.Main) ui).captureRunningLayout());
     }
 
     // ---------------------------------------------------------------- the fixture
@@ -1356,10 +1346,8 @@ public class testCancelUndoesAutonomyEdits
                 + ", so a fold has nothing to write back and this claim cannot fail");
             final java.lang.reflect.Method discard = LayoutEditor.class.getDeclaredMethod("discardAutonomyWork");
             final java.lang.reflect.Method close = LayoutEditor.class.getDeclaredMethod("closeAutonomyMode");
-            final java.lang.reflect.Method fold = TrainControlUI.class.getDeclaredMethod("captureRunningLayout");
             discard.setAccessible(true);
             close.setAccessible(true);
-            fold.setAccessible(true);
             final Object[] said = {"not run", "not run"};
             SwingUtilities.invokeAndWait(() ->
             {
@@ -1368,10 +1356,10 @@ public class testCancelUndoesAutonomyEdits
                 {
                     try
                     {
-                        fold.invoke(ui);
+                        ((AutonomyLifecycle.Main) ui).captureRunningLayout();
                         said[1] = editor.isDisplayable() ? "folded with the editor open" : "folded";
                     }
-                    catch (ReflectiveOperationException failed)
+                    catch (RuntimeException failed)
                     {
                         said[1] = failed;
                     }

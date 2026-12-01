@@ -16,6 +16,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -445,7 +446,7 @@ public class testASyncOwedWaitsForTheEditor
                 {
                     ui.openLayoutEditor(PAGE, Boolean.TRUE, null);
 
-                    out[0] = (Boolean) Reflect.method(TrainControlUI.class, "anEditorIsOpenOrOnItsWay").invoke(ui);
+                    out[0] = ((RunGates.Main) ui).anEditorIsOpenOrOnItsWay();
                     out[1] = ui.editorWindows().isLayoutEditorOpen();
                     out[2] = ui.refuseWhileEditorOpen();
                 }

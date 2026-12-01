@@ -205,7 +205,7 @@ public class testTheAutoTabKeepsItsCards
         {
             Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
             return null;
-        }, () -> new Object[] {card.findPaths(), Reflect.get(TrainControlUI.class, ui, "autonomySession")});
+        }, () -> new Object[] {card.findPaths(), ui.autonomySession()});
 
         assertNotNull(seen[0], "precondition: the card did not search");
         assertNull(seen[1], "the card's search built a setup off the event thread");

@@ -17,6 +17,38 @@ import org.traincontrol.util.I18n;
  */
 final class DiagramAutonomyContextMenu extends JPopupMenu
 {    
+    /** What the diagram's autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean addAutonomyFacingItems(JPopupMenu menu, org.traincontrol.automationui.TileGraph.TileKey tile);
+        boolean anEditorIsOpenOrOnItsWay();
+        org.traincontrol.automationui.AutonomySession autonomySession();
+        JPopupMenu buildAutonomyTileMenu(org.traincontrol.automationui.TileGraph.TileKey tile);
+        boolean canStartAutonomy();
+        java.awt.Window dialogParent();
+        EditorWindows editorWindows();
+        Locomotive getActiveLoc();
+        org.traincontrol.automationui.AutonomySession getAutonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        boolean isAutonomyLoaded();
+        void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
+        void jumpToAutonomyLocTab();
+        boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
+        void pauseTrainWhileRunning(Locomotive train, boolean paused);
+        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
+        void repaintAutoLocList(boolean external);
+        void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
+        void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
+        String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
+        JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
+        StationCaptionText stationCaptions();
+        void stationWindowsFollow(org.traincontrol.automationui.TileGraph.TileKey tile);
+        JMenuItem trainWindowItem(org.traincontrol.automationui.TileGraph.TileKey tile);
+        void updateVisiblePoints();
+        String[] whyStartAndAHandSendAreRefused();
+    }
     /** Its tooltips wrapped where a line will not hold them, as it is shown (FR-112) - whatever set them. */
     @Override
     public void show(java.awt.Component invoker, int x, int y)
@@ -68,7 +100,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         // here, on the event thread, as `getAutonomyPointForTile` goes through the LAZY `getAutonomySession()`; only
         // the Point, a value, crosses to the worker.
         final Point standing = ui != null && ui.getModel() != null && ui.getModel().hasAutoLayout()
-            ? ui.stationCaptions.getAutonomyPointForTile(station != null ? station : here) : null;
+            ? ui.stationCaptions().getAutonomyPointForTile(station != null ? station : here) : null;
 
         Thread gathering = new Thread(() ->
         {
@@ -278,7 +310,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         final boolean held = ui.aRunHoldsTheSetup();
 
         // Found from the SQUARE, not the station, which is null on a pass-through Point (MT-069).
-        final Point current = ready ? ui.stationCaptions.getAutonomyPointForTile(station != null ? station : here) : null;
+        final Point current = ready ? ui.stationCaptions().getAutonomyPointForTile(station != null ? station : here) : null;
 
         // A destination, or anywhere a train stands: a copy barred as a non-destination can hold one placed by hand.
         final boolean stationHere = current != null && (current.isDestination() || current.getCurrentLocomotive() != null);

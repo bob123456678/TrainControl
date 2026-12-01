@@ -28,6 +28,35 @@ import org.traincontrol.util.I18n;
  */
 public class AutonomyMenu extends JMenu
 {
+    /** What the Autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean anEditorIsOpenOrOnItsWay();
+        AutonomyLifecycle autonomyLifecycle();
+        void autonomyMenuActed();
+        boolean autonomyMenuIsUsable();
+        void autonomySetupDeleted();
+        boolean canCreateNewLayout();
+        void createNewLayout();
+        void downloadCentralStationLayout();
+        EditorWindows editorWindows();
+        String getActiveDiagramConfiguration();
+        AutonomySession getAutonomySession();
+        AutonomyConfigurationsPanel getAutonomyViewerPanel();
+        org.traincontrol.model.ViewListener getModel();
+        boolean hasPagesToDownload();
+        boolean isCentralStationConnected();
+        boolean isRemoteLayout();
+        List<String> locomotivesMoving();
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
+        boolean refuseWhileEditorOpen();
+        void reloadActiveDiagramConfiguration();
+        void showAutonomySettingsTab();
+        String whyAutonomyIsUnavailable();
+        String whyTheSetupCannotBeRead();
+    }
     private final TrainControlUI ui;
 
     public AutonomyMenu(TrainControlUI ui)

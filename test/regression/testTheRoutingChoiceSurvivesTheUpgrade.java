@@ -836,14 +836,14 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             migrateTheStoredChoice(ui, new org.traincontrol.automation.Layout(model));
 
-            assertNull(Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "autonomySession"),
+            assertNull(ui.autonomySession(),
                 "a settings refresh built the setup");
 
             model.getAutoLayout().setPathPreference(org.traincontrol.automation.Layout.PathPreference.RANDOM);
 
             pick(ui, org.traincontrol.automation.Layout.PathPreference.MOST_POINTS);
 
-            assertNotNull(Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "autonomySession"),
+            assertNotNull(ui.autonomySession(),
                 "a person's pick did not build the setup that keeps the rule");
         });
     }
