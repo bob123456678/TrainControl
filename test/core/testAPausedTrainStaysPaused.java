@@ -15,6 +15,7 @@ import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import static support.AutoGraphs.twoWay;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -882,10 +883,7 @@ public class testAPausedTrainStaysPaused
     {
         return ("{'points': [" + station("PT A", 0, atA) + "," + station("PT B", 1, atB) + "," + station("PT C", 2, null)
             + "," + station("PT D", 3, null) + "],'edges': ["
-            + edge("PT A", "PT B") + "," + edge("PT B", "PT A") + ","
-            + edge("PT B", "PT C") + "," + edge("PT C", "PT B") + ","
-            + edge("PT C", "PT D") + "," + edge("PT D", "PT C") + ","
-            + edge("PT D", "PT A") + "," + edge("PT A", "PT D")
+            + twoWay("PT A", "PT B", "PT B", "PT C", "PT C", "PT D", "PT D", "PT A")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}").replace('\'', '"');
     }
 
@@ -893,11 +891,6 @@ public class testAPausedTrainStaysPaused
     {
         return "{'name': '" + name + "', 'station': true, 's88': " + (S88_BASE + s88Offset)
             + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + "}";
-    }
-
-    private static String edge(String from, String to)
-    {
-        return "{'start': '" + from + "', 'end': '" + to + "'}";
     }
 
     /** Whether the model logged this line, its leading spaces aside. */

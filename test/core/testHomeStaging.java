@@ -18,6 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import static org.testng.Assert.*;
+import static support.AutoGraphs.edge;
+import static support.AutoGraphs.twoWay;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -98,10 +100,7 @@ public class testHomeStaging
             + station("HS C", 2, locAtC) + ","
             + station("HS D", 3, null)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B") + ","
-            + edge("HS C", "HS D") + "," + edge("HS D", "HS C") + ","
-            + edge("HS D", "HS A") + "," + edge("HS A", "HS D")
+            + twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -258,11 +257,6 @@ public class testHomeStaging
     {
         return "{'name': '" + name + "', 'station': true, 's88': " + (S88_BASE + s88Offset)
             + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + "}";
-    }
-
-    private static String edge(String from, String to)
-    {
-        return "{'start': '" + from + "', 'end': '" + to + "'}";
     }
 
     /** The ring with HS D assigned to a named locomotive; asserts the rewrite landed. */
@@ -1112,9 +1106,7 @@ public class testHomeStaging
             + station("HS FAR", 6, atFar) + ","
             + station("HS SIDING", 7, null)
             + "],'edges': ["
-            + edge("HS HOME", "HS MID") + "," + edge("HS MID", "HS HOME") + ","
-            + edge("HS MID", "HS FAR") + "," + edge("HS FAR", "HS MID") + ","
-            + edge("HS MID", "HS SIDING") + "," + edge("HS SIDING", "HS MID")
+            + twoWay("HS HOME", "HS MID", "HS MID", "HS FAR", "HS MID", "HS SIDING")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -1558,8 +1550,7 @@ public class testHomeStaging
             + "{'name': 'LD_Z', 'station': true, 's88': " + (S88_BASE + 104)
             + ", 'loc': {'name': '" + LOC_A + "'}}"
             + "],'edges': ["
-            + edge("LD_X", "LD_Y") + "," + edge("LD_Y", "LD_X") + ","
-            + edge("LD_Y", "LD_Z") + "," + edge("LD_Z", "LD_Y")
+            + twoWay("LD_X", "LD_Y", "LD_Y", "LD_Z")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -1634,7 +1625,7 @@ public class testHomeStaging
             + "{'start': 'LK_A', 'end': 'LK_B', 'lockedges': ["
             + "{'start': 'LK_C', 'end': 'LK_D'}, {'start': 'LK_Q', 'end': 'LK_R'}]},"
             + edge("LK_B", "LK_A") + ","
-            + edge("LK_C", "LK_D") + "," + edge("LK_D", "LK_C")
+            + twoWay("LK_C", "LK_D")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -2342,10 +2333,7 @@ public class testHomeStaging
         }
 
         String config = json("{'points': [" + points + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B") + ","
-            + edge("HS C", "HS D") + "," + edge("HS D", "HS C") + ","
-            + edge("HS D", "HS A") + "," + edge("HS A", "HS D")
+            + twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
 
         for (String extra : extras)
@@ -2374,9 +2362,7 @@ public class testHomeStaging
             + station("HS B", 1, locAtB) + ","
             + t.substring(0, t.length() - 1) + ", 'terminus': true}"
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS T") + "," + edge("HS T", "HS B") + ","
-            + edge("HS T", "HS A") + "," + edge("HS A", "HS T")
+            + twoWay("HS A", "HS B", "HS B", "HS T", "HS T", "HS A")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -3598,12 +3584,7 @@ public class testHomeStaging
             + square("TD_W", 79, null, false, null) + ","
             + square("TD_Z", 84, null, true, LOC_C)
             + "],'edges': ["
-            + edge("TD_X", "TD_R") + "," + edge("TD_R", "TD_X") + ","
-            + edge("TD_R", "TD_P") + "," + edge("TD_P", "TD_R") + ","
-            + edge("TD_R", "TD_Y") + "," + edge("TD_Y", "TD_R") + ","
-            + edge("TD_P", "TD_W") + "," + edge("TD_W", "TD_P") + ","
-            + edge("TD_W", "TD_Z") + "," + edge("TD_Z", "TD_W") + ","
-            + edge("TD_W", "TD_X") + "," + edge("TD_X", "TD_W")
+            + twoWay("TD_X", "TD_R", "TD_R", "TD_P", "TD_R", "TD_Y", "TD_P", "TD_W", "TD_W", "TD_Z", "TD_W", "TD_X")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -3620,10 +3601,7 @@ public class testHomeStaging
             + square("TE_V", 82, null, false, null) + ","
             + square("TE_H", 83, null, true, null)
             + "],'edges': ["
-            + edge("TE_S", "TE_U") + "," + edge("TE_U", "TE_S") + ","
-            + edge("TE_U", "TE_H") + "," + edge("TE_H", "TE_U") + ","
-            + edge("TE_S", "TE_V") + "," + edge("TE_V", "TE_S") + ","
-            + edge("TE_V", "TE_H") + "," + edge("TE_H", "TE_V")
+            + twoWay("TE_S", "TE_U", "TE_U", "TE_H", "TE_S", "TE_V", "TE_V", "TE_H")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -3643,9 +3621,7 @@ public class testHomeStaging
             + square("TB_A", 63, null, true, LOC_B) + ","
             + square("TB_P", 64, null, true, null)
             + "],'edges': ["
-            + edge("TB_S", "TB_B") + "," + edge("TB_B", "TB_S") + ","
-            + edge("TB_B", "TB_H") + "," + edge("TB_H", "TB_B") + ","
-            + edge("TB_A", "TB_P") + "," + edge("TB_P", "TB_A") + ","
+            + twoWay("TB_S", "TB_B", "TB_B", "TB_H", "TB_A", "TB_P") + ","
             + "{'start': 'TB_B', 'end': 'TB_A', 'length': 3, 'places': [{'at': 'TB:approach', 'length': 3}]},"
             + "{'start': 'TB_A', 'end': 'TB_B', 'length': 3, 'places': [{'at': 'TB:approach', 'length': 3}]}"
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
@@ -3660,9 +3636,7 @@ public class testHomeStaging
             + square("HS H", 52, null, true, LOC_A) + ","
             + square("HS Y", 53, null, true, null)
             + "],'edges': ["
-            + edge("HS X", "HS R") + "," + edge("HS R", "HS X") + ","
-            + edge("HS R", "HS H") + "," + edge("HS H", "HS R") + ","
-            + edge("HS R", "HS Y") + "," + edge("HS Y", "HS R")
+            + twoWay("HS X", "HS R", "HS R", "HS H", "HS R", "HS Y")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -3768,8 +3742,7 @@ public class testHomeStaging
                 + ", 'terminus': true}" + ","
             + station("HS C", 2, null)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B")
+            + twoWay("HS A", "HS B", "HS B", "HS C")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
 
         assertTrue(blocked.getPoint("HS B").isTerminus(), "precondition: the only route is through HS B");
@@ -3954,8 +3927,7 @@ public class testHomeStaging
             + station("HS B", 1, null) + ","
             + station("HS C", 2, null)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B")
+            + twoWay("HS A", "HS B", "HS B", "HS C")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
 
         Point b = line.getPoint("HS B");
@@ -3991,8 +3963,7 @@ public class testHomeStaging
             + "{'name': 'Mid', 'station': false, 's88': " + (S88_BASE + 1) + "}" + ","
             + station("HS C", 2, null)
             + "],'edges': ["
-            + edge("HS A", "Mid") + "," + edge("Mid", "HS A") + ","
-            + edge("Mid", "HS C") + "," + edge("HS C", "Mid")
+            + twoWay("HS A", "Mid", "Mid", "HS C")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
 
         Point mid = line.getPoint("Mid");
@@ -4359,8 +4330,7 @@ public class testHomeStaging
             + station("HS C", 5, null) + ","
             + station("Launch", 4, LOC_B)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B") + ","
+            + twoWay("HS A", "HS B", "HS B", "HS C") + ","
             + edge("Launch", "HS A")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
 
@@ -4622,9 +4592,7 @@ public class testHomeStaging
             + "{'name': 'HS W2', 'station': true, 's88': " + (S88_BASE + 2)
             + ", 'block': 'W', 'home': '" + LOC_B + "'}"
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS A", "HS W1") + "," + edge("HS W1", "HS A") + ","
-            + edge("HS B", "HS W2") + "," + edge("HS W2", "HS B")
+            + twoWay("HS A", "HS B", "HS A", "HS W1", "HS B", "HS W2")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -4751,8 +4719,7 @@ public class testHomeStaging
             + square("HS P", 1, null, pIsAStation, LOC_A) + ","
             + square("HS B", 2, null, true, null)
             + "],'edges': ["
-            + edge("HS A", "HS P") + "," + edge("HS P", "HS A") + ","
-            + edge("HS P", "HS B") + "," + edge("HS B", "HS P")
+            + twoWay("HS A", "HS P", "HS P", "HS B")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -5087,8 +5054,7 @@ public class testHomeStaging
             + square("HS M", 8, null, true, null) + ","
             + terminus("HS T", 9)
             + "],'edges': ["
-            + edge("HS S", "HS M") + "," + edge("HS M", "HS S") + ","
-            + edge("HS M", "HS T") + "," + edge("HS T", "HS M")
+            + twoWay("HS S", "HS M", "HS M", "HS T")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -5112,8 +5078,7 @@ public class testHomeStaging
             + square("HS P2", 5, "HSP", true, null) + ","
             + square("HS Q", 6, null, true, null)
             + "],'edges': ["
-            + edge("HS P1", "HS Q") + "," + edge("HS Q", "HS P1") + ","
-            + edge("HS P2", "HS Q") + "," + edge("HS Q", "HS P2")
+            + twoWay("HS P1", "HS Q", "HS P2", "HS Q")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -5135,9 +5100,7 @@ public class testHomeStaging
             + square("HS W1", null, "HSW", false, null) + ","
             + square("HS W2", null, "HSW", false, locOnW2)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B") + ","
-            + edge("HS W1", "HS W2") + "," + edge("HS W2", "HS W1")
+            + twoWay("HS A", "HS B", "HS B", "HS C", "HS W1", "HS W2")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -5157,11 +5120,7 @@ public class testHomeStaging
             + square("HS D", 3, null, true, null) + ","
             + square("HS W2", 2, null, false, null)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B") + ","
-            + edge("HS C", "HS D") + "," + edge("HS D", "HS C") + ","
-            + edge("HS D", "HS A") + "," + edge("HS A", "HS D") + ","
-            + edge("HS W2", "HS D") + "," + edge("HS D", "HS W2")
+            + twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A", "HS W2", "HS D")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -5179,8 +5138,7 @@ public class testHomeStaging
             + square("HS X", 1, null, false, LOC_B) + ","
             + square("HS W", 2, null, false, null)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS X", "HS W") + "," + edge("HS W", "HS X")
+            + twoWay("HS A", "HS B", "HS X", "HS W")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
     }
 
@@ -5509,8 +5467,7 @@ public class testHomeStaging
             + square("HS B", 0, null, true, null) + ","
             + square("HS C", 2, null, true, null)
             + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS A") + ","
-            + edge("HS B", "HS C") + "," + edge("HS C", "HS B")
+            + twoWay("HS A", "HS B", "HS B", "HS C")
             + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
 
         assertEquals(layout.getPoint("HS B").getS88(), layout.getPoint("HS A").getS88(),
