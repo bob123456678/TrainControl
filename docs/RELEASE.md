@@ -42,6 +42,9 @@ pictures).  `docs/tools/release-tree.sh` computes that tree, so a release never 
 
 10. On Adam's word: `git branch -f master release`, `git push origin master` (a fast forward), `git branch -D release`.
 11. Adam tags `vX_Y_Z` on `master` and uploads the jar.
+    - The GitHub release is not marked pre-release: the update check reads `/releases/latest`, which skips pre-releases and drafts.
+    - Its name carries `vX.Y.Z`.
+    - The jar is its first asset: the updater takes asset 0 and checks its size and `sha256:` digest where GitHub gives them.
 
 ## After
 
