@@ -102,9 +102,7 @@ public class testARenameReachesTheTimetableOnScreen
 
         try
         {
-            java.lang.reflect.Method signature = Reflect.method(TrainControlUI.class, "timetableSignature", List.class);
-
-            String before = (String) signature.invoke(ui[0], layout.getTimetableSnapshot());
+            String before = ui[0].timetableSignature(layout.getTimetableSnapshot());
 
             assertTrue(before.contains(BEFORE),
                 "precondition: the key does not name the locomotive, so a rename could not move it");
@@ -125,7 +123,7 @@ public class testARenameReachesTheTimetableOnScreen
                 "the timetable entry still names the old locomotive");
 
             // AND THE REDRAW.
-            String after = (String) signature.invoke(ui[0], layout.getTimetableSnapshot());
+            String after = ui[0].timetableSignature(layout.getTimetableSnapshot());
 
             assertNotEquals(after, before,
                 "the key repaintTimetable skips its redraw on is unchanged by a rename, so the table "

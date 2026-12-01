@@ -40,6 +40,15 @@ import org.traincontrol.util.Util;
  */
 public final class LocomotiveIconActions
 {
+    /** What the icon actions ask of the main window, which is also their dialogs' parent (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
+        void clearLocIcon(Locomotive l);
+        void repaintLoc(boolean force, java.util.List<Locomotive> updatedLocs);
+        void repaintMappings(java.util.List<Locomotive> forceUpdateLoc, boolean updateIcon);
+    }
     private final TrainControlUI ui;
 
     LocomotiveIconActions(TrainControlUI ui)

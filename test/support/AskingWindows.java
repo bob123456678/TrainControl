@@ -265,7 +265,7 @@ public final class AskingWindows
     public static void renameInSettings(TrainControlUI ui, org.traincontrol.base.Locomotive train, String name)
         throws Exception
     {
-        final Object actions = Reflect.get(TrainControlUI.class, ui, "locomotiveActions");
+        final Object actions = ui.locomotiveActions();
 
         final java.lang.reflect.Method write = Reflect.method(actions.getClass(), "writeNameAndAddress",
             Component.class, org.traincontrol.base.Locomotive.class, String.class, String.class,

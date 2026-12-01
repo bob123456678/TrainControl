@@ -305,12 +305,10 @@ public class testPicturesAreSharpOnAScaledScreen
 
         javax.swing.JTabbedPane tabs = (javax.swing.JTabbedPane) support.Reflect.get(TrainControlUI.class, ui,
             "KeyboardTab");
-        java.lang.reflect.Method page = support.Reflect.method(TrainControlUI.class, "switchLocMapping", int.class);
-
-        onTheWindow(page, 3);
+        SwingUtilities.invokeAndWait(() -> ui.switchLocMapping(3));
         assertEquals(differing(onClear(((ImageIcon) tabs.getIconAt(0)).getImage()), oldBadge("3")), 0,
             "the locomotive tab's badge for page 3");
-        onTheWindow(page, 1);
+        SwingUtilities.invokeAndWait(() -> ui.switchLocMapping(1));
 
         // A real keyboard button showing a locomotive with a picture
         java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), "d191-button.png");
@@ -324,9 +322,7 @@ public class testPicturesAreSharpOnAScaledScreen
 
         String url = file.toURI().toURL().toString();
         Locomotive loc = model.getLocomotives().get(0);
-        @SuppressWarnings("unchecked")
-        java.util.Map<JButton, Locomotive> keys = (java.util.Map<JButton, Locomotive>)
-            support.Reflect.method(TrainControlUI.class, "currentLocMapping").invoke(ui);
+        java.util.Map<JButton, Locomotive> keys = ui.currentLocMapping();
         JButton button = keys.keySet().iterator().next();
         Locomotive had = keys.get(button);
         String urlWas = loc.getImageURL(), textWas = button.getText();

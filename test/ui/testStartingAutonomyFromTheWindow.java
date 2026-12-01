@@ -485,14 +485,12 @@ public class testStartingAutonomyFromTheWindow
             java.nio.file.Files.write(file, text.replace(".text=Inner Loop", ".text=Inner Loop " + System.nanoTime())
                 .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
 
-            final Object shown = Components.onTheEventThread(() ->
-                Reflect.method(TrainControlUI.class, "shownDiagram").invoke(ui));
+            final org.traincontrol.base.LayoutDiagram shown = Components.onTheEventThread(() -> ui.shownDiagram());
 
             model.refreshLayouts();
 
             // As a sync ends: the windows drawn again at once, the follow posted
-            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "redrawRouteSquaresOrRebuild",
-                org.traincontrol.base.LayoutDiagram.class).invoke(ui, shown));
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(shown));
 
             Settle.theDiagram(ui);
         }
