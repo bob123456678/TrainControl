@@ -1260,11 +1260,13 @@ public class testLocIconCrop
         }
         finally
         {
-            if (model != null) power.set(model, true);
-
             closeTheWindow(ui);
 
-            if (model != null) model.stop();
+            if (model != null)
+            {
+                power.set(model, true);
+                model.stop();
+            }
 
             if (sandbox != null) sandbox.close();
         }

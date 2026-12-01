@@ -64,7 +64,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 
         item = new JMenuItem(I18n.t("loc.ui.menuEditFunctions"));
         item.addActionListener(event -> ui.openLocomotiveSettings(loc, LocomotiveSettingsWindow.Tab.FUNCTIONS,
-            function == null ? 0 : function));
+            function == null ? Integer.valueOf(0) : function));
         menu.add(item);
         menu.addSeparator();
         // With the power off only (OB-392), and the grayed item says why
