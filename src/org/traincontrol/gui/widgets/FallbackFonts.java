@@ -27,7 +27,7 @@ public final class FallbackFonts
     private static Predicate<String> installed;
     private static Set<String> families;
 
-    /** Applies the rule to each component as it is shown, a window each time it opens, or added; called once. */
+    /** Applies the rule to each component as it is shown or added; called once. */
     public static void install()
     {
         Toolkit.getDefaultToolkit().addAWTEventListener(e ->
@@ -54,10 +54,7 @@ public final class FallbackFonts
         if (c instanceof Container) for (Component child : ((Container) c).getComponents()) apply(child);
     }
 
-    /**
-     * The font, or for a missing Segoe UI or Tahoma the look and feel's: semibold for Semibold, bold for Black, with
-     * the written font's other attributes, such as an underline.
-     */
+    /** A missing Segoe UI or Tahoma becomes the look and feel's, attributes kept; Semibold semibold, Black bold. */
     public static Font replacement(Font f)
     {
         String name = f == null ? "" : f.getName();
