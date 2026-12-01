@@ -2407,6 +2407,44 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * One of everything on two pages, saved: Main 4,4 a named station with a length, a direction, a protecting signal at
+     * 5,4, a caption at 4,5 and a block on Yard 1,1, a doorway at 6,6 paired with Yard 2,2, Yard excluded, and a
+     * placement in the active configuration.  Answers Yard 1,1, the station Main 4,4 blocks on.
+     */
+    private TileKey oneOfEverythingOnTwoPagesSaved() throws IOException
+    {
+        store.setPageIds(twoPages());
+
+        TileKey moving = new TileKey("Main", 4, 4);
+        TileKey signal = new TileKey("Main", 5, 4);
+        TileKey plaque = new TileKey("Main", 4, 5);
+        TileKey doorway = new TileKey("Main", 6, 6);
+        TileKey elsewhere = new TileKey("Yard", 1, 1);
+        TileKey farDoor = new TileKey("Yard", 2, 2);
+
+        store.setPointName(moving, "Platform One");
+        store.setStation(moving, true);
+        store.setTileLength(moving, 14);
+        store.setTileDirection(moving, new RouteId(0, 0), Direction.TOWARD_B);
+        store.setProtectingSignals(moving, java.util.Arrays.asList(signal));
+        store.setCaption(plaque, moving);
+        store.setBlockingPoints(moving, java.util.Arrays.asList(elsewhere));
+        store.pairPortals(doorway, farDoor);
+
+        store.setPointName(elsewhere, "Yard Throat");
+        store.setStation(elsewhere, true);
+        store.setTileLength(elsewhere, 3);
+
+        store.setPageExcluded("Yard", true);
+        store.createConfiguration("Only", null);
+        store.setActiveConfiguration("Only");
+        place(store.getConfiguration("Only"), "Main:4,4", "BR 232");
+        store.save();
+
+        return elsewhere;
+    }
+
+    /**
      * Two pages, by the numbering a file would have been written under.
      */
     private java.util.Map<String, String> twoPages()
@@ -2428,36 +2466,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenamedPageSurvivesASaveAndLoad() throws IOException
     {
-        store.setPageIds(twoPages());
-
-        TileKey moving = new TileKey("Main", 4, 4);
-        TileKey signal = new TileKey("Main", 5, 4);
-        TileKey plaque = new TileKey("Main", 4, 5);
-        TileKey doorway = new TileKey("Main", 6, 6);
-
-        TileKey elsewhere = new TileKey("Yard", 1, 1);
-        TileKey farDoor = new TileKey("Yard", 2, 2);
-
-        store.setPointName(moving, "Platform One");
-        store.setStation(moving, true);
-        store.setTileLength(moving, 14);
-        store.setTileDirection(moving, new RouteId(0, 0), Direction.TOWARD_B);
-        store.setProtectingSignals(moving, java.util.Arrays.asList(signal));
-        store.setCaption(plaque, moving);
-        store.setBlockingPoints(moving, java.util.Arrays.asList(elsewhere));
-        store.pairPortals(doorway, farDoor);
-
-        store.setPointName(elsewhere, "Yard Throat");
-        store.setStation(elsewhere, true);
-        store.setTileLength(elsewhere, 3);
-
-        store.setPageExcluded("Yard", true);
-
-        store.createConfiguration("Only", null);
-        store.setActiveConfiguration("Only");
-        place(store.getConfiguration("Only"), "Main:4,4", "BR 232");
-
-        store.save();
+        TileKey elsewhere = oneOfEverythingOnTwoPagesSaved();
 
         // the mutation
         store.renamePage("Main", "Mainline");
@@ -2494,33 +2503,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenamedPageSurvivesTheOnDiskDoor() throws IOException
     {
-        store.setPageIds(twoPages());
-
-        TileKey moving = new TileKey("Main", 4, 4);
-        TileKey signal = new TileKey("Main", 5, 4);
-        TileKey plaque = new TileKey("Main", 4, 5);
-        TileKey doorway = new TileKey("Main", 6, 6);
-        TileKey elsewhere = new TileKey("Yard", 1, 1);
-        TileKey farDoor = new TileKey("Yard", 2, 2);
-
-        store.setPointName(moving, "Platform One");
-        store.setStation(moving, true);
-        store.setTileLength(moving, 14);
-        store.setTileDirection(moving, new RouteId(0, 0), Direction.TOWARD_B);
-        store.setProtectingSignals(moving, java.util.Arrays.asList(signal));
-        store.setCaption(plaque, moving);
-        store.setBlockingPoints(moving, java.util.Arrays.asList(elsewhere));
-        store.pairPortals(doorway, farDoor);
-
-        store.setPointName(elsewhere, "Yard Throat");
-        store.setStation(elsewhere, true);
-        store.setTileLength(elsewhere, 3);
-
-        store.setPageExcluded("Yard", true);
-        store.createConfiguration("Only", null);
-        store.setActiveConfiguration("Only");
-        place(store.getConfiguration("Only"), "Main:4,4", "BR 232");
-        store.save();
+        TileKey elsewhere = oneOfEverythingOnTwoPagesSaved();
 
         // the mutation, by the door the window uses when no session is open
         assertTrue(AutonomyCompanionStore.renamePageOnDisk(layout, "Main", "Mainline"),

@@ -1403,16 +1403,14 @@ public class testAutonomyDiagramReducer
     }
 
     /**
-     * A - switch - {straight on, over the top} - switch - B, an ordinary passing loop, reduced:
-     *
-     *        (2,0)-(3,0)-(4,0)-(5,0)      the loop, over the top
-     *       /                       \
-     *  A(0,1)-(1,1)-SW-(3,1)-(4,1)-SW-B(6,1)
-     *
-     * Both switches open both ways: their toes face each other, so the far one would refuse every trailing move.
+     * A - switch - {straight on, over the top} - switch - B, an ordinary passing loop, reduced, both switches open both
+     * ways: their toes face each other, so the far one would refuse every trailing move.
      */
     private GraphReducer passingLoop() throws IOException
     {
+        //        (2,0)-(3,0)-(4,0)-(5,0)      the loop, over the top
+        //       /                       \
+        //  A(0,1)-(1,1)-SW-(3,1)-(4,1)-SW-B(6,1)
         LayoutDiagram page = page("main", 10, 5);
 
         feedback(page, 0, 1, 11);
