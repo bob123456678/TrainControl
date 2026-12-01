@@ -78,6 +78,52 @@ public class testDiagramResize
     }
 
     /**
+     * Each shift at column or row 2 moves every tile past it one square, its own coordinates with it, and leaves those
+     * before it; a left or up shift takes out what stood on that column or row (FR-277: the four share one walk).
+     *
+     * MUTATION: walk an insert forward from the start in `LayoutDiagram.shiftAcross`, or leave a row shift's `setY` out,
+     * and this fails.
+     */
+    @Test
+    public void testEachShiftMovesEveryTilePastItOneSquare() throws Exception
+    {
+        assertEquals(tilesAfter("right"), "1:1,1 2:3,1 3:4,1 4:1,2 5:1,3");
+        assertEquals(tilesAfter("down"), "1:1,1 2:2,1 3:3,1 4:1,3 5:1,4");
+        assertEquals(tilesAfter("left"), "1:1,1 3:2,1 4:1,2 5:1,3");
+        assertEquals(tilesAfter("up"), "1:1,1 2:2,1 3:3,1 5:1,2");
+    }
+
+    /** Tiles addressed 1 to 5 at (1,1) (2,1) (3,1) (1,2) (1,3), as "address:x,y" after one shift at 2, by address. */
+    private static String tilesAfter(String shift) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("test", 6, 6, null, null);
+        int[][] at = {{1, 1}, {2, 1}, {3, 1}, {1, 2}, {1, 3}};
+
+        for (int i = 0; i < at.length; i++)
+        {
+            page.addComponent(new LayoutDiagramComponent(componentType.STRAIGHT, at[i][0], at[i][1], 0, 0, i + 1, i + 1,
+                accessoryDecoderType.MM2), at[i][0], at[i][1]);
+        }
+
+        page.checkBounds();
+
+        if ("right".equals(shift)) page.shiftRight(2);
+        if ("down".equals(shift)) page.shiftDown(2);
+        if ("left".equals(shift)) page.shiftLeft(2);
+        if ("up".equals(shift)) page.shiftUp(2);
+
+        java.util.TreeMap<Integer, String> byAddress = new java.util.TreeMap<>();
+
+        for (LayoutDiagramComponent tile : page.getAll())
+        {
+            assertSame(page.getComponent(tile.getX(), tile.getY()), tile, "a tile's coordinates are not its square");
+            byAddress.put(tile.getAddress(), tile.getAddress() + ":" + tile.getX() + "," + tile.getY());
+        }
+
+        return String.join(" ", byAddress.values());
+    }
+
+    /**
      * Track on an edge means the diagram cannot shrink.
      */
     @Test

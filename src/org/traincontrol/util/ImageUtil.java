@@ -82,37 +82,21 @@ public class ImageUtil
     public static BufferedImage generateImageWithRect(String text, Color textColor, Font font, int width, int height, int xOffset, int yOffset,
             int widthAdjust, int heightAdjust)
     {
-        // Create a BufferedImage with transparency
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-
-        Graphics2D g2d = image.createGraphics();
-
-        // Set the background to be transparent
-        g2d.setComposite(AlphaComposite.Clear);
-        g2d.fillRect(0, 0, width, height);
-
-        g2d.setComposite(AlphaComposite.Src);
-        g2d.setColor(textColor);
-        g2d.setFont(font);
-
-        // Calculate the position to center the text
-        FontMetrics fontMetrics = g2d.getFontMetrics();
-        int x = (width - fontMetrics.stringWidth(text)) / 2 + xOffset;
-        int y = (height - fontMetrics.getHeight()) / 2 + fontMetrics.getAscent() + yOffset;
-
-        g2d.fillRect(x, y - fontMetrics.getAscent(), fontMetrics.stringWidth(text) + widthAdjust, fontMetrics.getHeight() + heightAdjust);
-
-        g2d.dispose();
-
-        return image;
+        return generateCentered(text, textColor, font, width, height, xOffset, yOffset, widthAdjust, heightAdjust, true);
     }
-    
+
     /**
      * Generates an image with text with the passed font and offset relative to the center of the canvas
      */
     public static BufferedImage generateImageWithText(String text, Color textColor, Font font, int width, int height, int xOffset, int yOffset)
     {
-        // Create a BufferedImage with transparency
+        return generateCentered(text, textColor, font, width, height, xOffset, yOffset, 0, 0, false);
+    }
+
+    /** The text, or with rect a box its size plus the adjusts, centered plus the offsets on a clear canvas. */
+    private static BufferedImage generateCentered(String text, Color textColor, Font font, int width, int height,
+        int xOffset, int yOffset, int widthAdjust, int heightAdjust, boolean rect)
+    {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 
         Graphics2D g2d = image.createGraphics();
@@ -125,12 +109,13 @@ public class ImageUtil
         g2d.setColor(textColor);
         g2d.setFont(font);
 
-        // Calculate the position to center the text
         FontMetrics fontMetrics = g2d.getFontMetrics();
         int x = (width - fontMetrics.stringWidth(text)) / 2 + xOffset;
         int y = (height - fontMetrics.getHeight()) / 2 + fontMetrics.getAscent() + yOffset;
 
-        g2d.drawString(text, x, y);
+        if (rect) g2d.fillRect(x, y - fontMetrics.getAscent(), fontMetrics.stringWidth(text) + widthAdjust,
+            fontMetrics.getHeight() + heightAdjust);
+        else g2d.drawString(text, x, y);
 
         g2d.dispose();
 

@@ -1614,48 +1614,26 @@ public final class CS2File
 
                         // An item of no known type, or a train command without its locomotive, is left out, as a func
                         // item is; a train command must say what it is, or its route is skipped
-                        if (item.has("lok") && "speed".equals(item.getString("typ")) && item.has("lok"))
+                        // A "func" item is not read: the JSON does not appear to convey the function number (only the
+                        // icon, which is non-unique).
+                        if (item.has("lok")
+                            && ("speed".equals(item.getString("typ")) || "dir".equals(item.getString("typ"))))
                         {
                             String locName = routeLocomotiveName(item, locs, heldBack);
 
                             if (locName != null)
                             {
-                                int speed = 0;
-
-                                // wert is speed, default 0
-                                if (item.has("wert"))
-                                {
-                                    speed = (int) ((item.getDouble("wert") / 1000.0) * 100.0); // check this: round down to nearest integer, ensure number is 0-100
-                                }
-
-                                RouteCommand rc = RouteCommand.RouteCommandLocomotiveSpeed(locName, speed);
+                                // Speed: wert is speed, default 0 (check this: round down, ensure number is 0-100).
+                                // Direction: wert 1, as a number or as text, is backward; 0, omitted or other is forward.
+                                RouteCommand rc = "speed".equals(item.getString("typ"))
+                                    ? RouteCommand.RouteCommandLocomotiveSpeed(locName,
+                                        item.has("wert") ? (int) ((item.getDouble("wert") / 1000.0) * 100.0) : 0)
+                                    : RouteCommand.RouteCommandLocomotiveDirection(locName, item.optDouble("wert", 0) == 1
+                                        ? Locomotive.locDirection.DIR_BACKWARD : Locomotive.locDirection.DIR_FORWARD);
 
                                 if (item.has("sekunde") && item.getFloat("sekunde") > 0)
                                 {
                                     // Fix lossy conversion from float to int
-                                    rc.setDelay(Float.valueOf(item.getFloat("sekunde") * 1000).intValue());
-                                }
-
-                                r.addItem(rc);
-                            }
-                        }
-
-                        // A "func" item is not read: the JSON does not appear to convey the function number (only the
-                        // icon, which is non-unique).
-                        else if (item.has("lok") && "dir".equals(item.getString("typ")) && item.has("lok"))
-                        {
-                            String locName = routeLocomotiveName(item, locs, heldBack);
-
-                            if (locName != null)
-                            {
-                                // wert 1, as a number or as text, is backward; 0, omitted or any other value is forward
-                                Locomotive.locDirection dir = item.optDouble("wert", 0) == 1
-                                    ? Locomotive.locDirection.DIR_BACKWARD : Locomotive.locDirection.DIR_FORWARD;
-
-                                RouteCommand rc = RouteCommand.RouteCommandLocomotiveDirection(locName, dir);
-
-                                if (item.has("sekunde") && item.getFloat("sekunde") > 0)
-                                {
                                     rc.setDelay(Float.valueOf(item.getFloat("sekunde") * 1000).intValue());
                                 }
 
@@ -1740,7 +1718,10 @@ public final class CS2File
                                         r.addItem(lastForItem);
                                     }
                                 }
-                                else if ("2".equals(item.getString("stellung")))
+                                // Stellung 3 differs from 2 only in the second address's setting; unclear how it
+                                // differs from 1, seems to only be used by certain signals
+                                else if ("2".equals(item.getString("stellung"))
+                                    || "3".equals(item.getString("stellung")))
                                 {
                                     lastForItem =
                                         RouteCommand.RouteCommandAccessory(address, protocol, false);
@@ -1758,30 +1739,8 @@ public final class CS2File
                                             lastForItem.setDelay(MarklinRoute.THREEWAY_ROUTE_DELAY_MS);
                                         }
 
-                                        lastForItem =
-                                            RouteCommand.RouteCommandAccessory(address + 1, protocol, true);
-
-                                        r.addItem(lastForItem);
-                                    }
-                                }
-                                // Unclear how this differs from 1, seems to only be used by certain signals
-                                else if ("3".equals(item.getString("stellung")))
-                                {
-                                    lastForItem =
-                                        RouteCommand.RouteCommandAccessory(address, protocol, false);
-
-                                    r.addItem(lastForItem);
-
-                                    if (3 == accessory.getInt("states"))
-                                    {
-                                        // Turnouts only - see stellung 2 above
-                                        if ("dreiwegweiche".equals(accessory.getString("typ")))
-                                        {
-                                            lastForItem.setDelay(MarklinRoute.THREEWAY_ROUTE_DELAY_MS);
-                                        }
-
-                                        lastForItem =
-                                            RouteCommand.RouteCommandAccessory(address + 1, protocol, false);
+                                        lastForItem = RouteCommand.RouteCommandAccessory(address + 1, protocol,
+                                            "2".equals(item.getString("stellung")));
 
                                         r.addItem(lastForItem);
                                     }
