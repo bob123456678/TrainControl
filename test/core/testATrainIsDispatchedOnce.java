@@ -3522,14 +3522,7 @@ public class testATrainIsDispatchedOnce
 
                 letGo.countDown();
 
-                try
-                {
-                    handedOver.await(10, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                awaitQuietly(handedOver, 10);
             }
 
             read.add(map);
@@ -3547,14 +3540,7 @@ public class testATrainIsDispatchedOnce
                 {
                     atHandOver.countDown();
 
-                    try
-                    {
-                        letGo.await(15, TimeUnit.SECONDS);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
+                    awaitQuietly(letGo, 15);
                 }
 
                 return super.put(key, value);
@@ -3635,6 +3621,39 @@ public class testATrainIsDispatchedOnce
         }
 
         return false;
+    }
+
+    /** Waits for the latch up to the seconds given; an interrupt ends the wait and is kept. */
+    private static void awaitQuietly(java.util.concurrent.CountDownLatch latch, int seconds)
+    {
+        try
+        {
+            latch.await(seconds, TimeUnit.SECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** A started daemon thread that holds the monitor, `held` counted down, until `release` or the seconds pass. */
+    private static Thread holdingTheMonitor(final Object monitor, final java.util.concurrent.CountDownLatch held,
+        final java.util.concurrent.CountDownLatch release, final int seconds, String name)
+    {
+        Thread holder = new Thread(() ->
+        {
+            synchronized (monitor)
+            {
+                held.countDown();
+
+                awaitQuietly(release, seconds);
+            }
+        }, name);
+
+        holder.setDaemon(true);
+        holder.start();
+
+        return holder;
     }
 
     private static void swap(Layout layout, String field, Object value) throws Exception
@@ -3733,25 +3752,7 @@ public class testATrainIsDispatchedOnce
         final java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
 
-        Thread arrival = new Thread(() ->
-        {
-            synchronized (journeys)
-            {
-                holding.countDown();
-
-                try
-                {
-                    release.await(20, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            }
-        }, "an arrival holding the journeys' lock");
-
-        arrival.setDaemon(true);
-        arrival.start();
+        Thread arrival = holdingTheMonitor(journeys, holding, release, 20, "an arrival holding the journeys' lock");
 
         try
         {
@@ -3864,14 +3865,7 @@ public class testATrainIsDispatchedOnce
 
                 atItsEnd.countDown();
 
-                try
-                {
-                    release.await(10, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                awaitQuietly(release, 10);
             }
 
             @Override
@@ -4373,25 +4367,7 @@ public class testATrainIsDispatchedOnce
             // THE PAUSE'S MONITOR TAKEN, so the stop below clears `running` and the loop cannot yet leave
             final Object pause = field(rail, "entryPause");
 
-            holding = new Thread(() ->
-            {
-                synchronized (pause)
-                {
-                    held.countDown();
-
-                    try
-                    {
-                        release.await(20, TimeUnit.SECONDS);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-            }, "holding the pause");
-
-            holding.setDaemon(true);
-            holding.start();
+            holding = holdingTheMonitor(pause, held, release, 20, "holding the pause");
 
             assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the pause's monitor was not taken");
 
@@ -4493,25 +4469,7 @@ public class testATrainIsDispatchedOnce
 
             final Object pause = field(rail, "entryPause");
 
-            holding = new Thread(() ->
-            {
-                synchronized (pause)
-                {
-                    held.countDown();
-
-                    try
-                    {
-                        release.await(20, TimeUnit.SECONDS);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-            }, "holding the pause");
-
-            holding.setDaemon(true);
-            holding.start();
+            holding = holdingTheMonitor(pause, held, release, 20, "holding the pause");
 
             assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the pause's monitor was not taken");
 
