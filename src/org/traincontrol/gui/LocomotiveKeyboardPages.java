@@ -34,6 +34,9 @@ public final class LocomotiveKeyboardPages
     /** FlatLightLaf's accent blue, written down because the UIManager key has changed name between FlatLaf releases. */
     private static final Color PAGE_BADGE_BLUE = new Color(0x26, 0x75, 0xBF);
 
+    private static final Font PAGE_BADGE_FONT =
+        org.traincontrol.gui.widgets.FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 10));
+
     /** What the pages read and change of the main window. */
     interface Keyboard
     {
@@ -453,7 +456,7 @@ public final class LocomotiveKeyboardPages
         // Laid out at the tab icon's size, then scaled to the picture's, which a sharp copy makes larger
         double scale = (double) icon.getHeight() / TrainControlUI.TAB_ICON_CONTROL.getIconHeight();
         g.scale(scale, scale);
-        g.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        g.setFont(PAGE_BADGE_FONT);
 
         // Centered on the digits' ink: font metrics' leading and side bearings put them a pixel off
         java.awt.font.GlyphVector glyphs = g.getFont().createGlyphVector(g.getFontRenderContext(), text);

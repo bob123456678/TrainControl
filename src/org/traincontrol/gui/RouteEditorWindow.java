@@ -73,6 +73,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -4987,7 +4988,7 @@ public class RouteEditorWindow extends JFrame
                     int level = line < lines.size() ? levelOf(lines.get(line).group) : 0;
 
                     out.setBorder(BorderFactory.createEmptyBorder(0, 4 + level * INSET_LEFT + 10, 0, 0));
-                    out.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+                    out.setFont(FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14)));
                     out.setIcon(null);
                     out.setToolTipText(null);
 

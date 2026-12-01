@@ -29,7 +29,6 @@ public final class UiStyle
     public static String withoutColon(String text)
     {
         String t = text.trim();
-
         return t.endsWith(":") ? t.substring(0, t.length() - 1).trim() : t;
     }
 
@@ -37,9 +36,7 @@ public final class UiStyle
     public static JLabel label(String text)
     {
         JLabel l = new JLabel(text);
-
         style(l);
-
         return l;
     }
 
@@ -47,10 +44,8 @@ public final class UiStyle
     public static JLabel blackLabel(String text)
     {
         JLabel l = new JLabel(text);
-
         l.setFont(LABEL_FONT);
         l.setForeground(Color.BLACK);
-
         return l;
     }
 
@@ -58,9 +53,7 @@ public final class UiStyle
     public static JLabel heading(String text)
     {
         JLabel l = new JLabel(text);
-
         styleHeading(l);
-
         return l;
     }
 
@@ -68,7 +61,6 @@ public final class UiStyle
     public static <T extends javax.swing.AbstractButton> T button(T b)
     {
         b.setFont(BUTTON_FONT);
-
         return b;
     }
 

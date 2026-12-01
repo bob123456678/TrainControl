@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
+import org.traincontrol.gui.widgets.FallbackFonts;
 import java.awt.geom.Area;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Objects;
@@ -68,21 +69,13 @@ public class CurrentKeyRow extends JComponent
     /** Measured as drawn (anti-aliased, fractional advances), so a width taken here is the width on screen. */
     private static final FontRenderContext FRC = new FontRenderContext(null, true, true);
 
-    /** The keycap's letter: medium weight - Segoe UI Semibold, and bold of the plain family where that is not installed. */
-    private static final Font KEY_FONT = keyFont();
+    /** The keycap's letter: medium weight, Segoe UI Semibold or the look and feel's semibold font (FR-280). */
+    private static final Font KEY_FONT =
+        FallbackFonts.replacement(new Font("Segoe UI Semibold", Font.PLAIN, 12).deriveFont(SIZE));
 
     /** The decoder pill's words. */
-    private static final Font TEXT_FONT = new Font("Segoe UI", Font.PLAIN, 12).deriveFont(DECODER_SIZE);
-
-    private static Font keyFont()
-    {
-        Font semibold = new Font("Segoe UI Semibold", Font.PLAIN, 12).deriveFont(SIZE);
-
-        // A name that is not installed does not fail, it resolves to Dialog - so ask what came back
-        if ("Segoe UI Semibold".equalsIgnoreCase(semibold.getFamily())) return semibold;
-
-        return new Font("Segoe UI", Font.BOLD, 12).deriveFont(SIZE);
-    }
+    private static final Font TEXT_FONT =
+        FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 12).deriveFont(DECODER_SIZE));
 
     /**
      * The two fonts the pills are drawn in, so a test can ask what size they are.  The page's words have no font of

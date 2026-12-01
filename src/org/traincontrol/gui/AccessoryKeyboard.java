@@ -20,6 +20,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.gui.widgets.HandPointer;
 
 /**
@@ -48,8 +49,8 @@ public class AccessoryKeyboard extends JPanel
         return new Color(0xF0, 0xF0, 0xF0);
     }
 
-    private static final Font NUMBER_FONT = new Font("Segoe UI", Font.BOLD, 12);
-    public static final Font COUNT_FONT = new Font("Segoe UI", Font.PLAIN, 11);
+    private static final Font NUMBER_FONT = FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 12));
+    public static final Font COUNT_FONT = FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 11));
     private static final int KEY_HEIGHT = 43;
     private static final int NUMBER_HEIGHT = 16;
     private static final int TAB_HEIGHT = 26;
