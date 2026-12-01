@@ -61,15 +61,11 @@ public class testACutTrainArrivesTheWayItWouldDrive
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 

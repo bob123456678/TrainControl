@@ -1502,22 +1502,7 @@ public class testStartingAutonomyFromTheWindow
      */
     private static AbstractButton diagramItem(final TileKey square, String text) throws Exception
     {
-        final Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
-
-        final java.lang.reflect.Method gather =
-            Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
-
-        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
-            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions"));
-
-        make.setAccessible(true);
-
-        final Point standing = Components.onTheEventThread(() -> ui.stationCaptions().getAutonomyPointForTile(square));
-
-        final Object options = gather.invoke(null, ui, standing);
-
-        javax.swing.JPopupMenu menu = Components.onTheEventThread(
-            () -> (javax.swing.JPopupMenu) make.newInstance(ui, square, square, options));
+        javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
 
         AbstractButton item = Components.withText(menu, text);
 

@@ -85,15 +85,11 @@ public class testTheTrainIsShownAsALine
         // clock stopped, and `LayoutSandbox` copies what it names before anything reads it.
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
