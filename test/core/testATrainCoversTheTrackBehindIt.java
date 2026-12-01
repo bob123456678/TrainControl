@@ -80,19 +80,10 @@ public class testATrainCoversTheTrackBehindIt
 
         // A THROUGH POINT with track either side (two arrival sides, a real choice) and a DEAD END with one, which
         // answers itself.  Built with coordinates, as the sibling tests are, because sidesOf reads the grid.
-        Point middle = point(layout, "WAMID" + tag, true);
-        Point west = point(layout, "WAW" + tag, true);
-        Point east = point(layout, "WAE" + tag, true);
-        Point buffer = point(layout, "WABUF" + tag, true);
-
-        west.setX(0);
-        west.setY(0);
-        middle.setX(10);
-        middle.setY(0);
-        east.setX(20);
-        east.setY(0);
-        buffer.setX(30);
-        buffer.setY(0);
+        Point middle = at(point(layout, "WAMID" + tag, true), 10, 0);
+        Point west = at(point(layout, "WAW" + tag, true), 0, 0);
+        Point east = at(point(layout, "WAE" + tag, true), 20, 0);
+        Point buffer = at(point(layout, "WABUF" + tag, true), 30, 0);
 
         layout.createEdge(west.getName(), middle.getName());
         layout.createEdge(east.getName(), middle.getName());
@@ -411,10 +402,7 @@ public class testATrainCoversTheTrackBehindIt
         assertEquals(layout.sideTowards(west, east), "E", "and the other way about");
 
         // Y grows downwards on a diagram drawn from the top left, so a larger y is SOUTH.
-        Point south = point(layout, "SOUTH" + tag, true);
-
-        south.setX(0);
-        south.setY(10);
+        Point south = at(point(layout, "SOUTH" + tag, true), 0, 10);
 
         assertEquals(layout.sideTowards(west, south), "S",
             "a point at y=10 is not south of one at y=0. Y grows downwards on the diagram, and getting"
@@ -474,18 +462,9 @@ public class testATrainCoversTheTrackBehindIt
 
         String tag = "_ord" + (addresses++);
 
-        Point middle = point(layout, "MID" + tag, true);
-        Point west = point(layout, "W" + tag, true);
-        Point east = point(layout, "E" + tag, true);
-
-        west.setX(0);
-        west.setY(0);
-
-        middle.setX(10);
-        middle.setY(0);
-
-        east.setX(20);
-        east.setY(0);
+        Point middle = at(point(layout, "MID" + tag, true), 10, 0);
+        Point west = at(point(layout, "W" + tag, true), 0, 0);
+        Point east = at(point(layout, "E" + tag, true), 20, 0);
 
         layout.createEdge(west.getName(), middle.getName());
         layout.createEdge(middle.getName(), east.getName());
@@ -523,18 +502,9 @@ public class testATrainCoversTheTrackBehindIt
 
         String tag = "_sides" + (addresses++);
 
-        Point middle = point(layout, "SMID" + tag, true);
-        Point west = point(layout, "SW" + tag, true);
-        Point north = point(layout, "SN" + tag, true);
-
-        middle.setX(10);
-        middle.setY(10);
-
-        west.setX(0);
-        west.setY(10);
-
-        north.setX(10);
-        north.setY(0);
+        Point middle = at(point(layout, "SMID" + tag, true), 10, 10);
+        Point west = at(point(layout, "SW" + tag, true), 0, 10);
+        Point north = at(point(layout, "SN" + tag, true), 10, 0);
 
         // One edge in, one out - a tail is not directional, so both count.
         layout.createEdge(west.getName(), middle.getName());
@@ -1071,5 +1041,14 @@ public class testATrainCoversTheTrackBehindIt
     public static void tearDownTheSandbox() throws Exception
     {
         if (sandbox != null) sandbox.close();
+    }
+
+    /** The point placed at (x, y) on the grid, which the sides are computed from. */
+    private static Point at(Point point, int x, int y)
+    {
+        point.setX(x);
+        point.setY(y);
+
+        return point;
     }
 }

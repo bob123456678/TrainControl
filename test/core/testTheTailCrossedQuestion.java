@@ -28,19 +28,16 @@ import org.traincontrol.marklin.MarklinControlStation;
  */
 public class testTheTailCrossedQuestion
 {
-    private static support.LayoutSandbox sandbox;
+    private static support.TrackTrain track;
     private static MarklinControlStation model;
     private static Locomotive loc;
-    private static Integer lengthWas;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
-        model = support.TestStation.simulated();
-        loc = model.getLocByName(model.getLocList().get(0));
-        lengthWas = loc.getTrainLength();
+        track = support.TrackTrain.open();
+        model = track.model;
+        loc = track.loc;
     }
 
     @AfterMethod(alwaysRun = true)
@@ -52,14 +49,7 @@ public class testTheTailCrossedQuestion
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (loc != null) loc.setTrainLength(lengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (track != null) track.close(false);
     }
 
     /**
@@ -268,24 +258,9 @@ public class testTheTailCrossedQuestion
     @Test
     public void testTwoCopiesOfOneSquareAreOneRoad() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("TQ_A", true, model.newFeedback(2350, null).getName());
-        layout.createPoint("TQ_A (reverse)", true, model.newFeedback(2351, null).getName());
-        layout.createPoint("TQ_J", false, model.newFeedback(2352, null).getName());
-        layout.createPoint("TQ_S", true, model.newFeedback(2353, null).getName());
-
-        layout.getPoint("TQ_A").setBlock("TQ_A-square");
-        layout.getPoint("TQ_A (reverse)").setBlock("TQ_A-square");
-
-        layout.createEdge("TQ_A", "TQ_J");
-        layout.createEdge("TQ_A (reverse)", "TQ_J");
-        layout.createEdge("TQ_J", "TQ_S");
-
-        layout.getEdge("TQ_A", "TQ_J").setLength(3);
-        layout.getEdge("TQ_A (reverse)", "TQ_J").setLength(3);
-        layout.getEdge("TQ_J", "TQ_S").setLength(1);
-        layout.getEdge("TQ_J", "TQ_S").setEntrySide("W");
+        Layout layout = support.TrackPlan.on(model, 2350).stations("TQ_A", "TQ_A (reverse)").plain("TQ_J").stations("TQ_S")
+            .block("TQ_A-square", "TQ_A", "TQ_A (reverse)").rail("TQ_A", "TQ_J", 3).rail("TQ_A (reverse)", "TQ_J", 3)
+            .rail("TQ_J", "TQ_S", 1, "W").layout();
 
         Point s = layout.getPoint("TQ_S");
 
@@ -309,17 +284,8 @@ public class testTheTailCrossedQuestion
 
         layout.setDefaultLocSpeed(30);
 
-        layout.createPoint("TQ_K", true, model.newFeedback(2360, null).getName());
-        layout.createPoint("TQ_L", true, model.newFeedback(2361, null).getName());
-        layout.createPoint("TQ_S", true, model.newFeedback(2362, null).getName());
-
-        layout.createEdge("TQ_K", "TQ_S");
-        layout.createEdge("TQ_L", "TQ_S");
-
-        layout.getEdge("TQ_K", "TQ_S").setLength(3);
-        layout.getEdge("TQ_L", "TQ_S").setLength(3);
-        layout.getEdge("TQ_K", "TQ_S").setEntrySide("W");
-        layout.getEdge("TQ_L", "TQ_S").setEntrySide("W");
+        support.TrackPlan.on(layout, model, 2360).stations("TQ_K", "TQ_L", "TQ_S").rail("TQ_K", "TQ_S", 3, "W")
+            .rail("TQ_L", "TQ_S", 3, "W");
 
         Point s = layout.getPoint("TQ_S");
 
@@ -348,7 +314,7 @@ public class testTheTailCrossedQuestion
     @Test
     public void testATrainWithNoRoadFollowsOneRoadUnderTwoNames() throws Exception
     {
-        Layout layout = twoCopiesBehindAJunction(2370);
+        Layout layout = twoCopiesBehindAJunction(2370, "TQ_A", "TQ_A (reverse)");
 
         Point s = layout.getPoint("TQ_S");
 
@@ -380,21 +346,13 @@ public class testTheTailCrossedQuestion
 
         layout.setDefaultLocSpeed(30);
 
-        String[] names = { "TQ_S", "TQ_M", "TQ_K", "TQ_L", "TQ_N", "TQ_A" };
-
-        for (int i = 0; i < names.length; i++)
-        {
-            layout.createPoint(names[i], true, model.newFeedback(2380 + i, null).getName());
-        }
+        support.TrackPlan plan = support.TrackPlan.on(layout, model, 2380).stations("TQ_S", "TQ_M", "TQ_K", "TQ_L", "TQ_N",
+            "TQ_A");
 
         String[][] rails = { { "TQ_M", "TQ_S" }, { "TQ_K", "TQ_M" }, { "TQ_L", "TQ_M" }, { "TQ_N", "TQ_K" }, { "TQ_N", "TQ_L" },
             { "TQ_A", "TQ_N" } };
 
-        for (String[] rail : rails)
-        {
-            layout.createEdge(rail[0], rail[1]);
-            layout.getEdge(rail[0], rail[1]).setLength(1);
-        }
+        for (String[] rail : rails) plan.rail(rail[0], rail[1], 1);
 
         layout.getEdge("TQ_M", "TQ_S").setEntrySide("W");
 
@@ -418,26 +376,7 @@ public class testTheTailCrossedQuestion
     @Test
     public void testTwoEndsOfOneSquareAreTwoRoads() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.setDefaultLocSpeed(30);
-
-        layout.createPoint("TQ_A (westbound)", true, model.newFeedback(2390, null).getName());
-        layout.createPoint("TQ_A (eastbound)", true, model.newFeedback(2391, null).getName());
-        layout.createPoint("TQ_J", false, model.newFeedback(2392, null).getName());
-        layout.createPoint("TQ_S", true, model.newFeedback(2393, null).getName());
-
-        layout.getPoint("TQ_A (westbound)").setBlock("TQ_A-square");
-        layout.getPoint("TQ_A (eastbound)").setBlock("TQ_A-square");
-
-        layout.createEdge("TQ_A (westbound)", "TQ_J");
-        layout.createEdge("TQ_A (eastbound)", "TQ_J");
-        layout.createEdge("TQ_J", "TQ_S");
-
-        layout.getEdge("TQ_A (westbound)", "TQ_J").setLength(3);
-        layout.getEdge("TQ_A (eastbound)", "TQ_J").setLength(3);
-        layout.getEdge("TQ_J", "TQ_S").setLength(1);
-        layout.getEdge("TQ_J", "TQ_S").setEntrySide("W");
+        Layout layout = twoCopiesBehindAJunction(2390, "TQ_A (westbound)", "TQ_A (eastbound)");
 
         Point s = layout.getPoint("TQ_S");
 
@@ -482,31 +421,16 @@ public class testTheTailCrossedQuestion
             + " the list on one only where exactly one qualifies");
     }
 
-    /** A -> J and A (reverse) -> J, one square under two names, then J -> S. */
-    private static Layout twoCopiesBehindAJunction(int s88) throws Exception
+    /** One -> J and other -> J, two names of the square TQ_A-square, then J -> S. */
+    private static Layout twoCopiesBehindAJunction(int s88, String one, String other) throws Exception
     {
         Layout layout = new Layout(model);
 
         layout.setDefaultLocSpeed(30);
 
-        layout.createPoint("TQ_A", true, model.newFeedback(s88, null).getName());
-        layout.createPoint("TQ_A (reverse)", true, model.newFeedback(s88 + 1, null).getName());
-        layout.createPoint("TQ_J", false, model.newFeedback(s88 + 2, null).getName());
-        layout.createPoint("TQ_S", true, model.newFeedback(s88 + 3, null).getName());
-
-        layout.getPoint("TQ_A").setBlock("TQ_A-square");
-        layout.getPoint("TQ_A (reverse)").setBlock("TQ_A-square");
-
-        layout.createEdge("TQ_A", "TQ_J");
-        layout.createEdge("TQ_A (reverse)", "TQ_J");
-        layout.createEdge("TQ_J", "TQ_S");
-
-        layout.getEdge("TQ_A", "TQ_J").setLength(3);
-        layout.getEdge("TQ_A (reverse)", "TQ_J").setLength(3);
-        layout.getEdge("TQ_J", "TQ_S").setLength(1);
-        layout.getEdge("TQ_J", "TQ_S").setEntrySide("W");
-
-        return layout;
+        return support.TrackPlan.on(layout, model, s88).stations(one, other).plain("TQ_J").stations("TQ_S")
+            .block("TQ_A-square", one, other).rail(one, "TQ_J", 3).rail(other, "TQ_J", 3).rail("TQ_J", "TQ_S", 1, "W")
+            .layout();
     }
 
     /**
@@ -518,33 +442,12 @@ public class testTheTailCrossedQuestion
      */
     private static Layout aPlatformBehindAJunction(int s88, boolean towardsTheJunction) throws Exception
     {
-        Layout built = new Layout(model);
+        support.TrackPlan plan = support.TrackPlan.on(model, s88).stations("TQ_A", "TQ_C").plain("TQ_J").stations("TQ_S");
 
-        built.createPoint("TQ_A", true, model.newFeedback(s88, null).getName());
-        built.createPoint("TQ_C", true, model.newFeedback(s88 + 1, null).getName());
-        built.createPoint("TQ_J", false, model.newFeedback(s88 + 2, null).getName());
-        built.createPoint("TQ_S", true, model.newFeedback(s88 + 3, null).getName());
+        if (towardsTheJunction) plan.rail("TQ_A", "TQ_J", 3).rail("TQ_C", "TQ_J", 3);
+        else plan.rail("TQ_J", "TQ_A", 3).rail("TQ_J", "TQ_C", 3);
 
-        if (towardsTheJunction)
-        {
-            built.createEdge("TQ_A", "TQ_J");
-            built.createEdge("TQ_C", "TQ_J");
-            built.getEdge("TQ_A", "TQ_J").setLength(3);
-            built.getEdge("TQ_C", "TQ_J").setLength(3);
-        }
-        else
-        {
-            built.createEdge("TQ_J", "TQ_A");
-            built.createEdge("TQ_J", "TQ_C");
-            built.getEdge("TQ_J", "TQ_A").setLength(3);
-            built.getEdge("TQ_J", "TQ_C").setLength(3);
-        }
-
-        built.createEdge("TQ_J", "TQ_S");
-        built.getEdge("TQ_J", "TQ_S").setLength(1);
-        built.getEdge("TQ_J", "TQ_S").setEntrySide("W");
-
-        return built;
+        return plan.rail("TQ_J", "TQ_S", 1, "W").layout();
     }
 
     // ------------------------------------------------------------------------------------------------ OB-276
