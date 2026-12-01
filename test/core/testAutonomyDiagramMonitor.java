@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import static support.AutoPages.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -21,7 +22,6 @@ import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TileOverlay.State;
 import org.traincontrol.automationui.TilePorts.Side;
-import support.Diagrams;
 import support.ProgramConstants;
 import support.Reflect;
 
@@ -243,39 +243,12 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testFiringOnlyMarksDirtyAndPublishesNothing() throws Exception
     {
-        LayoutDiagram page = page("main", 8, 5);
-        feedback(page, 1, 1, 22);
-        straight(page, 2, 1);
-        straight(page, 3, 1);
-        straight(page, 4, 1);
-        feedback(page, 5, 1, 24);
-
-        GraphReducer reducer = reduce(graph(page));
-
-        ReducedEdge west = edgeBetween(reducer, key("main", 1, 1), key("main", 5, 1));
-
-        assertNotNull(west, "the fixture did not reduce to an edge, so there is nothing to light");
-
-        Map<String, ReducedEdge> edges = new LinkedHashMap<>();
-        Map<String, TileKey> tiles = new LinkedHashMap<>();
-
-        Point west88 = new Point("West", false, null);
-        Point east88 = new Point("East", false, null);
-
-        Edge run = new Edge(west88, east88);
-
-        edges.put(run.getName(), west);
-        tiles.put("West", key("main", 1, 1));
-        tiles.put("East", key("main", 5, 1));
+        WestToEast r = westToEast();
 
         final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
 
-        StubLayout layout = new StubLayout();
-
-        layout.active.put(locomotive(), Arrays.asList(run));
-        layout.standingAt = west88;
-
-        DiagramMonitor monitor = new DiagramMonitor(source(layout), edges, tiles, overlays -> published.add(overlays));
+        DiagramMonitor monitor = new DiagramMonitor(source(r.layout), r.edges, r.tiles,
+            overlays -> published.add(overlays));
 
         for (int i = 0; i < 50; i++)
         {
@@ -339,39 +312,11 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testInvalidateForcesTheNextRefreshToRepublish() throws Exception
     {
-        LayoutDiagram page = page("main", 8, 5);
-        feedback(page, 1, 1, 22);
-        straight(page, 2, 1);
-        straight(page, 3, 1);
-        straight(page, 4, 1);
-        feedback(page, 5, 1, 24);
-
-        GraphReducer reducer = reduce(graph(page));
-
-        ReducedEdge west = edgeBetween(reducer, key("main", 1, 1), key("main", 5, 1));
-
-        assertNotNull(west, "the fixture did not reduce to an edge, so there is nothing to light");
-
-        Map<String, ReducedEdge> edges = new LinkedHashMap<>();
-        Map<String, TileKey> tiles = new LinkedHashMap<>();
-
-        Point west88 = new Point("West", false, null);
-        Point east88 = new Point("East", false, null);
-
-        Edge run = new Edge(west88, east88);
-
-        edges.put(run.getName(), west);
-        tiles.put("West", key("main", 1, 1));
-        tiles.put("East", key("main", 5, 1));
+        WestToEast r = westToEast();
 
         final int[] publishes = { 0 };
 
-        StubLayout layout = new StubLayout();
-
-        layout.active.put(locomotive(), Arrays.asList(run));
-        layout.standingAt = west88;
-
-        DiagramMonitor monitor = new DiagramMonitor(source(layout), edges, tiles, overlays -> publishes[0]++);
+        DiagramMonitor monitor = new DiagramMonitor(source(r.layout), r.edges, r.tiles, overlays -> publishes[0]++);
 
         monitor.refresh();
 
@@ -441,44 +386,15 @@ public class testAutonomyDiagramMonitor
     @Test
     public void testATrainOnAClaimedPathIsPublishedAndFollowedAsItMoves() throws Exception
     {
-        LayoutDiagram page = page("main", 8, 5);
-        feedback(page, 1, 1, 22);
-        straight(page, 2, 1);
-        straight(page, 3, 1);
-        straight(page, 4, 1);
-        feedback(page, 5, 1, 24);
+        WestToEast r = westToEast();
 
-        GraphReducer reducer = reduce(graph(page));
-
-        ReducedEdge west = edgeBetween(reducer, key("main", 1, 1), key("main", 5, 1));
-
-        assertNotNull(west, "the fixture did not reduce to an edge, so there is nothing to light");
-
-        assertEquals(west.getPath().size(), 3,
+        assertEquals(r.west.getPath().size(), 3,
             "the three plain squares should be inside the edge - they are what the line is drawn "
             + "along, and an edge with no path lights only its endpoints");
 
-        // The two indexes the driver hands the monitor, here built by hand so the names are ours
-        Map<String, ReducedEdge> edges = new LinkedHashMap<>();
-        Map<String, TileKey> tiles = new LinkedHashMap<>();
-
-        Point west88 = new Point("West", false, null);
-        Point east88 = new Point("East", false, null);
-
-        Edge run = new Edge(west88, east88);
-
-        edges.put(run.getName(), west);
-        tiles.put("West", key("main", 1, 1));
-        tiles.put("East", key("main", 5, 1));
-
         final List<Map<TileKey, TileOverlay>> published = new ArrayList<>();
 
-        StubLayout layout = new StubLayout();
-
-        layout.active.put(locomotive(), Arrays.asList(run));
-        layout.standingAt = west88;
-
-        DiagramMonitor monitor = monitorOf(layout, edges, tiles, published);
+        DiagramMonitor monitor = monitorOf(r.layout, r.edges, r.tiles, published);
 
         // 1. the path is claimed and the train has reached nothing yet
         monitor.refresh();
@@ -515,7 +431,7 @@ public class testAutonomyDiagramMonitor
             + "moving one");
 
         // 3. the train reaches the near Point
-        layout.milestones.add(west88);
+        r.layout.milestones.add(r.west88);
 
         monitor.refresh();
 
@@ -531,7 +447,7 @@ public class testAutonomyDiagramMonitor
 
         // 4. and the far Point.  The mark follows the LAST milestone: getLocomotiveLocation answers an arbitrary one of
         // the several Points a running train reserves and would leave the mark behind
-        layout.milestones.add(east88);
+        r.layout.milestones.add(r.east88);
 
         monitor.refresh();
 
@@ -827,6 +743,46 @@ public class testAutonomyDiagramMonitor
             + " behind it is given back");
     }
 
+    /** A train standing at West on a claimed run of five squares to East along row 1, its indexes built by hand. */
+    private static final class WestToEast
+    {
+        ReducedEdge west;
+        final Map<String, ReducedEdge> edges = new LinkedHashMap<>();
+        final Map<String, TileKey> tiles = new LinkedHashMap<>();
+        Point west88;
+        Point east88;
+        final StubLayout layout = new StubLayout();
+    }
+
+    private WestToEast westToEast() throws Exception
+    {
+        LayoutDiagram page = page("main", 8, 5);
+        feedback(page, 1, 1, 22);
+        straight(page, 2, 1);
+        straight(page, 3, 1);
+        straight(page, 4, 1);
+        feedback(page, 5, 1, 24);
+
+        WestToEast r = new WestToEast();
+
+        r.west = edgeBetween(reduce(graph(page)), key("main", 1, 1), key("main", 5, 1));
+
+        assertNotNull(r.west, "the fixture did not reduce to an edge, so there is nothing to light");
+
+        r.west88 = new Point("West", false, null);
+        r.east88 = new Point("East", false, null);
+
+        Edge run = new Edge(r.west88, r.east88);
+
+        r.edges.put(run.getName(), r.west);
+        r.tiles.put("West", key("main", 1, 1));
+        r.tiles.put("East", key("main", 5, 1));
+        r.layout.active.put(locomotive(), Arrays.asList(run));
+        r.layout.standingAt = r.west88;
+
+        return r;
+    }
+
     /**
      * A running Layout stubbed to the three questions `compute` asks it: `getActiveLocomotives`,
      * `getReachedMilestones` and `getLocomotiveLocation`.  A real one needs a train physically moving over sensors.
@@ -915,38 +871,11 @@ public class testAutonomyDiagramMonitor
 
     // track, built the way testAutonomyDiagramReducer builds it
 
-    private LayoutDiagram page(String name, int sx, int sy)
-    {
-        return new LayoutDiagram(name, sx, sy, null, null);
-    }
-
-    private void straight(LayoutDiagram page, int x, int y) throws java.io.IOException
-    {
-        Diagrams.straight(page, x, y);
-    }
-
-    /** A feedback tile lying east-west.  The address is the RAW one of a CS2 file; CS2File halves it. */
-    private void feedback(LayoutDiagram page, int x, int y, int rawAddress) throws java.io.IOException
-    {
-        Diagrams.feedback(page, x, y, rawAddress / 2, rawAddress);
-    }
-
-    private TileGraph graph(LayoutDiagram... pages)
-    {
-        return new TileGraph(new ArrayList<>(Arrays.asList(pages)),
-            java.util.Collections.<String>emptySet());
-    }
-
     private GraphReducer reduce(TileGraph graph)
     {
         GraphReducer reducer = new GraphReducer(graph, null);
         reducer.reduce();
         return reducer;
-    }
-
-    private TileKey key(String page, int x, int y)
-    {
-        return new TileKey(page, x, y);
     }
 
     private ReducedEdge edgeBetween(GraphReducer reducer, TileKey start, TileKey end)
