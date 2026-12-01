@@ -150,7 +150,7 @@ public class testReturnHomeFindsAPlanOnAFullRailway
 
             loc.setTrainLength(0);
 
-            // A MIXTURE, as the pinned class has it: the ones that cannot reverse turn only on the way home.
+            // A MIXTURE, as the pinned claim has it: the ones that cannot reverse turn only on the way home.
             loc.setReversible(i % 2 == 1);
 
             assertNotNull(layout.getPoint(homes[i]), "precondition: his frozen railway has no " + homes[i]);

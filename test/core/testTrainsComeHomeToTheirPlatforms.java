@@ -306,7 +306,7 @@ public class testTrainsComeHomeToTheirPlatforms
 
         assertEquals(layout.getHomeStations().size(), PLATFORMS.length,
             "precondition: not every train kept a home of its own, so the planner is under no obligation to bring the"
-            + " others back - which is what made the live class read as abandoning a train");
+            + " others back - which is what made the live claim read as abandoning a train");
     }
 
     /**
