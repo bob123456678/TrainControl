@@ -498,16 +498,41 @@ public class testSyncDifferences
         try (StationRig rig = rig(station("SD ICE", 1, "SD Lone2", 2)))
         {
             here(rig, "SD ICE", 1, "SD Member", 5, "SD MU", 1, "SD Lone", 2, "SD Member2", 6);
-            assertEquals(rig.model.getLocByName("SD MU").setLinkedLocomotives(Collections.singletonMap("SD Member",
-                1.0)), 1, "precondition: the head was not linked");
-            assertEquals(rig.model.getLocByName("SD Lone").setLinkedLocomotives(Collections.singletonMap("SD Member2",
-                1.0)), 1, "precondition: the lone head was not linked");
+            link(rig, "SD MU", "SD Member");
+            link(rig, "SD Lone", "SD Member2");
             RenameProposals d = synced(rig);
 
             assertEquals(d.getRows().stream().map(r -> r.loco.getName() + " to " + r.stationName).collect(
                 Collectors.toList()), Collections.singletonList("SD Lone to SD Lone2"), "the rows");
             assertEquals(d.getRefusedCount(), 0, "something was declined");
             assertNotNull(rig.model.getLocByName("SD ICE"), "the head's neighbor is gone");
+        }
+    }
+
+    /**
+     * Two multi-units with members alone at one address, which the station holds under another name, are treated like
+     * two plain locomotives there (Adam, D247): no row, nothing held back, and the station's locomotive is added as its
+     * own copy while both units stay as they are (OB-545).
+     *
+     * MUTATION: in `MarklinControlStation.differences`, keep the multi-units in the matches (leave out the
+     * `hasLinkedLocomotives` filter), and each unit gets a row and the station's copy is held back.
+     */
+    @Test(timeOut = 120000)
+    public void testTwoMultiUnitsAloneAtOneAddressAreLikeTwoPlainLocomotives() throws Exception
+    {
+        try (StationRig rig = rig(station("SD X", 1)))
+        {
+            here(rig, "SD M1", 1, "SD M2", 1, "SD Member", 5, "SD Member2", 6);
+            link(rig, "SD M1", "SD Member");
+            link(rig, "SD M2", "SD Member2");
+            RenameProposals d = synced(rig);
+
+            assertTrue(d.getRows().isEmpty(), "a unit got a row: " + d.getRows().size());
+            assertEquals(d.getRefusedCount(), 0, "something was declined");
+            assertNotNull(rig.model.getLocByName("SD X"), "the station's locomotive was not added");
+            assertEquals(rig.model.getLocByName("SD X").getIntUID(), 1, "the copy is at another address");
+            assertTrue(rig.model.getLocByName("SD M1").hasLinkedLocomotives(), "the first unit lost its member");
+            assertTrue(rig.model.getLocByName("SD M2").hasLinkedLocomotives(), "the second unit lost its member");
         }
     }
 
@@ -532,6 +557,13 @@ public class testSyncDifferences
                 Collectors.toList()), Collections.singletonList("SD ICE to SD ICE2"), "the rows");
             assertEquals(d.getRefusedCount(), 0, "the rename was declined");
         }
+    }
+
+    /** Makes the locomotive here by this name a multi-unit head with the other as its member. */
+    private static void link(StationRig rig, String head, String member)
+    {
+        assertEquals(rig.model.getLocByName(head).setLinkedLocomotives(Collections.singletonMap(member, 1.0)), 1,
+            "precondition: " + head + " was not linked");
     }
 
     /** The row of the locomotive here by this name, which must differ. */
