@@ -173,32 +173,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testAnAccessoryOnALockedPathIsNotSwitchedByARoute() throws Exception
     {
-        if (!model.isFeedbackSet(S88)) model.newFeedback(Integer.parseInt(S88), null);
-
-        model.setFeedbackState(S88, false);
-
-        model.clearAutoLayout();
-
+        Edge ab = aTrainBesideTheTurnout("RG");
         Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
-
-        layout.createPoint("RG_A", false, null);
-        layout.createPoint("RG_B", true, S88);
-
-        Edge ab = layout.createEdge("RG_A", "RG_B");
-
-        MarklinAccessory turnout =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        turnout.setSwitched(false);
-
-        // The path owns it, and sets it STRAIGHT when it locks.
-        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("RG_A").setLocomotive(loc);
+        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+        Locomotive loc = layout.getPoint("RG_A").getCurrentLocomotive();
 
         // Fired from INSIDE the dispatch, the only moment the hazard exists: `activeLocomotives` (what isRunning() and
         // getActiveAccs read) is written by executePathInternal AFTER the lock succeeds.  So the route runs from the
@@ -276,32 +254,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testARouteMaySetTheSettingThePathAlreadyHolds() throws Exception
     {
-        if (!model.isFeedbackSet(S88)) model.newFeedback(Integer.parseInt(S88), null);
-
-        model.setFeedbackState(S88, false);
-
-        model.clearAutoLayout();
-
+        Edge ab = aTrainBesideTheTurnout("RG");
         Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
-
-        layout.createPoint("RG_A", false, null);
-        layout.createPoint("RG_B", true, S88);
-
-        Edge ab = layout.createEdge("RG_A", "RG_B");
-
-        MarklinAccessory turnout =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        turnout.setSwitched(false);
-
-        // The path holds it STRAIGHT
-        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("RG_A").setLocomotive(loc);
+        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+        Locomotive loc = layout.getPoint("RG_A").getCurrentLocomotive();
 
         final boolean[] sawTheLock = {false};
         final String[] sameSetting = {"not asked"};
@@ -355,18 +311,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testARouteMaySetAGuardTheGreenItsPathHolds() throws Exception
     {
-        for (String s : new String[] {S88, S88_MID})
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
-
-            model.setFeedbackState(s, false);
-        }
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
+        Layout layout = aFreshLayout(S88, S88_MID);
 
         layout.createPoint("RG_A", true, S88_MID);
         layout.createPoint("RG_B", true, S88);
@@ -449,18 +394,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testARouteMayNotTurnRedTheGuardATrainLeavingATerminusHolds() throws Exception
     {
-        for (String s : new String[] {S88, S88_MID, S88_MID2})
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
-
-            model.setFeedbackState(s, false);
-        }
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
+        Layout layout = aFreshLayout(S88, S88_MID, S88_MID2);
 
         layout.createPoint("RT_T", true, S88_MID);
         layout.createPoint("RT_M", true, S88_MID2);
@@ -536,32 +470,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testARouteAlreadyRunningDoesNotThrowTheSwitchEither() throws Exception
     {
-        if (!model.isFeedbackSet(S88)) model.newFeedback(Integer.parseInt(S88), null);
-
-        model.setFeedbackState(S88, false);
-
-        model.clearAutoLayout();
-
+        Edge ab = aTrainBesideTheTurnout("MF");
         Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
-
-        layout.createPoint("MF_A", false, null);
-        layout.createPoint("MF_B", true, S88);
-
-        Edge ab = layout.createEdge("MF_A", "MF_B");
-
-        MarklinAccessory turnout =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        turnout.setSwitched(false);
-
-        // The path owns it and sets it STRAIGHT when it locks.
-        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("MF_A").setLocomotive(loc);
+        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+        Locomotive loc = layout.getPoint("MF_A").getCurrentLocomotive();
 
         // Two commands: a harmless one that holds the route open, then the one that would throw the
         // turnout.  The delay on the first is the window.
@@ -642,18 +554,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testASignalMayBeSetREDOverAnOccupiedPlatform() throws Exception
     {
-        for (String s : new String[] {S88, S88_PLATFORM})
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
-
-            model.setFeedbackState(s, false);
-        }
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
+        Layout layout = aFreshLayout(S88, S88_PLATFORM);
 
         layout.createPoint("PS_A", false, null);
         layout.createPoint("PS_B", true, S88);
@@ -811,15 +712,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testAPlatformOnlyReservedIsNotSaidToHaveATrainStanding() throws Exception
     {
-        if (!model.isFeedbackSet(S88_PLATFORM)) model.newFeedback(Integer.parseInt(S88_PLATFORM), null);
-
-        model.setFeedbackState(S88_PLATFORM, false);
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
+        Layout layout = aFreshLayout(S88_PLATFORM);
 
         layout.createPoint("GR_A", false, null);
 
@@ -908,18 +801,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testAnAccessoryBehindTheTrainIsStillSettable() throws Exception
     {
-        for (String s : new String[] {S88, S88_MID, S88_MID2})
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
-
-            model.setFeedbackState(s, false);
-        }
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
+        Layout layout = aFreshLayout(S88, S88_MID, S88_MID2);
 
         // The setting Adam runs.
         layout.setAtomicRoutes(true);
@@ -1014,31 +896,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testSomebodyCanRunTheRouteAnyway() throws Exception
     {
-        if (!model.isFeedbackSet(S88)) model.newFeedback(Integer.parseInt(S88), null);
-
-        model.setFeedbackState(S88, false);
-
-        model.clearAutoLayout();
-
+        Edge ab = aTrainBesideTheTurnout("OV");
         Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
-
-        layout.createPoint("OV_A", false, null);
-        layout.createPoint("OV_B", true, S88);
-
-        Edge ab = layout.createEdge("OV_A", "OV_B");
-
-        MarklinAccessory turnout =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        turnout.setSwitched(false);
-
-        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("OV_A").setLocomotive(loc);
+        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+        Locomotive loc = layout.getPoint("OV_A").getCurrentLocomotive();
 
         final boolean[] sawConflict = {false};
         final boolean[] switchedAfter = {false};
@@ -1196,33 +1057,12 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
                 + " added to the route list");
         }
 
-        if (!model.isFeedbackSet(S88)) model.newFeedback(Integer.parseInt(S88), null);
-
-        model.setFeedbackState(S88, false);
-
-        model.clearAutoLayout();
-
+        Edge ab = aTrainBesideTheTurnout("OK");
         Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
-
-        layout.createPoint("OK_A", false, null);
-        layout.createPoint("OK_B", true, S88);
-
-        Edge ab = layout.createEdge("OK_A", "OK_B");
-
-        final MarklinAccessory underTheTrain =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        underTheTrain.setSwitched(false);
+        final MarklinAccessory underTheTrain = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+        Locomotive loc = layout.getPoint("OK_A").getCurrentLocomotive();
 
         otherSwitch.setSwitched(false);
-
-        ab.addConfigCommand(underTheTrain.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("OK_A").setLocomotive(loc);
 
         model.go();
 
@@ -1341,31 +1181,10 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testARouteWithAnEmergencyStopIsNeverHeldBack() throws Exception
     {
-        if (!model.isFeedbackSet(S88)) model.newFeedback(Integer.parseInt(S88), null);
-
-        model.setFeedbackState(S88, false);
-
-        model.clearAutoLayout();
-
+        Edge ab = aTrainBesideTheTurnout("ES");
         Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
-
-        layout.createPoint("ES_A", false, null);
-        layout.createPoint("ES_B", true, S88);
-
-        Edge ab = layout.createEdge("ES_A", "ES_B");
-
-        MarklinAccessory turnout =
-            model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
-
-        turnout.setSwitched(false);
-
-        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        layout.getPoint("ES_A").setLocomotive(loc);
+        MarklinAccessory turnout = model.getAccessoryByAddressIfPresent(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2);
+        Locomotive loc = layout.getPoint("ES_A").getCurrentLocomotive();
 
         final String[][] askedAboutTheStop = {null};
         final String[][] askedAboutTheOther = {null};
@@ -1525,6 +1344,49 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
         return oneCommandRoute("RG signal ", id, SIGNAL_ADDRESS, red);
     }
 
+    /** The model's layout made afresh, simulated, with each sensor known to the model and free. */
+    private static Layout aFreshLayout(String... sensors) throws Exception
+    {
+        for (String s : sensors)
+        {
+            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
+
+            model.setFeedbackState(s, false);
+        }
+
+        model.clearAutoLayout();
+
+        Layout layout = model.getAutoLayout();
+
+        layout.setSimulate(true);
+
+        return layout;
+    }
+
+    /**
+     * A train at `name`_A, beside the platform `name`_B on S88, over one plain edge whose path holds the turnout at
+     * SWITCH_ADDRESS STRAIGHT; the turnout stands straight.  The layout is the model's, made afresh.
+     */
+    private static Edge aTrainBesideTheTurnout(String name) throws Exception
+    {
+        Layout layout = aFreshLayout(S88);
+
+        layout.createPoint(name + "_A", false, null);
+        layout.createPoint(name + "_B", true, S88);
+
+        Edge ab = layout.createEdge(name + "_A", name + "_B");
+
+        MarklinAccessory turnout = model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false);
+
+        turnout.setSwitched(false);
+
+        ab.addConfigCommand(turnout.getName(), Accessory.accessorySetting.STRAIGHT);
+
+        layout.getPoint(name + "_A").setLocomotive(model.getLocByName(model.getLocList().get(0)));
+
+        return ab;
+    }
+
     /** The dispatched locomotive, by the name executePath wants. */
     private static Locomotive loc(Locomotive l)
     {
@@ -1555,18 +1417,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @Test
     public void testAMeasuredTrainKeepsItsTurnoutsRefused() throws Exception
     {
-        for (String s : new String[] {S88, S88_MID, S88_MID2})
-        {
-            if (!model.isFeedbackSet(s)) model.newFeedback(Integer.parseInt(s), null);
-
-            model.setFeedbackState(s, false);
-        }
-
-        model.clearAutoLayout();
-
-        Layout layout = model.getAutoLayout();
-
-        layout.setSimulate(true);
+        Layout layout = aFreshLayout(S88, S88_MID, S88_MID2);
         layout.setAtomicRoutes(true);
 
         layout.createPoint("ML_A", false, null);

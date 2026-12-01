@@ -183,13 +183,12 @@ public class testSwitchingToACentralStationLayout
      * How many test classes build a model without a sandbox today; MODELS_WITHOUT_A_SANDBOX_NAMES pins which.  Lower
      * it when one is repaired.
      */
-    private static final int MODELS_WITHOUT_A_SANDBOX = 52;
+    private static final int MODELS_WITHOUT_A_SANDBOX = 51;
 
     /** WHICH classes, so a repair and a new violation in the same round cannot cancel out. */
     private static final String[] MODELS_WITHOUT_A_SANDBOX_NAMES = {
         "testAMovedTileCarriesItsSetup.java",
         "testARouteDoesNotThrowSwitchesUnderATrain.java",
-        "testARunSurvivesAPageRename.java",
         "testAccessory.java",
         "testAdvancedRoutes.java",
         "testAutoLayout.java",

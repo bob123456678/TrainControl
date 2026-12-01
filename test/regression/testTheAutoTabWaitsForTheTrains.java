@@ -179,35 +179,27 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        support.FastSimulation unpaced = null;
+        final support.FastSimulation[] unpaced = new support.FastSimulation[1];
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
             // THE POWER ON, which the gate asks
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
-            ui[0].getModel().go();
+            ui.getModel().go();
 
             long until = System.currentTimeMillis() + 5000;
 
-            while (!ui[0].getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
+            while (!ui.getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
 
-            assertTrue(ui[0].getModel().getPowerState(), "precondition: the power is not on");
+            assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
 
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
             // UNPACED: the claim is about the click and the arrival, not the seconds the simulation waits at each sensor
-            unpaced = support.FastSimulation.unpace(railway);
+            unpaced[0] = support.FastSimulation.unpace(railway);
 
             // THE LONGEST PATH ANY TRAIN MAY TAKE, so its route takes a while to set
             final java.lang.reflect.Method mayTake = TrainControlUI.class.getDeclaredMethod("whyThisPathCannotBeTaken",
@@ -235,7 +227,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             final java.util.Map<String, String> atRest = new java.util.LinkedHashMap<>();
 
-            for (String name : WAITING_FOR_THE_TRAINS) atRest.put(name, control(ui[0], name).getToolTipText());
+            for (String name : WAITING_FOR_THE_TRAINS) atRest.put(name, control(ui, name).getToolTipText());
 
             final List<org.traincontrol.automation.Edge> chosen = path;
 
@@ -247,16 +239,16 @@ public class testTheAutoTabWaitsForTheTrains
             {
                 try
                 {
-                    ui[0].sendATrainByHand(railway, chosen, sent);
+                    ui.sendATrainByHand(railway, chosen, sent);
 
                     // STRAIGHT AFTER THE CLICK, in the same event: before the route is set or the train sets off
                     for (String name : WAITING_FOR_THE_TRAINS)
                     {
-                        if (control(ui[0], name).isEnabled()) offeredAtTheClick.add(name);
+                        if (control(ui, name).isEnabled()) offeredAtTheClick.add(name);
                     }
 
                     // and Start turning, as it does whenever anything runs (OB-309)
-                    if (!ui[0].isShowingSomethingRuns()) offeredAtTheClick.add("no turning mark on Start (OB-309)");
+                    if (!ui.isShowingSomethingRuns()) offeredAtTheClick.add("no turning mark on Start (OB-309)");
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -280,7 +272,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             assertFalse(railway.isRunning(), "precondition: " + sent.getName() + " did not arrive within three minutes");
 
-            final javax.swing.JComponent first = control(ui[0], WAITING_FOR_THE_TRAINS[0]);
+            final javax.swing.JComponent first = control(ui, WAITING_FOR_THE_TRAINS[0]);
 
             until = System.currentTimeMillis() + 5000;
 
@@ -290,23 +282,20 @@ public class testTheAutoTabWaitsForTheTrains
 
             for (String name : WAITING_FOR_THE_TRAINS)
             {
-                javax.swing.JComponent c = control(ui[0], name);
+                javax.swing.JComponent c = control(ui, name);
 
                 assertTrue(c.isEnabled(), name + " is still greyed after the hand-sent train arrived");
 
                 assertEquals(c.getToolTipText(), atRest.get(name), name + " did not get its own tooltip back");
             }
-        }
-        finally
+        }, ui ->
         {
-            if (ui[0] != null && ui[0].getModel().hasAutoLayout()) ui[0].getModel().getAutoLayout().stopLocomotives();
+            if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
 
-            if (unpaced != null) unpaced.close();
+            if (unpaced[0] != null) unpaced[0].close();
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
-
-            sandboxed.close();
-        }
+        });
     }
 
     /**
