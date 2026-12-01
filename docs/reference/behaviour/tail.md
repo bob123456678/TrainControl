@@ -82,7 +82,7 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   on its sensor square, so reading the allowance as the square's own length would put every standing train's tail over
   the switch behind. `core.testAStationsSizeIsAnAllowance`.
 - **A train part-way along a run is walked the same way from its last MILESTONE** (OB-244, MT-438): a milestone is
-  ordinary block and the body lies over it. `core.testARunningTrainHasOneTail.testAMidRunMilestoneIsNotAnAllowance`.
+  ordinary block and the body lies over it. `core.testATailFollowsTheRouteItCameIn.testAMidRunMilestoneIsNotAnAllowance`.
 - **The first hop takes the copy of the rail the train ARRIVED along.** A rail is two edges, one per direction, and an
   edge's places are the path plus the square it arrives at, so only the arriving copy carries the train's own square.
   Where there is none (a square a train has been turned on) the other is used.
@@ -126,7 +126,7 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   unlock the rest of the diagram once the tail by length is far enough away"*). A locked path makes a running locomotive
   the occupant of several Points at once; the walk is made once per locomotive, so no tail is drawn at a destination not
   yet reached or a square long left (OB-242). A running train is anchored at its last reported milestone and spends its
-  length back along the road it has driven; a standing train where it stands. `core.testARunningTrainHasOneTail`.
+  length back along the road it has driven; a standing train where it stands. `core.testATailFollowsTheRouteItCameIn`.
 
 #### Shared metal
 

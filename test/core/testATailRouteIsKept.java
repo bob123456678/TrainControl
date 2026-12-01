@@ -29,32 +29,22 @@ import org.traincontrol.marklin.MarklinControlStation;
  */
 public class testATailRouteIsKept
 {
-    private static support.LayoutSandbox sandbox;
+    private static support.TrackTrain track;
     private static MarklinControlStation model;
     private static Locomotive loc;
-    private static Integer lengthWas;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
-        model = support.TestStation.simulated();
-        loc = model.getLocByName(model.getLocList().get(0));
-        lengthWas = loc.getTrainLength();
+        track = support.TrackTrain.open();
+        model = track.model;
+        loc = track.loc;
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (loc != null) loc.setTrainLength(lengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (track != null) track.close(false);
     }
 
     /**
@@ -164,19 +154,8 @@ public class testATailRouteIsKept
         // A speed the file accepts: a bare Layout's default is refused by `fromJSON`, and every claim here reads one back.
         built.setDefaultLocSpeed(30);
 
-        built.createPoint("TK_A", true, model.newFeedback(s88, null).getName());
-        built.createPoint("TK_C", true, model.newFeedback(s88 + 1, null).getName());
-        built.createPoint("TK_J", false, model.newFeedback(s88 + 2, null).getName());
-        built.createPoint("TK_S", true, model.newFeedback(s88 + 3, null).getName());
-
-        built.createEdge("TK_A", "TK_J");
-        built.createEdge("TK_C", "TK_J");
-        built.createEdge("TK_J", "TK_S");
-
-        built.getEdge("TK_A", "TK_J").setLength(3);
-        built.getEdge("TK_C", "TK_J").setLength(3);
-        built.getEdge("TK_J", "TK_S").setLength(1);
-        built.getEdge("TK_J", "TK_S").setEntrySide("W");
+        support.TrackPlan.on(built, model, s88).stations("TK_A", "TK_C").plain("TK_J").stations("TK_S")
+            .rail("TK_A", "TK_J", 3).rail("TK_C", "TK_J", 3).rail("TK_J", "TK_S", 1, "W");
 
         assertTrue(built.moveLocomotive(loc.getName(), "TK_S", false), "could not stand the train at TK_S");
 
