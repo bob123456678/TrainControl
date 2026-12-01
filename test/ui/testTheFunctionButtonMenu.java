@@ -348,7 +348,7 @@ public class testTheFunctionButtonMenu
         JButton empty = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_B);
 
         assertNull(ui.getButtonLocomotive(empty), "precondition: key B holds a locomotive");
-        assertNotEquals(Components.onTheEventThread(() -> name.getCursor().getType()), java.awt.Cursor.HAND_CURSOR,
+        assertNotEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
             "the name shows the hand with a locomotive on it");
 
         // The empty key's own menu: Change Locomotive... alone above Copy and Paste
@@ -395,7 +395,7 @@ public class testTheFunctionButtonMenu
             showTheTrain();
         }
 
-        assertNotEquals(Components.onTheEventThread(() -> name.getCursor().getType()), java.awt.Cursor.HAND_CURSOR,
+        assertNotEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
             "the hand stayed once a locomotive showed");
     }
 
