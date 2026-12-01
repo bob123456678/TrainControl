@@ -250,6 +250,9 @@ public final class SourceOf
 
         Found found = null;
 
+        // The one match with a body, where the others are bodiless: an interface's line for a method (FR-259)
+        List<Found> bodied = new ArrayList<>();
+
         for (Map.Entry<String, String> each : code().entrySet())
         {
             for (int at : occurrencesIn(each.getValue(), signature))
@@ -259,8 +262,11 @@ public final class SourceOf
                 found = new Found(each.getKey(), text, each.getValue(), at);
 
                 where.add(each.getKey() + ":" + lineOf(text, at));
+                if (openingOf(found.code, at) >= 0) bodied.add(found);
             }
         }
+
+        if (where.size() > 1 && bodied.size() == 1) return bodied.get(0);
 
         if (where.isEmpty())
         {

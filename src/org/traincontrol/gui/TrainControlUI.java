@@ -202,6 +202,8 @@ import org.traincontrol.marklin.file.CS2File;
  * UI for controlling trains and switches using the keyboard
  */
 public class TrainControlUI extends PositionAwareJFrame implements View, DiagramHighlights.Diagrams,
+    LayoutMenus.Main, LayoutFileActions.Main, RunningLayoutSync.Main, EditorWindows.Main,
+    ConnectingNotice.Main, ReturnHomeController.Main, ReturnHomeMenuItem.Main,
     LocomotiveKeyboardPages.Keyboard, ManualSync.Main
 {
     // Data save file name
@@ -1724,7 +1726,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * after one write, wrong for a page whose FILE was merely absent, as its settings remain in the autonomy setup
      * under the old number.  The setup remembers, so it is asked for its highest recorded page id; 0 with none.
      */
-    int pageIdFloor()
+    public int pageIdFloor()
     {
         try
         {
@@ -2110,7 +2112,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Sets whether the setup is newer than the railway, and says so on the diagram's strip; the flag's one door. */
-    void setupNewerThanTheRailway(boolean newer)
+    public void setupNewerThanTheRailway(boolean newer)
     {
         setupEditDeclinedDuringRun = newer;
 
@@ -2182,7 +2184,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             load.run();
 
             // Only over a railway the load replaced: a load that declines leaves the setup marked newer.
-            if (this.model != null && this.model.getAutoLayoutIfLoaded() != runningBefore) putTheTrainsBack(standing, null);
+            if (this.model != null && this.model.getAutoLayoutIfLoaded() != runningBefore)
+            {
+                this.runningLayoutSync.putTheTrainsBack(standing, null);
+            }
 
             carried = this.model != null && this.model.hasAutoLayout() && this.model.getAutoLayout() != runningBefore
                 && this.model.getAutoLayout().isValid();
@@ -2366,7 +2371,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Redraws the pop-up diagrams whose captions differ from the setup's (OB-341): their labels are registered under
      * their own window, so the main window's rebuild never lets go of them.  The others stay, so none flickers.
      */
-    void refreshPopupsWhoseCaptionsChanged()
+    public void refreshPopupsWhoseCaptionsChanged()
     {
         if (!SwingUtilities.isEventDispatchThread())
         {
@@ -3281,12 +3286,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return RunGates.refuseWhileARunHoldsTheSetup(this, source, null);
     }
 
-    boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack)
+    public boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack)
     {
         return RunGates.refuseWhileARunHoldsTheSetup(this, source, putBack);
     }
 
-    boolean refuseWhileEditorOpen()
+    public boolean refuseWhileEditorOpen()
     {
         return RunGates.refuseWhileEditorOpen(this, this);
     }
@@ -3303,7 +3308,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Refuses a send where `whyNoTrainMayBeSent` says so, on the event thread; true when the door must not send. */
-    boolean refusedToSendATrain(boolean startingAutonomy)
+    public boolean refusedToSendATrain(boolean startingAutonomy)
     {
         final String why = whyNoTrainMayBeSent(startingAutonomy);
 
@@ -3325,7 +3330,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Whether an editor holds the diagram or is on its way to it: the editor is built in a posted task, and until
      * that runs `isLayoutEditorOpen` alone says no.  Package-visible for `TailCrossedPrompt` (OB-305).
      */
-    boolean anEditorIsOpenOrOnItsWay()
+    public boolean anEditorIsOpenOrOnItsWay()
     {
         return editorWindows.isLayoutEditorOpen() || this.editorOnItsWay;
     }
@@ -3337,7 +3342,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The same, said over the window a press read before it left the event thread. */
-    boolean refusedForAnEditorOnItsWay(Window asked)
+    public boolean refusedForAnEditorOnItsWay(Window asked)
     {
         final Window over = stillShowing(asked);
 
@@ -3462,7 +3467,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * place a position lives once anything has moved the train.  By POINT NAME: on a split square which copy a train is
      * on IS its direction.  Locomotive name to {point name, arrival side, possibly null}.
      */
-    Map<String, String[]> whereTheTrainsAre()
+    public Map<String, String[]> whereTheTrainsAre()
     {
         if (this.model == null || !this.model.hasAutoLayout()) return new LinkedHashMap<>();
 
@@ -3544,12 +3549,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         return out.toString();
-    }
-
-    private void putTheTrainsBack(Map<String, String[]> standing,
-        Set<String> placementsJustEdited)
-    {
-        this.runningLayoutSync.putTheTrainsBack(standing, placementsJustEdited);
     }
 
     public static void recordTheTrainsNotPutBack(Layout built,
@@ -6637,7 +6636,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * An editor has closed or will not come, or a sync has ended: the sync owed meanwhile runs, refreshing after it as
      * Sync does, and so does a page follow held back.
      */
-    void editorGone()
+    public void editorGone()
     {
         // Posted, so the closing editor's own posted work runs first
         SwingUtilities.invokeLater(() ->
@@ -14707,13 +14706,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Open Layout after its chooser, which Recent Layouts and Download run too (FR-145): the folder becomes the layout
      * and loads.  False, said to the user, when it does not.
      */
-    boolean openLayoutFolder(File folder)
+    public boolean openLayoutFolder(File folder)
     {
         return openLayoutFolder(folder, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
     }
 
     /** As `openLayoutFolder(File)`, saying `notSwitched` when its sync is canceled or turned away. */
-    boolean openLayoutFolder(File folder, String notSwitched)
+    public boolean openLayoutFolder(File folder, String notSwitched)
     {
         // Refused before anything changes, so a folder that will not read never reaches the sync
         if (!org.traincontrol.marklin.file.CS2File.opensAsALayout(folder))
@@ -15588,7 +15587,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Grays what waits for the trains to stop, with the reason as the tooltip (OB-101); call wherever `theAutoTabWaits`
      * can change.  Package-private for `ReturnHomeController`.
      */
-    void refreshWhatWaitsForTheTrains()
+    public void refreshWhatWaitsForTheTrains()
     {
         // the window can still be being built
         if (this.executeTimetable == null) return;
@@ -15848,7 +15847,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * alone misses that, hence `stagingFlowActive`).  Surfaces offering an autonomy action ask this, not their own
      * disjunction.
      */
-    boolean isAutonomyBusy()
+    public boolean isAutonomyBusy()
     {
         if (this.stagingFlowActive) return true;
 
@@ -15898,13 +15897,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * each ask the railway from the event thread.  Over a setup with errors the right-click item parts from it on
      * purpose.
      */
-    boolean isReturnHomeOffered()
+    public boolean isReturnHomeOffered()
     {
         return this.returnHomeButton != null && this.returnHomeButton.isEnabled();
     }
 
     /** The reason Return Home is unavailable, as the button already states it; null when there is no button yet. */
-    String whyReturnHomeIsNotOffered()
+    public String whyReturnHomeIsNotOffered()
     {
         return this.returnHomeButton == null ? null : this.returnHomeButton.getToolTipText();
     }
@@ -15953,7 +15952,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Shows or clears the turning mark on the Return Home button (FR-077), as the disabled icon too: the button is
      * grayed for the whole wait.  Event thread only.
      */
-    void showReturnHomeWorking(boolean working)
+    public void showReturnHomeWorking(boolean working)
     {
         if (this.returnHomeButton != null)
         {
@@ -17545,7 +17544,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Puts always-on-top back as Window > Always on Top says. */
-    void windowAlwaysOnTopAsChosen()
+    public void windowAlwaysOnTopAsChosen()
     {
         windowAlwaysOnTopMenuItemActionPerformed(null);
     }
@@ -17640,7 +17639,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * `settleAbsentPages` for this package's collaborators; returns the names to keep in the index, or null when the
      * index must not be written.
      */
-    java.util.Collection<String> settleTheAbsentPages(java.util.List<String> layoutList,
+    public java.util.Collection<String> settleTheAbsentPages(java.util.List<String> layoutList,
         java.util.Map<String, String> renamedFromTo, java.util.Collection<String> deliberatelyRemoved, Component over)
     {
         return settleAbsentPages(layoutList, renamedFromTo, deliberatelyRemoved, over);
@@ -19348,7 +19347,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * subfolders and the folder itself could not be chosen.  `selectIt`: whether the last folder is selected (Open
      * Layout, not Create New Layout).
      */
-    JFileChooser layoutFolderChooser(boolean selectIt)
+    public JFileChooser layoutFolderChooser(boolean selectIt)
     {
         String last = Preference.LAYOUT_FOLDER.text();
 
@@ -19390,7 +19389,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Whether layout files are loaded from the local filesystem. */
-    boolean isLocalLayout()
+    public boolean isLocalLayout()
     {
         return getLocalLayoutPath() != null;
     }

@@ -850,19 +850,7 @@ public class testDownloadingTheStationsLayout
     /** Layouts &gt; Open Layout's own method on `folder`, once its pages are in. */
     private void openTheFolder(File folder) throws Exception
     {
-        java.lang.reflect.Method open = Reflect.method(TrainControlUI.class, "openLayoutFolder", File.class);
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                open.invoke(ui, folder);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> ui.openLayoutFolder(folder));
 
         assertTrue(Components.waitFor(() -> rig.model.getLayoutList().contains("1 - Main"), 60000),
             "precondition: the folder of this computer's did not open");
