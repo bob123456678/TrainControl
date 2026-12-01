@@ -18040,7 +18040,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * What the timetable table would SHOW, as one string (MT-149): the redraw is skipped when it has not changed.
-     * Built from text, not objects, because a locomotive hashes by identity.  Package-private, event thread.
+     * Built from text, not objects, because a locomotive hashes by identity.  Event thread.
      */
     public String timetableSignature(List<TimetablePath> timeTable)
     {
