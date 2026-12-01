@@ -4168,6 +4168,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /**
      * Gets the configured CS2/3 IP address
      */
+    @Override
     public String getIP()
     {
         return this.NetworkInterface.getIP();
