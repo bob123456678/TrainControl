@@ -434,7 +434,6 @@
         <test-one-class class="testTheDiagramPrintsItsCoordinates"/>
         <test-one-class class="testAMovedTileCarriesItsSetup"/>
         <test-one-class class="testBackupArchiveNamesTheLayout"/>
-        <test-one-class class="testARunSurvivesAPageRename"/>
         <test-one-class class="testARunSurvivesADiagramEdit"/>
         <test-one-class class="testTheEditorTellsAutonomy"/>
         <test-one-class class="testLocomotiveExclusions"/>

@@ -64,6 +64,28 @@ public class testAnEditedPlacementSurvivesTheRebuild
     }
 
     /**
+     * A new layout of points, each given as its name, whether it is a station, and its sensor's address: the sensors
+     * are made and set free first, as a railway's are before its points.
+     */
+    private static Layout aRailwayOf(Object... points) throws Exception
+    {
+        Layout built = new Layout(model);
+
+        java.util.List<MarklinFeedback> sensors = new java.util.ArrayList<>();
+
+        for (int i = 0; i < points.length; i += 3) sensors.add(model.newFeedback((Integer) points[i + 2], null));
+
+        for (MarklinFeedback sensor : sensors) model.setFeedbackState(sensor.getName(), false);
+
+        for (int i = 0; i < points.length; i += 3)
+        {
+            built.createPoint((String) points[i], (Boolean) points[i + 1], sensors.get(i / 3).getName());
+        }
+
+        return built;
+    }
+
+    /**
      * A rebuild that already places the train leaves it where the setup put it (MT-337): the rebuilt layout holds
      * `MOVED` at `SIDING` because the editor's write reached the setup, and putting it back to `PLATFORM` would undo
      * the edit.
@@ -74,18 +96,9 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testTheEditorsPlacementIsNotUndone() throws Exception
     {
-        Layout built = new Layout(model);
-
         // A destination with a sensor, because only a destination can hold a train and it must have an s88.  The
         // addresses are past the protocol range so they cannot collide with the real railway's sixteen (OB-111).
-        MarklinFeedback platformSensor = model.newFeedback(8394, null);
-        MarklinFeedback sidingSensor = model.newFeedback(8395, null);
-
-        model.setFeedbackState(platformSensor.getName(), false);
-        model.setFeedbackState(sidingSensor.getName(), false);
-
-        built.createPoint("PLATFORM", true, platformSensor.getName());
-        built.createPoint("SIDING", true, sidingSensor.getName());
+        Layout built = aRailwayOf("PLATFORM", true, 8394, "SIDING", true, 8395);
 
         built.moveLocomotive(MOVED, "SIDING", false);
 
@@ -122,16 +135,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainTheRebuildDroppedIsStillPutBack() throws Exception
     {
-        Layout built = new Layout(model);
-
-        MarklinFeedback platformSensor = model.newFeedback(8394, null);
-        MarklinFeedback sidingSensor = model.newFeedback(8395, null);
-
-        model.setFeedbackState(platformSensor.getName(), false);
-        model.setFeedbackState(sidingSensor.getName(), false);
-
-        built.createPoint("PLATFORM", true, platformSensor.getName());
-        built.createPoint("SIDING", true, sidingSensor.getName());
+        Layout built = aRailwayOf("PLATFORM", true, 8394, "SIDING", true, 8395);
 
         // The rebuild placed nothing: the setup cannot say where the trains are because they moved after it was
         // written.
@@ -167,16 +171,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testATrainThatCannotBePutBackLeavesNoTailBehind() throws Exception
     {
-        Layout built = new Layout(model);
-
-        MarklinFeedback platformSensor = model.newFeedback(8394, null);
-        MarklinFeedback passingSensor = model.newFeedback(8396, null);
-
-        model.setFeedbackState(platformSensor.getName(), false);
-        model.setFeedbackState(passingSensor.getName(), false);
-
-        built.createPoint("PLATFORM", true, platformSensor.getName());
-        built.createPoint("PASSING", false, passingSensor.getName());
+        Layout built = aRailwayOf("PLATFORM", true, 8394, "PASSING", false, 8396);
 
         Map<String, String[]> standing = new LinkedHashMap<>();
 
@@ -194,13 +189,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         assertEquals(passing.getArrivedFrom(), "north", "the arrival side did not go back with the train");
 
-        Layout running = new Layout(model);
-
-        MarklinFeedback otherSensor = model.newFeedback(8397, null);
-
-        model.setFeedbackState(otherSensor.getName(), false);
-
-        running.createPoint("OTHER", true, otherSensor.getName());
+        Layout running = aRailwayOf("OTHER", true, 8397);
 
         java.lang.reflect.Field runningFlag = Reflect.field(Layout.class, "running");
         runningFlag.setBoolean(running, true);
@@ -240,16 +229,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
     @Test
     public void testAStalePlacementDoesNotOverwriteTheRunningRailway() throws Exception
     {
-        Layout built = new Layout(model);
-
-        MarklinFeedback platformSensor = model.newFeedback(8394, null);
-        MarklinFeedback sidingSensor = model.newFeedback(8395, null);
-
-        model.setFeedbackState(platformSensor.getName(), false);
-        model.setFeedbackState(sidingSensor.getName(), false);
-
-        built.createPoint("PLATFORM", true, platformSensor.getName());
-        built.createPoint("SIDING", true, sidingSensor.getName());
+        Layout built = aRailwayOf("PLATFORM", true, 8394, "SIDING", true, 8395);
 
         // From a setup last captured before the run: nobody chose this, it is a record that has been overtaken.
         built.moveLocomotive(MOVED, "PLATFORM", false);
