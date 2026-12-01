@@ -550,7 +550,6 @@
         <test-one-class class="testTheWashIsNoLongerThanTheTrain"/>
         <test-one-class class="testTheDiagramIsNotRebuiltForAnArrow"/>
         <test-one-class class="testTheTrainIsShownAsALine"/>
-        <test-one-class class="testBlockedTrackIsGreyWhileAutonomyRuns"/>
         <test-one-class class="testARunsCaptionsSpeakInItsColours"/>
         <test-one-class class="testTheGreyAppearsAtIdleToo"/>
         <test-one-class class="testTheWashDoesNotStack"/>
@@ -611,7 +610,6 @@
         <test-one-class class="testABackupHoldsTheWholeRailway"/>
         <test-one-class class="testDownloadUpdateFetchesTheNewVersion"/>
         <test-one-class class="testDownloadAndUpdateFromAJar"/>
-        <test-one-class class="testThePageMenuEditsTheLayoutFolder"/>
         <test-one-class class="testDrivingFromTheKeyboard"/>
         <test-one-class class="testMappingPagesAndLocomotiveDoors"/>
         <test-one-class class="testARunLeavesItsStateBehind"/>

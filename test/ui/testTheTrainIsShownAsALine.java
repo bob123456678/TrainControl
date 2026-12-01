@@ -210,7 +210,7 @@ public class testTheTrainIsShownAsALine
      * And the TRAIN mark is a LINE - it covers a small part of the square, not the whole of it.  MEASURED IN ORANGE,
      * not in changed pixels: a covered square that is an intermediate tile of a covered edge is also BLOCKED, so it
      * carries the gray wash as well as the line.  The wash is asserted whole-square by
-     * `ui.testBlockedTrackIsGreyWhileAutonomyRuns` and `ui.testTheGreyAppearsAtIdleToo`.
+     * `ui.testTheGreyAppearsAtIdleToo`.
      */
     @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
     public void testTheMarkIsALineAndNotAWash()
