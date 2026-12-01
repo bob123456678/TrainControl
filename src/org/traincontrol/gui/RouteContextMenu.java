@@ -15,31 +15,37 @@ import org.traincontrol.util.I18n;
  */
 public class RouteContextMenu extends PopupMenuTrigger
 {    
-    private final RouteListPanel routes;
-    
-    public RouteContextMenu(RouteListPanel routes)
+    /** What the menu asks of the main window: the route list, whose actions it offers (FR-259). */
+    interface Main
     {
-        this.routes = routes;
+        RouteListPanel routeListPanel();
+    }
+    private final Main ui;
+    
+    public RouteContextMenu(Main ui)
+    {
+        this.ui = ui;
     }
     
     @Override
     protected void showPopup(MouseEvent e)
     {
-        openFor(routes, e);
+        openFor(ui, e);
     }
 
     /**
      * Opens this menu wherever the pointer is, for a click that was not a popup trigger (FR-043).  Adam: "make all
      * other left or clicks on the table cells open the right-click menu."  A click not over a route opens nothing.
      *
-     * @param routes the route list
+     * @param ui the main window
      * @param e the click
      */
-    public static void openFor(RouteListPanel routes, MouseEvent e)
+    public static void openFor(Main ui, MouseEvent e)
     {
+        RouteListPanel routes = ui.routeListPanel();
         if (routes.getRouteAtCursor(e) != null)
         {
-            RouteContextMenu owner = new RouteContextMenu(routes);
+            RouteContextMenu owner = new RouteContextMenu(ui);
 
             RightClickMenu menu = owner.new RightClickMenu(routes, e);
 

@@ -203,8 +203,9 @@ import org.traincontrol.marklin.file.CS2File;
  */
 public class TrainControlUI extends PositionAwareJFrame implements View, DiagramHighlights.Diagrams,
     LocomotiveKeyboardPages.Keyboard, ManualSync.Main,
-    LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main, LocomotiveIconActions.Main,
-    LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main, RouteEditorWindow.Main, TimetableTab.Main
+    LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main,
+    LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
+    RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main
 {
     // Data save file name
     public static final String DATA_FILE_NAME = "UIState.data";
@@ -1082,7 +1083,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.sortByName.setSelected(Preference.ROUTES_BY_NAME.flag());
         
         // Right-clicks on the route list
-        this.RouteList.addMouseListener(new RouteContextMenu(this.routeListPanel)); 
+        this.RouteList.addMouseListener(new RouteContextMenu(this)); 
         
         // Right-clicks on the timetable
         this.timetable.addMouseListener(new TimetableContextMenu(this));  
