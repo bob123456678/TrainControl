@@ -5383,7 +5383,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             try
             {
                 javax.swing.SwingUtilities.invokeAndWait(() ->
-                    showing.showConnecting(I18n.t("ui.splashConnecting")));
+                {
+                    // Back as the owner of windowless dialogs (OB-522), given up while the address is asked
+                    JOptionPane.setRootFrame(showing);
+                    showing.showConnecting(I18n.t("ui.splashConnecting"));
+                });
             }
             catch (InterruptedException interrupted)
             {
@@ -5426,6 +5430,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
                         if (!GraphicsEnvironment.isHeadless())
                         {
                             System.out.println(I18n.t("ui.promptIpPopup"));
+                            // No notice under the question, nor the question on the hidden window; the next check
+                            // puts both back
+                            if (showing != null)
+                            {
+                                showing.connectingFailed();
+                                JOptionPane.setRootFrame(null);
+                            }
 
                             final String typedLastTime = lastIP;
                             Map.Entry<Integer, String> answer = onTheEventThread(() -> askForTheAddress(typedLastTime));
