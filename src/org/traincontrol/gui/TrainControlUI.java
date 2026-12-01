@@ -722,6 +722,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         FlatLightLaf.setup();
         UIManager.put("OptionPaneUI", org.traincontrol.gui.widgets.WrappingOptionPaneUI.class.getName());
+        org.traincontrol.gui.widgets.FallbackFonts.install();
         //FlatIntelliJLaf.setup();
 
         // Also as a UI default: a re-installed look and feel consults this key, not the system properties above.
