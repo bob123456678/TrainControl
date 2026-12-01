@@ -65,7 +65,7 @@ public class MarklinAccessory extends Accessory
         
         this.tiles = java.util.concurrent.ConcurrentHashMap.newKeySet();
         
-        this.numActuations = numActuations;
+        this.numActuations.set(numActuations);
         this.stateAtLastActuation = this.switched;
     }
     
@@ -177,7 +177,7 @@ public class MarklinAccessory extends Accessory
                 if (this.switched != stateAtLastActuation)
                 {
                     this.stateAtLastActuation = !stateAtLastActuation;
-                    this.numActuations += 1;
+                    this.numActuations.incrementAndGet();
                 }
 
                 // Any echo is an acknowledgment from the Central Station, whether or not it moved the accessory, so it

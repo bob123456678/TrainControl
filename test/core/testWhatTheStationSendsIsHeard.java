@@ -310,6 +310,38 @@ public class testWhatTheStationSendsIsHeard
     }
 
     /**
+     * Reset Counts clears a count while another thread holds the accessory's lock, as a switch command stuck in a
+     * network write does, so the window does not freeze waiting for it.
+     *
+     * MUTATION: in `Accessory.resetNumActuations`, add `synchronized`.
+     */
+    @Test
+    public void testResetCountsDoesNotWaitOnAnAccessorysLock() throws Exception
+    {
+        final MarklinAccessory turnout = straightTurnout(SWITCH + 6);
+
+        hear(Packets.accessoryEcho(turnout, true));
+
+        assertTrue(Components.waitFor(() -> turnout.getNumActuations() > 0, HEARD_MS), "precondition: the move was not"
+            + " counted");
+
+        Thread reset = new Thread(model::resetAccessoryActuations, "reset-counts");
+
+        Components.withTheMonitorHeld(turnout, () ->
+        {
+            reset.start();
+            reset.join(200);
+
+            assertFalse(reset.isAlive(), "Reset Counts waited on the lock of an accessory a stuck command holds");
+            assertEquals(turnout.getNumActuations(), 0, "Reset Counts left the count");
+
+            return null;
+        });
+
+        reset.join();
+    }
+
+    /**
      * An accessory command on the bus that is not the station's answer, as another controller sends one, moves
      * nothing; the station's answer that follows does.
      *

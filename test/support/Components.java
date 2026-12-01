@@ -307,6 +307,45 @@ public final class Components
         }
     }
 
+    /** Runs `work` while another thread holds `lock`'s monitor, as a busy thread may; what `work` returned. */
+    public static <T> T withTheMonitorHeld(final Object lock, final Callable<T> work) throws Exception
+    {
+        final java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1),
+            release = new java.util.concurrent.CountDownLatch(1);
+
+        Thread holder = new Thread(() ->
+        {
+            synchronized (lock)
+            {
+                holding.countDown();
+
+                try
+                {
+                    release.await();
+                }
+                catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }, "monitor-holder");
+
+        holder.setDaemon(true);
+        holder.start();
+
+        try
+        {
+            if (!holding.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError(
+                "precondition: the monitor was not held");
+
+            return work.call();
+        }
+        finally
+        {
+            release.countDown();
+        }
+    }
+
     /**
      * Runs this on the event thread, waiting for it, and gives back what it returned; a failure inside comes out as an
      * unchecked exception.
