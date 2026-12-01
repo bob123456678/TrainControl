@@ -3148,7 +3148,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Why autonomy may not start over this setup, or null: Start's half of `whyNoTrainMayBeSent`.  The button's enabled
-     * state goes stale (OB-057), so every way to press it asks this check.  Package-private for `RunGates`.
+     * state goes stale (OB-057), so every way to press it asks this check.  `RunGates` calls it.
      */
     public String whyAutonomyStartIsRefused()
     {

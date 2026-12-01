@@ -187,7 +187,7 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
         java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
-            "refuseALinkOrSyncWhileEditorOpen", TrainControlUI.class, java.awt.Component.class);
+            "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
         java.lang.reflect.Method clearAll = Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
             "clearAllPlacements");
         java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
