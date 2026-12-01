@@ -1,7 +1,12 @@
 package unit;
 
 import java.awt.Font;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.AWTEventListenerProxy;
 import java.awt.font.TextAttribute;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -69,6 +74,49 @@ public class testFallbackFonts
             assertEquals(got.getSize(), 14, name + " lost its size");
             assertFalse(got instanceof javax.swing.plaf.UIResource,
                 "a UIResource font is replaced again by the look and feel the next time it updates the component");
+        }
+    }
+
+    /**
+     * Where every family it swaps is installed (Windows), `install` adds no AWT event listener, so no layout pays for
+     * one; a family declared missing after `install` adds its hook, once, and before `install` none.  A fresh copy of
+     * the class, whose hook nothing has asked for yet.
+     *
+     * MUTATION: in `install`, leave out the test of the families, and a listener is added with all installed; leave
+     * out `hooked ||`, and two are added; in `assumeInstalled`, call `install()` without `asked`, and one is added
+     * before `install`.
+     */
+    @Test
+    public void testWithEveryFamilyInstalledNoListenerIsAdded() throws Exception
+    {
+        Toolkit toolkit = Toolkit.getDefaultToolkit();
+        int before = toolkit.getAWTEventListeners().length;
+
+        try (URLClassLoader fresh = new URLClassLoader(new URL[] {FallbackFonts.class.getProtectionDomain()
+            .getCodeSource().getLocation()}, ClassLoader.getSystemClassLoader().getParent()))
+        {
+            Class<?> copy = Class.forName(FallbackFonts.class.getName(), true, fresh);
+
+            try
+            {
+                copy.getMethod("assumeInstalled", Predicate.class).invoke(null, NONE);
+                assertEquals(toolkit.getAWTEventListeners().length, before, "a listener was added before install");
+                copy.getMethod("assumeInstalled", Predicate.class).invoke(null, ALL);
+                copy.getMethod("install").invoke(null);
+                assertEquals(toolkit.getAWTEventListeners().length, before, "with all installed, a listener was added");
+                copy.getMethod("assumeInstalled", Predicate.class).invoke(null, NONE);
+                copy.getMethod("install").invoke(null);
+                assertEquals(toolkit.getAWTEventListeners().length, before + 1, "a family missing: not one hook");
+            }
+            finally
+            {
+                for (AWTEventListener l : toolkit.getAWTEventListeners())
+                {
+                    AWTEventListener own = ((AWTEventListenerProxy) l).getListener();
+
+                    if (own.getClass().getClassLoader() == fresh) toolkit.removeAWTEventListener(own);
+                }
+            }
         }
     }
 

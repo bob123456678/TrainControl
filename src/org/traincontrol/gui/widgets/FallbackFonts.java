@@ -6,8 +6,8 @@ import java.awt.Container;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
-import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.font.TextAttribute;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -26,21 +26,32 @@ public final class FallbackFonts
 {
     private static Predicate<String> installed;
     private static Set<String> families;
+    private static boolean asked, hooked;
 
-    /** Applies the rule to each component as it is shown or added; called once. */
-    public static void install()
+    /**
+     * Applies the rule to each component as it is shown or added, once a family it swaps is missing: where all are
+     * installed (Windows) no listener is added, so no layout pays for one.
+     */
+    public static synchronized void install()
     {
+        asked = true;
+        if (hooked || Arrays.stream(new String[] {"Segoe UI", "Segoe UI Semibold", "Segoe UI Black", "Segoe UI Symbol",
+            "Tahoma"}).allMatch(FallbackFonts::installed)) return;
+        hooked = true;
         Toolkit.getDefaultToolkit().addAWTEventListener(e ->
         {
-            if (e.getID() == ComponentEvent.COMPONENT_SHOWN) apply((Component) e.getSource());
-            else if (e.getID() == ContainerEvent.COMPONENT_ADDED) apply(((ContainerEvent) e).getChild());
-        }, AWTEvent.COMPONENT_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
+            Component c = (Component) e.getSource();
+            if (e.getID() == ContainerEvent.COMPONENT_ADDED) apply(((ContainerEvent) e).getChild());
+            else if (e instanceof HierarchyEvent && c.isShowing()
+                && (((HierarchyEvent) e).getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) apply(c);
+        }, AWTEvent.HIERARCHY_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
     }
 
-    /** Which font families count as installed; null asks the system (for tests). */
+    /** Which font families count as installed; null asks the system (for tests); the hook follows once asked for. */
     public static synchronized void assumeInstalled(Predicate<String> which)
     {
         installed = which;
+        if (asked) install();
     }
 
     /** Gives every component in the tree whose own font is a missing Segoe UI or Tahoma the look and feel's font. */

@@ -54,12 +54,13 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
     /**
      * The route editor, built where the families are installed and opened where they are not, keeps no Segoe UI or
      * Tahoma, and a label added after it opened gets the look and feel's font too, Semibold its semibold one; so does a
-     * font set while the window was hidden, once it is shown again.  The look and feel's fonts are Dialog and
+     * font set after it opened, once it is shown again, and not on hiding it.  The look and feel's fonts are Dialog and
      * DialogInput here, as Windows' own are Segoe UI.
      *
      * MUTATION: in `TrainControlUI.installLookAndFeel`, leave out `FallbackFonts.install()`, and the window keeps its
-     * written-in fonts; in `FallbackFonts.install`, walk on `WINDOW_OPENED` instead of `COMPONENT_SHOWN`, and the
-     * window shown again keeps the Tahoma set while it was hidden.
+     * written-in fonts (so it does without `if (asked) install()` in `assumeInstalled`, the hook never being added on
+     * Windows); in `FallbackFonts.install`, leave out `c.isShowing()`, and hiding the window walks it; walk only on
+     * `COMPONENT_ADDED`, and the window shown again keeps the Tahoma.
      */
     @Test
     public void testTheWindowKeepsNoSegoeUIOrTahoma() throws Exception
@@ -93,12 +94,14 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
             assertEquals(late.getFont().getStyle(), Font.PLAIN, "the style was not kept");
             assertEquals(late.getFont().getSize(), 13, "the size was not kept");
 
-            SwingUtilities.invokeAndWait(() -> frame[0].setVisible(false));
             late.setFont(new Font("Tahoma", Font.BOLD, 11));
+            SwingUtilities.invokeAndWait(() -> frame[0].setVisible(false));
+            Components.settle();
+            assertEquals(late.getFont().getName(), "Tahoma", "hiding the window walked it");
             SwingUtilities.invokeAndWait(() -> frame[0].setVisible(true));
             Components.settle();
-            assertEquals(late.getFont().getName(), Font.DIALOG, "a font set while the window was hidden was kept once"
-                + " it was shown again");
+            assertEquals(late.getFont().getName(), Font.DIALOG, "a font set after the window opened was kept once it"
+                + " was shown again");
         }
         finally
         {
