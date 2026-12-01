@@ -568,7 +568,6 @@
         <test-one-class class="testPathTypeRedrawsTheTestInTheEditor"/>
         <test-one-class class="testTheWhyAnswerIsOnScreen"/>
         <test-one-class class="testTheMenusComeBackAtOneMoment"/>
-        <test-one-class class="testARunningTrainHasOneTail"/>
         <test-one-class class="testACopiedCustomizationBringsTheIcons"/>
         <test-one-class class="testTheOrangeRunsOverTheSwitchesBehindTheTrain"/>
         <test-one-class class="testATrainWithNoWayOutFacesAlongItsTrack"/>

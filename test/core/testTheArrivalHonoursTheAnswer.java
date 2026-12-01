@@ -80,9 +80,7 @@ public class testTheArrivalHonoursTheAnswer
 
         // A square as the builder really emits one: both copies, tied by a block. A may-turn square is routinely
         // reached on its TURNING copy, and where the train is left standing needs the other copy to exist.
-        layout.createPoint("MT368_ARRIVE", true, model.newFeedback(2213, null).getName());
-        layout.createPoint("MT368_TURNCOPY", true, model.newFeedback(2214, null).getName());
-        layout.createPoint("MT368_PLAINCOPY", true, model.newFeedback(2215, null).getName());
+        support.TrackPlan.on(layout, model, 2213).stations("MT368_ARRIVE", "MT368_TURNCOPY", "MT368_PLAINCOPY");
 
         // One square, two copies.
         layout.getPoint("MT368_TURNCOPY").setBlock("MT368_BLOCK");
@@ -103,8 +101,7 @@ public class testTheArrivalHonoursTheAnswer
         // A second plain copy, for the other arrival side: with one, "not a turning copy" and "the copy this approach
         // reaches" are the same Point and a claim cannot tell the rule from the accident. A train that came in by
         // MT368_ARRIVE must not be stood on it.
-        layout.createPoint("MT368_OTHERWAY", true, model.newFeedback(2216, null).getName());
-        layout.createPoint("MT368_OTHERAPPROACH", true, model.newFeedback(2217, null).getName());
+        support.TrackPlan.on(layout, model, 2216).stations("MT368_OTHERWAY", "MT368_OTHERAPPROACH");
 
         layout.getPoint("MT368_OTHERWAY").setBlock("MT368_BLOCK");
 
@@ -568,11 +565,7 @@ public class testTheArrivalHonoursTheAnswer
         rail.setSimulate(false);
 
         rail.createPoint("RSMS", true, ms.getName());
-        rail.createPoint("RSMT", true, mm.getName());
-        rail.createPoint("RSMP", true, mm.getName());
-        rail.getPoint("RSMT").setTerminus(true);
-        rail.getPoint("RSMT").setBlock("RSM");
-        rail.getPoint("RSMP").setBlock("RSM");
+        aSquareOfTwoCopies(rail, "RSM", mm);
         rail.getPoint("RSMT").setProtectingSignal(guard.getName());
         rail.getPoint("RSMP").setProtectingSignal(guard.getName());
         rail.createEdge("RSMS", "RSMT");
@@ -682,11 +675,7 @@ public class testTheArrivalHonoursTheAnswer
         rail.setSimulate(false);
 
         rail.createPoint("ICFS", true, ms.getName());
-        rail.createPoint("ICFT", true, mm.getName());
-        rail.createPoint("ICFP", true, mm.getName());
-        rail.getPoint("ICFT").setTerminus(true);
-        rail.getPoint("ICFT").setBlock("ICF");
-        rail.getPoint("ICFP").setBlock("ICF");
+        aSquareOfTwoCopies(rail, "ICF", mm);
         rail.createEdge("ICFS", "ICFT");
         rail.createEdge("ICFS", "ICFP");
         rail.getEdge("ICFS", "ICFT").setEntrySide("W");
@@ -859,11 +848,7 @@ public class testTheArrivalHonoursTheAnswer
         // A PLAIN COPY, but only for trains from the other way
         rail.createPoint("NCF2S", true, s2.getName());
         rail.createPoint("NCF2Q", true, q2.getName());
-        rail.createPoint("NCF2T", true, t2.getName());
-        rail.createPoint("NCF2P", true, t2.getName());
-        rail.getPoint("NCF2T").setTerminus(true);
-        rail.getPoint("NCF2T").setBlock("NCF2");
-        rail.getPoint("NCF2P").setBlock("NCF2");
+        aSquareOfTwoCopies(rail, "NCF2", t2);
         rail.createEdge("NCF2S", "NCF2T");
         rail.createEdge("NCF2Q", "NCF2P");
         rail.getEdge("NCF2S", "NCF2T").setEntrySide("W");
@@ -952,11 +937,7 @@ public class testTheArrivalHonoursTheAnswer
 
         rail.createPoint("NAS", true, s.getName());
         rail.createPoint("NAQ", true, q.getName());
-        rail.createPoint("NAT", true, t.getName());
-        rail.createPoint("NAP", true, t.getName());
-        rail.getPoint("NAT").setTerminus(true);
-        rail.getPoint("NAT").setBlock("NA");
-        rail.getPoint("NAP").setBlock("NA");
+        aSquareOfTwoCopies(rail, "NA", t);
         rail.createEdge("NAS", "NAT");
         rail.createEdge("NAQ", "NAT");
         rail.createEdge("NAQ", "NAP");
@@ -1025,12 +1006,8 @@ public class testTheArrivalHonoursTheAnswer
         rail.setMinDelay(1);
 
         rail.createPoint("TBS", true, s.getName());
-        rail.createPoint("TBT", true, m.getName());
-        rail.createPoint("TBP", true, m.getName());
+        aSquareOfTwoCopies(rail, "TB", m);
         rail.createPoint("TBC", true, c.getName());
-        rail.getPoint("TBT").setTerminus(true);
-        rail.getPoint("TBT").setBlock("TB");
-        rail.getPoint("TBP").setBlock("TB");
         rail.createEdge("TBS", "TBT");
         rail.createEdge("TBS", "TBP");
         rail.createEdge("TBP", "TBC");
@@ -1181,11 +1158,7 @@ public class testTheArrivalHonoursTheAnswer
 
         rail.createPoint("NOS", true, s.getName());
         rail.createPoint("NOQ", true, q.getName());
-        rail.createPoint("NOT", true, t.getName());
-        rail.createPoint("NOP", true, t.getName());
-        rail.getPoint("NOT").setTerminus(true);
-        rail.getPoint("NOT").setBlock("NO");
-        rail.getPoint("NOP").setBlock("NO");
+        aSquareOfTwoCopies(rail, "NO", t);
         rail.createEdge("NOS", "NOT");
         rail.createEdge("NOQ", "NOP");
 
@@ -1211,5 +1184,15 @@ public class testTheArrivalHonoursTheAnswer
         {
             x.setReversible(reversibleWas);
         }
+    }
+
+    /** NameT and nameP, two copies of the square `name` on one sensor, nameT the turning one (a terminus). */
+    private static void aSquareOfTwoCopies(Layout rail, String name, MarklinFeedback sensor) throws Exception
+    {
+        rail.createPoint(name + "T", true, sensor.getName());
+        rail.createPoint(name + "P", true, sensor.getName());
+        rail.getPoint(name + "T").setTerminus(true);
+        rail.getPoint(name + "T").setBlock(name);
+        rail.getPoint(name + "P").setBlock(name);
     }
 }
