@@ -397,9 +397,8 @@ public class testLogPanel
         {
             LogPanel panel = new LogPanel();
             panel.setSize(800, 400);
-            panel.doLayout();
+            laidOut(panel);
             java.awt.Container row = panel.warningBox.getParent();
-            row.doLayout();
 
             java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
             java.awt.Component triangle = null;
@@ -423,6 +422,48 @@ public class testLogPanel
         assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
         assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
             + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
+    }
+
+    /**
+     * The search sits at the row's right end, flush with the log's right edge, as tall as a type's box, after a
+     * `Search` label in the blue heading style, with no (i) mark (VIS1-C2, D260).
+     *
+     * MUTATION: drop the search's height override (as tall); add the search beside the boxes again (right end); label
+     * it with `UiStyle.label` (style); add the `InfoMark` back after it (no mark).
+     */
+    @Test
+    public void testTheSearchSitsAtTheRightEndAsTallAsTheBoxes() throws Exception
+    {
+        Object[] measured = Components.onTheEventThread(() ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            laidOut(panel);
+            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
+            java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(),
+                panel.search.getBounds(), panel);
+            javax.swing.JLabel label = Components.find(panel, javax.swing.JLabel.class,
+                l -> I18n.t("ui.log.search").equals(l.getText()));
+            return new Object[] {panel.search.getHeight(), panel.infoBox.getHeight(),
+                log.getX() + log.getWidth() - field.x - field.width, label.getFont(), label.getForeground(),
+                Components.find(panel, javax.swing.JLabel.class,
+                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.InfoMark.icon())};
+        });
+
+        assertEquals(measured[0], measured[1], "the search's height against a type box's");
+        assertEquals(measured[2], 0, "pixels between the search's right edge and the log's");
+        assertEquals(measured[3], org.traincontrol.gui.widgets.UiStyle.LABEL_FONT, "the search label's font");
+        assertEquals(measured[4], org.traincontrol.gui.widgets.UiStyle.BLUE, "the search label's color");
+        assertNull(measured[5], "an (i) mark on the search");
+    }
+
+    private static void laidOut(java.awt.Container part)
+    {
+        part.doLayout();
+        for (java.awt.Component child : part.getComponents())
+        {
+            if (child instanceof java.awt.Container) laidOut((java.awt.Container) child);
+        }
     }
 
     private static void search(LogPanel panel, String text) throws Exception
