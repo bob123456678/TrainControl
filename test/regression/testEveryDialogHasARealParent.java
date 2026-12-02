@@ -26,7 +26,7 @@ public class testEveryDialogHasARealParent
             "a start-up message (also `TrainControl.main`'s failure), shown before or over the start-up notice,"
             + " set always on top itself (OB-480)"},
         {"src/org/traincontrol/marklin/MarklinControlStation.java", "optionPane.createDialog(I18n.t(",
-            "the start-up address question, shown before or over the start-up notice, set always on top itself"
+            "the start-up address question, shown while the main window is hidden, set always on top itself"
             + " (OB-480)"},
         {"src/org/traincontrol/examples/FeedbackEvents.java", "showMessageDialog(null,",
             "sample code for API users, which has no window"},
