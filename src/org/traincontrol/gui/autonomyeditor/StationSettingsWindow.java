@@ -238,7 +238,15 @@ public final class StationSettingsWindow extends StationWindowBase
 
         columns.add(leftColumn, BorderLayout.CENTER);
 
-        JPanel right = new JPanel(new BorderLayout(0, 12));
+        // As tall as it asks even at the window's smallest, so the picture is never cut
+        JPanel right = new JPanel(new BorderLayout(0, 12))
+        {
+            @Override
+            public Dimension getMinimumSize()
+            {
+                return new Dimension(super.getMinimumSize().width, getPreferredSize().height);
+            }
+        };
 
         right.add(matrix, BorderLayout.NORTH);
         right.add(picture, BorderLayout.CENTER);
@@ -1987,6 +1995,8 @@ public final class StationSettingsWindow extends StationWindowBase
             I18n.t("autosetup.ui.stationWhichWhite"));
         JButton pencil = flat(part + ".choose", "autosetup.ui.stationChoose");
         JLabel names = value(part + ".names");
+        JLabel mark = InfoMark.label(I18n.t(through ? "autosetup.ui.stationWhichSideThroughTip"
+            : "autosetup.ui.stationWhichSideStopTip"));
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         JPanel cell = new JPanel(new BorderLayout(8, 0));
         label.setName(part + ".label");
@@ -2001,9 +2011,10 @@ public final class StationSettingsWindow extends StationWindowBase
         controls.add(pencil);
         cell.add(controls, BorderLayout.WEST);
         cell.add(names, BorderLayout.CENTER);
-        formRow(form, y, label, null, cell, 2);
+        formRow(form, y, label, mark, cell, 2);
         indent(label);
         sideRows.add(label);
+        sideRows.add(mark);
         sideRows.add(cell);
         sideCells.add((stopLive, throughLive) ->
         {
