@@ -46,6 +46,7 @@ public class AutonomyMenu extends JMenu
         AutonomyConfigurationsPanel getAutonomyViewerPanel();
         org.traincontrol.model.ViewListener getModel();
         boolean hasPagesToDownload();
+        String heldLayoutFolder();
         boolean isCentralStationConnected();
         boolean isRemoteLayout();
         List<String> locomotivesMoving();
@@ -198,8 +199,9 @@ public class AutonomyMenu extends JMenu
             // A dead sentence, unless a download would answer it (OB-093), so it is offered as a choice, download or
             // create (MT-548): the download is grayed with its reason where it would do nothing, and Create New Layout
             // is grayed exactly when its Layouts item is.  Only when a download is the answer: this branch is also
-            // taken for reasons it would not touch.
-            if (ui.isRemoteLayout())
+            // taken for reasons it would not touch.  Not while the layout folder is held: a copy would leave it behind.
+            String held = ui.heldLayoutFolder();
+            if (ui.isRemoteLayout() && held == null)
             {
                 JMenu offer = new JMenu(I18n.t("autosetup.ui.menuNoSetupPossible"));
 
@@ -230,17 +232,18 @@ public class AutonomyMenu extends JMenu
                 return;
             }
 
-            // A setup that is there and would not read says so, with the reason on the grayed line.  The window keeps
-            // why.
-            String unreadable = ui.whyTheSetupCannotBeRead();
+            // A held folder (OB-558), or a setup that is there and would not read, says so, with the reason on the
+            // grayed line.  The window keeps why.
+            String unreadable = held != null ? null : ui.whyTheSetupCannotBeRead();
 
-            JMenuItem none = new JMenuItem(I18n.t(unreadable != null
+            JMenuItem none = new JMenuItem(I18n.t(held != null ? "autosetup.ui.menuFolderHeld" : unreadable != null
                 ? "autosetup.ui.menuSetupUnreadable" : "autosetup.ui.menuNoSetupPossible"));
             none.setEnabled(false);
 
-            if (unreadable != null)
+            if (held != null || unreadable != null)
             {
-                none.setToolTipText(AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
+                none.setToolTipText(AutonomyEditorPanel.wrapped(held != null ? I18n.f("autosetup.ui.tooltipFolderHeld",
+                    held) : I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
             }
 
             add(none);
