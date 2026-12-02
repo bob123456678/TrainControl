@@ -487,6 +487,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where most windows showed their text in a plain fallback font instead of your system's interface font when you used TrainControl on Linux or macOS.
             - Fixed a bug where the tabs and the `Save` button disappeared when you made the window too short in `Locomotive Settings`.
             - Fixed a bug where the `On the track diagram` picture was cut off when you made the window too short in `Station Settings`.
+            - Fixed a bug where open page windows switched to unrelated pages when you used `Sync Database w/ Central Station` after a layout folder that could not be read at start-up came back; they now close, and the page windows you last had open on that folder's layout open again, as at start-up.
         - Central Station
             - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
 * v3.1.3 [11/30/2026]

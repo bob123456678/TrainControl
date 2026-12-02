@@ -704,10 +704,13 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
     /**
      * A layout folder that would not read at the start (D224), back before Retry, is read again then: a deletion and a
-     * sync's rename are each made after one refusal naming the folder, and the folder is held no more (OB-537).
+     * sync's rename are each made after one refusal naming the folder, and the folder is held no more (OB-537).  The
+     * station's page windows stay open through the read that found the folder still away, and close once it reads, as
+     * at a layout switch, while the folder's remembered ones open, as at a start (D269).
      *
-     * MUTATION: in `AutonomyLifecycle.unwritable`, leave out reading the held folder again, or the held folder; and
-     * this fails.
+     * MUTATION: in `AutonomyLifecycle.unwritable`, leave out reading the held folder again, or the held folder; in
+     * `TrainControlUI.closeThePageWindowsOnceAHeldFolderReads`, leave out the call, the `!held`, or the
+     * `restoreLayoutTitles()`; each fails.
      */
     @Test(timeOut = 400000)
     public void testAFolderHeldAtTheStartIsReadAgainAtRetry() throws Exception
@@ -717,6 +720,9 @@ public class testTheSyncAsksAboutRenamedLocomotives
         for (boolean sync : new boolean[] {false, true})
         {
             List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+            List<Integer> openAtTheRefusal = new java.util.concurrent.CopyOnWriteArrayList<>();
+            TrainControlUI[] shown = new TrainControlUI[1];
+            Boolean rememberWas = null;
 
             // The folder is put back at the first refusal; a second is canceled
             try (Answering answering = Answering.start(m ->
@@ -728,6 +734,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 if (said.size() > 1) return Answering.press(I18n.t("ui.cancel"));
                 try
                 {
+                    // The folder was read once already, still away
+                    openAtTheRefusal.add(pageWindows(shown[0]).size());
                     support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(folder));
                 }
                 catch (Exception e)
@@ -746,6 +754,10 @@ public class testTheSyncAsksAboutRenamedLocomotives
                     assertNotNull(rig.model.getLayoutFolderHeld(), "precondition: the start held no folder");
                     renamedHere(rig, old);
                     rig.model.setNetworkCommState(true);
+                    shown[0] = ui;
+                    openTwoPageWindows(ui);
+                    List<?> stations = pageWindows(ui);
+                    rememberWas = rememberTheFoldersPageWindows();
 
                     try (SyncTable table = SyncTable.answering(SyncTable.answer(old, "RENAME")))
                     {
@@ -759,9 +771,13 @@ public class testTheSyncAsksAboutRenamedLocomotives
                     assertEquals(said.size(), 1, "the folder was not said once, then read again, at a sync: " + sync);
                     assertNull(rig.model.getLocByName(old), "Retry made nothing, at a sync: " + sync);
                     assertNull(rig.model.getLayoutFolderHeld(), "the folder is still held, at a sync: " + sync);
+                    assertEquals(openAtTheRefusal, Arrays.asList(2), "the read with the folder away closed page windows,"
+                        + " at a sync: " + sync);
+                    assertTheFoldersPageWindowsAreBack(ui, stations, ", at a sync: " + sync);
                 }
                 finally
                 {
+                    if (rememberWas != null) forgetTheFoldersPageWindows(rememberWas);
                     SwingUtilities.invokeAndWait(ui::dispose);
                 }
             }
@@ -831,6 +847,133 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         java.io.File root = Files.createTempDirectory("tc-sync-held").toFile();
         return new StationRig(root, StandInStation.cs3("260", INFO), true, true, new java.io.File(root, "none"));
+    }
+
+    /** Opens page windows on two of the station's pages, as the Layout tab does. */
+    private static void openTwoPageWindows(TrainControlUI ui) throws Exception
+    {
+        java.lang.reflect.Method show = Reflect.method(TrainControlUI.class, "showLayoutPopup", String.class, int.class);
+        Components.onTheEventThread(() -> show.invoke(ui, "Startpackung", 30) == show.invoke(ui, "Main Layout", 30));
+        assertTrue(Components.waitFor(() -> pageWindows(ui).size() == 2, 20000), "precondition: the two page windows"
+            + " did not open");
+    }
+
+    /** The page windows the window keeps, open ones only. */
+    private static List<?> pageWindows(TrainControlUI ui)
+    {
+        try
+        {
+            return ((List<?>) Reflect.get(TrainControlUI.class, ui, "popups")).stream()
+                .filter(w -> ((java.awt.Window) w).isVisible()).collect(java.util.stream.Collectors.toList());
+        }
+        catch (Exception e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The folder layout's pages whose windows stay remembered while the folder is held (FR-245), at size 30. */
+    private static final List<String> REMEMBERED = Arrays.asList("1 - Main", "2 - Bottom");
+
+    /** Where a remembered page window stood. */
+    private static java.awt.Point placeOf(String page)
+    {
+        return new java.awt.Point(100 + 60 * REMEMBERED.indexOf(page), 120 + 60 * REMEMBERED.indexOf(page));
+    }
+
+    /** Remembers windows on the folder's REMEMBERED pages, each at its own place; returns Remember's setting before. */
+    private static boolean rememberTheFoldersPageWindows()
+    {
+        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        boolean was = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
+        prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
+        prefs.put(TrainControlUI.LAYOUT_TITLES_PREF + "_30", String.join("<<delimiter>>", REMEMBERED));
+        for (String page : REMEMBERED)
+        {
+            prefs.putInt("LayoutPopupUI_" + page + "_30_x", placeOf(page).x);
+            prefs.putInt("LayoutPopupUI_" + page + "_30_y", placeOf(page).y);
+        }
+        return was;
+    }
+
+    private static void forgetTheFoldersPageWindows(boolean rememberWas)
+    {
+        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
+        prefs.remove(TrainControlUI.LAYOUT_TITLES_PREF + "_30");
+        for (String page : REMEMBERED)
+        {
+            for (String part : new String[] {"_x", "_y", "_width", "_height", "_state"})
+            {
+                prefs.remove("LayoutPopupUI_" + page + "_30" + part);
+            }
+        }
+    }
+
+    /** The station's windows are closed, the folder's remembered ones open at their places, and an exit saves them. */
+    private static void assertTheFoldersPageWindowsAreBack(TrainControlUI ui, List<?> stations, String where)
+        throws Exception
+    {
+        java.util.Set<String> remembered = new java.util.HashSet<>(REMEMBERED);
+        java.util.function.Supplier<java.util.Set<String>> open = () -> pageWindows(ui).stream()
+            .map(w -> ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle())
+            .collect(java.util.stream.Collectors.toSet());
+        assertTrue(Components.waitFor(() -> open.get().equals(remembered), 30000), "the folder's remembered page"
+            + " windows did not replace the station's" + where + ": " + open.get());
+        assertTrue(stations.stream().noneMatch(w -> ((java.awt.Window) w).isVisible()), "a station's page window"
+            + " stayed open" + where);
+        for (Object w : pageWindows(ui))
+        {
+            String page = ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle();
+            assertEquals(((java.awt.Window) w).getLocation(), placeOf(page), "not at its remembered place" + where
+                + ": " + page);
+        }
+
+        SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(TrainControlUI.getPrefs().get(
+            TrainControlUI.LAYOUT_TITLES_PREF + "_30", "").split("<<delimiter>>"))), remembered, "the exit did not save"
+            + " them" + where);
+    }
+
+    /**
+     * A Sync with the folder held at the start back reads the folder (D224): the station's page windows close, as at
+     * a layout switch, instead of showing whichever of the folder's pages shares a page ID, and the folder's remembered
+     * ones open, as at a start (D269).
+     *
+     * MUTATION: in `TrainControlUI.closeThePageWindowsOnceAHeldFolderReads`, leave out the call, or the
+     * `restoreLayoutTitles()`, or pass true; each fails.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncThatReadsTheHeldFolderClosesThePageWindows() throws Exception
+    {
+        try (Answering answering = Answering.start(m -> Answering.pressAt(0)); StationRig rig = heldAtTheStart())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+            Boolean rememberWas = null;
+            try
+            {
+                assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
+                String folder = rig.model.getLayoutFolderHeld();
+                assertNotNull(folder, "precondition: the start held no folder");
+                openTwoPageWindows(ui);
+                List<?> stations = pageWindows(ui);
+                rememberWas = rememberTheFoldersPageWindows();
+                support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(folder));
+                rig.model.setNetworkCommState(true);
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(Components.waitFor(() -> saidDone(answering), 60000), "the sync did not end: "
+                    + answering.asked());
+                AskingWindows.awaitAnswered();
+                assertTrue(syncEnded(ui), "a sync never ended");
+                assertNull(rig.model.getLayoutFolderHeld(), "precondition: the sync did not read the folder");
+                assertTheFoldersPageWindowsAreBack(ui, stations, "");
+            }
+            finally
+            {
+                if (rememberWas != null) forgetTheFoldersPageWindows(rememberWas);
+                SwingUtilities.invokeAndWait(ui::dispose);
+            }
+        }
     }
 
     /** The station's locomotive at address 10 held here as `old`, as though renamed at the station since. */
