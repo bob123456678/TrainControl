@@ -277,7 +277,7 @@ public class testWrappingOptionPaneUI
 
     /**
      * A copy out of a Details list, or the sentence over it, has plain spaces where the screen keeps a name whole with
-     * no-break spaces, so the name pastes as itself into a name field or a filter (RF1-C2).  Through the area's
+     * no-break spaces, so the name pastes as itself into a name field or a filter.  Through the area's
      * handler, as Ctrl+C goes, into a clipboard of the test's own.
      *
      * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
