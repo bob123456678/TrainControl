@@ -277,10 +277,10 @@ public class testWrappingOptionPaneUI
 
     /**
      * A copy out of a Details list, or the sentence over it, has plain spaces where the screen keeps a name whole with
-     * no-break spaces, so the name pastes as itself into a name field or a filter (RF1-C2).  Through the area's own
+     * no-break spaces, so the name pastes as itself into a name field or a filter (RF1-C2).  Through the area's
      * handler, as Ctrl+C goes, into a clipboard of the test's own.
      *
-     * MUTATION: in `DetailsArea.textArea`, leave out the `setTransferHandler`, and this fails.
+     * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
      */
     @Test
     public void testACopyOutOfADetailsAreaHasPlainSpaces()
@@ -308,6 +308,28 @@ public class testWrappingOptionPaneUI
             assertEquals(copy[1], copy[0].replace('\u00A0', ' '), "a copy keeps the no-break spaces, so it pastes as"
                 + " another name");
         }
+    }
+
+    /**
+     * The selection itself has plain spaces: on Linux the caret puts it on the system selection, which a middle-click
+     * pastes, without the TransferHandler (copyplain314-v1 B1).
+     *
+     * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
+     */
+    @Test
+    public void testASelectionInADetailsAreaHasPlainSpaces()
+    {
+        String name = WrappingOptionPaneUI.unbroken("75 407 DB");
+        String[] selected = onTheEventThread(() ->
+        {
+            javax.swing.JTextArea area = support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Renamed " + name, java.util.Collections.emptyList()), javax.swing.JTextArea.class, a -> true).get(0);
+            area.selectAll();
+            return new String[] {area.getText(), area.getSelectedText()};
+        });
+
+        assertTrue(selected[0].contains(name), "precondition: the name is not kept whole on screen: " + selected[0]);
+        assertEquals(selected[1], "Renamed 75 407 DB", "the selection keeps the no-break spaces");
     }
 
     private static void textOf(Container c, List<String> lines)
