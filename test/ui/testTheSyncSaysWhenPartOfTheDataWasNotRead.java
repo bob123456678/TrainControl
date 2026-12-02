@@ -174,7 +174,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
      * MUTATION: in `TrainControlUI.repaintPathLabel`, keep the switch gray while the folder is held; or leave out the
      * `layoutFolderHeld = null` of `MarklinControlStation.syncLayoutsFromConfiguredSource`; or the held line of
      * `TrainControlUI.whyAutonomyIsUnavailable`; or the held test of `AutonomyMenu.buildItems` or of
-     * `TrainControlUI.whyAutonomyWillNotStart`; or key either on the station's layout alone; each fails.
+     * `TrainControlUI.whyAutonomyWillNotStart`; or key either on the station's layout alone; or give the held item a
+     * tooltip; each fails.
      */
     @Test(timeOut = 240000)
     public void testSwitchToTheStationsLayoutLetsAHeldFolderGo() throws Exception
@@ -201,8 +202,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertTrue(autonomyTipIs(ui, held), "the Autonomy menu, the folder held, does not say the folder could"
                     + " not be read: " + ui.whyAutonomyIsUnavailable());
                 assertEquals(autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
-                    + " (gray): " + org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(held)),
-                    "the Autonomy menu, the folder held, offers a second copy of the layout (OB-558)");
+                    + " (gray)"), "the Autonomy menu, the folder held, offers a second copy of the layout or a tooltip"
+                    + " the bar's already gives (OB-558)");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused), held, "Start, held");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyWillNotStart), held, "Start's tip, held");
                 ui.repaintPathLabel();

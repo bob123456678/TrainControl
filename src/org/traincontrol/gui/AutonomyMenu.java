@@ -232,18 +232,17 @@ public class AutonomyMenu extends JMenu
                 return;
             }
 
-            // A held folder (OB-558), or a setup that is there and would not read, says so, with the reason on the
-            // grayed line.  The window keeps why.
+            // A held folder (OB-558) says so, its reason in the bar's tooltip; a setup that is there and would not read
+            // says so, with the reason on the grayed line.  The window keeps why.
             String unreadable = held != null ? null : ui.whyTheSetupCannotBeRead();
 
             JMenuItem none = new JMenuItem(I18n.t(held != null ? "autosetup.ui.menuFolderHeld" : unreadable != null
                 ? "autosetup.ui.menuSetupUnreadable" : "autosetup.ui.menuNoSetupPossible"));
             none.setEnabled(false);
 
-            if (held != null || unreadable != null)
+            if (unreadable != null)
             {
-                none.setToolTipText(AutonomyEditorPanel.wrapped(held != null ? ui.whyAutonomyIsUnavailable()
-                    : I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
+                none.setToolTipText(AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
             }
 
             add(none);
