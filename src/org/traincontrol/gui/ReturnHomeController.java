@@ -234,8 +234,7 @@ final class ReturnHomeController extends SettledQuestion
     }
 
     /**
-     * Why a return home is not on offer, for the popup, each name kept whole on a line.  IMPOSSIBLE names the
-     * locomotives; NO_PLAN_FOUND must not claim impossibility.
+     * Why a return home is not on offer, for the popup with each name whole; NO_PLAN_FOUND claims no impossibility.
      */
     private String describeStagingPlan(HomeStaging.Plan plan)
     {
