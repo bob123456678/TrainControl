@@ -214,6 +214,70 @@ public class testEveryLanguageFitsTheSettingsWindows
         LanguageFit.assertNothingClipped("station-settings", clipped);
     }
 
+    /**
+     * Station Settings dragged to its smallest height keeps the track diagram's picture whole in every language, its
+     * bottom border and the station's arrows inside the window (French and English are the tallest).
+     *
+     * MUTATION: build `right` in `StationSettingsWindow`'s constructor as a plain `JPanel` again, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testStationSettingsKeepsItsPictureWholeAtItsSmallest() throws Exception
+    {
+        Map<String, List<String>> cut = LanguageFit.everyLanguage(language ->
+        {
+            FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);
+
+            LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
+
+            try
+            {
+                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+                    aStationWithATrain());
+                List<String> said = new ArrayList<>();
+
+                said.addAll(cutAtTheSmallest(window, language + " as opened"));
+                // Advanced open, the window opens taller than its smallest, so the drag shrinks it
+                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                said.addAll(cutAtTheSmallest(window, language + " with Advanced open"));
+
+                StationDoors.close(window);
+
+                return said;
+            }
+            finally
+            {
+                FrozenEditor.dispose(editor);
+            }
+        });
+
+        assertEquals(LanguageFit.total(cut), 0, LanguageFit.report(cut).toString());
+    }
+
+    /** The window dragged to its smallest height: the picture's box cut, if it is, and how. */
+    private static List<String> cutAtTheSmallest(StationSettingsWindow window, String state)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            int opened = window.getHeight();
+
+            window.setSize(window.getWidth(), window.getMinimumSize().height);
+            window.validate();
+
+            javax.swing.JComponent box = Components.named(window, "station.picture.ways", javax.swing.JComponent.class);
+            java.awt.Rectangle seen = box.getVisibleRect();
+
+            if (window.getHeight() != window.getMinimumSize().height)
+            {
+                return Collections.singletonList(state + ": precondition: " + window.getHeight() + " px high, not its smallest "
+                    + window.getMinimumSize().height);
+            }
+
+            return seen.height < box.getHeight() || seen.width < box.getWidth() ? Collections.singletonList(state + ": at "
+                + window.getHeight() + " px high (opened at " + opened + ") the picture shows " + seen.width + "x"
+                + seen.height + " of its " + box.getWidth() + "x" + box.getHeight()) : Collections.<String>emptyList();
+        });
+    }
+
     /** Both guards, Unavailable while and a blacklist of the shortest name set, so every pencil's X shows. */
     private static void awayFromTheDefaults(TileKey station)
     {
