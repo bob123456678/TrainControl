@@ -691,7 +691,7 @@ public final class AutonomyLifecycle
     /** Whether the autonomy setup can take a locomotive rename or deletion, asked before one is made (OB-537). */
     boolean setupTakesLocomotiveEdits(Component c, boolean sync)
     {
-        // While it cannot be written, a warning over c (worded for a sync) names it and why; for a held file, Retry
+        // While it cannot be written, a warning over c (worded for a sync) names it and why; for a held file or folder, Retry
         // asks again, Cancel refuses
         Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
         String title = I18n.t(sync ? "sync.ui.title" : "autolayout.ui.tabAutonomy");
@@ -701,7 +701,8 @@ public final class AutonomyLifecycle
         for (String[] why = unwritable(c); why.length > 0; why = unwritable(c))
         {
             String text = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", why[0],
-                why[1] != null ? why[1] : I18n.t("autosetup.ui.fixHeldFiles"));
+                why[1] != null ? why[1] : I18n.t(ui.heldLayoutFolder() != null ? "autosetup.ui.fixFolderHeld"
+                : "autosetup.ui.fixHeldFiles"));
             if (why[1] != null) JOptionPane.showMessageDialog(c, text, title, JOptionPane.WARNING_MESSAGE);
             if (why[1] != null || JOptionPane.showOptionDialog(c, text, title, JOptionPane.DEFAULT_OPTION,
                 JOptionPane.WARNING_MESSAGE, null, options, options[0]) != 0) return false;
@@ -778,7 +779,9 @@ public final class AutonomyLifecycle
             }
             List<String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
             if (left.isEmpty()) return;
-            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t("ui.exitRenamesNotWritten"), left),
+            boolean gone = AutonomyCompanionStore.layoutsLacking(lacking).stream().noneMatch(File::isDirectory);
+            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t(gone ? "ui.exitRenamesFolderGone"
+                : "ui.exitRenamesNotWritten"), left),
                 I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[0]) == 1)
             {

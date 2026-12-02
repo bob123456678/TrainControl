@@ -719,11 +719,12 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
     /**
      * A layout folder that would not read at the start (D224), back before Retry, is read again then: a deletion and a
-     * sync's rename are each made after one refusal naming the folder, and the folder is held no more (OB-537).  The
-     * station's page windows stay open through the read that found the folder still away, and close once it reads, as
-     * at a layout switch, while the folder's remembered ones open, as at a start (D269).
+     * sync's rename are each made after one refusal naming the folder as unreadable, Retry kept, and the folder is held
+     * no more (OB-537).  The station's page windows stay open through the read that found the folder still away, and
+     * close once it reads, as at a layout switch, while the folder's remembered ones open, as at a start (D269).
      *
      * MUTATION: in `AutonomyLifecycle.unwritable`, leave out reading the held folder again, or the held folder; in
+     * `AutonomyLifecycle.setupTakesLocomotiveEdits`, give a held folder the held files' reason; in
      * `TrainControlUI.closeThePageWindowsOnceAHeldFolderReads`, leave out the call, the `!held`, or the
      * `restoreLayoutTitles()`; each fails.
      */
@@ -744,7 +745,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             {
                 String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
                 String line = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", I18n.f(
-                    "autosetup.ui.setupIn", folder), I18n.t("autosetup.ui.fixHeldFiles"));
+                    "autosetup.ui.setupIn", folder), I18n.t("autosetup.ui.fixFolderHeld"));
                 if (!m.contains(line)) return Answering.pressAt(0);
                 said.add(m);
                 if (said.size() > 1) return Answering.press(I18n.t("ui.cancel"));

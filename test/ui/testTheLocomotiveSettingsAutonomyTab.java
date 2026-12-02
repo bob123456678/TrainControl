@@ -1815,6 +1815,76 @@ public class testTheLocomotiveSettingsAutonomyTab
         });
     }
 
+    /**
+     * A rename left unwritten, its door answered OK, then another layout opened: the exit writes it into the setup of
+     * the layout it was made in, asking nothing.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeRenamesBeforeExit`, write nothing into a layout not in use; and this fails.
+     */
+    @Test
+    public void testARenameLeftInALayoutNoLongerOpenIsWrittenAtExit() throws Exception
+    {
+        final String was = "AU exit other was", name = "AU exit other renamed";
+        final String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+
+        withARenameLeftUnwritten(was, name, 0xCFC, file ->
+        {
+            // The exit takes the layout in use from the preference
+            TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder + "-other");
+            try
+            {
+                assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 0, "the exit asked though the"
+                    + " file was free");
+                assertTrue(text(file).contains(name) && !text(file).contains(was), "the exit did not write the rename"
+                    + " into the layout no longer open");
+            }
+            finally
+            {
+                TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
+            }
+        });
+    }
+
+    /**
+     * A rename left unwritten whose layout folder is gone at exit is asked about as a folder that cannot be found, not
+     * a held file; Retry once the folder is back writes it.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeRenamesBeforeExit`, ask with the held files' reason when the folder is gone;
+     * and this fails.
+     */
+    @Test
+    public void testAFolderGoneAtExitIsAskedAboutAsGone() throws Exception
+    {
+        final String was = "AU exit gone was", name = "AU exit gone renamed";
+
+        withARenameLeftUnwritten(was, name, 0xCFD, file ->
+        {
+            java.io.File layout = file.getParentFile().getParentFile().getParentFile();
+            java.io.File away = new java.io.File(layout.getPath() + "-away");
+            java.util.List<Answering.Question> asked;
+
+            assertTrue(layout.renameTo(away), "precondition: the layout folder could not be taken away");
+            try
+            {
+                asked = atExit(m ->
+                {
+                    if (away.isDirectory()) assertTrue(away.renameTo(layout), "the layout folder could not be put back");
+                    return Answering.press(I18n.t("ui.exitSaveRetry"));
+                });
+            }
+            finally
+            {
+                if (away.isDirectory()) away.renameTo(layout);
+            }
+
+            assertEquals(asked.size(), 1, "not asked once while the folder was gone");
+            assertTrue(asked.get(0).message.contains(I18n.t("ui.exitRenamesFolderGone")), "the question does not say"
+                + " the folder cannot be found: " + asked.get(0).message);
+            assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry once the folder was back did not"
+                + " write the rename");
+        });
+    }
+
     /** A configuration as the messages name it. */
     private static String named(String configuration)
     {

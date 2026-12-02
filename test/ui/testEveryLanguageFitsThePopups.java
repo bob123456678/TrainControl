@@ -279,7 +279,8 @@ public class testEveryLanguageFitsThePopups
     /**
      * The autonomy setup's refusals and the exit's question fit in every language (OB-537): with OK alone, a damaged
      * configuration named by its long path at Save, a setup from a newer TrainControl at the Sync and a layout folder
-     * that is gone at Save; a held file with Retry at the Sync; and the exit's question about renames left unwritten.
+     * that is gone at Save; with Retry, a held file at the Sync and a folder held since the start at Save; and the
+     * exit's question about renames left unwritten, for a folder that is gone and for a held file.
      *
      * MUTATION: in English, make `loc.ui.editSetupNotWritten` and `sync.ui.setupNotWritten` HTML, which is not wrapped,
      * and `ui.exitAnyway` 400 characters long; and this fails for each popup.
@@ -304,6 +305,7 @@ public class testEveryLanguageFitsThePopups
         {
             List<String> found = new ArrayList<>();
 
+            List<String> exits = new ArrayList<>();
             found.addAll(popup("popup-exit-renames", language, m -> Answering.pressAt(1), null, later(() ->
             {
                 // Only a layout folder out of reach, so the exit's retry writes nothing and asks
@@ -312,8 +314,29 @@ public class testEveryLanguageFitsThePopups
                     lacking(), java.util.Arrays.asList("Main", "Weekend timetable"), "BR 103 137-6",
                     "BR 103 137-6 Rheingold");
                 return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
-            }), null));
+            }), exits));
             forgetLacking();
+
+            try (java.io.FileInputStream holding = new java.io.FileInputStream(held))
+            {
+                found.addAll(popup("popup-exit-renames-held", language, m -> Answering.pressAt(1), null, later(() ->
+                {
+                    new org.traincontrol.automationui.AutonomyCompanionStore(layout).lacks(lacking(),
+                        java.util.Arrays.asList(railway.session.getStore().getActiveConfiguration()), "BR 103 137-6",
+                        "BR 103 137-6 Rheingold");
+                    return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
+                }), exits));
+            }
+            finally
+            {
+                forgetLacking();
+            }
+
+            if (exits.size() != 2 || !exits.get(0).contains(I18n.t("ui.exitRenamesFolderGone"))
+                || !exits.get(1).contains(I18n.t("ui.exitRenamesNotWritten")))
+            {
+                unsaid.add("the exit's questions in " + language + ": " + exits);
+            }
 
             try
             {
@@ -346,9 +369,18 @@ public class testEveryLanguageFitsThePopups
             try
             {
                 found.addAll(refusal("popup-setup-gone", language, false, I18n.t("autosetup.ui.folderNotFound"), unsaid));
+                // Held since the start: the read the refusal makes first finds it still away
+                Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, railway.model, "layoutFolderHeld",
+                    railway.ui.localLayoutPath());
+                found.addAll(refusal("popup-setup-held-folder", language, false, I18n.t("autosetup.ui.fixFolderHeld"),
+                    unsaid));
             }
             finally
             {
+                for (String field : new String[] {"layoutFolderHeld", "layoutFolderUnread"})
+                {
+                    Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, railway.model, field, null);
+                }
                 assertTrue(away.renameTo(layout), "the layout folder could not be put back");
                 forgetLacking();
             }
@@ -369,7 +401,8 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
         List<String> asked = new ArrayList<>();
-        int last = why.equals(I18n.t("autosetup.ui.fixHeldFiles")) ? 1 : 0;
+        int last = why.equals(I18n.t("autosetup.ui.fixHeldFiles")) || why.equals(I18n.t("autosetup.ui.fixFolderHeld"))
+            ? 1 : 0;
         List<String> found = popup(window, language, m -> Answering.pressAt(last), null, later(() -> takes.invoke(
             railway.ui.autonomyLifecycle(), railway.ui, sync)), asked);
 
