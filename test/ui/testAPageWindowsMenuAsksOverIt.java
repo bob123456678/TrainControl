@@ -548,6 +548,24 @@ public class testAPageWindowsMenuAsksOverIt
     @Test
     public void testReturnHomeKeepsEachNameWholeOnALineInGerman() throws Exception
     {
+        assertEachNameWholeInGerman("autolayout.ui.errorLocomotivePositionAmbiguous", false);
+    }
+
+    /**
+     * And refused for those trains standing off any station, each homed on a free station: the "name (Heimat home)"
+     * pairs, each name whole on a line.
+     *
+     * MUTATION: in `ReturnHomeController.namesWithHomes`, leave out `shown`; and this fails.
+     */
+    @Test
+    public void testReturnHomeKeepsEachNameWholeBesideItsHomeInGerman() throws Exception
+    {
+        assertEachNameWholeInGerman("autolayout.ui.errorCannotReachHome", true);
+    }
+
+    /** Return to Home's German refusal `key` for three long names, held on two points each, or homed out of reach. */
+    private static void assertEachNameWholeInGerman(String key, boolean homed) throws Exception
+    {
         final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
             "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr", "AU Baureihe 103 137-6 Rheingold drei Nachtzug"};
         final java.util.Locale language = I18n.getLocale();
@@ -563,18 +581,29 @@ public class testAPageWindowsMenuAsksOverIt
         {
             Components.onTheEventThread(() ->
             {
-                List<Point> free = new ArrayList<>();
-                for (Point point : railway().getPoints()) if (point.getCurrentLocomotive() == null) free.add(point);
+                // Homed: each stands off every station's square, so it cannot set out, homed where no home is yet
+                List<Point> free = new ArrayList<>(), homes = new ArrayList<>();
+                for (Point point : railway().getPoints())
+                {
+                    if (point.getCurrentLocomotive() == null && !(homed && railway().getPoints().stream()
+                        .anyMatch(other -> other.isDestination() && other.isSamePlaceAs(point)))) free.add(point);
+                    if (point.isDestination() && railway().getPoints().stream().noneMatch(other ->
+                        other.isSamePlaceAs(point) && (other.getHomeLoc() != null || homes.contains(other))))
+                    {
+                        homes.add(point);
+                    }
+                }
                 for (int i = 0; i < names.length; i++)
                 {
                     Locomotive held = model.newMFXLocomotive(names[i], 0x3F40 + i);
-                    reserve.invoke(free.get(2 * i), held);
-                    reserve.invoke(free.get(2 * i + 1), held);
+                    reserve.invoke(free.get(homed ? i : 2 * i), held);
+                    if (homed) railway().setHomeLocomotive(homes.get(i).getName(), names[i]);
+                    else reserve.invoke(free.get(2 * i + 1), held);
                 }
                 return null;
             });
             I18n.setLocale(java.util.Locale.GERMAN);
-            sentence = I18n.t("autolayout.ui.errorLocomotivePositionAmbiguous");
+            sentence = I18n.t(key);
             try (Answering answering = Answering.start(m -> null).looking(dialog ->
             {
                 for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
@@ -600,6 +629,11 @@ public class testAPageWindowsMenuAsksOverIt
                     {
                         railway().moveLocomotive(null, point.getName(), true);
                     }
+                    Locomotive homedHere = point.getHomeLoc();
+                    if (homedHere != null && java.util.Arrays.asList(names).contains(homedHere.getName()))
+                    {
+                        railway().setHomeLocomotive(point.getName(), null);
+                    }
                 }
                 for (String name : names) model.deleteLoc(name);
                 return null;
@@ -607,7 +641,7 @@ public class testAPageWindowsMenuAsksOverIt
         }
 
         assertTrue(asked.size() == 1 && asked.get(0).startsWith(sentence.substring(0, sentence.indexOf("{0}"))),
-            "precondition: not the German refusal naming the trains held twice: " + asked);
+            "precondition: not the German refusal " + key + ": " + asked);
         assertTrue(lines.size() > 1, "precondition: the refusal is one line, so nothing could be split: " + lines);
         for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German refusal"
             + " splits " + name + " across two lines: " + String.join(" | ", lines));

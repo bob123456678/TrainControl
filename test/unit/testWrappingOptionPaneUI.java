@@ -275,6 +275,63 @@ public class testWrappingOptionPaneUI
         assertTrue(c.getRed() + c.getGreen() + c.getBlue() < 3 * 128, "the line is not dark: " + c);
     }
 
+    /**
+     * A copy out of a Details list, or the sentence over it, has plain spaces where the screen keeps a name whole with
+     * no-break spaces, so the name pastes as itself into a name field or a filter (RF1-C2).  Through the area's
+     * handler, as Ctrl+C goes, into a clipboard of the test's own.
+     *
+     * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
+     */
+    @Test
+    public void testACopyOutOfADetailsAreaHasPlainSpaces()
+    {
+        String name = WrappingOptionPaneUI.unbroken("75 407 DB");
+        List<String[]> copies = onTheEventThread(() ->
+        {
+            List<String[]> out = new ArrayList<>();
+            for (javax.swing.JTextArea area : support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Renamed " + name, java.util.Arrays.asList(name, name)), javax.swing.JTextArea.class, a -> true))
+            {
+                java.awt.datatransfer.Clipboard clipboard = new java.awt.datatransfer.Clipboard("test");
+                area.selectAll();
+                area.getTransferHandler().exportToClipboard(area, clipboard, javax.swing.TransferHandler.COPY);
+                out.add(new String[] {area.getText(),
+                    String.valueOf(clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor))});
+            }
+            return out;
+        });
+
+        assertEquals(copies.size(), 2, "precondition: not a sentence and a list");
+        for (String[] copy : copies)
+        {
+            assertTrue(copy[0].contains(name), "precondition: the name is not kept whole on screen: " + copy[0]);
+            assertEquals(copy[1], copy[0].replace('\u00A0', ' '), "a copy keeps the no-break spaces, so it pastes as"
+                + " another name");
+        }
+    }
+
+    /**
+     * The selection itself has plain spaces: on Linux the caret puts it on the system selection, which a middle-click
+     * pastes, without the TransferHandler (copyplain314-v1 B1).
+     *
+     * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
+     */
+    @Test
+    public void testASelectionInADetailsAreaHasPlainSpaces()
+    {
+        String name = WrappingOptionPaneUI.unbroken("75 407 DB");
+        String[] selected = onTheEventThread(() ->
+        {
+            javax.swing.JTextArea area = support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Renamed " + name, java.util.Collections.emptyList()), javax.swing.JTextArea.class, a -> true).get(0);
+            area.selectAll();
+            return new String[] {area.getText(), area.getSelectedText()};
+        });
+
+        assertTrue(selected[0].contains(name), "precondition: the name is not kept whole on screen: " + selected[0]);
+        assertEquals(selected[1], "Renamed 75 407 DB", "the selection keeps the no-break spaces");
+    }
+
     private static void textOf(Container c, List<String> lines)
     {
         for (Component child : c.getComponents())

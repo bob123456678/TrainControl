@@ -75,10 +75,18 @@ public final class DetailsArea
         return panel;
     }
 
-    /** Read-only text in the label font, wrapping at words. */
+    /** Read-only text in the label font, wrapping at words; a copy or Linux's selection paste gets plain spaces. */
     private static JTextArea textArea(String text)
     {
-        JTextArea area = new JTextArea(text);
+        JTextArea area = new JTextArea(text)
+        {
+            @Override
+            public String getSelectedText()
+            {
+                String selected = super.getSelectedText();
+                return selected == null ? null : selected.replace('\u00A0', ' ');
+            }
+        };
 
         area.setEditable(false);
         area.setLineWrap(true);
