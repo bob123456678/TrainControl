@@ -945,10 +945,12 @@ public class testStationSettingsWindow
     private static int heldAtItsLeast(StationSettingsWindow window, String state)
     {
         int[] heights = Components.onTheEventThread(() -> new int[] {window.isMinimumSizeSet() ? window.getMinimumSize().height
-            : -1, window.getLayout().minimumLayoutSize(window).height, AutonomyEditorPanel.screenOf(window).height});
+            : -1, window.getLayout().minimumLayoutSize(window).height, AutonomyEditorPanel.screenOf(window).height,
+            window.getMinimumSize().width});
 
         assertTrue(heights[1] <= heights[2], "precondition: " + state + ", the least height passes the screen's");
         assertEquals(heights[0], heights[1], state + ": the minimum height a drag stops at (-1 for none)");
+        assertEquals(heights[3], 0, state + ": the width stays free, as before");
 
         return heights[0];
     }
