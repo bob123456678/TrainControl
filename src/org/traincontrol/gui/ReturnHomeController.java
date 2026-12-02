@@ -2,6 +2,8 @@ package org.traincontrol.gui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -13,6 +15,7 @@ import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -231,11 +234,12 @@ final class ReturnHomeController extends SettledQuestion
     }
 
     /**
-     * Why a return home is not on offer.  IMPOSSIBLE names the locomotives; NO_PLAN_FOUND must not claim impossibility.
+     * Why a return home is not on offer, for the popup, each name kept whole on a line.  IMPOSSIBLE names the
+     * locomotives; NO_PLAN_FOUND must not claim impossibility.
      */
     private String describeStagingPlan(HomeStaging.Plan plan)
     {
-        return describeStagingOutcome(plan.getOutcome(), plan.getBlocked());
+        return describeStagingOutcome(plan.getOutcome(), plan.getBlocked(), WrappingOptionPaneUI::unbroken);
     }
 
     /**
@@ -523,6 +527,13 @@ final class ReturnHomeController extends SettledQuestion
      */
     String describeStagingOutcome(HomeStaging.Outcome outcome, List<Locomotive> blocked)
     {
+        return describeStagingOutcome(outcome, blocked, name -> name);
+    }
+
+    /** The same, each name as `shown` gives it; plain for the tooltip and Control+H's log line. */
+    private String describeStagingOutcome(HomeStaging.Outcome outcome, List<Locomotive> blocked,
+        UnaryOperator<String> shown)
+    {
         switch (outcome)
         {
             case ALREADY_HOME:
@@ -530,7 +541,7 @@ final class ReturnHomeController extends SettledQuestion
 
             // The trains that are away and paused, named, and how to set them going (OB-355): not "already home"
             case PAUSED_AWAY:
-                return I18n.f("autolayout.ui.infoAwayLocomotivesPaused", namesOf(blocked));
+                return I18n.f("autolayout.ui.infoAwayLocomotivesPaused", namesOf(blocked, shown));
 
             case NO_LOCOMOTIVES:
                 return I18n.t("autolayout.ui.errorNoLocomotivesOnGraph");
@@ -544,11 +555,11 @@ final class ReturnHomeController extends SettledQuestion
                     I18n.t("ui.main.gracefulStop"));
 
             case IMPOSSIBLE:
-                return I18n.f("autolayout.ui.errorCannotReachHome", namesWithHomes(blocked));
+                return I18n.f("autolayout.ui.errorCannotReachHome", namesWithHomes(blocked, shown));
 
             // Its own sentence: a plan almost certainly exists but nobody can say where the train is
             case POSITION_AMBIGUOUS:
-                return I18n.f("autolayout.ui.errorLocomotivePositionAmbiguous", namesOf(blocked));
+                return I18n.f("autolayout.ui.errorLocomotivePositionAmbiguous", namesOf(blocked, shown));
 
             default:
                 return I18n.t("autolayout.ui.errorNoReturnPlanFound");
@@ -559,7 +570,7 @@ final class ReturnHomeController extends SettledQuestion
      * The blocked locomotives with the station each could not reach (OB-206), or the locomotive alone when no home is
      * named.
      */
-    private String namesWithHomes(List<Locomotive> blocked)
+    private String namesWithHomes(List<Locomotive> blocked, UnaryOperator<String> shown)
     {
         java.util.Map<Locomotive, Point> homes =
             this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
@@ -571,8 +582,8 @@ final class ReturnHomeController extends SettledQuestion
         {
             Point home = homes == null ? null : homes.get(l);
 
-            named.add(home == null ? l.getName()
-                : I18n.f("autolayout.ui.locomotiveAndHome", l.getName(), stationName(home)));
+            named.add(home == null ? shown.apply(l.getName())
+                : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home))));
         }
 
         return String.join(", ", named);
@@ -587,12 +598,9 @@ final class ReturnHomeController extends SettledQuestion
             ? home.getName() : session.getStationIndex().describe(home);
     }
 
-    private String namesOf(List<Locomotive> blocked)
+    private String namesOf(List<Locomotive> blocked, UnaryOperator<String> shown)
     {
-        List<String> names = new ArrayList<>();
-
-        for (Locomotive l : (blocked == null ? new ArrayList<Locomotive>() : blocked)) names.add(l.getName());
-
-        return String.join(", ", names);
+        return blocked == null ? ""
+            : blocked.stream().map(l -> shown.apply(l.getName())).collect(Collectors.joining(", "));
     }
 }

@@ -539,6 +539,80 @@ public class testAPageWindowsMenuAsksOverIt
         }
     }
 
+    /**
+     * Return to Home refused for trains each held on two points names them in German, three long names with spaces,
+     * each whole on one of the popup's lines.
+     *
+     * MUTATION: in `ReturnHomeController.describeStagingPlan`, pass the names plain (`name -> name`); and this fails.
+     */
+    @Test
+    public void testReturnHomeKeepsEachNameWholeOnALineInGerman() throws Exception
+    {
+        final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
+            "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr", "AU Baureihe 103 137-6 Rheingold drei Nachtzug"};
+        final java.util.Locale language = I18n.getLocale();
+        final List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.lang.reflect.Method reserve = Reflect.method(Point.class, "reserve", Locomotive.class);
+        final List<String> asked = new ArrayList<>();
+        String sentence = null;
+
+        offerReturnHome();
+        JMenuItem home = AskingWindows.itemOf(menuOn(ui, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                List<Point> free = new ArrayList<>();
+                for (Point point : railway().getPoints()) if (point.getCurrentLocomotive() == null) free.add(point);
+                for (int i = 0; i < names.length; i++)
+                {
+                    Locomotive held = model.newMFXLocomotive(names[i], 0x3F40 + i);
+                    reserve.invoke(free.get(2 * i), held);
+                    reserve.invoke(free.get(2 * i + 1), held);
+                }
+                return null;
+            });
+            I18n.setLocale(java.util.Locale.GERMAN);
+            sentence = I18n.t("autolayout.ui.errorLocomotivePositionAmbiguous");
+            try (Answering answering = Answering.start(m -> null).looking(dialog ->
+            {
+                for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
+                    l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
+            }))
+            {
+                Mouse.choose(home);
+                assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Return to Home said nothing");
+                AskingWindows.awaitAnswered();
+                asked.addAll(answering.asked());
+            }
+        }
+        finally
+        {
+            I18n.setLocale(language);
+            Components.waitFor(() -> !busy(), PATIENCE_MS);
+            Components.onTheEventThread(() ->
+            {
+                for (Point point : railway().getPoints())
+                {
+                    Locomotive at = point.getCurrentLocomotive();
+                    if (at != null && java.util.Arrays.asList(names).contains(at.getName()))
+                    {
+                        railway().moveLocomotive(null, point.getName(), true);
+                    }
+                }
+                for (String name : names) model.deleteLoc(name);
+                return null;
+            });
+        }
+
+        assertTrue(asked.size() == 1 && asked.get(0).startsWith(sentence.substring(0, sentence.indexOf("{0}"))),
+            "precondition: not the German refusal naming the trains held twice: " + asked);
+        assertTrue(lines.size() > 1, "precondition: the refusal is one line, so nothing could be split: " + lines);
+        for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German refusal"
+            + " splits " + name + " across two lines: " + String.join(" | ", lines));
+    }
+
     // ---------------------------------------------------------------- a hand send
 
     /** The first destination item of his train's menu, standing on this square, and the square it goes to. */
