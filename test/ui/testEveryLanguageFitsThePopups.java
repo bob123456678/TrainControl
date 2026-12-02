@@ -317,7 +317,7 @@ public class testEveryLanguageFitsThePopups
             }), exits));
             forgetLacking();
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(held))
+            try (AutoCloseable holding = holding(held))
             {
                 found.addAll(popup("popup-exit-renames-held", language, m -> Answering.pressAt(1), null, later(() ->
                 {
@@ -359,7 +359,7 @@ public class testEveryLanguageFitsThePopups
                 forgetLacking();
             }
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(held))
+            try (AutoCloseable holding = holding(held))
             {
                 found.addAll(refusal("popup-setup-held", language, true, I18n.t("autosetup.ui.fixHeldFiles"), unsaid));
             }
@@ -389,6 +389,20 @@ public class testEveryLanguageFitsThePopups
         }));
 
         assertTrue(unsaid.isEmpty(), "a refusal did not say why, so another popup was measured: " + unsaid);
+    }
+
+    /**
+     * Holds a setup file so no write of the setup gets through: open on Windows, where that refuses one; elsewhere an
+     * open file does not, so its folder is made read-only, which refuses the same writes with the same popup.
+     */
+    private static AutoCloseable holding(File file) throws Exception
+    {
+        if (System.getProperty("os.name", "").startsWith("Windows")) return new java.io.FileInputStream(file);
+        File folder = file.getParentFile();
+        AutoCloseable freed = () -> folder.setWritable(true);
+        if (folder.setWritable(false) && !java.nio.file.Files.isWritable(folder.toPath())) return freed;
+        freed.close();
+        throw new AssertionError("precondition: the setup folder could not be made read-only: " + folder);
     }
 
     /**
