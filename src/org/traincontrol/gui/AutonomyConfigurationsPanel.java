@@ -1138,7 +1138,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     /**
      * A list for the log as one entry (heading, then each line indented): the log puts its newest entry on top, so a
-     * heading logged on its own would sit below its lines.
+     * heading logged on its own would sit below its lines.  Plain spaces, so a typed search finds a listed name.
      *
      * @param heading what the list is
      * @param lines its lines
@@ -1150,7 +1150,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         for (String line : lines) entry.append("\n  ").append(line);
 
-        return entry.toString();
+        return entry.toString().replace('\u00A0', ' ');
     }
 
     /**

@@ -226,7 +226,8 @@ public class testTheImportDoorReadsAnOldFile
             {
                 assertFalse(report.sentence.contains(line), "a listed line is in the report's text too: " + line);
 
-                assertTrue(log.contains(line), "a line of the Details list is not in the log: " + line);
+                assertTrue(log.contains(line.replace('\u00A0', ' ')), "a line of the Details list is not in the log: "
+                    + line);
             }
 
             assertTrue(report.width <= support.PopupShape.MAX_WIDTH, "the report is " + report.width + " px wide: "

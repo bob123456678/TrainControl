@@ -482,7 +482,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
         - Interface
             - Fixed a bug where the wrench next to a function's icon showed no hand pointer and no highlight, or a highlight you could not see on the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
-            - Fixed a bug where a locomotive's name could be split across two lines when a message listed several locomotives, such as the question `Clear All Locomotives` asks in the autonomy editor.
+            - Fixed a bug where a locomotive's name could be split across two lines when you used `Clear All Locomotives` in the autonomy editor, or in other messages that list locomotives.
             - Fixed a bug where most windows showed their text in a plain fallback font instead of your system's interface font when you used TrainControl on Linux or macOS.
         - Central Station
             - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
