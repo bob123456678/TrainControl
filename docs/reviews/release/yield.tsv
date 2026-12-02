@@ -25,3 +25,10 @@ release	review	prefix	A	B	C	note
 3.1.2	translation wording	TR3	0	0	13	
 3.1.2	fix review (Opus)	FXO4-6	0	3	9	converged in round 3; one Opus reviewer from round 3 on (Adam)
 3.1.2	fix review (Fable)	FXF4-5	1	3	8	A1 a regression from the D220 fix (Download after a refused Open); rounds 1-2 only
+3.1.4	cross-feature (Opus)	XFO4	0	0	1	C1 a rename whose setup write failed after the OB-537 check was forgotten at exit (D267)
+3.1.4	cross-feature (Fable)	XFF4	0	0	2	C1 page windows jumped to unrelated pages when a held folder was let go (D269); C2 the Autonomy menu advised a download while the folder was held
+3.1.4	data safety	WFL4	0	0	2	C1 as XFO4-C1 (found independently); C2 refusals with the wrong reason for an unreadable setup (D268)
+3.1.4	concurrency	THR4	0	0	1	C1 Reset Counts took every accessory's monitor on the event thread
+3.1.4	upgrade path	FRU4	0	1	1	B1 the layouts gate not run; run: 247 identical; C1 the start-up notice under the address question
+3.1.4	translation wording	TR4	0	0	1	C1 one Polish wording
+3.1.4	visual	VIS1	0	2	8	B1 German Track Directions cut, B2 icon over a label: both older than 3.1.4, left by Adam (D257, D258)
