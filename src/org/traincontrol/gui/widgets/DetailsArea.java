@@ -3,6 +3,8 @@ package org.traincontrol.gui.widgets;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.Transferable;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -10,6 +12,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.TransferHandler;
 import javax.swing.UIManager;
 import org.traincontrol.util.I18n;
 
@@ -75,10 +78,24 @@ public final class DetailsArea
         return panel;
     }
 
-    /** Read-only text in the label font, wrapping at words. */
+    /** Read-only text in the label font, wrapping at words; a copy has plain spaces, so a name pastes as itself. */
     private static JTextArea textArea(String text)
     {
         JTextArea area = new JTextArea(text);
+        area.setTransferHandler(new TransferHandler()
+        {
+            @Override
+            public int getSourceActions(JComponent c)
+            {
+                return COPY;
+            }
+            @Override
+            protected Transferable createTransferable(JComponent c)
+            {
+                String selected = area.getSelectedText();
+                return selected == null ? null : new StringSelection(selected.replace('\u00A0', ' '));
+            }
+        });
 
         area.setEditable(false);
         area.setLineWrap(true);

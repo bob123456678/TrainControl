@@ -275,6 +275,41 @@ public class testWrappingOptionPaneUI
         assertTrue(c.getRed() + c.getGreen() + c.getBlue() < 3 * 128, "the line is not dark: " + c);
     }
 
+    /**
+     * A copy out of a Details list, or the sentence over it, has plain spaces where the screen keeps a name whole with
+     * no-break spaces, so the name pastes as itself into a name field or a filter (RF1-C2).  Through the area's own
+     * handler, as Ctrl+C goes, into a clipboard of the test's own.
+     *
+     * MUTATION: in `DetailsArea.textArea`, leave out the `setTransferHandler`, and this fails.
+     */
+    @Test
+    public void testACopyOutOfADetailsAreaHasPlainSpaces()
+    {
+        String name = WrappingOptionPaneUI.unbroken("75 407 DB");
+        List<String[]> copies = onTheEventThread(() ->
+        {
+            List<String[]> out = new ArrayList<>();
+            for (javax.swing.JTextArea area : support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Renamed " + name, java.util.Arrays.asList(name, name)), javax.swing.JTextArea.class, a -> true))
+            {
+                java.awt.datatransfer.Clipboard clipboard = new java.awt.datatransfer.Clipboard("test");
+                area.selectAll();
+                area.getTransferHandler().exportToClipboard(area, clipboard, javax.swing.TransferHandler.COPY);
+                out.add(new String[] {area.getText(),
+                    String.valueOf(clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor))});
+            }
+            return out;
+        });
+
+        assertEquals(copies.size(), 2, "precondition: not a sentence and a list");
+        for (String[] copy : copies)
+        {
+            assertTrue(copy[0].contains(name), "precondition: the name is not kept whole on screen: " + copy[0]);
+            assertEquals(copy[1], copy[0].replace('\u00A0', ' '), "a copy keeps the no-break spaces, so it pastes as"
+                + " another name");
+        }
+    }
+
     private static void textOf(Container c, List<String> lines)
     {
         for (Component child : c.getComponents())
