@@ -547,6 +547,7 @@ public class testEveryLanguageFits
         out.addAll(panelCut(ui, "autoSettingsPanel", "Autonomy Settings page", language, 15));
         out.addAll(sliderNumbers(ui, language));
         out.addAll(settingsInAWiderFont(ui, language));
+        out.addAll(routingLogicOffTheCheckBoxLines(ui, language));
 
         javax.swing.JButton start;
 
@@ -608,6 +609,47 @@ public class testEveryLanguageFits
 
         was.forEach(java.awt.Component::setFont);
         ui.validate();
+
+        return out;
+    }
+
+    /**
+     * The Routing Logic caption never reads as part of a check box's line (VIS1-C3, D271): on a box's baseline, it
+     * starts at least 20 px after the box's text, the narrowest gap between the page's columns.
+     *
+     * MUTATION: put `jLabel2` back on `turnOnFunctionsOnDeparture`'s baseline group, and English fails (6 px).
+     */
+    private static List<String> routingLogicOffTheCheckBoxLines(TrainControlUI ui, String language)
+    {
+        List<String> out = new ArrayList<>();
+        JLabel caption;
+
+        try
+        {
+            caption = (JLabel) support.Reflect.get(TrainControlUI.class, ui, "jLabel2");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError("the Routing Logic caption's field is gone: " + e);
+        }
+
+        int line = caption.getY() + caption.getBaseline(caption.getWidth(), caption.getHeight());
+        int boxes = 0;
+
+        for (java.awt.Component c : caption.getParent().getComponents())
+        {
+            if (!(c instanceof javax.swing.JCheckBox) || !c.isVisible()) continue;
+
+            boxes++;
+
+            int gap = caption.getX() - c.getX() - Math.min(c.getWidth(), c.getPreferredSize().width);
+
+            if (Math.abs(c.getY() + c.getBaseline(c.getWidth(), c.getHeight()) - line) <= LanguageFit.SLACK && gap < 20)
+                out.add(language + " Autonomy Settings page: Routing Logic reads as part of \"" + LanguageFit.textOf(c)
+                    + "\", on its baseline " + gap + " px after it");
+        }
+
+        assertTrue(boxes >= 4, "the Routing Logic caption's box held only " + boxes + " check boxes");
 
         return out;
     }
