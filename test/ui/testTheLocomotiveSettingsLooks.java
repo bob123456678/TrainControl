@@ -466,6 +466,143 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
+     * Dragged as short as it lets itself go, the window keeps its tab strip, Save and Cancel whole, and gives every tab
+     * the height its layout needs, so Basic Settings' first heading is whole, in every language.
+     *
+     * MUTATION: set no least height in `LocomotiveSettingsWindow.keepTheRowsWhole`, and this fails.
+     */
+    @Test
+    public void testTheTabsAndSaveStayWholeAtTheShortestWindow() throws Exception
+    {
+        try
+        {
+            for (String lang : LANGUAGES)
+            {
+                I18n.setLocale(new java.util.Locale(lang));
+
+                JTabbedPane tabs = opened();
+                LocomotiveSettingsWindow window = SettingsWindow.showing();
+
+                for (int t = 0; t < tabs.getTabCount(); t++)
+                {
+                    SettingsWindow.selectTab(t);
+                    shortest(window);
+
+                    String at = lang + ", tab " + t + ", " + Components.onTheEventThread(window::getHeight) + " tall: ";
+
+                    Components.onTheEventThread(() ->
+                    {
+                        for (int i = 0; i < tabs.getTabCount(); i++)
+                        {
+                            assertTrue(shown(tabs, tabs.getBoundsAt(i)), at + "tab " + i + " is cut off");
+                        }
+
+                        java.awt.Component page = tabs.getSelectedComponent();
+
+                        assertTrue(page.getHeight() >= page.getMinimumSize().height, at + "the tab is " + page.getHeight()
+                            + " tall, short of the " + page.getMinimumSize().height + " it needs");
+
+                        return null;
+                    });
+                    assertWholeAtTheShortest(window, at, tabs.getSelectedIndex() == 0);
+                }
+            }
+        }
+        finally
+        {
+            I18n.setLocale(java.util.Locale.ENGLISH);
+        }
+    }
+
+    /**
+     * Add Locomotive, as short as it goes, keeps Add, Cancel and its first heading whole; the shared-address strip adds
+     * its height to that least, and gives it back when it closes.
+     *
+     * MUTATION: drop `keepTheRowsWhole` from `LocomotiveSettingsWindow.showShared`, and this fails.
+     */
+    @Test
+    public void testAddStaysWholeAtTheShortestWindowUnderTheSharedStrip() throws Exception
+    {
+        fixture.forget(LONG);
+        fixture.model.newDCCLocomotive(LONG, 3931);
+
+        LocomotiveSettingsWindow window = openAdd();
+
+        shortest(window);
+
+        int least = Components.onTheEventThread(window::getHeight);
+
+        assertWholeAtTheShortest(window, "Add, " + least + " tall: ", true);
+
+        SettingsWindow.type("settings.address", "3931");
+        Components.settle();
+        support.Mouse.click(SettingsWindow.part("settings.sameAddress", JLabel.class));
+        Components.settle();
+        shortest(window);
+
+        javax.swing.JPanel strip = SettingsWindow.part("settings.sharedStrip", javax.swing.JPanel.class);
+        int up = Components.onTheEventThread(window::getHeight);
+
+        assertEquals(up, least + Components.onTheEventThread(strip::getHeight), "with the strip up, Add went to " + up);
+        assertWholeAtTheShortest(window, "Add under the strip, " + up + " tall: ", true);
+
+        Components.press(SettingsWindow.part("settings.sharedClose", javax.swing.JButton.class));
+        Components.settle();
+
+        assertEquals((int) Components.onTheEventThread(window::getHeight), least, "closing the strip kept its height");
+    }
+
+    /** Save and Cancel are whole, and so is Basic Settings' first heading when it is showing. */
+    private static void assertWholeAtTheShortest(LocomotiveSettingsWindow window, String at, boolean basic)
+    {
+        Components.onTheEventThread(() ->
+        {
+            for (javax.swing.JButton b : new javax.swing.JButton[] { SettingsWindow.save(), SettingsWindow.cancel() })
+            {
+                assertTrue(shown(b, new java.awt.Rectangle(b.getSize())), at + b.getText() + " is cut off");
+            }
+
+            String text = I18n.t("loc.ui.settingsNameAndAddress");
+            JLabel heading = Components.find(window, JLabel.class, l -> l.isShowing() && text.equals(l.getText()));
+
+            assertTrue(!basic || heading != null && shown(heading, new java.awt.Rectangle(heading.getSize())),
+                at + "the " + text + " heading is cut off");
+
+            return null;
+        });
+    }
+
+    /** Drags the window as short as it lets itself go (an unset minimum stops nothing: to 1). */
+    private static void shortest(LocomotiveSettingsWindow window)
+    {
+        Components.onTheEventThread(() ->
+        {
+            window.setSize(window.getWidth(), window.isMinimumSizeSet() ? window.getMinimumSize().height : 1);
+            window.validate();
+
+            return null;
+        });
+        Components.settle();
+    }
+
+    /** Whether an area of a part lies whole inside the part and each of its parents up to its window. */
+    private static boolean shown(java.awt.Component part, java.awt.Rectangle area)
+    {
+        java.awt.Rectangle r = new java.awt.Rectangle(area);
+
+        for (java.awt.Component at = part; at != null; at = at.getParent())
+        {
+            if (r.x < 0 || r.y < 0 || r.x + r.width > at.getWidth() || r.y + r.height > at.getHeight()) return false;
+
+            r.translate(at.getX(), at.getY());
+
+            if (at instanceof java.awt.Window) break;
+        }
+
+        return true;
+    }
+
+    /**
      * Opens the window on a tab, or as Add Locomotive for a null tab, in a language, and drags it as narrow as it lets
      * itself go (an unset minimum stops nothing: to 200).
      */

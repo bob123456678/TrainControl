@@ -484,7 +484,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         if (isShowing() && (getExtendedState() & Frame.MAXIMIZED_BOTH) == 0 && before != after)
         {
-            setSize(getWidth(), getHeight() + after - before);
+            // The least height follows the strip first, or a stale one holds the window at its old height
+            int height = getHeight();
+            keepTheRowsWhole();
+            setSize(getWidth(), height + after - before);
         }
     }
 
@@ -519,13 +522,16 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /**
      * The window is never narrower than Basic Settings with its labels whole, the footer, its tabs on one row, the
      * Multi-Unit list's columns beside its scroll bar, or the Functions tab's button row, so its two groups cannot
-     * overlap.  All are measured, so this holds in every language and at every scale.
+     * overlap; nor shorter than its strips, footer and tab strip around the tallest tab's least height.  All are
+     * measured, so this holds in every language and at every scale.
      */
     private void keepTheRowsWhole()
     {
         int buttons = adding ? 0 : functionsTab.buttonRowWidth() + getWidth() - functionsTab.getWidth();
+        Component middle = adding ? locomotiveTab : tabs;
 
-        setMinimumSize(new Dimension(Math.max(buttons, least), 0));
+        setMinimumSize(new Dimension(Math.max(buttons, least),
+            getHeight() - middle.getHeight() + middle.getMinimumSize().height));
     }
 
     /** How wide the tab strip is with every tab on one row: it is laid out once wide enough for them, then put back. */
