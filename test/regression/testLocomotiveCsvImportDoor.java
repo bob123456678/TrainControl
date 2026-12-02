@@ -1878,10 +1878,12 @@ public class testLocomotiveCsvImportDoor
                 assertEquals(failed, Collections.emptyList());
                 assertNotNull(model.getLocByName(keepNew), "the Merge row was not added");
                 assertNotNull(model.getLocByName(keepOld), "the Ignore row was not added");
-                assertTrue(seen.said.get(0).contains(I18n.f("loc.ui.infoImportCsvNotRenamed", keepNew + " ("
+                assertTrue(seen.said.get(0).contains(I18n.f("loc.ui.infoImportCsvNotRenamed",
+                    org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(keepNew) + " ("
                     + I18n.t("loc.ui.importCsvNotGone") + ")")), "the message does not say the rename was not made: "
                     + seen.said);
-                assertTrue(seen.said.get(0).contains(I18n.f("loc.ui.infoImportCsvNotLeftOut", keepOld)),
+                assertTrue(seen.said.get(0).contains(I18n.f("loc.ui.infoImportCsvNotLeftOut",
+                    org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(keepOld))),
                     "the message does not say the row was not left out: " + seen.said);
             }
             finally

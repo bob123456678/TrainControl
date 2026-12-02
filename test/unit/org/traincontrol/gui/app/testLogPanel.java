@@ -596,6 +596,27 @@ public class testLogPanel
     }
 
     /**
+     * The search takes a no-break space for a space, in a message and in the search: a name listed with them in a
+     * popup's Details, or pasted from there, is found as typed.
+     *
+     * MUTATION: in `LogPanel.plain`, drop the `replace`, and both searches miss a line.
+     */
+    @Test
+    public void testANoBreakSpaceIsASpaceToTheSearch() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("Not placed: 75\u00A0407\u00A0DB, EN57-203.", Level.INFO);
+        panel.log("Left out: 75 407 DB.", Level.INFO);
+        panel.log("Left out: 75 408 DB.", Level.INFO);
+        String both = "Left out: 75 407 DB.|Not placed: 75\u00A0407\u00A0DB, EN57-203.|";
+        search(panel, "75 407");
+        assertEquals(shown(panel), both, "a search typed with a space misses a name with no-break spaces");
+        search(panel, "75\u00A0407");
+        assertEquals(shown(panel), both, "a search with a no-break space misses a name with plain spaces");
+    }
+
+    /**
      * The search box takes the keyboard only when clicked: not focusable at first, focusable once pressed, and not
      * again once the keyboard has gone elsewhere for good; a passing loss (another window) keeps it.  Escape clears it
      * and shows everything (OB-548).

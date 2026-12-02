@@ -45,6 +45,20 @@ public final class WrappingOptionPaneUI
         };
     }
 
+    /** Names listed in a popup, comma-joined, each kept on one line unless it alone is wider than one. */
+    public static String names(Iterable<String> names)
+    {
+        StringJoiner out = new StringJoiner(", ");
+        for (String name : names) out.add(unbroken(name));
+        return out.toString();
+    }
+
+    /** `name` with no-break spaces, which neither `wrap` nor a word-wrapping text area breaks at. */
+    public static String unbroken(String name)
+    {
+        return name.replace(' ', '\u00A0');
+    }
+
     /** The text broken where a line would pass `width`: at a space, after / or \ in a path, else inside the word. */
     public static String wrap(String text, FontMetrics metrics, int width)
     {

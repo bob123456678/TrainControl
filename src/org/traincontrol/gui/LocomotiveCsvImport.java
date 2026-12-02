@@ -21,6 +21,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.marklin.MarklinLocomotiveCsv.Choice;
 import org.traincontrol.marklin.MarklinLocomotiveCsv.Duplicate;
@@ -136,7 +137,8 @@ final class LocomotiveCsvImport
 
         for (MarklinLocomotiveCsv.Kept kept : plan.kept) lines.add(keptLine(kept));
 
-        for (MarklinLocomotiveCsv.Shared group : shared) lines.add(I18n.f("loc.ui.importCsvSharedLine", group.address, String.join(", ", group.names)));
+        for (MarklinLocomotiveCsv.Shared group : shared) lines.add(I18n.f("loc.ui.importCsvSharedLine", group.address,
+            WrappingOptionPaneUI.names(group.names)));
 
         Object[] options = {I18n.t("loc.ui.importCsvButton"), I18n.t("ui.cancel")};
         Duplicates table = duplicates.isEmpty() ? null : new Duplicates(duplicates);
@@ -202,7 +204,8 @@ final class LocomotiveCsvImport
         if (result.replaced > 0) said += "\n" + count(result.replaced, "loc.ui.infoImportCsvReplacedOne", "loc.ui.infoImportCsvReplaced");
         if (result.ignored > 0) said += "\n" + count(result.ignored, "loc.ui.infoImportCsvIgnoredOne", "loc.ui.infoImportCsvIgnored");
         if (!result.notRenamed.isEmpty()) said += "\n" + I18n.f("loc.ui.infoImportCsvNotRenamed", notRenamed(result));
-        if (!result.notLeftOut.isEmpty()) said += "\n" + I18n.f("loc.ui.infoImportCsvNotLeftOut", String.join(", ", result.notLeftOut));
+        if (!result.notLeftOut.isEmpty()) said += "\n" + I18n.f("loc.ui.infoImportCsvNotLeftOut",
+            WrappingOptionPaneUI.names(result.notLeftOut));
         List<String> lines = new ArrayList<>();
 
         for (MarklinLocomotiveCsv.Kept kept : result.kept) lines.add(keptLine(kept));
@@ -227,7 +230,8 @@ final class LocomotiveCsvImport
     private static String notRenamed(MarklinLocomotiveCsv.Result result)
     {
         List<String> out = new ArrayList<>();
-        result.notRenamed.forEach((name, why) -> out.add(name + " (" + I18n.t(why == MarklinLocomotiveCsv.NotNew.SEVERAL
+        result.notRenamed.forEach((name, why) -> out.add(WrappingOptionPaneUI.unbroken(name)
+            + " (" + I18n.t(why == MarklinLocomotiveCsv.NotNew.SEVERAL
             ? "loc.ui.importCsvNotSeveral" : why == MarklinLocomotiveCsv.NotNew.LISTED ? "loc.ui.importCsvNotListed"
             : why == MarklinLocomotiveCsv.NotNew.RUNNING ? "loc.ui.importCsvNotRunning"
             : why == MarklinLocomotiveCsv.NotNew.TAKEN ? "loc.ui.importCsvNotTaken"

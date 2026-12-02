@@ -229,12 +229,17 @@ public final class LogPanel extends JPanel
     /** Whether a message is on show: its box is ticked and it holds the search text after its stamp. */
     private boolean shows(Entry entry)
     {
-        return shows(entry.level) && entry.text.toLowerCase(Locale.ROOT).indexOf(this.needle, STAMPED) >= 0;
+        return shows(entry.level) && plain(entry.text).indexOf(this.needle, STAMPED) >= 0;
+    }
+    /** Text as the search compares it: lower case, a no-break space as a space. */
+    private static String plain(String text)
+    {
+        return text.toLowerCase(Locale.ROOT).replace('\u00A0', ' ');
     }
     /** Shows the messages whose boxes are ticked and that hold the search text, in their order, and no others. */
     private void refilter()
     {
-        this.needle = this.search.getText().toLowerCase(Locale.ROOT);
+        this.needle = plain(this.search.getText());
         StringBuilder shown = new StringBuilder();
         for (Entry entry : this.entries)
         {
