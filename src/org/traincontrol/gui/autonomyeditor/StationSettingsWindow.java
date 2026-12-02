@@ -239,15 +239,7 @@ public final class StationSettingsWindow extends StationWindowBase
         columns.add(leftColumn, BorderLayout.CENTER);
 
         // As tall as it asks even at the window's smallest, so the picture is never cut
-        JPanel right = new JPanel(new BorderLayout(0, 12))
-        {
-            @Override
-            public Dimension getMinimumSize()
-            {
-                return new Dimension(super.getMinimumSize().width, getPreferredSize().height);
-            }
-        };
-
+        JPanel right = neverShorter(new BorderLayout(0, 12));
         right.add(matrix, BorderLayout.NORTH);
         right.add(picture, BorderLayout.CENTER);
         right.add(matrix.notices(), BorderLayout.SOUTH);
@@ -962,6 +954,19 @@ public final class StationSettingsWindow extends StationWindowBase
         icon.paintIcon(null, g, 0, 0);
         g.dispose();
         return new javax.swing.ImageIcon(javax.swing.GrayFilter.createDisabledImage(drawn)).getImage();
+    }
+
+    /** A panel whose smallest height is the height it asks for. */
+    private static JPanel neverShorter(java.awt.LayoutManager layout)
+    {
+        return new JPanel(layout)
+        {
+            @Override
+            public Dimension getMinimumSize()
+            {
+                return new Dimension(super.getMinimumSize().width, getPreferredSize().height);
+            }
+        };
     }
 
     private static JPanel leftAligned(JComponent part)

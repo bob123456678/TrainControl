@@ -218,8 +218,7 @@ public class testEveryLanguageFitsTheSettingsWindows
      * Station Settings dragged to its smallest height keeps the track diagram's picture whole in every language, its
      * bottom border and the station's arrows inside the window (French and English are the tallest).
      *
-     * MUTATION: drop `getMinimumSize` from the panel holding the table and the picture in `StationSettingsWindow`'s
-     * constructor, and this fails.
+     * MUTATION: build `right` in `StationSettingsWindow`'s constructor as a plain `JPanel` again, and this fails.
      */
     @Test(timeOut = 180000)
     public void testStationSettingsKeepsItsPictureWholeAtItsSmallest() throws Exception
