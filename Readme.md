@@ -480,7 +480,7 @@ Tab icons provided by Freepik.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
-            - Fixed a bug where the `Routing Logic` label looked like part of the `Turn On Functions on Departure` line in `Autonomy` > `Settings`.
+            - Fixed a bug where the `Routing Logic` label looked like part of the `Turn On Functions on Departure` line when you opened the `Autonomy Settings` page.
         - Interface
             - Fixed a bug where the wrench next to a function's icon showed no hand pointer and no highlight, or a highlight you could not see on the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
             - Fixed a bug where most windows showed their text in a plain fallback font instead of your system's interface font when you used TrainControl on Linux or macOS.
