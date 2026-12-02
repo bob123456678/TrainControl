@@ -7067,11 +7067,8 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (session == null) return I18n.t("autosetup.ui.infoNoLocomotivesToClear");
 
-        // The set the clear walks, counted and named from one place, sorted.
-        Map<TileKey, String> clearing = session.placementsAutonomyWillWrite();
-
-        // Locomotives, not squares, in both halves.
-        Set<String> locomotives = new TreeSet<>(clearing.values());
+        // The set the clear walks, by locomotive (not square), sorted
+        Set<String> locomotives = new TreeSet<>(session.placementsAutonomyWillWrite().values());
         String names = WrappingOptionPaneUI.names(locomotives);
 
         if (page == null)
