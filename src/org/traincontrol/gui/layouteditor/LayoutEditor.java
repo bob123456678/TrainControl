@@ -99,6 +99,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.TileSelection;
 import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**
  * Track diagram editor
@@ -548,7 +549,7 @@ public class LayoutEditor extends PositionAwareJFrame
 
         if (moving.isEmpty()) return question;
 
-        String names = String.join(", ", moving.subList(0, Math.min(TRAINS_NAMED, moving.size())));
+        String names = WrappingOptionPaneUI.names(moving.subList(0, Math.min(TRAINS_NAMED, moving.size())));
 
         if (moving.size() > TRAINS_NAMED)
         {

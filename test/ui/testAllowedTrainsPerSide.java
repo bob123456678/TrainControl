@@ -487,6 +487,56 @@ public class testAllowedTrainsPerSide
         assertFalse(showing(window, "station.advancedLine"), "folded, Advanced keeps its hairline");
     }
 
+    /**
+     * Every row under a heading wears an (i) with something to say, on its line right of its label: the rows per side
+     * too, as every other row of their headings does (UI-standards).
+     *
+     * MUTATION: pass `sideRow`'s mark to `formRow` as null again, or leave it out of `sideRows`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testEveryRowUnderAHeadingWearsAnInfoMark() throws Exception
+    {
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        List<javax.swing.JLabel> marks = Components.all(window, javax.swing.JLabel.class,
+            l -> l.getIcon() == org.traincontrol.gui.InfoMark.icon() && l.isShowing());
+        List<String> bare = new java.util.ArrayList<>();
+
+        for (String[] heading : HEADED)
+        {
+            for (int i = 1; i < heading.length; i++)
+            {
+                java.awt.Rectangle label = bounds(window, heading[i]);
+
+                if (Components.onTheEventThread(() -> marks.stream().noneMatch(mark ->
+                {
+                    java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(mark.getParent(), mark.getBounds(), window);
+
+                    return at.x >= label.getMaxX() && at.getCenterY() >= label.y && at.getCenterY() <= label.getMaxY()
+                        && mark.getToolTipText() != null && !mark.getToolTipText().isEmpty();
+                }))) bare.add(heading[i]);
+            }
+        }
+
+        assertTrue(bare.isEmpty(), "rows with no (i), or one that says nothing: " + bare);
+
+        // Unticked, the rows per side go with their marks: no (i) is left on a line of its own
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertEquals((long) Components.onTheEventThread(() ->
+        {
+            java.awt.Container form = Components.named(window, "station.form", java.awt.Container.class);
+            java.awt.GridBagLayout grid = (java.awt.GridBagLayout) form.getLayout();
+            List<java.awt.Component> parts = java.util.Arrays.asList(form.getComponents());
+
+            return parts.stream().filter(mark -> mark.isVisible() && marks.contains(mark) && parts.stream().noneMatch(other ->
+                other != mark && other.isVisible() && grid.getConstraints(other).gridy == grid.getConstraints(mark).gridy))
+                .count();
+        }), 0L, "(i) marks left alone on their lines once unticked");
+    }
+
     /** A part's bounds in the window: a showing label by its bundle key, or a part by its name. */
     private static java.awt.Rectangle bounds(StationSettingsWindow window, String keyOrName)
     {

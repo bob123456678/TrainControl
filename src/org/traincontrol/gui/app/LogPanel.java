@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
@@ -41,7 +42,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
-import org.traincontrol.gui.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
@@ -54,8 +54,8 @@ import org.traincontrol.util.I18n;
  * or yellow triangle beside an error's or a warning's first line, a blank of the same width beside a notice.  The text
  * stays plain for selection, copy and Export Log.  Three boxes above the text (FR-257) hide the notices, the warnings
  * or the errors: every message stays kept, in order, and shows again when its box is ticked again.  The search box
- * beside them (FR-285) hides the messages without its text, case ignored, the stamp not searched.  The cap counts
- * the hidden messages too.  {@link #log} takes any thread; the rest is event thread.
+ * at the row's right end (FR-285) hides the messages without its text, case ignored, the stamp not searched.  The cap
+ * counts the hidden messages too.  {@link #log} takes any thread; the rest is event thread.
  */
 public final class LogPanel extends JPanel
 {
@@ -76,7 +76,15 @@ public final class LogPanel extends JPanel
     final JCheckBox infoBox;
     final JCheckBox warningBox;
     final JCheckBox errorBox;
-    final JTextField search = new JTextField(16);
+    final JTextField search = new JTextField(16)
+    {
+        /** As tall as a type's box, so the row keeps its height. */
+        @Override
+        public Dimension getPreferredSize()
+        {
+            return new Dimension(super.getPreferredSize().width, LogPanel.this.infoBox.getPreferredSize().height);
+        }
+    };
     /** The search text in lower case. */
     private String needle = "";
     /** A click elsewhere in the window that left the search the keyboard (its part takes none) gives it to the log. */
@@ -133,17 +141,24 @@ public final class LogPanel extends JPanel
         ToolTipManager.sharedInstance().registerComponent(this.gutter);
         this.scroll.setRowHeaderView(this.gutter);
         setOpaque(false);
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        JPanel boxes = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        boxes.setOpaque(false);
+        this.infoBox = box(boxes, "ui.log.showInfo", null);
+        this.warningBox = box(boxes, "ui.log.showWarnings", this.warning);
+        this.errorBox = box(boxes, "ui.log.showErrors", this.error);
+        // The boxes' unscaled font and no margin above or below: as tall as a box, typed text whole at any scale.
+        this.search.setFont(this.infoBox.getFont());
+        Insets margin = this.search.getMargin();
+        this.search.setMargin(new Insets(0, margin.left, 0, margin.right));
+        JPanel find = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        find.setOpaque(false);
+        find.add(UiStyle.heading(I18n.t("ui.log.search")));
+        find.add(Box.createHorizontalStrut(6));
+        find.add(this.search);
+        JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
-        this.infoBox = box(row, "ui.log.showInfo", null);
-        this.warningBox = box(row, "ui.log.showWarnings", this.warning);
-        this.errorBox = box(row, "ui.log.showErrors", this.error);
-        row.add(Box.createHorizontalStrut(24));
-        row.add(UiStyle.label(I18n.t("ui.log.search")));
-        row.add(Box.createHorizontalStrut(6));
-        row.add(this.search);
-        row.add(Box.createHorizontalStrut(4));
-        row.add(InfoMark.label(I18n.t("ui.log.searchInfo")));
+        row.add(boxes);
+        row.add(find, BorderLayout.EAST);
         searchable();
         add(row, BorderLayout.NORTH);
         add(this.scroll, BorderLayout.CENTER);
@@ -214,12 +229,17 @@ public final class LogPanel extends JPanel
     /** Whether a message is on show: its box is ticked and it holds the search text after its stamp. */
     private boolean shows(Entry entry)
     {
-        return shows(entry.level) && entry.text.toLowerCase(Locale.ROOT).indexOf(this.needle, STAMPED) >= 0;
+        return shows(entry.level) && plain(entry.text).indexOf(this.needle, STAMPED) >= 0;
+    }
+    /** Text as the search compares it: lower case, a no-break space as a space. */
+    private static String plain(String text)
+    {
+        return text.toLowerCase(Locale.ROOT).replace('\u00A0', ' ');
     }
     /** Shows the messages whose boxes are ticked and that hold the search text, in their order, and no others. */
     private void refilter()
     {
-        this.needle = this.search.getText().toLowerCase(Locale.ROOT);
+        this.needle = plain(this.search.getText());
         StringBuilder shown = new StringBuilder();
         for (Entry entry : this.entries)
         {

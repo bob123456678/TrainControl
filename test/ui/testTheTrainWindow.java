@@ -3856,7 +3856,8 @@ public class testTheTrainWindow
 
         assertTrue(moved.size() > 5, "precondition: Clear All moved only " + moved);
 
-        String names = I18n.f("autolayout.ui.routeNamesAndMore", String.join(", ", moved.subList(0, 5)), moved.size() - 5);
+        String names = I18n.f("autolayout.ui.routeNamesAndMore",
+            org.traincontrol.gui.widgets.WrappingOptionPaneUI.names(moved.subList(0, 5)), moved.size() - 5);
         String sentence = "\n\n" + I18n.f("autosetup.ui.trainsGoBackOnDiscard", names);
 
         assertEquals(switchQuestion(), I18n.t("layout.ui.confirmSwitchWithUnsavedWork") + sentence,
@@ -4742,7 +4743,8 @@ public class testTheTrainWindow
                 if (how == 0)
                 {
                     String expected = I18n.t("autosetup.ui.confirmExitWithoutSaving") + "\n\n"
-                        + I18n.f("autosetup.ui.trainsGoBackOnDiscard", name);
+                        + I18n.f("autosetup.ui.trainsGoBackOnDiscard",
+                        org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(name));
 
                     assertEquals(asked, java.util.Collections.singletonList(expected), "Cancel's question does not"
                         + " name " + name + " alone as going back");

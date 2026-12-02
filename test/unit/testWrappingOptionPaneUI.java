@@ -140,6 +140,44 @@ public class testWrappingOptionPaneUI
     }
 
     /**
+     * A listed name stays whole on one line where its own space would have been the cut, in a popup and in a Details
+     * box alike; a name wider than the line alone still breaks inside it, every letter kept.
+     *
+     * MUTATION: in `unbroken`, return the name as given, and "75 407 DB" is cut after "75" in both.
+     */
+    @Test
+    public void testAListedNameIsNotBroken() throws Exception
+    {
+        String text = "Removes (2): " + WrappingOptionPaneUI.names(java.util.Arrays.asList("75 407 DB", "EN57-203"));
+
+        assertEquals(WrappingOptionPaneUI.wrap(text, MONO, letters(18)).replace('\u00A0', ' '),
+            "Removes (2):\n75 407 DB,\nEN57-203", "a listed name was broken at its own space");
+
+        int[] rows = onTheEventThread(() ->
+        {
+            javax.swing.JTextArea area = new javax.swing.JTextArea(text);
+            area.setLineWrap(true);
+            area.setWrapStyleWord(true);
+            area.setBorder(null);
+            area.setFont(MONO.getFont());
+            area.setSize(letters(18) + MONO.charWidth('m') / 2, Short.MAX_VALUE);
+            int first = text.indexOf("75");
+            return new int[] {javax.swing.text.Utilities.getRowStart(area, first),
+                javax.swing.text.Utilities.getRowStart(area, first + "75 407 DB".length() - 1), first};
+        });
+
+        assertTrue(rows[0] == rows[1] && rows[0] == rows[2], "a Details box broke the listed name: its first letter's"
+            + " row starts at " + rows[0] + ", its last's at " + rows[1] + ", the name at " + rows[2]);
+
+        String[] lines = WrappingOptionPaneUI.wrap(WrappingOptionPaneUI.names(java.util.Collections.singletonList(
+            "Grosse Dampflokomotive Baureihe 01")), MONO, letters(10)).split("\n");
+
+        assertTrue(lines.length > 2, "control: a name wider than the line was not broken: " + String.join(" | ", lines));
+        assertEquals(String.join("", lines).replace('\u00A0', ' '), "Grosse Dampflokomotive Baureihe 01",
+            "a name wider than the line lost letters where it broke");
+    }
+
+    /**
      * A popup's cap grows with the interface scale: a long message wraps no wider than the cap at 100%, and at 150%
      * runs past it, up to one and a half times it.
      *
