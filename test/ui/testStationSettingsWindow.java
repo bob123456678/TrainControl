@@ -895,6 +895,111 @@ public class testStationSettingsWindow
     }
 
     /**
+     * A drag stops at the layout's least height (D262): the window's minimum is set, so Windows holds it, and it follows
+     * Advanced opened and closed, Different per side ticked, and a line on the strip that brings no pack.
+     *
+     * MUTATION: have `StationSettingsWindow.createRootPane` return a plain JRootPane, or drop the `holdTheHeight` call
+     * in `pack` (the stale least height holds the window tall), and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testADragStopsAtTheLeastHeight() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStationWithTwoWaysIn());
+        int opened = heldAtItsLeast(window, "as opened");
+        int high = Components.onTheEventThread(window::getHeight);
+
+        StationDoors.press(window, "station.advanced");
+        StationDoors.current(window);
+        assertTrue(heldAtItsLeast(window, "with Advanced open") > opened, "precondition: Advanced open is no taller at its least");
+        // Read in the click's own turn, before any later fit could hide a stale least height
+        AbstractButton advanced = StationDoors.part(window, "station.advanced", AbstractButton.class);
+        int closed = Components.onTheEventThread(() -> { advanced.doClick(); return window.getHeight(); });
+        StationDoors.current(window);
+        assertEquals(heldAtItsLeast(window, "with Advanced closed again"), opened, "closing Advanced kept its least height");
+        assertEquals(closed, high, "closing Advanced kept the window's height");
+        StationDoors.press(window, "station.whichPerSide");
+        StationDoors.current(window);
+        int perSide = heldAtItsLeast(window, "with Different per side ticked");
+
+        // Taller than it asks, so the strip's line brings no pack
+        Components.onTheEventThread(() ->
+        {
+            window.setSize(window.getWidth(), window.getHeight() + 300);
+            try
+            {
+                Reflect.method(StationSettingsWindow.class.getSuperclass(), "sayOnTheStrip", String.class).invoke(window, "A note");
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new AssertionError(e);
+            }
+            return null;
+        });
+        Components.settle();
+        assertTrue(heldAtItsLeast(window, "with a line on the strip") > perSide, "precondition: the strip's line added no height");
+
+        StationDoors.close(window);
+    }
+
+    /** The window's set minimum height, asserted to be the layout's least; returns it. */
+    private static int heldAtItsLeast(StationSettingsWindow window, String state)
+    {
+        int[] heights = Components.onTheEventThread(() -> new int[] {window.isMinimumSizeSet() ? window.getMinimumSize().height
+            : -1, window.getLayout().minimumLayoutSize(window).height, AutonomyEditorPanel.screenOf(window).height});
+
+        assertTrue(heights[1] <= heights[2], "precondition: " + state + ", the least height passes the screen's");
+        assertEquals(heights[0], heights[1], state + ": the minimum height a drag stops at (-1 for none)");
+
+        return heights[0];
+    }
+
+    /**
+     * Sized below its least height, the window is held there; a fit re-measures it first, so a stale one cannot hold
+     * the window taller than it asks; a shorter screen lowers it to the screen's usable height, so the window fits.
+     *
+     * MUTATION: drop the `holdTheHeight` call in `StationSettingsWindow.pack`, or have `holdTheHeight` leave out
+     * `usable.height`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLeastHeightHoldsASizeButNotAFitOrTheScreen() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+
+        int[] sizes = Components.onTheEventThread(() ->
+        {
+            int least = window.getLayout().minimumLayoutSize(window).height;
+
+            window.setSize(window.getWidth(), least - 100);
+
+            int raised = window.getHeight();
+
+            // As one left by a taller state
+            window.setMinimumSize(new java.awt.Dimension(0, window.getPreferredSize().height + 100));
+            window.pack();
+
+            int fitted = window.getHeight() - window.getPreferredSize().height;
+
+            try
+            {
+                Reflect.method(StationSettingsWindow.class, "holdTheHeight", java.awt.Rectangle.class)
+                    .invoke(window, new java.awt.Rectangle(0, 0, 1000, least - 200));
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new AssertionError(e);
+            }
+
+            return new int[] {least, raised, window.getMinimumSize().height, fitted};
+        });
+
+        assertEquals(sizes[1], sizes[0], "a height 100 px below the least was not raised to it");
+        assertEquals(sizes[3], 0, "a fit under a stale least height left the window this much taller than it asks");
+        assertEquals(sizes[2], sizes[0] - 200, "on a screen 200 px shorter than the least height, the minimum is not the screen's");
+
+        StationDoors.close(window);
+    }
+
+    /**
      * Done pressed on the Train tab while the Settings tab holds a refused value brings the Settings tab forward, so the
      * reason the window stays open is on screen.
      *
