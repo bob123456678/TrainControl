@@ -275,7 +275,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
         final String old = "RV2 held old", stray = "RV2 stray";
         final String key = I18n.t("loc.ui.renameSetupNotUpdated");
         final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
-        final String line = I18n.f("sync.ui.setupNotWritten", "Main");
+        final String line = heldRefusal();
         final String retry = I18n.t("loc.ui.renameSetupRetry");
         final AtomicInteger said = new AtomicInteger();
 
@@ -364,7 +364,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     public void testARenameOntoAHeldNameTheSetupCannotTakeRetriesTheDeleteFirst() throws Exception
     {
         final String old = "RV2 onto held", yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
-        final String start = I18n.f("sync.ui.setupNotWritten", "Main");
+        final String start = heldRefusal();
         final List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
         final List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
         final List<byte[]> whileHeld = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -419,6 +419,13 @@ public class testTheSyncAsksAboutRenamedLocomotives
             assertEquals(after.getJSONObject("globals").getJSONArray("timetable").getJSONObject(0).getString("loc"),
                 STATION_NAME, "the renamed locomotive's timetable row");
         });
+    }
+
+    /** The Sync's refusal while a file of the setup "Main" is held. */
+    private static String heldRefusal()
+    {
+        return I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupNamed", I18n.f("ui.quoted", "Main")),
+            I18n.t("autosetup.ui.fixHeldFiles"));
     }
 
     /** No setup built in the window, as before a user's first opening: a repair goes to the file. */
@@ -643,17 +650,17 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A rename answered in the table while the layout folder will not read, with no setup built and with one, rejects
-     * the sync, naming the configuration, with nothing renamed (OB-537); Retry once the folder is back renames.
+     * A rename answered in the table while the layout folder is gone, with no setup built and with one, rejects the
+     * sync, naming the configuration and saying the folder cannot be found, with OK alone as Retry cannot help; nothing
+     * is renamed (OB-537).  A sync once the folder is back renames.
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; and this
-     * fails.
+     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; or in
+     * `AutonomyLifecycle.unwritable`, leave out the folder that cannot be found; and this fails.
      */
     @Test(timeOut = 400000)
-    public void testARenameWhileTheFolderWillNotReadRejectsTheSync() throws Exception
+    public void testARenameWhileTheFolderIsGoneRejectsTheSync() throws Exception
     {
         final String old = "RV2 away old";
-        final String line = I18n.f("sync.ui.setupNotWritten", "Main");
 
         inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
             Scenario.folderFor("live-snapshot"), (rig, ui) ->
@@ -675,6 +682,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 });
 
                 List<Answering.Question> asked;
+                final String line = I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupNamed", I18n.f(
+                    "ui.quoted", "Main")), I18n.f("autosetup.ui.folderNotFound", layout.getPath()));
 
                 assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
                 try
@@ -684,8 +693,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                         if (!m.contains(line)) return Answering.pressAt(0);
                         unchanged.add(rig.model.getLocByName(old) != null);
                         away.renameTo(layout);
-                        return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
-                    }, testTheSyncAsksAboutRenamedLocomotives::saidDone);
+                        return Answering.pressAt(0);
+                    }, a -> a.asked().stream().anyMatch(m -> m.contains(line)));
                 }
                 finally
                 {
@@ -694,8 +703,12 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
                 assertEquals(unchanged, Arrays.asList(true), "not said once, nothing taken, with the setup built: "
                     + built);
-                assertNotNull(rig.model.getLocByName(STATION_NAME), "Retry did not rename " + old + ", with the setup"
-                    + " built: " + built);
+                assertEquals(said(asked, line).buttons.size(), 1, "the refusal offers more than OK");
+                assertNotNull(rig.model.getLocByName(old), "the refused sync renamed, with the setup built: " + built);
+                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(0),
+                    testTheSyncAsksAboutRenamedLocomotives::saidDone);
+                assertNotNull(rig.model.getLocByName(STATION_NAME), "the sync once the folder was back did not"
+                    + " rename " + old + ", with the setup built: " + built);
                 assertTrue(said(asked, I18n.t("ui.infoSyncComplete")).message.contains(I18n.f("ui.infoSyncRenamed",
                     1)), "the summary does not say the rename, with the setup built: " + built);
             }
@@ -722,7 +735,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
             try (Answering answering = Answering.start(m ->
             {
                 String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
-                String line = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", folder);
+                String line = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", I18n.f(
+                    "autosetup.ui.setupIn", folder), I18n.t("autosetup.ui.fixHeldFiles"));
                 if (!m.contains(line)) return Answering.pressAt(0);
                 said.add(m);
                 if (said.size() > 1) return Answering.press(I18n.t("ui.cancel"));

@@ -13802,11 +13802,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The only save of the session's locomotive and key page changes: one that fails is asked about until it works
         // or the user lets it go.
         Object[] retryOrExit = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitWithoutSaving")};
+        boolean databaseSaved = false;
 
         while (true)
         {
             List<String> failed = new ArrayList<>();
             String why = model.saveState(false);
+            databaseSaved |= why == null;
 
             if (why != null) failed.add(MarklinControlStation.DATA_FILE_NAME + ": " + why);
             if ((why = this.saveState(false)) != null) failed.add(DATA_FILE_NAME + ": " + why);
@@ -13815,6 +13817,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 String.join("\n", failed)), I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.ERROR_MESSAGE, null, retryOrExit, retryOrExit[0]) == 1) break;
         }
+        autonomyLifecycle.writeRenamesBeforeExit(this, databaseSaved);
 
         // The update starts here, or not at all (FR-125), after everything above that can still refuse the exit, or an
         // updater would wait for an exit that never came.  If it cannot start or does not say it is running

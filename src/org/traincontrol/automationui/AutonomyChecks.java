@@ -582,7 +582,7 @@ public class AutonomyChecks
                     ? square.getX() + "," + square.getY() : GraphReducer.generatedName(square)) + ")");
             }
 
-            findings.add(new Finding(Severity.ERROR, STATION_NAMED_TWICE, andJoined(squares), station.getValue().get(0),
+            findings.add(new Finding(Severity.ERROR, STATION_NAMED_TWICE, I18n.andJoined(squares), station.getValue().get(0),
                 station.getValue().size(), 0, 0, station.getValue()).about(station.getKey()));
         }
 
@@ -606,7 +606,7 @@ public class AutonomyChecks
                 places.add("\"" + square.getPage() + "\" (" + square.getX() + "," + square.getY() + ")");
             }
 
-            findings.add(new Finding(Severity.WARNING, SENSOR_ADDRESS_SHARED, andJoined(places),
+            findings.add(new Finding(Severity.WARNING, SENSOR_ADDRESS_SHARED, I18n.andJoined(places),
                 address.getValue().get(0), address.getValue().size(), address.getKey(), 0, address.getValue()));
         }
 
@@ -899,16 +899,7 @@ public class AutonomyChecks
 
         for (TilePorts.Side side : sides) words.add(I18n.t("autosetup.ui.side" + side.name()));
 
-        return andJoined(words);
-    }
-
-    /** Words in a list the way a sentence has it: "a", "a and b", "a, b and c". */
-    private static String andJoined(List<String> words)
-    {
-        if (words.size() < 2) return words.isEmpty() ? "" : words.get(0);
-
-        return String.join(", ", words.subList(0, words.size() - 1)) + " "
-            + I18n.t("route.ui.joinAnd") + " " + words.get(words.size() - 1);
+        return I18n.andJoined(words);
     }
 
     /**
