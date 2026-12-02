@@ -43,6 +43,7 @@ import support.Settle;
 import support.SyncTable;
 import support.StandInStation;
 import support.StationRig;
+import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.autonomyBody;
 import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded;
 
 /**
@@ -720,8 +721,9 @@ public class testTheSyncAsksAboutRenamedLocomotives
     /**
      * A layout folder that would not read at the start (D224), back before Retry, is read again then: a deletion and a
      * sync's rename are each made after one refusal naming the folder as unreadable, Retry kept, and the folder is held
-     * no more (OB-537).  The station's page windows stay open through the read that found the folder still away, and
-     * close once it reads, as at a layout switch, while the folder's remembered ones open, as at a start (D269).
+     * no more (OB-537), nor named by the Autonomy menu (OB-558).  The station's page windows stay open through the read
+     * that found the folder still away, and close once it reads, as at a layout switch, while the folder's remembered
+     * ones open, as at a start (D269).
      *
      * MUTATION: in `AutonomyLifecycle.unwritable`, leave out reading the held folder again, or the held folder; in
      * `AutonomyLifecycle.setupTakesLocomotiveEdits`, give a held folder the held files' reason; in
@@ -788,6 +790,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                     assertEquals(said.size(), 1, "the folder was not said once, then read again, at a sync: " + sync);
                     assertNull(rig.model.getLocByName(old), "Retry made nothing, at a sync: " + sync);
                     assertNull(rig.model.getLayoutFolderHeld(), "the folder is still held, at a sync: " + sync);
+                    assertFalse(autonomyBody(ui).toString().contains(I18n.t("autosetup.ui.menuFolderHeld")),
+                        "the Autonomy menu still says the folder could not be read, at a sync: " + sync);
                     assertEquals(openAtTheRefusal, Arrays.asList(2), "the read with the folder away closed page windows,"
                         + " at a sync: " + sync);
                     assertTheFoldersPageWindowsAreBack(ui, stations, ", at a sync: " + sync);

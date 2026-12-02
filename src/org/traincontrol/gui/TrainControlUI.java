@@ -3175,7 +3175,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public String whyAutonomyStartIsRefused()
     {
         // Checked here as well as on the tab: graying the tab is an affordance, this is the action (OB-104).
-        if (isRemoteLayout()) return I18n.t("autosetup.ui.menuNoSetupPossible");
+        if (isRemoteLayout()) return whyAutonomyWillNotStart();
 
         if (getAutonomySession() == null) return null;
 
@@ -15749,8 +15749,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public String whyAutonomyWillNotStart()
     {
-        // The guard's own first reason; the rule below knows only the setup and would say "wait for the trains".
-        if (isRemoteLayout()) return I18n.t("autosetup.ui.menuNoSetupPossible");
+        // The guard's own first reason; the rule below knows only the setup and would say "wait for the trains".  A
+        // held folder says so (OB-558).
+        if (isRemoteLayout()) return layoutFolderHeld() ? I18n.f("autosetup.ui.tooltipFolderHeld",
+            Preference.LAYOUT_FOLDER.text()) : I18n.t("autosetup.ui.menuNoSetupPossible");
 
         org.traincontrol.automationui.AutonomySession asked = getAutonomySession();
 

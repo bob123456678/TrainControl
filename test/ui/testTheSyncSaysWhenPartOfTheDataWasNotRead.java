@@ -168,11 +168,14 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     /**
      * While a start holds an unreadable layout folder, Switch to Central Station Layout is offered and lets the folder
      * go, as for any local folder: the preference is emptied and nothing is held, so the next start says nothing
-     * (FR-245).  The Autonomy menu says the folder could not be read while it is held, and asks for a local copy after.
+     * (FR-245).  The Autonomy menu, its body and Start's refusal say the folder could not be read while it is held,
+     * with no Download or Create (OB-558), and ask for a local copy after.
      *
      * MUTATION: in `TrainControlUI.repaintPathLabel`, keep the switch gray while the folder is held; or leave out the
      * `layoutFolderHeld = null` of `MarklinControlStation.syncLayoutsFromConfiguredSource`; or the held line of
-     * `TrainControlUI.whyAutonomyIsUnavailable`; each fails its assertion.
+     * `TrainControlUI.whyAutonomyIsUnavailable`; or the held test of `AutonomyMenu.buildItems` or of
+     * `TrainControlUI.whyAutonomyWillNotStart`; or key either on the station's layout alone; or give the held item a
+     * tooltip; each fails.
      */
     @Test(timeOut = 240000)
     public void testSwitchToTheStationsLayoutLetsAHeldFolderGo() throws Exception
@@ -195,8 +198,14 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             {
                 startUpSyncDone(ui);
                 assertEquals(rig.model.getLayoutFolderHeld(), folder, "precondition: the start held no folder");
-                assertTrue(autonomyTipIs(ui, I18n.f("autosetup.ui.tooltipFolderHeld", folder)), "the Autonomy menu,"
-                    + " the folder held, does not say the folder could not be read: " + ui.whyAutonomyIsUnavailable());
+                String held = I18n.f("autosetup.ui.tooltipFolderHeld", folder);
+                assertTrue(autonomyTipIs(ui, held), "the Autonomy menu, the folder held, does not say the folder could"
+                    + " not be read: " + ui.whyAutonomyIsUnavailable());
+                assertEquals(autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
+                    + " (gray)"), "the Autonomy menu, the folder held, offers a second copy of the layout or a tooltip"
+                    + " the bar's already gives (OB-558)");
+                assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused), held, "Start, held");
+                assertEquals(Components.onTheEventThread(ui::whyAutonomyWillNotStart), held, "Start's tip, held");
                 ui.repaintPathLabel();
                 Components.settle();
                 assertEquals(Components.onTheEventThread(door::getToolTipText), I18n.t(
@@ -221,6 +230,10 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertTrue(autonomyTipIs(ui, I18n.t("autosetup.ui.tooltipNeedsLocalLayout")), "the Autonomy menu, on"
                     + " the station's layout with nothing held, does not ask for a local copy: "
                     + ui.whyAutonomyIsUnavailable());
+                assertEquals(autonomyBody(ui).get(0), I18n.t("autosetup.ui.menuNoSetupPossible"), "the Autonomy menu,"
+                    + " the folder let go, does not offer a layout again");
+                assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused),
+                    I18n.t("autosetup.ui.menuNoSetupPossible"), "Start, the folder let go");
             }
             finally
             {
@@ -682,11 +695,35 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     private static boolean autonomyTipIs(TrainControlUI ui, String text) throws Exception
     {
         SwingUtilities.invokeAndWait(ui::refreshAutonomyAnchor);
-        Object menu = Reflect.field(TrainControlUI.class, "autonomyMenu").get(ui);
-        if (menu == null) menu = Reflect.field(TrainControlUI.class, "autonomyTopMenu").get(ui);
 
         return org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(text).equals(
-            Components.onTheEventThread(((javax.swing.JMenu) menu)::getToolTipText));
+            Components.onTheEventThread(autonomySlot(ui)::getToolTipText));
+    }
+
+    /** The Autonomy menu in the bar: the real one, else the start-up placeholder. */
+    private static javax.swing.JMenu autonomySlot(TrainControlUI ui) throws Exception
+    {
+        Object menu = Reflect.field(TrainControlUI.class, "autonomyMenu").get(ui);
+        return (javax.swing.JMenu) (menu != null ? menu
+            : Reflect.field(TrainControlUI.class, "autonomyTopMenu").get(ui));
+    }
+
+    /** The Autonomy menu's items as it opens: each one's text, " (gray)" when grayed, and ": " and its tooltip. */
+    static java.util.List<String> autonomyBody(TrainControlUI ui) throws Exception
+    {
+        javax.swing.JMenu menu = autonomySlot(ui);
+        return Components.onTheEventThread(() ->
+        {
+            for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+            java.util.List<String> body = new java.util.ArrayList<>();
+            for (int i = 0; i < menu.getItemCount(); i++)
+            {
+                javax.swing.JMenuItem item = menu.getItem(i);
+                if (item != null) body.add(item.getText() + (item.isEnabled() ? "" : " (gray)")
+                    + (item.getToolTipText() == null ? "" : ": " + item.getToolTipText()));
+            }
+            return body;
+        });
     }
 
     /** The page box's item count, on the event thread. */
