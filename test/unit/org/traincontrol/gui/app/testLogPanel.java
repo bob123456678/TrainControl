@@ -397,9 +397,8 @@ public class testLogPanel
         {
             LogPanel panel = new LogPanel();
             panel.setSize(800, 400);
-            panel.doLayout();
+            laidOut(panel);
             java.awt.Container row = panel.warningBox.getParent();
-            row.doLayout();
 
             java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
             java.awt.Component triangle = null;
@@ -423,6 +422,112 @@ public class testLogPanel
         assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
         assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
             + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
+    }
+
+    /**
+     * The search sits at the row's right end, flush with the log's right edge, as tall as a type's box, after a
+     * `Search` label in the blue heading style, with no (i) mark.
+     *
+     * MUTATION: drop the search's height override (as tall); add the search beside the boxes again (right end); label
+     * it with `UiStyle.label` (style); add the `InfoMark` back after it (no mark).
+     */
+    @Test
+    public void testTheSearchSitsAtTheRightEndAsTallAsTheBoxes() throws Exception
+    {
+        Object[] measured = Components.onTheEventThread(() ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            laidOut(panel);
+            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
+            java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(),
+                panel.search.getBounds(), panel);
+            javax.swing.JLabel label = Components.find(panel, javax.swing.JLabel.class,
+                l -> I18n.t("ui.log.search").equals(l.getText()));
+            return new Object[] {panel.search.getHeight(), panel.infoBox.getHeight(),
+                log.getX() + log.getWidth() - field.x - field.width, label.getFont(), label.getForeground(),
+                Components.find(panel, javax.swing.JLabel.class,
+                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.InfoMark.icon())};
+        });
+
+        assertEquals(measured[0], measured[1], "the search's height against a type box's");
+        assertEquals(measured[2], 0, "pixels between the search's right edge and the log's");
+        assertEquals(measured[3], org.traincontrol.gui.widgets.UiStyle.LABEL_FONT, "the search label's font");
+        assertEquals(measured[4], org.traincontrol.gui.widgets.UiStyle.BLUE, "the search label's color");
+        assertNull(measured[5], "an (i) mark on the search");
+    }
+
+    /**
+     * At 125% and 150% the search is as tall as a type's box, also once the boxes take a larger font, and typed text
+     * with descenders fits inside its border: the look and feel scales a field's own font, not the boxes'.
+     *
+     * MUTATION: drop the search's box font or its zero margin above and below (fits); give it a fixed height (as tall).
+     */
+    @Test
+    public void testTheSearchKeepsTypedTextWholeAtEveryScale() throws Exception
+    {
+        for (String scale : new String[] {"1.25", "1.5"})
+        {
+            int[] measured = searchAt(scale);
+
+            assertEquals(measured[0], measured[1], "at " + scale + ", the search's height against a type box's");
+            assertEquals(measured[2], measured[3], "at " + scale + ", with larger boxes, the search's height");
+            assertTrue(measured[4] >= measured[5], "at " + scale + ", typed text needs " + measured[5]
+                + " px and the search holds " + measured[4] + ": its descenders are cut");
+        }
+    }
+
+    /** The search's and a box's heights, again with the boxes larger, and the text's room and need; look put back. */
+    private static int[] searchAt(String scale) throws Exception
+    {
+        String was = System.getProperty("flatlaf.uiScale");
+        javax.swing.LookAndFeel look = javax.swing.UIManager.getLookAndFeel();
+
+        try
+        {
+            return Components.onTheEventThread(() ->
+            {
+                System.setProperty("flatlaf.uiScale", scale);
+                com.formdev.flatlaf.FlatLightLaf.setup();
+                assertEquals(com.formdev.flatlaf.util.UIScale.getUserScaleFactor(), Float.parseFloat(scale), 0.001f,
+                    "precondition: the scale");
+                LogPanel panel = new LogPanel();
+                panel.setSize(800, 400);
+                panel.search.setText("Gyp jq Wg");
+                laidOut(panel);
+                java.awt.Insets insets = panel.search.getInsets();
+                int room = panel.search.getHeight() - insets.top - insets.bottom;
+                int need = panel.search.getFontMetrics(panel.search.getFont()).getHeight();
+                int[] before = {panel.search.getHeight(), panel.infoBox.getHeight()};
+                java.awt.Font larger = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 20);
+                for (JCheckBox box : new JCheckBox[] {panel.infoBox, panel.warningBox, panel.errorBox})
+                {
+                    box.setFont(larger);
+                }
+                laidOut(panel);
+                return new int[] {before[0], before[1], panel.search.getHeight(), panel.infoBox.getHeight(), room,
+                    need};
+            });
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (was == null) System.clearProperty("flatlaf.uiScale");
+                else System.setProperty("flatlaf.uiScale", was);
+                javax.swing.UIManager.setLookAndFeel(look);
+                return null;
+            });
+        }
+    }
+
+    private static void laidOut(java.awt.Container part)
+    {
+        part.doLayout();
+        for (java.awt.Component child : part.getComponents())
+        {
+            if (child instanceof java.awt.Container) laidOut((java.awt.Container) child);
+        }
     }
 
     private static void search(LogPanel panel, String text) throws Exception
