@@ -5,6 +5,9 @@ import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
@@ -16,6 +19,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
+import org.traincontrol.gui.TrainControlUI;
 
 /**
  * Finds a component in a window the way a reader of the window would, and drives it.  Find by type with a test, by the
@@ -180,6 +184,39 @@ public final class Components
     public static void drain(int turns) throws Exception
     {
         for (int turn = 0; turn < turns; turn++) SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    /**
+     * Until the main window's locomotive render is done, with any render queued behind it, the picture it handed to its
+     * loader and what each posted to the event thread.  Drains the event thread first, where a render may be starting.
+     */
+    public static void waitForTheLocRender(final TrainControlUI ui) throws Exception
+    {
+        drain(2);
+
+        // Set by `repaintLoc`, cleared on the event thread at the end of the painting unless a queued render starts there
+        if (!waitFor(() -> !(Boolean) onTheEventThread(() -> Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")),
+            10000)) throw new AssertionError("the window's locomotive render did not finish within ten seconds");
+
+        // Every loader thread at the barrier: each picture task queued before it is done
+        ThreadPoolExecutor loader = (ThreadPoolExecutor) Reflect.get(TrainControlUI.class, ui, "ImageLoaderLoc");
+        CyclicBarrier all = new CyclicBarrier(loader.getMaximumPoolSize() + 1);
+
+        for (int i = 0; i < loader.getMaximumPoolSize(); i++) loader.execute(() ->
+        {
+            try
+            {
+                all.await(10, TimeUnit.SECONDS);
+            }
+            catch (Exception broken)
+            {
+                // the caller's own await says it
+            }
+        });
+
+        all.await(10, TimeUnit.SECONDS);
+
+        drain(2);
     }
 
     /** Waits for a condition, asking it every 25 ms; whether it came true in time. */
