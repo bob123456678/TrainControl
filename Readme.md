@@ -483,7 +483,7 @@ Tab icons provided by Freepik.
         - Interface
             - Fixed a bug where the wrench next to a function's icon showed no hand pointer and no highlight, or a highlight you could not see on the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
             - Fixed a bug where most windows showed their text in a plain fallback font instead of your system's interface font when you used TrainControl on Linux or macOS.
-            - Fixed a bug where the tabs and the `Save` button of `Locomotive Settings` disappeared when you made the window too short by resizing it.
+            - Fixed a bug where the tabs and the `Save` button disappeared when you made the window too short in `Locomotive Settings`.
         - Central Station
             - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
 * v3.1.3 [11/30/2026]

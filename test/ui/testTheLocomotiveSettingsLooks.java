@@ -466,10 +466,11 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * Dragged as short as it lets itself go, the window keeps its tab strip, Save and Cancel whole, and gives every tab
-     * the height its layout needs, so Basic Settings' first heading is whole, in every language.
+     * Dragged as short as it lets itself go, the window keeps its tab strip, Save and Cancel whole, and gives the tabs
+     * just the height the tallest one's layout needs, so Basic Settings' first heading is whole, in every language.
      *
-     * MUTATION: set no least height in `LocomotiveSettingsWindow.keepTheRowsWhole`, and this fails.
+     * MUTATION: set no least height in `LocomotiveSettingsWindow.keepTheRowsWhole`, or take it from the tabs' preferred
+     * height, and this fails.
      */
     @Test
     public void testTheTabsAndSaveStayWholeAtTheShortestWindow() throws Exception
@@ -492,15 +493,17 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
                     Components.onTheEventThread(() ->
                     {
+                        int tallest = 0;
+
                         for (int i = 0; i < tabs.getTabCount(); i++)
                         {
                             assertTrue(shown(tabs, tabs.getBoundsAt(i)), at + "tab " + i + " is cut off");
+
+                            tallest = Math.max(tallest, tabs.getComponentAt(i).getMinimumSize().height);
                         }
 
-                        java.awt.Component page = tabs.getSelectedComponent();
-
-                        assertTrue(page.getHeight() >= page.getMinimumSize().height, at + "the tab is " + page.getHeight()
-                            + " tall, short of the " + page.getMinimumSize().height + " it needs");
+                        assertEquals(tabs.getSelectedComponent().getHeight(), tallest,
+                            at + "the tab's height is not the tallest tab's least");
 
                         return null;
                     });
@@ -518,7 +521,8 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
      * Add Locomotive, as short as it goes, keeps Add, Cancel and its first heading whole; the shared-address strip adds
      * its height to that least, and gives it back when it closes.
      *
-     * MUTATION: drop `keepTheRowsWhole` from `LocomotiveSettingsWindow.showShared`, and this fails.
+     * MUTATION: drop `keepTheRowsWhole` from `LocomotiveSettingsWindow.showShared`, or grow from the height after it, and
+     * this fails.
      */
     @Test
     public void testAddStaysWholeAtTheShortestWindowUnderTheSharedStrip() throws Exception
@@ -538,12 +542,15 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         Components.settle();
         support.Mouse.click(SettingsWindow.part("settings.sameAddress", JLabel.class));
         Components.settle();
-        shortest(window);
 
         javax.swing.JPanel strip = SettingsWindow.part("settings.sharedStrip", javax.swing.JPanel.class);
         int up = Components.onTheEventThread(window::getHeight);
 
-        assertEquals(up, least + Components.onTheEventThread(strip::getHeight), "with the strip up, Add went to " + up);
+        assertEquals(up, least + Components.onTheEventThread(strip::getHeight), "opening the strip took Add to " + up);
+
+        shortest(window);
+
+        assertEquals((int) Components.onTheEventThread(window::getHeight), up, "the strip's least is not " + up);
         assertWholeAtTheShortest(window, "Add under the strip, " + up + " tall: ", true);
 
         Components.press(SettingsWindow.part("settings.sharedClose", javax.swing.JButton.class));

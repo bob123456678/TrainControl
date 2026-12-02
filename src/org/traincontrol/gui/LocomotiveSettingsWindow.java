@@ -570,19 +570,17 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         if (blocked) strip.setText(reason);
 
-        if (strip.isVisible() != blocked)
-        {
-            showStrip(blocked);
-
-            // The strip takes its room from the tabs: the window is not resized under the operator
-            getContentPane().revalidate();
-        }
+        if (strip.isVisible() != blocked) showStrip(blocked);
 
         locomotiveTab.setBlocked(blocked);
         locomotiveTab.refreshSync();
         locomotiveTab.refreshPicture();
         functionsTab.setBlocked(blocked);
         functionsTab.refresh();
+
+        // The strip takes its room from the tabs, laid out first so the least height counts it at once: the window is
+        // not resized under the operator unless it is at its least
+        getContentPane().validate();
         keepTheRowsWhole();
         changed();
     }
