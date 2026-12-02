@@ -32,3 +32,5 @@ release	review	prefix	A	B	C	note
 3.1.4	upgrade path	FRU4	0	1	1	B1 the layouts gate not run; run: 247 identical; C1 the start-up notice under the address question
 3.1.4	translation wording	TR4	0	0	1	C1 one Polish wording
 3.1.4	visual	VIS1	0	2	8	B1 German Track Directions cut, B2 icon over a label: both older than 3.1.4, left by Adam (D257, D258)
+3.1.4	fix review (Opus)	RVF314O, RV2O	0	2	6	B1 the held-at-start rename refusal named held files (D268), B2 the exit write unclaimed; round 1 not converged, round 2 converged
+3.1.4	fix review (Fable)	RF1, RF2	0	1	7	B1 Return Home names kept whole unclaimed; round 1 not converged, round 2 converged
