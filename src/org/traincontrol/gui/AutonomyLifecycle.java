@@ -736,7 +736,7 @@ public final class AutonomyLifecycle
             {
                 why[1] = I18n.t(AutonomyCompanionStore.ERROR_VERSION);
             }
-            else if (!new File(path).isDirectory()) why[1] = I18n.f("autosetup.ui.folderNotFound", path);
+            else if (!new File(path).isDirectory()) why[1] = I18n.t("autosetup.ui.folderNotFound");
             return why;
         }
     }

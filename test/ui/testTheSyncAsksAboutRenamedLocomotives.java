@@ -683,7 +683,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
                 List<Answering.Question> asked;
                 final String line = I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupNamed", I18n.f(
-                    "ui.quoted", "Main")), I18n.f("autosetup.ui.folderNotFound", layout.getPath()));
+                    "ui.quoted", "Main")), I18n.t("autosetup.ui.folderNotFound"));
 
                 assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
                 try
