@@ -697,7 +697,7 @@ public final class AutonomyLifecycle
         // A held folder is read again below: a reload, refused first as a sync's is while a run or an editor holds it
         if (ui.heldLayoutFolder() != null && (RunGates.refuseWhileAutonomyRunning(ui, c)
             || RunGates.refuseALinkOrSyncWhileEditorOpen(ui, c))) return false;
-        for (String[] why = unwritable(c); why != null; why = unwritable(c))
+        for (String[] why = unwritable(c); why.length > 0; why = unwritable(c))
         {
             String text = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", why[0],
                 why[1] != null ? why[1] : I18n.t("autosetup.ui.fixHeldFiles"));
@@ -707,7 +707,7 @@ public final class AutonomyLifecycle
         }
         return true;
     }
-    /** The setup that cannot be written now as a message names it, and why if Retry cannot help; null if it can. */
+    /** The setup that cannot be written now as a message names it, and why if Retry cannot help; empty if it can. */
     private String[] unwritable(Component c)
     {
         // A folder that would not read at the start (D224) is read again first; while it still will not, it cannot be
@@ -719,7 +719,7 @@ public final class AutonomyLifecycle
         try
         {
             write();
-            return null;
+            return new String[0];
         }
         catch (Exception e)
         {
@@ -729,8 +729,9 @@ public final class AutonomyLifecycle
                 : session != null ? session.getStore().getUnwritten() : Collections.emptyList();
             String[] why = {left.isEmpty() || left.contains(path)
                 ? I18n.f("autosetup.ui.setupIn", path) : setupsNamed(left), null};
-            if (e.getCause() instanceof AutonomyCompanionStore.Unreadable) why[1] = I18n.f("autosetup.ui.fixUnreadable",
-                ((AutonomyCompanionStore.Unreadable) e.getCause()).file.getPath());
+            Throwable cause = e.getCause();
+            if (cause instanceof AutonomyCompanionStore.Unreadable) why[1] = I18n.f("autosetup.ui.fixUnreadable",
+                ((AutonomyCompanionStore.Unreadable) cause).file.getPath());
             else if (String.valueOf(e.getMessage()).startsWith(AutonomyCompanionStore.ERROR_VERSION))
             {
                 why[1] = I18n.t(AutonomyCompanionStore.ERROR_VERSION);
