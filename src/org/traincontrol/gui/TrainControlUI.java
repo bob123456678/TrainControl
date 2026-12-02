@@ -2397,7 +2397,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // Not while the pages are being read again, when one not read yet looks gone
         if (refreshesUnderWay.get() == 0 && !syncInFlight.get()) closePopupsWhosePagesAreGone();
-
         for (LayoutPopupWindow popup : new ArrayList<>(this.popups))
         {
             if (popup.isVisible() && popup.showsAPageReadAgain()) popup.refreshCaptions();
@@ -2421,10 +2420,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         for (Integer size : layoutSizes.values()) prefs.remove(LAYOUT_TITLES_PREF + "_" + size);
     }
 
+    /** Whether the pages last drawn stood in for a held layout folder (FR-245). */
+    private boolean drawnWhileHeld;
+
+    /** Closes the page windows once a held layout folder reads, as a layout switch does (D269). */
+    private void closeThePageWindowsOnceAHeldFolderReads()
+    {
+        boolean held = this.model.getLayoutFolderHeld() != null;
+        if (this.drawnWhileHeld && !held) closeThePageWindows();
+        this.drawnWhileHeld = held;
+    }
+
     private void closePopup(LayoutPopupWindow popup)
     {
         popup.close();
-
         this.popups.remove(popup);
     }
 
@@ -19736,6 +19745,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             new java.util.concurrent.CompletableFuture<>();
         final Runnable onTheEventThread = () ->
         {
+            // Before any page window looks for its page among the new ones
+            closeThePageWindowsOnceAHeldFolderReads();
             showTheDiagramIsLoadingIfBlank();
 
             Object page = this.LayoutList.getSelectedItem();
