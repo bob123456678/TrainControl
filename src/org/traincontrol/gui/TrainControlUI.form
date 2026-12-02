@@ -3734,7 +3734,7 @@
                                   <Component id="returnHomeButton" alignment="3" min="-2" max="-2" attributes="0"/>
                               </Group>
                               <EmptySpace max="-2" attributes="0"/>
-                              <Component id="autoLocScroll" pref="511" max="32767" attributes="0"/>
+                              <Component id="autoLocScroll" pref="509" max="32767" attributes="0"/>
                               <EmptySpace max="-2" attributes="0"/>
                           </Group>
                       </Group>
@@ -3884,7 +3884,7 @@
                                   <Component id="timetableCapture" alignment="3" min="-2" max="-2" attributes="0"/>
                               </Group>
                               <EmptySpace max="-2" attributes="0"/>
-                              <Component id="jScrollPane6" pref="511" max="32767" attributes="0"/>
+                              <Component id="jScrollPane6" pref="509" max="32767" attributes="0"/>
                               <EmptySpace max="-2" attributes="0"/>
                           </Group>
                       </Group>
@@ -3992,7 +3992,7 @@
                                   </Group>
                                   <Component id="editAutonomyFromSettings" alignment="0" min="-2" max="-2" attributes="0"/>
                               </Group>
-                              <EmptySpace pref="15" max="32767" attributes="0"/>
+                              <EmptySpace pref="25" max="32767" attributes="0"/>
                           </Group>
                       </Group>
                     </DimensionLayout>
@@ -4057,16 +4057,14 @@
                                       <Group type="102" attributes="0">
                                           <Group type="103" groupAlignment="0" attributes="0">
                                               <Component id="jLabel49" alignment="0" min="-2" max="-2" attributes="0"/>
-                                              <Group type="103" alignment="0" groupAlignment="0" max="-2" attributes="0">
-                                                  <Component id="turnOnFunctionsOnDeparture" max="32767" attributes="0"/>
-                                                  <Component id="preArrivalSpeedReduction" min="-2" pref="230" max="-2" attributes="0"/>
-                                              </Group>
-                                              <Component id="atomicRoutes" alignment="0" min="-2" max="-2" attributes="0"/>
+                                              <Component id="preArrivalSpeedReduction" min="-2" pref="230" max="-2" attributes="0"/>
+                                              <Component id="turnOnFunctionsOnDeparture" alignment="0" min="-2" max="-2" attributes="0"/>
                                               <Component id="turnOffFunctionsOnArrival" alignment="0" min="-2" max="-2" attributes="0"/>
                                               <Component id="jLabel50" alignment="0" min="-2" max="-2" attributes="0"/>
                                               <Component id="simulate" alignment="0" min="-2" max="-2" attributes="0"/>
+                                              <Component id="atomicRoutes" alignment="0" min="-2" max="-2" attributes="0"/>
                                           </Group>
-                                          <EmptySpace max="-2" attributes="0"/>
+                                          <EmptySpace min="-2" max="-2" attributes="0"/>
                                           <Group type="103" groupAlignment="0" max="-2" attributes="0">
                                               <Component id="maxActiveTrains" alignment="0" max="32767" attributes="0"/>
                                               <Component id="jLabel53" alignment="0" min="-2" max="-2" attributes="0"/>
@@ -4118,13 +4116,13 @@
                                       </Group>
                                   </Group>
                                   <EmptySpace type="separate" max="-2" attributes="0"/>
-                                  <Group type="103" groupAlignment="0" attributes="0">
+                                  <Group type="103" groupAlignment="0" max="-2" attributes="0">
                                       <Group type="102" attributes="0">
                                           <Component id="jLabel50" min="-2" max="-2" attributes="0"/>
                                           <EmptySpace max="-2" attributes="0"/>
-                                          <Component id="atomicRoutes" min="-2" max="-2" attributes="0"/>
-                                          <EmptySpace max="-2" attributes="0"/>
                                           <Component id="turnOffFunctionsOnArrival" min="-2" max="-2" attributes="0"/>
+                                          <EmptySpace max="32767" attributes="0"/>
+                                          <Component id="turnOnFunctionsOnDeparture" min="-2" max="-2" attributes="0"/>
                                       </Group>
                                       <Group type="102" attributes="0">
                                           <Component id="jLabel53" min="-2" max="-2" attributes="0"/>
@@ -4133,18 +4131,17 @@
                                       </Group>
                                   </Group>
                                   <EmptySpace max="-2" attributes="0"/>
-                                  <Group type="103" groupAlignment="0" attributes="0">
-                                      <Group type="102" attributes="0">
-                                          <Group type="103" groupAlignment="3" attributes="0">
-                                              <Component id="turnOnFunctionsOnDeparture" alignment="3" min="-2" max="-2" attributes="0"/>
-                                              <Component id="jLabel2" alignment="3" min="-2" max="-2" attributes="0"/>
-                                          </Group>
-                                          <EmptySpace min="-2" max="-2" attributes="0"/>
-                                          <Component id="simulate" min="-2" max="-2" attributes="0"/>
-                                      </Group>
+                                  <Group type="103" groupAlignment="1" attributes="0">
                                       <Group type="102" alignment="1" attributes="0">
+                                          <Component id="jLabel2" min="-2" max="-2" attributes="0"/>
+                                          <EmptySpace min="0" pref="0" max="-2" attributes="0"/>
                                           <Component id="algorithmType" min="-2" max="-2" attributes="0"/>
                                           <EmptySpace max="-2" attributes="0"/>
+                                      </Group>
+                                      <Group type="102" alignment="1" attributes="0">
+                                          <Component id="atomicRoutes" min="-2" max="-2" attributes="0"/>
+                                          <EmptySpace max="-2" attributes="0"/>
+                                          <Component id="simulate" min="-2" max="-2" attributes="0"/>
                                       </Group>
                                   </Group>
                               </Group>
