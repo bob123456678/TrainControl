@@ -395,7 +395,8 @@ public final class AutonomyLifecycle
         }
         catch (Exception e)
         {
-            ui.getModel().log(e);
+            // Translated, as a setup from a newer TrainControl names a message key
+            ui.getModel().log(new java.io.IOException(describeSetupFailure(e), e));
 
             // Kept for the doors, which must not take an unreadable setup for a layout with no folder.
             ui.autonomySetupUnreadable = describeSetupFailure(e);
@@ -722,7 +723,7 @@ public final class AutonomyLifecycle
         }
         catch (Exception e)
         {
-            ui.getModel().log(describeSetupFailure(e));
+            ui.getModel().log(new java.io.IOException(describeSetupFailure(e), e));
             List<String> left = e instanceof AutonomyCompanionStore.NotWritten
                 ? ((AutonomyCompanionStore.NotWritten) e).configurations
                 : session != null ? session.getStore().getUnwritten() : Collections.emptyList();
