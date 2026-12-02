@@ -614,7 +614,7 @@ public class testEveryLanguageFits
     }
 
     /**
-     * The Routing Logic caption never reads as part of a check box's line (VIS1-C3, D271): on a box's baseline, it
+     * The Routing Logic caption never reads as part of a check box's line (D271): on a box's baseline, it
      * starts at least 20 px after the box's text, the narrowest gap between the page's columns.
      *
      * MUTATION: put `jLabel2` back on `turnOnFunctionsOnDeparture`'s baseline group, and English fails (6 px).
