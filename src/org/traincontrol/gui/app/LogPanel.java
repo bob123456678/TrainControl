@@ -77,7 +77,7 @@ public final class LogPanel extends JPanel
     final JCheckBox errorBox;
     final JTextField search = new JTextField(16)
     {
-        /** As tall as a type's box, so the row keeps its height (VIS1-C2). */
+        /** As tall as a type's box, so the row keeps its height. */
         @Override
         public Dimension getPreferredSize()
         {

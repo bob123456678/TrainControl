@@ -426,7 +426,7 @@ public class testLogPanel
 
     /**
      * The search sits at the row's right end, flush with the log's right edge, as tall as a type's box, after a
-     * `Search` label in the blue heading style, with no (i) mark (VIS1-C2, D260).
+     * `Search` label in the blue heading style, with no (i) mark.
      *
      * MUTATION: drop the search's height override (as tall); add the search beside the boxes again (right end); label
      * it with `UiStyle.label` (style); add the `InfoMark` back after it (no mark).
