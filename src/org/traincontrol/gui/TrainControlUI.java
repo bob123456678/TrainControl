@@ -2160,7 +2160,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             this.forgetTheRailway();
 
-            closeThePageWindows();
+            closeThePageWindows(true);
         }
 
         this.railwaySource = source;
@@ -2412,22 +2412,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
 
-    /** Closes every page window and forgets those remembered for the next start: they show the layout left (OB-466). */
-    private void closeThePageWindows()
+    /** Closes every page window; `forget` also forgets those remembered for the next start, at a switch (OB-466). */
+    private void closeThePageWindows(boolean forget)
     {
         for (LayoutPopupWindow popup : new ArrayList<>(this.popups)) closePopup(popup);
 
-        for (Integer size : layoutSizes.values()) prefs.remove(LAYOUT_TITLES_PREF + "_" + size);
+        if (forget) for (Integer size : layoutSizes.values()) prefs.remove(LAYOUT_TITLES_PREF + "_" + size);
     }
 
     /** Whether the pages last drawn stood in for a held layout folder (FR-245). */
     private boolean drawnWhileHeld;
 
-    /** Closes the page windows once a held layout folder reads, as a layout switch does (D269). */
+    /** Once a held layout folder reads, its remembered page windows replace the station's, as at a start (D269). */
     private void closeThePageWindowsOnceAHeldFolderReads()
     {
         boolean held = this.model.getLayoutFolderHeld() != null;
-        if (this.drawnWhileHeld && !held) closeThePageWindows();
+        if (this.drawnWhileHeld && !held)
+        {
+            closeThePageWindows(false);
+            restoreLayoutTitles();
+        }
         this.drawnWhileHeld = held;
     }
 
