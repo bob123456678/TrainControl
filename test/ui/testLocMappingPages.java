@@ -9,6 +9,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.locomotive.KeyboardPageContextMenu;
 import org.traincontrol.gui.TrainControlUI;
+import support.Components;
 import support.Display;
 import support.Reflect;
 import support.SourceOf;
@@ -326,7 +327,7 @@ public class testLocMappingPages
 
                 // The window chooses its first key from a task it queues on the event thread, and draws it from a
                 // worker; wait for both, so the page and the key read below are the ones it settled on
-                p.waitForTheRender();
+                Components.waitForTheLocRender(p.ui);
 
                 p.page = (Integer) privateField(p.ui, "currentButtonlocMappingNumber");
 
@@ -401,13 +402,13 @@ public class testLocMappingPages
         {
             // `repaintLoc` returns without doing anything while an earlier render is still running, and the render
             // goes to a worker and back through the event thread - so wait for the last one before and for this one after
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
 
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             // Showing a locomotive makes buttons visible, which invalidates the panel and lays nothing out until somebody
             // asks - so ask, or "nothing moved" below would be true of a panel that was never laid out again
@@ -417,47 +418,11 @@ public class testLocMappingPages
         /** The same, without forcing - the way a change to something other than the locomotive reaches the window. */
         void repaintWithoutForce() throws Exception
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(false, null));
 
-            waitForTheRender();
-        }
-
-        @SuppressWarnings("unchecked")
-        void waitForTheRender() throws Exception
-        {
-            java.lang.reflect.Field futures = Reflect.field(TrainControlUI.class, "locFutures");
-
-            long deadline = System.currentTimeMillis() + 10000;
-
-            while (System.currentTimeMillis() < deadline)
-            {
-                boolean done = true;
-
-                synchronized (ui)
-                {
-                    for (java.util.concurrent.Future<?> f : new java.util.ArrayList<>(
-                        (java.util.List<java.util.concurrent.Future<?>>) futures.get(ui)))
-                    {
-                        done &= f.isDone();
-                    }
-                }
-
-                if (done)
-                {
-                    // what the render posted to the event thread has run, too
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                    return;
-                }
-
-                Thread.sleep(20);
-            }
-
-            throw new AssertionError("the window's render did not finish within ten seconds, so what is read below would"
-                + " be whatever it last drew");
+            Components.waitForTheLocRender(ui);
         }
 
         javax.swing.JLabel slot() throws Exception
@@ -484,7 +449,7 @@ public class testLocMappingPages
             {
                 if (ui != null)
                 {
-                    waitForTheRender();
+                    Components.waitForTheLocRender(ui);
 
                     if (page != 0) nameThePage(pageWasNamed ? pageNameWas : null);
                 }
@@ -542,7 +507,7 @@ public class testLocMappingPages
         /** The words the row has for the page now, once the render is done. */
         String pageWords() throws Exception
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             return (String) pub(geometry(row(), slot().getWidth(), slot().getHeight()), "pageText");
         }
@@ -574,7 +539,7 @@ public class testLocMappingPages
                 }
             });
 
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
         }
 
         /**
@@ -583,7 +548,7 @@ public class testLocMappingPages
          */
         void settle() throws Exception
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             java.util.concurrent.ExecutorService renderer =
                 (java.util.concurrent.ExecutorService) privateField(ui, "MappingRenderer");

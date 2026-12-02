@@ -11,6 +11,7 @@ import org.traincontrol.gui.autonomy.DiagramExport;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.Components;
 import support.Diagrams;
 import support.Display;
 import support.Reflect;
@@ -4236,11 +4237,11 @@ public class testDiagramLooksRight
             final String page = popup.getLayoutTitle();
 
             // WITH A LOCOMOTIVE: the page, the configuration, then the locomotive's text
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
             activeField.set(ui, loc);
             javax.swing.SwingUtilities.invokeAndWait(() -> popup.setTitle("stale"));
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             final String[] title = new String[2];
 
@@ -4257,11 +4258,11 @@ public class testDiagramLooksRight
                 + title[1], "the pop-up's title after the render with " + loc.getName() + " active");
 
             // WITH NONE: the locomotive's text off, the configuration still in
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
             activeField.set(ui, null);
             javax.swing.SwingUtilities.invokeAndWait(() -> popup.setTitle("stale"));
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> title[0] = popup.getTitle());
 
@@ -4270,52 +4271,14 @@ public class testDiagramLooksRight
         }
         finally
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
             activeField.set(ui, was);
             javax.swing.SwingUtilities.invokeAndWait(() -> tick.setSelected(ticked));
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             javax.swing.SwingUtilities.invokeAndWait(popup::dispose);
         }
-    }
-
-    /**
-     * Until every locomotive render the window has queued is finished and the event thread has run what each posted.
-     */
-    @SuppressWarnings("unchecked")
-    private void waitForTheRender() throws Exception
-    {
-        java.lang.reflect.Field futures = Reflect.field(TrainControlUI.class, "locFutures");
-
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < deadline)
-        {
-            boolean done = true;
-
-            synchronized (ui)
-            {
-                for (java.util.concurrent.Future<?> f
-                    : new java.util.ArrayList<>((java.util.List<java.util.concurrent.Future<?>>) futures.get(ui)))
-                {
-                    done &= f.isDone();
-                }
-            }
-
-            if (done)
-            {
-                // A render posts its painting before its future is done, so the painting is ahead of these in the queue
-                javax.swing.SwingUtilities.invokeAndWait(() -> { });
-                javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                return;
-            }
-
-            Thread.sleep(20);
-        }
-
-        throw new AssertionError("the window's locomotive render did not finish within ten seconds");
     }
 
     /**

@@ -1018,22 +1018,7 @@ public class testTheWindowShowsTheConnection
     {
         Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
         SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-
-        @SuppressWarnings("unchecked")
-        java.util.List<java.util.concurrent.Future<?>> futures = (java.util.List<java.util.concurrent.Future<?>>)
-            Reflect.get(TrainControlUI.class, ui, "locFutures");
-        assertTrue(Components.waitFor(() ->
-        {
-            synchronized (ui)
-            {
-                for (java.util.concurrent.Future<?> f : new java.util.ArrayList<>(futures)) if (!f.isDone()) return false;
-            }
-
-            return true;
-        }, 10000), "the window's render did not finish");
-
-        SwingUtilities.invokeAndWait(() -> { });
-        SwingUtilities.invokeAndWait(() -> { });
+        Components.waitForTheLocRender(ui);
         Components.onTheEventThread(() -> { ui.validate(); return null; });
     }
 

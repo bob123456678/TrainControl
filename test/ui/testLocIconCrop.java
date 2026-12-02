@@ -1225,7 +1225,7 @@ public class testLocIconCrop
 
             ui.repaintLoc();
 
-            Components.drain(4);
+            Components.waitForTheLocRender(ui);
 
             assertNull(picture.getToolTipText(), "with no locomotive, the picture still says to right-click it");
 
@@ -1245,14 +1245,15 @@ public class testLocIconCrop
                 active.set(ui, null);
                 ui.repaintLoc(true, null);
                 if (powerFirst) ui.updatePowerState();
-                Components.drain(4);
+                Components.waitForTheLocRender(ui);
 
                 active.set(ui, loc);
                 ui.repaintLoc(true, null);
-                Components.drain(4);
+                Components.waitForTheLocRender(ui);
                 if (!powerFirst) ui.updatePowerState();
+                Components.drain(4);
 
-                assertTrue(Settle.until(() -> menu.equals(picture.getToolTipText()), 5000),
+                assertEquals(picture.getToolTipText(), menu,
                     "power told " + (powerFirst ? "before" : "after") + " the locomotive was shown: no tooltip");
             }
         }
