@@ -9,6 +9,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import static org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -654,8 +655,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
         final String line = refused(configuration);
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String start = renameWarning();
 
         for (String pick : new String[] {"MERGE", "REPLACE"})
         {
@@ -736,7 +736,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final java.io.File file = configurationFile(configuration);
         final String was = "AU unbuilt was", name = "AU unbuilt renamed";
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), name);
+        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name));
         model.newMFXLocomotive(was, 0xCF3);
 
         try
@@ -791,8 +791,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             was2 = "AU next import here", name2 = "AU next import";
         final java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-"
             + session.getStore().getActiveConfiguration() + ".json");
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String start = renameWarning();
         final int address2 = freeAddress(12000);
         final java.io.File csv = rows(name2, address2);
 
@@ -847,7 +846,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String doomed = "AU held doomed", was = "AU held onto";
         final String configuration = session.getStore().getActiveConfiguration();
-        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), doomed);
+        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(doomed));
         model.newMFXLocomotive(doomed, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
         final java.io.File file = configurationFile(configuration);
@@ -915,7 +914,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     public void testARetryGivesEachConfigurationOnlyWhatItsFileLacked() throws Exception
     {
         final String doomed = "AU two doomed", was = "AU two onto";
-        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named("Zzz"), doomed);
+        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named("Zzz"), unbroken(doomed));
         final java.io.File file = configurationFile(session.getStore().getActiveConfiguration()),
             second = configurationFile("Zzz"), setupFile = new java.io.File(ui.localLayoutPath(),
             "config/autonomy/setup.json");
@@ -957,7 +956,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 org.traincontrol.gui.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking"), java.util.Arrays.asList(
                 session.getStore().getActiveConfiguration(), "Zzz")), java.util.Arrays.asList("Zzz"),
                 "a Retry through a bare store did not keep Zzz as left");
-            assertEquals(retried(line, held), java.util.Arrays.asList(line, line), "not said once, naming Zzz and the"
+            assertEquals(retried(held), java.util.Arrays.asList(line, line), "not said once, naming Zzz and the"
                 + " rename, and again at the Retry that met it still held");
             Components.onTheEventThread(() ->
             {
@@ -996,7 +995,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String was = "AU again was", name = "AU again renamed";
         final String configuration = session.getStore().getActiveConfiguration();
-        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), name);
+        final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name));
         final java.io.File file = configurationFile(configuration);
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
         model.newMFXLocomotive(was, 0xCED);
@@ -1019,7 +1018,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             setupBuilt(null);
             assertNotNull(Components.onTheEventThread(ui::getAutonomySession), "precondition: no setup was built");
-            assertEquals(retried(line, null), java.util.Arrays.asList(line), "not said once, naming the rename");
+            assertEquals(retried(null), java.util.Arrays.asList(line), "not said once, naming the rename");
 
             String after = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(after.contains(name) && !after.contains(was), "Retry over the setup built again did not write"
@@ -1105,8 +1104,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String a = "AU since one", b = "AU since one renamed", c = "AU since two", d = "AU since two renamed";
         final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String start = renameWarning();
         model.newMFXLocomotive(a, freeAddress(11000));
         model.newMFXLocomotive(c, freeAddress(11000));
 
@@ -1401,6 +1399,59 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * The renamed locomotives the German warning names, two long names with spaces, each stay whole on one of the
+     * popup's lines.
+     *
+     * MUTATION: in `AutonomyLifecycle.sayAfterRenames`, join the new names with a plain `joining(", ")`; and this fails.
+     */
+    @Test
+    public void testNoRenamedLocomotiveIsSplitAcrossLinesInGerman() throws Exception
+    {
+        final String[] was = {"AU split one", "AU split two"};
+        final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
+            "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr"};
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
+        final java.util.Locale language = I18n.getLocale();
+        final java.util.List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        model.newMFXLocomotive(was[0], 0xCFA);
+        model.newMFXLocomotive(was[1], 0xCFB);
+
+        try
+        {
+            excludedHere(new org.json.JSONArray().put(was[0]).put(was[1]), true);
+            fixture.quiet();
+            setupBuilt(null);
+            I18n.setLocale(java.util.Locale.GERMAN);
+            leftUnsaid(was[0], names[0], file);
+            leftUnsaid(was[1], names[1], file);
+
+            try (Answering answering = Answering.start(m -> Answering.pressAt(1)).looking(dialog ->
+            {
+                for (JLabel line : Components.all(dialog, JLabel.class,
+                    l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
+            }))
+            {
+                say(null);
+                assertEquals(answering.asked().size(), 1, "not said once: " + answering.asked());
+            }
+        }
+        finally
+        {
+            I18n.setLocale(language);
+            setupBuilt(session);
+            forgetLacking();
+            excludedHere(excluded, false);
+            deleteAll(was);
+            deleteAll(names);
+        }
+
+        assertTrue(lines.size() > 1, "precondition: the warning is one line, so nothing could be split: " + lines);
+        for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German warning"
+            + " splits " + name + " across two lines: " + String.join(" | ", lines));
+    }
+
+    /**
      * A configuration file that does not parse, with no setup built, refuses a rename at Save, a deletion and an
      * import's rename alike (OB-537): the warning names the file and says to fix or remove it, with OK alone as Retry
      * cannot help; nothing is made and the file is left as it was.
@@ -1414,8 +1465,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final java.io.File second = configurationFile("Zzz");
         final String was = "AU damaged was", name = "AU damaged renamed";
         final String why = I18n.f("autosetup.ui.fixUnreadable", second.getPath());
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String start = renameWarning();
         final String yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
         final int address = freeAddress(13000);
         final java.io.File csv = rows(name, address);
@@ -1570,7 +1620,8 @@ public class testTheLocomotiveSettingsAutonomyTab
         try
         {
             excludedHere(new org.json.JSONArray().put(was).put(gone), true);
-            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), name), file);
+            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name)),
+                file);
 
             java.util.List<Answering.Question> asked;
             try (java.io.FileInputStream held = new java.io.FileInputStream(file))
@@ -1585,12 +1636,13 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(asked.size(), 2, "not asked while held and again at the Retry that met it still held");
             assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getPath() + ": "
-                + name), "the question does not name the file and the new name: " + asked.get(0).message);
+                + unbroken(name)), "the question does not name the file and the new name: " + asked.get(0).message);
             assertEquals(asked.get(0).buttons, java.util.Arrays.asList(retry, I18n.t("ui.exitAnyway")), "the buttons");
             assertEquals(asked.get(0).startsOn, retry, "Retry is not the default");
             assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the rename");
 
-            leftAtTheDoor(other, dropped, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), dropped), file);
+            leftAtTheDoor(other, dropped, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration),
+                unbroken(dropped)), file);
             log.addHandler(tap);
             try (java.io.FileInputStream held = new java.io.FileInputStream(file))
             {
@@ -1608,6 +1660,82 @@ public class testTheLocomotiveSettingsAutonomyTab
             excludedHere(excluded, false);
             deleteAll(was, name, gone, dropped);
         }
+    }
+
+    /**
+     * The renamed locomotives the German exit question names, three long names with spaces, each stay whole on one of
+     * the list's lines; the log names them with plain spaces.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeRenamesBeforeExit`, list the names in the question with a plain join; and
+     * this fails.
+     */
+    @Test
+    public void testNoRenamedLocomotiveIsSplitAcrossLinesInTheGermanExitQuestion() throws Exception
+    {
+        final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
+            "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr", "AU Baureihe 103 137-6 Rheingold drei Nachtzug"};
+        final java.io.File away = new java.io.File(new java.io.File(ui.localLayoutPath()).getParentFile(),
+            "AU out of reach");
+        final java.util.Locale language = I18n.getLocale();
+        final java.util.List<String> split = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.util.concurrent.atomic.AtomicInteger areas = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        java.util.List<Answering.Question> asked;
+
+        assertFalse(away.exists(), "precondition: " + away + " exists");
+        forgetLacking();
+        for (String name : names)
+        {
+            new org.traincontrol.automationui.AutonomyCompanionStore(away).lacks(lacking(),
+                java.util.Arrays.asList("Main"), name + " was", name);
+        }
+        log.addHandler(tap);
+        try
+        {
+            I18n.setLocale(java.util.Locale.GERMAN);
+            asked = atExit(m -> Answering.pressAt(1), true, dialog ->
+            {
+                for (javax.swing.JTextArea area : Components.all(dialog, javax.swing.JTextArea.class,
+                    a -> a.getText().contains(away.getPath())))
+                {
+                    areas.incrementAndGet();
+                    String text = area.getText().replace('\u00A0', ' ');
+                    try
+                    {
+                        if (row(area, 0) == row(area, text.length() - 1)) split.add("precondition: one line: " + text);
+                        for (String name : names)
+                        {
+                            int at = text.indexOf(name);
+                            if (at < 0 || row(area, at) != row(area, at + name.length() - 1)) split.add(name);
+                        }
+                    }
+                    catch (javax.swing.text.BadLocationException e)
+                    {
+                        split.add(e.toString());
+                    }
+                }
+            });
+        }
+        finally
+        {
+            I18n.setLocale(language);
+            log.removeHandler(tap);
+            forgetLacking();
+        }
+
+        assertEquals(asked.size(), 1, "not asked once");
+        assertEquals(areas.get(), 1, "precondition: no one text area holds the list, so no row was checked");
+        assertTrue(split.isEmpty(), "the German exit question splits these across two lines: " + split);
+        assertTrue(logged.stream().anyMatch(line -> line.contains(away.getPath()) && line.contains(String.join(", ",
+            names))), "the log does not name the renames with plain spaces: " + logged);
+    }
+
+    /** The row `offset` of `area` is laid out on, by its top. */
+    private static int row(javax.swing.JTextArea area, int offset) throws javax.swing.text.BadLocationException
+    {
+        return area.modelToView(javax.swing.text.Utilities.getRowStart(area, offset)).y;
     }
 
     /**
@@ -1693,6 +1821,16 @@ public class testTheLocomotiveSettingsAutonomyTab
         return I18n.f("autosetup.ui.setupNamed", I18n.f("ui.quoted", configuration));
     }
 
+    /**
+     * The rename warning's words between the names and the setup, whatever it names: a rule matching this answers a
+     * warning whose names differ, so its exact line is asserted after, not pressed Retry for ever.
+     */
+    private static String renameWarning()
+    {
+        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
+        return key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+    }
+
     /** The refusal of an edit while `configuration`'s file is held. */
     private static String refused(String configuration)
     {
@@ -1730,7 +1868,8 @@ public class testTheLocomotiveSettingsAutonomyTab
             false)), Boolean.TRUE, "precondition: the check refused");
 
         try (java.io.FileInputStream held = new java.io.FileInputStream(file);
-            Answering answering = Answering.start(m -> m.contains(line) ? Answering.press(I18n.t("ui.ok")) : null))
+            Answering answering = Answering.start(m -> m.contains(renameWarning()) ? Answering.press(I18n.t("ui.ok"))
+                : null))
         {
             Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
                 "forgetUnrepaired").invoke(ui.autonomyLifecycle()));
@@ -1751,7 +1890,8 @@ public class testTheLocomotiveSettingsAutonomyTab
         try
         {
             excludedHere(new org.json.JSONArray().put(was), true);
-            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), name), file);
+            leftAtTheDoor(loc, name, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name)),
+                file);
             body.run(file);
         }
         finally
@@ -1855,16 +1995,16 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
-     * Says what renames left through `sayAfterRenames`, pressing Retry at `line`, letting `held` go (null: none) as it
-     * is said the second time; what was said.
+     * Says what renames left through `sayAfterRenames`, pressing Retry at the rename warning, letting `held` go (null:
+     * none) as it is said the second time; what was said.
      */
-    private static java.util.List<String> retried(String line, java.io.Closeable held) throws Exception
+    private static java.util.List<String> retried(java.io.Closeable held) throws Exception
     {
         final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
 
         try (java.io.Closeable holding = held; Answering answering = Answering.start(m ->
         {
-            if (!m.contains(line)) return null;
+            if (!m.contains(renameWarning())) return null;
 
             if (held != null && said.incrementAndGet() == 2)
             {
