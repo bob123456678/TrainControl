@@ -1403,7 +1403,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
     /**
      * The renamed locomotives the German warning names, two long names with spaces, each stay whole on one of the
-     * popup's lines (VIS1-C7).
+     * popup's lines.
      *
      * MUTATION: in `AutonomyLifecycle.sayAfterRenames`, join the new names with a plain `joining(", ")`; and this fails.
      */
