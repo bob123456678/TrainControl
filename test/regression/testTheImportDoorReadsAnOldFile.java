@@ -226,7 +226,8 @@ public class testTheImportDoorReadsAnOldFile
             {
                 assertFalse(report.sentence.contains(line), "a listed line is in the report's text too: " + line);
 
-                assertTrue(log.contains(line), "a line of the Details list is not in the log: " + line);
+                assertTrue(log.contains(line.replace('\u00A0', ' ')), "a line of the Details list is not in the log: "
+                    + line);
             }
 
             assertTrue(report.width <= support.PopupShape.MAX_WIDTH, "the report is " + report.width + " px wide: "
@@ -470,7 +471,8 @@ public class testTheImportDoorReadsAnOldFile
                 + from + " to " + to + " since the first, on " + standsOn + " - one train in two places, which refuses the"
                 + " whole configuration (RLA-B2)");
 
-            String notPlaced = I18n.f("autosetup.ui.infoLegacyAlreadyPlaced", train);
+            String notPlaced = I18n.f("autosetup.ui.infoLegacyAlreadyPlaced",
+                org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(train));
 
             assertTrue(said.stream().anyMatch(message -> message.contains(notPlaced)), "the import did not say it left "
                 + train + " where the configuration already has it: " + said);
@@ -3903,7 +3905,8 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(homesOf(points, train), Collections.singletonList(mainC.toString()), "the second import gave "
                 + train + " a second home, or took the one the configuration had (RLA-B2)");
 
-            String kept = I18n.f("autosetup.ui.infoLegacyHomesKept", train);
+            String kept = I18n.f("autosetup.ui.infoLegacyHomesKept",
+                org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken(train));
 
             assertTrue(said.stream().anyMatch(message -> message.contains(kept)), "the import did not say it kept the home"
                 + " the configuration already had for " + train + " (RLA2-C3): " + said);

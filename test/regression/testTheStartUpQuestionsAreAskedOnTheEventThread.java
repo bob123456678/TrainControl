@@ -475,6 +475,94 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         assertTrue(startUp != null && !startUp.isAlive(), "the start did not end once the station answered");
     }
 
+    /**
+     * The start-up notice is off screen while the address is asked again after a check that failed, and back for the
+     * next check: an address nobody answers, its "no response" box, the question (the same address typed again), the
+     * box again, then Cancel.  Meanwhile the question hangs off no hidden window, and the box after it off the window.
+     *
+     * MUTATION: in `MarklinControlStation.init`, drop `showing.connectingFailed()` before the address question, and the
+     * question is asked over "Connecting...".
+     */
+    @Test(timeOut = 90000)
+    public void testTheNoticeIsOffWhileTheAddressIsAskedAgain() throws Exception
+    {
+        final String noResponse = I18n.f("ui.noResponseFromIp", NOBODY);
+        final String noAddress = I18n.t("ui.noIpEnteredShutdown");
+        final List<String> seen = Collections.synchronizedList(new ArrayList<>());
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (noAddress.equals(message)) return null;
+
+            boolean question = !noResponse.equals(message);
+            seen.add((question ? "question" : "no response") + (noticeIsUp() ? " over the notice" : " alone"));
+
+            if (!question) return null;
+
+            return seen.size() < 3 ? Answering.type(NOBODY) : Answering.press(I18n.t("ui.cancel"));
+        }))
+        {
+            Thread startUp = new Thread(() ->
+            {
+                try
+                {
+                    MarklinControlStation.init(NOBODY, false, true, false, false);
+                }
+                catch (Throwable ended)
+                {
+                    // The refused exit after Cancel
+                }
+            }, "start-up");
+
+            startUp.start();
+            startUp.join(60000);
+
+            assertEquals(seen, java.util.Arrays.asList("no response over the notice", "question alone",
+                "no response over the notice", "question alone"), "the notice and the address question overlapped");
+            assertEquals(noExit.exits(), Collections.singletonList(1), "Cancel did not end the start");
+
+            List<Answering.Question> asked = answering.questions();
+            assertTrue(!(asked.get(1).owner instanceof TrainControlUI), "the address question hangs off the hidden window");
+            assertTrue(asked.get(2).owner instanceof TrainControlUI,
+                "the notice came back but windowless dialogs no longer hang off the window (OB-522)");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
+            });
+        }
+    }
+
+    /** Whether a main window is on screen with the start-up notice on it; asked off the event thread. */
+    private static boolean noticeIsUp()
+    {
+        final List<java.awt.Frame> showing = new ArrayList<>();
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Frame f : java.awt.Frame.getFrames())
+                {
+                    if (f instanceof TrainControlUI && f.isShowing()) showing.add(f);
+                }
+            });
+
+            for (java.awt.Frame f : showing)
+            {
+                if (support.Reflect.get(TrainControlUI.class, f, "contentBehindTheNotice") != null) return true;
+            }
+
+            return false;
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError("could not look at the window", e);
+        }
+    }
+
     /** The two subnets searched: documentation ranges (RFC 5737), where nobody ever answers. */
     private static final String FIRST = "192.0.2.", SECOND = "198.51.100.";
 
