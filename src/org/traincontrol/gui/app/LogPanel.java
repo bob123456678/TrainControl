@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
@@ -145,6 +146,10 @@ public final class LogPanel extends JPanel
         this.infoBox = box(boxes, "ui.log.showInfo", null);
         this.warningBox = box(boxes, "ui.log.showWarnings", this.warning);
         this.errorBox = box(boxes, "ui.log.showErrors", this.error);
+        // The boxes' unscaled font and no margin above or below: as tall as a box, typed text whole at any scale.
+        this.search.setFont(this.infoBox.getFont());
+        Insets margin = this.search.getMargin();
+        this.search.setMargin(new Insets(0, margin.left, 0, margin.right));
         JPanel find = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         find.setOpaque(false);
         find.add(UiStyle.heading(I18n.t("ui.log.search")));
