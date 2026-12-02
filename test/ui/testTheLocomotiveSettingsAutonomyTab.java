@@ -1640,7 +1640,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(asked.size(), 2, "not asked while held and again at the Retry that met it still held");
             assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getPath() + ": "
-                + name), "the question does not name the file and the new name: " + asked.get(0).message);
+                + unbroken(name)), "the question does not name the file and the new name: " + asked.get(0).message);
             assertEquals(asked.get(0).buttons, java.util.Arrays.asList(retry, I18n.t("ui.exitAnyway")), "the buttons");
             assertEquals(asked.get(0).startsOn, retry, "Retry is not the default");
             assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the rename");
@@ -1664,6 +1664,79 @@ public class testTheLocomotiveSettingsAutonomyTab
             excludedHere(excluded, false);
             deleteAll(was, name, gone, dropped);
         }
+    }
+
+    /**
+     * The renamed locomotives the German exit question names, three long names with spaces, each stay whole on one of
+     * the list's lines; the log names them with plain spaces.
+     *
+     * MUTATION: in `AutonomyLifecycle.writeRenamesBeforeExit`, list the names in the question with a plain join; and
+     * this fails.
+     */
+    @Test
+    public void testNoRenamedLocomotiveIsSplitAcrossLinesInTheGermanExitQuestion() throws Exception
+    {
+        final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
+            "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr", "AU Baureihe 103 137-6 Rheingold drei Nachtzug"};
+        final java.io.File away = new java.io.File(new java.io.File(ui.localLayoutPath()).getParentFile(),
+            "AU out of reach");
+        final java.util.Locale language = I18n.getLocale();
+        final java.util.List<String> split = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        java.util.List<Answering.Question> asked;
+
+        assertFalse(away.exists(), "precondition: " + away + " exists");
+        forgetLacking();
+        for (String name : names)
+        {
+            new org.traincontrol.automationui.AutonomyCompanionStore(away).lacks(lacking(),
+                java.util.Arrays.asList("Main"), name + " was", name);
+        }
+        log.addHandler(tap);
+        try
+        {
+            I18n.setLocale(java.util.Locale.GERMAN);
+            asked = atExit(m -> Answering.pressAt(1), true, dialog ->
+            {
+                for (javax.swing.JTextArea area : Components.all(dialog, javax.swing.JTextArea.class,
+                    a -> a.getText().contains(away.getPath())))
+                {
+                    String text = area.getText().replace('\u00A0', ' ');
+                    try
+                    {
+                        if (row(area, 0) == row(area, text.length() - 1)) split.add("precondition: one line: " + text);
+                        for (String name : names)
+                        {
+                            int at = text.indexOf(name);
+                            if (at < 0 || row(area, at) != row(area, at + name.length() - 1)) split.add(name);
+                        }
+                    }
+                    catch (javax.swing.text.BadLocationException e)
+                    {
+                        split.add(e.toString());
+                    }
+                }
+            });
+        }
+        finally
+        {
+            I18n.setLocale(language);
+            log.removeHandler(tap);
+            forgetLacking();
+        }
+
+        assertEquals(asked.size(), 1, "not asked once");
+        assertTrue(split.isEmpty(), "the German exit question splits these across two lines: " + split);
+        assertTrue(logged.stream().anyMatch(line -> line.contains(away.getPath()) && line.contains(String.join(", ",
+            names))), "the log does not name the renames with plain spaces: " + logged);
+    }
+
+    /** The row `offset` of `area` is laid out on, by its top. */
+    private static int row(javax.swing.JTextArea area, int offset) throws javax.swing.text.BadLocationException
+    {
+        return area.modelToView(javax.swing.text.Utilities.getRowStart(area, offset)).y;
     }
 
     /**

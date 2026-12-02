@@ -757,9 +757,7 @@ public final class AutonomyLifecycle
         // With the database unsaved, only log: the next start reads the old names, which the setups still have
         if (!databaseSaved)
         {
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
-            if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING,
-                "autosetup.log.renamesDroppedAtExit", String.join("; ", left));
+            logDroppedAtExit();
             return;
         }
         Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
@@ -778,17 +776,23 @@ public final class AutonomyLifecycle
                     ui.getModel().log(e);
                 }
             }
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking);
+            List<String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
             if (left.isEmpty()) return;
             if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t("ui.exitRenamesNotWritten"), left),
                 I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[0]) == 1)
             {
-                ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
-                    String.join("; ", left));
+                logDroppedAtExit();
                 return;
             }
         }
+    }
+    /** Logs the renames still unwritten, with plain spaces so Log Search finds the names. */
+    private void logDroppedAtExit()
+    {
+        List<String> left = AutonomyCompanionStore.renamesLacking(lacking, names -> String.join(", ", names));
+        if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
+            String.join("; ", left));
     }
 
     /** Re-runs the checks and shows the result beside the overlay checkbox; cheap enough for every autonomy action. */
