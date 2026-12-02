@@ -1139,10 +1139,9 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
-     * A rename at Save while the layout folder cannot be reached, with no setup built and with one, is refused, naming
-     * the configuration, or the folder (its path once) when no store read it this run, and saying the folder cannot be
-     * found, with OK
-     * alone as Retry cannot help; it is not made (OB-537).  Save once the folder is back renames and writes the new
+     * A rename at Save while the layout folder cannot be reached, unread this run, read, or with a setup built, is
+     * refused, naming the folder by its path once and saying it cannot be found, with OK alone as Retry cannot help; it
+     * is not made (OB-537).  Save once the folder is back renames and writes the new
      * name, which the setup built keeps in memory too.
      *
      * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist, or for one
@@ -1163,8 +1162,8 @@ public class testTheLocomotiveSettingsAutonomyTab
         {
             final boolean built = k == 2;
             final String was = "AU away was " + k, name = "AU away renamed " + k;
-            final String line = I18n.f("loc.ui.editSetupNotWritten", k == 0 ? I18n.f("autosetup.ui.setupIn",
-                layout.getPath()) : named(configuration), I18n.t("autosetup.ui.folderNotFound"));
+            final String line = I18n.f("loc.ui.editSetupNotWritten", I18n.f("autosetup.ui.setupIn", layout.getPath()),
+                I18n.t("autosetup.ui.folderNotFound"));
             final Locomotive loc = model.newMFXLocomotive(was, 0xCF0 + k);
             final java.util.List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -1195,7 +1194,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                     assertEquals(answering.asked(), java.util.Arrays.asList(line), "the rename was not said once, with"
                         + " the setup built: " + built);
                     assertEquals(answering.asked().get(0).split(java.util.regex.Pattern.quote(layout.getPath()), -1)
-                        .length, k == 0 ? 2 : 1, "the refusal does not name the folder once: " + answering.asked());
+                        .length, 2, "the refusal does not name the folder once: " + answering.asked());
                 }
                 finally
                 {

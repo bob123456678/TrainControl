@@ -651,7 +651,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
     /**
      * A rename answered in the table while the layout folder is gone, with no setup built and with one, rejects the
-     * sync, naming the configuration and saying the folder cannot be found, with OK alone as Retry cannot help; nothing
+     * sync, naming the folder by its path once and saying it cannot be found, with OK alone as Retry cannot help; nothing
      * is renamed (OB-537).  A sync once the folder is back renames.
      *
      * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; or in
@@ -682,8 +682,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 });
 
                 List<Answering.Question> asked;
-                final String line = I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupNamed", I18n.f(
-                    "ui.quoted", "Main")), I18n.t("autosetup.ui.folderNotFound"));
+                final String line = I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupIn", layout.getPath()),
+                    I18n.t("autosetup.ui.folderNotFound"));
 
                 assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
                 try
@@ -704,6 +704,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 assertEquals(unchanged, Arrays.asList(true), "not said once, nothing taken, with the setup built: "
                     + built);
                 assertEquals(said(asked, line).buttons.size(), 1, "the refusal offers more than OK");
+                assertEquals(said(asked, line).message.split(java.util.regex.Pattern.quote(layout.getPath()), -1).length,
+                    2, "the refusal does not name the folder once: " + said(asked, line).message);
                 assertNotNull(rig.model.getLocByName(old), "the refused sync renamed, with the setup built: " + built);
                 asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(0),
                     testTheSyncAsksAboutRenamedLocomotives::saidDone);

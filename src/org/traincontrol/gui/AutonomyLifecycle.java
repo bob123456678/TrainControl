@@ -727,7 +727,9 @@ public final class AutonomyLifecycle
             List<String> left = e instanceof AutonomyCompanionStore.NotWritten
                 ? ((AutonomyCompanionStore.NotWritten) e).configurations
                 : session != null ? session.getStore().getUnwritten() : Collections.emptyList();
-            String[] why = {left.isEmpty() || left.contains(path)
+            // A folder that is gone is named by its path, which the user needs to put it back
+            boolean gone = !new File(path).isDirectory();
+            String[] why = {gone || left.isEmpty() || left.contains(path)
                 ? I18n.f("autosetup.ui.setupIn", path) : setupsNamed(left), null};
             Throwable cause = e.getCause();
             if (cause instanceof AutonomyCompanionStore.Unreadable) why[1] = I18n.f("autosetup.ui.fixUnreadable",
@@ -736,7 +738,7 @@ public final class AutonomyLifecycle
             {
                 why[1] = I18n.t(AutonomyCompanionStore.ERROR_VERSION);
             }
-            else if (!new File(path).isDirectory()) why[1] = I18n.t("autosetup.ui.folderNotFound");
+            else if (gone) why[1] = I18n.t("autosetup.ui.folderNotFound");
             return why;
         }
     }
