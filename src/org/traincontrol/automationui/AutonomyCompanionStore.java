@@ -102,6 +102,18 @@ public class AutonomyCompanionStore
         }
     }
 
+    /** A file of the setup that does not parse, so the setup cannot be read. */
+    public static final class Unreadable extends IOException
+    {
+        private static final long serialVersionUID = 1L;
+        public final File file;
+        Unreadable(File file, String message, JSONException cause)
+        {
+            super(message, cause);
+            this.file = file;
+        }
+    }
+
     private static final String FOLDER = "config/autonomy";
     private static final String SETUP_FILE = "setup.json";
     private static final String CONFIGURATION_PREFIX = "configuration-";
@@ -603,7 +615,7 @@ public class AutonomyCompanionStore
         }
         catch (JSONException e)
         {
-            throw new IOException(String.valueOf(e.getMessage()), e);
+            throw new Unreadable(setupFile(), String.valueOf(e.getMessage()), e);
         }
 
         int version = root.optInt("version", VERSION);
@@ -634,7 +646,7 @@ public class AutonomyCompanionStore
                 catch (JSONException e)
                 {
                     // Named, as an IOException, so the user learns which file is unreadable.
-                    throw new IOException(
+                    throw new Unreadable(file,
                         I18n.f("autosetup.ui.errorConfigurationUnreadable", name,
                             String.valueOf(e.getMessage())), e);
                 }
@@ -766,6 +778,42 @@ public class AutonomyCompanionStore
     public void lacksAll(Lacking record, String from, String to)
     {
         record.folders.computeIfAbsent(folder(), k -> new ArrayList<>()).add(new String[] {from, to});
+    }
+    /** The layout folders whose setups `record` says still lack a repair. */
+    public static Set<File> layoutsLacking(Lacking record)
+    {
+        Set<File> out = new LinkedHashSet<>();
+        // FOLDER is two deep: a configuration file is three below its layout folder
+        synchronized (record.files)
+        {
+            for (File file : record.files.keySet()) out.add(file.getParentFile().getParentFile().getParentFile());
+        }
+        synchronized (record.folders)
+        {
+            for (File folder : record.folders.keySet()) out.add(folder.getParentFile().getParentFile());
+        }
+        return out;
+    }
+    /** Per file (or folder) whose setup `record` says lacks a rename, a line naming it and the new names (FR-261). */
+    public static List<String> renamesLacking(Lacking record)
+    {
+        Map<File, List<String[]>> all = new LinkedHashMap<>();
+        synchronized (record.files)
+        {
+            all.putAll(record.files);
+        }
+        synchronized (record.folders)
+        {
+            all.putAll(record.folders);
+        }
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<File, List<String[]>> e : all.entrySet())
+        {
+            String names = e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull).distinct()
+                .collect(Collectors.joining(", "));
+            if (!names.isEmpty()) out.add(e.getKey().getPath() + ": " + names);
+        }
+        return out;
     }
     /** Those of these configurations whose files `record` says lack a repair. */
     public List<String> lacking(Lacking record, List<String> configurations)
