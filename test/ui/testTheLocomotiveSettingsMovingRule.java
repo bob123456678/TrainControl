@@ -570,6 +570,47 @@ public class testTheLocomotiveSettingsMovingRule
         }), "the Save button is clipped with the strip up");
     }
 
+    /**
+     * A window at its least height grows by the strip as the strip comes up, not a watch tick later, so the tab keeps
+     * the height its layout needs.
+     *
+     * MUTATION: drop the `validate` before `keepTheRowsWhole` in `LocomotiveSettingsWindow.refresh`, and this fails.
+     */
+    @Test
+    public void testTheStripGrowsAWindowAtItsLeastAtOnce() throws Exception
+    {
+        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
+        SettingsWindow.awaited();
+
+        LocomotiveSettingsWindow window = SettingsWindow.showing();
+        JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
+
+        Components.onTheEventThread(() ->
+        {
+            window.setSize(window.getWidth(), window.getMinimumSize().height);
+            window.validate();
+
+            return null;
+        });
+
+        run(loc);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT));
+
+        // Asked well before the next tick, which grows the window anyway
+        Components.onTheEventThread(() ->
+        {
+            window.validate();
+
+            java.awt.Component page = window.tabsForTest().getSelectedComponent();
+
+            assertTrue(page.getHeight() >= page.getMinimumSize().height, "with the strip up, the tab is "
+                + page.getHeight() + " tall, short of the " + page.getMinimumSize().height + " it needs");
+
+            return null;
+        });
+    }
+
     // Autonomy, and a route
 
     private static final String AUTONOMY = "autolayout.ui.errorCannotEditLocomotivesWhileRunning";
