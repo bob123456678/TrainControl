@@ -242,8 +242,8 @@ public class AutonomyMenu extends JMenu
 
             if (held != null || unreadable != null)
             {
-                none.setToolTipText(AutonomyEditorPanel.wrapped(held != null ? I18n.f("autosetup.ui.tooltipFolderHeld",
-                    held) : I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
+                none.setToolTipText(AutonomyEditorPanel.wrapped(held != null ? ui.whyAutonomyIsUnavailable()
+                    : I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
             }
 
             add(none);
