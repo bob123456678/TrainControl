@@ -691,8 +691,8 @@ public final class AutonomyLifecycle
     /** Whether the autonomy setup can take a locomotive rename or deletion, asked before one is made (OB-537). */
     boolean setupTakesLocomotiveEdits(Component c, boolean sync)
     {
-        // While it cannot be written, a warning over c (worded for a sync) names it and why; for a held file or folder, Retry
-        // asks again, Cancel refuses
+        // While it cannot be written, a warning over c (worded for a sync) names it and why; for a held file or folder,
+        // Retry asks again, Cancel refuses
         Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
         String title = I18n.t(sync ? "sync.ui.title" : "autolayout.ui.tabAutonomy");
         // A held folder is read again below: a reload, refused first as a sync's is while a run or an editor holds it
