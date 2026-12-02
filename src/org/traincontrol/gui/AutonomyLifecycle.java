@@ -779,6 +779,7 @@ public final class AutonomyLifecycle
             }
             List<String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
             if (left.isEmpty()) return;
+            // Gone only when every folder lacking is gone: a held file among them keeps the held-file advice
             boolean gone = AutonomyCompanionStore.layoutsLacking(lacking).stream().noneMatch(File::isDirectory);
             if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t(gone ? "ui.exitRenamesFolderGone"
                 : "ui.exitRenamesNotWritten"), left),
