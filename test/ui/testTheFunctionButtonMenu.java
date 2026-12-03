@@ -15,7 +15,6 @@ import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
@@ -375,11 +374,13 @@ public class testTheFunctionButtonMenu
 
     /**
      * An empty key's menu has only Change Locomotive... above Copy.  With no locomotive on the key, the name says to
-     * click it and shows the hand, and no tooltip offers a menu; a click opens the chooser and a right-click opens no
-     * menu.  Once a locomotive shows, the hand goes and the tooltip comes back (FR-281).
+     * click it, and no tooltip offers a menu; a click opens the chooser and a right-click opens no menu.  Once a
+     * locomotive shows, the tooltip comes back.  The name shows the hand throughout, as a click opens the chooser
+     * (FR-281, MT-1133).
      *
-     * MUTATION: drop the hand or the tooltip's removal from the no-locomotive branch of `renderActiveLoc`, keep the hand
-     * or the missing tooltip for a locomotive, or let `addTop` go on with no locomotive.
+     * MUTATION: drop the name's hand from the `TrainControlUI` constructor; drop the tooltip's removal from the
+     * no-locomotive branch of `renderActiveLoc`, keep the missing tooltip for a locomotive, or let `addTop` go on with
+     * no locomotive.
      */
     @Test
     public void testTheEmptyRowShowsTheHandAndOpensTheChooser() throws Exception
@@ -388,8 +389,8 @@ public class testTheFunctionButtonMenu
         JButton empty = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_B);
 
         assertNull(ui.getButtonLocomotive(empty), "precondition: key B holds a locomotive");
-        assertNotEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
-            "the name shows the hand with a locomotive on it");
+        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+            "the name shows no hand with a locomotive on it");
 
         // The empty key's own menu: Change Locomotive... alone above Copy and Paste
         JPopupMenu keyMenu = SettingsWindow.rightClickKey(empty);
@@ -436,8 +437,8 @@ public class testTheFunctionButtonMenu
             showTheTrain();
         }
 
-        assertNotEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
-            "the hand stayed once a locomotive showed");
+        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+            "the hand went once a locomotive showed");
         assertEquals(Components.onTheEventThread(name::getToolTipText), I18n.t("ui.main.tooltip.locName"),
             "the name's tooltip did not come back once a locomotive showed");
     }

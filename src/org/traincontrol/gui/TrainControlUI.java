@@ -835,6 +835,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // `PositionAwareJFrame`'s static initializer installs the look and feel before the root pane is created.
         initComponents();
         applyWindowIcon(this);
+        // A click on the name opens the chooser, with a locomotive or without (MT-1133).
+        this.ActiveLocLabel.setCursor(HandPointer.cursor());
 
         installCurrentKeyRow();
 
@@ -7135,7 +7137,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 });
 
                                 this.ActiveLocLabel.setText(name);
-                                this.ActiveLocLabel.setCursor(null);
                                 this.ActiveLocLabel.setToolTipText(I18n.t("ui.main.tooltip.locName"));
 
                                 this.currentKeyRow.setContent(keyLine);
@@ -7268,7 +7269,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                         // A click opens the chooser, and only the hand says so (FR-281)
                         this.ActiveLocLabel.setText(I18n.t("loc.ui.labelNoLocomotiveClickHere"));
-                        this.ActiveLocLabel.setCursor(HandPointer.cursor());
                         this.ActiveLocLabel.setToolTipText(null);
                         
                         this.currentKeyRow.setContent(currentKeyContent(null, null));
