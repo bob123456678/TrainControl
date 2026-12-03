@@ -2249,7 +2249,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Why autonomy cannot be used here, as a tooltip for the autonomy menu, or null when it can; on a Central Station
-     * layout the menu opens anyway (`autonomyMenuIsUsable`) and only the download and the guide can be chosen.
+     * layout the menu opens anyway (`autonomyMenuIsUsable`) onto the download, or one grayed line while the folder is held.
      */
     public String whyAutonomyIsUnavailable()
     {
