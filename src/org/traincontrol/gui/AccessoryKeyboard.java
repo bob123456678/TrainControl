@@ -78,6 +78,7 @@ public class AccessoryKeyboard extends JPanel
     private final JLabel[] numbers = new JLabel[KEYS];
     private final Half[] reds = new Half[KEYS];
     private final Half[] greens = new Half[KEYS];
+    private final JPanel grid = new JPanel(new Columns(ROWS, COLUMNS, KEY_GAP, KEY_GAP));
     /** Each key's actuation count, or -1 for none; shown over the halves while `countsShown` (FR-289). */
     private final int[] counts = new int[KEYS];
     private boolean countsShown;
@@ -117,14 +118,13 @@ public class AccessoryKeyboard extends JPanel
         this.tabs[0].setSelected(true);
         tabRows.setPreferredSize(new Dimension(width, 2 * TAB_HEIGHT + GAP));
 
-        JPanel grid = new JPanel(new Columns(ROWS, COLUMNS, KEY_GAP, KEY_GAP));
-        grid.setOpaque(false);
-        grid.setFocusable(false);
+        this.grid.setOpaque(false);
+        this.grid.setFocusable(false);
 
-        for (int i = 0; i < KEYS; i++) grid.add(this.buildKey(i));
+        for (int i = 0; i < KEYS; i++) this.grid.add(this.buildKey(i));
 
         this.add(tabRows, BorderLayout.NORTH);
-        this.add(grid, BorderLayout.CENTER);
+        this.add(this.grid, BorderLayout.CENTER);
 
         int height = 2 * TAB_HEIGHT + GAP + 6 + ROWS * KEY_HEIGHT + (ROWS - 1) * KEY_GAP;
 
@@ -229,6 +229,7 @@ public class AccessoryKeyboard extends JPanel
     {
         this.page = Math.max(1, Math.min(PAGES, newPage));
         this.tabs[this.page - 1].setSelected(true);
+        this.grid.repaint(); // the keys' own repaints join this one: one pass, not one per key
 
         for (int i = 0; i < KEYS; i++) this.numbers[i].setText(Integer.toString(this.addressOf(i)));
     }
@@ -250,9 +251,9 @@ public class AccessoryKeyboard extends JPanel
         r.setEnabled(usable);
         g.setEnabled(usable);
         this.numbers[index - 1].setForeground(usable ? Color.BLACK : Color.GRAY);
-        this.numbers[index - 1].setCursor(usable ? HAND : null);
-        r.setCursor(usable ? HAND : null);
-        g.setCursor(usable ? HAND : null);
+        // Only on a change: each set asks the system where the pointer is, a page switch's largest cost
+        for (Component c : new Component[] {this.numbers[index - 1], r, g})
+            if (c.isCursorSet() != usable) c.setCursor(usable ? HAND : null);
         r.repaint();
         g.repaint();
     }

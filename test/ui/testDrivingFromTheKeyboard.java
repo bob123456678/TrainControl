@@ -1285,6 +1285,72 @@ public class testDrivingFromTheKeyboard
     }
 
     /**
+     * A page switch paints its keys once, numbers and colors together from one place: a pass for the numbers and then
+     * one per key for the colors made switching pages lag.  Each pass is counted by the outermost parts of the keys
+     * that asked to be repainted, as Swing paints each of those on its own.
+     *
+     * MUTATION: drop the `grid.repaint()` from `AccessoryKeyboard.showPage`, or call `repaintSwitches()` for
+     * `paintSwitches()` in `switchKeyboard`, and this fails.
+     */
+    @Test
+    public void testAPageSwitchPaintsTheKeysInOnePass() throws Exception
+    {
+        goToPage(1);
+
+        AccessoryKeyboard keys = keys();
+        Component grid = Components.onTheEventThread(() -> keys.number(1).getParent().getParent());
+        List<Long> passes = new java.util.ArrayList<>();
+        javax.swing.RepaintManager before = Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(keys));
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+                {
+                    private final java.util.Set<Component> asked = new java.util.HashSet<>();
+
+                    @Override
+                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+                    {
+                        if (SwingUtilities.isDescendingFrom(c, grid)) this.asked.add(c);
+
+                        super.addDirtyRegion(c, x, y, w, h);
+                    }
+
+                    @Override
+                    public void paintDirtyRegions()
+                    {
+                        if (!this.asked.isEmpty()) passes.add(this.asked.stream().filter(c -> this.asked.stream()
+                            .noneMatch(p -> p != c && SwingUtilities.isDescendingFrom(c, p))).count());
+
+                        this.asked.clear();
+                        super.paintDirtyRegions();
+                    }
+                });
+
+                return null;
+            });
+
+            goToPage(2);
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(before);
+
+                return null;
+            });
+        }
+
+        goToPage(1);
+
+        assertEquals(passes, java.util.Collections.singletonList(1L),
+            "a page switch painted its keys in these passes, each from this many places");
+    }
+
+    /**
      * The range buttons and the keys under them start and end on the same pixels: the two rows' outer edges, and each
      * range button against the two key columns it sits over, at 100% and at 150% interface scale.
      *
