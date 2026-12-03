@@ -793,35 +793,18 @@ public class testTheFunctionButtonMenu
     }
 
     /**
-     * A key menu closed as it opens, as the window's focus going to the app's hidden locomotive list closes it, opens
-     * on the key helper's second click.
+     * A key menu closed as it opens, as AWT closes it when the window's focus goes to the app's hidden locomotive list
+     * and so ends the menu's window grab, opens on a second click (OB-514).
+     *
+     * MUTATION: drop the second click from `Mouse.menuBy` and this fails.
      */
     @Test
     public void testAKeyMenuClosedAsItOpensOpensAgain() throws Exception
     {
-        final javax.swing.MenuSelectionManager menus = javax.swing.MenuSelectionManager.defaultManager();
-        final javax.swing.event.ChangeListener[] once = new javax.swing.event.ChangeListener[1];
+        javax.swing.JButton key = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
-        once[0] = e ->
-        {
-            if (menus.getSelectedPath().length == 0) return;
-
-            menus.removeChangeListener(once[0]);
-            SwingUtilities.invokeLater(menus::clearSelectedPath);
-        };
-
-        Components.onTheEventThread(() -> { menus.addChangeListener(once[0]); return null; });
-
-        try
-        {
-            assertNotNull(SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A)),
-                "a key menu closed as it opened did not open again");
-        }
-        finally
-        {
-            Components.onTheEventThread(() -> { menus.removeChangeListener(once[0]); return null; });
-            Mouse.closeMenus();
-        }
+        assertNotNull(Mouse.closingTheFirstMenus(1, true, () -> SettingsWindow.rightClickKey(key)),
+            "a key menu closed as it opened did not open again");
     }
 
     // A picture of one's own for the button

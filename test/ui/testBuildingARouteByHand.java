@@ -797,23 +797,32 @@ public class testBuildingARouteByHand
     }
 
     /**
-     * `RouteListDoors.rightClick` clicks once more when the route's menu closes as it opens, as a menu at the window's
-     * edge does when the hidden desktop takes the focus for a moment, and still fails when the menu closes twice.
+     * `RouteListDoors.rightClick` clicks once more when AWT closes the route's menu as it opens, as a menu at the
+     * window's edge is when the hidden desktop takes the focus for a moment, and still fails when it closes twice or
+     * when the app closed it.
      *
-     * MUTATION: drop the second click from `RouteListDoors.rightClick` and the first assertion fails.
+     * MUTATION: drop the second click from `Mouse.menuBy` and the first assertion fails; click again after any close of
+     * a menu that opened (ob514-r2-any-close.patch) and the last one does.
      */
     @Test
     public void testTheRightClickDoorClicksAgainOnceAfterAMenuClosesAsItOpens() throws Exception
     {
-        assertNotNull(rightClickClosingTheMenu(LIGHTS, 1), "the door gave up on a menu that closed once as it opened");
+        assertNotNull(rightClickClosingTheMenu(1, true), "the door gave up on a menu that closed once as it opened");
 
         support.Mouse.closeMenus();
 
+        refused(2, true, "the door took a menu that closed every time it opened");
+        refused(1, false, "the door clicked again on a menu the app closed as it opened");
+    }
+
+    /** Fails with `what` unless the door refuses the menu when the first `closes` close as they open. */
+    private static void refused(int closes, boolean ungrab, String what)
+    {
         try
         {
-            rightClickClosingTheMenu(LIGHTS, 2);
+            rightClickClosingTheMenu(closes, ungrab);
 
-            throw new IllegalStateException("the door took a menu that closed every time it opened");
+            throw new IllegalStateException(what);
         }
         catch (AssertionError refused)
         {
@@ -821,31 +830,10 @@ public class testBuildingARouteByHand
         }
     }
 
-    /** The route's menu by the door, with the first menus that open closed again at once, as the focus blink does. */
-    private static javax.swing.JPopupMenu rightClickClosingTheMenu(String route, int closes)
+    /** The lights' menu by the door, with the first menus that open closed again at once, by AWT or by the app. */
+    private static javax.swing.JPopupMenu rightClickClosingTheMenu(int closes, boolean ungrab)
     {
-        final int[] left = {closes};
-        final javax.swing.event.ChangeListener closer = e ->
-        {
-            javax.swing.MenuElement[] path = javax.swing.MenuSelectionManager.defaultManager().getSelectedPath();
-
-            if (left[0] > 0 && path.length == 1 && path[0] instanceof javax.swing.JPopupMenu)
-            {
-                left[0]--;
-                javax.swing.SwingUtilities.invokeLater(() -> ((javax.swing.JPopupMenu) path[0]).setVisible(false));
-            }
-        };
-
-        javax.swing.MenuSelectionManager.defaultManager().addChangeListener(closer);
-
-        try
-        {
-            return support.RouteListDoors.rightClick(ui(), route);
-        }
-        finally
-        {
-            javax.swing.MenuSelectionManager.defaultManager().removeChangeListener(closer);
-            support.Mouse.closeMenus();
-        }
+        return support.Mouse.closingTheFirstMenus(closes, ungrab, () -> support.RouteListDoors.rightClick(ui(),
+            LIGHTS));
     }
 }

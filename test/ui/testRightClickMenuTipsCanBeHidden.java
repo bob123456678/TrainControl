@@ -803,13 +803,15 @@ public class testRightClickMenuTipsCanBeHidden
     {
         javax.swing.JButton button = standIn(false, frame);
 
-        Mouse.enter(button);
-        Mouse.click(button);
+        JPopupMenu menu = Mouse.menuBy(() ->
+        {
+            Mouse.enter(button);
+            Mouse.click(button);
+        }, PATIENCE_MS);
 
-        assertTrue(Components.waitFor(() -> Components.popupShowing() != null, PATIENCE_MS),
-            "the left-click opened no pop-up");
+        assertNotNull(menu, "the left-click opened no pop-up");
 
-        return Components.popupShowing();
+        return menu;
     }
 
     private static Map<String, String> tipsOf(JPopupMenu menu)

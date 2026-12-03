@@ -109,38 +109,15 @@ public final class RouteListDoors
 
         Components.settle();
 
-        // Counts the menus that open: one at the window's edge is a window of its own, which on the hidden desktop can
-        // take the focus as it shows and so close itself.  That one gets a second click; a second close fails.
-        final java.util.concurrent.atomic.AtomicInteger opened = new java.util.concurrent.atomic.AtomicInteger();
-        final javax.swing.event.ChangeListener counter = e ->
+        final JPopupMenu menu = Mouse.menuBy(() ->
         {
-            javax.swing.MenuElement[] path = javax.swing.MenuSelectionManager.defaultManager().getSelectedPath();
+            rightButton(ui, route, MouseEvent.MOUSE_PRESSED, false);
+            rightButton(ui, route, MouseEvent.MOUSE_RELEASED, true);
+            rightButton(ui, route, MouseEvent.MOUSE_CLICKED, false);
+            Components.settle();
+        }, 10000);
 
-            if (path.length == 1 && path[0] instanceof JPopupMenu) opened.incrementAndGet();
-        };
-
-        javax.swing.MenuSelectionManager.defaultManager().addChangeListener(counter);
-
-        try
-        {
-            for (int click = 1; ; click++)
-            {
-                rightButton(ui, route, MouseEvent.MOUSE_PRESSED, false);
-                rightButton(ui, route, MouseEvent.MOUSE_RELEASED, true);
-                rightButton(ui, route, MouseEvent.MOUSE_CLICKED, false);
-                Components.settle();
-
-                if (Components.waitFor(() -> Components.popupShowing() != null, 10000)) break;
-
-                if (click > 1 || opened.get() == 0) throw new AssertionError("a right-click on the route opened no menu");
-            }
-        }
-        finally
-        {
-            javax.swing.MenuSelectionManager.defaultManager().removeChangeListener(counter);
-        }
-
-        final JPopupMenu menu = Components.popupShowing();
+        if (menu == null) throw new AssertionError("a right-click on the route opened no menu");
 
         // The route's own menu, or a message saying which one was found instead
         String found = Components.onTheEventThread(() ->
