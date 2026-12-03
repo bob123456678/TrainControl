@@ -797,10 +797,10 @@ public class testBuildingARouteByHand
     }
 
     /**
-     * `RouteListDoors.rightClick` clicks once more when the route's menu closes as it opens, as a menu at the window's
-     * edge does when the hidden desktop takes the focus for a moment, and still fails when the menu closes twice.
+     * `RouteListDoors.rightClick` clicks once more when AWT closes the route's menu as it opens, as a menu at the
+     * window's edge is when the hidden desktop takes the focus for a moment, and still fails when it closes twice.
      *
-     * MUTATION: drop the second click from `RouteListDoors.rightClick` and the first assertion fails.
+     * MUTATION: drop the second click from `Mouse.menuBy` and the first assertion fails.
      */
     @Test
     public void testTheRightClickDoorClicksAgainOnceAfterAMenuClosesAsItOpens() throws Exception
@@ -824,28 +824,6 @@ public class testBuildingARouteByHand
     /** The route's menu by the door, with the first menus that open closed again at once, as the focus blink does. */
     private static javax.swing.JPopupMenu rightClickClosingTheMenu(String route, int closes)
     {
-        final int[] left = {closes};
-        final javax.swing.event.ChangeListener closer = e ->
-        {
-            javax.swing.MenuElement[] path = javax.swing.MenuSelectionManager.defaultManager().getSelectedPath();
-
-            if (left[0] > 0 && path.length == 1 && path[0] instanceof javax.swing.JPopupMenu)
-            {
-                left[0]--;
-                javax.swing.SwingUtilities.invokeLater(() -> ((javax.swing.JPopupMenu) path[0]).setVisible(false));
-            }
-        };
-
-        javax.swing.MenuSelectionManager.defaultManager().addChangeListener(closer);
-
-        try
-        {
-            return support.RouteListDoors.rightClick(ui(), route);
-        }
-        finally
-        {
-            javax.swing.MenuSelectionManager.defaultManager().removeChangeListener(closer);
-            support.Mouse.closeMenus();
-        }
+        return support.Mouse.ungrabbingTheFirstMenus(closes, () -> support.RouteListDoors.rightClick(ui(), route));
     }
 }

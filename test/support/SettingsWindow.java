@@ -261,17 +261,12 @@ public final class SettingsWindow
         Mouse.choose((javax.swing.JMenuItem) found);
     }
 
-    /**
-     * A right-click on a key's button, and the menu it opens.  A menu closed as it opens, the focus taken by the app's
-     * hidden locomotive list on a busy desktop, gets a second click.
-     */
+    /** A right-click on a key's button, and the menu it opens. */
     public static javax.swing.JPopupMenu rightClickKey(javax.swing.JButton key)
     {
         Components.select(key);
 
-        javax.swing.JPopupMenu menu = Mouse.rightClick(key, 8000);
-
-        return menu != null ? menu : Mouse.rightClick(key, 8000);
+        return Mouse.rightClick(key, 8000);
     }
 
     /** Does something that says one thing, answers it with the first button, and gives what was said. */

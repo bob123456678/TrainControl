@@ -2,12 +2,20 @@ package support;
 
 import java.awt.Component;
 import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
+import javax.swing.event.ChangeListener;
+import sun.awt.SunToolkit;
+import sun.awt.UngrabEvent;
 
 /**
  * The mouse, as AWT delivers it: real `MouseEvent`s dispatched to a component's own listeners, at a point on it.
@@ -141,16 +149,96 @@ public final class Mouse
      */
     public static JPopupMenu rightClickAt(Component on, Point at, long millis)
     {
-        post(on, MouseEvent.MOUSE_PRESSED, at, InputEvent.BUTTON3_DOWN_MASK, 1, MouseEvent.BUTTON3, false);
-        post(on, MouseEvent.MOUSE_RELEASED, at, 0, 1, MouseEvent.BUTTON3, true);
-        post(on, MouseEvent.MOUSE_CLICKED, at, 0, 1, MouseEvent.BUTTON3, false);
+        return menuBy(() ->
+        {
+            post(on, MouseEvent.MOUSE_PRESSED, at, InputEvent.BUTTON3_DOWN_MASK, 1, MouseEvent.BUTTON3, false);
+            post(on, MouseEvent.MOUSE_RELEASED, at, 0, 1, MouseEvent.BUTTON3, true);
+            post(on, MouseEvent.MOUSE_CLICKED, at, 0, 1, MouseEvent.BUTTON3, false);
+        }, millis);
+    }
+
+    /**
+     * The pop-up menu this click opens within `millis`, or null when none does.  A menu that AWT closes as it opens,
+     * because its window grab ended as the focus moved between the test's windows (OB-514), gets the click once more,
+     * logged; a menu that never opened, or closed so twice, is none.
+     */
+    public static JPopupMenu menuBy(Runnable click, long millis)
+    {
+        // What the menu an ended grab closed belongs to; called before Swing's own grab listener, which closes it
+        final AtomicReference<Component> lost = new AtomicReference<>();
+        final AWTEventListener ungrab = e ->
+        {
+            MenuElement[] path = MenuSelectionManager.defaultManager().getSelectedPath();
+
+            if (path.length > 0) lost.set(path[0] instanceof JPopupMenu ? ((JPopupMenu) path[0]).getInvoker()
+                : path[0].getComponent());
+        };
 
         // The menu the wait saw: a window's focus coming back late from a closed dialog can close it again at once.
         final JPopupMenu[] seen = new JPopupMenu[1];
 
-        Components.waitFor(() -> (seen[0] = Components.popupShowing()) != null, millis);
+        Toolkit.getDefaultToolkit().addAWTEventListener(ungrab, SunToolkit.GRAB_EVENT_MASK);
 
-        return seen[0];
+        try
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                lost.set(null);
+                seen[0] = null;
+
+                click.run();
+
+                // Read before the menu is asked for, so a menu not showing after it was lost is not one still opening
+                Components.waitFor(() ->
+                {
+                    boolean closed = lost.get() != null;
+
+                    return (seen[0] = Components.popupShowing()) != null || closed;
+                }, millis);
+
+                if (seen[0] != null || attempt > 1 || lost.get() == null) return seen[0];
+
+                System.out.println("Mouse: AWT closed the menu of a " + lost.get().getClass().getSimpleName()
+                    + " as it opened, its window grab ended (OB-514); clicking once more");
+            }
+        }
+        finally
+        {
+            Toolkit.getDefaultToolkit().removeAWTEventListener(ungrab);
+        }
+    }
+
+    /**
+     * Runs `doing` with the first `menus` pop-up menus that open closed again at once, as AWT closes one whose window
+     * grab ends as it opens (OB-514), and gives back what it gave; every menu is closed after.
+     */
+    public static <T> T ungrabbingTheFirstMenus(int menus, Supplier<T> doing)
+    {
+        final int[] left = {menus};
+        final ChangeListener ungrab = e ->
+        {
+            MenuElement[] path = MenuSelectionManager.defaultManager().getSelectedPath();
+
+            if (left[0] > 0 && path.length == 1 && path[0] instanceof JPopupMenu)
+            {
+                Component invoker = ((JPopupMenu) path[0]).getInvoker();
+
+                left[0]--;
+                SwingUtilities.invokeLater(() -> invoker.dispatchEvent(new UngrabEvent(invoker)));
+            }
+        };
+
+        MenuSelectionManager.defaultManager().addChangeListener(ungrab);
+
+        try
+        {
+            return doing.get();
+        }
+        finally
+        {
+            MenuSelectionManager.defaultManager().removeChangeListener(ungrab);
+            closeMenus();
+        }
     }
 
     /**
