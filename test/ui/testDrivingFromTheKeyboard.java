@@ -1052,7 +1052,7 @@ public class testDrivingFromTheKeyboard
      * An echo from the station repaints its key, and one for an address on another tab shows when that tab is come
      * back to.
      *
-     * MUTATION: in `repaintSwitches`, pass `false` for the state to `setKey`, and this fails.
+     * MUTATION: in `paintSwitches`, pass `false` for the state to `setKey`, and this fails.
      */
     @Test
     public void testAnEchoRepaintsTheKeyEvenOnAnotherTab() throws Exception
@@ -1205,7 +1205,7 @@ public class testDrivingFromTheKeyboard
      * With MM2 chosen, every tab from the fourth (385 and up, past the MM2 addresses) comes up DCC with all its keys
      * usable, a click sends the DCC command, and MM2 is still the choice on the first tab afterward.
      *
-     * MUTATION: `repaintSwitches` forces DCC only on the last tab (`keyboardNumber == NUM_KEYBOARDS`), or saves the choice there
+     * MUTATION: `paintSwitches` forces DCC only on the last tab (`keyboardNumber == NUM_KEYBOARDS`), or saves the choice there
      * (`prefs.putBoolean(PREFERRED_KEYBOARD_MM2, false)`).
      */
     @Test
