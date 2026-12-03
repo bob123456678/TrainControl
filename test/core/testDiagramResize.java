@@ -358,7 +358,9 @@ public class testDiagramResize
             {
                 other.start();
 
-                while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED) Thread.yield();
+                long deadline = System.nanoTime() + 10_000_000_000L;
+                while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED
+                    && System.nanoTime() < deadline) Thread.yield();
 
                 assertEquals(other.getState(), Thread.State.BLOCKED, reader.getKey() + " read the size or bounds without the lock");
             }
