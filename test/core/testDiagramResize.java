@@ -326,7 +326,8 @@ public class testDiagramResize
     }
 
     /**
-     * Every read of the size takes the diagram's lock, the one a resize holds, so none sees half a resize (OB-557).
+     * Every read of the size and bounds takes the diagram's lock, the one a resize holds, so none sees half a resize
+     * (OB-557).
      */
     @Test
     public void testTheSizeIsReadUnderTheDiagramsLock() throws Exception
@@ -336,6 +337,10 @@ public class testDiagramResize
         Map<String, Callable<Object>> readers = new LinkedHashMap<>();
         readers.put("getSx", diagram::getSx);
         readers.put("getSy", diagram::getSy);
+        readers.put("getMinx", diagram::getMinx);
+        readers.put("getMiny", diagram::getMiny);
+        readers.put("getMaxx", diagram::getMaxx);
+        readers.put("getMaxy", diagram::getMaxy);
         readers.put("getAll", diagram::getAll);
         readers.put("toString", diagram::toString);
         readers.put("exportToCS2TextFormat", diagram::exportToCS2TextFormat);
@@ -355,7 +360,7 @@ public class testDiagramResize
 
                 while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED) Thread.yield();
 
-                assertEquals(other.getState(), Thread.State.BLOCKED, reader.getKey() + " read the size without the lock");
+                assertEquals(other.getState(), Thread.State.BLOCKED, reader.getKey() + " read the size or bounds without the lock");
             }
 
             other.join();

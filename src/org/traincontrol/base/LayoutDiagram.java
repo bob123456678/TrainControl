@@ -30,7 +30,7 @@ public class LayoutDiagram
     // setup survive a rename.
     private String pageId;
     
-    // Size: read and written under this diagram's lock, which a resize holds
+    // Size; it and the bounds below are read and written under this diagram's lock, which a resize holds
     private int sx;
     private int sy;
     
@@ -42,22 +42,22 @@ public class LayoutDiagram
     int maxx;
     int maxy;
         
-    public int getMinx()
+    synchronized public int getMinx()
     {
         return minx;
     }
 
-    public int getMiny()
+    synchronized public int getMiny()
     {
         return miny;
     }
 
-    public int getMaxx()
+    synchronized public int getMaxx()
     {
         return maxx;
     }
 
-    public int getMaxy()
+    synchronized public int getMaxy()
     {
         return maxy;
     }
@@ -257,7 +257,7 @@ public class LayoutDiagram
         return out;
     }
     
-    public void checkBounds()
+    synchronized public void checkBounds()
     {
         int[] bounds = boundsFor(edit);
 
@@ -268,7 +268,7 @@ public class LayoutDiagram
     }
 
     /** Whether the running diagram draws this square.  A caption on a square outside it shows in the editor only. */
-    public boolean isDrawnWhenRunning(int x, int y)
+    synchronized public boolean isDrawnWhenRunning(int x, int y)
     {
         int[] bounds = boundsFor(false);
 
@@ -276,7 +276,7 @@ public class LayoutDiagram
     }
 
     /** The bounds of what is drawn: {first column, first row, last column, last row}. */
-    synchronized private int[] boundsFor(boolean editing)
+    private int[] boundsFor(boolean editing)
     {
         int minx;
         int miny;
