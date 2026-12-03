@@ -59,6 +59,9 @@ public class testMockCentralStation
 
     private static volatile boolean cutShort;
 
+    /** The damaged path's body arrives whole, in four pieces with a pause before each of the last three. */
+    private static volatile boolean slow;
+
     /** With cutShort: the body is sent whole but promises more, the same every time, as a station's wrong length. */
     private static volatile boolean wrongLength;
 
@@ -191,6 +194,24 @@ public class testMockCentralStation
         {
             damagedFetchTimes.add(System.nanoTime());
 
+            if (slow)
+            {
+                exchange.sendResponseHeaders(200, body.length);
+
+                try (OutputStream out = exchange.getResponseBody())
+                {
+                    for (int piece = 0, size = body.length / 4 + 1; piece * size < body.length; piece++)
+                    {
+                        if (piece > 0) pause();
+
+                        out.write(body, piece * size, Math.min(size, body.length - piece * size));
+                        out.flush();
+                    }
+                }
+
+                return;
+            }
+
             if (cutShort)
             {
                 exchange.sendResponseHeaders(200, wrongLength ? body.length + 7 : body.length);
@@ -213,6 +234,20 @@ public class testMockCentralStation
         try (OutputStream out = exchange.getResponseBody())
         {
             out.write(body);
+        }
+    }
+
+    /** A slow station's gap between two pieces of a file: long enough that a read returns before the next arrives. */
+    private static void pause() throws IOException
+    {
+        try
+        {
+            Thread.sleep(150);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            throw new java.io.InterruptedIOException("the slow station was stopped");
         }
     }
 
@@ -1078,6 +1113,31 @@ public class testMockCentralStation
     }
 
     /**
+     * A file the station sends slowly, in pieces with pauses between them, is read whole: every locomotive comes in as
+     * the file has it, not what had arrived when the first read returned.  A file that stops arriving for longer than
+     * `CS2File.READ_TIMEOUT_MS` (15 s, no shorter for a test) is not claimed here.
+     *
+     * MUTATION: in `CS2File.readBody`, read once (`if` for the `while`), and the first piece is taken for the file.
+     */
+    @Test
+    public void testAFileSentSlowlyInPiecesIsReadWhole() throws Exception
+    {
+        damagedPath = "/lokomotive.cs2";
+        slow = true;
+
+        try
+        {
+            assertEquals(describe(mockStation().parseLocomotives()), theLocomotiveFile(),
+                "a file sent slowly in pieces is read as the file");
+        }
+        finally
+        {
+            damagedPath = null;
+            slow = false;
+        }
+    }
+
+    /**
      * A file cut off once and whole when asked again is read whole.
      *
      * MUTATION: drop the retry in `CS2File.fetchURL`, and the fetch fails.
@@ -1091,9 +1151,8 @@ public class testMockCentralStation
 
         try
         {
-            assertEquals(describe(mockStation().parseLocomotives()), describe(mockStation().parseLocomotives(CS2File.parseFile(
-                new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream("test/lokomotive.cs2"),
-                    java.nio.charset.StandardCharsets.UTF_8))))), "a file whole on the second fetch is read as the file");
+            assertEquals(describe(mockStation().parseLocomotives()), theLocomotiveFile(),
+                "a file whole on the second fetch is read as the file");
         }
         finally
         {
@@ -1478,6 +1537,14 @@ public class testMockCentralStation
         {
             TestStationAddress.set(was);
         }
+    }
+
+    /** The fixture's locomotive file read from disk: what the station's copy must read as. */
+    private static List<String> theLocomotiveFile() throws Exception
+    {
+        return describe(mockStation().parseLocomotives(CS2File.parseFile(new java.io.BufferedReader(
+            new java.io.InputStreamReader(new java.io.FileInputStream("test/lokomotive.cs2"),
+                java.nio.charset.StandardCharsets.UTF_8)))));
     }
 
     /** Each locomotive as name, address and decoder type: what a command needs to reach the right engine. */

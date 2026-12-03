@@ -37,8 +37,8 @@ public class testADownloadedCS3LayoutKeepsEachSquaresProtocol
     /** While set, the station's plan has W 14 and W 15 swapped, as when the user exchanges them at the CS3. */
     private static volatile boolean swapped;
 
-    /** While set, the station's plan does not arrive: the connection is dropped, as a failed read, not a missing file. */
-    private static volatile boolean planFails;
+    /** The path whose answer does not arrive: the connection is dropped, as a failed read, not a missing file. */
+    private static volatile String failing;
 
     private static String addressWas;
 
@@ -51,7 +51,7 @@ public class testADownloadedCS3LayoutKeepsEachSquaresProtocol
 
         station = StandInStation.ofSnapshot(sandbox.getFolder(), (path, answer) ->
         {
-            if (planFails && "/app/api/gbs".equals(path)) throw new IllegalStateException("the plan does not arrive");
+            if (path.equals(failing)) throw new IllegalStateException(path + " does not arrive");
 
             return swapped && "/app/api/gbs".equals(path) ? withW14AndW15Swapped(answer) : answer;
         });
@@ -99,7 +99,7 @@ public class testADownloadedCS3LayoutKeepsEachSquaresProtocol
     public void backOnTheStation()
     {
         swapped = false;
-        planFails = false;
+        failing = null;
         TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
     }
 
@@ -138,6 +138,40 @@ public class testADownloadedCS3LayoutKeepsEachSquaresProtocol
         Map<String, String> opened = openTheCopy(copy);
         assertTheTwoProtocolSquares(opened, "in the downloaded copy");
         assertEquals(opened, read, "every addressed square, downloaded and opened, against the station's");
+    }
+
+    /**
+     * A CS3's backup holds its accessory, route and locomotive lists as the station serves them, as a CS3 keeps them
+     * only there; one that fails to arrive is left out, and the rest of the backup is still written.
+     *
+     * MUTATION: in `CS2File.downloadCS2Layout`, fetch `CS3_mags.json` from `getCS3RouteDBUrl()`.  And: rethrow
+     * `noCS3Mags` in its catch.
+     */
+    @Test(timeOut = 120000)
+    public void testACS3BackupHoldsTheStationsListsAndSkipsOneThatFails() throws Exception
+    {
+        readTheStation();
+
+        File copy = new File(sandbox.getFolder(), "backup");
+        model.downloadLayout(copy);
+
+        String[][] lists = {{"CS3_mags.json", "/app/api/mags"}, {"CS3_automatics.json", "/app/api/automatics"},
+            {"CS3_locos.json", "/app/api/locos"}};
+
+        for (String[] list : lists)
+        {
+            assertEquals(java.nio.file.Files.readAllLines(new File(copy, "config/" + list[0]).toPath()),
+                java.util.Arrays.asList(org.traincontrol.marklin.file.CS2File.fetchText("http://" + station.address()
+                + list[1]).split("\r?\n")), list[0] + " in the backup, against the station's " + list[1]);
+        }
+
+        failing = "/app/api/mags";
+        File without = new File(sandbox.getFolder(), "backup-without-accessories");
+        model.downloadLayout(without);
+
+        assertFalse(new File(without, "config/CS3_mags.json").exists(), "an accessory list that did not arrive was written");
+        assertTrue(new File(without, "config/CS3_automatics.json").isFile() && new File(without, "config/CS3_locos.json")
+            .isFile(), "a backup whose accessory list did not arrive left out the routes or locomotives");
     }
 
     /** The plan with the two articles at address 25 in each other's places. */
@@ -199,7 +233,7 @@ public class testADownloadedCS3LayoutKeepsEachSquaresProtocol
         byte[] before = "the layout there before".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         java.nio.file.Files.write(index.toPath(), before);
 
-        planFails = true;
+        failing = "/app/api/gbs";
 
         try
         {
