@@ -1,6 +1,9 @@
 package core;
 
 import static org.testng.Assert.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.Callable;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
@@ -320,5 +323,49 @@ public class testDiagramResize
         assertEquals(page.getMaxy(), 6);
         assertEquals(page.getMinx(), 4, "the row's own x was lost");
         assertEquals(page.getMaxx(), 7);
+    }
+
+    /**
+     * Every read of the size and bounds takes the diagram's lock, the one a resize holds, so none sees half a resize
+     * (OB-557).
+     */
+    @Test
+    public void testTheSizeIsReadUnderTheDiagramsLock() throws Exception
+    {
+        LayoutDiagram diagram = new LayoutDiagram("lock", 4, 4, null, null);
+
+        Map<String, Callable<Object>> readers = new LinkedHashMap<>();
+        readers.put("getSx", diagram::getSx);
+        readers.put("getSy", diagram::getSy);
+        readers.put("getMinx", diagram::getMinx);
+        readers.put("getMiny", diagram::getMiny);
+        readers.put("getMaxx", diagram::getMaxx);
+        readers.put("getMaxy", diagram::getMaxy);
+        readers.put("getAll", diagram::getAll);
+        readers.put("toString", diagram::toString);
+        readers.put("exportToCS2TextFormat", diagram::exportToCS2TextFormat);
+        readers.put("isDrawnWhenRunning", () -> diagram.isDrawnWhenRunning(1, 1));
+        readers.put("checkBounds", () -> { diagram.checkBounds(); return null; });
+        readers.put("addComponent", () -> { diagram.addComponent(null, 1, 1); return null; });
+        readers.put("addComponent by type", () -> { diagram.addComponent(componentType.STRAIGHT, 1, 1, 0, 0, 12, 11,
+            accessoryDecoderType.MM2, null); return null; });
+
+        for (Map.Entry<String, Callable<Object>> reader : readers.entrySet())
+        {
+            Thread other = new Thread(() -> { try { reader.getValue().call(); } catch (Exception failed) { } });
+
+            synchronized (diagram)
+            {
+                other.start();
+
+                long deadline = System.nanoTime() + 10_000_000_000L;
+                while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED
+                    && System.nanoTime() < deadline) Thread.yield();
+
+                assertEquals(other.getState(), Thread.State.BLOCKED, reader.getKey() + " read the size or bounds without the lock");
+            }
+
+            other.join();
+        }
     }
 }

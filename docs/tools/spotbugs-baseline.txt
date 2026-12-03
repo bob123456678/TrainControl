@@ -69,10 +69,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	withSmallerIcon	iconShare	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	withTrain	occupied	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	withoutRestrictions	allowedOnly	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	maxx	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	maxy	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	minx	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	miny	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	markUnreadable	unreadable	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setEdit	edit	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setEditHideText	editHideText	1
@@ -407,8 +403,6 @@ IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	org.traincontrol.gui.widgets.P
 IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	org.traincontrol.automationui.TileAnnotation	centreOf		1
 IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	org.traincontrol.automationui.TileAnnotation	trackCentre		1
 IS2_INCONSISTENT_SYNC	org.traincontrol.automation.Layout		defaultLocSpeed	1
-IS2_INCONSISTENT_SYNC	org.traincontrol.base.LayoutDiagram		sx	1
-IS2_INCONSISTENT_SYNC	org.traincontrol.base.LayoutDiagram		sy	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.base.Locomotive		lastStartTime	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.base.Locomotive		powerState	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.marklin.MarklinControlStation		numMessagesProcessed	1
