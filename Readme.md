@@ -477,6 +477,7 @@ Tab icons provided by Freepik.
             - Right-clicking a locomotive's name, picture or function buttons on the main window, or clicking its wrench, now opens one menu: `Change Locomotive...`, `Edit Locomotive...`, `Edit Functions...` and `Change Icon...`. The keyboard's key menu starts with the same first two items. Pointing at the locomotive's name shows the hand pointer, as clicking it lets you choose another locomotive.
             - Hovering over the page name above the locomotive's name now shows the page's number and full name only when the line does not already show them.
             - The keyboard tab now shows the Central Station's IP address after its connection type, for example (UDP, 192.168.1.50).
+            - Switching pages on the keyboard tab is faster.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
