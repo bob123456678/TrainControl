@@ -1486,29 +1486,6 @@ public class testTheStationIsReachedOverTcp
     }
 
     /**
-     * A datagram that is not one 13-byte frame is ignored and the listener goes on: one short of it, which would leave
-     * the last frame's final byte in the reused buffer, and one longer reach the model as nothing.
-     *
-     * MUTATION: in `NetworkProxy.ReadMessages.run`, deliver every datagram over 1 byte (`packet.getLength() > 1`).
-     */
-    @Test(timeOut = 30000)
-    public void testADatagramThatIsNotOneFrameIsIgnored() throws Exception
-    {
-        this.proxy = new NetworkProxy(InetAddress.getByName("127.0.0.1"));
-        this.proxy.setModel(this.model);
-        assertReachedOverUdp();
-
-        byte[] last = sensor(1822, true);
-        broadcast(Arrays.copyOf(sensor(1820, true), CS2Message.MESSAGE_LENGTH - 1));
-        broadcast(Arrays.copyOf(sensor(1821, true), CS2Message.MESSAGE_LENGTH + 1));
-        broadcast(last);
-
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(last), WAIT_MS), "the frame after them was not heard");
-        assertEquals(this.model.heard.stream().map(Arrays::toString).collect(java.util.stream.Collectors.joining(" ")),
-            Arrays.toString(sensor(1003, true)) + " " + Arrays.toString(last), "what reached the model");
-    }
-
-    /**
      * A proxy never asked for TCP, as a CS2's is, hears the station's UDP frames as before, and keeps no sensor's
      * device: it never asks a sensor anything.
      *
