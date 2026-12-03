@@ -1285,9 +1285,9 @@ public class testDrivingFromTheKeyboard
     }
 
     /**
-     * A page switch paints its keys once, numbers and colors together from one place: a pass for the numbers and then
-     * one per key for the colors made switching pages lag.  Each pass is counted by the outermost parts of the keys
-     * that asked to be repainted, as Swing paints each of those on its own.
+     * A page switch (here the + key) paints its keys once, numbers and colors together from one place: a pass for the
+     * numbers and then one per key for the colors made switching pages lag.  Each pass is counted by the outermost parts
+     * of the keys that asked to be repainted, as Swing paints each of those on its own.
      *
      * MUTATION: drop the `grid.repaint()` from `AccessoryKeyboard.showPage`, or call `repaintSwitches()` for
      * `paintSwitches()` in `switchKeyboard`, and this fails.
@@ -1298,6 +1298,7 @@ public class testDrivingFromTheKeyboard
         goToPage(1);
 
         AccessoryKeyboard keys = keys();
+        showing(keys);
         Component grid = Components.onTheEventThread(() -> keys.number(1).getParent().getParent());
         List<Long> passes = new java.util.ArrayList<>();
         javax.swing.RepaintManager before = Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(keys));
@@ -1332,7 +1333,11 @@ public class testDrivingFromTheKeyboard
                 return null;
             });
 
-            goToPage(2);
+            Keys.press(keyboard(), KeyEvent.VK_EQUALS);
+
+            assertTrue(waitFor(() -> keys.getPage() == 2), "precondition: + did not bring the second tab forward");
+
+            Components.settle();
         }
         finally
         {
