@@ -4626,8 +4626,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.keyboardFlippedToDCC = false;
 
             this.keyboardKeys.showPage(this.keyboardNumber);
-
-            repaintSwitches();
+            this.paintSwitches();
         });
     }
 
@@ -6360,22 +6359,25 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void repaintSwitches()
     {
-        SwingUtilities.invokeLater(() -> 
-        {
-            int offset = this.getKeyboardOffset();
-            
-            // DCC-only addresses
-            if (this.keyboardFlippedToDCC || !Accessory.isValidLogicalAddress(offset + 1, Accessory.accessoryDecoderType.MM2))
-            {
-                this.DCC.setSelected(true);                  
-            }
-            else
-            {
-                this.MM2.setSelected(Preference.ACCESSORIES_MM2.flag());
-            }  
+        SwingUtilities.invokeLater(this::paintSwitches);
+    }
 
-            for (int i = 1; i <= TrainControlUI.KEYBOARD_KEYS; i++) paintKey(i, i + offset);
-        });
+    /** Lights every key of the shown page and chooses its protocol; on the event thread. */
+    private void paintSwitches()
+    {
+        int offset = this.getKeyboardOffset();
+
+        // DCC-only addresses
+        if (this.keyboardFlippedToDCC || !Accessory.isValidLogicalAddress(offset + 1, Accessory.accessoryDecoderType.MM2))
+        {
+            this.DCC.setSelected(true);
+        }
+        else
+        {
+            this.MM2.setSelected(Preference.ACCESSORIES_MM2.flag());
+        }
+
+        for (int i = 1; i <= TrainControlUI.KEYBOARD_KEYS; i++) paintKey(i, i + offset);
     }
 
     /** Lights a key and gives it its accessory's count, 0 with none; never through the lookup that creates one. */

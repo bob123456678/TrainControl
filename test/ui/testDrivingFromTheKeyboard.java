@@ -1052,7 +1052,7 @@ public class testDrivingFromTheKeyboard
      * An echo from the station repaints its key, and one for an address on another tab shows when that tab is come
      * back to.
      *
-     * MUTATION: in `repaintSwitches`, pass `false` for the state to `setKey`, and this fails.
+     * MUTATION: in `paintSwitches`, pass `false` for the state to `setKey`, and this fails.
      */
     @Test
     public void testAnEchoRepaintsTheKeyEvenOnAnotherTab() throws Exception
@@ -1205,7 +1205,7 @@ public class testDrivingFromTheKeyboard
      * With MM2 chosen, every tab from the fourth (385 and up, past the MM2 addresses) comes up DCC with all its keys
      * usable, a click sends the DCC command, and MM2 is still the choice on the first tab afterward.
      *
-     * MUTATION: `repaintSwitches` forces DCC only on the last tab (`keyboardNumber == NUM_KEYBOARDS`), or saves the choice there
+     * MUTATION: `paintSwitches` forces DCC only on the last tab (`keyboardNumber == NUM_KEYBOARDS`), or saves the choice there
      * (`prefs.putBoolean(PREFERRED_KEYBOARD_MM2, false)`).
      */
     @Test
@@ -1282,6 +1282,77 @@ public class testDrivingFromTheKeyboard
         assertEquals((int) (Integer) field("keyboardNumber"), 16, "the window's page is not the last tab");
 
         goToPage(1);
+    }
+
+    /**
+     * A page switch (here the + key) paints its keys once, numbers and colors together from one place: a pass for the
+     * numbers and then one per key for the colors made switching pages lag.  Each pass is counted by the outermost parts
+     * of the keys that asked to be repainted, as Swing paints each of those on its own.
+     *
+     * MUTATION: drop the `grid.repaint()` from `AccessoryKeyboard.showPage`, or call `repaintSwitches()` for
+     * `paintSwitches()` in `switchKeyboard`, and this fails.
+     */
+    @Test
+    public void testAPageSwitchPaintsTheKeysInOnePass() throws Exception
+    {
+        goToPage(1);
+
+        AccessoryKeyboard keys = keys();
+        showing(keys);
+        Component grid = Components.onTheEventThread(() -> keys.number(1).getParent().getParent());
+        List<Long> passes = new java.util.ArrayList<>();
+        javax.swing.RepaintManager before = Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(keys));
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+                {
+                    private final java.util.Set<Component> asked = new java.util.HashSet<>();
+
+                    @Override
+                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+                    {
+                        if (SwingUtilities.isDescendingFrom(c, grid)) this.asked.add(c);
+
+                        super.addDirtyRegion(c, x, y, w, h);
+                    }
+
+                    @Override
+                    public void paintDirtyRegions()
+                    {
+                        if (!this.asked.isEmpty()) passes.add(this.asked.stream().filter(c -> this.asked.stream()
+                            .noneMatch(p -> p != c && SwingUtilities.isDescendingFrom(c, p))).count());
+
+                        this.asked.clear();
+                        super.paintDirtyRegions();
+                    }
+                });
+
+                return null;
+            });
+
+            Keys.press(keyboard(), KeyEvent.VK_EQUALS);
+
+            assertTrue(waitFor(() -> keys.getPage() == 2), "precondition: + did not bring the second tab forward");
+
+            Components.settle();
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(before);
+
+                return null;
+            });
+        }
+
+        goToPage(1);
+
+        assertEquals(passes, java.util.Collections.singletonList(1L),
+            "a page switch painted its keys in these passes, each from this many places");
     }
 
     /**
