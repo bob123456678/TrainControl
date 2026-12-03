@@ -771,6 +771,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 {
                     assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
                     assertNotNull(rig.model.getLayoutFolderHeld(), "precondition: the start held no folder");
+                    assertEquals(autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
+                        + " (gray)"), "precondition: the Autonomy menu, held, does not say so");
                     renamedHere(rig, old);
                     rig.model.setNetworkCommState(true);
                     shown[0] = ui;

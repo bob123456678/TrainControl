@@ -101,7 +101,7 @@ public class AutonomyMenu extends JMenu
         // The question lives on the window (OB-202): `autonomyTopMenu` holds this slot until start-up builds this menu,
         // so it has to be grayed for the same reasons (`TrainControlUI.autonomyMenuIsUsable`: a layout, and not while
         // the connecting notice holds the bar, OB-187).  Not a local layout: on a Central Station layout the menu opens
-        // onto the download.
+        // anyway, onto the download or, while the folder is held, one grayed line.
         setEnabled(ui.autonomyMenuIsUsable());
 
         setToolTipText(AutonomyEditorPanel.wrapped(ui.whyAutonomyIsUnavailable()));
