@@ -7,7 +7,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.Insets;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
@@ -76,15 +77,7 @@ public final class LogPanel extends JPanel
     final JCheckBox infoBox;
     final JCheckBox warningBox;
     final JCheckBox errorBox;
-    final JTextField search = new JTextField(16)
-    {
-        /** As tall as a type's box, so the row keeps its height. */
-        @Override
-        public Dimension getPreferredSize()
-        {
-            return new Dimension(super.getPreferredSize().width, LogPanel.this.infoBox.getPreferredSize().height);
-        }
-    };
+    final JTextField search = new JTextField(16);
     /** The search text in lower case. */
     private String needle = "";
     /** A click elsewhere in the window that left the search the keyboard (its part takes none) gives it to the log. */
@@ -141,24 +134,22 @@ public final class LogPanel extends JPanel
         ToolTipManager.sharedInstance().registerComponent(this.gutter);
         this.scroll.setRowHeaderView(this.gutter);
         setOpaque(false);
-        JPanel boxes = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
-        boxes.setOpaque(false);
-        this.infoBox = box(boxes, "ui.log.showInfo", null);
-        this.warningBox = box(boxes, "ui.log.showWarnings", this.warning);
-        this.errorBox = box(boxes, "ui.log.showErrors", this.error);
-        // The boxes' unscaled font and no margin above or below: as tall as a box, typed text whole at any scale.
-        this.search.setFont(this.infoBox.getFont());
-        Insets margin = this.search.getMargin();
-        this.search.setMargin(new Insets(0, margin.left, 0, margin.right));
+        // The boxes centered on the search, which has the Stats tab filter's font and so its height (MT-1144).
+        JPanel row = new JPanel(new GridBagLayout());
+        row.setOpaque(false);
+        this.infoBox = box(row, "ui.log.showInfo", null);
+        this.warningBox = box(row, "ui.log.showWarnings", this.warning);
+        this.errorBox = box(row, "ui.log.showErrors", this.error);
+        this.search.setFont(UiStyle.TEXT_FONT);
         JPanel find = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         find.setOpaque(false);
         find.add(UiStyle.heading(I18n.t("ui.log.search")));
         find.add(Box.createHorizontalStrut(6));
         find.add(this.search);
-        JPanel row = new JPanel(new BorderLayout());
-        row.setOpaque(false);
-        row.add(boxes);
-        row.add(find, BorderLayout.EAST);
+        GridBagConstraints end = new GridBagConstraints();
+        end.weightx = 1;
+        end.anchor = GridBagConstraints.LINE_END;
+        row.add(find, end);
         searchable();
         add(row, BorderLayout.NORTH);
         add(this.scroll, BorderLayout.CENTER);

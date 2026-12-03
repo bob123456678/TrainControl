@@ -400,6 +400,24 @@ public class testTheLocomotiveUsageStats
     }
 
     /**
+     * The Log tab's Search box has this filter's font and so its height (MT-1144).
+     *
+     * MUTATION: give `LogPanel.search` the type boxes' font, or a type box's height, and this fails.
+     */
+    @Test
+    public void testTheLogSearchHasTheFiltersFontAndHeight() throws Exception
+    {
+        JTextField filter = (JTextField) field(stats, "filterField");
+        JTextField search = (JTextField) field(field(ui, "logView"), "search");
+
+        Object[] measured = Components.onTheEventThread(() -> new Object[] {search.getFont(), filter.getFont(),
+            search.getPreferredSize().height, filter.getPreferredSize().height});
+
+        assertEquals(measured[0], measured[1], "the Log tab's Search font against the Stats filter's");
+        assertEquals(measured[2], measured[3], "the Log tab's Search height against the Stats filter's");
+    }
+
+    /**
      * The usage graph button opens a chart window of its own, which closes without touching the statistics tab.
      *
      * MUTATION: empty `viewUsageGraphActionPerformed` in `LocomotiveStats`, and no window opens.
