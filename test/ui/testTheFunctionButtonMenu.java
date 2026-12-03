@@ -803,7 +803,7 @@ public class testTheFunctionButtonMenu
     {
         javax.swing.JButton key = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
-        assertNotNull(Mouse.ungrabbingTheFirstMenus(1, () -> SettingsWindow.rightClickKey(key)),
+        assertNotNull(Mouse.closingTheFirstMenus(1, true, () -> SettingsWindow.rightClickKey(key)),
             "a key menu closed as it opened did not open again");
     }
 

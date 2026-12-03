@@ -198,7 +198,9 @@ public final class Mouse
 
                 if (seen[0] != null || attempt > 1 || lost.get() == null) return seen[0];
 
-                System.out.println("Mouse: AWT closed the menu of a " + lost.get().getClass().getSimpleName()
+                // The class's name without its package, as an anonymous class has no simple name
+                System.out.println("Mouse: AWT closed the menu of a "
+                    + lost.get().getClass().getName().replaceAll(".*\\.", "")
                     + " as it opened, its window grab ended (OB-514); clicking once more");
             }
         }
@@ -209,26 +211,31 @@ public final class Mouse
     }
 
     /**
-     * Runs `doing` with the first `menus` pop-up menus that open closed again at once, as AWT closes one whose window
-     * grab ends as it opens (OB-514), and gives back what it gave; every menu is closed after.
+     * Runs `doing` with the first `menus` pop-up menus that open closed again at once, by AWT as when their window grab
+     * ends (OB-514) when `ungrab`, else by the app, and gives back what it gave; every menu is closed after.
      */
-    public static <T> T ungrabbingTheFirstMenus(int menus, Supplier<T> doing)
+    public static <T> T closingTheFirstMenus(int menus, boolean ungrab, Supplier<T> doing)
     {
         final int[] left = {menus};
-        final ChangeListener ungrab = e ->
+        final ChangeListener closer = e ->
         {
             MenuElement[] path = MenuSelectionManager.defaultManager().getSelectedPath();
 
             if (left[0] > 0 && path.length == 1 && path[0] instanceof JPopupMenu)
             {
-                Component invoker = ((JPopupMenu) path[0]).getInvoker();
+                JPopupMenu menu = (JPopupMenu) path[0];
+                Component invoker = menu.getInvoker();
 
                 left[0]--;
-                SwingUtilities.invokeLater(() -> invoker.dispatchEvent(new UngrabEvent(invoker)));
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (ungrab) invoker.dispatchEvent(new UngrabEvent(invoker));
+                    else menu.setVisible(false);
+                });
             }
         };
 
-        MenuSelectionManager.defaultManager().addChangeListener(ungrab);
+        MenuSelectionManager.defaultManager().addChangeListener(closer);
 
         try
         {
@@ -236,7 +243,7 @@ public final class Mouse
         }
         finally
         {
-            MenuSelectionManager.defaultManager().removeChangeListener(ungrab);
+            MenuSelectionManager.defaultManager().removeChangeListener(closer);
             closeMenus();
         }
     }
