@@ -1117,7 +1117,7 @@ public class testMockCentralStation
      * the file has it, not what had arrived when the first read returned.  A file that stops arriving for longer than
      * `CS2File.READ_TIMEOUT_MS` (15 s, no shorter for a test) is not claimed here.
      *
-     * MUTATION: in `CS2File.readBody`, read once (`if` for the `while`), and the first piece is taken for the file.
+     * MUTATION: in `CS2File.readBody`, take a short read for the end of the file, and the first piece is taken for it.
      */
     @Test
     public void testAFileSentSlowlyInPiecesIsReadWhole() throws Exception

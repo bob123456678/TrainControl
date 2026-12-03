@@ -447,7 +447,7 @@ public class testWhatTheStationSendsIsHeard
         java.util.function.IntPredicate free = a -> model.getLocList().stream().noneMatch(n ->
             (model.getLocByName(n).getIntUID() & 0x3FFF) == a);
         final int address = java.util.stream.IntStream.range(80, 255).filter(free).findFirst().getAsInt();
-        final MarklinLocomotive train = locomotive("not in the database", address);
+        final MarklinLocomotive train = locomotive("MM2 at the address", address);
         final MarklinLocomotive fence = locomotive("fence", java.util.stream.IntStream.range(address + 1, 255).filter(free)
             .findFirst().getAsInt());
 
