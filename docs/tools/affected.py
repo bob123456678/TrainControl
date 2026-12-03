@@ -31,8 +31,7 @@ KNOWN_OUT = {"core.testAutoDetect"}
 
 # Slow whole-railway runs (FR-212, a release-only tier): listed last, under a "soak" heading, so fast classes run first.
 SOAK = ["core.testSetupDumpComparesBuilds", "core.testAutonomySimulationSanity", "core.testReturnHomeOnRealLayout",
-        "core.testTimetableOnDerivedGraph", "core.testTrainsComeHomeFromAPinnedArrangement",
-        "core.testTrainsComeHomeToTheirPlatforms"]
+        "core.testTimetableOnDerivedGraph", "core.testTrainsComeHomeToTheirPlatforms"]
 
 # CLAUDE.md: a changed file or folder (a path ending, matched whole) calls for these classes (by simple name) whether or
 # not they name it.

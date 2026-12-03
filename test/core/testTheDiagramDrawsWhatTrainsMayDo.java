@@ -1795,16 +1795,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testARouteButtonOnALineTakesADirectionClick() throws Exception
     {
-        File pages = new File(layout, "config/gleisbilder");
-
-        assertTrue(pages.mkdirs() || pages.isDirectory(), "could not create " + pages);
-
-        pageFile = new File(pages, "main.cs2");
-
-        Files.write(pageFile.toPath(), "[gleisbildseite]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
-
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, "file:///" + pageFile.getAbsolutePath().replace('\\', '/'),
-            null);
+        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
 
         // a sensor, track, a sensor, a ROUTE BUTTON on the line, a sensor - and another button beside the line, under it
         Diagrams.feedback(page, 1, 1, 5, 11);

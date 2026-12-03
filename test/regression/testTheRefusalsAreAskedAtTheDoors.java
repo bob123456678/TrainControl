@@ -216,6 +216,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         {"    static void open(TrainControlUI ui, Component source)", AUTONOMY,
             "Import from CSV adds, merges and re-addresses locomotives (FR-049); asked again after its question, as a"
             + " run can begin behind it"},
+        {"    boolean setupTakesLocomotiveEdits(Component c, boolean sync)",
+            AUTONOMY + "|refuseALinkOrSyncWhileEditorOpen(",
+            "a layout folder held since the start is read again here, a reload no run or open editor may have under it"},
         // Not the excluded-page label (`openAutonomyEditorIfItCan`): opening with an editor already open is not refused
         // anywhere (`openLayoutEditor` brings that window forward), and asking the refusal first would show "Close the
         // editor first" in exactly the state that item handles.
@@ -308,24 +311,22 @@ public class testTheRefusalsAreAskedAtTheDoors
     }
 
     /**
-     * The two locomotive write doors ask whether a route drives the locomotive after anything modal, before they
-     * write: the delete confirmation waits long enough for an s88 trigger to start a route, and the Locomotive
-     * Settings window's Save goes through `writeNameAndAddress`, which asks at the write itself and has no dialog
-     * of its own. Read from the source, as the other doors are: a behavioral test would have to hold a modal dialog
-     * open while a route starts.
+     * The two locomotive write doors ask whether a route drives the locomotive (and their other refusals) after
+     * anything modal, before they write: the delete confirmation, or the autonomy setup check's Retry (OB-537), waits
+     * long enough for an s88 trigger to start a route. Read from the source, as the other doors are: a behavioral test
+     * would have to hold a modal dialog open while a route starts.
      *
      * MUTATION: take the second `refuseWhileARouteDrivesIt` out of the delete door, or the only one out of
-     * `writeNameAndAddress`, and this fails naming it.
+     * `writeNameAndAddress`; or ask either door's `setupTakesLocomotiveEdits` after its refusals; and this fails naming
+     * it.
      */
     @Test
     public void testTheRouteRefusalIsAskedAgainAfterTheDialog() throws Exception
     {
-        // The door, what it is for, and what it writes; a door with no question of its own is marked "no dialog" in
-        // its purpose, and must ask before its first write.
+        // The door, what it is for, and what it writes
         String[][] doors =
         {
-            {"    boolean writeNameAndAddress(Component source, Locomotive l,",
-                "renaming or re-addressing a locomotive (no dialog)",
+            {"    boolean writeNameAndAddress(Component source, Locomotive l,", "renaming or re-addressing a locomotive",
                 "this.ui.getModel().changeLocAddress(", "this.ui.getModel().renameLoc("},
             {"    boolean deleteLoc(String value, Component source)", "deleting a locomotive",
                 "this.ui.activeLoc = null;", "this.ui.cutLocomotive = null;", "this.ui.getModel().deleteLoc("},
@@ -349,17 +350,21 @@ public class testTheRefusalsAreAskedAtTheDoors
                 firstWrite = Math.min(firstWrite, at);
             }
 
-            boolean noDialog = door[1].endsWith("(no dialog)");
+            // The last question before the write: the door's own, or the setup check's Retry
+            int dialog = Math.max(body.lastIndexOf("showOptionDialog(", firstWrite),
+                body.lastIndexOf("setupTakesLocomotiveEdits(", firstWrite));
 
-            int dialog = noDialog ? -1 : body.lastIndexOf("showOptionDialog(", firstWrite);
+            assertTrue(dialog >= 0, "precondition: " + door[0] + " no longer asks its question before it writes");
 
-            assertTrue(noDialog || dialog >= 0,
-                "precondition: " + door[0] + " no longer asks its question before it writes");
+            // The last time each refusal is asked before the write, which has to be after the question
+            boolean after = body.lastIndexOf("refuseWhileARouteDrivesIt(", firstWrite) > dialog;
 
-            // The last time it asks before it writes, which has to be after the question
-            int asked = body.lastIndexOf("refuseWhileARouteDrivesIt(", firstWrite);
+            for (String refusal : new String[] {"refuseWhileAutonomyRunning(", "refuseIfNotEditable("})
+            {
+                after &= body.lastIndexOf(refusal, firstWrite) < 0 || body.lastIndexOf(refusal, firstWrite) > dialog;
+            }
 
-            if (asked < 0 || asked < dialog) wrong.add(door[1] + " (" + door[0] + ")");
+            if (!after) wrong.add(door[1] + " (" + door[0] + ")");
         }
 
         assertEquals(wrong.toString(), "[]", "these doors ask whether a running route drives the locomotive only before"
@@ -388,9 +393,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         String source = SourceOf.allCode();
 
         // One of each occurrence is the declaration of the method itself (`refuseWhileAutonomyRunning`'s is `RunGates`').
-        // Three more are ManualSync's seam, which is no door of its own: `Main`'s declaration, and the window's one-line
-        // delegator to `RunGates` (its declaration and its one call); `apply`, which calls it, is a declared door.
-        int seam = 3;
+        // The rest that are no door: each interface's bodiless line (`ManualSync.Main` and the FR-259 ones), and the
+        // window's one-line delegator to `RunGates` (its declaration and its one call); `apply`, which calls it, is a door.
+        int seam = 2 + interfaceLines(source, EDITOR) + interfaceLines(source, AUTONOMY) + interfaceLines(source, GATE);
         int asked = occurrences(source, EDITOR) - 1 + occurrences(source, AUTONOMY) - 1 - seam
             + occurrences(source, GATE) - 1;
 
@@ -592,6 +597,18 @@ public class testTheRefusalsAreAskedAtTheDoors
         }
 
         return found;
+    }
+
+    /** An interface's bodiless lines declaring the refusal `needle` names: they declare it and ask nothing. */
+    private static int interfaceLines(String source, String needle)
+    {
+        java.util.regex.Matcher line = java.util.regex.Pattern.compile("boolean " + java.util.regex.Pattern.quote(needle)
+            + "[^;{()]*\\)?;").matcher(source);
+        int count = 0;
+
+        while (line.find()) count++;
+
+        return count;
     }
 
     private static int occurrences(String source, String needle)

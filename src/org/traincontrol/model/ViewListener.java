@@ -131,6 +131,7 @@ public interface ViewListener
     public String getStationFirmware();
     public String getStationSerial();
     public String getCS3AppUrl();
+    public String getIP();
     public boolean newRoute(String name, List<RouteCommand> route, int s88, Route.s88Triggers s88Trigger, boolean routeEnabled, NodeExpression conditions);
     public boolean editRoute(String name, String newName, List<RouteCommand> route, int s88, Route.s88Triggers s88Trigger, boolean routeEnabled, NodeExpression conditions);
     public Route getRoute(String name);
@@ -302,6 +303,8 @@ public interface ViewListener
      * @return the file's text
      */
     public String exportAccessoryActuationsToCSV();
+    /** Sets every accessory's actuation count back to 0 (FR-289). */
+    public void resetAccessoryActuations();
     public void logf(String key, Object... args);
     /** As {@link #logf(String, Object...)}, at a level the log window marks. */
     public default void logf(java.util.logging.Level level, String key, Object... args)

@@ -20,6 +20,14 @@ final class ReturnHomeMenuItem
     private ReturnHomeMenuItem()
     {
     }
+    /** What the item asks of the main window, besides Return Home's own sentence (FR-259). */
+    interface Main
+    {
+        boolean isAutonomyBusy();
+        boolean isReturnHomeOffered();
+        void requestReturnToHome();
+        String whyReturnHomeIsNotOffered();
+    }
 
     /**
      * Adds the item that sends every locomotive back where it belongs (OB-192).

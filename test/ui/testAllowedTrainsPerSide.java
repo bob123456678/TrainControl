@@ -241,16 +241,7 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 120000)
     public void testTheRowsGrayWithTheirHeadings() throws Exception
     {
-        on(() ->
-        {
-            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
-            for (Side side : new Side[] {Side.W, Side.E})
-            {
-                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
-            }
-        });
-
-        StationSettingsWindow window = opened();
+        StationSettingsWindow window = listedEverywhere();
 
         assertTrue(StationDoors.on(window, "station.whichPerSide"), "precondition: lists per side opened unticked");
         assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");
@@ -265,6 +256,75 @@ public class testAllowedTrainsPerSide
 
         assertTrue(allLive(window, ".through", false), "a run-through row takes clicks with Trains can pass through off");
         assertTrue(allLive(window, ".stop", true), "a stop row grayed with Trains can pass through");
+    }
+
+    /**
+     * Unticking a side under May arrive from grays its stop row, label and choice saying why, and keeps its lists; its
+     * run-through row stays live, as autonomy still applies it, as do the other side's rows; ticking it again brings the
+     * stop row back (FR-291).
+     *
+     * MUTATION: drop `&& !shut` or `!through &&` from `sideRow`'s refill, or set no tooltip there, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testASideTrainsCannotArriveFromGraysItsRows() throws Exception
+    {
+        StationSettingsWindow window = listedEverywhere();
+        String lists = grid();
+        String why = AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut", I18n.t("autosetup.ui.sideW"),
+            I18n.t("autosetup.ui.menuArrivalsGroup")));
+
+        assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");
+
+        StationDoors.press(window, "station.arrive.W");
+
+        assertTrue(Components.onTheEventThread(() -> session.getBarredArrivals(approach).contains(Side.W)),
+            "precondition: unticking the west did not bar it");
+        assertTrue(rowLive(window, "W", ".stop", false), "the stop row of a side trains cannot arrive from takes clicks");
+        assertTrue(rowLive(window, "W", ".through", true), "a barred side's run-through row, which still applies, grayed");
+        assertTrue(rowsLive(window, "E", true), "a row of a side trains arrive from grayed");
+        assertEquals(grid(), lists, "graying a side's rows changed its lists");
+        assertEquals(shown(window, "station.which.W.stop"), I18n.t("autosetup.ui.stationWhichBlack"),
+            "a grayed row does not show its list");
+
+        for (String part : new String[] {".stop.label", ".stop", ".through.label", ".through"})
+        {
+            assertEquals(tip(window, "station.which.W" + part), part.startsWith(".stop") ? why : null,
+                part + " of the west says the wrong thing about being gray");
+            assertEquals(tip(window, "station.which.E" + part), null, part + " of the east says it is gray");
+        }
+
+        StationDoors.press(window, "station.arrive.W");
+
+        assertTrue(rowsLive(window, "W", true), "a side allowed again keeps its rows gray");
+        assertEquals(tip(window, "station.which.W.stop.label"), null, "a side allowed again still says why it is gray");
+    }
+
+    /** Approach's one list and each run-through row on a list, so every row's pencil is live; the window open. */
+    private StationSettingsWindow listedEverywhere() throws Exception
+    {
+        on(() ->
+        {
+            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
+            for (Side side : new Side[] {Side.W, Side.E})
+            {
+                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
+            }
+        });
+
+        StationSettingsWindow window = opened();
+
+        return window;
+    }
+
+    /** Whether both rows of this side are live as wanted. */
+    private static boolean rowsLive(StationSettingsWindow window, String side, boolean wanted)
+    {
+        return rowLive(window, side, ".stop", wanted) && rowLive(window, side, ".through", wanted);
+    }
+
+    private static String tip(StationSettingsWindow window, String name)
+    {
+        return Components.onTheEventThread(() -> Components.named(window, name, JComponent.class).getToolTipText());
     }
 
     /**
@@ -427,6 +487,56 @@ public class testAllowedTrainsPerSide
         assertFalse(showing(window, "station.advancedLine"), "folded, Advanced keeps its hairline");
     }
 
+    /**
+     * Every row under a heading wears an (i) with something to say, on its line right of its label: the rows per side
+     * too, as every other row of their headings does (UI-standards).
+     *
+     * MUTATION: pass `sideRow`'s mark to `formRow` as null again, or leave it out of `sideRows`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testEveryRowUnderAHeadingWearsAnInfoMark() throws Exception
+    {
+        StationSettingsWindow window = opened();
+
+        StationDoors.press(window, "station.whichPerSide");
+
+        List<javax.swing.JLabel> marks = Components.all(window, javax.swing.JLabel.class,
+            l -> l.getIcon() == org.traincontrol.gui.InfoMark.icon() && l.isShowing());
+        List<String> bare = new java.util.ArrayList<>();
+
+        for (String[] heading : HEADED)
+        {
+            for (int i = 1; i < heading.length; i++)
+            {
+                java.awt.Rectangle label = bounds(window, heading[i]);
+
+                if (Components.onTheEventThread(() -> marks.stream().noneMatch(mark ->
+                {
+                    java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(mark.getParent(), mark.getBounds(), window);
+
+                    return at.x >= label.getMaxX() && at.getCenterY() >= label.y && at.getCenterY() <= label.getMaxY()
+                        && mark.getToolTipText() != null && !mark.getToolTipText().isEmpty();
+                }))) bare.add(heading[i]);
+            }
+        }
+
+        assertTrue(bare.isEmpty(), "rows with no (i), or one that says nothing: " + bare);
+
+        // Unticked, the rows per side go with their marks: no (i) is left on a line of its own
+        StationDoors.press(window, "station.whichPerSide");
+
+        assertEquals((long) Components.onTheEventThread(() ->
+        {
+            java.awt.Container form = Components.named(window, "station.form", java.awt.Container.class);
+            java.awt.GridBagLayout grid = (java.awt.GridBagLayout) form.getLayout();
+            List<java.awt.Component> parts = java.util.Arrays.asList(form.getComponents());
+
+            return parts.stream().filter(mark -> mark.isVisible() && marks.contains(mark) && parts.stream().noneMatch(other ->
+                other != mark && other.isVisible() && grid.getConstraints(other).gridy == grid.getConstraints(mark).gridy))
+                .count();
+        }), 0L, "(i) marks left alone on their lines once unticked");
+    }
+
     /** A part's bounds in the window: a showing label by its bundle key, or a part by its name. */
     private static java.awt.Rectangle bounds(StationSettingsWindow window, String keyOrName)
     {
@@ -445,12 +555,14 @@ public class testAllowedTrainsPerSide
     /** Whether every row of this kind (".stop" or ".through") is live as wanted: its label, choice, pencil and names. */
     private static boolean allLive(StationSettingsWindow window, String kind, boolean wanted)
     {
-        for (String side : new String[] {"W", "E"})
+        return rowLive(window, "W", kind, wanted) && rowLive(window, "E", kind, wanted);
+    }
+
+    private static boolean rowLive(StationSettingsWindow window, String side, String kind, boolean wanted)
+    {
+        for (String part : new String[] {".label", "", ".choose", ".names"})
         {
-            for (String part : new String[] {".label", "", ".choose", ".names"})
-            {
-                if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
-            }
+            if (StationDoors.live(window, "station.which." + side + kind + part) != wanted) return false;
         }
 
         return true;

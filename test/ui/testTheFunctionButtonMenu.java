@@ -1,6 +1,7 @@
 package ui;
 
 import java.awt.Color;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.swing.AbstractButton;
@@ -168,36 +169,424 @@ public class testTheFunctionButtonMenu
     // The right-click
 
     /**
-     * A right click on a function button opens the Locomotive Settings window on the Functions tab, on that function,
-     * with no menu in between.  A function the train does not have opens nothing.
+     * Edit Functions... from a function button's menu opens the Locomotive Settings window on the Functions tab, on that
+     * function; from the name, or from a function the train does not have, on F0 (FR-281).
      *
-     * MUTATION: in `TrainControlUI.EditFunction`, drop the `b.isEnabled()` test, or aim the window at `fNumber + 1`,
-     * and this fails.
+     * MUTATION: in `TrainControlUI.EditFunction`, drop the `b.isEnabled()` test or aim at `fNumber + 1`; or open Edit
+     * Functions... on null rather than F0 in `LocomotiveButtonContextMenu.addTop`, and this fails.
      */
     @Test
-    public void testARightClickOpensTheFunctionsTabOnThatFunction() throws Exception
+    public void testEditFunctionsOpensTheTabOnThatFunction() throws Exception
     {
-        assertNull(rightClick(button(F), 1500), "a right click on F" + F + " opened a menu: the old menu is meant to be gone");
+        editFunctionsFrom(button(F));
 
-        assertNotNull(SettingsWindow.awaited(), "a right click on F" + F + " opened no window");
+        assertNotNull(SettingsWindow.awaited(), "Edit Functions... from F" + F + " opened no window");
         assertEquals(SettingsWindow.tabShowing(), 1, "the window did not open on the Functions tab");
+        assertEquals(selectedRow(), F, "the Functions tab is not on F" + F);
 
-        JTable table = SettingsWindow.part("functions.table", JTable.class);
-
-        assertEquals((int) Components.onTheEventThread(table::getSelectedRow), F, "the Functions tab is not on F" + F);
-
-        SettingsWindow.closeIfOpen();
-
-        // F30 is past the 29 functions of a DCC decoder: grayed, and a right click on it opens nothing
+        // F30 is past the 29 functions of a DCC decoder: grayed, so its menu opens on F0 as the name's does
         final JToggleButton beyond = button(30);
 
         assertFalse(Components.onTheEventThread(beyond::isEnabled), "precondition: F30 is enabled on a DCC train");
 
-        rightClick(beyond, 1500);
+        for (java.awt.Component door : new java.awt.Component[] {name(), beyond})
+        {
+            SettingsWindow.closeIfOpen();
 
-        Components.settle();
+            String which = door == beyond ? "F30" : "the name";
 
-        assertNull(SettingsWindow.showing(), "a right click on a grayed function button opened the window");
+            editFunctionsFrom(door);
+
+            assertNotNull(SettingsWindow.awaited(), "Edit Functions... from " + which + " opened no window");
+            assertEquals(selectedRow(), 0, "Edit Functions... from " + which + " is not on F0");
+        }
+    }
+
+    /**
+     * Every door on the active locomotive opens the same menu, the same items in the same order with the same keys: the
+     * line above the name, the name, the picture, a function button, and the wrench's left and right click.  The key's
+     * menu starts with the same first two items (FR-281).
+     *
+     * MUTATION: put a door back on its old direct jump in `TrainControlUI` (the name, the picture, `EditFunction`, the
+     * wrench's either click), give the line above the name no menu or open it on a left click there or in `EditFunction`,
+     * or build the key menu's top apart from `addTop`.
+     */
+    @Test
+    public void testEveryDoorOpensTheSameMenu() throws Exception
+    {
+        boolean powerWas = model.getPowerState(), f3Was = loc.getF(F);
+
+        SettingsWindow.power(ui, model, false);
+
+        java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
+
+        java.util.List<String> menu = java.util.Arrays.asList(item("loc.ui.menuChangeLocomotive", "choose a locomotive"),
+            "|", item("loc.ui.menuEditLocomotive", "locomotive settings"), item("loc.ui.menuEditFunctions", null), "|",
+            item("loc.ui.menuChangeIcon", null));
+
+        java.awt.Component[] doors = {(java.awt.Component) Reflect.get(TrainControlUI.class, ui, "currentKeyRow"), name(),
+            (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "locIcon"), button(F), wrench, wrench};
+
+        String[] said = {"the line above the name", "the name", "the picture", "F" + F, "the wrench's left click",
+            "the wrench's right click"};
+
+        try
+        {
+            for (int door = 0; door < doors.length; door++)
+            {
+                if (doors[door] == wrench)
+                {
+                    // Shown as a hover with the power off shows it, and released on with no pointer entering, which
+                    // would ask the real pointer and hide it again
+                    int button = door == 4 ? MouseEvent.BUTTON1 : MouseEvent.BUTTON3;
+
+                    Components.onTheEventThread(() ->
+                    {
+                        wrench.setVisible(true);
+                        wrench.dispatchEvent(new MouseEvent(wrench, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+                            5, 5, 1, button == MouseEvent.BUTTON3, button));
+
+                        return null;
+                    });
+
+                    Components.waitFor(() -> Components.popupShowing() != null, WAIT);
+                }
+                else
+                {
+                    // An earlier claim can leave the F20-F31 tab in front
+                    Components.select(doors[door]);
+                    Mouse.rightClick(doors[door], WAIT);
+                }
+
+                JPopupMenu opened = Components.popupShowing();
+
+                assertNotNull(opened, said[door] + " opened no menu");
+                assertEquals(itemsOf(opened), menu, "the menu from " + said[door] + " is not the locomotive menu");
+                assertNull(SettingsWindow.showing(), said[door] + " opened a window as well");
+
+                Mouse.closeMenus();
+            }
+
+            // A left click on the line or on a function button is no door: F3 toggles, as before
+            for (int door : new int[] {0, 3})
+            {
+                Mouse.click(doors[door]);
+                Components.settle();
+
+                assertNull(Components.popupShowing(), "a left click on " + said[door] + " opened a menu");
+            }
+
+            assertTrue(Components.waitFor(() -> loc.getF(F) != f3Was, WAIT), "a left click on F" + F + " did not toggle it");
+
+            JPopupMenu keyMenu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+
+            assertNotNull(keyMenu, "the key opened no menu");
+            assertEquals(itemsOf(keyMenu).subList(0, 3), menu.subList(0, 3), "the key menu's top is not the locomotive menu's");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                wrench.setVisible(false);
+
+                return null;
+            });
+
+            // The power and F3 as they were, for the claims after this one
+            SettingsWindow.power(ui, model, powerWas);
+            loc.setF(F, f3Was);
+        }
+    }
+
+    /**
+     * The picture's wrench stays while the menu it or the picture opened is showing, though the menu takes the pointer
+     * from the picture; once the menu closes it shows only with the pointer over the picture.  The menu from the name
+     * leaves it hidden, and with the power on the picture's menu does not show it (FR-281).
+     *
+     * MUTATION: hold the wrench for no door, for the picture alone or for every door, keep holding it once the menu has
+     * closed, skip the look at the pointer then, or hold it whatever the power, and this fails.
+     */
+    @Test
+    public void testTheWrenchStaysWhileItsMenuIsOpen() throws Exception
+    {
+        boolean powerWas = model.getPowerState();
+
+        java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
+        java.awt.Component picture = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "locIcon");
+
+        // Where the pointer is, said rather than moved, as the hidden desktop's pointer is nowhere near the picture
+        java.lang.reflect.Field pointer = Reflect.field(TrainControlUI.class, "pointerOnThePicture");
+        Object realPointer = pointer.get(ui);
+
+        try
+        {
+            SettingsWindow.power(ui, model, false);
+
+            boolean[] both = {false, true};
+
+            for (boolean fromTheWrench : both) for (boolean overAtClose : both)
+            {
+                String door = fromTheWrench ? "the wrench's click" : "the picture's right-click";
+
+                pointerOnThePicture(pointer, true);
+                Mouse.enter(picture);
+                Components.settle();
+
+                assertTrue(wrench.isVisible(), "the wrench did not show with the pointer over the picture");
+
+                JPopupMenu opened = fromTheWrench ? Mouse.menuBy(() -> Mouse.release(wrench, MouseEvent.BUTTON1), WAIT)
+                    : Mouse.rightClick(picture, WAIT);
+
+                assertNotNull(opened, door + " opened no menu");
+
+                // The menu takes the pointer: the picture hears it leave
+                pointerOnThePicture(pointer, false);
+                Mouse.exit(picture);
+                Components.settle();
+
+                assertTrue(wrench.isVisible(), "the wrench went while the menu from " + door + " was open");
+
+                pointerOnThePicture(pointer, overAtClose);
+                Mouse.closeMenus();
+                Components.settle();
+
+                assertEquals(wrench.isVisible(), overAtClose, "the menu from " + door + " closed with the pointer "
+                    + (overAtClose ? "over the picture, and the wrench went" : "away, and the wrench stayed"));
+            }
+
+            // FROM THE NAME the wrench stays hidden
+            pointerOnThePicture(pointer, false);
+            Mouse.exit(picture);
+            Components.settle();
+
+            assertNotNull(Mouse.rightClick(name(), WAIT), "the name opened no menu");
+            Components.settle();
+            assertFalse(wrench.isVisible(), "the menu from the name showed the wrench");
+            Mouse.closeMenus();
+
+            // WITH THE POWER ON the picture's menu does not show it (MT-591)
+            SettingsWindow.power(ui, model, true);
+            pointerOnThePicture(pointer, true);
+
+            assertNotNull(Mouse.rightClick(picture, WAIT), "with the power on the picture opened no menu");
+            Components.settle();
+            assertFalse(wrench.isVisible(), "with the power on the picture's menu showed the wrench");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+            pointer.set(ui, realPointer);
+
+            Components.onTheEventThread(() ->
+            {
+                wrench.setVisible(false);
+
+                return null;
+            });
+
+            SettingsWindow.power(ui, model, powerWas);
+        }
+    }
+
+    /** Says whether the pointer is over the picture, as the window asks it. */
+    private static void pointerOnThePicture(java.lang.reflect.Field pointer, boolean over) throws Exception
+    {
+        pointer.set(ui, (java.util.function.BooleanSupplier) () -> over);
+    }
+
+    /**
+     * Change Icon... waits for the power off (OB-392): with it on the item is grayed and says why, with it off the item
+     * opens the icon chooser, answered with a picture that cannot be read, so its refusal says the chooser opened; and
+     * chosen after the power came on with the menu open, it opens nothing.
+     *
+     * MUTATION: enable Change Icon... whatever the power in `LocomotiveButtonContextMenu.addTop`, drop its tooltip, or
+     * drop the power check in its action.
+     */
+    @Test
+    public void testChangeIconWaitsForThePowerOff() throws Exception
+    {
+        boolean cropWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
+        boolean powerWas = model.getPowerState();
+        File unreadable = new File(folder, "unreadable.png");
+
+        java.nio.file.Files.write(unreadable.toPath(), "a png in name only".getBytes("UTF-8"));
+
+        try
+        {
+            TrainControlUI.getPrefs().putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
+
+            SettingsWindow.power(ui, model, true);
+
+            JMenuItem on = changeIcon();
+
+            assertFalse(on.isEnabled(), "Change Icon... is offered with the power on");
+            assertEquals(on.getToolTipText(), I18n.t("loc.ui.tooltip.powerOffToManageIcon"), "the grayed item does not say why");
+
+            Mouse.closeMenus();
+
+            SettingsWindow.power(ui, model, false);
+
+            JMenuItem off = changeIcon();
+
+            assertTrue(off.isEnabled(), "Change Icon... is grayed with the power off");
+            assertNull(off.getToolTipText(), "Change Icon... still says to turn the power off");
+
+            try (Answering answering = Answering.start(message -> null).choosing(unreadable))
+            {
+                Mouse.choose(off);
+
+                assertTrue(answering.awaitAsked(1, 10000), "Change Icon... did not open the icon chooser");
+            }
+
+            // The power coming on while the menu is open keeps the chooser shut
+            JMenuItem stale = changeIcon();
+
+            assertTrue(stale.isEnabled(), "precondition: Change Icon... is grayed with the power off");
+
+            SettingsWindow.power(ui, model, true);
+
+            try (Answering answering = Answering.start(message -> null).choosing(unreadable))
+            {
+                Mouse.choose(stale);
+                Components.settle();
+
+                // A chooser it opened is on screen by now, or already read by the watcher: no wait needed
+                boolean showing = Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                    .anyMatch(w -> w.isShowing() && Components.find(w, javax.swing.JFileChooser.class, null) != null));
+
+                assertTrue(!showing && answering.choosers().isEmpty(), "Change Icon... opened the icon chooser after the"
+                    + " power came on");
+            }
+        }
+        finally
+        {
+            TrainControlUI.getPrefs().putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, cropWas);
+
+            SettingsWindow.power(ui, model, powerWas);
+
+            unreadable.delete();
+        }
+    }
+
+    /**
+     * An empty key's menu has only Change Locomotive... above Copy.  With no locomotive on the key, the name says to
+     * click it, and no tooltip offers a menu; a click opens the chooser and a right-click opens no menu.  Once a
+     * locomotive shows, the tooltip comes back.  The name shows the hand throughout, as a click opens the chooser
+     * (FR-281, MT-1133).
+     *
+     * MUTATION: drop the name's hand from the `TrainControlUI` constructor; drop the tooltip's removal from the
+     * no-locomotive branch of `renderActiveLoc`, keep the missing tooltip for a locomotive, or let `addTop` go on with
+     * no locomotive.
+     */
+    @Test
+    public void testTheEmptyRowShowsTheHandAndOpensTheChooser() throws Exception
+    {
+        javax.swing.JLabel name = (javax.swing.JLabel) name();
+        JButton empty = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_B);
+
+        assertNull(ui.getButtonLocomotive(empty), "precondition: key B holds a locomotive");
+        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+            "the name shows no hand with a locomotive on it");
+
+        // The empty key's own menu: Change Locomotive... alone above Copy and Paste
+        JPopupMenu keyMenu = SettingsWindow.rightClickKey(empty);
+
+        assertNotNull(keyMenu, "the empty key opened no menu");
+        assertEquals(itemsOf(keyMenu).subList(0, 3), java.util.Arrays.asList(item("loc.ui.menuChangeLocomotive",
+            "choose a locomotive"), "|", I18n.t("loc.ui.menuCopyLocomotive")), "the empty key's menu is not picture E's");
+
+        Mouse.closeMenus();
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                empty.doClick(0);
+
+                return null;
+            });
+
+            String click = I18n.t("loc.ui.labelNoLocomotiveClickHere");
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> click.equals(name.getText())), WAIT),
+                "precondition: the empty key did not empty the row");
+            assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+                "the empty row's name does not show the hand");
+            assertNull(Components.onTheEventThread(name::getToolTipText), "the empty row's name offers a menu it has not");
+
+            assertNull(Mouse.rightClick(name, 1000), "a right click on the empty row opened a menu");
+
+            Mouse.click(name);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> ui.getLocSelector().isShowing()), WAIT),
+                "a click on the empty row did not open the locomotive chooser");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (ui.getLocSelector() != null) ui.getLocSelector().setVisible(false);
+
+                return null;
+            });
+
+            showTheTrain();
+        }
+
+        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+            "the hand went once a locomotive showed");
+        assertEquals(Components.onTheEventThread(name::getToolTipText), I18n.t("ui.main.tooltip.locName"),
+            "the name's tooltip did not come back once a locomotive showed");
+    }
+
+    /** An item of the locomotive menu as `itemsOf` words it: its text and the key its shortcut row binds. */
+    private static String item(String text, String row)
+    {
+        return I18n.t(text) + (row == null ? "" : " " + TrainControlUI.KeyShortcuts.named(row).stroke());
+    }
+
+    /** A menu's items in order, a divider as "|". */
+    private static java.util.List<String> itemsOf(JPopupMenu menu)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.util.List<String> out = new java.util.ArrayList<>();
+
+            for (java.awt.Component c : menu.getComponents())
+            {
+                if (c instanceof javax.swing.JSeparator) out.add("|");
+                else if (c instanceof JMenuItem) out.add(((JMenuItem) c).getText()
+                    + (((JMenuItem) c).getAccelerator() == null ? "" : " " + ((JMenuItem) c).getAccelerator()));
+            }
+
+            return out;
+        });
+    }
+
+    /** Change Icon... in the menu a right-click on the name opens. */
+    private static JMenuItem changeIcon() throws Exception
+    {
+        JPopupMenu menu = Mouse.rightClick(name(), WAIT);
+
+        assertNotNull(menu, "the name opened no menu");
+
+        JMenuItem item = (JMenuItem) Components.withText(menu, I18n.t("loc.ui.menuChangeIcon"));
+
+        assertNotNull(item, "the locomotive menu has no Change Icon...");
+
+        return item;
+    }
+
+    private static java.awt.Component name() throws Exception
+    {
+        return (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "ActiveLocLabel");
+    }
+
+    private static int selectedRow()
+    {
+        JTable table = SettingsWindow.part("functions.table", JTable.class);
+
+        return Components.onTheEventThread(table::getSelectedRow);
     }
 
     /** Whether the Functions table has this function's row selected and wholly inside what it shows. */
@@ -220,7 +609,7 @@ public class testTheFunctionButtonMenu
     {
         final int high = 28;
 
-        rightClick(button(high));
+        editFunctionsFrom(button(high));
 
         assertNotNull(SettingsWindow.awaited(), "a right click on F" + high + " opened no window");
 
@@ -238,7 +627,7 @@ public class testTheFunctionButtonMenu
             return null;
         });
 
-        rightClick(button(25));
+        editFunctionsFrom(button(25));
 
         assertTrue(Components.waitFor(() -> SettingsWindow.tabShowing() == 1, WAIT), "the window stayed on its other tab");
         assertTrue(Components.waitFor(() -> rowOnShow(SettingsWindow.part("functions.table", JTable.class), 25), WAIT),
@@ -252,7 +641,7 @@ public class testTheFunctionButtonMenu
             return null;
         });
 
-        rightClick(button(F));
+        editFunctionsFrom(button(F));
 
         assertTrue(Components.waitFor(() -> rowOnShow(SettingsWindow.part("functions.table", JTable.class), F), WAIT),
             "F" + F + " is not on show after the table was scrolled to the bottom");
@@ -500,6 +889,21 @@ public class testTheFunctionButtonMenu
             "the grayed item does not say why");
     }
 
+    /**
+     * A key menu closed as it opens, as AWT closes it when the window's focus goes to the app's hidden locomotive list
+     * and so ends the menu's window grab, opens on a second click (OB-514).
+     *
+     * MUTATION: drop the second click from `Mouse.menuBy` and this fails.
+     */
+    @Test
+    public void testAKeyMenuClosedAsItOpensOpensAgain() throws Exception
+    {
+        javax.swing.JButton key = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+
+        assertNotNull(Mouse.closingTheFirstMenus(1, true, () -> SettingsWindow.rightClickKey(key)),
+            "a key menu closed as it opened did not open again");
+    }
+
     // A picture of one's own for the button
 
     /**
@@ -685,20 +1089,12 @@ public class testTheFunctionButtonMenu
         }
     }
 
-    /** A right click that is to open the Settings window: waits for the window, not for a menu. */
-    private static void rightClick(JToggleButton button)
+    /** Edit Functions... from the menu of a right click on this door, and the window it opens. */
+    private static void editFunctionsFrom(java.awt.Component door)
     {
-        rightClick(button, 0);
+        SettingsWindow.fromTheLocomotiveMenu(door, I18n.t("loc.ui.menuEditFunctions"));
 
         Components.waitFor(() -> SettingsWindow.showing() != null, WAIT);
-    }
-
-    /** A right click, and the menu it opened within `millis`, or null. */
-    private static JPopupMenu rightClick(JToggleButton button, long millis)
-    {
-        Components.select(button);
-
-        return Mouse.rightClick(button, millis);
     }
 
     /** Opens the key's menu and chooses an item of it. */
@@ -718,9 +1114,9 @@ public class testTheFunctionButtonMenu
     /** The right-click on a function's button, and the window it opens. */
     private static void openTheTab(int function) throws Exception
     {
-        rightClick(button(function));
+        editFunctionsFrom(button(function));
 
-        assertNotNull(SettingsWindow.awaited(), "a right click on F" + function + " opened no window");
+        assertNotNull(SettingsWindow.awaited(), "Edit Functions... from F" + function + " opened no window");
 
         // Its icons load after it opens, and choosing one before they have replaced the list is lost
         Components.settle();

@@ -340,104 +340,65 @@ public class testRoutes
         String commandOpposite6 = RouteCommand.RouteCommandAccessory(50, MM2, false).toLine(model.getAccessoryByAddress(50, MarklinAccessory.accessoryDecoderType.MM2));
 
         // Test 1: (Switch 60,turn Feedback 10,1) OR Feedback 10,0
-        String expr1 = "(" + command1 + "\nAND\n" + command2 + ")\nOR\n" + commandOpposite2;
-        NodeExpression node1 = NodeExpression.fromTextRepresentation(expr1, model);
-        assertTrue(node1.evaluate(model));
+        assertTrue(holds("(" + command1 + "\nAND\n" + command2 + ")\nOR\n" + commandOpposite2));
 
         // Test 2: (Switch 60,turn Feedback 10,1)
-        String expr2 = "(" + command1 + "\nAND\n" + command2 + ")";
-        NodeExpression node2 = NodeExpression.fromTextRepresentation(expr2, model);
-        assertTrue(node2.evaluate(model));
+        assertTrue(holds("(" + command1 + "\nAND\n" + command2 + ")"));
 
         // Test 3: Switch 60,turn Feedback 6,0
-        String expr3 = command1 + "\nAND\n" + command3;
-        NodeExpression node3 = NodeExpression.fromTextRepresentation(expr3, model);
-        assertTrue(node3.evaluate(model));
+        assertTrue(holds(command1 + "\nAND\n" + command3));
 
         // Test 4: Switch 60,turn OR (Feedback 6,0 Switch 55,straight)
-        String expr4 = command1 + "\nOR\n(" + command3 + "\nAND\n" + command4 + ")";
-        NodeExpression node4 = NodeExpression.fromTextRepresentation(expr4, model);
-        assertTrue(node4.evaluate(model));
+        assertTrue(holds(command1 + "\nOR\n(" + command3 + "\nAND\n" + command4 + ")"));
 
         // Test 5: (Switch 60,turn Feedback 10,1 Feedback 6,0 Switch 55,straight) should be true
-        String expr5 = "(" + command1 + " AND " + command2 + " AND " + command3 + " AND " + command4 + ")";
-        NodeExpression node5 = NodeExpression.fromTextRepresentation(expr5, model);
-        assertTrue(node5.evaluate(model));
+        assertTrue(holds("(" + command1 + " AND " + command2 + " AND " + command3 + " AND " + command4 + ")"));
 
         // Test 6: (Switch 60,turn) OR (Feedback 10,1 Switch 55,straight) should be true
-        String expr6 = "(" + command1 + ")\nOR\n(" + command2 + "\nAND\n" + command4 + ")";
-        NodeExpression node6 = NodeExpression.fromTextRepresentation(expr6, model);
-        assertTrue(node6.evaluate(model));
+        assertTrue(holds("(" + command1 + ")\nOR\n(" + command2 + "\nAND\n" + command4 + ")"));
 
         // Test 7: (Feedback 10,1 Switch 55,straight) OR (Feedback 6,0) should be true
-        String expr7 = "(" + command2 + "\nAND\n" + command4 + ")\nOR\n(" + commandOpposite3 + ")";
-        NodeExpression node7 = NodeExpression.fromTextRepresentation(expr7, model);
-        assertTrue(node7.evaluate(model));
+        assertTrue(holds("(" + command2 + "\nAND\n" + command4 + ")\nOR\n(" + commandOpposite3 + ")"));
 
         // Test 7a: (Feedback 10,1 Switch 55,turn) OR (Feedback 6,0) should be false
-        String expr7a = "(" + command2 + "\nAND\n" + commandOpposite4 + ")\nOR\n(" + commandOpposite3 + ")";
-        NodeExpression node7a = NodeExpression.fromTextRepresentation(expr7a, model);
-        assertFalse(node7a.evaluate(model));
+        assertFalse(holds("(" + command2 + "\nAND\n" + commandOpposite4 + ")\nOR\n(" + commandOpposite3 + ")"));
 
         // Test 8: Feedback 10,1 (Feedback 6,0 OR Switch 55,straight) should be true
-        String expr8 = command2 + "\nAND \n(" + command3 + "\nOR\n" + command4 + ")";
-        NodeExpression node8 = NodeExpression.fromTextRepresentation(expr8, model);
-        assertTrue(node8.evaluate(model));
+        assertTrue(holds(command2 + "\nAND \n(" + command3 + "\nOR\n" + command4 + ")"));
 
         // Test 8a: Feedback 10,0 (Feedback 6,1 OR Switch 55,turn) should be false
-        String expr8a = commandOpposite2 + " \n AND \n(" + commandOpposite3 + "\nOR\n" + commandOpposite4 + ")";
-        NodeExpression node8a = NodeExpression.fromTextRepresentation(expr8a, model);
-        assertFalse(node8a.evaluate(model));
+        assertFalse(holds(commandOpposite2 + " \n AND \n(" + commandOpposite3 + "\nOR\n" + commandOpposite4 + ")"));
 
         // Test 9: Switch 60,turn Switch 60,straight should be false
-        String expr9 = command1 + " AND " + commandOpposite1;
-        NodeExpression node9 = NodeExpression.fromTextRepresentation(expr9, model);
-        assertFalse(node9.evaluate(model));
+        assertFalse(holds(command1 + " AND " + commandOpposite1));
 
         // Test 10: (Feedback 10,1 Feedback 4,1) OR Switch 55,straight should be true
-        String expr10 = "(" + command2 + " AND " + command5 + ")\nOR\n" + command4;
-        NodeExpression node10 = NodeExpression.fromTextRepresentation(expr10, model);
-        assertTrue(node10.evaluate(model));
+        assertTrue(holds("(" + command2 + " AND " + command5 + ")\nOR\n" + command4));
 
         // Test 11: (Feedback 10,1 Feedback 4,1) (Switch 60,straight) should be false
-        String expr11 = "(" + command2 + " AND \n" + command5 + ") AND \n" + commandOpposite1;
-        NodeExpression node11 = NodeExpression.fromTextRepresentation(expr11, model);
-        assertFalse(node11.evaluate(model));
+        assertFalse(holds("(" + command2 + " AND \n" + command5 + ") AND \n" + commandOpposite1));
 
         // Test 12: (Switch 50,turn) (Switch 55,straight) should be true
-        String expr12 = "(" + command6 + ") AND \n" + command4;
-        NodeExpression node12 = NodeExpression.fromTextRepresentation(expr12, model);
-        assertTrue(node12.evaluate(model));
+        assertTrue(holds("(" + command6 + ") AND \n" + command4));
 
         // Test 13: (Switch 50,turn) (Switch 50,straight) should be false
-        String expr13 = "(" + command6 + ") AND \n" + commandOpposite6;
-        NodeExpression node13 = NodeExpression.fromTextRepresentation(expr13, model);
-        assertFalse(node13.evaluate(model));
+        assertFalse(holds("(" + command6 + ") AND \n" + commandOpposite6));
 
         // Test 14: Feedback 10,1 AND (Switch 50,turn OR Switch 55,straight) should be true
-        String expr14 = command2 + " AND \n(" + command6 + "\nOR\n" + command4 + ")";
-        NodeExpression node14 = NodeExpression.fromTextRepresentation(expr14, model);
-        assertTrue(node14.evaluate(model));
+        assertTrue(holds(command2 + " AND \n(" + command6 + "\nOR\n" + command4 + ")"));
 
         // Test 15: Feedback 10,1 AND (Switch 50,straight OR Switch 55,turn) should be false
-        String expr15 = command2 + " AND \n(" + commandOpposite6 + "\nOR\n" + commandOpposite4 + ")";
-        NodeExpression node15 = NodeExpression.fromTextRepresentation(expr15, model);
-        assertFalse(node15.evaluate(model));
+        assertFalse(holds(command2 + " AND \n(" + commandOpposite6 + "\nOR\n" + commandOpposite4 + ")"));
 
         // Test 16: (Switch 50,turn Feedback 4,1) AND (Switch 60,turn Feedback 10,1) should be true
-        String expr16 = "(" + command6 + " AND \n" + command5 + ") AND \n(" + command1 + " AND \n" + command2 + ")";
-        NodeExpression node16 = NodeExpression.fromTextRepresentation(expr16, model);
-        assertTrue(node16.evaluate(model));
+        assertTrue(holds("(" + command6 + " AND \n" + command5 + ") AND \n(" + command1 + " AND \n" + command2 + ")"));
 
         // Test 17: (Switch 50,turn Feedback 4,0) AND (Switch 60,turn Feedback 10,1) should be false
-        String expr17 = "(" + command6 + " AND \n" + commandOpposite3 + ") AND \n(" + command1 + " AND \n" + command2 + ")";
-        NodeExpression node17 = NodeExpression.fromTextRepresentation(expr17, model);
-        assertFalse(node17.evaluate(model));
+        assertFalse(holds("(" + command6 + " AND \n" + commandOpposite3 + ") AND \n(" + command1 + " AND \n" + command2
+            + ")"));
 
         // Test 18: (Switch 50,turn) AND (Switch 65,turn) should be true
-        String expr18 = "(" + command6 + ") AND \n" + command7;
-        NodeExpression node18 = NodeExpression.fromTextRepresentation(expr18, model);
-        assertTrue(node18.evaluate(model));
+        assertTrue(holds("(" + command6 + ") AND \n" + command7));
     }
 
     /**
@@ -2242,7 +2203,7 @@ public class testRoutes
         assertEquals(saved.getCommandConfig().get(RouteCommand.KEY_DIRECTION), DIR_FORWARD.toString(),
             "3.1.2 would not read the database's reversal as Forward: " + saved);
         assertTrue(saved.isLocomotiveReverse(), "this version read its own save as something else: " + saved);
-        assertTrue(saved.toString().startsWith("Loc. Stop & Reverse Direction:"), "the log names the reversal as something"
+        assertTrue(saved.toString().startsWith("Locomotive Stop & Reverse Direction:"), "the log names the reversal as something"
             + " else: " + saved);
     }
 
@@ -2368,5 +2329,11 @@ public class testRoutes
             if (model.getLocByName(loc) != null) model.deleteLoc(loc);
             if (model.getLocByName(renamed) != null) model.deleteLoc(renamed);
         }
+    }
+
+    /** Whether the condition written as text holds on the model now. */
+    private static boolean holds(String expression) throws Exception
+    {
+        return NodeExpression.fromTextRepresentation(expression, model).evaluate(model);
     }
 }

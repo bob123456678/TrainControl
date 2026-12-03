@@ -82,6 +82,7 @@ public class testEveryLanguageFitsTheSettingsWindows
             LocomotiveSettingsWindow window = SettingsWindow.awaited();
 
             assertNotNull(window, "Locomotive Settings is not on screen");
+            functionIconsLoaded();
 
             List<String> found = LanguageFit.measureNow(LEDGER, "loc-settings", language, window, 30);
             List<String> menu = Components.onTheEventThread(() -> LanguageFit.popupMenu(rowMenu(window),
@@ -117,15 +118,19 @@ public class testEveryLanguageFitsTheSettingsWindows
      * Station Settings, its settings tab with the station row table and its train tab with a train on the station, fits
      * in every language, Advanced open with Allowed trains' row and with its grid per side; the German row headings,
      * the German and Polish Arrived, the Polish Presets and in every language Per side... and Run through are named.
-     * Every pencil's X shows, a gap clear of its pencil and inside the window as it opens, its narrowest (FR-263).
+     * Every pencil's X shows, a gap clear of its pencil and inside the window as it opens, its narrowest (FR-263).  No
+     * drop-down is wider than its longest choice, and each pencil sits right after its setting (OB-555).
      *
-     * MUTATION: see the class; for the X, take the gap out of `StationSettingsWindow.withReset`, and this fails.
+     * MUTATION: see the class; for the X, take the gap out of `StationSettingsWindow.withReset`; for the lists, give the
+     * May depart lists `fill = HORIZONTAL` again in `fillDepart`; for the pencils, put a guard's pencil in the row's last
+     * column again in `guardRow`; and this fails.
      */
     @Test(timeOut = 240000)
     public void testStationSettingsFitsInEveryLanguage() throws Exception
     {
         List<String> unseen = new ArrayList<>();
         List<String> crowded = new ArrayList<>();
+        List<String> loose = new ArrayList<>();
 
         Map<String, List<String>> clipped = LanguageFit.everyLanguage(language ->
         {
@@ -155,9 +160,11 @@ public class testEveryLanguageFitsTheSettingsWindows
                 Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
                 found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
                 crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " with the row")));
+                loose.addAll(Components.onTheEventThread(() -> looseFits(window, language + " with the row")));
                 StationDoors.press(window, "station.whichPerSide");
                 found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
                 crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " set per side")));
+                loose.addAll(Components.onTheEventThread(() -> looseFits(window, language + " set per side")));
                 crowded.addAll(Components.onTheEventThread(() ->
                 {
                     java.awt.Component form = Components.named(window, "station.form", java.awt.Component.class);
@@ -202,8 +209,73 @@ public class testEveryLanguageFitsTheSettingsWindows
 
         assertTrue(unseen.isEmpty(), "named labels were never measured: " + unseen);
         assertTrue(crowded.isEmpty(), "an X crowds its pencil or is cut off: " + crowded);
+        assertTrue(loose.isEmpty(), "a list is wider than its choices or a pencil stands away from its setting: " + loose);
 
         LanguageFit.assertNothingClipped("station-settings", clipped);
+    }
+
+    /**
+     * Station Settings dragged to its smallest height keeps the track diagram's picture whole in every language, its
+     * bottom border and the station's arrows inside the window (French and English are the tallest).
+     *
+     * MUTATION: build `right` in `StationSettingsWindow`'s constructor as a plain `JPanel` again, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testStationSettingsKeepsItsPictureWholeAtItsSmallest() throws Exception
+    {
+        Map<String, List<String>> cut = LanguageFit.everyLanguage(language ->
+        {
+            FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);
+
+            LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
+
+            try
+            {
+                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+                    aStationWithATrain());
+                List<String> said = new ArrayList<>();
+
+                said.addAll(cutAtTheSmallest(window, language + " as opened"));
+                // Advanced open, the window opens taller than its smallest, so the drag shrinks it
+                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                said.addAll(cutAtTheSmallest(window, language + " with Advanced open"));
+
+                StationDoors.close(window);
+
+                return said;
+            }
+            finally
+            {
+                FrozenEditor.dispose(editor);
+            }
+        });
+
+        assertEquals(LanguageFit.total(cut), 0, LanguageFit.report(cut).toString());
+    }
+
+    /** The window dragged to its smallest height: the picture's box cut, if it is, and how. */
+    private static List<String> cutAtTheSmallest(StationSettingsWindow window, String state)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            int opened = window.getHeight();
+
+            window.setSize(window.getWidth(), window.getMinimumSize().height);
+            window.validate();
+
+            javax.swing.JComponent box = Components.named(window, "station.picture.ways", javax.swing.JComponent.class);
+            java.awt.Rectangle seen = box.getVisibleRect();
+
+            if (window.getHeight() != window.getMinimumSize().height)
+            {
+                return Collections.singletonList(state + ": precondition: " + window.getHeight() + " px high, not its smallest "
+                    + window.getMinimumSize().height);
+            }
+
+            return seen.height < box.getHeight() || seen.width < box.getWidth() ? Collections.singletonList(state + ": at "
+                + window.getHeight() + " px high (opened at " + opened + ") the picture shows " + seen.width + "x"
+                + seen.height + " of its " + box.getWidth() + "x" + box.getHeight()) : Collections.<String>emptyList();
+        });
     }
 
     /** Both guards, Unavailable while and a blacklist of the shortest name set, so every pencil's X shows. */
@@ -265,6 +337,45 @@ public class testEveryLanguageFitsTheSettingsWindows
         return out;
     }
 
+    /** What sits loose: a list wider than its longest choice, or a pencil not within 8 pixels after its setting. */
+    private static List<String> looseFits(StationSettingsWindow window, String where)
+    {
+        List<String> out = new ArrayList<>();
+        java.awt.Container root = window.getContentPane();
+
+        for (javax.swing.JComboBox<?> list : Components.all(root, javax.swing.JComboBox.class, java.awt.Component::isShowing))
+        {
+            if (list.getWidth() > list.getPreferredSize().width)
+            {
+                out.add(where + ": " + list.getName() + " is " + list.getWidth() + " px wide for " + list.getPreferredSize().width);
+            }
+        }
+
+        List<javax.swing.AbstractButton> pencils = Components.all(root, javax.swing.AbstractButton.class, each ->
+            each.isShowing() && each.getName() != null && each.getName().matches("station\\..*(Change|Choose|\\.choose)"));
+
+        for (javax.swing.AbstractButton pencil : pencils)
+        {
+            String name = pencil.getName();
+            String settingName = "station.whichChoose".equals(name) ? "station.whichWhite"
+                : name.replaceAll("(Change|Choose|\\.choose)$", "");
+            java.awt.Component setting = Components.named(root, settingName, java.awt.Component.class);
+            java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(pencil.getParent(), pencil.getBounds(), root);
+            java.awt.Rectangle settingAt = javax.swing.SwingUtilities.convertRectangle(setting.getParent(), setting.getBounds(), root);
+            // Where the setting's own words or choice end, not the room it is stretched across
+            int gap = at.x - (settingAt.x + Math.min(settingAt.width, setting.getPreferredSize().width));
+
+            if (gap < 0 || gap > 8 || at.y >= settingAt.y + settingAt.height || settingAt.y >= at.y + at.height)
+            {
+                out.add(where + ": " + name + " is " + gap + " px after " + settingName + ", at " + at + " beside " + settingAt);
+            }
+        }
+
+        if (pencils.size() < 3) out.add(where + ": only " + pencils.size() + " pencils show");
+
+        return out;
+    }
+
     private static void everyX(java.awt.Container in, List<javax.swing.AbstractButton> into)
     {
         for (java.awt.Component each : in.getComponents())
@@ -302,6 +413,17 @@ public class testEveryLanguageFitsTheSettingsWindows
         SettingsWindow.closeIfOpen();
 
         return train;
+    }
+
+    /**
+     * Waits for the Functions tab's icons, so its picture shows the tab as it stands once loaded: they come one by one
+     * from one loader thread, in order, so a task queued now runs after them, and their hand-over follows it.
+     */
+    private static void functionIconsLoaded() throws Exception
+    {
+        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"),
+            null, "ICON_LOADER")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        Components.settle();
     }
 
     /** The Functions table's right-click menu for its first row, as a right-click builds it. */

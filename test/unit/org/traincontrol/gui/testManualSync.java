@@ -175,6 +175,36 @@ public class testManualSync
     }
 
     /**
+     * Renames the autonomy setup cannot take reject the whole sync before anything is taken (OB-537): no rename, no
+     * other answer, no Keep forgotten, and the table's Cancel is answered; with nothing to rename it is not asked.
+     *
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; and this fails.
+     */
+    @Test
+    public void testRenamesTheSetupCannotTakeRejectTheSync()
+    {
+        Fake ui = new Fake();
+        ui.setupRefuses = true;
+        Locomotive old = ui.loco("Old"), ign = ui.loco("Ign");
+        old.setDeclinedStationName("O2");
+        Map<Row, Answer> answers = new LinkedHashMap<>();
+        answers.put(row(ui.loco("Shunter"), "V 60", null), Answer.RENAME);
+        answers.put(row(ign, "I2", null), Answer.IGNORE);
+
+        assertEquals(ui.apply(null, answers, new ArrayList<>()).length, 0, "the sync was not rejected");
+        assertEquals(ui.said, Collections.emptyList(), "something from the sync was taken");
+        assertEquals(Arrays.asList(old.getDeclinedStationName(), ign.isSyncIgnored(), ui.byName.containsKey("V 60"),
+            ui.setupAsked), Arrays.asList("O2", false, false, 1), "what the locomotives keep, and the setup asked once");
+
+        Fake ignoring = new Fake();
+        ignoring.setupRefuses = true;
+        ignoring.apply(null, Collections.singletonMap(row(ignoring.loco("I"), "I2", null), Answer.IGNORE),
+            new ArrayList<>());
+        assertEquals(Arrays.asList(ignoring.setupAsked, ignoring.byName.get("I").isSyncIgnored()), Arrays.asList(0,
+            true), "the setup asked with nothing to rename");
+    }
+
+    /**
      * A Keep As Is the station no longer offers is forgotten, so nothing holds back a later offer, and one it still
      * offers is said unless the locomotive is ignored; on a partial read a locomotive with no row keeps its Keep, as its
      * record may be what did not read.
@@ -338,8 +368,8 @@ public class testManualSync
         /** The rows the station read differs on beside those answered, and its proposals' order. */
         final List<Row> rows = new ArrayList<>();
         final List<String[]> proposals = new ArrayList<>();
-        boolean running, partial;
-        int unsettled, greyed;
+        boolean running, partial, setupRefuses;
+        int unsettled, greyed, setupAsked;
 
         Locomotive loco(String name)
         {
@@ -417,6 +447,13 @@ public class testManualSync
         {
             this.said.add("asked whether a run refuses");
             return this.running;
+        }
+
+        @Override
+        public boolean setupTakesTheRenames(Component c)
+        {
+            this.setupAsked++;
+            return !this.setupRefuses;
         }
 
         @Override

@@ -50,15 +50,10 @@ public abstract class NodeExpression implements Serializable
         {
             commands.add(((NodeRouteCommand) node).getRouteCommand());
         }
-        else if (node instanceof NodeAnd)
+        else if (node instanceof NodeBinary)
         {
-            collectCommandsHelper(((NodeAnd) node).getLeft(), commands);
-            collectCommandsHelper(((NodeAnd) node).getRight(), commands);
-        }
-        else if (node instanceof NodeOr)
-        {
-            collectCommandsHelper(((NodeOr) node).getLeft(), commands);
-            collectCommandsHelper(((NodeOr) node).getRight(), commands);
+            collectCommandsHelper(((NodeBinary) node).getLeft(), commands);
+            collectCommandsHelper(((NodeBinary) node).getRight(), commands);
         }
         else if (node instanceof NodeGroup)
         {
@@ -221,17 +216,7 @@ public abstract class NodeExpression implements Serializable
             {
                 while (!operators.isEmpty() && !operators.peek().equals("(")) 
                 {
-                    String op = operators.pop();
-                    NodeExpression right = stack.pop();
-                    NodeExpression left = stack.pop();
-                    if (op.equals("AND")) 
-                    {
-                        stack.push(new NodeAnd(left, right));
-                    } 
-                    else if (op.equals("OR")) 
-                    {
-                        stack.push(new NodeOr(left, right));
-                    }
+                    reduce(stack, operators);
                 }
                 operators.pop(); // Remove the '('
                 NodeExpression group = stack.pop();
@@ -248,17 +233,7 @@ public abstract class NodeExpression implements Serializable
 
         while (!operators.isEmpty()) 
         {
-            String op = operators.pop();
-            NodeExpression right = stack.pop();
-            NodeExpression left = stack.pop();
-            if (op.equals("AND")) 
-            {
-                stack.push(new NodeAnd(left, right));
-            } 
-            else if (op.equals("OR")) 
-            {
-                stack.push(new NodeOr(left, right));
-            }
+            reduce(stack, operators);
         }
 
         if (stack.size() != 1) 
@@ -269,6 +244,17 @@ public abstract class NodeExpression implements Serializable
         }
 
         return stack.pop();
+    }
+
+    /** Pops one operator and its two operands, pushing the node they make. */
+    private static void reduce(Stack<NodeExpression> stack, Stack<String> operators)
+    {
+        String op = operators.pop();
+        NodeExpression right = stack.pop();
+        NodeExpression left = stack.pop();
+
+        if (op.equals("AND")) stack.push(new NodeAnd(left, right));
+        else if (op.equals("OR")) stack.push(new NodeOr(left, right));
     }
 
     private static List<String> preprocessText(String text)

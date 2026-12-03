@@ -12,6 +12,20 @@ import org.traincontrol.util.I18n;
  */
 public final class RunGates
 {
+    /** What a gate asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean anEditorIsOpenOrOnItsWay();
+        int autonomyErrorCount();
+        boolean autonomyHasErrors();
+        java.awt.Window dialogParent();
+        org.traincontrol.automationui.AutonomySession getAutonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        java.awt.Window stillShowing(java.awt.Window asked);
+        String whyAutonomyStartIsRefused();
+    }
     private RunGates()
     {
     }
@@ -21,7 +35,7 @@ public final class RunGates
      * refusal does not cover it, as a route runs by hand with autonomy idle).  Package-private for `LocomotiveActions`'
      * edit and delete doors; event thread only, as it shows a dialog.  True when the caller must not proceed.
      */
-    static boolean refuseWhileARouteDrivesIt(TrainControlUI ui, Component source, String name)
+    static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
     {
         if (ui.getModel() == null) return false;
 
@@ -38,7 +52,7 @@ public final class RunGates
      * `refuseWhileARouteDrivesIt` of each of these locomotives in turn: the first a running route drives is refused
      * (OB-287).
      */
-    static boolean refuseWhileARouteDrivesAny(TrainControlUI ui, Component source, java.util.Collection<String> names)
+    static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
     {
         for (String name : names)
         {
@@ -52,8 +66,7 @@ public final class RunGates
      * Refuses to change the locomotive database while autonomy is running (MT-141), collected here so that a fifth
      * door is one call.  True when the caller must not proceed.
      */
-
-    static boolean refuseWhileAutonomyRunning(TrainControlUI ui, Component source)
+    static boolean refuseWhileAutonomyRunning(Main ui, Component source)
     {
         String why = whyAutonomyRunningRefuses(ui);
 
@@ -65,7 +78,7 @@ public final class RunGates
     }
 
     /** The message key `refuseWhileAutonomyRunning` would show now, or null: what grays its doors' menu items. */
-    static String whyAutonomyRunningRefuses(TrainControlUI ui)
+    static String whyAutonomyRunningRefuses(Main ui)
     {
         return ui.getModel() != null && ui.getModel().isAutonomyRunning()
             ? "autolayout.ui.errorCannotEditLocomotivesWhileRunning" : null;
@@ -82,24 +95,24 @@ public final class RunGates
      * alike (OB-370).  `putBack` (or null) runs before the modal message, to put back what the gesture changed.  True
      * when it refused.
      */
-    static boolean refuseWhileARunHoldsTheSetup(TrainControlUI ui, Component source, Runnable putBack)
+    static boolean refuseWhileARunHoldsTheSetup(Main ui, Component source, Runnable putBack)
     {
         return refuseWhileHeld(ui, source, putBack, NO_EDITS_WHILE_RUNNING);
     }
 
     /** The same for a door that must wait for the run rather than edit (`WAIT_FOR_THE_TRAINS`). */
-    static boolean refuseUntilTheTrainsStop(TrainControlUI ui, Component source)
+    static boolean refuseUntilTheTrainsStop(Main ui, Component source)
     {
         return refuseWhileHeld(ui, source, null, WAIT_FOR_THE_TRAINS);
     }
 
     /** The message key `refuseWhileARunHoldsTheSetup` would show now, or null: what grays its doors' menu items. */
-    static String whyARunHoldingTheSetupRefuses(TrainControlUI ui)
+    static String whyARunHoldingTheSetupRefuses(Main ui)
     {
         return ui.aRunHoldsTheSetup() ? NO_EDITS_WHILE_RUNNING : null;
     }
 
-    private static boolean refuseWhileHeld(TrainControlUI ui, Component source, Runnable putBack, String key)
+    private static boolean refuseWhileHeld(Main ui, Component source, Runnable putBack, String key)
     {
         if (!ui.aRunHoldsTheSetup()) return false;
 
@@ -115,7 +128,7 @@ public final class RunGates
      * not showing (MT-703), as a menu's item has left its window by the time it runs, the message went to Swing's
      * hidden frame, under an always-on-top main window.
      */
-    private static Component over(TrainControlUI ui, Component source)
+    private static Component over(Main ui, Component source)
     {
         return source == null || source == ui || !source.isShowing() ? ui.dialogParent() : source;
     }
@@ -125,7 +138,7 @@ public final class RunGates
      * the state it guards against, and loading would save the setup against a diagram somebody is editing (discarding
      * tiles they meant to Cancel) and rebuild the window under the open editor.  True when the caller must not proceed.
      */
-    static boolean refuseWhileEditorOpen(TrainControlUI ui, java.awt.Window asked)
+    static boolean refuseWhileEditorOpen(Main ui, java.awt.Window asked)
     {
         if (!ui.anEditorIsOpenOrOnItsWay()) return false;
 
@@ -151,7 +164,7 @@ public final class RunGates
      * can take a standing train off the railway, which the editor's Cancel would stand back over another.  Any thread;
      * true when the caller must not proceed.
      */
-    static boolean refuseALinkOrSyncWhileEditorOpen(TrainControlUI ui, Component source)
+    static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
     {
         if (!ui.anEditorIsOpenOrOnItsWay()) return false;
 
@@ -207,7 +220,7 @@ public final class RunGates
      * Why a train may not be sent by hand right now, or null when it may (MT-263): a hand send is refused on the
      * question Start is refused on, `autonomyHasErrors`, asked before the reversal question.
      */
-    static String whyAHandSendIsRefused(TrainControlUI ui)
+    static String whyAHandSendIsRefused(Main ui)
     {
         if (!ui.autonomyHasErrors()) return null;
 
@@ -231,7 +244,7 @@ public final class RunGates
      * What a log line says while a run holds the setup: its own sentence (`autonomyKey`) where autonomy is busy, and one
      * naming a route too otherwise.  A grayed control's tooltip is the sentence its door refuses with, not this.
      */
-    static String whyTheSetupIsHeld(TrainControlUI ui, String autonomyKey)
+    static String whyTheSetupIsHeld(Main ui, String autonomyKey)
     {
         return I18n.t(ui.isAutonomyBusy() ? autonomyKey : "ui.main.tooltip.placeAtHomesWhileRunning");
     }

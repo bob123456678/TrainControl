@@ -122,7 +122,7 @@ public class testTheLocomotiveSettingsWindow
      * The key's menu opens the window on its first tab with the locomotive's name, decoder, address and preset speed,
      * and has neither the Manage Locomotive submenu nor any of the entries that moved into the window.
      *
-     * MUTATION: put the Manage Locomotive submenu back in `LocomotiveButtonContextMenu`, or drop `settings(...)` from it,
+     * MUTATION: put the Manage Locomotive submenu back in `LocomotiveButtonContextMenu`, or drop `settings(...)` from its top,
      * or add the Sync w/ Central Station item back to it, and this fails.
      */
     @Test
@@ -138,7 +138,7 @@ public class testTheLocomotiveSettingsWindow
             assertNull(Components.withText(menu, I18n.t(gone)), "the key's menu still offers \"" + I18n.t(gone) + "\"");
         }
 
-        for (String stays : new String[] { "loc.ui.menuAssignLocomotive", "loc.ui.menuApplySavedFunctionPreset",
+        for (String stays : new String[] { "loc.ui.menuChangeLocomotive", "loc.ui.menuApplySavedFunctionPreset",
             "loc.ui.menuSaveFunctionsAsPreset", "loc.ui.menuSaveSpeedAsPreset", "loc.ui.menuTurnOffFunctions",
             "loc.ui.menuSetAsMultiUnit", "loc.ui.menuClearButtonCut",
             "loc.ui.menuClearButton" })
@@ -149,16 +149,16 @@ public class testTheLocomotiveSettingsWindow
         assertNotNull(Components.withText(menu, I18n.f("loc.ui.menuApplySavedSpeedPreset", 30)),
             "the key's menu lost the speed preset");
 
-        AbstractButton settings = Components.withText(menu, I18n.t("loc.ui.menuLocomotiveSettings"));
+        AbstractButton settings = Components.withText(menu, I18n.t("loc.ui.menuEditLocomotive"));
 
-        assertNotNull(settings, "the key's menu has no Locomotive Settings...");
-        assertTrue(Components.onTheEventThread(settings::isEnabled), "Locomotive Settings... is grayed for a train at rest");
+        assertNotNull(settings, "the key's menu has no Edit Locomotive...");
+        assertTrue(Components.onTheEventThread(settings::isEnabled), "Edit Locomotive... is grayed for a train at rest");
 
         Mouse.choose((JMenuItem) settings);
 
         LocomotiveSettingsWindow window = SettingsWindow.awaited();
 
-        assertNotNull(window, "Locomotive Settings... opened no window");
+        assertNotNull(window, "Edit Locomotive... opened no window");
         assertEquals(Components.onTheEventThread(window::getTitle), SettingsWindow.titleFor(NAME));
         assertEquals(SettingsWindow.tabShowing(), 0, "the window did not open on the Locomotive tab");
 
@@ -169,13 +169,14 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /**
-     * A right-click on the active locomotive's name opens the window; a left-click still opens the locomotive database.
+     * A right-click on the active locomotive's name opens the locomotive menu, whose Edit Locomotive... opens the
+     * window; a left-click still opens the locomotive database (FR-281).
      *
-     * MUTATION: open the database for both buttons in `ActiveLocLabelMouseReleased`, or open the window for both, and
-     * this fails.
+     * MUTATION: open the database for both buttons in `ActiveLocLabelMouseReleased`, or the menu for both, and this
+     * fails.
      */
     @Test
-    public void testARightClickOnTheNameOpensTheWindowAndALeftClickTheDatabase() throws Exception
+    public void testARightClickOnTheNameOpensTheMenuAndALeftClickTheDatabase() throws Exception
     {
         Component name = (Component) field("ActiveLocLabel");
 
@@ -183,10 +184,11 @@ public class testTheLocomotiveSettingsWindow
         Components.settle();
 
         assertNull(SettingsWindow.showing(), "a left click on the name opened the settings window");
+        assertNull(Components.popupShowing(), "a left click on the name opened a menu");
 
-        Mouse.rightClick(name, 1000);
+        SettingsWindow.fromTheLocomotiveMenu(name, I18n.t("loc.ui.menuEditLocomotive"));
 
-        assertNotNull(SettingsWindow.awaited(), "a right click on the name opened no window");
+        assertNotNull(SettingsWindow.awaited(), "Edit Locomotive... from the name opened no window");
         assertEquals(Components.onTheEventThread(SettingsWindow.showing()::getLocomotive), loc);
     }
 
@@ -245,11 +247,10 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /**
-     * A right-click on a function button opens the window on the Functions tab with that function selected, with no
-     * menu in between; a second one on another function goes to that function in the same window and keeps what was
-     * typed.
+     * Edit Functions... from a function button's menu opens the window on the Functions tab with that function selected;
+     * from another function it goes to that function in the same window and keeps what was typed (FR-281).
      *
-     * MUTATION: show the old menu in `EditFunction`, or open a new window each time, and this fails.
+     * MUTATION: pass null for the function in `EditFunction`, or open a new window each time, and this fails.
      */
     @Test
     public void testAFunctionButtonOpensTheFunctionsTabOnThatFunction() throws Exception
@@ -259,20 +260,20 @@ public class testTheLocomotiveSettingsWindow
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> f3.isEnabled() && f3.isShowing()), WAIT),
             "precondition: the function buttons did not come up");
 
-        assertNull(Mouse.rightClick(f3, 1500), "a right click on a function button opened a menu");
+        SettingsWindow.fromTheLocomotiveMenu(f3, I18n.t("loc.ui.menuEditFunctions"));
 
         LocomotiveSettingsWindow first = SettingsWindow.awaited();
 
-        assertNotNull(first, "a right click on F3 opened no window");
-        assertEquals(SettingsWindow.tabShowing(), 1, "a right click on a function button did not open the Functions tab");
+        assertNotNull(first, "Edit Functions... from F3 opened no window");
+        assertEquals(SettingsWindow.tabShowing(), 1, "Edit Functions... from a function button did not open the Functions tab");
         assertEquals(selectedFunction(), 3, "the Functions tab is not on F3");
 
         SettingsWindow.type("settings.name", "typed and kept");
 
-        Mouse.rightClick(SettingsWindow.functionButton(ui, 5), 1500);
+        SettingsWindow.fromTheLocomotiveMenu(SettingsWindow.functionButton(ui, 5), I18n.t("loc.ui.menuEditFunctions"));
         Components.settle();
 
-        assertSame(SettingsWindow.showing(), first, "a second right click opened another window");
+        assertSame(SettingsWindow.showing(), first, "a second Edit Functions... opened another window");
         assertEquals(selectedFunction(), 5, "the Functions tab did not go to F5");
         assertEquals(SettingsWindow.text("settings.name"), "typed and kept", "re-aiming the window lost what was typed");
     }
@@ -1275,7 +1276,7 @@ public class testTheLocomotiveSettingsWindow
 
         asks.setAccessible(true);
 
-        Object windows = Reflect.get(TrainControlUI.class, ui, "editorWindows");
+        Object windows = ui.editorWindows();
 
         assertTrue((Boolean) Components.onTheEventThread(() -> invoke(asks, windows)), "the exit asked about a window with nothing typed");
 
@@ -1511,7 +1512,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheNameAndAddressWriteAsksAboutAutonomy() throws Exception
     {
-        Object actions = Reflect.get(TrainControlUI.class, ui, "locomotiveActions");
+        Object actions = ui.locomotiveActions();
 
         java.lang.reflect.Method write = actions.getClass().getDeclaredMethod("writeNameAndAddress", Component.class,
             Locomotive.class, String.class, String.class, Locomotive.decoderType.class);

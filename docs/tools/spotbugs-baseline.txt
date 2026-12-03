@@ -69,10 +69,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	withSmallerIcon	iconShare	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	withTrain	occupied	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.TileAnnotation	withoutRestrictions	allowedOnly	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	maxx	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	maxy	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	minx	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	checkBounds	miny	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	markUnreadable	unreadable	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setEdit	edit	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setEditHideText	editHideText	1
@@ -182,8 +178,6 @@ DCN_NULLPOINTER_EXCEPTION	org.traincontrol.marklin.file.CS2File	parseLocomotives
 DE_MIGHT_IGNORE	org.traincontrol.gui.autonomy.DiagramExport	awaitTiles		1
 DE_MIGHT_IGNORE	org.traincontrol.gui.widgets.AboutPanel	linkLabel1MouseClicked		2
 DE_MIGHT_IGNORE	org.traincontrol.gui.widgets.AboutPanel	linkLabelMouseClicked		2
-DLS_DEAD_LOCAL_STORE	org.traincontrol.automationui.TileGraph	exits		1
-DLS_DEAD_LOCAL_STORE	org.traincontrol.gui.layouteditor.LayoutEditorSelection	fillSelection		1
 DM_BOXED_PRIMITIVE_FOR_COMPARE	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$null		1
 DM_CONVERT_CASE	TrainControl	isPortInUse		1
 DM_CONVERT_CASE	org.traincontrol.automation.Edge	toJSON		1
@@ -409,7 +403,6 @@ IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	org.traincontrol.gui.widgets.P
 IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	org.traincontrol.automationui.TileAnnotation	centreOf		1
 IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	org.traincontrol.automationui.TileAnnotation	trackCentre		1
 IS2_INCONSISTENT_SYNC	org.traincontrol.automation.Layout		defaultLocSpeed	1
-IS2_INCONSISTENT_SYNC	org.traincontrol.base.Accessory		numActuations	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.base.Locomotive		lastStartTime	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.base.Locomotive		powerState	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.marklin.MarklinControlStation		numMessagesProcessed	1
@@ -819,18 +812,10 @@ THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.marklin.udp.NetworkProxy	
 UCF_USELESS_CONTROL_FLOW	org.traincontrol.marklin.file.CS2File	parseRoutes		1
 UC_USELESS_CONDITION	org.traincontrol.automation.Layout	bfs		1
 UC_USELESS_CONDITION	org.traincontrol.base.Feedback	readyForUpdate		1
-UC_USELESS_OBJECT	org.traincontrol.gui.DiagramAutonomyContextMenu	placeableCopies		1
 UC_USELESS_OBJECT_STACK	org.traincontrol.marklin.MarklinControlStation	wireComponents		1
 UG_SYNC_SET_UNSYNC_GET	org.traincontrol.marklin.MarklinLocomotive	getAccessoryState		1
 UG_SYNC_SET_UNSYNC_GET	org.traincontrol.marklin.MarklinLocomotive	getF		1
-UPM_UNCALLED_PRIVATE_METHOD	org.traincontrol.automation.Layout	claimUpToWhereTheRailsPart		1
-UPM_UNCALLED_PRIVATE_METHOD	org.traincontrol.automation.Layout	logPathError		1
-UPM_UNCALLED_PRIVATE_METHOD	org.traincontrol.automationui.TileAnnotation	opposite		1
-UPM_UNCALLED_PRIVATE_METHOD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	askAboutSignals		1
-UPM_UNCALLED_PRIVATE_METHOD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	nameForPrompt		1
-UPM_UNCALLED_PRIVATE_METHOD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	toggle		1
 URF_UNREAD_FIELD	org.traincontrol.marklin.udp.NetworkProxy		tcpReader	1
-URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.locomotive.CurrentKeyRow$Geometry		name	1
 URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.locomotive.CurrentKeyRow$Geometry		number	1
 URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.util.SelfUpdate$Pending		download	1
 URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.util.SelfUpdate$Pending		jar	1

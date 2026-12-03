@@ -381,6 +381,188 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         assertEquals(exits, Collections.singletonList(1), "a start-up failure whose box failed did not exit");
     }
 
+    /**
+     * The start-up notice is on the window while the station has yet to answer the address check, and closing the
+     * window then ends the start (OB-538, OB-541).  The stand-in holds the check, then answers "not found", and the
+     * questions after it are canceled.
+     *
+     * MUTATION: in `MarklinControlStation.init`, drop `showTheNotice.run()` before `CS2File.ping`, and no notice is up
+     * while the check waits.
+     */
+    @Test(timeOut = 90000)
+    public void testTheNoticeIsUpWhileTheStationIsSlowToAnswer() throws Exception
+    {
+        final java.util.concurrent.CountDownLatch checked = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+        Thread startUp = null;
+        final long began = System.nanoTime();
+
+        try (support.StandInStation station = new support.StandInStation((path, n) ->
+        {
+            if ("/can/".equals(path))
+            {
+                checked.countDown();
+
+                try
+                {
+                    answer.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                }
+                catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            return null;
+        });
+            Answering answering = Answering.start(message -> I18n.t("ui.noIpEnteredShutdown").equals(message)
+                || I18n.f("ui.noResponseFromIp", station.address()).equals(message) ? null
+                : Answering.press(I18n.t("ui.cancel"))))
+        {
+            startUp = new Thread(() ->
+            {
+                try
+                {
+                    MarklinControlStation.init(station.address(), false, true, false, false);
+                }
+                catch (Throwable ended)
+                {
+                    // The refused exit after the questions are canceled
+                }
+            }, "start-up");
+
+            try
+            {
+                startUp.start();
+                assertTrue(checked.await(30, java.util.concurrent.TimeUnit.SECONDS), "the address was never checked");
+
+                final java.util.function.Supplier<TrainControlUI> shown = () -> (TrainControlUI) java.util.Arrays
+                    .stream(java.awt.Frame.getFrames()).filter(f -> f instanceof TrainControlUI && f.isShowing())
+                    .findAny().orElse(null);
+                assertTrue(support.Components.waitFor(() -> shown.get() != null, 10000),
+                    "no window is on screen while the station is slow to answer the address check");
+                System.out.println("The window showed " + (System.nanoTime() - began) / 1000000 + " ms into the start");
+                final TrainControlUI ui = shown.get();
+                assertTrue(support.Reflect.field(TrainControlUI.class, "contentBehindTheNotice").get(ui) != null,
+                    "the window shows no start-up notice while the address is checked");
+
+                try
+                {
+                    SwingUtilities.invokeAndWait(() -> ui.dispatchEvent(
+                        new java.awt.event.WindowEvent(ui, java.awt.event.WindowEvent.WINDOW_CLOSING)));
+                }
+                catch (java.lang.reflect.InvocationTargetException refused)
+                {
+                    // The exit, refused
+                }
+
+                assertEquals(noExit.exits(), Collections.singletonList(0), "closing the window did not end the start");
+            }
+            finally
+            {
+                answer.countDown();
+                startUp.join(30000);
+            }
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
+            });
+        }
+
+        assertTrue(startUp != null && !startUp.isAlive(), "the start did not end once the station answered");
+    }
+
+    /**
+     * The start-up notice is off screen while the address is asked again after a check that failed, and back for the
+     * next check: an address nobody answers, its "no response" box, the question (the same address typed again), the
+     * box again, then Cancel.  Meanwhile the question hangs off no hidden window, and the box after it off the window.
+     *
+     * MUTATION: in `MarklinControlStation.init`, drop `showing.connectingFailed()` before the address question, and the
+     * question is asked over "Connecting...".
+     */
+    @Test(timeOut = 90000)
+    public void testTheNoticeIsOffWhileTheAddressIsAskedAgain() throws Exception
+    {
+        final String noResponse = I18n.f("ui.noResponseFromIp", NOBODY);
+        final String noAddress = I18n.t("ui.noIpEnteredShutdown");
+        final List<String> seen = Collections.synchronizedList(new ArrayList<>());
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (noAddress.equals(message)) return null;
+
+            boolean question = !noResponse.equals(message);
+            seen.add((question ? "question" : "no response") + (noticeIsUp() ? " over the notice" : " alone"));
+
+            if (!question) return null;
+
+            return seen.size() < 3 ? Answering.type(NOBODY) : Answering.press(I18n.t("ui.cancel"));
+        }))
+        {
+            Thread startUp = new Thread(() ->
+            {
+                try
+                {
+                    MarklinControlStation.init(NOBODY, false, true, false, false);
+                }
+                catch (Throwable ended)
+                {
+                    // The refused exit after Cancel
+                }
+            }, "start-up");
+
+            startUp.start();
+            startUp.join(60000);
+
+            assertEquals(seen, java.util.Arrays.asList("no response over the notice", "question alone",
+                "no response over the notice", "question alone"), "the notice and the address question overlapped");
+            assertEquals(noExit.exits(), Collections.singletonList(1), "Cancel did not end the start");
+
+            List<Answering.Question> asked = answering.questions();
+            assertTrue(!(asked.get(1).owner instanceof TrainControlUI), "the address question hangs off the hidden window");
+            assertTrue(asked.get(2).owner instanceof TrainControlUI,
+                "the notice came back but windowless dialogs no longer hang off the window (OB-522)");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
+            });
+        }
+    }
+
+    /** Whether a main window is on screen with the start-up notice on it; asked off the event thread. */
+    private static boolean noticeIsUp()
+    {
+        final List<java.awt.Frame> showing = new ArrayList<>();
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Frame f : java.awt.Frame.getFrames())
+                {
+                    if (f instanceof TrainControlUI && f.isShowing()) showing.add(f);
+                }
+            });
+
+            for (java.awt.Frame f : showing)
+            {
+                if (support.Reflect.get(TrainControlUI.class, f, "contentBehindTheNotice") != null) return true;
+            }
+
+            return false;
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError("could not look at the window", e);
+        }
+    }
+
     /** The two subnets searched: documentation ranges (RFC 5737), where nobody ever answers. */
     private static final String FIRST = "192.0.2.", SECOND = "198.51.100.";
 

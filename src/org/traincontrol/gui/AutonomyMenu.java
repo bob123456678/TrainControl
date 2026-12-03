@@ -28,6 +28,36 @@ import org.traincontrol.util.I18n;
  */
 public class AutonomyMenu extends JMenu
 {
+    /** What the Autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        boolean aRunHoldsTheSetup();
+        boolean anEditorIsOpenOrOnItsWay();
+        AutonomyLifecycle autonomyLifecycle();
+        void autonomyMenuActed();
+        boolean autonomyMenuIsUsable();
+        void autonomySetupDeleted();
+        boolean canCreateNewLayout();
+        void createNewLayout();
+        void downloadCentralStationLayout();
+        EditorWindows editorWindows();
+        String getActiveDiagramConfiguration();
+        AutonomySession getAutonomySession();
+        AutonomyConfigurationsPanel getAutonomyViewerPanel();
+        org.traincontrol.model.ViewListener getModel();
+        boolean hasPagesToDownload();
+        String heldLayoutFolder();
+        boolean isCentralStationConnected();
+        boolean isRemoteLayout();
+        List<String> locomotivesMoving();
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
+        boolean refuseWhileEditorOpen();
+        void reloadActiveDiagramConfiguration();
+        void showAutonomySettingsTab();
+        String whyAutonomyIsUnavailable();
+        String whyTheSetupCannotBeRead();
+    }
     private final TrainControlUI ui;
 
     public AutonomyMenu(TrainControlUI ui)
@@ -71,17 +101,11 @@ public class AutonomyMenu extends JMenu
         // The question lives on the window (OB-202): `autonomyTopMenu` holds this slot until start-up builds this menu,
         // so it has to be grayed for the same reasons (`TrainControlUI.autonomyMenuIsUsable`: a layout, and not while
         // the connecting notice holds the bar, OB-187).  Not a local layout: on a Central Station layout the menu opens
-        // onto the download.
+        // anyway, onto the download or, while the folder is held, one grayed line.
         setEnabled(ui.autonomyMenuIsUsable());
 
         setToolTipText(AutonomyEditorPanel.wrapped(ui.whyAutonomyIsUnavailable()));
     }
-
-    /**
-     * The pages submenu as it was last built, so that something else can send the user straight to it: the diagram says
-     * when its page is left out of autonomy.
-     */
-    private JMenu lastPagesMenu;
 
     /** Autonomy Settings as last built, or null: the one item a run leaves live. */
     private JMenuItem settingsItem;
@@ -167,10 +191,6 @@ public class AutonomyMenu extends JMenu
 
         settingsItem = null;
 
-        // Dropped, not kept: it is only reassigned on the branch that builds the submenu, so after another branch it
-        // pointed at a JMenu no longer in this popup.
-        lastPagesMenu = null;
-
         final AutonomyConfigurationsPanel actions = actions();
         AutonomySession session = ui.getAutonomySession();
 
@@ -179,8 +199,9 @@ public class AutonomyMenu extends JMenu
             // A dead sentence, unless a download would answer it (OB-093), so it is offered as a choice, download or
             // create (MT-548): the download is grayed with its reason where it would do nothing, and Create New Layout
             // is grayed exactly when its Layouts item is.  Only when a download is the answer: this branch is also
-            // taken for reasons it would not touch.
-            if (ui.isRemoteLayout())
+            // taken for reasons it would not touch.  Not while the layout folder is held: a copy would leave it behind.
+            String held = ui.heldLayoutFolder();
+            if (ui.isRemoteLayout() && held == null)
             {
                 JMenu offer = new JMenu(I18n.t("autosetup.ui.menuNoSetupPossible"));
 
@@ -211,11 +232,11 @@ public class AutonomyMenu extends JMenu
                 return;
             }
 
-            // A setup that is there and would not read says so, with the reason on the grayed line.  The window keeps
-            // why.
+            // A held folder (OB-558) says so, its reason in the bar's tooltip; a setup that is there and would not read
+            // says so, with the reason on the grayed line.  The window keeps why.
             String unreadable = ui.whyTheSetupCannotBeRead();
 
-            JMenuItem none = new JMenuItem(I18n.t(unreadable != null
+            JMenuItem none = new JMenuItem(I18n.t(held != null ? "autosetup.ui.menuFolderHeld" : unreadable != null
                 ? "autosetup.ui.menuSetupUnreadable" : "autosetup.ui.menuNoSetupPossible"));
             none.setEnabled(false);
 
@@ -332,7 +353,6 @@ public class AutonomyMenu extends JMenu
             // Directly under the editor, because it answers the question the editor list raises: a page left out does
             // not appear in the list above.
             JMenu pages = pagesMenu(session);
-            lastPagesMenu = pages;
             pages.setEnabled(chosen);
             pages.setToolTipText(chosen ? null : AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipNeedsLoaded")));
             add(pages);

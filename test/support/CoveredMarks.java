@@ -10,6 +10,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 
 /**
@@ -39,10 +40,7 @@ public final class CoveredMarks
     /** Recomputes the covered and blocked sets and waits until the window has them. */
     public static void refresh(TrainControlUI ui) throws Exception
     {
-        Method refresh = TrainControlUI.class.getDeclaredMethod("refreshCoveredTrack");
-
-        refresh.setAccessible(true);
-        refresh.invoke(ui);
+        ((AutonomyLifecycle.Main) ui).refreshCoveredTrack();
 
         settle(ui);
     }

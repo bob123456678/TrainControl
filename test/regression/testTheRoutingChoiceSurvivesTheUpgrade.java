@@ -60,7 +60,10 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         if (realPrefs != null) Reflect.set(org.traincontrol.gui.TrainControlUI.class, null, "prefs", realPrefs);
 
-        if (ourPrefs != null) ourPrefs.removeNode();
+        // Emptied, not removed: compiled code may still read the swapped-in node as a constant (the field is final) and
+        // a window's queued events read it after this method, so removing it made them throw "Node has been removed" on
+        // the event thread, after the last test, where no test could take the fault (OB-552)
+        if (ourPrefs != null) ourPrefs.clear();
     }
 
     /** The key as it was spelled before the setting moved - written out, as the migration writes it. */
@@ -196,36 +199,16 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @Test
     public void testTheOldChoiceIsKeptUntilSomethingCanStoreIt() throws Exception
     {
-        Display.needed("the migration lives on a window");
-
-        // The window's node, which is the throwaway this class installed.
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-
-        String was = prefs.get(LEGACY, null);
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
+        onAWindow("the migration lives on a window", "SHORTEST_LENGTH", (ui, model) ->
         {
-            prefs.put(LEGACY, "SHORTEST_LENGTH");
-
-            // Before the model, not just before the window (OB-111).
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulatedInDebug();
-
-            ui[0] = newWindow(model);
-
-        // No session, so there is nowhere to put the answer.
-            giveTheWindowThisSession(ui[0], null);
+            // No session, so there is nowhere to put the answer.
+            giveTheWindowThisSession(ui, null);
 
             org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
 
-            migrateTheStoredChoice(ui[0], live);
+            migrateTheStoredChoice(ui, live);
 
-            assertEquals(prefs.get(LEGACY, null), "SHORTEST_LENGTH",
+            assertEquals(storedChoice(), "SHORTEST_LENGTH",
                 "the first migration deleted the only durable copy of the choice even though it had "
                 + "nothing to store it in - LE-B5's own fix, which is to keep the key until "
                 + "persistPathPreference says it landed");
@@ -235,28 +218,15 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 "the choice did not reach the running layout, so this session routes at random even "
                 + "though the user's answer is sitting on disk");
 
-        // The tick of a checkbox: nothing about the world has changed, so nothing about the answer should.
-            migrateTheStoredChoice(ui[0], live);
+            // The tick of a checkbox: nothing about the world has changed, so nothing about the answer should.
+            migrateTheStoredChoice(ui, live);
 
-            assertEquals(prefs.get(LEGACY, null), "SHORTEST_LENGTH",
+            assertEquals(storedChoice(), "SHORTEST_LENGTH",
                 "the SECOND migration deleted the key, because it asked the live layout whether the "
                 + "configuration had answered - and the live layout was carrying what the FIRST call "
                 + "had just written into it in memory.  Nothing was ever stored, so the user's choice "
                 + "is gone and every future session routes at random (RC-A2)");
-        }
-        finally
-        {
-            if (was == null) prefs.remove(LEGACY); else prefs.put(LEGACY, was);
-
-            if (ui[0] != null)
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -269,73 +239,28 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @Test
     public void testAConfigurationWithNoAnswerIsGivenTheOldOne() throws Exception
     {
-        Display.needed("the migration lives on a window");
-
-        // The window's node, which is the throwaway this class installed.
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-
-        String was = prefs.get(LEGACY, null);
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
+        onAWindow("the migration lives on a window", "SHORTEST_LENGTH", (ui, model) ->
         {
-            prefs.put(LEGACY, "SHORTEST_LENGTH");
-
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulatedInDebug();
-
-            ui[0] = newWindow(model);
-
-            java.io.File folder = java.nio.file.Files.createTempDirectory("tc-routing-blank").toFile();
-
             org.traincontrol.automationui.AutonomySession session =
-                new org.traincontrol.automationui.AutonomySession(folder);
-
-            org.traincontrol.base.LayoutDiagram page =
-                new org.traincontrol.base.LayoutDiagram("Routing Page", 8, 4, null, null);
-
-            Diagrams.feedback(page, 1, 1, 5, 11);
-
-            page.setEdit(true);
-            page.checkBounds();
-
-            session.open(java.util.Arrays.asList(page));
-            session.initialize("Default");
+                aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-blank").toFile());
 
             assertNull(session.getGlobal("pathPreference"),
                 "the fixture already carries an answer, so this test would prove nothing");
 
-            giveTheWindowThisSession(ui[0], session);
+            giveTheWindowThisSession(ui, session);
 
             org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
 
-            migrateTheStoredChoice(ui[0], live);
+            migrateTheStoredChoice(ui, live);
 
             assertEquals(session.getGlobal("pathPreference"), "SHORTEST_LENGTH",
                 "the choice was not written into the configuration that had room for it - which is "
                 + "the migration doing its job, and the only test that watches it happen");
 
-            assertNull(prefs.get(LEGACY, null),
+            assertNull(storedChoice(),
                 "the old key survived a migration that succeeded, so it will be offered again next "
                 + "start and can overrule a choice made since");
-        }
-        finally
-        {
-            if (was == null) prefs.remove(LEGACY); else prefs.put(LEGACY, was);
-
-            if (ui[0] != null)
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -346,29 +271,10 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @Test
     public void testARuleAlreadyInTheLayoutIsNotOverruled() throws Exception
     {
-        Display.needed("the migration lives on a window");
-
-        // The window's node, which is the throwaway this class installed.
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-
-        String was = prefs.get(LEGACY, null);
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
+        onAWindow("the migration lives on a window", "SHORTEST_LENGTH", (ui, model) ->
         {
-            prefs.put(LEGACY, "SHORTEST_LENGTH");
-
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulatedInDebug();
-
-            ui[0] = newWindow(model);
-
             // No session at all, which is the legacy user exactly.
-            giveTheWindowThisSession(ui[0], null);
+            giveTheWindowThisSession(ui, null);
 
             org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
 
@@ -376,7 +282,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             live.setPathPreference(
                 org.traincontrol.automation.Layout.PathPreference.LEAST_RECENTLY_VISITED);
 
-            migrateTheStoredChoice(ui[0], live);
+            migrateTheStoredChoice(ui, live);
 
             assertEquals(live.getPathPreference(),
                 org.traincontrol.automation.Layout.PathPreference.LEAST_RECENTLY_VISITED,
@@ -385,23 +291,10 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 + "ask, so this happens on every settings refresh and their own file never wins "
                 + "(RC-A8)");
 
-            assertNull(prefs.get(LEGACY, null),
+            assertNull(storedChoice(),
                 "the loaded layout has its own answer, so the pre-upgrade key is stale and must go - "
                 + "kept, it comes back and overrules them at the next start");
-        }
-        finally
-        {
-            if (was == null) prefs.remove(LEGACY); else prefs.put(LEGACY, was);
-
-            if (ui[0] != null)
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -412,74 +305,29 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @Test
     public void testTheOldChoiceGoesOnceTheConfigurationHasOne() throws Exception
     {
-        Display.needed("the migration lives on a window");
-
-        // The window's node, which is the throwaway this class installed.
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-
-        String was = prefs.get(LEGACY, null);
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
+        onAWindow("the migration lives on a window", "SHORTEST_LENGTH", (ui, model) ->
         {
-            prefs.put(LEGACY, "SHORTEST_LENGTH");
-
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulatedInDebug();
-
-            ui[0] = newWindow(model);
-
-            java.io.File folder = java.nio.file.Files.createTempDirectory("tc-routing-choice").toFile();
-
             org.traincontrol.automationui.AutonomySession session =
-                new org.traincontrol.automationui.AutonomySession(folder);
-
-            org.traincontrol.base.LayoutDiagram page =
-                new org.traincontrol.base.LayoutDiagram("Routing Page", 8, 4, null, null);
-
-            Diagrams.feedback(page, 1, 1, 5, 11);
-
-            page.setEdit(true);
-            page.checkBounds();
-
-            session.open(java.util.Arrays.asList(page));
-            session.initialize("Default");
+                aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-choice").toFile());
 
             // The user's answer, already in the configuration, whether by an earlier migration or by the dropdown.
             assertTrue(session.setGlobal("pathPreference", "LONGEST_LENGTH"),
                 "the fixture could not store a global, so this test would pass for the wrong reason");
 
-            giveTheWindowThisSession(ui[0], session);
+            giveTheWindowThisSession(ui, session);
 
             org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
 
-            migrateTheStoredChoice(ui[0], live);
+            migrateTheStoredChoice(ui, live);
 
-            assertNull(prefs.get(LEGACY, null),
+            assertNull(storedChoice(),
                 "the pre-upgrade key survived even though the configuration has its own answer - so a "
                 + "choice the user makes from the dropdown is overruled by the old one at every start "
                 + "(RC-A2)");
 
             assertEquals(session.getGlobal("pathPreference"), "LONGEST_LENGTH",
                 "the migration overwrote the configuration's own answer with the pre-upgrade one");
-        }
-        finally
-        {
-            if (was == null) prefs.remove(LEGACY); else prefs.put(LEGACY, was);
-
-            if (ui[0] != null)
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /**
@@ -635,31 +483,13 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             throws Exception;
     }
 
-    /** Runs `body` on a fresh window; the legacy key is put back and everything is closed after. */
+    /** Runs `body` on a fresh window with no legacy key, once the window has loaded its settings. */
     private static void inAWindow(Body body) throws Exception
     {
-        Display.needed("the routing dropdown lives on a window");
-
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-
-        String was = prefs.get(LEGACY, null);
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
+        onAWindow("the routing dropdown lives on a window", null, (ui, model) ->
         {
-            prefs.remove(LEGACY);
-
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulatedInDebug();
-
-            ui[0] = newWindow(model);
-
             // The station was started with no view; the log reaches the window only through this.
-            Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, model, "view", ui[0]);
+            Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, model, "view", ui);
 
             // The window loads its settings after setViewListener; wait for that load (bounded) so it cannot undo a claim.
             long until = System.currentTimeMillis() + 10000;
@@ -670,6 +500,44 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             settle();
             settle();
+
+            body.run(ui, model);
+        });
+    }
+
+    /** The pre-upgrade choice as stored now, or null. */
+    private static String storedChoice()
+    {
+        return org.traincontrol.gui.TrainControlUI.getPrefs().get(LEGACY, null);
+    }
+
+    /**
+     * Runs `body` on a fresh window over a sandbox, with the legacy key stored as `legacy` (null: none); the key is put
+     * back and everything is closed after.
+     */
+    private static void onAWindow(String why, String legacy, Body body) throws Exception
+    {
+        Display.needed(why);
+
+        // The window's node, which is the throwaway this class installed.
+        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+
+        String was = prefs.get(LEGACY, null);
+
+        support.LayoutSandbox sandbox = null;
+        org.traincontrol.marklin.MarklinControlStation model = null;
+        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
+
+        try
+        {
+            if (legacy == null) prefs.remove(LEGACY); else prefs.put(LEGACY, legacy);
+
+            // Before the model, not just before the window (OB-111).
+            sandbox = support.LayoutSandbox.open();
+
+            model = support.TestStation.simulatedInDebug();
+
+            ui[0] = newWindow(model);
 
             body.run(ui[0], model);
         }
@@ -833,14 +701,14 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             migrateTheStoredChoice(ui, new org.traincontrol.automation.Layout(model));
 
-            assertNull(Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "autonomySession"),
+            assertNull(ui.autonomySession(),
                 "a settings refresh built the setup");
 
             model.getAutoLayout().setPathPreference(org.traincontrol.automation.Layout.PathPreference.RANDOM);
 
             pick(ui, org.traincontrol.automation.Layout.PathPreference.MOST_POINTS);
 
-            assertNotNull(Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "autonomySession"),
+            assertNotNull(ui.autonomySession(),
                 "a person's pick did not build the setup that keeps the rule");
         });
     }
@@ -1141,8 +1009,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             model.getAutoLayout().setActivateRouteIDs(java.util.Collections.singletonList(a));
 
-            support.Components.onTheEventThread(() -> Reflect.method(org.traincontrol.gui.TrainControlUI.class,
-                "updateAutoRouteList").invoke(ui));
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.updateAutoRouteList());
 
             final javax.swing.JList<?> list = (javax.swing.JList<?>) Reflect.get(org.traincontrol.gui.TrainControlUI.class,
                 ui, "autoRouteList");

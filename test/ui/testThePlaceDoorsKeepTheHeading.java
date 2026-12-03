@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.event.KeyEvent;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,15 +64,11 @@ public class testThePlaceDoorsKeepTheHeading
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
@@ -407,7 +402,7 @@ public class testThePlaceDoorsKeepTheHeading
 
             closeEveryDialog();
 
-            if (editor != null) closeTheEditor(editor);
+            if (editor != null) support.WindowRailway.closeEditor(ui, editor);
 
             train.setTrainLength(lengthWas);
         }
@@ -538,48 +533,10 @@ public class testThePlaceDoorsKeepTheHeading
 
             closeEveryDialog();
 
-            if (editor != null) closeTheEditor(editor);
+            if (editor != null) support.WindowRailway.closeEditor(ui, editor);
 
             train.setTrainLength(lengthWas);
         }
-    }
-
-    /**
-     * Closes the editor as its window's close button does, answering Yes to leaving without saving; a close answered
-     * otherwise keeps the editor, and one disposed leaves the main window believing an editor is still open.
-     */
-    private static void closeTheEditor(java.awt.Window editor) throws Exception
-    {
-        // LATER, NOT AND-WAIT: closing asks whether to leave without saving, and a question asked inside invokeAndWait
-        // waits for an answer this thread can then never give.
-        SwingUtilities.invokeLater(() -> editor.dispatchEvent(
-            new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING)));
-
-        String leaving = I18n.t("layout.ui.dialogExitConfirmation");
-
-        for (long end = System.currentTimeMillis() + 15000; (editor.isDisplayable() || ui.editorWindows().whyLayoutCannotBeEdited() != null)
-            && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (!(window instanceof javax.swing.JDialog) || !window.isShowing()
-                    || !leaving.equals(((javax.swing.JDialog) window).getTitle())) continue;
-
-                final javax.swing.JOptionPane pane = Components.inside(((javax.swing.JDialog) window).getContentPane(),
-                    javax.swing.JOptionPane.class);
-
-                if (pane != null && pane.getOptions() != null && pane.getOptions().length > 0)
-                {
-                    final Object yes = pane.getOptions()[0];
-
-                    SwingUtilities.invokeAndWait(() -> pane.setValue(yes));
-                }
-            }
-        }
-
-        if (editor.isDisplayable()) SwingUtilities.invokeLater(editor::dispose);
     }
 
     /** The messages of the dialogs on screen, for a failure to show. */
@@ -771,28 +728,11 @@ public class testThePlaceDoorsKeepTheHeading
     /** Presses a key over a square, through the diagram's own gesture door. */
     private static Object gesture(TileKey over, int key) throws Exception
     {
-        final Method door =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
-
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(over.getPage(), over.getX(), over.getY());
-
-                handled[0] = door.invoke(ui, key, true);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
+        Object handled = support.WindowRailway.keyOver(ui, over, key, true);
 
         Components.drain(1);
 
-        return handled[0];
+        return handled;
     }
 
     // ---------------------------------------------------------------- the railway

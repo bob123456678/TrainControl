@@ -40,6 +40,7 @@ import org.traincontrol.gui.autonomy.AutonomyReport;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.gui.widgets.DetailsArea;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import org.json.JSONObject;
 import org.traincontrol.automationui.TileGraph;
@@ -53,6 +54,33 @@ import org.traincontrol.automationui.TileGraph;
  */
 public class AutonomyConfigurationsPanel extends JPanel
 {
+    /** What the configurations panel asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        void autonomyLoadedFromDiagram(String name, boolean resumed);
+        void autonomySetupDeleted();
+        void autonomySetupRenamed(String from, String to);
+        void captureRunningLayout();
+        boolean carryTheTrainsAcross(Runnable load);
+        DiagramTrainKeys diagramLocGestures();
+        EditorWindows editorWindows();
+        String getActiveDiagramConfiguration();
+        AutonomySession getAutonomySession();
+        String getConfigurationTheResetForgot();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyBusy();
+        boolean isSetupNewerThanTheRunningLayout();
+        void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+        TrainControlUI.SettingsAsBuiltNote noteSettingsAsBuilt();
+        void putSettingsAsBuiltBack(TrainControlUI.SettingsAsBuiltNote noted);
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileEditorOpen();
+        boolean refusedWhileSomethingElseRuns();
+        void repaintLayout();
+        void showAutonomyRunTab();
+        void showFileExplorer(File path);
+        void showLayoutTab();
+    }
     /**
      * The window's current session, asked for every time: the window replaces its own when the layout changes, and a
      * panel holding the old one writes where nobody reads.  Falls back to the construction-time session when the window
@@ -475,8 +503,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             this.severities = severities;
             this.tiles = tiles;
-            this.font = font;
-            this.headingFont = headingFont;
+            this.font = org.traincontrol.gui.widgets.FallbackFonts.replacement(font);
+            this.headingFont = org.traincontrol.gui.widgets.FallbackFonts.replacement(headingFont);
         }
 
         @Override
@@ -685,7 +713,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         else
         {
             // ANOTHER CONFIGURATION: the turns the railway owes are the one running's, written into it before its fold
-            if (captureRunningState && runningNow != null) ui.diagramLocGestures.writeTheTurnsOwed();
+            if (captureRunningState && runningNow != null) ui.diagramLocGestures().writeTheTurnsOwed();
 
             loadPrepared(name, interactive, captureRunningState);
         }
@@ -1110,7 +1138,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     /**
      * A list for the log as one entry (heading, then each line indented): the log puts its newest entry on top, so a
-     * heading logged on its own would sit below its lines.
+     * heading logged on its own would sit below its lines.  Plain spaces, so a typed search finds a listed name.
      *
      * @param heading what the list is
      * @param lines its lines
@@ -1122,7 +1150,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         for (String line : lines) entry.append("\n  ").append(line);
 
-        return entry.toString();
+        return entry.toString().replace('\u00A0', ' ');
     }
 
     /**
@@ -1346,32 +1374,34 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (!result.duplicateLocomotives.isEmpty())
             {
                 details.add(I18n.f("autosetup.ui.infoLegacyDuplicateLocs",
-                    String.join(", ", result.duplicateLocomotives)));
+                    WrappingOptionPaneUI.names(result.duplicateLocomotives)));
             }
 
             // And the ones this configuration already has standing somewhere, which stay there
             if (!result.alreadyPlaced.isEmpty())
             {
-                details.add(I18n.f("autosetup.ui.infoLegacyAlreadyPlaced", String.join(", ", result.alreadyPlaced)));
+                details.add(I18n.f("autosetup.ui.infoLegacyAlreadyPlaced",
+                    WrappingOptionPaneUI.names(result.alreadyPlaced)));
             }
 
             // And the homes it already has, which stay too
             if (!result.homesKept.isEmpty())
             {
-                details.add(I18n.f("autosetup.ui.infoLegacyHomesKept", String.join(", ", result.homesKept)));
+                details.add(I18n.f("autosetup.ui.infoLegacyHomesKept", WrappingOptionPaneUI.names(result.homesKept)));
             }
 
             // AND WHAT IT LEFT ON A SQUARE ALREADY TAKEN, and the homes it named twice (OB-304): each a choice the
             // import made for the operator.
             if (!result.squareTaken.isEmpty())
             {
-                details.add(I18n.f("autosetup.ui.infoLegacySquareTaken", String.join(", ", result.squareTaken)));
+                details.add(I18n.f("autosetup.ui.infoLegacySquareTaken",
+                    WrappingOptionPaneUI.names(result.squareTaken)));
             }
 
             if (!result.homeSquareTaken.isEmpty())
             {
                 details.add(I18n.f("autosetup.ui.infoLegacyHomeSquareTaken",
-                    String.join(", ", result.homeSquareTaken)));
+                    WrappingOptionPaneUI.names(result.homeSquareTaken)));
             }
 
             if (result.duplicateHomes > 0)
@@ -1383,7 +1413,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (!result.notPlacedInUse.isEmpty())
             {
                 details.add(I18n.f("autosetup.ui.infoLegacyNotPlacedInUse",
-                    String.join(", ", result.notPlacedInUse), into,
+                    WrappingOptionPaneUI.names(result.notPlacedInUse), into,
                     // THE DOOR THAT PUTS DOWN A TRAIN THE DIAGRAM DOES NOT HAVE: "Place <train>", for the train
                     // chosen in the main window - "Place Locomotive..." lists only the trains already standing
                     I18n.f("layout.ui.menuPlaceLocomotive", String.valueOf((char) 0x2026))));

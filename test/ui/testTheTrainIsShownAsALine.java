@@ -85,15 +85,11 @@ public class testTheTrainIsShownAsALine
         // clock stopped, and `LayoutSandbox` copies what it names before anything reads it.
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
@@ -210,7 +206,7 @@ public class testTheTrainIsShownAsALine
      * And the TRAIN mark is a LINE - it covers a small part of the square, not the whole of it.  MEASURED IN ORANGE,
      * not in changed pixels: a covered square that is an intermediate tile of a covered edge is also BLOCKED, so it
      * carries the gray wash as well as the line.  The wash is asserted whole-square by
-     * `ui.testBlockedTrackIsGreyWhileAutonomyRuns` and `ui.testTheGreyAppearsAtIdleToo`.
+     * `ui.testTheGreyAppearsAtIdleToo`.
      */
     @Test(dependsOnMethods = "testACoveredSquareIsMarkedInOrange")
     public void testTheMarkIsALineAndNotAWash()

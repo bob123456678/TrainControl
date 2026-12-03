@@ -88,7 +88,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.3";
+    public static final String RAW_VERSION = "3.1.4";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
@@ -4168,6 +4168,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /**
      * Gets the configured CS2/3 IP address
      */
+    @Override
     public String getIP()
     {
         return this.NetworkInterface.getIP();
@@ -5191,6 +5192,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return csv.toString();
     }
 
+    @Override
+    public void resetAccessoryActuations()
+    {
+        this.accDB.getItems().forEach(Accessory::resetNumActuations);
+    }
+
     /**
      * Runs `task` on the event thread, waits for it and returns its result; what it throws is thrown here.  Start-up's
      * Swing goes through this (OB-444, OB-445).
@@ -5295,7 +5302,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         );
 
         JDialog dialog = optionPane.createDialog(I18n.t("ui.ipAddressInputTitle"));
-        // On top, as no window of ours is up to bring it back from behind another program's (OB-480)
+        // On top, so it is never left behind another program's window (OB-480)
         dialog.setAlwaysOnTop(true);
 
         // The application's own icon (OB-105): with no owner window Swing would give it the coffee cup.  Quietly, since
@@ -5362,6 +5369,37 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (showUI) ui = buildTheWindow();
 
+        // SOMETHING ON SCREEN while the station is reached (FR-041), from the address check on: a silent station holds
+        // that check for up to 17 s (OB-538).  Only when a window was asked for: every test passes showUI false.
+        //
+        // ON THE WINDOW ITSELF, not a splash of its own (OB-170): a second always-on-top window spends the process's
+        // single chance at the foreground, so the main window would arrive behind it.  With a spinner, on the event
+        // thread and waited for; showing it again does nothing.
+        final org.traincontrol.gui.TrainControlUI showing = ui;
+        final Runnable showTheNotice = () ->
+        {
+            if (!showUI || showing == null) return;
+
+            try
+            {
+                javax.swing.SwingUtilities.invokeAndWait(() ->
+                {
+                    // Back as the owner of windowless dialogs (OB-522), given up while the address is asked
+                    JOptionPane.setRootFrame(showing);
+                    showing.showConnecting(I18n.t("ui.splashConnecting"));
+                });
+            }
+            catch (InterruptedException interrupted)
+            {
+                Thread.currentThread().interrupt();
+            }
+            catch (java.lang.reflect.InvocationTargetException couldNotShow)
+            {
+                // Nothing here is worth failing a start-up over: the application works perfectly well without
+                // the reassurance, and the alternative is refusing to start because it could not be drawn.
+            }
+        };
+
         if (initIP == null)
         {
             try
@@ -5392,6 +5430,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
                         if (!GraphicsEnvironment.isHeadless())
                         {
                             System.out.println(I18n.t("ui.promptIpPopup"));
+                            // No notice under the question, nor the question on the hidden window; the next check
+                            // puts both back
+                            if (showing != null)
+                            {
+                                showing.connectingFailed();
+                                JOptionPane.setRootFrame(null);
+                            }
 
                             final String typedLastTime = lastIP;
                             Map.Entry<Integer, String> answer = onTheEventThread(() -> askForTheAddress(typedLastTime));
@@ -5466,6 +5511,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     }
                             
                     System.out.println(I18n.f("ui.connectingToIp", initIP));
+                    showTheNotice.run();
 
                     if (!CS2File.ping(initIP))
                     {
@@ -5518,34 +5564,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         else
         {
             initIP = null;
+            showTheNotice.run();
         }
         
-        // SOMETHING ON SCREEN while the station is reached (FR-041): until the window is built a slow start is
-        // indistinguishable from a failed one.  Only when a window was asked for: every test passes showUI false.
-        //
-        // ON THE WINDOW ITSELF, not a splash of its own (OB-170): a second always-on-top window spends the process's
-        // single chance at the foreground, so the main window would arrive behind it.  `ui` is built at the third
-        // statement of this method and put on screen now with a spinner, on the event thread and waited for.
-        if (showUI && ui != null)
-        {
-            final org.traincontrol.gui.TrainControlUI showing = ui;
-
-            try
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                    showing.showConnecting(I18n.t("ui.splashConnecting")));
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
-            catch (java.lang.reflect.InvocationTargetException couldNotShow)
-            {
-                // Nothing here is worth failing a start-up over: the application works perfectly well without
-                // the reassurance, and the alternative is refusing to start because it could not be drawn.
-            }
-        }
-
         final NetworkProxy proxy;
         final MarklinControlStation model;
 

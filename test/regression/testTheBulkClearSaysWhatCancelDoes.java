@@ -117,7 +117,7 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         for (String name : standing)
         {
-            if (!warning.contains(name)) unnamed.add(name);
+            if (!warning.replace('\u00A0', ' ').contains(name)) unnamed.add(name);
         }
 
         assertTrue(unnamed.isEmpty(),
@@ -127,6 +127,50 @@ public class testTheBulkClearSaysWhatCancelDoes
         assertTrue(warning.contains(String.valueOf(session.tilesWithALocomotive().size())),
             "the warning does not say how many squares it is about to empty, and the menu item it"
             + " belongs to does. It says: " + warning);
+    }
+
+    /**
+     * In German, laid out as the popup shows it, every locomotive the question names stands whole on one line.
+     *
+     * MUTATION: in `clearLocomotivesWarning`, join the names with `String.join(", ", locomotives)`, and "75 407 DB" is
+     * split after "75".
+     */
+    @Test
+    public void testNoNamedLocomotiveIsSplitAcrossLinesInGerman() throws Exception
+    {
+        java.util.Set<String> names = new java.util.TreeSet<>(session.placementsAutonomyWillWrite().values());
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        String[] look = new String[1];
+        java.util.Locale was = I18n.getLocale();
+
+        try
+        {
+            I18n.setLocale(java.util.Locale.GERMAN);
+            SwingUtilities.invokeAndWait(() ->
+            {
+                javax.swing.JOptionPane pane = new javax.swing.JOptionPane(
+                    editor.getAutonomyPanel().clearLocomotivesWarning(), javax.swing.JOptionPane.WARNING_MESSAGE);
+                look[0] = pane.getUI().getClass().getName();
+                for (javax.swing.JLabel line : support.Components.all(pane, javax.swing.JLabel.class,
+                    l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
+            });
+        }
+        finally
+        {
+            I18n.setLocale(was);
+        }
+
+        assertTrue(look[0].startsWith(org.traincontrol.gui.widgets.WrappingOptionPaneUI.class.getName()),
+            "precondition: the popup is not the application's wrapping one: " + look[0]);
+        assertTrue(lines.size() > 1 && names.stream().anyMatch(name -> name.contains(" ")), "precondition: the"
+            + " question is one line, or no locomotive's name has a space, so nothing could be split: " + lines);
+
+        java.util.List<String> split = new java.util.ArrayList<>();
+
+        for (String name : names) if (lines.stream().noneMatch(line -> line.contains(name))) split.add(name);
+
+        assertEquals(split, java.util.Collections.emptyList(), "the German question splits these names across two"
+            + " lines: " + String.join(" | ", lines));
     }
 
     /**

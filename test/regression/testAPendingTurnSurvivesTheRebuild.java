@@ -12,6 +12,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -422,19 +423,7 @@ public class testAPendingTurnSurvivesTheRebuild
     /** The refresh that turns the spinner on Start or stops it, as the window makes it where what runs changes. */
     private static void theSpinnersRefresh() throws Exception
     {
-        final java.lang.reflect.Method refresh = Reflect.method(TrainControlUI.class, "refreshWhatWaitsForTheTrains");
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                refresh.invoke(ui);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        javax.swing.SwingUtilities.invokeAndWait(() -> ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains());
 
         settle();
     }

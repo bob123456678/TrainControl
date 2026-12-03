@@ -67,6 +67,7 @@ public class testPreference
             + " HIDE_HOVER_TOOLTIPS HideRightClickMenuTips false; SLIDERS_CHANGE_ACTIVE_LOC SliderSetting false;"
             + " KEYBOARD_HINTS KeyboardHits true; ACTIVE_LOC_IN_TITLE ActiveLocInTitle true; PAGE_TABS MappingTabs false;"
             + " PAGE_NUMBERS ShowPageNumbers false; KEYBOARD_LAYOUT KeyboardLayout 0; ACCESSORIES_MM2 PreferredKeyboardMM2 true;"
+            + " KEYBOARD_COUNTS KeyboardShowCounts false;"
             + " DIAGRAM_ADDRESSES LayoutShowAddresses false; PATH_VALIDATION EnhancedPathValidation+ true;"
             + " INACTIVE_LABELS ShowInactiveLabels true; GRAY_STATION_LABELS StationLabelsGrey true;"
             + " RESTRICTION_ARROWS DiagramRestrictionArrows true; ALLOWED_DIRECTIONS DiagramAllowedDirections false;"

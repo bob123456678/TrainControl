@@ -67,18 +67,8 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final Point standing = aStandingTrain(ui);
             final TileKey square = ui.getAutonomySession().getStationIndex().squareOf(standing.getName());
             final String train = standing.getCurrentLocomotive().getName();
@@ -171,11 +161,7 @@ public class testNoSetupEditWhileARouteRuns
             // edit loc")
             assertTrue(running.contains(I18n.f("autolayout.ui.menuEditLocomotive", train)), "no Edit Locomotive while a"
                 + " route runs: " + running);
-        }
-        finally
-        {
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -190,20 +176,10 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final AutonomySession session = ui.getAutonomySession();
             final Point standing = aStandingTrain(ui);
             final TileKey square = session.getStationIndex().squareOf(standing.getName());
@@ -323,13 +299,10 @@ public class testNoSetupEditWhileARouteRuns
 
             assertNotEquals(session.isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore,
                 "precondition: the setup item wrote nothing at rest, so its refusal while a route runs shows nothing");
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -343,18 +316,8 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final Point standing = aStandingTrain(ui);
             final TileKey square = ui.getAutonomySession().getStationIndex().squareOf(standing.getName());
             final org.traincontrol.base.Locomotive train = standing.getCurrentLocomotive();
@@ -382,11 +345,7 @@ public class testNoSetupEditWhileARouteRuns
 
             assertNull(railway.getLocomotiveLocation(train), "precondition: Delete over " + square + " left "
                 + train.getName() + " there at rest");
-        }
-        finally
-        {
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -401,22 +360,12 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
         final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final String refusal = I18n.t(NO_EDITS);
             final org.traincontrol.base.LayoutDiagram page = ui.getModel().getLayout("1 - Main");
@@ -489,8 +438,7 @@ public class testNoSetupEditWhileARouteRuns
             {
                 aRouteRuns(ui, false);
             }
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
 
@@ -500,9 +448,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 SwingUtilities.invokeAndWait(closing::dispose);
             }
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -516,22 +462,12 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         String[] layoutItems = {"chooseLocalDataFolderMenuItem", "modifyLocalLayoutMenu"};
 
         String[] autonomyItems = {I18n.t("autosetup.ui.btnManage"), I18n.t("autosetup.ui.btnExcludePage")};
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             String why = I18n.t(NO_EDITS);
 
             Map<String, JMenuItem> autonomyAtRest = autonomyMenuItems(ui);
@@ -593,11 +529,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertEquals(layoutAfter.get(name)[1], layoutAtRest.get(name)[1], name + " kept the run's tooltip once"
                     + " the route stopped");
             }
-        }
-        finally
-        {
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -834,7 +766,7 @@ public class testNoSetupEditWhileARouteRuns
     /** The window's `refreshWhatWaitsForTheTrains`, on the event thread. */
     private static void refreshWhatWaits(final TrainControlUI ui) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> callUi(ui, "refreshWhatWaitsForTheTrains", new Class<?>[0]));
+        SwingUtilities.invokeAndWait(() -> ui.refreshWhatWaitsForTheTrains());
     }
 
     /** Drives a grayed control's door and asserts its tooltip holds the one sentence the door said. */
@@ -868,20 +800,10 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
             final Object panel = ui.getAutonomyViewerPanel();
@@ -1000,13 +922,10 @@ public class testNoSetupEditWhileARouteRuns
 
                 assertFalse(said.isEmpty(), "precondition: " + name + " asked nothing at rest");
             }
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -1022,22 +941,12 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
         final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
             final org.traincontrol.base.LayoutDiagram page = ui.getModel().getLayout("1 - Main");
@@ -1174,8 +1083,7 @@ public class testNoSetupEditWhileARouteRuns
 
             assertTrue(movedAtRest[0], "precondition: the label would not move at rest, so its refusal while a route runs"
                 + " shows nothing");
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
 
@@ -1185,9 +1093,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 SwingUtilities.invokeAndWait(closing::dispose);
             }
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /** What the editor's message strip says after a gesture, cleared to a dash first so only its words are read. */
@@ -1344,20 +1250,10 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
             final Object panel = ui.getAutonomyViewerPanel();
@@ -1438,13 +1334,10 @@ public class testNoSetupEditWhileARouteRuns
 
             assertEquals(ui.getModel().getAutoLayout().getMaxActiveTrains(), trainsWas, "the trains-at-once slider wrote"
                 + " the setup while a run held it");
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -1460,20 +1353,10 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
             final Layout railway = ui.getModel().getAutoLayout();
@@ -1628,13 +1511,10 @@ public class testNoSetupEditWhileARouteRuns
                 + " nothing");
 
             assertFalse(session.snapshotSetup().similar(unturned), "precondition: following a turn wrote nothing at rest");
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -1651,20 +1531,10 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final MarklinControlStation model = (MarklinControlStation) ui.getModel();
             final org.traincontrol.gui.AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
@@ -1903,13 +1773,10 @@ public class testNoSetupEditWhileARouteRuns
 
             assertFalse(answering.since(from).contains(anyRun), "the banner refused at rest");
             assertTrue(ui.isAutonomyLoaded(), "the banner did not load the configuration at rest");
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -1925,20 +1792,10 @@ public class testNoSetupEditWhileARouteRuns
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-
-        TrainControlUI ui = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
         final Answering answering = new Answering();
 
-        try
+        onTheWindow("live-snapshot", ui ->
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-            ui = openTheWindow();
-
             final TrainControlUI window = ui;
             final java.lang.reflect.Method why =
                 Reflect.method(TrainControlUI.class, "whyNoTrainMayBeSent", boolean.class);
@@ -1993,13 +1850,10 @@ public class testNoSetupEditWhileARouteRuns
             {
                 aRouteRuns(ui, false);
             }
-        }
-        finally
+        }, ui ->
         {
             answering.stop();
-
-            closeDown(ui, sandbox, folderWas);
-        }
+        });
     }
 
     /**
@@ -2263,6 +2117,42 @@ public class testNoSetupEditWhileARouteRuns
         }
 
         assertFalse(model.isAutonomyRunning(), "precondition: autonomy is running, so this is not a route alone");
+    }
+
+    /** A claim on the window over a sandboxed copy of the scenario; its cleanup, then `closeDown`, whatever it does. */
+    private static void onTheWindow(String scenario, testTheImportDoorReadsAnOldFile.OnTheWindow claim,
+        testTheImportDoorReadsAnOldFile.OnTheWindow cleanup) throws Exception
+    {
+        support.LayoutSandbox sandbox = null;
+
+        TrainControlUI ui = null;
+
+        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
+
+        try
+        {
+            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor(scenario));
+
+            ui = openTheWindow();
+
+            claim.run(ui);
+        }
+        finally
+        {
+            try
+            {
+                cleanup.run(ui);
+            }
+            finally
+            {
+                closeDown(ui, sandbox, folderWas);
+            }
+        }
+    }
+
+    private static void onTheWindow(String scenario, testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    {
+        onTheWindow(scenario, claim, ui -> { });
     }
 
     private static void closeDown(TrainControlUI ui, support.LayoutSandbox sandbox, String folderWas) throws Exception

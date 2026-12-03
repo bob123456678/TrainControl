@@ -22,6 +22,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -485,14 +486,12 @@ public class testStartingAutonomyFromTheWindow
             java.nio.file.Files.write(file, text.replace(".text=Inner Loop", ".text=Inner Loop " + System.nanoTime())
                 .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
 
-            final Object shown = Components.onTheEventThread(() ->
-                Reflect.method(TrainControlUI.class, "shownDiagram").invoke(ui));
+            final org.traincontrol.base.LayoutDiagram shown = Components.onTheEventThread(() -> ui.shownDiagram());
 
             model.refreshLayouts();
 
             // As a sync ends: the windows drawn again at once, the follow posted
-            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "redrawRouteSquaresOrRebuild",
-                org.traincontrol.base.LayoutDiagram.class).invoke(ui, shown));
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(shown));
 
             Settle.theDiagram(ui);
         }
@@ -887,9 +886,11 @@ public class testStartingAutonomyFromTheWindow
             org.traincontrol.automation.HomeStaging.Outcome.class, List.class).invoke(home(),
             org.traincontrol.automation.HomeStaging.Outcome.ALREADY_HOME, null);
 
-        final java.lang.reflect.Method gray = Reflect.method(TrainControlUI.class, "disableReturnHome", String.class);
-
-        Components.onTheEventThread(() -> gray.invoke(ui, home));
+        Components.onTheEventThread(() ->
+        {
+            ((AutonomyLifecycle.Main) ui).disableReturnHome(home);
+            return null;
+        });
 
         final JButton button = field("returnHomeButton");
 
@@ -1230,11 +1231,10 @@ public class testStartingAutonomyFromTheWindow
         javax.swing.JCheckBox box = field("simulate");
         Object tab = field("autonomySettingsTab");
         java.lang.reflect.Method load = Reflect.method(tab.getClass(), "loadAutoLayoutSettings");
-        java.lang.reflect.Method gates = Reflect.method(TrainControlUI.class, "refreshWhatWaitsForTheTrains");
         java.util.concurrent.Callable<String> shown = () -> Components.onTheEventThread(() ->
         {
             load.invoke(tab);
-            gates.invoke(ui);
+            ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains();
             return "ticked " + box.isSelected() + ", enabled " + box.isEnabled();
         });
 
@@ -1502,22 +1502,7 @@ public class testStartingAutonomyFromTheWindow
      */
     private static AbstractButton diagramItem(final TileKey square, String text) throws Exception
     {
-        final Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
-
-        final java.lang.reflect.Method gather =
-            Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
-
-        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
-            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions"));
-
-        make.setAccessible(true);
-
-        final Point standing = Components.onTheEventThread(() -> ui.stationCaptions().getAutonomyPointForTile(square));
-
-        final Object options = gather.invoke(null, ui, standing);
-
-        javax.swing.JPopupMenu menu = Components.onTheEventThread(
-            () -> (javax.swing.JPopupMenu) make.newInstance(ui, square, square, options));
+        javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
 
         AbstractButton item = Components.withText(menu, text);
 

@@ -14,6 +14,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.Components;
 import support.Display;
 import support.Reflect;
 import support.Teardown;
@@ -178,8 +179,7 @@ public class testTheFunctionButtonsFollowTheConsist
             release.countDown();
         }
 
-        waitForTheRender();
-        waitForTheRender();
+        Components.waitForTheLocRender(ui);
 
         assertTrue(button(6).isEnabled(),
             "the mixed consist was asked for while a render was in flight, and the window still shows the"
@@ -212,19 +212,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
             // A session the getter can give here - the window built one when it was set up - so the claim below is
             // not about a fixture that has none to build.  The window keeps it; it is put back at the end.
-            java.lang.reflect.Method getter = Reflect.method(TrainControlUI.class, "getAutonomySession");
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    built[0] = getter.invoke(ui);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            javax.swing.SwingUtilities.invokeAndWait(() -> built[0] = ui.getAutonomySession());
 
             if (built[0] == null) throw new AssertionError("this sandbox builds no autonomy session at all");
 
@@ -248,7 +236,7 @@ public class testTheFunctionButtonsFollowTheConsist
         }
         finally
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             // PUT BACK, so the window and its viewer panel still agree about the session for anything after this.
             if (built[0] != null)
@@ -341,53 +329,13 @@ public class testTheFunctionButtonsFollowTheConsist
         // WAIT FOR THE WINDOW'S OWN RENDER, BEFORE AND AFTER: `repaintLoc` returns without doing anything while an
         // earlier render is running, so a `show` straight after another could have its repaint dropped and read the
         // previous consist's buttons.  One pump of the event thread was never a wait for either.
-        waitForTheRender();
+        Components.waitForTheLocRender(ui);
 
         Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
 
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
 
-        waitForTheRender();
-    }
-
-    /** Until every render the window has queued is finished, and the event thread has run what they posted. */
-    @SuppressWarnings("unchecked")
-    private static boolean waitForTheRender() throws Exception
-    {
-        Field futures = Reflect.field(TrainControlUI.class, "locFutures");
-
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < deadline)
-        {
-            boolean done = true;
-
-            synchronized (ui)
-            {
-                for (java.util.concurrent.Future<?> f
-                    : new java.util.ArrayList<>((java.util.List<java.util.concurrent.Future<?>>) futures.get(ui)))
-                {
-                    done &= f.isDone();
-                }
-            }
-
-            if (done) return pumped();
-
-            Thread.sleep(20);
-        }
-
-        // SAID HERE, not as a grayed f6 three lines later that would blame the rule for a stuck render.
-        throw new AssertionError("the window's render did not finish within ten seconds, so the buttons"
-            + " below would be read from whatever it last drew");
-    }
-
-    private static boolean pumped() throws Exception
-    {
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-        return true;
+        Components.waitForTheLocRender(ui);
     }
 
     /** The button for a function number, out of the window's own map. */

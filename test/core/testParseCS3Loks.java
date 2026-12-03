@@ -62,6 +62,14 @@ public class testParseCS3Loks
         return null;
     }
 
+    /** Asserts the named locomotive's address, then its decoder. */
+    static void assertAddressAndDecoder(List<MarklinLocomotive> db, String name, int address,
+        MarklinLocomotive.decoderType decoder)
+    {
+        assertEquals(getLocByName(db, name).getAddress(), address);
+        assertEquals(getLocByName(db, name).getDecoderType(), decoder);
+    }
+
     @BeforeClass
     public void init() throws URISyntaxException
     {
@@ -162,23 +170,17 @@ public class testParseCS3Loks
         // Locomotive direction is not downloaded
         List<MarklinLocomotive> db = loksCS2;
 
-        assertEquals(getLocByName(db, "CE 6/8 14310").getAddress(), 68);
-        assertEquals(getLocByName(db, "CE 6/8 14310").getDecoderType(), MarklinLocomotive.decoderType.MM2);
+        assertAddressAndDecoder(db, "CE 6/8 14310", 68, MarklinLocomotive.decoderType.MM2);
 
-        assertEquals(getLocByName(db, "ABns").getAddress(), 3);
-        assertEquals(getLocByName(db, "ABns").getDecoderType(), MarklinLocomotive.decoderType.DCC);
+        assertAddressAndDecoder(db, "ABns", 3, MarklinLocomotive.decoderType.DCC);
         
-        assertEquals(getLocByName(db, "MY 1112").getAddress(), 12);
-        assertEquals(getLocByName(db, "MY 1112").getDecoderType(), MarklinLocomotive.decoderType.MM2);
+        assertAddressAndDecoder(db, "MY 1112", 12, MarklinLocomotive.decoderType.MM2);
         
-        assertEquals(getLocByName(db, "TGV POS").getAddress(), 5);
-        assertEquals(getLocByName(db, "TGV POS").getDecoderType(), MarklinLocomotive.decoderType.MFX);
+        assertAddressAndDecoder(db, "TGV POS", 5, MarklinLocomotive.decoderType.MFX);
         
-        assertEquals(getLocByName(db, "ICE 1").getAddress(), 27);
-        assertEquals(getLocByName(db, "ICE 1").getDecoderType(), MarklinLocomotive.decoderType.MFX);
+        assertAddressAndDecoder(db, "ICE 1", 27, MarklinLocomotive.decoderType.MFX);
         
-        assertEquals(getLocByName(db, "ICE=4").getAddress(), 124);
-        assertEquals(getLocByName(db, "ICE=4").getDecoderType(), MarklinLocomotive.decoderType.MFX);
+        assertAddressAndDecoder(db, "ICE=4", 124, MarklinLocomotive.decoderType.MFX);
     }
     
     @Test
@@ -187,11 +189,9 @@ public class testParseCS3Loks
         List<MarklinLocomotive> db = loksCS2_fromCS3;
         
         // Edge case for address 1
-        assertEquals(getLocByName(db, "ICE 3 406").getAddress(), 1);
-        assertEquals(getLocByName(db, "ICE 3 406").getDecoderType(), MarklinLocomotive.decoderType.MM2);
+        assertAddressAndDecoder(db, "ICE 3 406", 1, MarklinLocomotive.decoderType.MM2);
         
-        assertEquals(getLocByName(db, "02 0314-1 DDR").getAddress(), 39);
-        assertEquals(getLocByName(db, "02 0314-1 DDR").getDecoderType(), MarklinLocomotive.decoderType.MFX);
+        assertAddressAndDecoder(db, "02 0314-1 DDR", 39, MarklinLocomotive.decoderType.MFX);
         assertTrue(!getLocByName(db, "02 0314-1 DDR").getImageURL().isEmpty());
         
         assertEquals(getLocByName(db, "Test TC").getDecoderType(), MarklinLocomotive.decoderType.MULTI_UNIT);  
@@ -205,11 +205,9 @@ public class testParseCS3Loks
         // System.out.println(loksCS3);
         List<MarklinLocomotive> db = loksCS3;
 
-        assertEquals(getLocByName(db, "ICE 3 406").getAddress(), 1);
-        assertEquals(getLocByName(db, "ICE 3 406").getDecoderType(), MarklinLocomotive.decoderType.MM2);
+        assertAddressAndDecoder(db, "ICE 3 406", 1, MarklinLocomotive.decoderType.MM2);
         
-        assertEquals(getLocByName(db, "02 0314-1 DDR").getAddress(), 39);
-        assertEquals(getLocByName(db, "02 0314-1 DDR").getDecoderType(), MarklinLocomotive.decoderType.MFX);
+        assertAddressAndDecoder(db, "02 0314-1 DDR", 39, MarklinLocomotive.decoderType.MFX);
         assertTrue(!getLocByName(db, "02 0314-1 DDR").getImageURL().isEmpty());
                 
         // Test multi unit
@@ -225,8 +223,7 @@ public class testParseCS3Loks
     {
         List<MarklinLocomotive> db = loksCS3_v260;
 
-        assertEquals(getLocByName(db, "ICE 3 406").getAddress(), 1);
-        assertEquals(getLocByName(db, "ICE 3 406").getDecoderType(), MarklinLocomotive.decoderType.MM2);
+        assertAddressAndDecoder(db, "ICE 3 406", 1, MarklinLocomotive.decoderType.MM2);
         assertEquals(loksCS3_v260.size(), 154);
 
         assertEquals(getLocByName(db, "ES44 x2").getDecoderType(), MarklinLocomotive.decoderType.MULTI_UNIT);

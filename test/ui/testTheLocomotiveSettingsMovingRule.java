@@ -170,7 +170,7 @@ public class testTheLocomotiveSettingsMovingRule
      */
     private static void everyDoorOpensLocked(String strip) throws Exception
     {
-        String[] entries = { I18n.t("loc.ui.menuLocomotiveSettings"), I18n.t("loc.ui.menuSetAsMultiUnit") };
+        String[] entries = { I18n.t("loc.ui.menuEditLocomotive"), I18n.t("loc.ui.menuSetAsMultiUnit") };
         int[] tabs = { LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), LocomotiveSettingsWindow.Tab.MULTI_UNIT.ordinal() };
 
         for (int i = 0; i < entries.length; i++)
@@ -195,7 +195,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         Component name = (Component) field("ActiveLocLabel");
 
-        Mouse.rightClick(name, 500);
+        SettingsWindow.fromTheLocomotiveMenu(name, I18n.t("loc.ui.menuEditLocomotive"));
 
         assertOpenedLocked("the name", LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), strip);
 
@@ -203,7 +203,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> f3.isEnabled() && f3.isShowing()), WAIT));
 
-        Mouse.rightClick(f3, 500);
+        SettingsWindow.fromTheLocomotiveMenu(f3, I18n.t("loc.ui.menuEditFunctions"));
 
         assertOpenedLocked("a function button", LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal(), strip);
 
@@ -568,6 +568,47 @@ public class testTheLocomotiveSettingsMovingRule
 
             return window.getContentPane().getBounds().contains(save);
         }), "the Save button is clipped with the strip up");
+    }
+
+    /**
+     * A window at its least height grows by the strip as the strip comes up, not a watch tick later, so the tab keeps
+     * the height its layout needs.
+     *
+     * MUTATION: drop the `validate` before `keepTheRowsWhole` in `LocomotiveSettingsWindow.refresh`, and this fails.
+     */
+    @Test
+    public void testTheStripGrowsAWindowAtItsLeastAtOnce() throws Exception
+    {
+        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
+        SettingsWindow.awaited();
+
+        LocomotiveSettingsWindow window = SettingsWindow.showing();
+        JLabel strip = SettingsWindow.part("settings.strip", JLabel.class);
+
+        Components.onTheEventThread(() ->
+        {
+            window.setSize(window.getWidth(), window.getMinimumSize().height);
+            window.validate();
+
+            return null;
+        });
+
+        run(loc);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(strip::isVisible), WAIT));
+
+        // Asked well before the next tick, which grows the window anyway
+        Components.onTheEventThread(() ->
+        {
+            window.validate();
+
+            java.awt.Component page = window.tabsForTest().getSelectedComponent();
+
+            assertTrue(page.getHeight() >= page.getMinimumSize().height, "with the strip up, the tab is "
+                + page.getHeight() + " tall, short of the " + page.getMinimumSize().height + " it needs");
+
+            return null;
+        });
     }
 
     // Autonomy, and a route

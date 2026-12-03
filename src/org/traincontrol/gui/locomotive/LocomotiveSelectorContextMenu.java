@@ -42,7 +42,7 @@ public class LocomotiveSelectorContextMenu extends JPopupMenu
             add(menuItem);
         }
 
-        add(LocomotiveMenuItems.settings(ui, loc));
+        add(LocomotiveMenuItems.settings(ui, loc, I18n.t("loc.ui.menuLocomotiveSettings")));
 
         addSeparator();
 

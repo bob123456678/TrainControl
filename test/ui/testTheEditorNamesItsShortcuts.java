@@ -984,17 +984,7 @@ public class testTheEditorNamesItsShortcuts
                     : java.awt.event.InputEvent.BUTTON1_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK;
 
                 // THE BOX, the button still down
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
-                        System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
-                    track.receiveMoveEvent(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_ENTERED,
-                        System.currentTimeMillis(), 0, 1, 1, 0, false), to);
-                    track.updateDrag(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_DRAGGED,
-                        System.currentTimeMillis(), held, 1, 1, 0, false), to);
-                });
-
-                for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+                dragABox(track, from, to, held, false);
 
                 escape(track);
 
@@ -1149,19 +1139,7 @@ public class testTheEditorNamesItsShortcuts
 
             SwingUtilities.invokeAndWait(() -> track.setSelectMode(true));
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                int held = java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
-
-                track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
-                    System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
-                track.receiveMoveEvent(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_ENTERED,
-                    System.currentTimeMillis(), 0, 1, 1, 0, false), to);
-                track.updateDrag(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_DRAGGED,
-                    System.currentTimeMillis(), held, 1, 1, 0, false), to);
-            });
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+            dragABox(track, from, to, java.awt.event.InputEvent.BUTTON1_DOWN_MASK, false);
 
             java.lang.reflect.Field picked = Reflect.field(LayoutEditor.class, "COMPONENT_BORDER_SELECTED_COLOR");
 
@@ -1548,21 +1526,7 @@ public class testTheEditorNamesItsShortcuts
 
             SwingUtilities.invokeAndWait(() -> track.setSelectMode(true));
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                int held = java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
-
-                track.receiveMoveEvent(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_MOVED,
-                    System.currentTimeMillis(), 0, 1, 1, 0, false), from);
-                track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
-                    System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
-                track.receiveMoveEvent(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_ENTERED,
-                    System.currentTimeMillis(), 0, 1, 1, 0, false), to);
-                track.updateDrag(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_DRAGGED,
-                    System.currentTimeMillis(), held, 1, 1, 0, false), to);
-            });
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+            dragABox(track, from, to, java.awt.event.InputEvent.BUTTON1_DOWN_MASK, true);
 
             escape(track);
 
@@ -2314,6 +2278,32 @@ public class testTheEditorNamesItsShortcuts
     {
         SwingUtilities.invokeAndWait(() -> editor.receiveClickEvent(new java.awt.event.MouseEvent(square,
             java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 1, 1, 1, false, button), square));
+
+        for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    /**
+     * A box drawn from one square into another on the event thread, the buttons in `held` down, and the event thread
+     * after it; `hoverFirst` moves the pointer onto the first square before the press.
+     */
+    private static void dragABox(final LayoutEditor track, final org.traincontrol.gui.LayoutLabel from,
+        final org.traincontrol.gui.LayoutLabel to, final int held, final boolean hoverFirst) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() ->
+        {
+            if (hoverFirst)
+            {
+                track.receiveMoveEvent(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_MOVED,
+                    System.currentTimeMillis(), 0, 1, 1, 0, false), from);
+            }
+
+            track.beginDrag(new java.awt.event.MouseEvent(from, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(), held, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), from);
+            track.receiveMoveEvent(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_ENTERED,
+                System.currentTimeMillis(), 0, 1, 1, 0, false), to);
+            track.updateDrag(new java.awt.event.MouseEvent(to, java.awt.event.MouseEvent.MOUSE_DRAGGED,
+                System.currentTimeMillis(), held, 1, 1, 0, false), to);
+        });
 
         for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
     }

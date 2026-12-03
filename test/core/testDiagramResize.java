@@ -1,6 +1,9 @@
 package core;
 
 import static org.testng.Assert.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.Callable;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
@@ -75,6 +78,52 @@ public class testDiagramResize
 
         assertEquals(diagram.getComponent(2, 3).getY(), 3,
             "the tile's own stored row changed, which nothing about growing or shrinking should do");
+    }
+
+    /**
+     * Each shift at column or row 2 moves every tile past it one square, its own coordinates with it, and leaves those
+     * before it; a left or up shift takes out what stood on that column or row (FR-277: the four share one walk).
+     *
+     * MUTATION: walk an insert forward from the start in `LayoutDiagram.shiftAcross`, or leave a row shift's `setY` out,
+     * and this fails.
+     */
+    @Test
+    public void testEachShiftMovesEveryTilePastItOneSquare() throws Exception
+    {
+        assertEquals(tilesAfter("right"), "1:1,1 2:3,1 3:4,1 4:1,2 5:1,3");
+        assertEquals(tilesAfter("down"), "1:1,1 2:2,1 3:3,1 4:1,3 5:1,4");
+        assertEquals(tilesAfter("left"), "1:1,1 3:2,1 4:1,2 5:1,3");
+        assertEquals(tilesAfter("up"), "1:1,1 2:2,1 3:3,1 5:1,2");
+    }
+
+    /** Tiles addressed 1 to 5 at (1,1) (2,1) (3,1) (1,2) (1,3), as "address:x,y" after one shift at 2, by address. */
+    private static String tilesAfter(String shift) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("test", 6, 6, null, null);
+        int[][] at = {{1, 1}, {2, 1}, {3, 1}, {1, 2}, {1, 3}};
+
+        for (int i = 0; i < at.length; i++)
+        {
+            page.addComponent(new LayoutDiagramComponent(componentType.STRAIGHT, at[i][0], at[i][1], 0, 0, i + 1, i + 1,
+                accessoryDecoderType.MM2), at[i][0], at[i][1]);
+        }
+
+        page.checkBounds();
+
+        if ("right".equals(shift)) page.shiftRight(2);
+        if ("down".equals(shift)) page.shiftDown(2);
+        if ("left".equals(shift)) page.shiftLeft(2);
+        if ("up".equals(shift)) page.shiftUp(2);
+
+        java.util.TreeMap<Integer, String> byAddress = new java.util.TreeMap<>();
+
+        for (LayoutDiagramComponent tile : page.getAll())
+        {
+            assertSame(page.getComponent(tile.getX(), tile.getY()), tile, "a tile's coordinates are not its square");
+            byAddress.put(tile.getAddress(), tile.getAddress() + ":" + tile.getX() + "," + tile.getY());
+        }
+
+        return String.join(" ", byAddress.values());
     }
 
     /**
@@ -274,5 +323,49 @@ public class testDiagramResize
         assertEquals(page.getMaxy(), 6);
         assertEquals(page.getMinx(), 4, "the row's own x was lost");
         assertEquals(page.getMaxx(), 7);
+    }
+
+    /**
+     * Every read of the size and bounds takes the diagram's lock, the one a resize holds, so none sees half a resize
+     * (OB-557).
+     */
+    @Test
+    public void testTheSizeIsReadUnderTheDiagramsLock() throws Exception
+    {
+        LayoutDiagram diagram = new LayoutDiagram("lock", 4, 4, null, null);
+
+        Map<String, Callable<Object>> readers = new LinkedHashMap<>();
+        readers.put("getSx", diagram::getSx);
+        readers.put("getSy", diagram::getSy);
+        readers.put("getMinx", diagram::getMinx);
+        readers.put("getMiny", diagram::getMiny);
+        readers.put("getMaxx", diagram::getMaxx);
+        readers.put("getMaxy", diagram::getMaxy);
+        readers.put("getAll", diagram::getAll);
+        readers.put("toString", diagram::toString);
+        readers.put("exportToCS2TextFormat", diagram::exportToCS2TextFormat);
+        readers.put("isDrawnWhenRunning", () -> diagram.isDrawnWhenRunning(1, 1));
+        readers.put("checkBounds", () -> { diagram.checkBounds(); return null; });
+        readers.put("addComponent", () -> { diagram.addComponent(null, 1, 1); return null; });
+        readers.put("addComponent by type", () -> { diagram.addComponent(componentType.STRAIGHT, 1, 1, 0, 0, 12, 11,
+            accessoryDecoderType.MM2, null); return null; });
+
+        for (Map.Entry<String, Callable<Object>> reader : readers.entrySet())
+        {
+            Thread other = new Thread(() -> { try { reader.getValue().call(); } catch (Exception failed) { } });
+
+            synchronized (diagram)
+            {
+                other.start();
+
+                long deadline = System.nanoTime() + 10_000_000_000L;
+                while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED
+                    && System.nanoTime() < deadline) Thread.yield();
+
+                assertEquals(other.getState(), Thread.State.BLOCKED, reader.getKey() + " read the size or bounds without the lock");
+            }
+
+            other.join();
+        }
     }
 }

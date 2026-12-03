@@ -140,6 +140,44 @@ public class testWrappingOptionPaneUI
     }
 
     /**
+     * A listed name stays whole on one line where its own space would have been the cut, in a popup and in a Details
+     * box alike; a name wider than the line alone still breaks inside it, every letter kept.
+     *
+     * MUTATION: in `unbroken`, return the name as given, and "75 407 DB" is cut after "75" in both.
+     */
+    @Test
+    public void testAListedNameIsNotBroken() throws Exception
+    {
+        String text = "Removes (2): " + WrappingOptionPaneUI.names(java.util.Arrays.asList("75 407 DB", "EN57-203"));
+
+        assertEquals(WrappingOptionPaneUI.wrap(text, MONO, letters(18)).replace('\u00A0', ' '),
+            "Removes (2):\n75 407 DB,\nEN57-203", "a listed name was broken at its own space");
+
+        int[] rows = onTheEventThread(() ->
+        {
+            javax.swing.JTextArea area = new javax.swing.JTextArea(text);
+            area.setLineWrap(true);
+            area.setWrapStyleWord(true);
+            area.setBorder(null);
+            area.setFont(MONO.getFont());
+            area.setSize(letters(18) + MONO.charWidth('m') / 2, Short.MAX_VALUE);
+            int first = text.indexOf("75");
+            return new int[] {javax.swing.text.Utilities.getRowStart(area, first),
+                javax.swing.text.Utilities.getRowStart(area, first + "75 407 DB".length() - 1), first};
+        });
+
+        assertTrue(rows[0] == rows[1] && rows[0] == rows[2], "a Details box broke the listed name: its first letter's"
+            + " row starts at " + rows[0] + ", its last's at " + rows[1] + ", the name at " + rows[2]);
+
+        String[] lines = WrappingOptionPaneUI.wrap(WrappingOptionPaneUI.names(java.util.Collections.singletonList(
+            "Grosse Dampflokomotive Baureihe 01")), MONO, letters(10)).split("\n");
+
+        assertTrue(lines.length > 2, "control: a name wider than the line was not broken: " + String.join(" | ", lines));
+        assertEquals(String.join("", lines).replace('\u00A0', ' '), "Grosse Dampflokomotive Baureihe 01",
+            "a name wider than the line lost letters where it broke");
+    }
+
+    /**
      * A popup's cap grows with the interface scale: a long message wraps no wider than the cap at 100%, and at 150%
      * runs past it, up to one and a half times it.
      *
@@ -235,6 +273,63 @@ public class testWrappingOptionPaneUI
 
         assertEquals(line.getThickness(), 1, "the line is not thin");
         assertTrue(c.getRed() + c.getGreen() + c.getBlue() < 3 * 128, "the line is not dark: " + c);
+    }
+
+    /**
+     * A copy out of a Details list, or the sentence over it, has plain spaces where the screen keeps a name whole with
+     * no-break spaces, so the name pastes as itself into a name field or a filter.  Through the area's
+     * handler, as Ctrl+C goes, into a clipboard of the test's own.
+     *
+     * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
+     */
+    @Test
+    public void testACopyOutOfADetailsAreaHasPlainSpaces()
+    {
+        String name = WrappingOptionPaneUI.unbroken("75 407 DB");
+        List<String[]> copies = onTheEventThread(() ->
+        {
+            List<String[]> out = new ArrayList<>();
+            for (javax.swing.JTextArea area : support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Renamed " + name, java.util.Arrays.asList(name, name)), javax.swing.JTextArea.class, a -> true))
+            {
+                java.awt.datatransfer.Clipboard clipboard = new java.awt.datatransfer.Clipboard("test");
+                area.selectAll();
+                area.getTransferHandler().exportToClipboard(area, clipboard, javax.swing.TransferHandler.COPY);
+                out.add(new String[] {area.getText(),
+                    String.valueOf(clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor))});
+            }
+            return out;
+        });
+
+        assertEquals(copies.size(), 2, "precondition: not a sentence and a list");
+        for (String[] copy : copies)
+        {
+            assertTrue(copy[0].contains(name), "precondition: the name is not kept whole on screen: " + copy[0]);
+            assertEquals(copy[1], copy[0].replace('\u00A0', ' '), "a copy keeps the no-break spaces, so it pastes as"
+                + " another name");
+        }
+    }
+
+    /**
+     * The selection itself has plain spaces: on Linux the caret puts it on the system selection, which a middle-click
+     * pastes, without the TransferHandler (copyplain314-v1 B1).
+     *
+     * MUTATION: in `DetailsArea.textArea`, leave out the `getSelectedText` override, and this fails.
+     */
+    @Test
+    public void testASelectionInADetailsAreaHasPlainSpaces()
+    {
+        String name = WrappingOptionPaneUI.unbroken("75 407 DB");
+        String[] selected = onTheEventThread(() ->
+        {
+            javax.swing.JTextArea area = support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Renamed " + name, java.util.Collections.emptyList()), javax.swing.JTextArea.class, a -> true).get(0);
+            area.selectAll();
+            return new String[] {area.getText(), area.getSelectedText()};
+        });
+
+        assertTrue(selected[0].contains(name), "precondition: the name is not kept whole on screen: " + selected[0]);
+        assertEquals(selected[1], "Renamed 75 407 DB", "the selection keeps the no-break spaces");
     }
 
     private static void textOf(Container c, List<String> lines)

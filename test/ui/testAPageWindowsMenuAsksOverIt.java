@@ -539,6 +539,114 @@ public class testAPageWindowsMenuAsksOverIt
         }
     }
 
+    /**
+     * Return to Home refused for trains each held on two points names them in German, three long names with spaces,
+     * each whole on one of the popup's lines.
+     *
+     * MUTATION: in `ReturnHomeController.describeStagingPlan`, pass the names plain (`name -> name`); and this fails.
+     */
+    @Test
+    public void testReturnHomeKeepsEachNameWholeOnALineInGerman() throws Exception
+    {
+        assertEachNameWholeInGerman("autolayout.ui.errorLocomotivePositionAmbiguous", false);
+    }
+
+    /**
+     * And refused for those trains standing off any station, each homed on a free station: the "name (Heimat home)"
+     * pairs, each name whole on a line.
+     *
+     * MUTATION: in `ReturnHomeController.namesWithHomes`, leave out `shown`; and this fails.
+     */
+    @Test
+    public void testReturnHomeKeepsEachNameWholeBesideItsHomeInGerman() throws Exception
+    {
+        assertEachNameWholeInGerman("autolayout.ui.errorCannotReachHome", true);
+    }
+
+    /** Return to Home's German refusal `key` for three long names, held on two points each, or homed out of reach. */
+    private static void assertEachNameWholeInGerman(String key, boolean homed) throws Exception
+    {
+        final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
+            "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr", "AU Baureihe 103 137-6 Rheingold drei Nachtzug"};
+        final java.util.Locale language = I18n.getLocale();
+        final List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.lang.reflect.Method reserve = Reflect.method(Point.class, "reserve", Locomotive.class);
+        final List<String> asked = new ArrayList<>();
+        String sentence = null;
+
+        offerReturnHome();
+        JMenuItem home = AskingWindows.itemOf(menuOn(ui, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                // Homed: each stands off every station's square, so it cannot set out, homed where no home is yet
+                List<Point> free = new ArrayList<>(), homes = new ArrayList<>();
+                for (Point point : railway().getPoints())
+                {
+                    if (point.getCurrentLocomotive() == null && !(homed && railway().getPoints().stream()
+                        .anyMatch(other -> other.isDestination() && other.isSamePlaceAs(point)))) free.add(point);
+                    if (point.isDestination() && railway().getPoints().stream().noneMatch(other ->
+                        other.isSamePlaceAs(point) && (other.getHomeLoc() != null || homes.contains(other))))
+                    {
+                        homes.add(point);
+                    }
+                }
+                for (int i = 0; i < names.length; i++)
+                {
+                    Locomotive held = model.newMFXLocomotive(names[i], 0x3F40 + i);
+                    reserve.invoke(free.get(homed ? i : 2 * i), held);
+                    if (homed) railway().setHomeLocomotive(homes.get(i).getName(), names[i]);
+                    else reserve.invoke(free.get(2 * i + 1), held);
+                }
+                return null;
+            });
+            I18n.setLocale(java.util.Locale.GERMAN);
+            sentence = I18n.t(key);
+            try (Answering answering = Answering.start(m -> null).looking(dialog ->
+            {
+                for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
+                    l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
+            }))
+            {
+                Mouse.choose(home);
+                assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Return to Home said nothing");
+                AskingWindows.awaitAnswered();
+                asked.addAll(answering.asked());
+            }
+        }
+        finally
+        {
+            I18n.setLocale(language);
+            Components.waitFor(() -> !busy(), PATIENCE_MS);
+            Components.onTheEventThread(() ->
+            {
+                for (Point point : railway().getPoints())
+                {
+                    Locomotive at = point.getCurrentLocomotive();
+                    if (at != null && java.util.Arrays.asList(names).contains(at.getName()))
+                    {
+                        railway().moveLocomotive(null, point.getName(), true);
+                    }
+                    Locomotive homedHere = point.getHomeLoc();
+                    if (homedHere != null && java.util.Arrays.asList(names).contains(homedHere.getName()))
+                    {
+                        railway().setHomeLocomotive(point.getName(), null);
+                    }
+                }
+                for (String name : names) model.deleteLoc(name);
+                return null;
+            });
+        }
+
+        assertTrue(asked.size() == 1 && asked.get(0).startsWith(sentence.substring(0, sentence.indexOf("{0}"))),
+            "precondition: not the German refusal " + key + ": " + asked);
+        assertTrue(lines.size() > 1, "precondition: the refusal is one line, so nothing could be split: " + lines);
+        for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German refusal"
+            + " splits " + name + " across two lines: " + String.join(" | ", lines));
+    }
+
     // ---------------------------------------------------------------- a hand send
 
     /** The first destination item of his train's menu, standing on this square, and the square it goes to. */

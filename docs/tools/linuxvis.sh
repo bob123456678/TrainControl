@@ -16,8 +16,8 @@
 # Ubuntu, Java 8, each class in its own Xvfb (1920x1080), from a copy of the worktree in ~/tc/linuxvis (cs2_sample_layout
 # from `git archive HEAD`, LocDB.data from test/LocDB3_0_0.data, never a checkout's live ones).  A red fit claim is
 # not a failure here: only the trees are compared.  Linux draws with its own fonts, as a machine without Windows' fonts
-# would: the font names written into the windows (Segoe UI, Tahoma) fall back to Dialog, and those B lines are the
-# baseline until FR-280 replaces the names.  --windows-fonts adds Windows' fonts (/etc/fonts/conf.d/60-windows-fonts.conf)
+# would: the font names written into the windows (Segoe UI, Tahoma) become the look and feel's font (FR-280), and a B
+# "fell back to Dialog" is one the swap missed.  --windows-fonts adds Windows' fonts (/etc/fonts/conf.d/60-windows-fonts.conf)
 # and must find no A or B at all.
 #
 # docs/tools/LinuxVis.java (WSL's Java 21) compares each pair of trees, component by component, and grades:

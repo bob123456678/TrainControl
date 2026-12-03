@@ -86,7 +86,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
         assertTrue(code("static String whyNoTrainMayBeSent(TrainControlUI ui").contains(REFUSAL), "the gate every door asks"
             + " does not ask " + REFUSAL + " - a hand send goes out over a setup Start refuses (MT-263)");
 
-        String body = code("static String whyAHandSendIsRefused(TrainControlUI ui)");
+        String body = code("static String whyAHandSendIsRefused(Main ui)");
 
         assertTrue(body.contains("autonomyHasErrors()"), REFUSAL + " does not ask autonomyHasErrors(), the question"
             + " Start is refused on - so a hand send and Start can disagree about the same setup: " + body);
@@ -180,16 +180,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
                 outcome[0] = String.valueOf(ui[0].whyAHandSendIsRefused());
                 outcome[7] = String.valueOf(ui[0].whyStartAndAHandSendAreRefused()[1]);
 
-                try
-                {
-                    Method offered = Reflect.method(TrainControlUI.class, "isReturnHomeOffered");
-
-                    outcome[6] = String.valueOf(offered.invoke(ui[0]));
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    outcome[6] = String.valueOf(failed);
-                }
+                outcome[6] = String.valueOf(ui[0].isReturnHomeOffered());
 
                 // BROKEN: a station with no name is an error.
                 session.getStore().setPointName(station, "");
@@ -770,14 +761,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
     private static boolean returnHomeOffered(TrainControlUI ui)
     {
-        try
-        {
-            return (Boolean) Reflect.method(TrainControlUI.class, "isReturnHomeOffered").invoke(ui);
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            return false;
-        }
+        return ui.isReturnHomeOffered();
     }
 
     /** Every train autonomy runs, and the Point it stands at. */

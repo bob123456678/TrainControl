@@ -262,8 +262,8 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * The station line names the protocol in use: TCP while a CS3 is on TCP, UDP once that connection is given up, and
-     * UDP for a CS2, which uses nothing else; none in a simulation with no station.
+     * The station line names the protocol in use, then the station's address: TCP while a CS3 is on TCP, UDP once that
+     * connection is given up, and UDP for a CS2, which uses nothing else; none in a simulation with no station.
      *
      * MUTATION: name UDP in `TrainControlUI.nameTheStation` whatever the model's transport is, and this fails.
      */
@@ -277,14 +277,14 @@ public class testTheWindowShowsTheConnection
         try
         {
             model.setNetworkCommState(true);
-            assertTrue(latency().endsWith("(UDP)"), "a CS2, which uses UDP, was not said to: " + latency());
+            assertTrue(latency().endsWith(via("UDP")), "a CS2, which uses UDP, was not said to: " + latency());
 
             proxy.connectOverTcp(station.port());
-            assertTrue(latency().endsWith("(TCP)"), "a CS3 on TCP was not said to be: " + latency());
+            assertTrue(latency().endsWith(via("TCP")), "a CS3 on TCP was not said to be: " + latency());
 
             station.close();
             assertTrue(Components.waitFor(() -> tcpGivenUp(), 30000), "precondition: the closed connection was kept");
-            assertTrue(latency().endsWith("(UDP)"), "a CS3 whose TCP connection was given up was not said to be on UDP: "
+            assertTrue(latency().endsWith(via("UDP")), "a CS3 whose TCP connection was given up was not said to be on UDP: "
                 + latency());
         }
         finally
@@ -293,6 +293,12 @@ public class testTheWindowShowsTheConnection
             model.setNetworkCommState(false);
             Reflect.set(NetworkProxy.class, proxy, "tcpPort", 0);
         }
+    }
+
+    /** The line's parentheses with the station's address: "(UDP, 127.0.0.1)" (FR-292). */
+    private static String via(String protocol)
+    {
+        return "(" + protocol + ", " + model.getIP() + ")";
     }
 
     /** The corner mark laid out: {text (null when hidden), tooltip, width, color at its icon's middle, preferred width}. */
@@ -588,9 +594,9 @@ public class testTheWindowShowsTheConnection
     }
 
     /**
-     * The keyboard tab's line names the station as "Central Station 3 v2.6.1 (TCP)", with no serial number (it goes to
-     * the log), leaving out a part not known with its space; v is the leading dotted number of what a CS3 says; "not
-     * connected" with no station, and empty in a simulation (FR-242, FR-248, FR-267).
+     * The keyboard tab's line names the station as "Central Station 3 v2.6.1 (TCP, 192.168.1.50)", with no serial
+     * number (it goes to the log), leaving out a part not known with its space; v is the leading dotted number of what
+     * a CS3 says; "not connected" with no station, and empty in a simulation (FR-242, FR-248, FR-267).
      *
      * MUTATION: put the serial number back into the line in `TrainControlUI.nameTheStation`, and this fails.
      */
@@ -604,10 +610,10 @@ public class testTheWindowShowsTheConnection
 
         try
         {
-            Object[][] cases = {{false, null, "99999", "Central Station 2 (UDP)"},
-                {true, "2.6.1 (Build 3)", "1234", "Central Station 3 v2.6.1 (UDP)"},
-                {true, "v2.6", null, "Central Station 3 v2.6 (UDP)"},
-                {true, null, null, "Central Station 3 (UDP)"}};
+            Object[][] cases = {{false, null, "99999", "Central Station 2 " + via("UDP")},
+                {true, "2.6.1 (Build 3)", "1234", "Central Station 3 v2.6.1 " + via("UDP")},
+                {true, "v2.6", null, "Central Station 3 v2.6 " + via("UDP")},
+                {true, null, null, "Central Station 3 " + via("UDP")}};
 
             for (Object[] c : cases)
             {
@@ -622,6 +628,45 @@ public class testTheWindowShowsTheConnection
             Reflect.set(MarklinControlStation.class, model, "isCS3", false);
             Reflect.set(MarklinControlStation.class, model, "stationFirmware", null);
             Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
+            disconnect();
+        }
+    }
+
+    /**
+     * The line gives the station's address after the protocol, as the model knows it, and an address not known or empty
+     * leaves the line without it (FR-292).
+     *
+     * MUTATION: drop the address from the protocol part in `TrainControlUI.nameTheStation`, or add it when empty, and
+     * this fails.
+     */
+    @Test
+    public void testTheLineShowsTheStationsAddress() throws Exception
+    {
+        Object real = Reflect.get(TrainControlUI.class, ui, "model");
+        String[] address = {null};
+        Object answers = java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[] {org.traincontrol.model.ViewListener.class}, (p, method, args) ->
+            "getIP".equals(method.getName()) ? address[0] : method.invoke(real, args));
+
+        model.setNetworkCommState(true);
+
+        try
+        {
+            assertFalse(model.getIP().isEmpty(), "precondition: the model knows the station's address");
+            assertEquals(latency(), "Central Station 2 (UDP, " + model.getIP() + ")", "the line with the address");
+
+            Reflect.set(TrainControlUI.class, ui, "model", answers);
+            assertEquals(latency(), "Central Station 2 (UDP)", "the line with no address known");
+
+            address[0] = "";
+            assertEquals(latency(), "Central Station 2 (UDP)", "the line with an empty address");
+
+            address[0] = "192.168.100.200";
+            assertEquals(latency(), "Central Station 2 (UDP, 192.168.100.200)", "the line with another address");
+        }
+        finally
+        {
+            Reflect.set(TrainControlUI.class, ui, "model", real);
             disconnect();
         }
     }
@@ -973,22 +1018,7 @@ public class testTheWindowShowsTheConnection
     {
         Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
         SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-
-        @SuppressWarnings("unchecked")
-        java.util.List<java.util.concurrent.Future<?>> futures = (java.util.List<java.util.concurrent.Future<?>>)
-            Reflect.get(TrainControlUI.class, ui, "locFutures");
-        assertTrue(Components.waitFor(() ->
-        {
-            synchronized (ui)
-            {
-                for (java.util.concurrent.Future<?> f : new java.util.ArrayList<>(futures)) if (!f.isDone()) return false;
-            }
-
-            return true;
-        }, 10000), "the window's render did not finish");
-
-        SwingUtilities.invokeAndWait(() -> { });
-        SwingUtilities.invokeAndWait(() -> { });
+        Components.waitForTheLocRender(ui);
         Components.onTheEventThread(() -> { ui.validate(); return null; });
     }
 

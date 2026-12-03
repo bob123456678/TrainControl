@@ -245,6 +245,22 @@ public final class SettingsWindow
         return Components.onTheEventThread(() -> part(name, javax.swing.JTextField.class).getText());
     }
 
+    /** A right-click on a door of the active locomotive, then this item of the locomotive menu it opens (FR-281). */
+    public static void fromTheLocomotiveMenu(Component door, String item)
+    {
+        Components.select(door);
+
+        javax.swing.JPopupMenu menu = Mouse.rightClick(door, 8000);
+
+        if (menu == null) throw new AssertionError("a right click on " + door.getClass().getSimpleName() + " opened no menu");
+
+        AbstractButton found = Components.withText(menu, item);
+
+        if (found == null) throw new AssertionError("the locomotive menu has no \"" + item + "\"");
+
+        Mouse.choose((javax.swing.JMenuItem) found);
+    }
+
     /** A right-click on a key's button, and the menu it opens. */
     public static javax.swing.JPopupMenu rightClickKey(javax.swing.JButton key)
     {

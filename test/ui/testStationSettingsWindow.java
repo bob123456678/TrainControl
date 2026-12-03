@@ -446,11 +446,11 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Stop off grays that section, Full Autonomy included, and leaves May Depart and Changing Direction; both off grays
-     * those too and says nothing can pass.  A grayed field still shows its value.
+     * Stop off grays that section, Full Autonomy and the guards' signals included, and leaves May Depart and Changing
+     * Direction; both off grays those too and says nothing can pass.  A grayed field still shows its value.
      *
      * MUTATION: have `fill` enable `throughSection` on Running Through alone, and this fails with Stop on and Running
-     * through off, where they stay live.
+     * through off, where they stay live; leave a guard's signals out of `stopSection` in `guardRow`, and it fails too.
      */
     @Test(timeOut = 120000)
     public void testAnOffSectionGraysItsSettings() throws Exception
@@ -462,7 +462,7 @@ public class testStationSettingsWindow
         StationSettingsWindow window = StationDoors.open(panel, square);
 
         String[] stopParts = {"station.fullAutonomy", "station.maxLength", "station.exitGuardChange",
-            "station.entryGuardChange", "station.home"};
+            "station.entryGuardChange", "station.home", "station.exitGuard", "station.entryGuard"};
 
         for (String part : stopParts) assertTrue(StationDoors.live(window, part), part + " is gray on a station");
 
@@ -892,6 +892,113 @@ public class testStationSettingsWindow
         java.awt.Component middle = root.getComponent(1);
 
         return new int[] {at.x, at.x + part.getWidth(), root.getWidth(), at.y - middle.getY()};
+    }
+
+    /**
+     * A drag stops at the layout's least height (D262): the window's minimum is set, so Windows holds it, and it follows
+     * Advanced opened and closed, Different per side ticked, and a line on the strip that brings no pack.
+     *
+     * MUTATION: have `StationSettingsWindow.createRootPane` return a plain JRootPane, or drop the `holdTheHeight` call
+     * in `pack` (the stale least height holds the window tall), and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testADragStopsAtTheLeastHeight() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStationWithTwoWaysIn());
+        int opened = heldAtItsLeast(window, "as opened");
+        int high = Components.onTheEventThread(window::getHeight);
+
+        StationDoors.press(window, "station.advanced");
+        StationDoors.current(window);
+        assertTrue(heldAtItsLeast(window, "with Advanced open") > opened, "precondition: Advanced open is no taller at its least");
+        // Read in the click's own turn, before any later fit could hide a stale least height
+        AbstractButton advanced = StationDoors.part(window, "station.advanced", AbstractButton.class);
+        int closed = Components.onTheEventThread(() -> { advanced.doClick(); return window.getHeight(); });
+        StationDoors.current(window);
+        assertEquals(heldAtItsLeast(window, "with Advanced closed again"), opened, "closing Advanced kept its least height");
+        assertEquals(closed, high, "closing Advanced kept the window's height");
+        StationDoors.press(window, "station.whichPerSide");
+        StationDoors.current(window);
+        int perSide = heldAtItsLeast(window, "with Different per side ticked");
+
+        // Taller than it asks, so the strip's line brings no pack
+        Components.onTheEventThread(() ->
+        {
+            window.setSize(window.getWidth(), window.getHeight() + 300);
+            try
+            {
+                Reflect.method(StationSettingsWindow.class.getSuperclass(), "sayOnTheStrip", String.class).invoke(window, "A note");
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new AssertionError(e);
+            }
+            return null;
+        });
+        Components.settle();
+        assertTrue(heldAtItsLeast(window, "with a line on the strip") > perSide, "precondition: the strip's line added no height");
+
+        StationDoors.close(window);
+    }
+
+    /** The window's set minimum height, asserted to be the layout's least; returns it. */
+    private static int heldAtItsLeast(StationSettingsWindow window, String state)
+    {
+        int[] heights = Components.onTheEventThread(() -> new int[] {window.isMinimumSizeSet() ? window.getMinimumSize().height
+            : -1, window.getLayout().minimumLayoutSize(window).height, AutonomyEditorPanel.screenOf(window).height,
+            window.getMinimumSize().width});
+
+        assertTrue(heights[1] <= heights[2], "precondition: " + state + ", the least height passes the screen's");
+        assertEquals(heights[0], heights[1], state + ": the minimum height a drag stops at (-1 for none)");
+        assertEquals(heights[3], 0, state + ": the width stays free, as before");
+
+        return heights[0];
+    }
+
+    /**
+     * Sized below its least height, the window is held there; a fit re-measures it first, so a stale one cannot hold
+     * the window taller than it asks; a shorter screen lowers it to the screen's usable height, so the window fits.
+     *
+     * MUTATION: drop the `holdTheHeight` call in `StationSettingsWindow.pack`, or have `holdTheHeight` leave out
+     * `usable.height`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLeastHeightHoldsASizeButNotAFitOrTheScreen() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+
+        int[] sizes = Components.onTheEventThread(() ->
+        {
+            int least = window.getLayout().minimumLayoutSize(window).height;
+
+            window.setSize(window.getWidth(), least - 100);
+
+            int raised = window.getHeight();
+
+            // As one left by a taller state
+            window.setMinimumSize(new java.awt.Dimension(0, window.getPreferredSize().height + 100));
+            window.pack();
+
+            int fitted = window.getHeight() - window.getPreferredSize().height;
+
+            try
+            {
+                Reflect.method(StationSettingsWindow.class, "holdTheHeight", java.awt.Rectangle.class)
+                    .invoke(window, new java.awt.Rectangle(0, 0, 1000, least - 200));
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new AssertionError(e);
+            }
+
+            return new int[] {least, raised, window.getMinimumSize().height, fitted};
+        });
+
+        assertEquals(sizes[1], sizes[0], "a height 100 px below the least was not raised to it");
+        assertEquals(sizes[3], 0, "a fit under a stale least height left the window this much taller than it asks");
+        assertEquals(sizes[2], sizes[0] - 200, "on a screen 200 px shorter than the least height, the minimum is not the screen's");
+
+        StationDoors.close(window);
     }
 
     /**
@@ -2739,10 +2846,10 @@ public class testStationSettingsWindow
 
     /**
      * While a run holds the setup, a click on a station still opens its Station Settings, read-only, as its other doors
-     * do, `Per side...` grayed (FR-260).
+     * do, `Per side...` and Unavailable while's signals grayed (FR-260).
      *
      * MUTATION: have `tileClicked` ask `heldByARun` before every click again, and no window opens; leave `Per side...`
-     * live in `fill`, and this fails.
+     * live in `fill`, or Unavailable while's signals out of `otherControls`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAClickDuringARunOpensStationSettingsReadOnly() throws Exception
@@ -2765,8 +2872,10 @@ public class testStationSettingsWindow
             assertNotNull(window, "a click during a run opened no Station Settings");
             assertTrue(Components.onTheEventThread(window::isReadOnly),
                 "Station Settings opened editable during a run");
-            assertFalse(Components.onTheEventThread(() -> Components.named(window, "station.whichPerSide",
-                javax.swing.JComponent.class).isEnabled()), "Per side... is live during a run");
+            for (String part : new String[] {"station.whichPerSide", "station.unavailable"})
+            {
+                assertFalse(StationDoors.live(window, part), part + " is live during a run");
+            }
             assertEquals(setup(), before, "a click during a run changed the setup");
 
             StationDoors.close(window);
@@ -3892,10 +4001,11 @@ public class testStationSettingsWindow
 
     /**
      * The window keeps its width while open, whatever is edited (Adam: "we don't want it to get wider as station edits
-     * change"), in English, German and Polish at 100% and 150%, with nothing cut off: the form and the table still fit.
+     * change"), in English, German and Polish at 100% and 150%, with nothing cut off: the form and the table still fit,
+     * and a long list leaves its pencil and X in sight.
      *
      * MUTATION: drop `lockTheWidth`'s columns, or have `pack` take the width it asks for, and this fails on the edit that
-     * moves it.
+     * moves it; drop `StationSettingsWindow.setting`'s minimum width, and it fails on the long lists.
      */
     @Test(timeOut = 420000)
     public void testTheWidthNeverChanges() throws Exception
@@ -4007,6 +4117,24 @@ public class testStationSettingsWindow
         StationDoors.press(window, "station.fullAutonomy");
         StationDoors.current(window);
         assertTheWidthHolds(window, width, where + ", long lists");
+
+        // A long list gives way, so its pencil and X stay in sight right after it (OB-555)
+        Components.onTheEventThread(() ->
+        {
+            java.awt.Component form = Components.named(window, "station.form", java.awt.Component.class);
+
+            for (String each : new String[] {"station.exitGuardChange", "station.exitGuardReset", "station.entryGuardChange",
+                "station.unavailableChoose", "station.unavailableReset"})
+            {
+                java.awt.Component x = Components.named(window, each, java.awt.Component.class);
+                java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(x.getParent(), x.getBounds(), form);
+
+                assertTrue(x.isShowing() && at.x + at.width <= form.getWidth(), each + " is cut off by a long list at " + at
+                    + " in a form " + form.getWidth() + " wide, after: " + where);
+            }
+
+            return null;
+        });
 
         // Folded again, and on to another square, which may have other sides
         StationDoors.press(window, "station.advanced");

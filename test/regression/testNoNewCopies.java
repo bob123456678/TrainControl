@@ -31,13 +31,13 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 60;
+    private static final int GROUPS_ALLOWED = 50;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
      * removes copies need not touch it.  Never raise it; `docs/tools/codesize.py` prints the figure now, to lower it to.
      */
-    private static final long TEST_COPIED_TOKENS_ALLOWED = 176566;
+    private static final long TEST_COPIED_TOKENS_ALLOWED = 140156;
 
     /** Each group: the classes holding its copies with how many each, and the tokens of its longest copy. */
     private static final String[] GROUPS = {
@@ -49,7 +49,6 @@ public class testNoNewCopies
         "AutonomyEditorPanel:2 (66)",
         "AutonomyEditorPanel:3 (98)",
         "AutonomySession:2 (76)",
-        "AutonomySession:2 (73)",
         "AutonomySession:2 (70)",
         "AutonomySession:2 (68)",
         "AutonomySession:2 (67)",
@@ -59,19 +58,14 @@ public class testNoNewCopies
         "AutonomySession:2 (63)",
         "AutonomySession:3 (67)",
         "AutonomySettingsTab:2 (119)",
-        "CS2File:2 (83)",
-        "CS2File:2 (79)",
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
         "CS2Message:2 (242)",
         "Conversion:2 (79)",
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
         "HomeStaging:2 (60)",
-        "ImageUtil:2 (113)",
         "Layout:1,TrainControlUI:1 (94)",
         "Layout:2 (63)",
-        "LayoutDiagram:2 (122)",
-        "LayoutDiagram:2 (78)",
         "LayoutDiagramComponent:2 (189)",
         "LayoutDiagramComponent:2 (171)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",
@@ -82,10 +76,8 @@ public class testNoNewCopies
         "MarklinRoute:2 (85)",
         "MarklinSimpleComponent:2 (88)",
         "NodeAnd:1,NodeOr:1 (82)",
-        "NodeAnd:1,NodeOr:1,NodeRouteCommand:1 (207)",
         "NodeExpression:2 (69)",
-        "NodeExpression:2 (66)",
-        "RouteCommand:1,TrainControlUI:1 (138)",
+        "RouteCommand:1,TrainControlUI:1 (130)",
         "RouteCommand:2 (105)",
         "RouteEditorWindow:2 (65)",
         "RowIcons:2 (64)",
@@ -98,8 +90,6 @@ public class testNoNewCopies
         "TrainControlUI:4 (179)", // the form-accessor runs the gui collaborators read through, lately AutonomyLifecycle
         "TrainControlUI:2 (93)",
         "TrainControlUI:2 (81)",
-        "TrainControlUI:2 (62)",
-        "TrainControlUI:2 (60)",
         "TrainControlUI:3 (107)",
     };
 

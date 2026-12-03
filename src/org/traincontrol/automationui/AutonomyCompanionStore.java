@@ -102,6 +102,18 @@ public class AutonomyCompanionStore
         }
     }
 
+    /** A file of the setup that does not parse, so the setup cannot be read. */
+    public static final class Unreadable extends IOException
+    {
+        private static final long serialVersionUID = 1L;
+        public final File file;
+        Unreadable(File file, String message, JSONException cause)
+        {
+            super(message, cause);
+            this.file = file;
+        }
+    }
+
     private static final String FOLDER = "config/autonomy";
     private static final String SETUP_FILE = "setup.json";
     private static final String CONFIGURATION_PREFIX = "configuration-";
@@ -603,7 +615,7 @@ public class AutonomyCompanionStore
         }
         catch (JSONException e)
         {
-            throw new IOException(String.valueOf(e.getMessage()), e);
+            throw new Unreadable(setupFile(), String.valueOf(e.getMessage()), e);
         }
 
         int version = root.optInt("version", VERSION);
@@ -634,7 +646,7 @@ public class AutonomyCompanionStore
                 catch (JSONException e)
                 {
                     // Named, as an IOException, so the user learns which file is unreadable.
-                    throw new IOException(
+                    throw new Unreadable(file,
                         I18n.f("autosetup.ui.errorConfigurationUnreadable", name,
                             String.valueOf(e.getMessage())), e);
                 }
@@ -782,8 +794,9 @@ public class AutonomyCompanionStore
         }
         return out;
     }
-    /** Per file (or folder) whose setup `record` says lacks a rename, a line naming it and the new names (FR-261). */
-    public static List<String> renamesLacking(Lacking record)
+    /** Per file (or folder) whose setup `record` says lacks a rename, a line naming it and the new names (FR-261),
+     * as `joined` lists them. */
+    public static List<String> renamesLacking(Lacking record, Function<List<String>, String> joined)
     {
         Map<File, List<String[]>> all = new LinkedHashMap<>();
         synchronized (record.files)
@@ -797,8 +810,8 @@ public class AutonomyCompanionStore
         List<String> out = new ArrayList<>();
         for (Map.Entry<File, List<String[]>> e : all.entrySet())
         {
-            String names = e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull).distinct()
-                .collect(Collectors.joining(", "));
+            String names = joined.apply(e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull)
+                .distinct().collect(Collectors.toList()));
             if (!names.isEmpty()) out.add(e.getKey().getPath() + ": " + names);
         }
         return out;
@@ -1123,13 +1136,15 @@ public class AutonomyCompanionStore
         AutonomyCompanionStore store = new AutonomyCompanionStore(layoutFolder);
         store.shareLacking(lacking);
 
-        // Nothing is created for a layout that has never had a setup; one read before and out of reach now is left
+        // Nothing is created for a layout that has never had a setup; one out of reach now is left, by its
+        // configurations when read before, or by its folder when none was read this run (it may hold one)
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
             if (store.isUsable()) store.lacking.folders.remove(store.folder());
-            if (store.isUsable() || held == null || held.isEmpty()) return false;
-            throw new NotWritten(held, new IOException(I18n.t(ERROR_NOT_LOCAL)));
+            if (store.isUsable() || held != null && held.isEmpty()) return false;
+            throw new NotWritten(held != null ? held : Collections.singletonList(layoutFolder.getPath()),
+                new IOException(I18n.t(ERROR_NOT_LOCAL)));
         }
 
         try

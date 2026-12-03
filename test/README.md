@@ -4,13 +4,13 @@ The folders, by what a test is FOR rather than by what it happens to import.
 
 | Folder | What lives there | Files |
 |---|---|---|
-| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 191 |
-| `ui/` | Drives a window or a Swing component. Needs a display, or tests view logic. | 125 |
-| `regression/` | Written for one named defect, to stop it coming back. | 155 |
-| `unit/` | Unit tests: one class through its own API, with no window, station, port or railway. All run in one JVM. | 4 |
-| `support/` | Not tests. Fixtures the others use. | 66 |
+| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 200 |
+| `ui/` | Drives a window or a Swing component. Needs a display, or tests view logic. | 150 |
+| `regression/` | Written for one named defect, to stop it coming back. | 165 |
+| `unit/` | Unit tests: one class through its own API, with no window, station, port or railway. All run in one JVM. | 16 |
+| `support/` | Not tests. Fixtures the others use. | 80 |
 | `examples/` | Not tests. Sample programs for the Java API, which `core/testTheApiExamplesRun` runs and AutomationAPI.md points to. | 7 |
-| `layouts/` | Not tests either. Checked-in **railways**, one folder per shape (see below). | 7 |
+| `layouts/` | Not tests either. Checked-in **railways**, one folder per shape (see below). | 8 |
 | `fixtures/` | Not tests. Long literal data a test reads, one folder per test class, through `support.Fixtures`. | 1 |
 
 ---

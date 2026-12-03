@@ -69,6 +69,14 @@ public final class I18n
         return bundle.getString(key);
     }
 
+    /** Words in a list the way a sentence has it: "a", "a and b", "a, b and c". */
+    public static String andJoined(java.util.List<String> words)
+    {
+        if (words.size() < 2) return words.isEmpty() ? "" : words.get(0);
+        return String.join(", ", words.subList(0, words.size() - 1)) + " " + t("route.ui.joinAnd") + " "
+            + words.get(words.size() - 1);
+    }
+
     /** A key's text in the root (English) bundle, whatever language is on show. */
     public static String root(String key)
     {

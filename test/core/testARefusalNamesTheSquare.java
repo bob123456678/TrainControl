@@ -50,11 +50,9 @@ public class testARefusalNamesTheSquare
     @Test
     public void testAnInactiveStationIsNamedWithoutItsHeading() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RN Start (westbound)", true, model.newFeedback(2310, null).getName());
-        layout.createPoint("RN Platform (eastbound, reverse)", true, model.newFeedback(2311, null).getName());
-        layout.createEdge("RN Start (westbound)", "RN Platform (eastbound, reverse)");
+        Layout layout = support.TrackPlan.on(model, 2310).stations("RN Start (westbound)",
+            "RN Platform (eastbound, reverse)").rail("RN Start (westbound)", "RN Platform (eastbound, reverse)")
+            .layout();
 
         layout.getPoint("RN Platform (eastbound, reverse)").setActive(false);
 
@@ -74,13 +72,10 @@ public class testARefusalNamesTheSquare
     @Test
     public void testAnInactivePointOnTheWayIsNamedWithoutItsHeading() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RN From (northbound)", true, model.newFeedback(2320, null).getName());
-        layout.createPoint("RN Junction (southbound)", false, model.newFeedback(2321, null).getName());
-        layout.createPoint("RN To (eastbound)", true, model.newFeedback(2322, null).getName());
-        layout.createEdge("RN From (northbound)", "RN Junction (southbound)");
-        layout.createEdge("RN Junction (southbound)", "RN To (eastbound)");
+        Layout layout = support.TrackPlan.on(model, 2320).stations("RN From (northbound)")
+            .plain("RN Junction (southbound)").stations("RN To (eastbound)")
+            .rail("RN From (northbound)", "RN Junction (southbound)")
+            .rail("RN Junction (southbound)", "RN To (eastbound)").layout();
 
         layout.getPoint("RN Junction (southbound)").setActive(false);
 
@@ -98,11 +93,8 @@ public class testARefusalNamesTheSquare
     @Test
     public void testAStationTooShortIsNamedWithoutItsHeading() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RN Begin (westbound)", true, model.newFeedback(2340, null).getName());
-        layout.createPoint("RN Short (eastbound, reverse)", true, model.newFeedback(2341, null).getName());
-        layout.createEdge("RN Begin (westbound)", "RN Short (eastbound, reverse)");
+        Layout layout = support.TrackPlan.on(model, 2340).stations("RN Begin (westbound)",
+            "RN Short (eastbound, reverse)").rail("RN Begin (westbound)", "RN Short (eastbound, reverse)").layout();
 
         layout.getPoint("RN Short (eastbound, reverse)").setMaxTrainLength(2);
 
@@ -130,12 +122,9 @@ public class testARefusalNamesTheSquare
     @Test
     public void testTheOppositeDirectionHeldIsNamedBySquares() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RN West (eastbound)", true, model.newFeedback(2350, null).getName());
-        layout.createPoint("RN East (westbound)", true, model.newFeedback(2351, null).getName());
-        layout.createEdge("RN West (eastbound)", "RN East (westbound)");
-        layout.createEdge("RN East (westbound)", "RN West (eastbound)");
+        Layout layout = support.TrackPlan.on(model, 2350).stations("RN West (eastbound)", "RN East (westbound)")
+            .rail("RN West (eastbound)", "RN East (westbound)").rail("RN East (westbound)", "RN West (eastbound)")
+            .layout();
 
         layout.getEdge("RN East (westbound)", "RN West (eastbound)").setOccupied();
 
@@ -177,11 +166,8 @@ public class testARefusalNamesTheSquare
     @Test
     public void testAParenthesisThatIsNotAHeadingIsKept() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RN Origin", true, model.newFeedback(2330, null).getName());
-        layout.createPoint("RN Yard (old)", true, model.newFeedback(2331, null).getName());
-        layout.createEdge("RN Origin", "RN Yard (old)");
+        Layout layout = support.TrackPlan.on(model, 2330).stations("RN Origin", "RN Yard (old)")
+            .rail("RN Origin", "RN Yard (old)").layout();
 
         layout.getPoint("RN Yard (old)").setActive(false);
 

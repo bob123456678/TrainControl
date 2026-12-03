@@ -164,8 +164,7 @@ public class testEveryLanguageFitsThePopups
     /**
      * The popups 3.1.0 added or changed, and those the menus open, fit in every language: the failed sync with Retry
      * and Close, About, the update question, the backup question, the restore refusal, the CSV nothing-to-import
-     * message, the setup a rename could not update, the exit's question about renames left unwritten, the editor-open
-     * refusals, Clear All's question and the Cancel question that names the trains going back.
+     * message, the setup a rename could not update, the editor-open refusals, Clear All's question and the Cancel question that names the trains going back.
      * No line of their text, a failed sync's exception text and path included, is wider than the cap (FR-254).
      *
      * MUTATION: put a label of fixed preferred width 20 pixels into `AboutPanel`'s form, and this fails in every language.
@@ -187,7 +186,7 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
         java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
-            "refuseALinkOrSyncWhileEditorOpen", TrainControlUI.class, java.awt.Component.class);
+            "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
         java.lang.reflect.Method clearAll = Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
             "clearAllPlacements");
         java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
@@ -195,8 +194,6 @@ public class testEveryLanguageFitsThePopups
             String.class, String.class, List.class);
         java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
-        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         List<String> unnamed = new ArrayList<>();
 
         LanguageFit.assertNothingClipped("popups", LanguageFit.everyLanguage(language ->
@@ -236,19 +233,6 @@ public class testEveryLanguageFitsThePopups
                 return sayAfterRenames.invoke(railway.ui.autonomyLifecycle(), railway.ui, null, Collections.emptyList(),
                     I18n.t("sync.ui.title"));
             }), null));
-            found.addAll(popup("popup-exit-renames", language, m -> Answering.pressAt(1), null, later(() ->
-            {
-                // Only a layout folder out of reach, so the exit's retry writes nothing and asks
-                Object record = Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(),
-                    "lacking");
-                for (String map : new String[] {"files", "folders"}) ((java.util.Map<?, ?>) Reflect.get(
-                    org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, record, map)).clear();
-                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).lacks(
-                    (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) record, java.util.Arrays.asList("Main",
-                    "Weekend timetable"), "BR 103 137-6", "BR 103 137-6 Rheingold");
-                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
-            }), null));
-
             FrozenEditor.putBack(railway.ui, railway.session, railway.asOpened);
 
             LayoutEditor editor = FrozenEditor.editorOn(railway.model, railway.ui, railway.session, PAGE);
@@ -290,6 +274,179 @@ public class testEveryLanguageFitsThePopups
 
         assertTrue(unnamed.isEmpty(), "the Cancel question named no train, so the question that names them was not "
             + "measured: " + unnamed);
+    }
+
+    /**
+     * The autonomy setup's refusals and the exit's question fit in every language (OB-537): with OK alone, a damaged
+     * configuration named by its long path at Save, a setup from a newer TrainControl at the Sync and a layout folder
+     * that is gone at Save; with Retry, a held file at the Sync and a folder held since the start at Save; and the
+     * exit's question about renames left unwritten, for a folder that is gone and for a held file.
+     *
+     * MUTATION: in English, make `loc.ui.editSetupNotWritten` and `sync.ui.setupNotWritten` HTML, which is not wrapped,
+     * and `ui.exitAnyway` 400 characters long; and this fails for each popup.
+     */
+    @Test(timeOut = 300000)
+    public void testTheSetupRefusalsAndTheExitQuestionFitInEveryLanguage() throws Exception
+    {
+        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
+        File layout = new File(railway.ui.localLayoutPath());
+        File away = new File(layout.getPath() + "-away");
+        File setup = new File(layout, "config/autonomy/setup.json");
+        File damaged = new File(layout, "config/autonomy/configuration-Weekend timetable with the Rheingold.json");
+        File held = new File(layout, "config/autonomy/configuration-" + railway.session.getStore().getActiveConfiguration()
+            + ".json");
+        byte[] asSaved = java.nio.file.Files.readAllBytes(setup.toPath());
+        List<String> unsaid = new ArrayList<>();
+
+        assertTrue(held.isFile(), "precondition: no file for the active configuration: " + held);
+
+        LanguageFit.assertNothingClipped("setup refusals", LanguageFit.everyLanguage(language ->
+        {
+            List<String> found = new ArrayList<>();
+
+            List<String> exits = new ArrayList<>();
+            found.addAll(popup("popup-exit-renames", language, m -> Answering.pressAt(1), null, later(() ->
+            {
+                // Only a layout folder out of reach, so the exit's retry writes nothing and asks
+                forgetLacking();
+                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).lacks(
+                    lacking(), java.util.Arrays.asList("Main", "Weekend timetable"), "BR 103 137-6",
+                    "BR 103 137-6 Rheingold");
+                return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
+            }), exits));
+            forgetLacking();
+
+            try (AutoCloseable holding = holding(held))
+            {
+                found.addAll(popup("popup-exit-renames-held", language, m -> Answering.pressAt(1), null, later(() ->
+                {
+                    new org.traincontrol.automationui.AutonomyCompanionStore(layout).lacks(lacking(),
+                        java.util.Arrays.asList(railway.session.getStore().getActiveConfiguration()), "BR 103 137-6",
+                        "BR 103 137-6 Rheingold");
+                    return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
+                }), exits));
+            }
+            finally
+            {
+                forgetLacking();
+            }
+
+            if (exits.size() != 2 || !exits.get(0).contains(I18n.t("ui.exitRenamesFolderGone"))
+                || !exits.get(1).contains(I18n.t("ui.exitRenamesNotWritten")))
+            {
+                unsaid.add("the exit's questions in " + language + ": " + exits);
+            }
+
+            try
+            {
+                built(null);
+                java.nio.file.Files.write(damaged.toPath(), "{ \"name\": \"Weekend timetable with the Rheingold\", "
+                    .getBytes("UTF-8"));
+                found.addAll(refusal("popup-setup-damaged", language, false, I18n.f("autosetup.ui.fixUnreadable",
+                    damaged.getPath()), unsaid));
+                assertTrue(damaged.delete(), "the damaged file could not be removed");
+                java.nio.file.Files.write(setup.toPath(), new org.json.JSONObject(new String(asSaved, "UTF-8"))
+                    .put("version", 999).toString(2).getBytes("UTF-8"));
+                found.addAll(refusal("popup-setup-newer", language, true, I18n.t("autosetup.ui.errorCompanionVersion"),
+                    unsaid));
+            }
+            finally
+            {
+                damaged.delete();
+                java.nio.file.Files.write(setup.toPath(), asSaved);
+                built(railway.session);
+                forgetLacking();
+            }
+
+            try (AutoCloseable holding = holding(held))
+            {
+                found.addAll(refusal("popup-setup-held", language, true, I18n.t("autosetup.ui.fixHeldFiles"), unsaid));
+            }
+
+            assertTrue(layout.renameTo(away), "precondition: the layout folder could not be taken away");
+
+            try
+            {
+                found.addAll(refusal("popup-setup-gone", language, false, I18n.t("autosetup.ui.folderNotFound"), unsaid));
+                // Held since the start: the read the refusal makes first finds it still away
+                Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, railway.model, "layoutFolderHeld",
+                    railway.ui.localLayoutPath());
+                found.addAll(refusal("popup-setup-held-folder", language, false, I18n.t("autosetup.ui.fixFolderHeld"),
+                    unsaid));
+            }
+            finally
+            {
+                for (String field : new String[] {"layoutFolderHeld", "layoutFolderUnread"})
+                {
+                    Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, railway.model, field, null);
+                }
+                assertTrue(away.renameTo(layout), "the layout folder could not be put back");
+                forgetLacking();
+            }
+
+            return found;
+        }));
+
+        assertTrue(unsaid.isEmpty(), "a refusal did not say why, so another popup was measured: " + unsaid);
+    }
+
+    /**
+     * Holds a setup file so no write of the setup gets through: open on Windows, where that refuses one; elsewhere an
+     * open file does not, so its folder is made read-only, which refuses the same writes with the same popup.
+     */
+    private static AutoCloseable holding(File file) throws Exception
+    {
+        if (System.getProperty("os.name", "").startsWith("Windows")) return new java.io.FileInputStream(file);
+        File folder = file.getParentFile();
+        AutoCloseable freed = () -> folder.setWritable(true);
+        if (folder.setWritable(false) && !java.nio.file.Files.isWritable(folder.toPath())) return freed;
+        freed.close();
+        throw new AssertionError("precondition: the setup folder could not be made read-only: " + folder);
+    }
+
+    /**
+     * Measures the refusal the setup check shows (worded for a sync when `sync`) and answers its last button; adds to
+     * `unsaid` what it said unless it was one popup ending with `why`.
+     */
+    private static List<String> refusal(String window, String language, boolean sync, String why, List<String> unsaid)
+        throws Exception
+    {
+        java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
+        List<String> asked = new ArrayList<>();
+        int last = why.equals(I18n.t("autosetup.ui.fixHeldFiles")) || why.equals(I18n.t("autosetup.ui.fixFolderHeld"))
+            ? 1 : 0;
+        List<String> found = popup(window, language, m -> Answering.pressAt(last), null, later(() -> takes.invoke(
+            railway.ui.autonomyLifecycle(), railway.ui, sync)), asked);
+
+        if (asked.size() != 1 || !asked.get(0).endsWith(why)) unsaid.add(window + " in " + language + ": " + asked);
+
+        return found;
+    }
+
+    /** The record of what the setup's files still lack. */
+    private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
+    {
+        return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
+            org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
+    }
+
+    /** Empties that record, as a refusal or the exit's question can leave it. */
+    private static void forgetLacking() throws Exception
+    {
+        for (String map : new String[] {"files", "folders"}) ((Map<?, ?>) Reflect.get(
+            org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, lacking(), map)).clear();
+    }
+
+    /** Sets the setup built this run, null for none, as the check finds it. */
+    private static void built(org.traincontrol.automationui.AutonomySession session)
+    {
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, railway.ui, "autonomySession", session);
+            return null;
+        });
     }
 
     /**
@@ -373,7 +530,7 @@ public class testEveryLanguageFitsThePopups
 
     /**
      * The right-click menus 3.1.0 added or changed fit the menu bar's rule in every language: the diagram's menu over a
-     * train and over an empty station, and the locomotive key's menu.
+     * train and over an empty station, the locomotive key's menu and the locomotive menu (FR-281).
      *
      * MUTATION: give an item of `DiagramAutonomyContextMenu` a preferred width of 2000 pixels, and this fails.
      */
@@ -407,6 +564,21 @@ public class testEveryLanguageFitsThePopups
                 assertNotNull(keyMenu, "the key's right-click menu did not open");
                 assertFalse(Components.onTheEventThread(() -> LanguageFit.popupMenu(keyMenu, "of the locomotive key",
                     ceiling, found)).isEmpty(), "the key's menu says nothing");
+            }
+            finally
+            {
+                Mouse.closeMenus();
+            }
+
+            // The locomotive menu (FR-281), from the name
+            JPopupMenu locMenu = Mouse.rightClick((java.awt.Component) support.Reflect.get(TrainControlUI.class, railway.ui,
+                "ActiveLocLabel"), 8000);
+
+            try
+            {
+                assertNotNull(locMenu, "the locomotive's right-click menu did not open");
+                assertFalse(Components.onTheEventThread(() -> LanguageFit.popupMenu(locMenu, "of the locomotive", ceiling,
+                    found)).isEmpty(), "the locomotive menu says nothing");
             }
             finally
             {

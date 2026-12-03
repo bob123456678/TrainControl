@@ -17,8 +17,10 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import static regression.testTheImportDoorReadsAnOldFile.aPathAwayFromASplitSquare;
 import static regression.testTheImportDoorReadsAnOldFile.answeringYes;
 import static regression.testTheImportDoorReadsAnOldFile.before;
 import static regression.testTheImportDoorReadsAnOldFile.closeTheEditor;
@@ -156,12 +158,7 @@ public class testNoSetupEditDuringARun
             final AutonomySession session = ui.getAutonomySession();
 
             // THE EDITOR, opened at rest on a square of the main page
-            TileKey square = null;
-
-            for (TileKey tile : session.getGraph().getTiles().keySet())
-            {
-                if (square == null && "1 - Main".equals(tile.getPage())) square = tile;
-            }
+            final TileKey square = aSquareOnTheMainPage(session);
 
             assertNotNull(square, "precondition: no square on the main page");
 
@@ -201,6 +198,17 @@ public class testNoSetupEditDuringARun
         });
     }
 
+    /** The first square of the setup on the main page, or null. */
+    private static TileKey aSquareOnTheMainPage(AutonomySession session)
+    {
+        for (TileKey tile : session.getGraph().getTiles().keySet())
+        {
+            if ("1 - Main".equals(tile.getPage())) return tile;
+        }
+
+        return null;
+    }
+
     /** Stops every train a claim sent, and ends the threads driving them. */
     private static void stopWhatTheClaimSent(TrainControlUI ui)
     {
@@ -235,21 +243,13 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final Thread[] driving = new Thread[1];
 
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Thread driving = null;
-
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            final AutonomySession session = ui[0].getAutonomySession();
+            final AutonomySession session = ui.getAutonomySession();
             final String inUse = session.getStore().getActiveConfiguration();
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
             // A STATION WITH A STANDING TRAIN
             org.traincontrol.automation.Point at = null;
@@ -269,20 +269,20 @@ public class testNoSetupEditDuringARun
             final String standing = at.getCurrentLocomotive().getName();
 
             // THE DIAGRAM'S MENU, BUILT AT REST, as showFor builds it
-            final javax.swing.JMenuItem edit = theEditLocomotiveItem(ui[0], square, at);
+            final javax.swing.JMenuItem edit = theEditLocomotiveItem(ui, square, at);
 
             // WHAT THE TAB WRITES: an old setup's own copy of the train, which a Save would change
             final org.json.JSONObject points = session.getStore().getConfiguration(inUse).getJSONObject("points");
-            final int length = ui[0].getModel().getLocByName(standing).getTrainLength() == null ? 0
-                : ui[0].getModel().getLocByName(standing).getTrainLength();
+            final int length = ui.getModel().getLocByName(standing).getTrainLength() == null ? 0
+                : ui.getModel().getLocByName(standing).getTrainLength();
 
             points.getJSONObject(square.toString()).put("loc", new org.json.JSONObject().put("name", standing)
                 .put("trainLength", length + 5));
 
             // THEN A RUN BEGINS - another train
-            final Object[] dispatched = dispatchATrain(ui[0], standing);
+            final Object[] dispatched = dispatchATrain(ui, standing);
 
-            driving = (Thread) dispatched[3];
+            driving[0] = (Thread) dispatched[3];
 
             answeringYes(() -> edit.doClick());
 
@@ -310,15 +310,12 @@ public class testNoSetupEditDuringARun
                 + " Locomotive while " + dispatched[0] + " was under way, wrote " + standing + "'s length into the setup -"
                 + " no setup edit is made during a run (RLV12-C3): " + after);
 
-        }
-        finally
+        }, ui ->
         {
             support.SettingsWindow.closeIfOpen();
 
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+            if (driving[0] != null) driving[0].interrupt();
+        });
     }
 
     /**
@@ -333,19 +330,11 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final Thread[] driving = new Thread[1];
 
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Thread driving = null;
-
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
             // A STANDING TRAIN, with the side and the road the placement left
             org.traincontrol.automation.Point at = null;
@@ -364,9 +353,9 @@ public class testNoSetupEditDuringARun
             assertEquals(org.traincontrol.gui.TailCrossedPrompt.whereTheAnswerGoes(railway, at, standing, side, road, true),
                 at, "precondition: at rest, the answer about " + standing.getName() + " does not go to " + at.getName());
 
-            final Object[] dispatched = dispatchATrain(ui[0], standing.getName());
+            final Object[] dispatched = dispatchATrain(ui, standing.getName());
 
-            driving = (Thread) dispatched[3];
+            driving[0] = (Thread) dispatched[3];
 
             assertTrue(at.getCurrentLocomotive() == standing, "precondition: the dispatch moved " + standing.getName());
 
@@ -376,20 +365,17 @@ public class testNoSetupEditDuringARun
 
             String before = logged();
 
-            org.traincontrol.gui.TailCrossedPrompt.noteADroppedAnswer(ui[0].getModel(), standing.getName(), at.getName(),
+            org.traincontrol.gui.TailCrossedPrompt.noteADroppedAnswer(ui.getModel(), standing.getName(), at.getName(),
                 org.traincontrol.gui.TailCrossedPrompt.Answer.NOT_ASKED);
 
             String said = logged().substring(before.length());
 
             assertTrue(said.contains(I18n.f("autolayout.ui.logTailAnswerDroppedRunning", standing.getName(), at.getName())),
                 "the log did not say the answer was dropped because trains began running: " + said);
-        }
-        finally
+        }, ui ->
         {
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+            if (driving[0] != null) driving[0].interrupt();
+        });
     }
 
     /**
@@ -404,24 +390,16 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final Thread[] driving = new Thread[1];
 
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Thread driving = null;
-
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            final AutonomySession session = ui[0].getAutonomySession();
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final AutonomySession session = ui.getAutonomySession();
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
             final Object[] sent = sendATrainFromASquareWithTwoFacings(railway, session);
 
-            driving = (Thread) sent[1];
+            driving[0] = (Thread) sent[1];
 
             final org.traincontrol.base.Locomotive train = (org.traincontrol.base.Locomotive) sent[0];
 
@@ -434,13 +412,10 @@ public class testNoSetupEditDuringARun
             assertEquals(pointsHeldBy(railway, train), before, "following a direction change stood " + train.getName()
                 + ", under way, on another copy of a square on its path - sweeping it off the rest of its path, which then"
                 + " reads free (RLV12-C4)");
-        }
-        finally
+        }, ui ->
         {
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+            if (driving[0] != null) driving[0].interrupt();
+        });
     }
 
     /**
@@ -455,25 +430,17 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final Thread[] driving = new Thread[1];
 
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        Thread driving = null;
-
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            final AutonomySession session = ui[0].getAutonomySession();
+            final AutonomySession session = ui.getAutonomySession();
             final String inUse = session.getStore().getActiveConfiguration();
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
             final Object[] sent = sendATrainFromASquareWithTwoFacings(railway, session);
 
-            driving = (Thread) sent[1];
+            driving[0] = (Thread) sent[1];
 
             final org.traincontrol.base.Locomotive train = (org.traincontrol.base.Locomotive) sent[0];
 
@@ -487,7 +454,7 @@ public class testNoSetupEditDuringARun
             {
                 try
                 {
-                    moved[0] = follow.invoke(ui[0], train.getName());
+                    moved[0] = follow.invoke(ui, train.getName());
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -500,13 +467,10 @@ public class testNoSetupEditDuringARun
 
             assertEquals(session.getStore().getConfiguration(inUse).toString(), before, "a direction change followed during"
                 + " a run changed the setup (RLV12-C4)");
-        }
-        finally
+        }, ui ->
         {
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+            if (driving[0] != null) driving[0].interrupt();
+        });
     }
 
     /**
@@ -580,27 +544,19 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
 
-        Thread driving = null;
+        final Thread[] driving = new Thread[1];
 
         // ONE ANSWERING THREAD FOR EVERY CLICK: one per click leaves the last one's thread a final look round after it is
         // told to stop, and that look took the next click's refusal into the last click's list
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            final AutonomySession session = ui[0].getAutonomySession();
-            final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
+            final AutonomySession session = ui.getAutonomySession();
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
             // A STATION, and a square with branches: their setup menus, opened at rest
             TileKey station = null;
@@ -617,7 +573,7 @@ public class testNoSetupEditDuringARun
             final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[2];
             final TileKey at = station;
 
-            SwingUtilities.invokeAndWait(() -> menu[0] = ui[0].buildAutonomyTileMenu(at));
+            SwingUtilities.invokeAndWait(() -> menu[0] = ui.buildAutonomyTileMenu(at));
 
             TileKey branches = null;
             javax.swing.JMenuItem plain = null;
@@ -629,7 +585,7 @@ public class testNoSetupEditDuringARun
 
                 final TileKey candidate = tile;
 
-                SwingUtilities.invokeAndWait(() -> menu[1] = ui[0].buildAutonomyTileMenu(candidate));
+                SwingUtilities.invokeAndWait(() -> menu[1] = ui.buildAutonomyTileMenu(candidate));
 
                 javax.swing.JMenuItem all = itemOfKind(menu[1], I18n.t("autosetup.ui.menuRouteNone"),
                     javax.swing.JMenuItem.class, false);
@@ -661,9 +617,9 @@ public class testNoSetupEditDuringARun
                 {"a preset (Terminus)", "station.preset.TERMINUS"}};
 
             // THEN A RUN BEGINS
-            final Object[] dispatched = dispatchATrain(ui[0], null);
+            final Object[] dispatched = dispatchATrain(ui, null);
 
-            driving = (Thread) dispatched[3];
+            driving[0] = (Thread) dispatched[3];
 
             final Object[][] clicks = {
                 {"a plain item (all branches: " + I18n.t("autosetup.ui.menuRouteNone") + ")", plain, branches},
@@ -691,7 +647,7 @@ public class testNoSetupEditDuringARun
                 assertTrue(said.contains(I18n.t("ui.main.errorNoEditsWhileRunning")), click[0] + " of the setup"
                     + " menu, clicked during a run, did not say why it did nothing: " + said);
 
-                assertFalse((Boolean) declined.get(ui[0]), click[0] + " of the setup menu, clicked during a run, left an"
+                assertFalse((Boolean) declined.get(ui), click[0] + " of the setup menu, clicked during a run, left an"
                     + " edit waiting against the running railway");
             }
 
@@ -730,17 +686,14 @@ public class testNoSetupEditDuringARun
 
             assertTrue(support.Components.named(settings, "station.strip", javax.swing.JLabel.class).isVisible(),
                 "Station Settings does not say why it is read-only");
-        }
-        finally
+        }, ui ->
         {
             going.set(false);
 
-            if (driving != null) driving.interrupt();
+            if (driving[0] != null) driving[0].interrupt();
 
-            if (ui[0] != null) declined.set(ui[0], false);
-
-            sandboxed.close();
-        }
+            if (ui != null) declined.set(ui, false);
+        });
     }
 
     /** The first item anywhere in this menu with this text, of exactly this class, selected or not as asked. */
@@ -816,49 +769,12 @@ public class testNoSetupEditDuringARun
             final org.traincontrol.automation.Layout railway = ui[0].getModel().getAutoLayout();
 
             // A STANDING TRAIN ON A SPLIT SQUARE whose recorded side has a copy of its own, not this one, and a path away
-            org.traincontrol.automation.Point at = null;
+            route = aPathAwayFromASplitSquare(session, railway);
 
-            for (org.traincontrol.automation.Point p : railway.getPoints())
-            {
-                org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
-
-                if (at != null || l == null || p.getArrivedFrom() == null || railway.isAlreadyUnderway(l)) continue;
-
-                TileKey square = session.getStationIndex().squareOf(p.getName());
-
-                if (square == null) continue;
-
-                org.traincontrol.automationui.TilePorts.Side came = null;
-
-                for (org.traincontrol.automationui.TilePorts.Side s : org.traincontrol.automationui.TilePorts.Side.values())
-                {
-                    if (s.name().equals(p.getArrivedFrom())) came = s;
-                }
-
-                if (came == null) continue;
-
-                org.traincontrol.automation.Point target = session.copyFacing(square, came, railway);
-
-                if (target == null || target == p) continue;
-
-                List<org.traincontrol.automation.Edge> away = null;
-
-                for (List<org.traincontrol.automation.Edge> candidate : railway.getPossiblePaths(l, false))
-                {
-                    if (away == null && candidate != null && candidate.size() >= 2 && candidate.get(0).getStart() == p)
-                    {
-                        away = candidate;
-                    }
-                }
-
-                if (away == null) continue;
-
-                at = p;
-                route = away;
-            }
-
-            assertNotNull(at, "precondition: no standing train on a split square whose side has another copy, with a"
+            assertNotNull(route, "precondition: no standing train on a split square whose side has another copy, with a"
                 + " path away");
+
+            org.traincontrol.automation.Point at = route.get(0).getStart();
 
             train = at.getCurrentLocomotive();
 
@@ -1056,12 +972,7 @@ public class testNoSetupEditDuringARun
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            TileKey square = null;
-
-            for (TileKey tile : session.getGraph().getTiles().keySet())
-            {
-                if (square == null && "1 - Main".equals(tile.getPage())) square = tile;
-            }
+            final TileKey square = aSquareOnTheMainPage(session);
 
             assertNotNull(square, "precondition: no square on the main page");
 
@@ -1198,12 +1109,7 @@ public class testNoSetupEditDuringARun
 
             final AutonomySession session = ui[0].getAutonomySession();
 
-            TileKey square = null;
-
-            for (TileKey tile : session.getGraph().getTiles().keySet())
-            {
-                if (square == null && "1 - Main".equals(tile.getPage())) square = tile;
-            }
+            final TileKey square = aSquareOnTheMainPage(session);
 
             java.lang.reflect.Field startField = Reflect.field(TrainControlUI.class, "startAutonomy");
 
@@ -1290,12 +1196,7 @@ public class testNoSetupEditDuringARun
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            TileKey square = null;
-
-            for (TileKey tile : session.getGraph().getTiles().keySet())
-            {
-                if (square == null && "1 - Main".equals(tile.getPage())) square = tile;
-            }
+            final TileKey square = aSquareOnTheMainPage(session);
 
             java.lang.reflect.Field startField = Reflect.field(TrainControlUI.class, "startAutonomy");
 
@@ -1355,12 +1256,7 @@ public class testNoSetupEditDuringARun
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            TileKey square = null;
-
-            for (TileKey tile : session.getGraph().getTiles().keySet())
-            {
-                if (square == null && "1 - Main".equals(tile.getPage())) square = tile;
-            }
+            final TileKey square = aSquareOnTheMainPage(session);
 
             startAnsweringYes(asked, going);
 
@@ -1760,21 +1656,13 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final org.traincontrol.automation.Layout[] railway = new org.traincontrol.automation.Layout[1];
 
-        org.traincontrol.automation.Layout railway = null;
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            railway[0] = ui.getModel().getAutoLayout();
 
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            railway = ui[0].getModel().getAutoLayout();
-
-            final javax.swing.JList<?> offered = (javax.swing.JList<?>) anAutoTabListOfPaths(ui[0])[0];
+            final javax.swing.JList<?> offered = (javax.swing.JList<?>) anAutoTabListOfPaths(ui)[0];
 
             final boolean[] shown = new boolean[1];
 
@@ -1783,23 +1671,20 @@ public class testNoSetupEditDuringARun
             assertTrue(shown[0], "precondition: at rest the Auto tab shows no paths, so this claim cannot tell");
 
             // RETURN HOME PLANNING, and the Auto tab refreshed as the press refreshes it
-            railway.setStagingInProgress(true);
+            railway[0].setStagingInProgress(true);
 
-            ui[0].repaintAutoLocList(true);
+            ui.repaintAutoLocList(true);
 
             long until = System.currentTimeMillis() + 10000;
 
-            while (anAutoTabListIsShowing(ui[0]) && System.currentTimeMillis() < until) Thread.sleep(200);
+            while (anAutoTabListIsShowing(ui) && System.currentTimeMillis() < until) Thread.sleep(200);
 
-            assertFalse(anAutoTabListIsShowing(ui[0]), "the Auto tab still offers paths to double-click while Return"
+            assertFalse(anAutoTabListIsShowing(ui), "the Auto tab still offers paths to double-click while Return"
                 + " Home owns the railway, and the double-click then does nothing, saying nothing (RSA2-C3)");
-        }
-        finally
+        }, ui ->
         {
-            if (railway != null) railway.setStagingInProgress(false);
-
-            sandboxed.close();
-        }
+            if (railway[0] != null) railway[0].setStagingInProgress(false);
+        });
     }
 
     /** Whether any train's list of paths on the Auto tab is showing, read on the event thread. */
@@ -2311,23 +2196,15 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
         boolean storedWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.ECHO_COMMANDS_PREF, false);
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
-            assertTrue(ui[0].getModel().isSimulation() && ui[0].getModel().isDebug(), "precondition: the window is not a"
+            assertTrue(ui.getModel().isSimulation() && ui.getModel().isDebug(), "precondition: the window is not a"
                 + " debug simulation");
 
             // THE STORED CHOICE OFF, and somebody there to be told
@@ -2342,7 +2219,7 @@ public class testNoSetupEditDuringARun
             answeringKeepOpen(asked, going);
 
             // THE START'S DEBUG MENU, which reads the stored choice; LayoutMenus mounts it
-            final Object menus = Reflect.get(TrainControlUI.class, ui[0], "layoutMenus");
+            final Object menus = Reflect.get(TrainControlUI.class, ui, "layoutMenus");
 
             final java.lang.reflect.Method mount = Reflect.method(menus.getClass(), "mountDebugMenu");
 
@@ -2371,8 +2248,7 @@ public class testNoSetupEditDuringARun
                 + " simulation has Echo Sent Commands off, so the simulation answers nothing it sends");
 
             assertTrue(asked.contains(I18n.t("ui.main.infoEchoTurnedOn")), "echo was turned on without a word: " + asked);
-        }
-        finally
+        }, ui ->
         {
             going.set(false);
 
@@ -2381,9 +2257,7 @@ public class testNoSetupEditDuringARun
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
             TrainControlUI.getPrefs().putBoolean(TrainControlUI.ECHO_COMMANDS_PREF, storedWas);
-
-            sandboxed.close();
-        }
+        });
     }
 
     /**
@@ -2975,26 +2849,18 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        Thread driving = null;
+        final Thread[] driving = new Thread[1];
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
             // A RUN UNDER WAY
-            final Object[] dispatched = dispatchATrain(ui[0], null);
+            final Object[] dispatched = dispatchATrain(ui, null);
 
-            driving = (Thread) dispatched[3];
+            driving[0] = (Thread) dispatched[3];
 
-            assertTrue(ui[0].getModel().isAutonomyRunning(), "precondition: no run is under way");
+            assertTrue(ui.getModel().isAutonomyRunning(), "precondition: no run is under way");
 
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
             final List<String> choosers = Collections.synchronizedList(new ArrayList<String>());
@@ -3008,7 +2874,7 @@ public class testNoSetupEditDuringARun
             {
                 try
                 {
-                    press.invoke(ui[0], new Object[] {null});
+                    press.invoke(ui, new Object[] {null});
                 }
                 catch (Exception e)
                 {
@@ -3031,15 +2897,12 @@ public class testNoSetupEditDuringARun
 
             assertFalse(asked.contains(I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning")), "Create New"
                 + " Layout named locomotives, which it does not edit (OB-370): " + asked);
-        }
-        finally
+        }, ui ->
         {
             going.set(false);
 
-            if (driving != null) driving.interrupt();
-
-            sandboxed.close();
-        }
+            if (driving[0] != null) driving[0].interrupt();
+        });
     }
 
     /**
@@ -3514,35 +3377,27 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean answering = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        Thread answers = null;
+        final Thread[] answers = new Thread[1];
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
             final java.lang.reflect.Method gate =
                 Reflect.method(TrainControlUI.class, "whyNoTrainMayBeSent", boolean.class);
 
             final String refreshing = I18n.t("autosetup.ui.errorDiagramRefreshing");
 
-            assertNotEquals(gate.invoke(ui[0], true), refreshing, "precondition: the gate reads a refresh under way at"
+            assertNotEquals(gate.invoke(ui, true), refreshing, "precondition: the gate reads a refresh under way at"
                 + " rest");
 
             // DUPLICATE CURRENT PAGE: the gate asked straight after the door's own work, before its reset
-            final java.lang.reflect.Method duplicate = Reflect.method(ui[0].layoutFileActions().getClass(),
+            final java.lang.reflect.Method duplicate = Reflect.method(ui.layoutFileActions().getClass(),
                 "duplicateOrRenameCurrentLayout", String.class, boolean.class, boolean.class, boolean.class,
                 org.traincontrol.gui.layouteditor.LayoutEditor.class);
 
-            answers = answeringNamesAndYes(asked, answering, "RSA23 combined");
+            answers[0] = answeringNamesAndYes(asked, answering, "RSA23 combined");
 
             final Object[] said = new Object[2];
 
@@ -3554,7 +3409,7 @@ public class testNoSetupEditDuringARun
             {
                 try
                 {
-                    duplicate.invoke(ui[0].layoutFileActions(), "RSA23 copy", false, true, false, null);
+                    duplicate.invoke(ui.layoutFileActions(), "RSA23 copy", false, true, false, null);
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -3566,8 +3421,8 @@ public class testNoSetupEditDuringARun
                 {
                     try
                     {
-                        said[0] = gate.invoke(ui[0], true);
-                        said[1] = atTheLastMoment.invoke(ui[0]);
+                        said[0] = gate.invoke(ui, true);
+                        said[1] = atTheLastMoment.invoke(ui);
                     }
                     catch (ReflectiveOperationException e)
                     {
@@ -3596,28 +3451,28 @@ public class testNoSetupEditDuringARun
 
             asked.clear();
 
-            waitForTheGateToOpen(ui[0], gate, refreshing, "Duplicate Current Page");
+            waitForTheGateToOpen(ui, gate, refreshing, "Duplicate Current Page");
 
-            assertTrue(ui[0].getModel().getLayoutList().contains("RSA23 copy"), "precondition: the page was not"
+            assertTrue(ui.getModel().getLayoutList().contains("RSA23 copy"), "precondition: the page was not"
                 + " duplicated");
 
             // COMBINE LINKED PAGES: its worker writes before it hands over, and the gate refuses from before it starts
             java.lang.reflect.Field list = Reflect.field(TrainControlUI.class, "LayoutList");
 
-            final javax.swing.JComboBox<?> pages = (javax.swing.JComboBox<?>) list.get(ui[0]);
+            final javax.swing.JComboBox<?> pages = (javax.swing.JComboBox<?>) list.get(ui);
 
             SwingUtilities.invokeAndWait(() -> pages.setSelectedItem("1 - Main"));
 
-            final java.lang.reflect.Method combine = Reflect.method(ui[0].layoutFileActions().getClass(), "combineLinkedPages",
+            final java.lang.reflect.Method combine = Reflect.method(ui.layoutFileActions().getClass(), "combineLinkedPages",
                 org.traincontrol.gui.layouteditor.LayoutEditor.class);
 
             SwingUtilities.invokeAndWait(() ->
             {
                 try
                 {
-                    combine.invoke(ui[0].layoutFileActions(), (Object) null);
+                    combine.invoke(ui.layoutFileActions(), (Object) null);
 
-                    said[0] = gate.invoke(ui[0], true);
+                    said[0] = gate.invoke(ui, true);
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -3628,19 +3483,16 @@ public class testNoSetupEditDuringARun
             assertEquals(said[0], refreshing, "a train could be sent while Combine Linked Pages wrote the combined page,"
                 + " before the reset its refresh ends in (RSA23-B1): " + asked);
 
-            waitForTheGateToOpen(ui[0], gate, refreshing, "Combine Linked Pages");
+            waitForTheGateToOpen(ui, gate, refreshing, "Combine Linked Pages");
 
-            assertTrue(ui[0].getModel().getLayoutList().contains("RSA23 combined"), "precondition: the pages were not"
+            assertTrue(ui.getModel().getLayoutList().contains("RSA23 combined"), "precondition: the pages were not"
                 + " combined: " + asked);
-        }
-        finally
+        }, ui ->
         {
             answering.set(false);
 
-            if (answers != null) answers.join(5000);
-
-            sandboxed.close();
-        }
+            if (answers[0] != null) answers[0].join(5000);
+        });
     }
 
     /** Waits up to twenty seconds for the gate to stop saying a refresh is under way, and fails where it does not. */
@@ -3724,21 +3576,13 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean answering = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        Thread answers = null;
+        final Thread[] answers = new Thread[1];
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
             final java.lang.reflect.Method gate =
                 Reflect.method(TrainControlUI.class, "whyNoTrainMayBeSent", boolean.class);
 
@@ -3746,11 +3590,11 @@ public class testNoSetupEditDuringARun
 
             java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
 
-            answers = answeringNamesAndYes(asked, answering, "unused");
+            answers[0] = answeringNamesAndYes(asked, answering, "unused");
 
             for (final String button : new String[] {"saveButtonActionPerformed", "cancelButtonActionPerformed"})
             {
-                SwingUtilities.invokeAndWait(() -> ui[0].openLayoutEditor("1 - Main", false, null));
+                SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("1 - Main", false, null));
 
                 org.traincontrol.gui.layouteditor.LayoutEditor shown = null;
 
@@ -3760,7 +3604,7 @@ public class testNoSetupEditDuringARun
                 {
                     SwingUtilities.invokeAndWait(() -> { });
 
-                    shown = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui[0]);
+                    shown = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
 
                     if (shown != null && shown.isDisplayable()) break;
 
@@ -3775,24 +3619,21 @@ public class testNoSetupEditDuringARun
                     Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class,
                         button, java.awt.event.ActionEvent.class);
 
-                final Object said = theGateSaidWhilePressing(ui[0], gate, editor, press);
+                final Object said = theGateSaidWhilePressing(ui, gate, editor, press);
 
                 assertFalse(editor.isDisplayable(), "precondition: the editor's " + button + " did not close it: " + asked);
 
                 assertEquals(said, refreshing, "a train could be sent between the track editor's " + button + " and the"
                     + " reset its refresh ends in (RSA24-C1): " + asked);
 
-                waitForTheGateToOpen(ui[0], gate, refreshing, "the track editor's " + button);
+                waitForTheGateToOpen(ui, gate, refreshing, "the track editor's " + button);
             }
-        }
-        finally
+        }, ui ->
         {
             answering.set(false);
 
-            if (answers != null) answers.join(5000);
-
-            sandboxed.close();
-        }
+            if (answers[0] != null) answers[0].join(5000);
+        });
     }
 
     /**
@@ -3807,21 +3648,13 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean answering = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        Thread answers = null;
+        final Thread[] answers = new Thread[1];
 
-        try
+        onItsOwnWindow("live-snapshot", ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(openTheWindow());
-
             final java.lang.reflect.Method gate =
                 Reflect.method(TrainControlUI.class, "whyNoTrainMayBeSent", boolean.class);
 
@@ -3831,9 +3664,9 @@ public class testNoSetupEditDuringARun
 
             for (final String button : new String[] {"saveButtonActionPerformed", "cancelButtonActionPerformed"})
             {
-                openTheEditorFor(ui[0], new TileKey("1 - Main", 22, 6), null);
+                openTheEditorFor(ui, new TileKey("1 - Main", 22, 6), null);
 
-                final org.traincontrol.gui.layouteditor.LayoutEditor editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui[0]);
+                final org.traincontrol.gui.layouteditor.LayoutEditor editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
 
                 assertTrue(editor != null && editor.isDisplayable() && editor.getAutonomyPanel() != null,
                     "precondition: the autonomy editor did not open");
@@ -3842,13 +3675,13 @@ public class testNoSetupEditDuringARun
                     Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class,
                         button, java.awt.event.ActionEvent.class);
 
-                answers = answeringNamesAndYes(asked, answering, "unused");
+                answers[0] = answeringNamesAndYes(asked, answering, "unused");
 
-                final Object said = theGateSaidWhilePressing(ui[0], gate, editor, press);
+                final Object said = theGateSaidWhilePressing(ui, gate, editor, press);
 
                 answering.set(false);
 
-                answers.join(5000);
+                answers[0].join(5000);
 
                 answering.set(true);
 
@@ -3858,17 +3691,14 @@ public class testNoSetupEditDuringARun
                 assertEquals(said, refreshing, "a train could be sent between the autonomy editor's " + button
                     + " and the hand-over behind it (RSA25-C1): " + asked);
 
-                waitForTheGateToOpen(ui[0], gate, refreshing, "the autonomy editor's " + button);
+                waitForTheGateToOpen(ui, gate, refreshing, "the autonomy editor's " + button);
             }
-        }
-        finally
+        }, ui ->
         {
             answering.set(false);
 
-            if (answers != null) answers.join(5000);
-
-            sandboxed.close();
-        }
+            if (answers[0] != null) answers[0].join(5000);
+        });
     }
 
     /**
@@ -4208,18 +4038,6 @@ public class testNoSetupEditDuringARun
      */
     private static void refreshWhatWaits(final TrainControlUI ui) throws Exception
     {
-        final java.lang.reflect.Method refresh = Reflect.method(TrainControlUI.class, "refreshWhatWaitsForTheTrains");
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                refresh.invoke(ui);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> ((AutonomyLifecycle.Main) ui).refreshWhatWaitsForTheTrains());
     }
 }

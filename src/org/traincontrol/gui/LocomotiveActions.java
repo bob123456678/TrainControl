@@ -37,6 +37,31 @@ import org.traincontrol.base.RouteCommand;
  */
 public final class LocomotiveActions
 {
+    /** What the operations ask of the main window; the page and cut fields stay on `TrainControlUI` (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        java.awt.Window dialogParent();
+        java.awt.Window stillShowing(java.awt.Window asked);
+        void jumpToLocomotive(String s);
+        AutonomyLifecycle autonomyLifecycle();
+        void clearCopyTarget();
+        void repaintLoc();
+        void repaintLoc(boolean force, List<Locomotive> updatedLocs);
+        void repaintMappings();
+        void repaintMappings(List<Locomotive> forceUpdateLoc, boolean updateIcon);
+        RouteListPanel routeListPanel();
+        org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
+        void locomotiveSettingsClosedFor(Locomotive l);
+        void mapLocToCurrentButton(String s, boolean emptyOnly);
+        void mapLocomotivesToPage(int pageNumber, List<Locomotive> locs);
+        int getLocMappingNumber();
+        Map<javax.swing.JButton, Locomotive> currentLocMapping();
+        void repaintAutoLocList(boolean external);
+        void repaintAutoLocListFull();
+        TimetableTab timetableTab();
+        void updateVisiblePoints();
+    }
     private final TrainControlUI ui;
 
     LocomotiveActions(TrainControlUI ui)
@@ -73,7 +98,7 @@ public final class LocomotiveActions
         try
         {
             boolean renaming = newName != null && !l.getName().equals(newName);
-            this.ui.autonomyLifecycle.forgetUnrepaired();
+            this.ui.autonomyLifecycle().forgetUnrepaired();
 
             if (renaming)
             {
@@ -106,6 +131,9 @@ public final class LocomotiveActions
                     return false;
                 }
             }
+
+            // A rename the autonomy setup cannot take is not made (OB-537); its Retry is modal, so the gates come after
+            if (renaming && !this.ui.autonomyLifecycle().setupTakesLocomotiveEdits(source, false)) return false;
 
             if (RunGates.refuseWhileAutonomyRunning(this.ui, source)) return false;
 
@@ -151,7 +179,7 @@ public final class LocomotiveActions
             if (renaming) this.ui.getModel().renameLoc(l.getName(), newName);
 
             refreshAfterEdit(Collections.singletonList(l));
-            this.ui.autonomyLifecycle.sayAfterRenames(source, null, Collections.emptyList(),
+            this.ui.autonomyLifecycle().sayAfterRenames(source, null, Collections.emptyList(),
                 I18n.t("autolayout.ui.tabAutonomy"));
 
             return true;
@@ -172,7 +200,7 @@ public final class LocomotiveActions
         this.ui.clearCopyTarget();
         this.ui.repaintLoc(true, null);
         this.ui.repaintMappings(null, false);
-        this.ui.routeListPanel.refreshRouteList();
+        this.ui.routeListPanel().refreshRouteList();
         this.ui.getLocSelector().refreshLocSelectorList();
         if (!this.ui.getModel().hasAutoLayout()) return;
         for (Locomotive l : changed) this.ui.getModel().getAutoLayout().sanitizeMultiUnits(l);
@@ -358,14 +386,7 @@ public final class LocomotiveActions
         }
     }
 
-    /** Shows the user locomotives similar to searchLoc, and maps them to a page if requested. */
-    void findSimilarLocs(Locomotive searchLoc, MouseEvent evt)
-    {
-        findSimilarLocs(searchLoc, searchLoc.getName(), searchLoc.getStructuredNotes(),
-            evt != null ? (Component) evt.getSource() : this.ui);
-    }
-
-    /** As above, with the name and notes the window holds, saved or not, and the dialogs off {@code source}. */
+    /** Shows locomotives similar to searchLoc by the name and notes the window holds, and maps them to a page if asked. */
     void findSimilarLocs(Locomotive searchLoc, String searchName, LocomotiveNotes notes, Component source)
     {
         String railway = notes.getRailway();
@@ -651,11 +672,14 @@ public final class LocomotiveActions
 
         if (JOptionPane.YES_OPTION == this.answered)
         {
-            // ASKED AGAIN AT YES, BEFORE ANYTHING IS WRITTEN: the question at the top was put before this
-            // confirmation opened, and an s88 trigger can start a route that drives the locomotive while it is open.
-            if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, value)) return false;
-
             Locomotive l = this.ui.getModel().getLocByName(value);
+
+            // A deletion the autonomy setup cannot take is not made (OB-537)
+            if (l != null && !this.ui.autonomyLifecycle().setupTakesLocomotiveEdits(source, false)) return false;
+
+            // ASKED AGAIN AT YES AND AFTER THE CHECK'S RETRY, BEFORE ANYTHING IS WRITTEN: the question at the top was put
+            // before these opened, and an s88 trigger can start a route that drives the locomotive while one is open.
+            if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, value)) return false;
 
             if (LocomotiveEditRule.refuseIfNotEditable(this.ui, l, source)) return false;
 

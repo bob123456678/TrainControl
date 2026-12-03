@@ -43,6 +43,7 @@ import support.Settle;
 import support.SyncTable;
 import support.StandInStation;
 import support.StationRig;
+import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.autonomyBody;
 import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded;
 
 /**
@@ -261,72 +262,78 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A rename answered in the table that the setup cannot write, its configuration files held, is said at the Sync,
-     * under its title: after a sync that then fails, and in the summary of one that ends.  A record a rename made
-     * elsewhere left unsaid is not said at the next Sync.
+     * A rename answered in the table that the setup cannot write, its configuration file held, rejects the whole sync
+     * (OB-537): a warning under the Sync's title names the configuration, Retry first; Cancel takes nothing, the name
+     * and the file as they were and no summary.  Retry while held says it again; Retry once it is let go renames, writes
+     * the new name and ends in the summary.  A record a rename made elsewhere left unsaid is not said at the next Sync.
      *
-     * MUTATION: in `TrainControlUI.saidTheSyncDidNotRun`, leave out the `sayAfterRenames` line; or, in
-     * `ManualSync.apply`, the `forgetUnrepaired()` call; each fails its own assertion.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; or, there, the `forgetUnrepaired()`
+     * call; each fails its own assertion.
      */
     @Test(timeOut = 240000)
-    public void testARenameTheHeldSetupCannotTakeIsSaidAtTheSync() throws Exception
+    public void testARenameTheHeldSetupCannotTakeRejectsTheSync() throws Exception
     {
-        final String old = "RV2 held old", old2 = "RV2 held old two", stray = "RV2 stray";
+        final String old = "RV2 held old", stray = "RV2 stray";
         final String key = I18n.t("loc.ui.renameSetupNotUpdated");
         final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
-        final AtomicBoolean dropping = new AtomicBoolean();
-        final BiFunction<String, Integer, byte[]> cs3 = StandInStation.cs3("260", INFO);
-        final java.util.function.Function<String, Answering.Answer> closing = m -> Answering.pressAt(m.contains(start)
-            || m.startsWith(I18n.f("ui.syncFailedRetry", "").split("\n")[0]) ? 1 : 0);
+        final String line = heldRefusal();
+        final String retry = I18n.t("loc.ui.renameSetupRetry");
+        final AtomicInteger said = new AtomicInteger();
 
-        inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), (path, n) ->
+        inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
+            Scenario.folderFor("live-snapshot"), (rig, ui) ->
         {
-            if (dropping.get() && "/config/geraet.vrs".equals(path)) throw new IllegalStateException("dropped");
-            return cs3.apply(path, n);
-        }, Scenario.folderFor("live-snapshot"), (rig, ui) ->
-        {
-            java.io.File[] files = new java.io.File(ui.localLayoutPath(), "config/autonomy").listFiles((d, f) ->
-                f.startsWith("configuration-") && f.endsWith(".json"));
-            assertTrue(files != null && files.length > 0, "precondition: the railway has no configuration file");
-            String configuration = files[0].getName().replace("configuration-", "").replace(".json", "");
-
-            // Over this railway the start-up sync reads nothing, so the station's type and locomotives come from one here
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the sync that imports the fixtures failed");
-
-            // The sync after the table fails: the line is said alone, under the Sync's title
             renamedHere(rig, old);
-            byte[] before = Files.readAllBytes(files[0].toPath());
-            List<Answering.Question> asked;
-            try (Holding held = new Holding(files))
-            {
-                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), shown -> dropping.set(true), closing,
-                    a -> a.asked().stream().anyMatch(m -> m.contains(start)));
-                assertEquals(Files.readAllBytes(files[0].toPath()), before, "the held configuration was written");
-            }
-            finally
-            {
-                dropping.set(false);
-            }
-            assertNotNull(rig.model.getLocByName(STATION_NAME), "precondition: the table did not rename " + old);
-            assertTrue(asked.stream().anyMatch(q -> q.message.startsWith(I18n.f("ui.syncFailedRetry", "")
-                .split("\n")[0])), "precondition: the sync did not fail");
-            Answering.Question line = said(asked, start);
-            assertTrue(line.message.startsWith(key.substring(0, key.indexOf("{1}"))) && line.message.contains(STATION_NAME)
-                && line.message.contains(configuration), "not the line alone, naming both: " + line.message);
-            assertEquals(line.title, I18n.t("sync.ui.title"), "not under the Sync's title");
+            List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
+            java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            Files.write(file.toPath(), text.replace("\"EN57-947\"", "\"" + old + "\"").getBytes(StandardCharsets.UTF_8));
+            byte[] before = Files.readAllBytes(file.toPath());
+            noSetupBuilt(ui);
 
-            // The sync ends: the line sits in its summary
-            if (rig.model.getLocByName(AT_3) == null) rig.model.newMM2Locomotive(old2, 3);
-            else rig.model.renameLoc(AT_3, old2);
-            try (Holding held = new Holding(files))
+            List<Answering.Question> asked;
+            try (Holding held = new Holding(new java.io.File[] {file}))
             {
-                asked = pressSync(rig, ui, SyncTable.answer(old2, "RENAME"), closing,
-                    a -> a.asked().stream().anyMatch(m -> m.contains(start)));
+                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> m.contains(line)
+                    ? Answering.press(I18n.t("ui.cancel")) : Answering.pressAt(0),
+                    a -> a.asked().stream().anyMatch(m -> m.contains(line)));
             }
-            line = said(asked, start);
-            assertTrue(line.message.startsWith(I18n.t("ui.infoSyncComplete")) && line.message.contains(AT_3)
-                && line.message.contains(I18n.f("ui.infoSyncRenamed", 1)), "not in the summary: " + line.message);
-            assertEquals(line.title, I18n.t("sync.ui.title"), "the summary is not under the Sync's title");
+            Answering.Question warning = said(asked, line);
+            assertEquals(warning.title, I18n.t("sync.ui.title"), "not under the Sync's title");
+            assertEquals(warning.buttons, Arrays.asList(retry, I18n.t("ui.cancel")), "the buttons");
+            assertTrue(rig.model.getLocByName(old) != null && rig.model.getLocByName(STATION_NAME) == null,
+                "the rejected sync renamed " + old);
+            assertEquals(Files.readAllBytes(file.toPath()), before, "the rejected sync reached the setup");
+            assertFalse(asked.stream().anyMatch(q -> q.message != null && q.message.startsWith(
+                I18n.t("ui.infoSyncComplete"))), "the rejected sync ran");
+
+            try (Holding held = new Holding(new java.io.File[] {file}))
+            {
+                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m ->
+                {
+                    if (!m.contains(line)) return Answering.pressAt(0);
+                    unchanged.add(rig.model.getLocByName(old) != null);
+                    try
+                    {
+                        if (said.incrementAndGet() == 2) held.close();
+                    }
+                    catch (java.io.IOException e)
+                    {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                    return Answering.press(retry);
+                }, testTheSyncAsksAboutRenamedLocomotives::saidDone);
+            }
+            assertEquals(unchanged, Arrays.asList(true, true), "not said, nothing taken, at the Sync and the Retry that"
+                + " met the file still held");
+            assertNotNull(rig.model.getLocByName(STATION_NAME), "Retry did not rename " + old);
+            String after = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            assertTrue(after.contains("\"" + STATION_NAME + "\"") && !after.contains("\"" + old + "\""),
+                "Retry did not write the new name");
+            assertTrue(said(asked, I18n.t("ui.infoSyncComplete")).message.contains(I18n.f("ui.infoSyncRenamed", 1)),
+                "the summary does not say the rename");
+            java.io.File[] files = new java.io.File[] {file};
 
             // A rename no door said leaves its record; the next Sync's rename says nothing of it
             rig.model.newMM2Locomotive(stray, 77);
@@ -337,8 +344,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
             assertFalse(((java.util.Collection<?>) Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class,
                 ui.autonomyLifecycle(), "unrepaired")).isEmpty(), "precondition: the held rename left no record");
             renamedHere(rig, old);
-            asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), closing,
-                testTheSyncAsksAboutRenamedLocomotives::saidDone);
+            asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(m.contains(start) ? 1
+                : 0), testTheSyncAsksAboutRenamedLocomotives::saidDone);
             assertNotNull(rig.model.getLocByName(STATION_NAME), "precondition: the last table did not rename " + old);
             assertFalse(asked.stream().anyMatch(q -> q.message != null && q.message.contains(start)), "a record left"
                 + " elsewhere was said at this Sync: " + asked.stream().map(q -> q.message).collect(
@@ -347,21 +354,20 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A table rename onto a held name, its delete answered Yes, that the setup cannot write, no session open as the door
-     * begins, names the rename alone; Retry once the file is let go writes the deletion before the rename, so the
-     * deleted locomotive's place goes and the renamed one keeps its home and timetable row.  The deletion's refresh
-     * opens a session over the held file, which is why the session takes the failed deletion as it opens.
+     * A table rename onto a held name, its delete to be answered Yes, that the setup cannot write, no session open as
+     * the door begins, rejects the sync before the delete is asked, naming the configuration (OB-537); Retry once the
+     * file is let go writes the deletion before the rename, so the deleted locomotive's place goes and the renamed one
+     * keeps its home and timetable row.
      *
-     * MUTATION: in `AutonomyLifecycle.leftUnrepaired`, keep no deletion (`to == null`); or, in `getAutonomySession`,
-     * leave out the loop that applies the repairs only the file lacked; each fails.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; and this fails.
      */
     @Test(timeOut = 240000)
     public void testARenameOntoAHeldNameTheSetupCannotTakeRetriesTheDeleteFirst() throws Exception
     {
         final String old = "RV2 onto held", yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
+        final String start = heldRefusal();
         final List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
         final List<byte[]> whileHeld = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
@@ -378,12 +384,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             Files.write(file.toPath(), text.replace("\"75 407 DB\"", "\"" + STATION_NAME + "\"")
                 .replace("\"EN57-947\"", "\"" + old + "\"").getBytes(StandardCharsets.UTF_8));
             byte[] before = Files.readAllBytes(file.toPath());
-            // No setup built yet, as before a user's first opening: the repair goes to the file
-            Components.onTheEventThread(() ->
-            {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
-                return null;
-            });
+            noSetupBuilt(ui);
 
             try (Holding held = new Holding(new java.io.File[] {file}))
             {
@@ -391,6 +392,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 {
                     if (!m.contains(start)) return m.contains(old) ? Answering.press(yes) : Answering.pressAt(0);
                     said.add(m);
+                    unchanged.add(rig.model.getLocByName(old) != null && rig.model.getLocByName(STATION_NAME) != null);
                     try
                     {
                         whileHeld.add(Files.readAllBytes(file.toPath()));
@@ -405,9 +407,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
             }
 
             assertNull(rig.model.getLocByName(old), "precondition: the table did not rename " + old);
-            assertEquals(said.size(), 1, "not said once, then Retry written: " + said);
-            assertTrue(!said.get(0).contains("null") && said.get(0).contains(STATION_NAME + start), "not the rename"
-                + " alone: " + said.get(0));
+            assertEquals(said, Arrays.asList(start), "not said once, naming the configuration, then Retry written");
+            assertEquals(unchanged, Arrays.asList(true), "something was renamed or deleted before the warning");
             assertEquals(whileHeld.get(0), before, "the held configuration was written");
 
             org.json.JSONObject after = new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()),
@@ -418,6 +419,23 @@ public class testTheSyncAsksAboutRenamedLocomotives
             assertEquals(points.getJSONObject("1 - Main:20,13").optString("home"), STATION_NAME, "the renamed home");
             assertEquals(after.getJSONObject("globals").getJSONArray("timetable").getJSONObject(0).getString("loc"),
                 STATION_NAME, "the renamed locomotive's timetable row");
+        });
+    }
+
+    /** The Sync's refusal while a file of the setup "Main" is held. */
+    private static String heldRefusal()
+    {
+        return I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupNamed", I18n.f("ui.quoted", "Main")),
+            I18n.t("autosetup.ui.fixHeldFiles"));
+    }
+
+    /** No setup built in the window, as before a user's first opening: a repair goes to the file. */
+    private static void noSetupBuilt(TrainControlUI ui)
+    {
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
         });
     }
 
@@ -633,30 +651,29 @@ public class testTheSyncAsksAboutRenamedLocomotives
     }
 
     /**
-     * A rename answered in the table while the layout folder will not read, with no setup built and with one: the
-     * Sync's summary says the folder was not read and the setup was not updated, naming the configuration.
+     * A rename answered in the table while the layout folder is gone, with no setup built and with one, rejects the
+     * sync, naming the folder by its path once and saying it cannot be found, with OK alone as Retry cannot help; nothing
+     * is renamed (OB-537).  A sync once the folder is back renames.
      *
      * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; or in
-     * `AutonomyLifecycle.repairAutonomyLocomotive`, return for every session whose setup does not exist; and this fails.
+     * `AutonomyLifecycle.unwritable`, leave out the folder that cannot be found; and this fails.
      */
     @Test(timeOut = 400000)
-    public void testARenameWhileTheFolderWillNotReadIsSaidAtTheSync() throws Exception
+    public void testARenameWhileTheFolderIsGoneRejectsTheSync() throws Exception
     {
         final String old = "RV2 away old";
-        final String key = I18n.t("loc.ui.renameSetupNotUpdated");
-        final String start = key.substring(key.indexOf("{1}") + 3, key.indexOf("{0}"));
 
         inAWindow(Files.createTempDirectory("tc-sync-renames").toFile(), StandInStation.cs3("260", INFO),
             Scenario.folderFor("live-snapshot"), (rig, ui) ->
         {
             java.io.File layout = new java.io.File(ui.localLayoutPath());
             java.io.File away = new java.io.File(layout.getPath() + "-away");
-            String folderLine = I18n.f("layout.ui.errorFolderUnreadLayoutKept", ui.localLayoutPath());
 
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the sync that imports the fixtures failed");
 
             for (boolean built : new boolean[] {false, true})
             {
+                List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
                 renamedHere(rig, old);
                 Components.onTheEventThread(() ->
                 {
@@ -666,25 +683,320 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 });
 
                 List<Answering.Question> asked;
+                final String line = I18n.f("sync.ui.setupNotWritten", I18n.f("autosetup.ui.setupIn", layout.getPath()),
+                    I18n.t("autosetup.ui.folderNotFound"));
 
                 assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
                 try
                 {
-                    asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(m.contains(start)
-                        ? 1 : 0), testTheSyncAsksAboutRenamedLocomotives::saidDone);
+                    asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m ->
+                    {
+                        if (!m.contains(line)) return Answering.pressAt(0);
+                        unchanged.add(rig.model.getLocByName(old) != null);
+                        away.renameTo(layout);
+                        return Answering.pressAt(0);
+                    }, a -> a.asked().stream().anyMatch(m -> m.contains(line)));
                 }
                 finally
                 {
-                    away.renameTo(layout);
+                    if (away.isDirectory()) away.renameTo(layout);
                 }
 
-                assertNotNull(rig.model.getLocByName(STATION_NAME), "precondition: the table did not rename " + old);
-                Answering.Question summary = said(asked, I18n.t("ui.infoSyncComplete"));
-                assertTrue(summary.message.contains(folderLine) && summary.message.contains(I18n.f(
-                    "loc.ui.renameSetupNotUpdated", "Main", STATION_NAME)), "the summary does not say the folder and the setup, with the"
-                    + " setup built: " + built + ": " + summary.message);
+                assertEquals(unchanged, Arrays.asList(true), "not said once, nothing taken, with the setup built: "
+                    + built);
+                assertEquals(said(asked, line).buttons.size(), 1, "the refusal offers more than OK");
+                assertEquals(said(asked, line).message.split(java.util.regex.Pattern.quote(layout.getPath()), -1).length,
+                    2, "the refusal does not name the folder once: " + said(asked, line).message);
+                assertNotNull(rig.model.getLocByName(old), "the refused sync renamed, with the setup built: " + built);
+                asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(0),
+                    testTheSyncAsksAboutRenamedLocomotives::saidDone);
+                assertNotNull(rig.model.getLocByName(STATION_NAME), "the sync once the folder was back did not"
+                    + " rename " + old + ", with the setup built: " + built);
+                assertTrue(said(asked, I18n.t("ui.infoSyncComplete")).message.contains(I18n.f("ui.infoSyncRenamed",
+                    1)), "the summary does not say the rename, with the setup built: " + built);
             }
         });
+    }
+
+    /**
+     * A layout folder that would not read at the start (D224), back before Retry, is read again then: a deletion and a
+     * sync's rename are each made after one refusal naming the folder as unreadable, Retry kept, and the folder is held
+     * no more (OB-537), nor named by the Autonomy menu (OB-558).  The station's page windows stay open through the read
+     * that found the folder still away, and close once it reads, as at a layout switch, while the folder's remembered
+     * ones open, as at a start (D269).
+     *
+     * MUTATION: in `AutonomyLifecycle.unwritable`, leave out reading the held folder again, or the held folder; in
+     * `AutonomyLifecycle.setupTakesLocomotiveEdits`, give a held folder the held files' reason; in
+     * `TrainControlUI.closeThePageWindowsOnceAHeldFolderReads`, leave out the call, the `!held`, or the
+     * `restoreLayoutTitles()`; each fails.
+     */
+    @Test(timeOut = 400000)
+    public void testAFolderHeldAtTheStartIsReadAgainAtRetry() throws Exception
+    {
+        final String old = "RV2 start held";
+
+        for (boolean sync : new boolean[] {false, true})
+        {
+            List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+            List<Integer> openAtTheRefusal = new java.util.concurrent.CopyOnWriteArrayList<>();
+            TrainControlUI[] shown = new TrainControlUI[1];
+            Boolean rememberWas = null;
+
+            // The folder is put back at the first refusal; a second is canceled
+            try (Answering answering = Answering.start(m ->
+            {
+                String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+                String line = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", I18n.f(
+                    "autosetup.ui.setupIn", folder), I18n.t("autosetup.ui.fixFolderHeld"));
+                if (!m.contains(line)) return Answering.pressAt(0);
+                said.add(m);
+                if (said.size() > 1) return Answering.press(I18n.t("ui.cancel"));
+                try
+                {
+                    // The folder was read once already, still away
+                    openAtTheRefusal.add(pageWindows(shown[0]).size());
+                    support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(folder));
+                }
+                catch (Exception e)
+                {
+                    throw new IllegalStateException(e);
+                }
+                return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
+            });
+                StationRig rig = heldAtTheStart())
+            {
+                TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+                try
+                {
+                    assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
+                    assertNotNull(rig.model.getLayoutFolderHeld(), "precondition: the start held no folder");
+                    assertEquals(autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
+                        + " (gray)"), "precondition: the Autonomy menu, held, does not say so");
+                    renamedHere(rig, old);
+                    rig.model.setNetworkCommState(true);
+                    shown[0] = ui;
+                    openTwoPageWindows(ui);
+                    List<?> stations = pageWindows(ui);
+                    rememberWas = rememberTheFoldersPageWindows();
+
+                    try (SyncTable table = SyncTable.answering(SyncTable.answer(old, "RENAME")))
+                    {
+                        SwingUtilities.invokeLater(sync ? () -> ui.doSync(ui) : () -> ui.deleteLoc(old));
+                        assertTrue(Components.waitFor(() -> rig.model.getLocByName(old) == null || said.size() > 1,
+                            60000), "nothing was made: " + answering.asked());
+                        AskingWindows.awaitAnswered();
+                        assertTrue(syncEnded(ui), "a sync never ended");
+                    }
+
+                    assertEquals(said.size(), 1, "the folder was not said once, then read again, at a sync: " + sync);
+                    assertNull(rig.model.getLocByName(old), "Retry made nothing, at a sync: " + sync);
+                    assertNull(rig.model.getLayoutFolderHeld(), "the folder is still held, at a sync: " + sync);
+                    assertFalse(autonomyBody(ui).toString().contains(I18n.t("autosetup.ui.menuFolderHeld")),
+                        "the Autonomy menu still says the folder could not be read, at a sync: " + sync);
+                    assertEquals(openAtTheRefusal, Arrays.asList(2), "the read with the folder away closed page windows,"
+                        + " at a sync: " + sync);
+                    assertTheFoldersPageWindowsAreBack(ui, stations, ", at a sync: " + sync);
+                }
+                finally
+                {
+                    if (rememberWas != null) forgetTheFoldersPageWindows(rememberWas);
+                    SwingUtilities.invokeAndWait(ui::dispose);
+                }
+            }
+        }
+    }
+
+    /**
+     * With a run or an editor up, Save's rename while the folder held at the start reads again is refused as a sync is,
+     * before the folder is read: nothing is reloaded under them, the folder stays held and the name stays (OB-537).
+     *
+     * MUTATION: in `AutonomyLifecycle.setupTakesLocomotiveEdits`, leave out the run or the editor gate, and this fails.
+     */
+    @Test(timeOut = 400000)
+    public void testAHeldFolderIsNotReadAgainUnderARunOrAnEditor() throws Exception
+    {
+        final String old = "B4 held";
+        for (boolean running : new boolean[] {true, false})
+        {
+            try (Answering answering = Answering.start(m -> Answering.pressAt(0)); StationRig rig = heldAtTheStart())
+            {
+                TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+                org.traincontrol.automation.Layout railway = new org.traincontrol.automation.Layout(rig.model);
+                try
+                {
+                    assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
+                    assertNotNull(rig.model.getLayoutFolderHeld(), "precondition: the start held no folder");
+                    // The folder would read now, so only the gates keep it held
+                    support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(
+                        TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "")));
+                    renamedHere(rig, old);
+                    Locomotive loc = rig.model.getLocByName(old);
+                    java.util.function.Supplier<List<?>> shown = () -> rig.model.getLayoutList().stream()
+                        .map(rig.model::getLayout).collect(java.util.stream.Collectors.toList());
+                    List<?> pages = shown.get();
+                    int before = answering.asked().size();
+                    if (running) Reflect.set(MarklinControlStation.class, rig.model, "autoLayout", railway);
+                    railway.setStagingInProgress(running);
+                    Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", !running);
+                    Object actions = ui.locomotiveActions();
+                    java.lang.reflect.Method save = Reflect.method(actions.getClass(), "writeNameAndAddress",
+                        java.awt.Component.class, Locomotive.class, String.class, String.class,
+                        Locomotive.decoderType.class);
+                    Object done = Components.onTheEventThread(() -> save.invoke(actions, ui, loc, old + " new", "",
+                        loc.getDecoderType()));
+                    assertEquals(done, Boolean.FALSE, "Save was not refused, running: " + running);
+                    List<String> said = answering.asked();
+                    assertEquals(said.subList(before, said.size()), Arrays.asList(I18n.t(running ? "autolayout.ui"
+                        + ".errorCannotEditLocomotivesWhileRunning" : "loc.ui.errorEditorOpenNoLinkOrSync")),
+                        "not the gate's refusal alone, running: " + running);
+                    assertEquals(loc.getName(), old, "the rename was made, running: " + running);
+                    assertNotNull(rig.model.getLayoutFolderHeld(), "the folder was read again, running: " + running);
+                    assertEquals(shown.get(), pages, "the pages were reloaded, running: " + running);
+                }
+                finally
+                {
+                    railway.setStagingInProgress(false);
+                    Reflect.set(MarklinControlStation.class, rig.model, "autoLayout", null);
+                    Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", false);
+                    SwingUtilities.invokeAndWait(ui::dispose);
+                }
+            }
+        }
+    }
+
+    /** A station rig whose layout folder, empty, is held from the start (D224). */
+    private static StationRig heldAtTheStart() throws Exception
+    {
+        java.io.File root = Files.createTempDirectory("tc-sync-held").toFile();
+        return new StationRig(root, StandInStation.cs3("260", INFO), true, true, new java.io.File(root, "none"));
+    }
+
+    /** Opens page windows on two of the station's pages, as the Layout tab does. */
+    private static void openTwoPageWindows(TrainControlUI ui) throws Exception
+    {
+        java.lang.reflect.Method show = Reflect.method(TrainControlUI.class, "showLayoutPopup", String.class, int.class);
+        Components.onTheEventThread(() -> show.invoke(ui, "Startpackung", 30) == show.invoke(ui, "Main Layout", 30));
+        assertTrue(Components.waitFor(() -> pageWindows(ui).size() == 2, 20000), "precondition: the two page windows"
+            + " did not open");
+    }
+
+    /** The page windows the window keeps, open ones only. */
+    private static List<?> pageWindows(TrainControlUI ui)
+    {
+        try
+        {
+            return ((List<?>) Reflect.get(TrainControlUI.class, ui, "popups")).stream()
+                .filter(w -> ((java.awt.Window) w).isVisible()).collect(java.util.stream.Collectors.toList());
+        }
+        catch (Exception e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The folder layout's pages whose windows stay remembered while the folder is held (FR-245), at size 30. */
+    private static final List<String> REMEMBERED = Arrays.asList("1 - Main", "2 - Bottom");
+
+    /** Where a remembered page window stood. */
+    private static java.awt.Point placeOf(String page)
+    {
+        return new java.awt.Point(100 + 60 * REMEMBERED.indexOf(page), 120 + 60 * REMEMBERED.indexOf(page));
+    }
+
+    /** Remembers windows on the folder's REMEMBERED pages, each at its own place; returns Remember's setting before. */
+    private static boolean rememberTheFoldersPageWindows()
+    {
+        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        boolean was = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
+        prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
+        prefs.put(TrainControlUI.LAYOUT_TITLES_PREF + "_30", String.join("<<delimiter>>", REMEMBERED));
+        for (String page : REMEMBERED)
+        {
+            prefs.putInt("LayoutPopupUI_" + page + "_30_x", placeOf(page).x);
+            prefs.putInt("LayoutPopupUI_" + page + "_30_y", placeOf(page).y);
+        }
+        return was;
+    }
+
+    private static void forgetTheFoldersPageWindows(boolean rememberWas)
+    {
+        java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
+        prefs.remove(TrainControlUI.LAYOUT_TITLES_PREF + "_30");
+        for (String page : REMEMBERED)
+        {
+            for (String part : new String[] {"_x", "_y", "_width", "_height", "_state"})
+            {
+                prefs.remove("LayoutPopupUI_" + page + "_30" + part);
+            }
+        }
+    }
+
+    /** The station's windows are closed, the folder's remembered ones open at their places, and an exit saves them. */
+    private static void assertTheFoldersPageWindowsAreBack(TrainControlUI ui, List<?> stations, String where)
+        throws Exception
+    {
+        java.util.Set<String> remembered = new java.util.HashSet<>(REMEMBERED);
+        java.util.function.Supplier<java.util.Set<String>> open = () -> pageWindows(ui).stream()
+            .map(w -> ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle())
+            .collect(java.util.stream.Collectors.toSet());
+        assertTrue(Components.waitFor(() -> open.get().equals(remembered), 30000), "the folder's remembered page"
+            + " windows did not replace the station's" + where + ": " + open.get());
+        assertTrue(stations.stream().noneMatch(w -> ((java.awt.Window) w).isVisible()), "a station's page window"
+            + " stayed open" + where);
+        for (Object w : pageWindows(ui))
+        {
+            String page = ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle();
+            assertEquals(((java.awt.Window) w).getLocation(), placeOf(page), "not at its remembered place" + where
+                + ": " + page);
+        }
+
+        SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(TrainControlUI.getPrefs().get(
+            TrainControlUI.LAYOUT_TITLES_PREF + "_30", "").split("<<delimiter>>"))), remembered, "the exit did not save"
+            + " them" + where);
+    }
+
+    /**
+     * A Sync with the folder held at the start back reads the folder (D224): the station's page windows close, as at
+     * a layout switch, instead of showing whichever of the folder's pages shares a page ID, and the folder's remembered
+     * ones open, as at a start (D269).
+     *
+     * MUTATION: in `TrainControlUI.closeThePageWindowsOnceAHeldFolderReads`, leave out the call, or the
+     * `restoreLayoutTitles()`, or pass true; each fails.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncThatReadsTheHeldFolderClosesThePageWindows() throws Exception
+    {
+        try (Answering answering = Answering.start(m -> Answering.pressAt(0)); StationRig rig = heldAtTheStart())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+            Boolean rememberWas = null;
+            try
+            {
+                assertTrue(syncEnded(ui), "precondition: the start-up sync never ended");
+                String folder = rig.model.getLayoutFolderHeld();
+                assertNotNull(folder, "precondition: the start held no folder");
+                openTwoPageWindows(ui);
+                List<?> stations = pageWindows(ui);
+                rememberWas = rememberTheFoldersPageWindows();
+                support.Trees.copyForTheRun(new java.io.File("test/test_layout"), new java.io.File(folder));
+                rig.model.setNetworkCommState(true);
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(Components.waitFor(() -> saidDone(answering), 60000), "the sync did not end: "
+                    + answering.asked());
+                AskingWindows.awaitAnswered();
+                assertTrue(syncEnded(ui), "a sync never ended");
+                assertNull(rig.model.getLayoutFolderHeld(), "precondition: the sync did not read the folder");
+                assertTheFoldersPageWindowsAreBack(ui, stations, "");
+            }
+            finally
+            {
+                if (rememberWas != null) forgetTheFoldersPageWindows(rememberWas);
+                SwingUtilities.invokeAndWait(ui::dispose);
+            }
+        }
     }
 
     /** The station's locomotive at address 10 held here as `old`, as though renamed at the station since. */

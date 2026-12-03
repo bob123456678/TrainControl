@@ -1245,15 +1245,6 @@ public class AutonomyBuilder
     }
 
     /**
-     * The reduction this naming was made from: the squares' edges before any is split into copies, which the session's
-     * one-way refusal reads for which way a train may leave or reach a square at all.
-     */
-    GraphReducer reduction()
-    {
-        return reducer;
-    }
-
-    /**
      * Every emitted edge name - "start -> end" over Point names - mapped to the reduced edge it came from; several
      * names can share one reduced edge once a tile is split.
      */

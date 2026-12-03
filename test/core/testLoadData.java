@@ -6,6 +6,9 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import org.traincontrol.base.NodeBinary;
+import org.traincontrol.base.NodeExpression;
+import org.traincontrol.base.NodeGroup;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinSimpleComponent;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -116,27 +119,19 @@ public class testLoadData
 
     private static final Manifest DB2_5_16 = new Manifest("/LocDB2_5_16.data", 2664,
         counts(109, 22, 18, 4, 2315, 53, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     private static final Manifest DB2_6_5 = new Manifest("/LocDB2_6_5.data", 2663,
         counts(112, 21, 17, 4, 2318, 50, 83, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     private static final Manifest DB2_7_0 = new Manifest("/LocDB2_7_0.data", 2668,
         counts(113, 22, 18, 4, 2316, 52, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     private static final Manifest DB2_8_0 = new Manifest("/LocDB2_8_0.data", 2673,
         counts(115, 23, 20, 4, 2317, 51, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     /**
      * The database the 3.0.0 beta is actually running on.
@@ -147,9 +142,7 @@ public class testLoadData
      */
     private static final Manifest DB3_0_0 = new Manifest("/LocDB3_0_0.data", 2681,
         counts(115, 23, 28, 4, 2304, 64, 85, 58),
-        named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024,
-            new Object[]{"MF+ER", MULTI, 4, 32},
-            new Object[]{"Top Track 1", ROUTE, 1, -1}));
+        theUsualNames());
 
     public static MarklinControlStation model;
 
@@ -281,6 +274,60 @@ public class testLoadData
 
         // Assert the variable: fixtures with none would prove nothing
         assertTrue(found > 0, "no fixture held a train-at-a-sensor condition, so this proved nothing");
+    }
+
+    /**
+     * Every route condition in every fixture comes back whole: each AND and OR with both its children, and the tree
+     * writing JSON that reads back as itself.  The database is Java-serialized, so a child field that moved to another
+     * class would read back as null (FR-277).
+     *
+     * MUTATION: move NodeAnd's and NodeOr's `left` and `right` fields up into `NodeBinary` and this fails.
+     */
+    @Test
+    public void testEveryConditionInEveryFixtureComesBackWhole() throws Exception
+    {
+        java.util.Set<String> kinds = new java.util.TreeSet<>();
+
+        for (Manifest manifest : Arrays.asList(DB2_3_3, DB2_4_12, DB2_5_16, DB2_6_5, DB2_7_0,
+            DB2_8_0, DB3_0_0, DB3_1_0))
+        {
+            for (MarklinSimpleComponent component : model.restoreState(pathOf(manifest)))
+            {
+                if (component.getType() != ROUTE || component.getConditions() == null) continue;
+
+                String where = manifest + ": route \"" + component.getName() + "\"";
+
+                collectWholeKinds(component.getConditions(), kinds, where);
+
+                // Read once first: an old command gains a field it lacked (its protocol) on the way through
+                NodeExpression once = NodeExpression.fromJSON(component.getConditions().toJSON());
+
+                assertEquals(NodeExpression.fromJSON(once.toJSON()), once, where + "'s conditions changed through JSON");
+            }
+        }
+
+        // Assert the variable: both kinds must have been read for this to prove anything about them
+        assertEquals(kinds, new java.util.TreeSet<>(Arrays.asList("NodeAnd", "NodeOr")), "the kinds of node read");
+    }
+
+    /** Adds the AND and OR kinds in a condition to `kinds`, failing on one missing a child. */
+    private static void collectWholeKinds(NodeExpression node, java.util.Set<String> kinds, String where)
+    {
+        if (node instanceof NodeBinary)
+        {
+            NodeBinary binary = (NodeBinary) node;
+
+            assertNotNull(binary.getLeft(), where + " lost the left child of a " + node.getClass().getSimpleName());
+            assertNotNull(binary.getRight(), where + " lost the right child of a " + node.getClass().getSimpleName());
+
+            kinds.add(node.getClass().getSimpleName());
+            collectWholeKinds(binary.getLeft(), kinds, where);
+            collectWholeKinds(binary.getRight(), kinds, where);
+        }
+        else if (node instanceof NodeGroup)
+        {
+            for (NodeExpression child : ((NodeGroup) node).getExpressions()) collectWholeKinds(child, kinds, where);
+        }
     }
 
     /**
@@ -455,6 +502,13 @@ public class testLoadData
     private static List<Object[]> named(Object[]... entries)
     {
         return new ArrayList<>(Arrays.asList(entries));
+    }
+
+    /** The six every file names, with the multi-unit "MF+ER" and the route "Top Track 1". */
+    private static List<Object[]> theUsualNames()
+    {
+        return named(EA_3005, BR_628, SNCF_26199, SU45, SWITCH_1, SENSOR_1024, new Object[]{"MF+ER", MULTI, 4, 32},
+            new Object[]{"Top Track 1", ROUTE, 1, -1});
     }
 
     @BeforeClass

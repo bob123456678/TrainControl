@@ -25,9 +25,9 @@ TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  I
 * Under `Advanced`, `Allowed trains` keeps some trains away or lets only the ones you pick stop there, and ticking `Different per side` gives each side trains arrive from its own lists under `Trains can stop here` and `Trains can pass through`.
 * A table beside the picture tells you what trains may do at the station, whether autonomy sends them or you do.
 
-*Locomotive Settings.*  All of a locomotive's settings are now in one window, with tabs for `Basic Settings`, `Functions`, `Notes`, `Multi-Unit` and `Autonomy`: right-click its button and choose `Locomotive Settings...`, or press Ctrl+E.
+*Locomotive Settings.*  All of a locomotive's settings are now in one window, with tabs for `Basic Settings`, `Functions`, `Notes`, `Multi-Unit` and `Autonomy`: right-click its button and choose `Edit Locomotive...`, or press Ctrl+E.  Right-clicking the locomotive's name or picture on the main window offers `Edit Locomotive...` too.
 
-<img src="assets/ui_right_click.png?raw=true" alt="Right-clicking a locomotive's button, with Locomotive Settings... second in the menu" width="340"> <img src="assets/locomotive_settings.png?raw=true" alt="The Locomotive Settings window on its Basic Settings tab, with the name, decoder type, address and picture of a locomotive, and a gray label saying the picture is a Local File" width="460">
+<img src="assets/ui_right_click.png?raw=true" alt="Right-clicking a locomotive's button, with Change Locomotive... and Edit Locomotive... first in the menu" width="340"> <img src="assets/locomotive_settings.png?raw=true" alt="The Locomotive Settings window on its Basic Settings tab, with the name, decoder type, address and picture of a locomotive, and a gray label saying the picture is a Local File" width="460">
 
 * `Basic Settings` has the name, address and picture, and a small gray label tells you whether the picture came from your Central Station or from a file on your computer.
 * `Notes` keeps the years it ran in real life, its railway and your own notes, and `Find Similar Locomotives...` finds others like it in your collection.
@@ -71,9 +71,9 @@ TrainControl uses your computer's language automatically.  To run it in another 
 
 As shown above, you can assign locomotives to any letter on the keyboard, then quickly switch between them.  Easy keyboard shortcuts let you control locomotives.  Thumbnails are automatically downloaded from the CS2/CS3 or can be set manually.  Drag-and-drop locomotives while the power is off.
 
-Right-click a locomotive button for its quick actions, such as function and speed presets, or choose `Locomotive Settings...` (or right-click the locomotive's name) to change its name, address, picture, functions, notes and multi-unit in one window.  A function button's right-click opens the same window on that function.  `Add Locomotive...` (Ctrl+D) opens it too, ready for a new locomotive.  If another locomotive already uses the same address, a warning triangle shows next to `Address` on the `Basic Settings` tab; click it to see which.  A locomotive can't be edited while autonomy is running or while it is moving with the power on: the window then opens grayed out.  To copy locomotives between TrainControl installations, use `Export to CSV...` and `Import from CSV...` on the `Locomotives` menu.
+Right-click a locomotive button for its quick actions, such as function and speed presets, or choose `Edit Locomotive...` to change its name, address, picture, functions, notes and multi-unit in one window.  For the locomotive you are driving, right-click its name, its picture or a function button to open its menu: `Change Locomotive...`, `Edit Locomotive...`, `Edit Functions...` (on that function, from a function button) and `Change Icon...` (with the power off).  With the power off, the wrench on its picture opens the same menu.  `Add Locomotive...` (Ctrl+D) opens the settings window too, ready for a new locomotive.  If another locomotive already uses the same address, a warning triangle shows next to `Address` on the `Basic Settings` tab; click it to see which.  A locomotive can't be edited while autonomy is running or while it is moving with the power on: the window then opens grayed out.  To copy locomotives between TrainControl installations, use `Export to CSV...` and `Import from CSV...` on the `Locomotives` menu.
 
-![Right-click menu on a locomotive button, showing options for function presets, preferred speed, and multi-unit setup](assets/ui_right_click.png?raw=true)
+![Right-click menu on a locomotive button, with Change Locomotive... and Edit Locomotive... first, then copy and paste, function and speed presets, and multi-unit setup](assets/ui_right_click.png?raw=true)
 
 The Locomotive Settings window, on its `Basic Settings` tab, with the locomotive's name, address, decoder and picture.
 
@@ -465,6 +465,33 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
+* v3.1.4 [12/03/2026]
+    - New Features
+        - Autonomy
+            - In `Station Settings`, with `Different per side` ticked, the `Trains can stop here` list for a side trains cannot arrive from is grayed out, and hovering over it says why.
+            - Hovering over the grayed `Simulate` box in `Autonomy Settings` now says how to start simulation mode.  Run `java -jar TrainControl.jar 0 debug simulate`.
+        - Interface
+            - The route command names now say `Locomotive` in full everywhere, so `Locomotive Stop & Reverse Direction` no longer starts with `Loc.` beside the other `Locomotive` commands.
+            - The `Log` tab has a `Search` box: type in it to show only the lines that contain that text, and press Escape to clear it and use the locomotive keys again.
+            - The keyboard tab has a `Show Counts` checkbox that shows on each key how many times its accessory has been switched (it replaces the count shown when hovering over a key), and a `Reset Counts` button that sets every count back to zero, after asking.
+            - Right-clicking a locomotive's name, picture or function buttons on the main window, or clicking its wrench, now opens one menu: `Change Locomotive...`, `Edit Locomotive...`, `Edit Functions...` and `Change Icon...`. The keyboard's key menu starts with the same first two items. Pointing at the locomotive's name shows the hand pointer, as clicking it lets you choose another locomotive.
+            - Hovering over the page name above the locomotive's name now shows the page's number and full name only when the line does not already show them.
+            - The keyboard tab now shows the Central Station's IP address after its connection type, for example (UDP, 192.168.1.50).
+            - Switching pages on the keyboard tab is faster.
+    - Bug Fixes
+        - Autonomy
+            - Fixed a bug where autonomy could forget where a train stands, its home station and its timetable rows when you renamed its locomotive while the autonomy setup's files could not be saved, in `Locomotive Settings`, `Import from CSV...` or a sync with the Central Station.
+            - Fixed a bug where the `Routing Logic` label looked like part of the `Turn On Functions on Departure` line when you opened the `Autonomy Settings` page.
+            - Fixed a bug where the `Autonomy` menu told you to download a new copy of the track diagram when you started TrainControl with a layout folder that could not be read.
+        - Interface
+            - Fixed a bug where the wrench next to a function's icon showed no hand pointer and no highlight, or a highlight you could not see on the selected row, when you pointed at it in the `Functions` tab of `Locomotive Settings`.
+            - Fixed a bug where a locomotive's name could be split across two lines when you used `Clear All Locomotives` in the autonomy editor, or in other messages that list locomotives.
+            - Fixed a bug where most windows showed their text in a plain fallback font instead of your system's interface font when you used TrainControl on Linux or macOS.
+            - Fixed a bug where the tabs and the `Save` button disappeared when you made the window too short in `Locomotive Settings`.
+            - Fixed a bug where the `On the track diagram` picture was cut off when you made the window too short in `Station Settings`.
+            - Fixed a bug where open page windows switched to unrelated pages when you used `Sync Database w/ Central Station` after a layout folder that could not be read at start-up came back.
+        - Central Station
+            - Fixed a bug where the `Starting TrainControl...` window took up to 17 seconds to appear when you started TrainControl with a Central Station that was slow to respond.
 * v3.1.3 [11/30/2026]
     - New Features
         - Autonomy

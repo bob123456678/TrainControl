@@ -609,7 +609,7 @@ final class StandingTrains
         return false;
     }
 
-    /** The body of `Layout.claimUpToWhereTheRailsPart`. */
+    /** Claims the rails' shared squares up to where they part (MT-477). */
     static boolean claimUpToWhereTheRailsPart(List<Edge> rails, Locomotive loc, Map<String, Locomotive> places,
         Set<String> spent, int remaining, Map<String, Integer> reach)
     {

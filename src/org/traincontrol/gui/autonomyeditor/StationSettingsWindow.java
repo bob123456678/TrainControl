@@ -149,8 +149,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private final JCheckBox fullAutonomy = box("station.fullAutonomy", "autosetup.ui.stationMayChoose");
     private final JTextField maxLength = field("station.maxLength", 5);
     private final JPanel arrivals = new RoomyPanel(new GridLayout(0, 2));
-    private final JLabel exitGuard = value("station.exitGuard");
-    private final JLabel entryGuard = value("station.entryGuard");
+    private final JLabel exitGuard = setting("station.exitGuard");
+    private final JLabel entryGuard = setting("station.entryGuard");
 
     /** The X beside each pencil, shown while its choice is not the default (FR-263). */
     private final JButton exitGuardReset = cross("station.exitGuardReset"), entryGuardReset = cross("station.entryGuardReset"),
@@ -159,9 +159,9 @@ public final class StationSettingsWindow extends StationWindowBase
     private final Choice home = new Choice(at -> pressHome())
     {
         @Override
-        public Dimension getPreferredSize()
+        public Dimension getMaximumSize()
         {
-            return noWidth(super.getPreferredSize());
+            return getPreferredSize();
         }
 
         @Override
@@ -204,7 +204,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private transient List<TilePorts.Side> sideRowsFor;
     private final List<JComponent> sideRows = new ArrayList<>();
     private transient List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells;
-    private final JLabel unavailable = value("station.unavailable");
+    private final JLabel unavailable = setting("station.unavailable");
 
     /** Every label and control of the stop section, and those May Depart and Changing Direction gray with. */
     private final List<JComponent> stopSection = new ArrayList<>();
@@ -238,8 +238,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
         columns.add(leftColumn, BorderLayout.CENTER);
 
-        JPanel right = new JPanel(new BorderLayout(0, 12));
-
+        // As tall as it asks even at the window's smallest, so the picture is never cut
+        JPanel right = neverShorter(new BorderLayout(0, 12));
         right.add(matrix, BorderLayout.NORTH);
         right.add(picture, BorderLayout.CENTER);
         right.add(matrix.notices(), BorderLayout.SOUTH);
@@ -249,8 +249,8 @@ public final class StationSettingsWindow extends StationWindowBase
         sideColumn.add(right, BorderLayout.NORTH);
 
         // The room a taller picture or longer notices would take, under everything, so the window keeps its height on a
-        // re-aim or a notice (MT-961)
-        sideColumn.add(new JPanel()
+        // re-aim or a notice (MT-961); none at its least, or the least height passes the height it asks
+        sideColumn.add(new JPanel(new BorderLayout())
         {
             @Override
             public Dimension getPreferredSize()
@@ -436,9 +436,7 @@ public final class StationSettingsWindow extends StationWindowBase
         controlWidth = columns[2] + columns[3];
 
         int whole = 0;
-
         for (int each : columns) whole += each;
-
         formWidth = whole;
 
         closedLine.setText(AutonomyEditorPanel.wrappedAt(I18n.t("autosetup.ui.stationNothingCanPass"), wrapWithin(whole - 8)));
@@ -453,11 +451,37 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         int kept = isVisible() && Boolean.valueOf(isSeveral()).equals(packedSeveral) ? getWidth() : 0;
 
+        // A stale least height would hold the window taller than it now asks
+        holdTheHeight(AutonomyEditorPanel.screenOf(this));
         super.pack();
 
         packedSeveral = isSeveral();
 
         if (kept > 0) setSize(kept, getHeight());
+    }
+
+    /** Re-measured on every layout, so the least height follows whatever comes or goes. */
+    @Override
+    protected javax.swing.JRootPane createRootPane()
+    {
+        javax.swing.JRootPane pane = new javax.swing.JRootPane()
+        {
+            @Override
+            public void doLayout()
+            {
+                super.doLayout();
+                holdTheHeight(AutonomyEditorPanel.screenOf(StationSettingsWindow.this));
+            }
+        };
+        pane.setOpaque(true);
+        return pane;
+    }
+
+    /** A drag stops at the layout's least height, so the picture is never cut, but `usable` caps it (D262). */
+    void holdTheHeight(java.awt.Rectangle usable)
+    {
+        int least = Math.min(getLayout().minimumLayoutSize(this).height, usable.height);
+        if (!isMinimumSizeSet() || getMinimumSize().height != least) setMinimumSize(new Dimension(0, least));
     }
 
     /** A picked square that has gone (its page left out, say) is dropped from the picks; the window goes with the last. */
@@ -633,7 +657,8 @@ public final class StationSettingsWindow extends StationWindowBase
         }));
 
         home.setName("station.home");
-        rowOf("autosetup.ui.stationHome", "home", home, null, stopSection);
+        rowOf("autosetup.ui.stationHome", "home", fitted(home, null), null, stopSection);
+        stopSection.add(home);
         perStation.addAll(rowsFrom(row - 1));
         fly("home", AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
         stopSidesAt = row;
@@ -717,11 +742,13 @@ public final class StationSettingsWindow extends StationWindowBase
             editor.session.setWhichTrains(tile, WhichTrains.ALL, Collections.emptyList());
             return true;
         }));
+        whichButtons.add(Box.createHorizontalStrut(4));
         whichButtons.add(whichChooseRoom);
         whichButtons.add(Box.createHorizontalStrut(4));
         whichButtons.add(whichPerSide);
 
-        rowOf("autosetup.ui.stationWhich", "which", whichRow, whichButtons, otherControls);
+        whichRow.add(whichButtons);
+        rowOf("autosetup.ui.stationWhich", "which", whichRow, null, otherControls);
         // Each station's own list and its lists per side: several are given theirs by the radios, which open an empty one
         perStation.add(whichChooseRoom);
         perStation.add(whichPerSide);
@@ -730,8 +757,9 @@ public final class StationSettingsWindow extends StationWindowBase
 
         unavailableChoose.addActionListener(e -> actAlone(() -> editor.promptBlockingPoints(tile)));
 
-        rowOf("autosetup.ui.stationUnavailable", "unavailable", unavailable, withReset(unavailableChoose, unavailableReset,
-            otherControls), otherControls);
+        rowOf("autosetup.ui.stationUnavailable", "unavailable", fitted(unavailable, withReset(unavailableChoose,
+            unavailableReset, otherControls)), null, otherControls);
+        otherControls.add(unavailable);
         unavailableReset.addActionListener(e -> act(() ->
         {
             if (!asked(I18n.f("autosetup.ui.stationClearUnavailable",
@@ -763,7 +791,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private void guardRow(AutonomyEditorPanel.Guard guard, String markName, JLabel shown, JButton x, String labelKey)
     {
         JButton change = flat("station." + markName + "Change", "autosetup.ui.stationChange");
-        rowOf(labelKey, markName, shown, withReset(change, x, stopSection), stopSection);
+        rowOf(labelKey, markName, fitted(shown, withReset(change, x, stopSection)), null, stopSection);
+        stopSection.add(shown);
         perStation.addAll(rowsFrom(row - 1));
         change.addActionListener(e -> pressGuard(guard));
     }
@@ -951,6 +980,19 @@ public final class StationSettingsWindow extends StationWindowBase
         return new javax.swing.ImageIcon(javax.swing.GrayFilter.createDisabledImage(drawn)).getImage();
     }
 
+    /** A panel whose smallest height is the height it asks for. */
+    private static JPanel neverShorter(java.awt.LayoutManager layout)
+    {
+        return new JPanel(layout)
+        {
+            @Override
+            public Dimension getMinimumSize()
+            {
+                return new Dimension(super.getMinimumSize().width, getPreferredSize().height);
+            }
+        };
+    }
+
     private static JPanel leftAligned(JComponent part)
     {
         JPanel out = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -1035,6 +1077,35 @@ public final class StationSettingsWindow extends StationWindowBase
         out.setName(partName);
         out.setForeground(new Color(170, 0, 0));
         out.setVisible(false);
+
+        return out;
+    }
+
+    /** A setting's words at their width, giving way first where the row runs short. */
+    private static JLabel setting(String partName)
+    {
+        return styled(new JLabel()
+        {
+            @Override
+            public Dimension getMinimumSize()
+            {
+                return noWidth(super.getMinimumSize());
+            }
+        }, partName, REGULAR);
+    }
+
+    /** A setting at its own width with its pencil right after, in a cell asking for no width (OB-555). */
+    private static JPanel fitted(JComponent setting, JComponent after)
+    {
+        JPanel out = new RoomyPanel(null);
+        out.setLayout(new javax.swing.BoxLayout(out, javax.swing.BoxLayout.X_AXIS));
+        out.add(setting);
+        if (after != null)
+        {
+            out.add(Box.createHorizontalStrut(4));
+            out.add(after);
+        }
+        out.add(Box.createHorizontalGlue());
 
         return out;
     }
@@ -1777,7 +1848,6 @@ public final class StationSettingsWindow extends StationWindowBase
             GridBagConstraints c = at(0, y++);
 
             c.weightx = 1;
-            c.fill = GridBagConstraints.HORIZONTAL;
             c.insets = new Insets(0, 0, 0, 0);
 
             depart.add(choice, c);
@@ -1917,12 +1987,6 @@ public final class StationSettingsWindow extends StationWindowBase
         for (JRadioButton each : new JRadioButton[] {whichAll, whichBlack, whichWhite}) each.setVisible(!bySide);
         whichSidesLine.setVisible(bySide);
         whichChooseRoom.setVisible(one && !bySide);
-        // The line is wider than the radios: set per side, it and the box share both columns, so the form keeps its width
-        GridBagLayout grid = (GridBagLayout) form.getLayout();
-        GridBagConstraints spans = grid.getConstraints(whichRow);
-        spans.gridwidth = bySide ? 2 : 1;
-        grid.setConstraints(whichRow, spans);
-        whichButtons.setVisible(advancedOpen && !bySide);
         JPanel boxIn = bySide ? whichSidesLine : whichButtons;
         if (whichPerSide.getParent() != boxIn) boxIn.add(whichPerSide);
         for (JComponent part : sideRows) part.setVisible(bySide);
@@ -1960,6 +2024,8 @@ public final class StationSettingsWindow extends StationWindowBase
             I18n.t("autosetup.ui.stationWhichWhite"));
         JButton pencil = flat(part + ".choose", "autosetup.ui.stationChoose");
         JLabel names = value(part + ".names");
+        JLabel mark = InfoMark.label(I18n.t(through ? "autosetup.ui.stationWhichSideThroughTip"
+            : "autosetup.ui.stationWhichSideStopTip"));
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         JPanel cell = new JPanel(new BorderLayout(8, 0));
         label.setName(part + ".label");
@@ -1974,13 +2040,20 @@ public final class StationSettingsWindow extends StationWindowBase
         controls.add(pencil);
         cell.add(controls, BorderLayout.WEST);
         cell.add(names, BorderLayout.CENTER);
-        formRow(form, y, label, null, cell, 2);
+        formRow(form, y, label, mark, cell, 2);
         indent(label);
         sideRows.add(label);
+        sideRows.add(mark);
         sideRows.add(cell);
         sideCells.add((stopLive, throughLive) ->
         {
-            boolean live = through ? throughLive : stopLive;
+            // A side trains cannot arrive from grays its stop row, list kept; its run-through list still applies (FR-291)
+            boolean shut = !through && editor.session.getBarredArrivals(tile).contains(side);
+            boolean live = (through ? throughLive : stopLive) && !shut;
+            String why = shut ? AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut",
+                I18n.t("autosetup.ui.side" + side.name()), I18n.t("autosetup.ui.menuArrivalsGroup"))) : null;
+            label.setToolTipText(why);
+            choice.setToolTipText(why);
             WhichTrains which = editor.session.getWhichTrains(tile, side, through);
             List<String> listed = editor.session.getTrainList(tile, side, through);
             String said = which == WhichTrains.ALL ? "" : listed.isEmpty() ? noneShown : String.join(", ", listed);

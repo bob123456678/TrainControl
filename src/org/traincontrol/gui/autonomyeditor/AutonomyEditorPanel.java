@@ -96,6 +96,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**
  * Setting autonomy up by clicking on the track it runs over.  Hand written, mounted into a container the editor
@@ -1964,12 +1965,6 @@ public class AutonomyEditorPanel extends JPanel
         });
 
         return menuItem;
-    }
-
-    private JCheckBoxMenuItem toggle(String text, boolean on,
-        final Consumer<Boolean> action)
-    {
-        return toggle(text, null, on, action);
     }
 
     /**
@@ -4341,11 +4336,6 @@ public class AutonomyEditorPanel extends JPanel
             && component.getAccessory() != null;
     }
 
-    void pairProtectingSignal(TileKey station)
-    {
-        signalPairing.pairProtectingSignal(station);
-    }
-
     void pairGuardSignals(Guard guard, TileKey station)
     {
         signalPairing.pairGuardSignals(guard, station);
@@ -4365,11 +4355,6 @@ public class AutonomyEditorPanel extends JPanel
         backToEditing();
 
         refresh();
-    }
-
-    private void askAboutSignals(final Guard guard, TileKey station)
-    {
-        signalPairing.askAboutSignals(guard, station);
     }
 
     /**
@@ -6954,11 +6939,6 @@ public class AutonomyEditorPanel extends JPanel
         return ANSWER_STOP;
     }
 
-    private String nameForPrompt(TileKey tile)
-    {
-        return massAssignment.nameForPrompt(tile);
-    }
-
     /** Opens every one-way and closed piece of track both ways, after a warning (FR-108). */
     private void allowEveryPath()
     {
@@ -7087,29 +7067,16 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (session == null) return I18n.t("autosetup.ui.infoNoLocomotivesToClear");
 
-        // The set the clear walks, counted and named from one place, sorted.
-        Map<TileKey, String> clearing = session.placementsAutonomyWillWrite();
-
-        // Locomotives, not squares, in both halves.
-        Set<String> locomotives = new TreeSet<>(clearing.values());
-
-        StringBuilder names = new StringBuilder();
-
-        for (String name : locomotives)
-        {
-            if (names.length() > 0) names.append(", ");
-
-            names.append(name);
-        }
+        // The set the clear walks, by locomotive (not square), sorted
+        Set<String> locomotives = new TreeSet<>(session.placementsAutonomyWillWrite().values());
+        String names = WrappingOptionPaneUI.names(locomotives);
 
         if (page == null)
         {
-            return I18n.f("autolayout.ui.confirmClearLocomotivesAtOnce",
-                locomotives.size(), names.toString());
+            return I18n.f("autolayout.ui.confirmClearLocomotivesAtOnce", locomotives.size(), names);
         }
 
-        return I18n.f("autolayout.ui.confirmClearLocomotives",
-            locomotives.size(), names.toString());
+        return I18n.f("autolayout.ui.confirmClearLocomotives", locomotives.size(), names);
     }
 
     /**

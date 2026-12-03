@@ -349,39 +349,12 @@ public class testTheSyncAsksTheSensorsTheirState
      */
     private static void parsedAfter(MarklinFeedback feedback, Correction pass) throws Exception
     {
-        java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.CountDownLatch over = new java.util.concurrent.CountDownLatch(1);
-
-        Thread holder = new Thread(() ->
-        {
-            synchronized (feedback)
-            {
-                held.countDown();
-
-                try
-                {
-                    over.await();
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            }
-        }, "sync-claim-holder");
-
-        holder.setDaemon(true);
-        holder.start();
-        assertTrue(held.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS),
-            "precondition: the monitor was not held");
-
-        try
+        Components.withTheMonitorHeld(feedback, () ->
         {
             pass.run();
-        }
-        finally
-        {
-            over.countDown();
-        }
+
+            return null;
+        });
     }
 
     /**

@@ -30,7 +30,7 @@ public class LayoutDiagram
     // setup survive a rename.
     private String pageId;
     
-    // Size
+    // Size; it and the bounds below are read and written under this diagram's lock, which a resize holds
     private int sx;
     private int sy;
     
@@ -42,22 +42,22 @@ public class LayoutDiagram
     int maxx;
     int maxy;
         
-    public int getMinx()
+    synchronized public int getMinx()
     {
         return minx;
     }
 
-    public int getMiny()
+    synchronized public int getMiny()
     {
         return miny;
     }
 
-    public int getMaxx()
+    synchronized public int getMaxx()
     {
         return maxx;
     }
 
-    public int getMaxy()
+    synchronized public int getMaxy()
     {
         return maxy;
     }
@@ -108,7 +108,7 @@ public class LayoutDiagram
         return url;
     }
     
-    public void addComponent(LayoutDiagramComponent.componentType t, 
+    synchronized public void addComponent(LayoutDiagramComponent.componentType t, 
             int x, int y, int orient, int state, int address, int rawAddresss, Accessory.accessoryDecoderType protocol, String text) throws IOException
     {
         assert x < sx;
@@ -122,7 +122,7 @@ public class LayoutDiagram
         }
     }
     
-    public void addComponent(LayoutDiagramComponent l, int x, int y) throws IOException
+    synchronized public void addComponent(LayoutDiagramComponent l, int x, int y) throws IOException
     {
         assert x < sx;
         assert y < sy;
@@ -239,7 +239,7 @@ public class LayoutDiagram
         return this.grid.get(x).get(y);
     }
     
-    public List<LayoutDiagramComponent> getAll()
+    synchronized public List<LayoutDiagramComponent> getAll()
     {
         List<LayoutDiagramComponent> out = new ArrayList<>();
         
@@ -257,7 +257,7 @@ public class LayoutDiagram
         return out;
     }
     
-    public void checkBounds()
+    synchronized public void checkBounds()
     {
         int[] bounds = boundsFor(edit);
 
@@ -268,7 +268,7 @@ public class LayoutDiagram
     }
 
     /** Whether the running diagram draws this square.  A caption on a square outside it shows in the editor only. */
-    public boolean isDrawnWhenRunning(int x, int y)
+    synchronized public boolean isDrawnWhenRunning(int x, int y)
     {
         int[] bounds = boundsFor(false);
 
@@ -337,18 +337,18 @@ public class LayoutDiagram
         return new int[] {minx, miny, maxx, maxy};
     }
 
-    public int getSx()
+    synchronized public int getSx()
     {
         return sx;
     }
 
-    public int getSy()
+    synchronized public int getSy()
     {
         return sy;
     }
     
     @Override
-    public String toString()
+    synchronized public String toString()
     {        
         return I18n.f("layout.dimensions", this.name, Integer.toString(sx), Integer.toString(sy));
     }
@@ -357,7 +357,7 @@ public class LayoutDiagram
      * Exports this layout to the CS2 format
      * @throws Exception 
      */
-    public String exportToCS2TextFormat() throws Exception
+    synchronized public String exportToCS2TextFormat() throws Exception
     {
         StringBuilder builder = new StringBuilder();
 
@@ -873,132 +873,77 @@ public class LayoutDiagram
      * @throws IOException
      */
     public void shiftRight(int startCol) throws IOException
-    {    
-        this.addRowsAndColumns(0, 1);
-
-        if (startCol == 0 || startCol > sx - 2)
-        {
-            startCol = minx;
-        }
-
-        // Shift all existing components one column to the right
-        if (sx >= 2)
-        {
-            for (int x = maxx - 1; x >= startCol; x--)
-            { // Start from the second-to-last column and move backward
-                for (int y = 0; y <= maxy; y++)
-                {
-                    LayoutDiagramComponent component = getComponent(x, y);
-
-                    if (component != null) component.setX(x + 1);
-                    addComponent(null, x, y); // Clear the original cell
-                    addComponent(component, x + 1, y); // Move the component to the right
-                }
-            }
-
-            shiftUnmodelledElements(true, startCol, true);
-
-            this.checkBounds();
-        }
+    {
+        shiftAcross(true, startCol, true);
     }
-    
+
     /**
     * Adds a new row to the layout at the specified index and shifts all existing components one row downward.
     * @throws IOException
     */
     public void shiftDown(int startRow) throws IOException
     {
-        // Add a new row to the layout
-        this.addRowsAndColumns(1, 0);
-
-        if (startRow == 0 || startRow > sy - 2)
-        {
-            startRow = miny;
-        }
-
-        // Shift all existing components one row downward
-        if (sy >= 2)
-        {
-            for (int y = maxy - 1; y >= startRow; y--)
-            { // Start from the last row and move upward
-                for (int x = 0; x <= maxx; x++)
-                {
-                   LayoutDiagramComponent component = getComponent(x, y);
-
-                   if (component != null) component.setY(y + 1); // Update the component's row position
-                   addComponent(null, x, y); // Clear the original cell
-                   addComponent(component, x, y + 1); // Move the component downward
-                }
-            }
-
-            shiftUnmodelledElements(false, startRow, true);
-
-           this.checkBounds();
-        }
+        shiftAcross(false, startRow, true);
     }
-    
+
     /**
     * Removes a row from the layout at the specified index and shifts all existing components one row upward.
     * @throws IOException
     */
-    public void shiftUp(int startRow) throws IOException 
+    public void shiftUp(int startRow) throws IOException
     {
-        if (sy < 2) return; // Ensure there's enough rows to shift up
-
-        if (startRow == 0 || startRow > sy - 2) 
-        {
-            startRow = miny; // Normalize startRow
-        }
-
-        // Shift all existing components one row upward
-        for (int y = startRow; y < maxy; y++) 
-        { 
-            for (int x = 0; x <= maxx; x++) 
-            {
-                LayoutDiagramComponent component = getComponent(x, y + 1);
-
-                if (component != null) component.setY(y); // Update the component's row position
-                addComponent(null, x, y + 1); // Clear the original cell
-                addComponent(component, x, y); // Move the component upward
-            }
-        }
-
-        shiftUnmodelledElements(false, startRow, false);
-
-        this.checkBounds();
+        shiftAcross(false, startRow, false);
     }
-    
+
     /**
     * Removes a column from the layout at the specified index and shifts all existing components one column to the left.
     * @throws IOException
     */
-    public void shiftLeft(int startCol) throws IOException 
-    {    
-        if (sx < 2) return; // Ensure there are enough columns to shift left
+    public void shiftLeft(int startCol) throws IOException
+    {
+        shiftAcross(true, startCol, false);
+    }
 
-        if (startCol == 0 || startCol > sx - 2) 
+    /**
+     * Inserts (growing the layout first) or removes a column or row at start, moving every component past it one square.
+     */
+    synchronized private void shiftAcross(boolean columns, int start, boolean inserted) throws IOException
+    {
+        if (inserted) this.addRowsAndColumns(columns ? 0 : 1, columns ? 1 : 0);
+
+        int size = columns ? sx : sy;
+
+        if (size < 2) return;
+
+        if (start == 0 || start > size - 2) start = columns ? minx : miny;
+
+        int last = columns ? maxx : maxy;
+
+        // An insert walks from the end back, a removal from start forward, so no component is moved onto another
+        for (int step = start; step < last; step++)
         {
-            startCol = minx; // Normalize startCol
-        }
+            int from = inserted ? last - 1 - (step - start) : step + 1;
+            int to = inserted ? from + 1 : step;
 
-        // Shift all existing components one column to the left
-        for (int x = startCol; x < maxx; x++) 
-        { 
-            for (int y = 0; y <= maxy; y++) 
+            for (int along = 0; along <= (columns ? maxy : maxx); along++)
             {
-                LayoutDiagramComponent component = getComponent(x + 1, y);
+                int fx = columns ? from : along, fy = columns ? along : from;
 
-                if (component != null) component.setX(x); // Update the component's column position
-                addComponent(null, x + 1, y); // Clear the original cell
-                addComponent(component, x, y); // Move the component left
+                LayoutDiagramComponent component = getComponent(fx, fy);
+
+                if (component != null && columns) component.setX(to);
+                if (component != null && !columns) component.setY(to);
+
+                addComponent(null, fx, fy);
+                addComponent(component, columns ? to : along, columns ? along : to);
             }
         }
 
-        shiftUnmodelledElements(true, startCol, false);
+        shiftUnmodelledElements(columns, start, inserted);
 
         this.checkBounds();
     }
-    
+
     /**
      * Moves the elements this build could not model with a shift.  Each is written back verbatim and its id IS its
      * square (x + (y shifted left 8)); one ON a removed row or column is KEPT where it is.

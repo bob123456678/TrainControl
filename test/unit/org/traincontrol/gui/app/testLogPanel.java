@@ -13,8 +13,8 @@ import org.traincontrol.util.I18n;
 import support.Components;
 
 /**
- * `LogPanel` on its own (FR-190, FR-257): the level a key names, the boxes that hide a type, newest on top, the plain text, the triangles beside the first
- * line of warnings and errors, and the cap.  `regression.testTheLogIsStampedAndExports` is its integration test,
+ * `LogPanel` on its own (FR-190, FR-257, FR-285): the level a key names, the boxes that hide a type, the search,
+ * newest on top, the plain text, the triangles beside the first line of warnings and errors, and the cap.  `regression.testTheLogIsStampedAndExports` is its integration test,
  * through the real window.
  */
 public class testLogPanel
@@ -318,7 +318,7 @@ public class testLogPanel
     /**
      * The triangles follow the lines shown: with notices hidden the first line is the warning's.
      *
-     * MUTATION: in `LogPanel.levelAt`, drop `if (!shows(entry.level)) continue;`, and the marks sit on hidden lines.
+     * MUTATION: in `LogPanel.levelAt`, drop `if (!entry.shown) continue;`, and the marks sit on hidden lines.
      */
     @Test
     public void testTheMarksFollowTheLinesShown() throws Exception
@@ -355,27 +355,32 @@ public class testLogPanel
     }
 
     /**
-     * A cut that falls in a hidden line leaves the shown text alone, and one that falls in a shown line cuts the shown
-     * text at its end.
+     * A cut that falls in a line hidden by its box or by the search leaves the shown text alone, and one that falls in
+     * a shown line cuts the shown text at its end.
      *
-     * MUTATION: in `LogPanel.trim`, remove from the document whether or not the oldest line is shown, and a shown line
-     * loses its end for a hidden one's cut.
+     * MUTATION: in `LogPanel.trim`, remove from the document whether or not the oldest line is shown (box), or test
+     * `shows(last.level)` in place of `last.shown` (search), and a shown line loses its end for a hidden one's cut.
      */
     @Test
     public void testACutInAHiddenLineLeavesTheShownTextWhole() throws Exception
     {
-        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+        for (boolean bySearch : new boolean[] {false, true})
+        {
+            LogPanel panel = Components.onTheEventThread(LogPanel::new);
 
-        panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
-        tick(panel.warningBox, false);
-        hundreds(panel, FULL - 1);
+            panel.log(new String(new char[200]).replace('\0', 'w'), Level.WARNING);
+            if (bySearch) search(panel, "0000");
+            else tick(panel.warningBox, false);
+            hundreds(panel, FULL - 1);
 
-        // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
-            "the shown text was cut");
+            // 210 and the cap less 100 are 110 over the cap, all taken from the hidden warning
+            assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS - 100,
+                "the shown text was cut" + (bySearch ? " for a line the search hides" : ""));
 
-        tick(panel.warningBox, true);
-        assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+            if (bySearch) search(panel, "");
+            else tick(panel.warningBox, true);
+            assertEquals(Components.onTheEventThread(settled(panel)::text).length(), LogPanel.MAX_CHARS);
+        }
     }
 
     /**
@@ -392,9 +397,8 @@ public class testLogPanel
         {
             LogPanel panel = new LogPanel();
             panel.setSize(800, 400);
-            panel.doLayout();
+            laidOut(panel);
             java.awt.Container row = panel.warningBox.getParent();
-            row.doLayout();
 
             java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
             java.awt.Component triangle = null;
@@ -418,5 +422,361 @@ public class testLogPanel
         assertEquals(measured[0], 0, "the first box is not flush with the log's left edge");
         assertTrue(measured[1] > 0 && measured[2] >= 2 * measured[1], "the warning triangle sits " + measured[1]
             + " pixels from its own box and " + measured[2] + " from the next: it does not read as its box's");
+    }
+
+    /**
+     * The search sits at the row's right end, flush with the log's right edge, after a `Search` label in the blue
+     * heading style, with no (i) mark.
+     *
+     * MUTATION: add the search beside the boxes again (right end); label it with `UiStyle.label` (style); add the
+     * `InfoMark` back after it (no mark).
+     */
+    @Test
+    public void testTheSearchSitsAtTheRightEnd() throws Exception
+    {
+        Object[] measured = Components.onTheEventThread(() ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            laidOut(panel);
+            java.awt.Component log = SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel.area);
+            java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(),
+                panel.search.getBounds(), panel);
+            javax.swing.JLabel label = Components.find(panel, javax.swing.JLabel.class,
+                l -> I18n.t("ui.log.search").equals(l.getText()));
+            return new Object[] {log.getX() + log.getWidth() - field.x - field.width, label.getFont(), label.getForeground(),
+                Components.find(panel, javax.swing.JLabel.class,
+                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.InfoMark.icon())};
+        });
+
+        assertEquals(measured[0], 0, "pixels between the search's right edge and the log's");
+        assertEquals(measured[1], org.traincontrol.gui.widgets.UiStyle.LABEL_FONT, "the search label's font");
+        assertEquals(measured[2], org.traincontrol.gui.widgets.UiStyle.BLUE, "the search label's color");
+        assertNull(measured[3], "an (i) mark on the search");
+    }
+
+    /**
+     * At 100%, 125% and 150% typed text with descenders fits inside the search's border, and each type's box is
+     * centered on the search (MT-1144), also once the boxes take a larger font than the search's.
+     *
+     * MUTATION: give the search a type box's height again (fits); put the boxes back in a FlowLayout panel of their own
+     * (centered).
+     */
+    @Test
+    public void testTheSearchKeepsTypedTextWholeAndTheBoxesCenteredAtEveryScale() throws Exception
+    {
+        for (String scale : new String[] {"1", "1.25", "1.5"})
+        {
+            double[] measured = searchAt(scale);
+
+            assertTrue(measured[0] >= measured[1], "at " + scale + ", typed text needs " + measured[1]
+                + " px and the search holds " + measured[0] + ": its descenders are cut");
+            assertTrue(measured[2] <= 1, "at " + scale + ", a type's box sits " + measured[2] + " px off the search's"
+                + " center");
+            assertTrue(measured[3] <= 1, "at " + scale + ", with larger boxes, a type's box sits " + measured[3]
+                + " px off the search's center");
+        }
+    }
+
+    /**
+     * In a row narrower than it wants (500 px in English at 100%, 600 in French at 150%) the search shrinks but stays
+     * showing, inside the row, clear of the boxes, as tall as at full width (MT-1144).
+     *
+     * MUTATION: put the label, the gap and the search back in a FlowLayout panel of their own (showing).
+     */
+    @Test
+    public void testTheSearchStaysShowingInANarrowRow() throws Exception
+    {
+        for (Object[] at : new Object[][] {{"en", "1", 500}, {"fr", "1.5", 600}})
+        {
+            java.util.Locale was = I18n.getLocale();
+            try
+            {
+                I18n.setLocale(new java.util.Locale((String) at[0]));
+                assertNull(atScale((String) at[1], () -> narrow((Integer) at[2])), at[0] + " at " + at[1]);
+            }
+            finally
+            {
+                I18n.setLocale(was);
+            }
+        }
+    }
+
+    /** What is wrong with the search in a row `width` px wide, or null. */
+    private static String narrow(int width)
+    {
+        LogPanel panel = new LogPanel();
+        int tall = panel.search.getPreferredSize().height;
+        panel.setSize(width, 400);
+        laidOut(panel);
+        java.awt.Container row = panel.infoBox.getParent();
+        if (row.getWidth() >= row.getPreferredSize().width) return "precondition: the row has its preferred width";
+        java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(), panel.search.getBounds(),
+            row);
+        if (field.width < 1 || field.height != tall || !new java.awt.Rectangle(row.getSize()).contains(field))
+        {
+            return "the search at " + field + " is not whole, " + tall + " px tall, inside the row " + row.getSize();
+        }
+        for (java.awt.Component part : row.getComponents())
+        {
+            if (!SwingUtilities.isDescendingFrom(panel.search, part) && part.getBounds().intersects(field))
+            {
+                return "the search at " + field + " overlaps " + part;
+            }
+        }
+        return null;
+    }
+
+    /** The most a type's box's vertical center is off the search's, in pixels. */
+    private static double offCenter(LogPanel panel)
+    {
+        double search = SwingUtilities.convertRectangle(panel.search.getParent(), panel.search.getBounds(), panel)
+            .getCenterY();
+        double most = 0;
+        for (JCheckBox box : new JCheckBox[] {panel.infoBox, panel.warningBox, panel.errorBox})
+        {
+            most = Math.max(most, Math.abs(SwingUtilities.convertRectangle(box.getParent(), box.getBounds(), panel)
+                .getCenterY() - search));
+        }
+        return most;
+    }
+
+    /** The text's room and need in the search, and how far off center the boxes sit, again larger. */
+    private static double[] searchAt(String scale) throws Exception
+    {
+        return atScale(scale, () ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            panel.search.setText("Gyp jq Wg");
+            laidOut(panel);
+            java.awt.Insets insets = panel.search.getInsets();
+            int room = panel.search.getHeight() - insets.top - insets.bottom;
+            int need = panel.search.getFontMetrics(panel.search.getFont()).getHeight();
+            double centered = offCenter(panel);
+            java.awt.Font larger = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 20);
+            for (JCheckBox box : new JCheckBox[] {panel.infoBox, panel.warningBox, panel.errorBox})
+            {
+                box.setFont(larger);
+            }
+            laidOut(panel);
+            return new double[] {room, need, centered, offCenter(panel)};
+        });
+    }
+
+    /** What `measure` finds on the event thread under FlatLaf at `scale`; look and scale put back. */
+    private static <T> T atScale(String scale, java.util.concurrent.Callable<T> measure) throws Exception
+    {
+        String was = System.getProperty("flatlaf.uiScale");
+        javax.swing.LookAndFeel look = javax.swing.UIManager.getLookAndFeel();
+
+        try
+        {
+            return Components.onTheEventThread(() ->
+            {
+                System.setProperty("flatlaf.uiScale", scale);
+                com.formdev.flatlaf.FlatLightLaf.setup();
+                assertEquals(com.formdev.flatlaf.util.UIScale.getUserScaleFactor(), Float.parseFloat(scale), 0.001f,
+                    "precondition: the scale");
+                return measure.call();
+            });
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (was == null) System.clearProperty("flatlaf.uiScale");
+                else System.setProperty("flatlaf.uiScale", was);
+                javax.swing.UIManager.setLookAndFeel(look);
+                return null;
+            });
+        }
+    }
+
+    private static void laidOut(java.awt.Container part)
+    {
+        part.doLayout();
+        for (java.awt.Component child : part.getComponents())
+        {
+            if (child instanceof java.awt.Container) laidOut((java.awt.Container) child);
+        }
+    }
+
+    private static void search(LogPanel panel, String text) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            panel.search.setText(text);
+
+            return null;
+        });
+    }
+
+    /**
+     * The search shows only the messages holding its text, case ignored, together with the boxes, a message of two
+     * lines whole when its second holds it; the stamp is not searched; cleared, it shows everything again (FR-285).
+     *
+     * MUTATION: in `LogPanel.shows(Entry)`, drop `toLowerCase` from the entry's text (case); drop
+     * `shows(entry.level) &&` (with the boxes); search the first line only (two lines); search from 0, not `STAMPED`
+     * (the stamp); drop the search document's listener (filters at all); in `LogPanel.refilter`, leave `entry.shown`
+     * as it was (the marks).
+     */
+    @Test
+    public void testTheSearchShowsOnlyTheLinesWithItsText() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("gamma w\nan alpha too", Level.WARNING);
+        panel.log("Alpha n", Level.INFO);
+        panel.log("beta w", Level.WARNING);
+        panel.log("ALPHA w", Level.WARNING);
+        panel.log("alpha e", Level.SEVERE);
+        search(panel, "aLpHa");
+        assertEquals(shown(panel), "alpha e|ALPHA w|Alpha n|gamma w|an alpha too|",
+            "the search does not show just its messages, whole and case ignored");
+        assertEquals(levels(panel, 5), new Level[] {Level.SEVERE, Level.WARNING, Level.INFO, Level.WARNING, Level.INFO},
+            "the marks do not follow the search");
+
+        tick(panel.warningBox, false);
+        assertEquals(shown(panel), "alpha e|Alpha n|", "the search shows a type whose box is unticked");
+        tick(panel.warningBox, true);
+
+        search(panel, ":");
+        assertEquals(shown(panel), "", "the search finds its text in the time stamps");
+
+        search(panel, "");
+        assertEquals(shown(panel), "alpha e|ALPHA w|beta w|Alpha n|gamma w|an alpha too|",
+            "clearing the search does not show everything");
+    }
+
+    /**
+     * A line logged while searching shows at once only when it holds the search text, and its triangle follows.
+     *
+     * MUTATION: in `LogPanel.log`, set `added.shown` from `shows(level)`, and the line without the text shows.
+     */
+    @Test
+    public void testALineArrivingWhileSearchingShowsOnlyIfItMatches() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("old match", Level.INFO);
+        search(panel, "match");
+        panel.log("other", Level.WARNING);
+        panel.log("new MATCH", Level.WARNING);
+        assertEquals(shown(panel), "new MATCH|old match|", "a new line without the text showed, or one with it did not");
+        assertEquals(levels(panel, 2), new Level[] {Level.WARNING, Level.INFO}, "the marks do not follow the search");
+    }
+
+    /**
+     * The search takes a no-break space for a space, in a message and in the search: a name listed with them in a
+     * popup's Details, or pasted from there, is found as typed.
+     *
+     * MUTATION: in `LogPanel.plain`, drop the `replace`, and both searches miss a line.
+     */
+    @Test
+    public void testANoBreakSpaceIsASpaceToTheSearch() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("Not placed: 75\u00A0407\u00A0DB, EN57-203.", Level.INFO);
+        panel.log("Left out: 75 407 DB.", Level.INFO);
+        panel.log("Left out: 75 408 DB.", Level.INFO);
+        String both = "Left out: 75 407 DB.|Not placed: 75\u00A0407\u00A0DB, EN57-203.|";
+        search(panel, "75 407");
+        assertEquals(shown(panel), both, "a search typed with a space misses a name with no-break spaces");
+        search(panel, "75\u00A0407");
+        assertEquals(shown(panel), both, "a search with a no-break space misses a name with plain spaces");
+    }
+
+    /**
+     * The search box takes the keyboard only when clicked: not focusable at first, focusable once pressed, and not
+     * again once the keyboard has gone elsewhere for good; a passing loss (another window) keeps it.  Escape clears it
+     * and shows everything (OB-548).
+     *
+     * MUTATION: in `LogPanel.searchable`, drop `setFocusable(false)` at the start (at first); drop
+     * `setFocusable(true)` from the press (pressed); answer the focus loss whether temporary or not (passing); drop
+     * `setText("")` from Escape.
+     */
+    @Test
+    public void testTheSearchTakesTheKeyboardOnlyWhenClicked() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        panel.log("one", Level.INFO);
+        panel.log("two", Level.INFO);
+        search(panel, "two");
+        assertEquals(shown(panel), "two|");
+
+        boolean[] focusable = Components.onTheEventThread(() ->
+        {
+            javax.swing.JTextField box = panel.search;
+            boolean[] said = new boolean[4];
+            said[0] = box.isFocusable();
+            box.dispatchEvent(new MouseEvent(box, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false, MouseEvent.BUTTON1));
+            said[1] = box.isFocusable();
+            lose(box, true);
+            said[2] = box.isFocusable();
+            // Escape's binding, as a key reaches it only while the box is showing
+            Object escape = box.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("ESCAPE"));
+            box.getActionMap().get(escape).actionPerformed(new java.awt.event.ActionEvent(box, 0, null));
+            lose(box, false);
+            said[3] = box.isFocusable();
+            return said;
+        });
+
+        assertFalse(focusable[0], "the search box takes the keyboard before it is clicked");
+        assertTrue(focusable[1], "a click on the search box does not let it take the keyboard");
+        assertTrue(focusable[2], "the search box let go of the keyboard for a passing loss of focus");
+        assertFalse(focusable[3], "the search box can still take the keyboard without a click once it lost it");
+        assertEquals(shown(panel), "two|one|", "Escape did not clear the search");
+        assertEquals(Components.onTheEventThread(panel.search::getText), "");
+    }
+
+    /** A focus loss as the focus manager reports one; dispatched, it is dropped while nothing holds the keyboard. */
+    private static void lose(java.awt.Component box, boolean temporary)
+    {
+        java.awt.event.FocusEvent lost = new java.awt.event.FocusEvent(box, java.awt.event.FocusEvent.FOCUS_LOST,
+            temporary);
+        for (java.awt.event.FocusListener each : box.getFocusListeners()) each.focusLost(lost);
+    }
+
+    /**
+     * A keystroke in the search with the log at its cap takes under 100 ms, the text shown again included (FR-285).
+     * The first keystroke warms up; each of the next five is timed.
+     *
+     * MUTATION: in `LogPanel.refilter`, insert each shown entry into the text area in turn in place of one `setText`,
+     * and this fails.
+     */
+    @Test
+    public void testAKeystrokeAtTheCapIsQuick() throws Exception
+    {
+        LogPanel panel = Components.onTheEventThread(LogPanel::new);
+
+        hundreds(panel, FULL);
+        settled(panel);
+
+        long slowest = Components.onTheEventThread(() ->
+        {
+            panel.setSize(800, 400);
+            panel.validate();
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(800, 400,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+            long worst = 0;
+            String typed = "000123";
+            for (int i = 0; i < typed.length(); i++)
+            {
+                long start = System.nanoTime();
+                panel.search.getDocument().insertString(i, typed.substring(i, i + 1), null);
+                panel.validate();
+                java.awt.Graphics g = image.getGraphics();
+                panel.paint(g);
+                g.dispose();
+                if (i > 0) worst = Math.max(worst, (System.nanoTime() - start) / 1000000);
+            }
+            return worst;
+        });
+
+        assertTrue(Components.onTheEventThread(panel::text).contains("000123\n"), "the search found nothing");
+        assertTrue(slowest < 100, "a keystroke in the search at the cap took " + slowest + " ms");
     }
 }

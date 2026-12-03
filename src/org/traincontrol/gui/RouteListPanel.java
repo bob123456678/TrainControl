@@ -34,6 +34,21 @@ import org.traincontrol.util.Util;
  */
 public final class RouteListPanel
 {
+    /** What the list asks of the main window; its widgets and route fields stay on `TrainControlUI` (FR-259). */
+    interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        java.awt.Window dialogParent();
+        javax.swing.JFileChooser getFileChooser(int type, String extension);
+        void redrawRouteSquaresOrRebuild(LayoutDiagram before);
+        boolean refuseWhileEditorOpen();
+        boolean refuseWhileEditorOpen(java.awt.Window asked);
+        void repaintLoc();
+        LayoutDiagram shownDiagram();
+        int syncAfterAnEdit();
+        void updateAutoRouteList();
+        void windowAlwaysOnTopAsChosen();
+    }
     private final TrainControlUI ui;
 
     RouteListPanel(TrainControlUI ui)
@@ -622,7 +637,7 @@ public final class RouteListPanel
         // the route, and having to aim, which only the button asks, makes it unnecessary.
         clearFoundRoute();
 
-        Route route = this.ui.getRouteAtCursor(evt);
+        Route route = getRouteAtCursor(evt);
 
         if (route == null) return;
 

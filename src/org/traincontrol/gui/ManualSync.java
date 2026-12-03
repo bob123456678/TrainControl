@@ -37,6 +37,8 @@ public final class ManualSync
         boolean refuseWhileAutonomyRunning(Component c);
         /** Renames r's locomotive to the station's name over c (`renamed`); the outcome's log key. */
         String renameAsTheStation(Component c, RenameProposals.Row r);
+        /** Whether the autonomy setup can take the renames now, asked over c with Retry; false rejects the sync. */
+        boolean setupTakesTheRenames(Component c);
     }
 
     private final TrainControlUI ui;
@@ -214,6 +216,8 @@ public final class ManualSync
         Map<RenameProposals.Row, Answer> answers, Map<Locomotive, String> names, List<RenameProposals.Row> taken)
     {
         ViewListener model = ui.getModel();
+        // Renames the autonomy setup cannot take reject the whole sync, before anything is taken (OB-537)
+        if (answers.containsValue(Answer.RENAME) && !ui.setupTakesTheRenames(c)) return CANCELED;
         if (ui instanceof TrainControlUI) ((TrainControlUI) ui).autonomyLifecycle.forgetUnrepaired();
         // A Keep the station no longer offers is forgotten, so nothing is left to hold back a later offer; on a partial
         // read, one with no row is kept, as its record may be what did not read

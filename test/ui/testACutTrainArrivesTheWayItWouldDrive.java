@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.event.KeyEvent;
-import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,15 +60,11 @@ public class testACutTrainArrivesTheWayItWouldDrive
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
 
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
+        model = support.WindowRailway.open();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "there is no window");
-
-        Components.drain(1);
-        Components.drain(1);
 
         session = ui.getAutonomySession();
 
@@ -202,28 +197,11 @@ public class testACutTrainArrivesTheWayItWouldDrive
     /** Presses a key over a square, through the diagram's own gesture door. */
     private static Object gesture(TileKey over, int key) throws Exception
     {
-        final Method door =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
-
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(over.getPage(), over.getX(), over.getY());
-
-                handled[0] = door.invoke(ui, key, true);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
+        Object handled = support.WindowRailway.keyOver(ui, over, key, true);
 
         Components.drain(1);
 
-        return handled[0];
+        return handled;
     }
 
     /** The copies of a square a train may stand on, with the way each faces. */

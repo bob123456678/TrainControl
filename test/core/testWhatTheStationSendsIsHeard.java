@@ -7,6 +7,7 @@ import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -310,6 +311,38 @@ public class testWhatTheStationSendsIsHeard
     }
 
     /**
+     * Reset Counts clears a count while another thread holds the accessory's lock, as a switch command stuck in a
+     * network write does, so the window does not freeze waiting for it.
+     *
+     * MUTATION: in `Accessory.resetNumActuations`, add `synchronized`.
+     */
+    @Test
+    public void testResetCountsDoesNotWaitOnAnAccessorysLock() throws Exception
+    {
+        final MarklinAccessory turnout = straightTurnout(SWITCH + 6);
+
+        hear(Packets.accessoryEcho(turnout, true));
+
+        assertTrue(Components.waitFor(() -> turnout.getNumActuations() > 0, HEARD_MS), "precondition: the move was not"
+            + " counted");
+
+        Thread reset = new Thread(model::resetAccessoryActuations, "reset-counts");
+
+        Components.withTheMonitorHeld(turnout, () ->
+        {
+            reset.start();
+            reset.join(200);
+
+            assertFalse(reset.isAlive(), "Reset Counts waited on the lock of an accessory a stuck command holds");
+            assertEquals(turnout.getNumActuations(), 0, "Reset Counts left the count");
+
+            return null;
+        });
+
+        reset.join();
+    }
+
+    /**
      * An accessory command on the bus that is not the station's answer, as another controller sends one, moves
      * nothing; the station's answer that follows does.
      *
@@ -397,6 +430,122 @@ public class testWhatTheStationSendsIsHeard
         assertTrue(sent.stream().anyMatch(m -> m.getCommand() == CS2Message.CMD_LOCO_VELOCITY && m.getLength() == 6
             && m.getData()[4] == 0 && m.getData()[5] == 0), "our stop sent no speed 0: " + sent);
         assertEquals(train.getSpeed(), 0, "our stop left the train running");
+    }
+
+    /**
+     * Speed, direction and function frames for a locomotive not in the database change no locomotive and add none: not
+     * the one at the same address in another protocol either.
+     *
+     * MUTATION: compare UIDs by `& 0x3FFF` (the address in every protocol) in `MarklinControlStation.receiveMessage`'s
+     * lookup and in `MarklinLocomotive.parseMessage`'s check, and the MFX and DCC frames drive the MM2 train; either
+     * alone is caught by the other.
+     */
+    @Test
+    public void testAFrameForALocomotiveNotInTheDatabaseChangesNothing()
+    {
+        // Addresses no locomotive of the fixture has in any protocol
+        java.util.function.IntPredicate free = a -> model.getLocList().stream().noneMatch(n ->
+            (model.getLocByName(n).getIntUID() & 0x3FFF) == a);
+        final int address = java.util.stream.IntStream.range(80, 255).filter(free).findFirst().getAsInt();
+        final MarklinLocomotive train = locomotive("MM2 at the address", address);
+        final MarklinLocomotive fence = locomotive("fence", java.util.stream.IntStream.range(address + 1, 255).filter(free)
+            .findFirst().getAsInt());
+
+        hear(Packets.speedEcho(train, 300));
+        hear(Packets.functionEcho(fence, 3, false));
+        assertTrue(Components.waitFor(() -> train.getSpeed() == 30 && !fence.getF(3), HEARD_MS),
+            "precondition: the train is not running");
+
+        List<String> before = everyLocomotive(fence);
+
+        for (MarklinLocomotive.decoderType type : new MarklinLocomotive.decoderType[] {MarklinLocomotive.decoderType.MFX,
+            MarklinLocomotive.decoderType.DCC})
+        {
+            MarklinLocomotive stranger = new MarklinLocomotive(model, address, type, "stranger");
+
+            hear(Packets.speedEcho(stranger, 800));
+            hear(Packets.directionEcho(stranger, false));
+            hear(Packets.functionEcho(stranger, 4, true));
+        }
+
+        // One thread takes every locomotive frame in order, so the fence's echo comes after the stranger's
+        hear(Packets.functionEcho(fence, 3, true));
+        assertTrue(Components.waitFor(() -> fence.getF(3), HEARD_MS), "precondition: the fence's echo was not heard");
+        assertEquals(everyLocomotive(fence), before, "frames for a locomotive not in the database changed the database");
+    }
+
+    /** Each locomotive but one as name, speed, direction and functions. */
+    private static List<String> everyLocomotive(MarklinLocomotive except)
+    {
+        List<String> out = new ArrayList<>();
+
+        for (String name : model.getLocList())
+        {
+            MarklinLocomotive l = model.getLocByName(name);
+
+            if (l != except) out.add(name + " " + l.getSpeed() + " " + l.getDirection() + " " + Arrays.toString(
+                l.getFunctionState()));
+        }
+
+        Collections.sort(out);
+        return out;
+    }
+
+    /**
+     * The station's serial number comes from the first ping reply of device type 0x0000, the station's own (UID
+     * 0x43533812 is 777): a reply from another device (0x0010, a Gleisbox) or of 6 bytes, with no device type, gives
+     * none, and a later reply of the station's does not replace the first.
+     *
+     * MUTATION: in `MarklinControlStation.receiveMessage`, take out `if (payload == 0)`.  And: take out
+     * `this.UID == 0 && `, or `&& message.getLength() == 8`.
+     */
+    @Test
+    public void testThePingReplyOfTheStationGivesItsSerialNumber() throws Exception
+    {
+        Object uidWas = support.Reflect.get(MarklinControlStation.class, model, "UID");
+        Object serialWas = support.Reflect.get(MarklinControlStation.class, model, "serialNumber");
+        Object statedWas = support.Reflect.get(MarklinControlStation.class, model, "stationSerial");
+
+        support.Reflect.set(MarklinControlStation.class, model, "UID", 0);
+        support.Reflect.set(MarklinControlStation.class, model, "serialNumber", 0);
+        support.Reflect.set(MarklinControlStation.class, model, "stationSerial", null);
+
+        try
+        {
+            byte[] noType = pingReply(0x43533850, 0).getRawMessage();
+            noType[4] = 6;
+
+            hearPing(pingReply(0x43533850, 0x0010));
+            hearPing(new CS2Message(noType));
+            assertNull(model.getStationSerial(), "a ping reply from another device, or with no device type, gave one");
+
+            hearPing(pingReply(0x43533812, 0));
+            assertEquals(model.getStationSerial(), "777", "the station's ping reply");
+
+            hearPing(pingReply(0x43533850, 0));
+            assertEquals(model.getStationSerial(), "777", "a second reply of the station's replaced the first");
+        }
+        finally
+        {
+            support.Reflect.set(MarklinControlStation.class, model, "UID", uidWas);
+            support.Reflect.set(MarklinControlStation.class, model, "serialNumber", serialWas);
+            support.Reflect.set(MarklinControlStation.class, model, "stationSerial", statedWas);
+        }
+    }
+
+    /** A ping reply of 8 bytes, as a device on the bus sends it: its UID, a software version and its device type. */
+    private static CS2Message pingReply(int uid, int deviceType)
+    {
+        return new CS2Message(CS2Message.CAN_CMD_PING, 0, true, new byte[] {(byte) (uid >> 24), (byte) (uid >> 16),
+            (byte) (uid >> 8), (byte) uid, 0x04, 0x02, (byte) (deviceType >> 8), (byte) deviceType});
+    }
+
+    /** Hears a ping reply and waits until the thread that handles them has taken it. */
+    private static void hearPing(CS2Message reply) throws Exception
+    {
+        hear(reply);
+        ((java.util.concurrent.ExecutorService) support.Reflect.get(MarklinControlStation.class, model,
+            "systemMessageProcessor")).submit(() -> { }).get(HEARD_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /**

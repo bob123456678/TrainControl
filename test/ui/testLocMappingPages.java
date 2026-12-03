@@ -9,6 +9,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.locomotive.KeyboardPageContextMenu;
 import org.traincontrol.gui.TrainControlUI;
+import support.Components;
 import support.Display;
 import support.Reflect;
 import support.SourceOf;
@@ -326,7 +327,7 @@ public class testLocMappingPages
 
                 // The window chooses its first key from a task it queues on the event thread, and draws it from a
                 // worker; wait for both, so the page and the key read below are the ones it settled on
-                p.waitForTheRender();
+                Components.waitForTheLocRender(p.ui);
 
                 p.page = (Integer) privateField(p.ui, "currentButtonlocMappingNumber");
 
@@ -401,13 +402,13 @@ public class testLocMappingPages
         {
             // `repaintLoc` returns without doing anything while an earlier render is still running, and the render
             // goes to a worker and back through the event thread - so wait for the last one before and for this one after
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
 
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             // Showing a locomotive makes buttons visible, which invalidates the panel and lays nothing out until somebody
             // asks - so ask, or "nothing moved" below would be true of a panel that was never laid out again
@@ -417,47 +418,11 @@ public class testLocMappingPages
         /** The same, without forcing - the way a change to something other than the locomotive reaches the window. */
         void repaintWithoutForce() throws Exception
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(false, null));
 
-            waitForTheRender();
-        }
-
-        @SuppressWarnings("unchecked")
-        void waitForTheRender() throws Exception
-        {
-            java.lang.reflect.Field futures = Reflect.field(TrainControlUI.class, "locFutures");
-
-            long deadline = System.currentTimeMillis() + 10000;
-
-            while (System.currentTimeMillis() < deadline)
-            {
-                boolean done = true;
-
-                synchronized (ui)
-                {
-                    for (java.util.concurrent.Future<?> f : new java.util.ArrayList<>(
-                        (java.util.List<java.util.concurrent.Future<?>>) futures.get(ui)))
-                    {
-                        done &= f.isDone();
-                    }
-                }
-
-                if (done)
-                {
-                    // what the render posted to the event thread has run, too
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-                    return;
-                }
-
-                Thread.sleep(20);
-            }
-
-            throw new AssertionError("the window's render did not finish within ten seconds, so what is read below would"
-                + " be whatever it last drew");
+            Components.waitForTheLocRender(ui);
         }
 
         javax.swing.JLabel slot() throws Exception
@@ -484,7 +449,7 @@ public class testLocMappingPages
             {
                 if (ui != null)
                 {
-                    waitForTheRender();
+                    Components.waitForTheLocRender(ui);
 
                     if (page != 0) nameThePage(pageWasNamed ? pageNameWas : null);
                 }
@@ -542,7 +507,7 @@ public class testLocMappingPages
         /** The words the row has for the page now, once the render is done. */
         String pageWords() throws Exception
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             return (String) pub(geometry(row(), slot().getWidth(), slot().getHeight()), "pageText");
         }
@@ -574,7 +539,7 @@ public class testLocMappingPages
                 }
             });
 
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
         }
 
         /**
@@ -583,7 +548,7 @@ public class testLocMappingPages
          */
         void settle() throws Exception
         {
-            waitForTheRender();
+            Components.waitForTheLocRender(ui);
 
             java.util.concurrent.ExecutorService renderer =
                 (java.util.concurrent.ExecutorService) privateField(ui, "MappingRenderer");
@@ -1037,13 +1002,15 @@ public class testLocMappingPages
                         + " in " + box);
                 }
 
-                // and the words in the tooltip are the key, the page as the program words it, and the decoder
-                String tip = ((javax.swing.JComponent) row).getToolTipText();
+                // and no tooltip, as the line shows the number and the whole name (FR-281)
+                assertNull(((javax.swing.JComponent) row).getToolTipText(), "the row has a tooltip " + said);
 
-                assertNotNull(tip, "the row has no tooltip " + said);
+                // but the screen reader hears the whole line: the key, the page as the program words it, and the decoder
+                String heard = row.getAccessibleContext().getAccessibleName();
 
-                assertTrue(tip.contains(key) && tip.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
-                    "Example")) && tip.contains(kind[1] + " " + kind[2]), "the tooltip " + said + " is not the whole line: " + tip);
+                assertTrue(heard != null && heard.contains(key) && heard.contains(org.traincontrol.util.I18n.f(
+                    "page.ui.plainPageName", p.page, "Example")) && heard.contains(kind[1] + " " + kind[2]),
+                    "the screen reader name " + said + " is not the whole line: " + heard);
             }
 
             // A KEY WITH NO LOCOMOTIVE ON IT has the key and the page and no decoder pill
@@ -1180,11 +1147,16 @@ public class testLocMappingPages
                 assertTrue(bottom(at) <= box.height, "the line is taller than the slot " + said + ": " + bottom(at) + " > "
                     + box.height);
 
-                // and the tooltip has all of it: the name uncut, in the program's own words for a page
-                String tip = row.getToolTipText();
+                // and the tooltip has the name uncut, in the program's own words for a page, and nothing else (FR-281)
+                assertEquals(row.getToolTipText(), org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
+                    WIDE_PAGE_NAME), "the tooltip is not the page's number and whole name " + said);
 
-                assertTrue(tip != null && tip.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
-                    WIDE_PAGE_NAME)) && tip.contains(decoderText), "the tooltip does not have the whole line " + said + ": " + tip);
+                // but the screen reader hears the whole line, the name uncut and the decoder
+                String heard = row.getAccessibleContext().getAccessibleName();
+
+                assertTrue(heard != null && heard.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page,
+                    WIDE_PAGE_NAME)) && heard.contains(decoderText), "the screen reader name is not the whole line " + said
+                    + ": " + heard);
 
                 // NOTHING BELOW IT MOVED, and the slot is as it was
                 assertEquals(slot.getSize(), box, "the slot changed size " + said);
@@ -1366,8 +1338,8 @@ public class testLocMappingPages
 
             Class<?> contentClass = Class.forName("org.traincontrol.gui.locomotive.CurrentKeyRow$Content");
 
-            Object content = contentClass.getConstructor(String.class, int.class, String.class, String.class, String.class)
-                .newInstance("Q", p.page, "Egypt jgy Alt", "Multi-Unit", "5120");
+            Object content = contentClass.getConstructor(String.class, int.class, String.class, String.class, String.class,
+                boolean.class).newInstance("Q", p.page, "Egypt jgy Alt", "Multi-Unit", "5120", true);
 
             final java.lang.reflect.Method setter = set;
 
@@ -1491,11 +1463,9 @@ public class testLocMappingPages
             assertEquals(p.pageWords(), "Example", "with the numbers off the page's words are not just the name.  Adam,"
                 + " round 6: \"When off, 5. MMMM... becomes just MMMM...\"");
 
-            // ... and the tooltip has the page's number whatever the setting
-            String tip = p.row().getToolTipText();
-
-            assertTrue(tip != null && tip.contains(org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page, "Example")),
-                "the tooltip does not have the page's number with the numbers off: " + tip);
+            // ... and the tooltip gives the page's number, which the line leaves out
+            assertEquals(p.row().getToolTipText(), org.traincontrol.util.I18n.f("page.ui.plainPageName", p.page, "Example"),
+                "the tooltip does not give the page's number with the numbers off");
 
             // THE 22-M NAME, cut with an ellipsis, and with more of it than the number would have left
             p.nameThePage(WIDE_PAGE_NAME);
@@ -2067,6 +2037,76 @@ public class testLocMappingPages
                 }
             }
         }
+    }
+
+    /**
+     * The line's tooltip is "Page n (Name)" only for a named page whose number the line does not show, or whose name it
+     * cuts; otherwise none, and never the key or the decoder (FR-281).  English and German, on the real line with a DCC
+     * 3301 pill: the number counts as shown with the numbers on or as a whole number in the name.
+     *
+     * MUTATION: in `CurrentKeyRow.getToolTipText`, drop the whole-number test, count a number inside another as shown, or
+     * ignore a cut name, and this fails.
+     */
+    @Test
+    public void testThePageTooltipOnlySaysWhatTheLineDoesNot() throws Exception
+    {
+        final String express = "Express and long-distance passenger trains";
+        final String rhein = "Schnellzüge und Fernverkehr im Rheintal";
+
+        // language, page, name, numbers on, the name the tooltip gives or null for none
+        Object[][] cases = {
+            {"en", 1, "", false, null}, {"en", 1, "", true, null}, {"en", 2, "Yard", false, "Yard"},
+            {"en", 2, "Yard", true, null}, {"en", 5, "Freight 5", false, null}, {"en", 12, "12 Steam", false, null},
+            {"en", 5, "15 Steam", false, "15 Steam"}, {"en", 3, express, false, express}, {"en", 3, express, true, express},
+            {"de", 2, "Bahnhof", false, "Bahnhof"}, {"de", 5, "Güterzüge 5", false, null},
+            {"de", 3, rhein, false, rhein}, {"de", 3, rhein, true, rhein}};
+
+        withPanel(null, p ->
+        {
+            org.traincontrol.gui.locomotive.CurrentKeyRow row = (org.traincontrol.gui.locomotive.CurrentKeyRow) p.row();
+
+            assertTrue(row.getWidth() >= 290, "precondition: the line is not laid out at its 296 pixels: " + row.getWidth());
+
+            java.util.Locale was = java.util.Locale.getDefault(), wasSaying = org.traincontrol.util.I18n.getLocale();
+
+            try
+            {
+                for (Object[] c : cases)
+                {
+                    support.LanguageFit.speak((String) c[0]);
+
+                    org.traincontrol.gui.locomotive.CurrentKeyRow.Content content = new org.traincontrol.gui.locomotive
+                        .CurrentKeyRow.Content("A", (Integer) c[1], (String) c[2], "DCC", "3301", (Boolean) c[3]);
+
+                    String tip = support.Components.onTheEventThread(() ->
+                    {
+                        row.setContent(content);
+
+                        return row.getToolTipText();
+                    });
+
+                    String said = c[0] + ", page " + c[1] + " \"" + c[2] + "\", numbers " + ((Boolean) c[3] ? "on" : "off");
+
+                    // the long names really are cut on the line
+                    if (((String) c[2]).length() > 30)
+                    {
+                        assertTrue(((String) pub(geometry(row, row.getWidth(), row.getHeight()), "name"))
+                            .endsWith(org.traincontrol.gui.locomotive.CurrentKeyRow.ELLIPSIS), "precondition: not cut, " + said);
+                    }
+
+                    assertEquals(tip, c[4] == null ? null : org.traincontrol.util.I18n.f("page.ui.plainPageName", c[1], c[4]),
+                        "the tooltip, " + said);
+                }
+
+                assertEquals(org.traincontrol.util.I18n.f("page.ui.plainPageName", 2, "Bahnhof"), "Seite 2 (Bahnhof)",
+                    "the German words for the tooltip");
+            }
+            finally
+            {
+                java.util.Locale.setDefault(was);
+                org.traincontrol.util.I18n.setLocale(wasSaying);
+            }
+        });
     }
 
     /**
