@@ -30,7 +30,7 @@ public class LayoutDiagram
     // setup survive a rename.
     private String pageId;
     
-    // Size
+    // Size: read and written under this diagram's lock, which a resize holds
     private int sx;
     private int sy;
     
@@ -108,7 +108,7 @@ public class LayoutDiagram
         return url;
     }
     
-    public void addComponent(LayoutDiagramComponent.componentType t, 
+    synchronized public void addComponent(LayoutDiagramComponent.componentType t, 
             int x, int y, int orient, int state, int address, int rawAddresss, Accessory.accessoryDecoderType protocol, String text) throws IOException
     {
         assert x < sx;
@@ -122,7 +122,7 @@ public class LayoutDiagram
         }
     }
     
-    public void addComponent(LayoutDiagramComponent l, int x, int y) throws IOException
+    synchronized public void addComponent(LayoutDiagramComponent l, int x, int y) throws IOException
     {
         assert x < sx;
         assert y < sy;
@@ -239,7 +239,7 @@ public class LayoutDiagram
         return this.grid.get(x).get(y);
     }
     
-    public List<LayoutDiagramComponent> getAll()
+    synchronized public List<LayoutDiagramComponent> getAll()
     {
         List<LayoutDiagramComponent> out = new ArrayList<>();
         
@@ -276,7 +276,7 @@ public class LayoutDiagram
     }
 
     /** The bounds of what is drawn: {first column, first row, last column, last row}. */
-    private int[] boundsFor(boolean editing)
+    synchronized private int[] boundsFor(boolean editing)
     {
         int minx;
         int miny;
@@ -337,18 +337,18 @@ public class LayoutDiagram
         return new int[] {minx, miny, maxx, maxy};
     }
 
-    public int getSx()
+    synchronized public int getSx()
     {
         return sx;
     }
 
-    public int getSy()
+    synchronized public int getSy()
     {
         return sy;
     }
     
     @Override
-    public String toString()
+    synchronized public String toString()
     {        
         return I18n.f("layout.dimensions", this.name, Integer.toString(sx), Integer.toString(sy));
     }
@@ -357,7 +357,7 @@ public class LayoutDiagram
      * Exports this layout to the CS2 format
      * @throws Exception 
      */
-    public String exportToCS2TextFormat() throws Exception
+    synchronized public String exportToCS2TextFormat() throws Exception
     {
         StringBuilder builder = new StringBuilder();
 
@@ -907,7 +907,7 @@ public class LayoutDiagram
     /**
      * Inserts (growing the layout first) or removes a column or row at start, moving every component past it one square.
      */
-    private void shiftAcross(boolean columns, int start, boolean inserted) throws IOException
+    synchronized private void shiftAcross(boolean columns, int start, boolean inserted) throws IOException
     {
         if (inserted) this.addRowsAndColumns(columns ? 0 : 1, columns ? 1 : 0);
 
