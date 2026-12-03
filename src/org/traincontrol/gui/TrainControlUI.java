@@ -14463,8 +14463,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void showLocomotiveMenu(java.awt.event.MouseEvent evt, Integer function)
     {
         if (this.activeLoc == null) return;
-        new LocomotiveButtonContextMenu(this, this.currentButton).locomotiveMenu(this.activeLoc, function)
-            .show(evt.getComponent(), evt.getX(), evt.getY());
+        JPopupMenu menu = new LocomotiveButtonContextMenu(this, this.currentButton).locomotiveMenu(this.activeLoc,
+            function);
+        // Opened from the picture or its wrench, the wrench stays until the menu has closed
+        Component door = evt.getComponent();
+        if (door == locIcon || door == iconWrench) menu.addPropertyChangeListener("visible", e ->
+        {
+            this.wrenchMenuOpen = (Boolean) e.getNewValue();
+            SwingUtilities.invokeLater(this::showIconWrench);
+        });
+        menu.show(door, evt.getX(), evt.getY());
     }
 
     private void syncFullLocStateMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_syncFullLocStateMenuItemActionPerformed
@@ -17482,6 +17490,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     /** The hover wrench over locIcon's upper left (FR-104, OB-443); null until the window is built. */
     private javax.swing.JLabel iconWrench;
+    /** Whether the menu opened from the picture or its wrench is showing, which keeps the wrench (FR-281). */
+    private boolean wrenchMenuOpen = false;
+    /** Whether the pointer is over the picture, counting the wrench: a field, so a claim can say without moving it. */
+    private java.util.function.BooleanSupplier pointerOnThePicture = () -> this.locIcon.getMousePosition(true) != null;
 
     /**
      * Puts the hover wrench on the big locomotive picture (FR-104); either click opens the locomotive menu (FR-281).
@@ -17521,8 +17533,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             @Override
             public void mouseExited(java.awt.event.MouseEvent evt)
             {
-                // Still inside, counting children: entering the wrench itself is an exit from the label.
-                if (locIcon.getMousePosition(true) == null) iconWrench.setVisible(false);
+                // Entering the wrench itself, or the menu opened over the picture, is an exit from the label
+                showIconWrench();
             }
         };
 
@@ -17713,7 +17725,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         fitTheIconTools();
 
         // Not while the power is on (MT-591).
-        iconWrench.setVisible(offersTheIconTools() && locIcon.getMousePosition(true) != null);
+        iconWrench.setVisible(offersTheIconTools() && (wrenchMenuOpen || pointerOnThePicture.getAsBoolean()));
     }
 
     /** Whether the crop mark is offered in Locomotive Settings: any icon but the placeholder, local or the Central Station's (FR-104). */

@@ -299,6 +299,102 @@ public class testTheFunctionButtonMenu
     }
 
     /**
+     * The picture's wrench stays while the menu it or the picture opened is showing, though the menu takes the pointer
+     * from the picture; once the menu closes it shows only with the pointer over the picture.  The menu from the name
+     * leaves it hidden, and with the power on the picture's menu does not show it (FR-281).
+     *
+     * MUTATION: hold the wrench for no door, for the picture alone or for every door, keep holding it once the menu has
+     * closed, skip the look at the pointer then, or hold it whatever the power, and this fails.
+     */
+    @Test
+    public void testTheWrenchStaysWhileItsMenuIsOpen() throws Exception
+    {
+        boolean powerWas = model.getPowerState();
+
+        java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
+        java.awt.Component picture = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "locIcon");
+
+        // Where the pointer is, said rather than moved, as the hidden desktop's pointer is nowhere near the picture
+        java.lang.reflect.Field pointer = Reflect.field(TrainControlUI.class, "pointerOnThePicture");
+        Object realPointer = pointer.get(ui);
+
+        try
+        {
+            SettingsWindow.power(ui, model, false);
+
+            boolean[] both = {false, true};
+
+            for (boolean fromTheWrench : both) for (boolean overAtClose : both)
+            {
+                String door = fromTheWrench ? "the wrench's click" : "the picture's right-click";
+
+                pointerOnThePicture(pointer, true);
+                Mouse.enter(picture);
+                Components.settle();
+
+                assertTrue(wrench.isVisible(), "the wrench did not show with the pointer over the picture");
+
+                JPopupMenu opened = fromTheWrench ? Mouse.menuBy(() -> Mouse.release(wrench, MouseEvent.BUTTON1), WAIT)
+                    : Mouse.rightClick(picture, WAIT);
+
+                assertNotNull(opened, door + " opened no menu");
+
+                // The menu takes the pointer: the picture hears it leave
+                pointerOnThePicture(pointer, false);
+                Mouse.exit(picture);
+                Components.settle();
+
+                assertTrue(wrench.isVisible(), "the wrench went while the menu from " + door + " was open");
+
+                pointerOnThePicture(pointer, overAtClose);
+                Mouse.closeMenus();
+                Components.settle();
+
+                assertEquals(wrench.isVisible(), overAtClose, "the menu from " + door + " closed with the pointer "
+                    + (overAtClose ? "over the picture, and the wrench went" : "away, and the wrench stayed"));
+            }
+
+            // FROM THE NAME the wrench stays hidden
+            pointerOnThePicture(pointer, false);
+            Mouse.exit(picture);
+            Components.settle();
+
+            assertNotNull(Mouse.rightClick(name(), WAIT), "the name opened no menu");
+            Components.settle();
+            assertFalse(wrench.isVisible(), "the menu from the name showed the wrench");
+            Mouse.closeMenus();
+
+            // WITH THE POWER ON the picture's menu does not show it (MT-591)
+            SettingsWindow.power(ui, model, true);
+            pointerOnThePicture(pointer, true);
+
+            assertNotNull(Mouse.rightClick(picture, WAIT), "with the power on the picture opened no menu");
+            Components.settle();
+            assertFalse(wrench.isVisible(), "with the power on the picture's menu showed the wrench");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+            pointer.set(ui, realPointer);
+
+            Components.onTheEventThread(() ->
+            {
+                wrench.setVisible(false);
+
+                return null;
+            });
+
+            SettingsWindow.power(ui, model, powerWas);
+        }
+    }
+
+    /** Says whether the pointer is over the picture, as the window asks it. */
+    private static void pointerOnThePicture(java.lang.reflect.Field pointer, boolean over) throws Exception
+    {
+        pointer.set(ui, (java.util.function.BooleanSupplier) () -> over);
+    }
+
+    /**
      * Change Icon... waits for the power off (OB-392): with it on the item is grayed and says why, with it off the item
      * opens the icon chooser, answered with a picture that cannot be read, so its refusal says the chooser opened; and
      * chosen after the power came on with the menu open, it opens nothing.
