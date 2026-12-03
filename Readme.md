@@ -465,7 +465,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
-* v3.1.4
+* v3.1.4 [12/03/2026]
     - New Features
         - Autonomy
             - In `Station Settings`, with `Different per side` ticked, the `Trains can stop here` list for a side trains cannot arrive from is grayed out, and hovering over it says why.
