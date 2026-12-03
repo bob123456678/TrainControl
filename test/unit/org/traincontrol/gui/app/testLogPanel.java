@@ -478,6 +478,55 @@ public class testLogPanel
         }
     }
 
+    /**
+     * In a row narrower than it wants (500 px in English at 100%, 600 in French at 150%) the search shrinks but stays
+     * showing, inside the row, clear of the boxes, as tall as at full width (MT-1144).
+     *
+     * MUTATION: put the label, the gap and the search back in a FlowLayout panel of their own (showing).
+     */
+    @Test
+    public void testTheSearchStaysShowingInANarrowRow() throws Exception
+    {
+        for (Object[] at : new Object[][] {{"en", "1", 500}, {"fr", "1.5", 600}})
+        {
+            java.util.Locale was = I18n.getLocale();
+            try
+            {
+                I18n.setLocale(new java.util.Locale((String) at[0]));
+                assertNull(atScale((String) at[1], () -> narrow((Integer) at[2])), at[0] + " at " + at[1]);
+            }
+            finally
+            {
+                I18n.setLocale(was);
+            }
+        }
+    }
+
+    /** What is wrong with the search in a row `width` px wide, or null. */
+    private static String narrow(int width)
+    {
+        LogPanel panel = new LogPanel();
+        int tall = panel.search.getPreferredSize().height;
+        panel.setSize(width, 400);
+        laidOut(panel);
+        java.awt.Container row = panel.infoBox.getParent();
+        if (row.getWidth() >= row.getPreferredSize().width) return "precondition: the row has its preferred width";
+        java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(), panel.search.getBounds(),
+            row);
+        if (field.width < 1 || field.height != tall || !new java.awt.Rectangle(row.getSize()).contains(field))
+        {
+            return "the search at " + field + " is not whole, " + tall + " px tall, inside the row " + row.getSize();
+        }
+        for (java.awt.Component part : row.getComponents())
+        {
+            if (!SwingUtilities.isDescendingFrom(panel.search, part) && part.getBounds().intersects(field))
+            {
+                return "the search at " + field + " overlaps " + part;
+            }
+        }
+        return null;
+    }
+
     /** The most a type's box's vertical center is off the search's, in pixels. */
     private static double offCenter(LogPanel panel)
     {
@@ -492,8 +541,31 @@ public class testLogPanel
         return most;
     }
 
-    /** The text's room and need in the search, and how far off center the boxes sit, again larger; look put back. */
+    /** The text's room and need in the search, and how far off center the boxes sit, again larger. */
     private static double[] searchAt(String scale) throws Exception
+    {
+        return atScale(scale, () ->
+        {
+            LogPanel panel = new LogPanel();
+            panel.setSize(800, 400);
+            panel.search.setText("Gyp jq Wg");
+            laidOut(panel);
+            java.awt.Insets insets = panel.search.getInsets();
+            int room = panel.search.getHeight() - insets.top - insets.bottom;
+            int need = panel.search.getFontMetrics(panel.search.getFont()).getHeight();
+            double centered = offCenter(panel);
+            java.awt.Font larger = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 20);
+            for (JCheckBox box : new JCheckBox[] {panel.infoBox, panel.warningBox, panel.errorBox})
+            {
+                box.setFont(larger);
+            }
+            laidOut(panel);
+            return new double[] {room, need, centered, offCenter(panel)};
+        });
+    }
+
+    /** What `measure` finds on the event thread under FlatLaf at `scale`; look and scale put back. */
+    private static <T> T atScale(String scale, java.util.concurrent.Callable<T> measure) throws Exception
     {
         String was = System.getProperty("flatlaf.uiScale");
         javax.swing.LookAndFeel look = javax.swing.UIManager.getLookAndFeel();
@@ -506,21 +578,7 @@ public class testLogPanel
                 com.formdev.flatlaf.FlatLightLaf.setup();
                 assertEquals(com.formdev.flatlaf.util.UIScale.getUserScaleFactor(), Float.parseFloat(scale), 0.001f,
                     "precondition: the scale");
-                LogPanel panel = new LogPanel();
-                panel.setSize(800, 400);
-                panel.search.setText("Gyp jq Wg");
-                laidOut(panel);
-                java.awt.Insets insets = panel.search.getInsets();
-                int room = panel.search.getHeight() - insets.top - insets.bottom;
-                int need = panel.search.getFontMetrics(panel.search.getFont()).getHeight();
-                double centered = offCenter(panel);
-                java.awt.Font larger = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 20);
-                for (JCheckBox box : new JCheckBox[] {panel.infoBox, panel.warningBox, panel.errorBox})
-                {
-                    box.setFont(larger);
-                }
-                laidOut(panel);
-                return new double[] {room, need, centered, offCenter(panel)};
+                return measure.call();
             });
         }
         finally

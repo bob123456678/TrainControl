@@ -7267,7 +7267,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         // nothing to right-click.
                         showIconWrench();
 
-                        // A click opens the chooser, and only the hand says so (FR-281)
+                        // A click opens the chooser; no tooltip offers a menu (FR-281)
                         this.ActiveLocLabel.setText(I18n.t("loc.ui.labelNoLocomotiveClickHere"));
                         this.ActiveLocLabel.setToolTipText(null);
                         
