@@ -7,7 +7,7 @@
 #   sun.swing      testSwingSpeaksOurLanguage asks Swing's FilePane what it shows
 #   java.awt, java.awt.event, java.awt.dnd (+ its peer), javax.swing, javax.swing.plaf.basic  members the window tests reach
 #                  directly: a cursor, processKeyBinding, paintComponent, createTransferable, calculateGeometry, extendedKeyCode,
-#                  a drop target's addNotify
+#                  a drop target's context peer
 #   java.util      support.SetupDump seeds the generator Collections.shuffle shares
 #   security.manager=allow  the tests that catch System.exit with a SecurityManager, which Java 18+ refuses unless asked
 JAVA21_FLAGS="--add-exports=java.desktop/sun.awt.shell=ALL-UNNAMED --add-exports=java.desktop/sun.awt=ALL-UNNAMED"

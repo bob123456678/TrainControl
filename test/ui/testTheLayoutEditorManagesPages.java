@@ -824,7 +824,10 @@ public class testTheLayoutEditorManagesPages
 
         assertTrue(pageFile(combined).isFile(), "the combined page has no file: " + pageFile(combined));
 
-        assertTrue(tilesIn(pageFile(combined)).size() > tilesIn(pageFile(page)).size(), "the combined page holds no"
+        final int alone = tilesIn(pageFile(page)).size();
+
+        // Filled after it is written and indexed, so waited for
+        assertTrue(Components.waitFor(() -> grew(pageFile(combined), alone), 10000), "the combined page holds no"
             + " more than the page it was combined from");
 
         assertTrue(Components.waitFor(() -> idInTheSetup(combined) != null && setup().optJSONArray("excludedPages")
@@ -1606,7 +1609,10 @@ public class testTheLayoutEditorManagesPages
 
         assertTrue(pageFile(combined).isFile(), "the combined page has no file: " + pageFile(combined));
 
-        assertTrue(tilesIn(pageFile(combined)).size() > tilesIn(pageFile(page)).size(), "the combined page holds no"
+        final int alone = tilesIn(pageFile(page)).size();
+
+        // Filled after it is written and indexed, so waited for
+        assertTrue(Components.waitFor(() -> grew(pageFile(combined), alone), 10000), "the combined page holds no"
             + " more than the page it was combined from");
 
         assertTrue(Components.waitFor(() -> idInTheSetup(combined) != null
@@ -1978,6 +1984,18 @@ public class testTheLayoutEditorManagesPages
     }
 
     /** A page file's squares, each as its kind and turn, sorted. */
+    private static boolean grew(File page, int than)
+    {
+        try
+        {
+            return tilesIn(page).size() > than;
+        }
+        catch (Exception halfWritten)
+        {
+            return false;
+        }
+    }
+
     private static List<String> tilesIn(File page) throws Exception
     {
         List<String> tiles = new ArrayList<>();

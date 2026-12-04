@@ -749,13 +749,17 @@ public class testTheAutonomyEditorsTriageNotes
 
         StationDoors.close(window);
 
-        // Room on the right
+        // Room on the right, where the screen holds both at the editor's least width (Java 21 at 125%: 1536 px does not)
         java.awt.Rectangle roomy = new java.awt.Rectangle(screen.x, screen.y, screen.width - size.width - 40, 700);
+        boolean wide = Components.onTheEventThread(() -> editor.getMinimumSize().width) <= roomy.width;
 
-        java.awt.Rectangle at = boundsOfAFreshWindow(roomy);
+        java.awt.Rectangle at = wide ? boundsOfAFreshWindow(roomy) : null;
 
-        assertEquals(at.x, roomy.x + roomy.width, "Station Settings is not right of the editor: " + at + ", editor " + roomy);
-        assertEquals(at.y, roomy.y, "Station Settings is not level with the editor's top: " + at);
+        if (wide)
+        {
+            assertEquals(at.x, roomy.x + roomy.width, "Station Settings is not right of the editor: " + at + ", editor " + roomy);
+            assertEquals(at.y, roomy.y, "Station Settings is not level with the editor's top: " + at);
+        }
 
         // No room: over the right-hand column, inside the editor's right edge
         java.awt.Rectangle full = new java.awt.Rectangle(screen.x, screen.y, screen.width, screen.height);
@@ -777,6 +781,8 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertEquals(Components.onTheEventThread(open::getLocation), new java.awt.Point(screen.x + 30, screen.y + 30),
             "Station Settings moved when another station was opened in it");
+
+        if (!wide) throw new org.testng.SkipException("no room right of the editor on " + screen + ": that half was not proved");
     }
 
     /**
@@ -796,8 +802,10 @@ public class testTheAutonomyEditorsTriageNotes
         java.awt.Rectangle settings = Components.onTheEventThread(window::getBounds);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
         java.awt.Rectangle under = Components.onTheEventThread(guard::getBounds);
+        // A screen too short for both (Java 21 at 125%: 960 px) puts it beside, which the second half proves
+        boolean room = settings.y + settings.height + under.height <= screen.y + screen.height;
 
-        assertEquals(under.getLocation(), new java.awt.Point(settings.x, settings.y + settings.height),
+        if (room) assertEquals(under.getLocation(), new java.awt.Point(settings.x, settings.y + settings.height),
             "the guard window is not under Station Settings: " + under + " under " + settings);
 
         Components.onTheEventThread(() -> { guard.dispose(); return null; });
@@ -812,6 +820,8 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertFalse(beside.intersects(low), "the guard window covers Station Settings: " + beside + " over " + low);
         assertEquals(beside.y, low.y, "the guard window is not beside Station Settings at its top: " + beside);
+
+        if (!room) throw new org.testng.SkipException("no room under Station Settings on " + screen + ": only beside was proved");
     }
 
     /**
