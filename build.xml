@@ -489,6 +489,7 @@
         <test-one-class class="testRouteEditorValidation"/>
         <test-one-class class="testYourOwnRoutesToggleWithoutASync"/>
         <test-one-class class="testTheLengthPromptHasTheKeyboard"/>
+        <test-one-class class="testTheGuardWindowIsNotTooWide"/>
         <test-one-class class="testARunKeepsItsOwnState"/>
         <test-one-class class="testAnUnlockGivesBackOnlyWhatItHolds"/>
         <test-one-class class="testATrainIsPutOnlyWhereItCanStart"/>

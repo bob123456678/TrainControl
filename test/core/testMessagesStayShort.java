@@ -74,7 +74,7 @@ public class testMessagesStayShort
         "popup: 0",
         "finding: 35",
         "why: 6",
-        "other: 7",
+        "other: 8",
     };
 
     private static final Set<String> EXEMPT = new HashSet<>(Arrays.asList("route.ui.frameHelp", "ui.aboutText"));

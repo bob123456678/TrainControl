@@ -787,8 +787,8 @@ public class testWhereHisTrainsMayBeSent
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings =
             support.StationDoors.open(panel, square);
 
-        support.Components.press(support.StationDoors.item(support.StationDoors.dropDown(settings,
-            "station.unavailableChoose"), I18n.t("autosetup.ui.optionChooseFromList")));
+        support.Components.press(support.StationDoors.part(settings, "station.unavailableChoose",
+            javax.swing.AbstractButton.class));
 
         String title = I18n.t("autosetup.ui.menuBlockedByPointsTitle");
 

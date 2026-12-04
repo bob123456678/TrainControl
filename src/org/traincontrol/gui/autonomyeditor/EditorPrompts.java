@@ -101,10 +101,9 @@ final class EditorPrompts
     /**
      * Asks which squares hold this station back (FR-001), as a checklist of the other stations since more than one
      * place may hold it back.  Only NAMED points are offered: the restriction is written as lock edges pointing at the
-     * watched square, and an unnamed square cannot be recognized in a list.  With `into` given, asks nothing and adds
-     * the choices to it, so the drop-down's Pick grays by this same rule (MT-376).
+     * watched square, and an unnamed square cannot be recognized in a list.
      */
-    void promptBlockingPoints(TileKey station, List<TileKey> into)
+    void promptBlockingPoints(TileKey station)
     {
         // Read FIRST, because what is already stored decides what has to be offered.
         List<TileKey> already = editor.session.getStore().getBlockingPoints(station);
@@ -150,11 +149,6 @@ final class EditorPrompts
                 return String.CASE_INSENSITIVE_ORDER.compare(editor.describeTile(a), editor.describeTile(b));
             }
         });
-        if (into != null)
-        {
-            into.addAll(choices);
-            return;
-        }
 
         // Nothing to offer means nothing is stored: the loop above lists every stored entry.
         if (choices.isEmpty())
@@ -245,17 +239,21 @@ final class EditorPrompts
         scroll.setPreferredSize(new java.awt.Dimension(460,
             Math.min(360, 80 + choices.size() * AutonomyEditorPanel.BLOCKED_ROW_HEIGHT)));
 
-        // Picking on the diagram is the pencil's other item (FR-283); OK and Cancel are the look and feel's words.
+        // Three answers, not two (FR-025: "the 'unavailable when occupied' dialog should allow users to select a s88
+        // tile by clicking, similar to the signal guard popup."): the checklist stays the default button, and picking
+        // on the diagram is faster for "that one, there".  OK and Cancel take their words from the look and feel.
         final String ok = UIManager.getString("OptionPane.okButtonText");
+        final String cancel = UIManager.getString("OptionPane.cancelButtonText");
+        final String pick = I18n.t("autosetup.ui.optionPickBlockerOnDiagram");
 
-        Object[] answers = { ok, UIManager.getString("OptionPane.cancelButtonText") };
+        Object[] answers = { ok, pick, cancel };
 
         int chose = JOptionPane.showOptionDialog(editor.owner(), scroll,
             I18n.t("autosetup.ui.menuBlockedByPointsTitle"),
             JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, answers, ok);
 
-        // Cancel, Escape and the close box change nothing.
-        if (chose != 0) return;
+        // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing.
+        if (chose != 0 && chose != 1) return;
 
         List<TileKey> chosen = new ArrayList<>();
 
@@ -270,6 +268,10 @@ final class EditorPrompts
         // The restriction is built into the configuration as lock edges, so the running layout has to
         // be regenerated for it to mean anything - the same seam every other setup edit uses.
         editor.placementChanged(null);
+
+        // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
+        // applying would quietly undo the operator's work in this dialog.
+        if (chose == 1) editor.armBlockerPick(station);
     }
 
     /**

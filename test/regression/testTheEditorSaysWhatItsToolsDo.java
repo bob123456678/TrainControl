@@ -276,7 +276,7 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testHisExitGuardIsRefusedAsTheEntryGuard() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
         support.LayoutSandbox sandbox = null;
 
@@ -326,7 +326,7 @@ public class testTheEditorSaysWhatItsToolsDo
                     privately(panel, "describeTile", station)), "choosing the exit guard as the entry guard is not refused"
                     + " with the sentence saying it is already the exit guard (MT-504)");
 
-                // AND IN A POPUP, in front of Station Settings as it comes back (MT-505)
+                // AND IN A POPUP, in front of the guard window that comes back (MT-505)
                 assertEquals(popups, Arrays.asList(plain(said)), "the refusal is not said in a popup (MT-505)");
 
                 assertEquals(his.getEntrySignals(station), entryGuards, "the exit guard was made the entry guard as well"
@@ -346,8 +346,8 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * A signal refused as a guard is refused in a popup, not only on the gray line (MT-505): Station Settings comes
-     * back the moment the click is answered and may sit in front of the line that said why.  Both refusals a click can
+     * A signal refused as a guard is refused in a popup, not only on the gray line (MT-505): the guard window comes
+     * back the moment the click is answered and sits in front of the line that said why.  Both refusals a click can
      * meet: a signal already on the list, and the station's other guard.
      *
      * MUTATION: say either refusal on the gray line alone.
@@ -355,7 +355,7 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testARefusedGuardClickIsAPopup() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
         final AutonomySession his = withTwoSignals();
         final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
@@ -397,42 +397,55 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * A click on a square that is not a signal, while a guard is being picked, says why on the hint line, with no popup,
-     * and the pick stays on, so the next click on a signal pairs it (FR-283, D281 A).
+     * A click on a square that is not a signal, while a guard is being chosen, is refused in a popup, and the guard
+     * window comes back with its list as it was (MT-505, MT-588).
      *
-     * MUTATION: end the pick at a non-signal click in `AutonomyEditorPanel.tileClicked`, or refuse it in a popup again.
+     * MUTATION: say it on the gray line alone, or leave the window closed after it.
      */
     @Test
-    public void testANonSignalClickedAsAGuardKeepsThePickOn() throws Exception
+    public void testANonSignalClickedAsAGuardIsAPopup() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
         final AutonomySession his = withTwoSignals();
         final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
 
         try
         {
-            pickOnTheDiagram(panel, SIGNALLED, true);
+            final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
+
+            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+
+            clickOnTheDiagram(window, title);
 
             // THE STATION ITSELF, which is no signal
             final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
 
             javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(SIGNALLED, station, false));
 
-            assertNull(awaitAPopup(null, 1500), "a square that is not a signal is refused in a popup");
-            assertEquals(plain(support.Components.onTheEventThread(() -> hintOf(panel))), plain(I18n.t("autosetup.ui.errorNotASignal")),
-                "the hint line does not say why the square is no signal");
-            assertTrue(support.Components.onTheEventThread(panel::isFocusedOnSignals), "the pick ended at a non-signal click");
+            String said = awaitAPopup(null, 5000);
+
+            assertEquals(said, plain(I18n.t("autosetup.ui.errorNotASignal")), "a square that is not a signal, clicked as"
+                + " the entry guard, is not refused in a popup (MT-505)");
+
+            // THE WINDOW BACK, its list as it was (MT-588)
+            javax.swing.JDialog back = awaitWindowTitled(title, window);
+
             assertTrue(his.getEntrySignals(SIGNALLED).isEmpty(), "the refusal paired something");
 
-            // THE NEXT CLICK, on a signal, pairs it and ends the pick
+            // AND FROM IT, ANOTHER SQUARE: a signal, which pairs
+            clickOnTheDiagram(back, title);
+
             final org.traincontrol.base.LayoutDiagramComponent signal = his.getGraph().getTiles().get(SIGNAL_87);
 
             javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(SIGNAL_87, signal, false));
-            support.Components.settle();
 
-            assertEquals(his.getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "the pick kept on does not pair a signal");
-            assertFalse(support.Components.onTheEventThread(panel::isFocusedOnSignals), "the pick outlived its signal");
+            javax.swing.JDialog again = awaitWindowTitled(title, back);
+
+            assertEquals(his.getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "from the window that came back, a"
+                + " click on a signal does not pair it");
+
+            javax.swing.SwingUtilities.invokeAndWait(buttonIn(again, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
         }
         finally
         {
@@ -449,7 +462,7 @@ public class testTheEditorSaysWhatItsToolsDo
     @Test
     public void testARefusedGuardAddressIsAPopup() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
         final AutonomySession his = withTwoSignals();
 
@@ -460,8 +473,15 @@ public class testTheEditorSaysWhatItsToolsDo
 
         try
         {
-            support.Components.press(support.StationDoors.item(support.StationDoors.dropDown(support.StationDoors.open(panel,
-                SIGNALLED), "station.exitGuardChange"), I18n.t("autosetup.ui.optionSignalAddress")));
+            final String title = I18n.t("autosetup.ui.menuPairSignal");
+
+            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+
+            final javax.swing.AbstractButton byAddress = buttonIn(window, I18n.t("autosetup.ui.optionSignalAddress"));
+
+            assertNotNull(byAddress, "the " + title + " window has no By Address button");
+
+            javax.swing.SwingUtilities.invokeLater(byAddress::doClick);
 
             // THE QUESTION: both addresses, one already on the list and one the station's entry guard
             final javax.swing.JOptionPane asked = awaitAnOptionPane(null, 10000);
@@ -492,125 +512,6 @@ public class testTheEditorSaysWhatItsToolsDo
         {
             closeEveryDialog();
         }
-    }
-
-    /**
-     * Station Settings opened from the track diagram, which has no grid to click (FR-283): a guard's Pick on the
-     * Diagram... opens the editor on the station and arms no pick, while Enter Its Address... and Remove work in place.
-     *
-     * MUTATION: drop the `needsTheGrid` return from `EditorSignals.armGuardPick`, and this fails.
-     */
-    @Test
-    public void testTheTrackDiagramsGuardPickOpensTheEditor() throws Exception
-    {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
-
-        final AutonomySession his = withTwoSignals();
-        final java.util.List<TileKey> jumps = new java.util.ArrayList<>();
-        final javax.swing.JFrame frame = support.Components.onTheEventThread(() ->
-        {
-            javax.swing.JFrame main = new javax.swing.JFrame();
-            main.setBounds(100, 100, 600, 400);
-            main.setVisible(true);
-            return main;
-        });
-
-        // Set up as AutonomyLifecycle sets up the track diagram's menus
-        final AutonomyEditorPanel panel = support.Components.onTheEventThread(() ->
-        {
-            AutonomyEditorPanel menus = new AutonomyEditorPanel(his, null, () -> { });
-            menus.setMenuOnly(true);
-            menus.setDialogOwner(frame);
-            menus.setOnJumpToPage(jumps::add);
-            return menus;
-        });
-
-        try
-        {
-            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, SIGNALLED);
-
-            support.StationDoors.choose(window, "station.exitGuardChange", I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
-            support.Components.settle();
-
-            assertEquals(jumps, Arrays.asList(SIGNALLED), "Pick on the Diagram... did not open the editor on the station");
-            assertFalse(support.Components.onTheEventThread(panel::isFocusedOnSignals), "a pick was armed with no grid to click");
-            assertTrue(support.Components.onTheEventThread(window::isShowing), "Station Settings stepped aside for no pick");
-
-            // ENTER ITS ADDRESS... pairs the signal in place
-            support.Components.press(support.StationDoors.item(support.StationDoors.dropDown(window, "station.exitGuardChange"),
-                I18n.t("autosetup.ui.optionSignalAddress")));
-
-            final javax.swing.JOptionPane asked = awaitAnOptionPane(null, 10000);
-            final String address = privately(panel, "addressOf", SIGNAL_86);
-
-            assertNotNull(asked, "Enter Its Address... asked for no address");
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                textFieldIn(asked).setText(address);
-                buttonIn(asked, javax.swing.UIManager.getString("OptionPane.okButtonText")).doClick();
-            });
-            support.Components.settle();
-
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the address paired nothing");
-
-            // AND REMOVE takes it off again
-            support.StationDoors.choose(window, "station.exitGuardChange", I18n.f("autosetup.ui.optionRemoveOne", address));
-            support.Components.settle();
-
-            assertTrue(his.getProtectingSignals(SIGNALLED).isEmpty(), "Remove left the signal on the list");
-        }
-        finally
-        {
-            closeEveryDialog();
-            javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
-        }
-    }
-
-    /**
-     * Unavailable while's Pick on the Diagram... is grayed while no other station is named, as the empty checklist's
-     * button is (MT-376: "if there are no stations on the diagram yet, the 'choose on diagram' button should be greyed
-     * out to match the message"), and live once one is.
-     *
-     * MUTATION: leave the Pick item enabled in `StationSettingsWindow.dropDown`, and this fails.
-     */
-    @Test
-    public void testThePickIsGrayedWithNoOtherStation() throws Exception
-    {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
-
-        final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
-        final TileKey other = new TileKey("main", 3, 1);
-
-        try
-        {
-            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, SIGNALLED);
-
-            assertFalse(blockerPickIsLive(window), "Pick on the Diagram... is live with no other station to pick");
-
-            support.Components.onTheEventThread(() ->
-            {
-                his.setStation(other, true);
-                his.setPointName(other, "Other");
-                his.rebuild();
-                return null;
-            });
-
-            assertTrue(blockerPickIsLive(window), "Pick on the Diagram... stayed grayed with another station named");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
-    }
-
-    /** Whether Unavailable while's drop-down offers Pick on the Diagram... enabled; the drop-down closed again. */
-    private static boolean blockerPickIsLive(org.traincontrol.gui.autonomyeditor.StationSettingsWindow window) throws Exception
-    {
-        javax.swing.JMenuItem pick = support.StationDoors.item(support.StationDoors.dropDown(window, "station.unavailableChoose"),
-            I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
-
-        return support.Components.onTheEventThread(pick::isEnabled);
     }
 
     private static final TileKey SIGNALLED = new TileKey("main", 1, 1);
@@ -654,14 +555,64 @@ public class testTheEditorSaysWhatItsToolsDo
         return his;
     }
 
-    /** Station Settings on the station, Pick on the Diagram... from a guard row's pencil, and the pick armed (FR-283). */
-    private static void pickOnTheDiagram(final AutonomyEditorPanel panel, final TileKey station, boolean entry)
-        throws Exception
+    /** The station's window, its guard row's pencil pressed, and the guard window titled so that it opens. */
+    private static javax.swing.JDialog openTheGuardWindow(final AutonomyEditorPanel panel, final TileKey station,
+        String title) throws Exception
     {
-        support.StationDoors.choose(support.StationDoors.open(panel, station), entry ? "station.entryGuardChange"
-            : "station.exitGuardChange", I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
+        final org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, station);
 
-        assertTrue(support.Components.onTheEventThread(panel::isFocusedOnSignals), "Pick on the Diagram... armed no pick");
+        boolean entry = title.equals(I18n.t("autosetup.ui.menuPairEntrySignal"));
+
+        support.Components.press(support.StationDoors.part(settings, entry ? "station.entryGuardChange"
+            : "station.exitGuardChange", javax.swing.AbstractButton.class));
+
+        return awaitWindowTitled(title, null);
+    }
+
+    /** Click It on the Diagram, and the window gone to let the click through. */
+    private static void clickOnTheDiagram(javax.swing.JDialog window, String title) throws Exception
+    {
+        final javax.swing.AbstractButton byClick = buttonIn(window, I18n.t("autosetup.ui.optionClickSignal"));
+
+        assertNotNull(byClick, "the " + title + " window has no Click It on the Diagram button");
+
+        javax.swing.SwingUtilities.invokeAndWait(byClick::doClick);
+
+        awaitNoWindowTitled(title);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    /** The guard window titled so, back again, with every popup raised on the way read and dismissed into `popups`. */
+    private static javax.swing.JDialog awaitWindowTitledDismissing(String title, javax.swing.JDialog notThisOne,
+        java.util.List<String> popups) throws Exception
+    {
+        long giveUp = System.currentTimeMillis() + 10000;
+
+        while (System.currentTimeMillis() < giveUp)
+        {
+            javax.swing.JOptionPane popup = awaitAnOptionPane(null, 0);
+
+            if (popup != null)
+            {
+                popups.add(dismiss(popup));
+
+                continue;
+            }
+
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
+                    && title.equals(((javax.swing.JDialog) window).getTitle())
+                    && optionPaneIn((javax.swing.JDialog) window) == null) return (javax.swing.JDialog) window;
+            }
+
+            Thread.sleep(50);
+        }
+
+        fail("no window titled \"" + title + "\" appeared");
+
+        return null;
     }
 
     /** What the next popup says, once dismissed - or null if none shows within the time. */
@@ -804,34 +755,41 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * One guard given as a person gives it: the pencil, Pick on the Diagram..., a click.  Returns the hint line after the
-     * click; popups raised on the way go into `popups` (MT-505).
+     * One guard given as a person gives it: menu item, window, Click It on the Diagram, a click, Done.  Returns the
+     * hint line after the click; popups raised on the way go into `popups` (MT-505).
      */
     private static String pickTheGuard(final AutonomyEditorPanel panel, AutonomySession his, final TileKey station,
         final TileKey signal, boolean entry, java.util.List<String> popups) throws Exception
     {
-        pickOnTheDiagram(panel, station, entry);
+        // THE WINDOW'S TITLE is the item's name with nothing paired, whatever the item's label now says.
+        final String title = I18n.t(entry ? "autosetup.ui.menuPairEntrySignal" : "autosetup.ui.menuPairSignal");
+
+        javax.swing.JDialog window = openTheGuardWindow(panel, station, title);
+
+        clickOnTheDiagram(window, title);
 
         final org.traincontrol.base.LayoutDiagramComponent component = his.getGraph().getTiles().get(signal);
 
         javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(signal, component, false));
 
-        // THE PICK ENDS once the click is answered; the hint line says what the click did.
-        long giveUp = System.currentTimeMillis() + 10000;
+        // THE WINDOW COMES BACK once the click is answered; the hint line says what the click did.
+        javax.swing.JDialog back = awaitWindowTitledDismissing(title, window, popups);
 
-        while (support.Components.onTheEventThread(panel::isFocusedOnSignals))
-        {
-            assertTrue(System.currentTimeMillis() < giveUp, "the click on " + signal + " did not end the pick");
+        final String[] said = new String[1];
 
-            javax.swing.JOptionPane popup = awaitAnOptionPane(null, 0);
+        javax.swing.SwingUtilities.invokeAndWait(() -> said[0] = hintOf(panel));
 
-            if (popup != null) popups.add(dismiss(popup));
-            else Thread.sleep(50);
-        }
+        final javax.swing.AbstractButton done = buttonIn(back, I18n.t("autosetup.ui.optionSignalsDone"));
 
-        support.Components.settle();
+        assertNotNull(done, "the " + title + " window has no Done button");
 
-        return support.Components.onTheEventThread(() -> hintOf(panel));
+        javax.swing.SwingUtilities.invokeAndWait(done::doClick);
+
+        awaitNoWindowTitled(title);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
+        return said[0];
     }
 
     private static javax.swing.JMenuItem itemNamed(java.awt.Container menu, String text)
@@ -860,6 +818,48 @@ public class testTheEditorSaysWhatItsToolsDo
     {
         return support.Components.inside(container, javax.swing.AbstractButton.class,
             button -> text.equals(button.getText()));
+    }
+
+    private static javax.swing.JDialog awaitWindowTitled(String title, javax.swing.JDialog notThisOne) throws Exception
+    {
+        long giveUp = System.currentTimeMillis() + 10000;
+
+        while (System.currentTimeMillis() < giveUp)
+        {
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
+                    && title.equals(((javax.swing.JDialog) window).getTitle())) return (javax.swing.JDialog) window;
+            }
+
+            Thread.sleep(50);
+        }
+
+        fail("no window titled \"" + title + "\" appeared");
+
+        return null;
+    }
+
+    private static void awaitNoWindowTitled(String title) throws Exception
+    {
+        long giveUp = System.currentTimeMillis() + 10000;
+
+        while (System.currentTimeMillis() < giveUp)
+        {
+            boolean showing = false;
+
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                if (window instanceof javax.swing.JDialog && window.isShowing()
+                    && title.equals(((javax.swing.JDialog) window).getTitle())) showing = true;
+            }
+
+            if (!showing) return;
+
+            Thread.sleep(50);
+        }
+
+        fail("the window titled \"" + title + "\" did not close");
     }
 
     private static String hintOf(AutonomyEditorPanel panel)

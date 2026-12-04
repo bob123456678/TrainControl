@@ -1,12 +1,16 @@
 package ui;
 
+import javax.swing.JDialog;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.util.I18n;
 import support.Components;
 import support.Looks;
+import support.Reflect;
 
 /** FR-177: the autonomy editor and its signal dialog wear the standard's fonts and colors. */
 public class testTheAutonomyEditorWearsTheStandard
@@ -39,6 +43,72 @@ public class testTheAutonomyEditorWearsTheStandard
         try
         {
             Looks.assertButtonsAreBold12(editor.getContentPane(), "the autonomy editor");
+        }
+        finally
+        {
+            support.FrozenEditor.dispose(editor);
+        }
+    }
+
+    /**
+     * The guard signal dialog's four buttons are Bold 12.
+     *
+     * MUTATION: build any of `EditorSignals.askAboutSignals`'s buttons with `new JButton` alone, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheSignalDialogsButtonsWearTheStandard() throws Exception
+    {
+        LayoutEditor editor = frozen.editorOn("1 - Main");
+
+        try
+        {
+            AutonomyEditorPanel panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+            Class<?> kind = null;
+
+            for (Class<?> inner : AutonomyEditorPanel.class.getDeclaredClasses())
+            {
+                if (inner.isEnum() && inner.getSimpleName().equals("Guard")) kind = inner;
+            }
+
+            final Object exit = kind.getEnumConstants()[0];
+            final TileKey station = Components.onTheEventThread(() -> frozen.session.getReducer().getPoints().keySet()
+                .stream().filter(k -> frozen.session.getStore().isStation(k)).findFirst().get());
+            final Object signals = Reflect.get(AutonomyEditorPanel.class, panel, "signalPairing");
+            final java.lang.reflect.Method ask =
+                Reflect.method(signals.getClass(), "askAboutSignals", kind, TileKey.class);
+
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                try { ask.invoke(signals, exit, station); } catch (Exception e) { throw new RuntimeException(e); }
+            });
+
+            final String title = I18n.t("autosetup.ui.menuPairSignal");
+            final JDialog[] found = new JDialog[1];
+
+            Components.waitFor(() ->
+            {
+                found[0] = Components.onTheEventThread(() ->
+                {
+                    for (java.awt.Window w : java.awt.Window.getWindows())
+                    {
+                        if (w instanceof JDialog && w.isShowing() && title.equals(((JDialog) w).getTitle())) return (JDialog) w;
+                    }
+
+                    return null;
+                });
+
+                return found[0] != null;
+            }, 10000);
+
+            JDialog dialog = found[0];
+
+            org.testng.Assert.assertNotNull(dialog, "the signal dialog did not open");
+
+            Looks.assertButtonsAreBold12(dialog.getContentPane(), "the signal dialog");
+
+            final JDialog open = dialog;
+
+            Components.onTheEventThread(() -> { open.dispose(); return null; });
         }
         finally
         {
