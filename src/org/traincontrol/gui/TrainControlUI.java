@@ -6400,8 +6400,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /**
-     * Shows a key's name in one paint pass (FR-314): the caret stays put, the scroll range is settled now instead of by
-     * the field's paint, and one repaint over all keys joins theirs
+     * Shows a key's name in one paint (FR-314): no caret move, the scroll range settled now, one repaint for all keys
      */
     private void showKeyName(JButton b, String name)
     {

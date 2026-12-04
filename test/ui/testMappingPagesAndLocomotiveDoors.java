@@ -312,6 +312,29 @@ public class testMappingPagesAndLocomotiveDoors
         java.util.concurrent.ThreadPoolExecutor mapping =
             (java.util.concurrent.ThreadPoolExecutor) field("MappingRenderer");
         List<Long> passes = new java.util.ArrayList<>();
+
+        // Each paint pass: 1 when the keys' container asked for it, else how many names did
+        javax.swing.RepaintManager counting = new javax.swing.RepaintManager()
+        {
+            private final Set<Component> asked = new HashSet<>();
+
+            @Override
+            public void paintDirtyRegions()
+            {
+                if (!this.asked.isEmpty()) passes.add(this.asked.contains(container) ? 1L : this.asked.size());
+
+                this.asked.clear();
+                super.paintDirtyRegions();
+            }
+
+            @Override
+            public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+            {
+                if (c == container || names.contains(c)) this.asked.add(c);
+
+                super.addDirtyRegion(c, x, y, w, h);
+            }
+        };
         javax.swing.RepaintManager before =
             Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(container));
 
@@ -319,27 +342,7 @@ public class testMappingPagesAndLocomotiveDoors
         {
             Components.onTheEventThread(() ->
             {
-                javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
-                {
-                    private final Set<Component> asked = new HashSet<>();
-
-                    @Override
-                    public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
-                    {
-                        if (c == container || names.contains(c)) this.asked.add(c);
-
-                        super.addDirtyRegion(c, x, y, w, h);
-                    }
-
-                    @Override
-                    public void paintDirtyRegions()
-                    {
-                        if (!this.asked.isEmpty()) passes.add(this.asked.contains(container) ? 1L : this.asked.size());
-
-                        this.asked.clear();
-                        super.paintDirtyRegions();
-                    }
-                });
+                javax.swing.RepaintManager.setCurrentManager(counting);
 
                 return null;
             });
