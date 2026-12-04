@@ -697,6 +697,243 @@ public class testAtomicWrite
         }
     }
 
+    private static final String RESTORE = "org.traincontrol.gui.widgets.RestoreAction";
+
+    /** Skips where the run has no data folder of its own: these claims write icons and layouts into it. */
+    private static void needsTheRunsOwnDataFolder()
+    {
+        if (System.getProperty(Util.DATA_DIR_PROPERTY, "").trim().isEmpty())
+        {
+            throw new org.testng.SkipException("Not run here: this writes into the data folder, so it runs only where the"
+                + " run has its own (one.sh, battery.sh)");
+        }
+    }
+
+    /** A zip of the entries given, a readable window state first unless one is among them. */
+    private File zipOf(String name, java.util.Map<String, byte[]> entries) throws Exception
+    {
+        java.io.ByteArrayOutputStream state = new java.io.ByteArrayOutputStream();
+
+        try (ObjectOutputStream out = new ObjectOutputStream(state))
+        {
+            out.writeObject(new java.util.ArrayList<Object>());
+        }
+
+        java.util.Map<String, byte[]> all = new java.util.LinkedHashMap<>();
+
+        all.put("UIState.data", state.toByteArray());
+        all.putAll(entries);
+
+        File zip = new File(dir.toFile(), name);
+
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip)))
+        {
+            for (java.util.Map.Entry<String, byte[]> entry : all.entrySet())
+            {
+                out.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                out.write(entry.getValue());
+                out.closeEntry();
+            }
+        }
+
+        return zip;
+    }
+
+    /** What `Archive.read` refuses `zip` with, or null when it reads. */
+    private static String refusalOf(File zip) throws Exception
+    {
+        Class<?> archiveClass = Class.forName(RESTORE + "$Archive");
+
+        try
+        {
+            support.Reflect.method(archiveClass, "read", File.class, org.traincontrol.model.ViewListener.class)
+                .invoke(null, zip, null);
+
+            return null;
+        }
+        catch (java.lang.reflect.InvocationTargetException refused)
+        {
+            return refused.getCause().getMessage();
+        }
+    }
+
+    /** The archive `zipOf` made, read. */
+    private static Object read(File zip) throws Exception
+    {
+        return support.Reflect.method(Class.forName(RESTORE + "$Archive"), "read", File.class,
+            org.traincontrol.model.ViewListener.class).invoke(null, zip, null);
+    }
+
+    /**
+     * A backup whose window state will not read is refused, naming it, before anything is asked or written.
+     *
+     * MUTATION: in `RestoreAction.Archive.read`, skip the window state's check, and the broken file is offered.
+     */
+    @Test
+    public void testABackupWithAnUnreadableWindowStateIsRefusedNamingIt() throws Exception
+    {
+        File zip = zipOf("bad-state.zip", java.util.Collections.singletonMap("UIState.data",
+            "not a state".getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(refusalOf(zip), org.traincontrol.util.I18n.f("ui.errorRestoreUnreadable", "bad-state.zip",
+            "UIState.data"), "the unreadable window state was not refused with its name");
+    }
+
+    /**
+     * A layout folder in a backup without its track index (`gleisbild.cs2`) is refused naming the index: the pages mean
+     * nothing without it.
+     *
+     * MUTATION: in `RestoreAction.Archive.read`, skip the check for `gleisbild.cs2`, and the layout is offered.
+     */
+    @Test
+    public void testABackupWithALayoutButNoTrackIndexIsRefusedNamingIt() throws Exception
+    {
+        File zip = zipOf("no-index.zip", java.util.Collections.singletonMap("Yard/config/other.cs2", new byte[] {1}));
+
+        assertEquals(refusalOf(zip), org.traincontrol.util.I18n.f("ui.errorRestoreUnreadable", "no-index.zip",
+            "Yard/config/gleisbild.cs2"), "the layout without its index was not refused with the index's name");
+    }
+
+    /**
+     * Restoring a layout beside one that already holds a layout goes to a new folder, never over the one there: the
+     * first free `-restored` name, and a different one again when that is taken too.
+     *
+     * MUTATION: in `RestoreAction.layoutDestination`, never move on from the folder beside the data files, and the
+     * restore goes over the layout there.
+     */
+    @Test
+    public void testALayoutRestoredBesideAnExistingOneGoesToANewFolder() throws Exception
+    {
+        needsTheRunsOwnDataFolder();
+
+        File taken = new File(Util.dataPath("FR-296 Yard")).getAbsoluteFile();
+        File second = new File(Util.dataPath("FR-296 Yard-restored")).getAbsoluteFile();
+
+        assertFalse(taken.exists() || second.exists(), "precondition: the run's data folder already has FR-296 Yard");
+
+        Object archive = read(zipOf("yard.zip", java.util.Collections.singletonMap("FR-296 Yard/config/gleisbild.cs2",
+            new byte[] {1})));
+
+        java.lang.reflect.Method where = support.Reflect.method(Class.forName(RESTORE), "layoutDestination",
+            Class.forName(RESTORE + "$Archive"), String.class);
+
+        try
+        {
+            assertTrue(new File(taken, "config").mkdirs(), "could not build the fixture");
+
+            File first = (File) where.invoke(null, archive, null);
+
+            assertEquals(first, second, "the layout was not put in a folder of its own beside the one there");
+
+            assertTrue(new File(second, "config").mkdirs(), "could not build the fixture");
+
+            File next = (File) where.invoke(null, archive, null);
+
+            assertFalse(next.equals(taken) || next.equals(second) || new File(next, "config").exists(), "the layout was"
+                + " put over one already there: " + next);
+        }
+        finally
+        {
+            Util.deleteTree(taken, 0);
+            Util.deleteTree(second, 0);
+            Util.deleteTree(new File(Util.dataPath("FR-296 Yard-restored-3")), 0);
+        }
+    }
+
+    /**
+     * Restoring icons adds them to the icon folder without overwriting: one that is empty in the backup leaves the icon
+     * there, one the backup lacks stays, and one it holds is written.
+     *
+     * MUTATION: in `RestoreAction.Archive.writeData`, write every icon without asking `keepsWhatIsThere`, and the empty
+     * entry empties the icon there.
+     */
+    @Test
+    public void testIconsAreRestoredWithoutOverwritingWhatIsThere() throws Exception
+    {
+        needsTheRunsOwnDataFolder();
+
+        File icons = Util.locIconFolder().getAbsoluteFile();
+        File mine = new File(icons, "FR-296 mine.png");
+        File other = new File(icons, "FR-296 other.png");
+        File added = new File(icons, "FR-296 added.png");
+
+        boolean hadFolder = icons.isDirectory();
+
+        assertTrue(hadFolder || icons.mkdirs(), "could not build the fixture");
+
+        try
+        {
+            Files.write(mine.toPath(), "kept".getBytes(StandardCharsets.UTF_8));
+            Files.write(other.toPath(), "other".getBytes(StandardCharsets.UTF_8));
+
+            java.util.Map<String, byte[]> entries = new java.util.LinkedHashMap<>();
+
+            entries.put("tc_loc_icons/FR-296 mine.png", new byte[0]);
+            entries.put("tc_loc_icons/FR-296 added.png", "new".getBytes(StandardCharsets.UTF_8));
+
+            Object archive = read(zipOf("icons.zip", entries));
+
+            Class<?> archiveClass = Class.forName(RESTORE + "$Archive");
+
+            support.Reflect.set(archiveClass, archive, "windowState", null);
+
+            support.Reflect.method(archiveClass, "writeData").invoke(archive);
+
+            assertEquals(new String(Files.readAllBytes(mine.toPath()), StandardCharsets.UTF_8), "kept", "an empty icon in"
+                + " the backup emptied the icon there");
+            assertEquals(new String(Files.readAllBytes(other.toPath()), StandardCharsets.UTF_8), "other", "an icon the"
+                + " backup lacks was changed");
+            assertEquals(new String(Files.readAllBytes(added.toPath()), StandardCharsets.UTF_8), "new", "an icon the"
+                + " backup holds was not restored");
+        }
+        finally
+        {
+            Files.deleteIfExists(mine.toPath());
+            Files.deleteIfExists(other.toPath());
+            Files.deleteIfExists(added.toPath());
+
+            if (!hadFolder) Files.deleteIfExists(icons.toPath());
+        }
+    }
+
+    /**
+     * The question before a restore says which icons it keeps as they are now.
+     *
+     * MUTATION: in `RestoreAction.Archive.parts`, leave an icon out of the kept list, and the question does not name it.
+     */
+    @Test
+    public void testTheQuestionNamesTheIconsKeptAsTheyAreNow() throws Exception
+    {
+        needsTheRunsOwnDataFolder();
+
+        File icons = Util.locIconFolder().getAbsoluteFile();
+        File mine = new File(icons, "FR-296 mine.png");
+
+        boolean hadFolder = icons.isDirectory();
+
+        assertTrue(hadFolder || icons.mkdirs(), "could not build the fixture");
+
+        try
+        {
+            Files.write(mine.toPath(), "kept".getBytes(StandardCharsets.UTF_8));
+
+            Object archive = read(zipOf("icons.zip", java.util.Collections.singletonMap("tc_loc_icons/FR-296 mine.png",
+                new byte[0])));
+
+            String question = (String) support.Reflect.method(Class.forName(RESTORE + "$Archive"), "parts", File.class)
+                .invoke(archive, (Object) null);
+
+            assertTrue(question.contains(org.traincontrol.util.I18n.f("ui.restoreKeptAsNow", "FR-296 mine.png")), "the"
+                + " question does not say the empty icon is kept as it is now: " + question);
+        }
+        finally
+        {
+            Files.deleteIfExists(mine.toPath());
+
+            if (!hadFolder) Files.deleteIfExists(icons.toPath());
+        }
+    }
+
     /** The entry names of a zip, in order. */
     private static List<String> entriesOf(File zip) throws Exception
     {
