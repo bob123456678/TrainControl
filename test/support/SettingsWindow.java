@@ -360,7 +360,8 @@ public final class SettingsWindow
         {
             Components.press(wrench);
 
-            Components.waitFor(() -> false, 800);
+            // Until the chooser is answered: its first opening is slow, more so on Java 21
+            Components.waitFor(() -> !answering.choosers().isEmpty(), 10000);
         }
 
         Components.settle();

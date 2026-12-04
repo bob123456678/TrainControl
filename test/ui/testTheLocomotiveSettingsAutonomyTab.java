@@ -512,14 +512,14 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String line = refused(configuration);
         final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.List<byte[]> whileHeld = new java.util.concurrent.CopyOnWriteArrayList<>();
-        java.io.FileInputStream held = null;
+        java.io.RandomAccessFile held = null;
 
         try
         {
             excludedHere(new org.json.JSONArray().put(was), true);
 
             final byte[] before = java.nio.file.Files.readAllBytes(file.toPath());
-            final java.io.FileInputStream holding = held = new java.io.FileInputStream(file);
+            final java.io.RandomAccessFile holding = held = new java.io.RandomAccessFile(file, "r");
 
             assertTrue(text(file).contains(was), "precondition: the configuration does not name the train");
             fixture.quiet();
@@ -606,7 +606,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             for (boolean retry : new boolean[] {false, true})
             {
-                try (java.io.FileInputStream held = new java.io.FileInputStream(file); Answering answering =
+                try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"); Answering answering =
                     Answering.start(m ->
                     {
                         if (!m.contains(line)) return m.contains(doomed) ? Answering.press(yes) : null;
@@ -858,7 +858,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "forgetUnrepaired")
                 .invoke(ui.autonomyLifecycle());
             excludedHere(new org.json.JSONArray().put(doomed).put(was), true);
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 Components.onTheEventThread(() ->
                 {
@@ -920,7 +920,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             "config/autonomy/setup.json");
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
         final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
-        java.io.FileInputStream held = null;
+        java.io.RandomAccessFile held = null;
         model.newMFXLocomotive(doomed, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
 
@@ -933,7 +933,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             copy.put("name", "Zzz");
             java.nio.file.Files.write(second.toPath(), copy.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-            held = new java.io.FileInputStream(second);
+            held = new java.io.RandomAccessFile(second, "r");
             setupBuilt(null);
             Components.onTheEventThread(() ->
             {
@@ -1005,7 +1005,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             fixture.quiet();
             excludedHere(new org.json.JSONArray().put(was), true);
 
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 Components.onTheEventThread(() ->
                 {
@@ -1371,8 +1371,8 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 final int at = k;
                 I18n.setLocale(k == 0 ? java.util.Locale.ENGLISH : java.util.Locale.GERMAN);
-                try (java.io.FileInputStream one = new java.io.FileInputStream(file);
-                    java.io.FileInputStream two = new java.io.FileInputStream(second))
+                try (java.io.RandomAccessFile one = new java.io.RandomAccessFile(file, "r");
+                    java.io.RandomAccessFile two = new java.io.RandomAccessFile(second, "r"))
                 {
                     renamedByTheModel(names[at], names[at + 1]);
                 }
@@ -1624,7 +1624,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 file);
 
             java.util.List<Answering.Question> asked;
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 asked = atExit(m ->
                 {
@@ -1644,7 +1644,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             leftAtTheDoor(other, dropped, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration),
                 unbroken(dropped)), file);
             log.addHandler(tap);
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 asked = atExit(m -> Answering.press(I18n.t("ui.exitAnyway")));
             }
@@ -1801,7 +1801,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         withARenameLeftUnwritten(was, name, 0xCF9, file ->
         {
             java.util.List<Answering.Question> asked;
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 asked = atExit(m -> Answering.press(I18n.t("ui.exitSaveRetry")), true, dialog ->
                 {
@@ -1937,7 +1937,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class).invoke(ui.autonomyLifecycle(), ui,
             false)), Boolean.TRUE, "precondition: the check refused");
 
-        try (java.io.FileInputStream held = new java.io.FileInputStream(file);
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r");
             Answering answering = Answering.start(m -> m.contains(renameWarning()) ? Answering.press(I18n.t("ui.ok"))
                 : null))
         {
@@ -2157,7 +2157,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Renames through the model alone, as no door does, while `file` is held: a record that no door has said. */
     private static void leftUnsaid(String from, String to, java.io.File file) throws Exception
     {
-        try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
         {
             Components.onTheEventThread(() ->
             {

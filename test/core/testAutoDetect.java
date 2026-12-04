@@ -1,7 +1,5 @@
 package core;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -98,28 +96,10 @@ public class testAutoDetect
     public static void setUpClass() throws Exception
     {
         // Once tests reliably pass, input these values into the class
-        // Modify NET_TIMEOUT_MS
-        Field netTimeoutField = Reflect.field(CSDetect.class, "NET_TIMEOUT_MS");
-        Field netTimeoutModifiersField = Reflect.field(Field.class, "modifiers");
-        netTimeoutModifiersField.setInt(netTimeoutField, netTimeoutField.getModifiers() & ~Modifier.FINAL);
-        netTimeoutField.set(null, TEST_NET_TIMEOUT_MS);
-
-        // Modify THREAD_POOL_SIZE
-        Field threadPoolSizeField = Reflect.field(CSDetect.class, "THREAD_POOL_SIZE");
-        Field threadPoolSizeModifiersField = Reflect.field(Field.class, "modifiers");
-        threadPoolSizeModifiersField.setInt(threadPoolSizeField, threadPoolSizeField.getModifiers() & ~Modifier.FINAL);
-        threadPoolSizeField.set(null, TEST_CONCURRENCY);
-
-        // Modify WEB_TIMEOUT_MS
-        Field webTimeoutField = Reflect.field(CSDetect.class, "WEB_TIMEOUT_MS");
-        Field webTimeoutModifiersField = Reflect.field(Field.class, "modifiers");
-        webTimeoutModifiersField.setInt(webTimeoutField, webTimeoutField.getModifiers() & ~Modifier.FINAL);
-        webTimeoutField.set(null, TEST_WEB_TIMEOUT_MS);
-        
-        Field pingRetryField = Reflect.field(CSDetect.class, "PING_RETRY");
-        Field pingRetryMofidiersField = Reflect.field(Field.class, "modifiers");
-        pingRetryMofidiersField.setInt(pingRetryField, pingRetryField.getModifiers() & ~Modifier.FINAL);
-        pingRetryField.set(null, TEST_PING_RETRY);
+        Reflect.setStatic(CSDetect.class, "NET_TIMEOUT_MS", TEST_NET_TIMEOUT_MS);
+        Reflect.setStatic(CSDetect.class, "THREAD_POOL_SIZE", TEST_CONCURRENCY);
+        Reflect.setStatic(CSDetect.class, "WEB_TIMEOUT_MS", TEST_WEB_TIMEOUT_MS);
+        Reflect.setStatic(CSDetect.class, "PING_RETRY", TEST_PING_RETRY);
     }
 
     @AfterClass(alwaysRun = true)
