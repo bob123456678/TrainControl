@@ -121,6 +121,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
+import javax.swing.text.DefaultCaret;
 import javax.swing.table.TableRowSorter;
 import javax.swing.GroupLayout;
 import javax.swing.JCheckBoxMenuItem;
@@ -1166,11 +1167,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             locKeyTabs.add(getLocMappingPageTabTitle(i + 1), new JPanel());
         }
         
-        this.locKeyTabs.addChangeListener(e ->
-        {
-            this.switchLocMapping(locKeyTabs.getSelectedIndex() + 1);
-            repaintMappings();
-        });
+        this.locKeyTabs.addChangeListener(e -> this.switchLocMapping(locKeyTabs.getSelectedIndex() + 1));
 
         // Hovering over the page controls during a drag turns the page, so locomotives can be dragged across pages
         LocomotiveButtonTransferHandler.enablePageSwitching(this.locKeyTabs, this.locKeyTabs, 0);
@@ -6190,7 +6187,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
                 
                 Set<JButton> update;
-                
                 if (forceUpdateLoc == null)
                 {   
                     update = this.labelMapping.keySet();
@@ -6231,8 +6227,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                         if (!this.labelMapping.get(b).getText().equals(name) || updateIcon) 
                         {
-                            this.labelMapping.get(b).setText(name); 
-                            this.labelMapping.get(b).setCaretPosition(0);
+                            showKeyName(b, name);
                             repaintIcon(b, l, this.locMappingNumber);
                         }
 
@@ -6243,7 +6238,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     {
                         if (!this.labelMapping.get(b).getText().equals("---"))
                         {
-                            this.labelMapping.get(b).setText("---");
+                            showKeyName(b, "---");
                             repaintIcon(b, l, this.locMappingNumber);
                         }
 
@@ -6404,6 +6399,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             ? Accessory.accessoryDecoderType.DCC : chosen;
     }
     
+    /**
+     * Shows a key's name in one paint (FR-314): no caret move, the scroll range settled now, one repaint for all keys
+     */
+    private void showKeyName(JButton b, String name)
+    {
+        JTextField field = this.labelMapping.get(b);
+        ((DefaultCaret) field.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
+        field.setText(name);
+        field.viewToModel(new java.awt.Point());
+        this.LocContainer.repaint();
+    }
+
     /**
      * Visually configures a button without an image
      */
