@@ -121,14 +121,14 @@ final class LocomotiveFunctionsTab extends JPanel
     private final IconCell iconRenderer;
     private final IconCell iconEditor;
     private final JButton copyIcons = button("");
-    private final JButton resetAll = revertButton("functions.resetAll", "loc.ui.resetAllCustomizations");
-    private final JButton clearPreset = revertButton("functions.clearPreset", "loc.ui.settingsClearPreset");
+    private final JButton resetAll = revertButton("functions.resetAll", "loc.ui.resetAllCustomizations", 18);
+    private final JButton clearPreset = revertButton("functions.clearPreset", "loc.ui.settingsClearPreset", 14);
     private final Timer spinner = new Timer(100, e -> turn());
     private int phase;
     private boolean reset;
     private boolean copied;
 
-    /** Set by the preset buttons, which say what every row holds: Save then writes every row's tick. */
+    /** Set by Clear Preset, which says what every row holds: Save then writes every row's tick. */
     private boolean wholePreset;
 
     /** What Copy Icons took, for the rows a bigger decoder type adds afterwards. */
@@ -165,6 +165,20 @@ final class LocomotiveFunctionsTab extends JPanel
 
         table = new JTable(model);
         table.setName("functions.table");
+        // Clear Preset sits in the Preset heading, right of its name (FR-293); the heading's height is the renderer's
+        table.setTableHeader(new javax.swing.table.JTableHeader(table.getColumnModel())
+        {
+            @Override
+            public void doLayout()
+            {
+                java.awt.Rectangle cell = getHeaderRect(3);
+                Dimension size = clearPreset.getPreferredSize();
+                int x = cell.x + (cell.width + presetHeadingWidth()) / 2 + gap;
+
+                clearPreset.setBounds(x, cell.y + (cell.height - size.height) / 2, size.width, size.height);
+            }
+        });
+        table.getTableHeader().add(clearPreset);
         table.setRowHeight(TrainControlUI.BUTTON_ICON_WIDTH + 8);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
@@ -185,6 +199,8 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
         table.getColumnModel().getColumn(2).setPreferredWidth(110);
         table.getColumnModel().getColumn(3).setPreferredWidth(70);
+        // A drag on the heading's edge stops where the name and the arrow still fit
+        table.getColumnModel().getColumn(3).setMinWidth(presetHeadingWidth() + 2 * (clearPreset.getPreferredSize().width + gap));
         table.getColumnModel().getColumn(TEST).setPreferredWidth(70);
 
         // The Test column's cell is the target: a press anywhere in it switches the function
@@ -281,20 +297,18 @@ final class LocomotiveFunctionsTab extends JPanel
         return trigger == Locomotive.FUNCTION_PULSE ? 1 : 0;
     }
 
+    /** Between the Preset column's name and Clear Preset. */
+    private final int gap = com.formdev.flatlaf.util.UIScale.scale(2);
+
+    /** The width of the Preset column's name in the heading, which Clear Preset sits right of. */
+    private int presetHeadingWidth()
+    {
+        return table.getFontMetrics(table.getTableHeader().getFont()).stringWidth(model.getColumnName(3));
+    }
+
     private JPanel buttons()
     {
-        JButton useCurrent = button(I18n.t("loc.ui.menuSaveFunctionsAsPreset"));
-
-        useCurrent.setName("functions.useCurrent");
         copyIcons.setName("functions.copyIcons");
-
-        useCurrent.addActionListener(e ->
-        {
-            for (Row r : everyRow()) r.preset = r.function < loc.getNumF() && loc.getF(r.function);
-
-            wholePreset = true;
-            changed();
-        });
 
         clearPreset.addActionListener(e ->
         {
@@ -311,9 +325,9 @@ final class LocomotiveFunctionsTab extends JPanel
         refreshReverts();
         resetAll.addActionListener(e -> resetEverything());
 
-        // One row: the copy on the left, the preset on the right
+        // One row: the copy on the left, the preset's (i) on the right
         JPanel copyGroup = group(copyIcons, resetAll);
-        JPanel presetGroup = group(InfoMark.label(I18n.t("loc.ui.settingsFunctionsHint")), useCurrent, clearPreset);
+        JPanel presetGroup = group(InfoMark.label(I18n.t("loc.ui.settingsFunctionsHint")));
 
         copyGroup.setName("functions.copyGroup");
         presetGroup.setName("functions.presetGroup");
@@ -562,9 +576,9 @@ final class LocomotiveFunctionsTab extends JPanel
         resetAll.setEnabled(loc.isCustomFunctions() || reset);
     }
 
-    private static JButton revertButton(String name, String tipKey)
+    private static JButton revertButton(String name, String tipKey, int unscaled)
     {
-        int size = com.formdev.flatlaf.util.UIScale.scale(18);
+        int size = com.formdev.flatlaf.util.UIScale.scale(unscaled);
         JButton b = new JButton(RowIcons.revert(size, UiStyle.BLUE));
 
         b.setDisabledIcon(RowIcons.revert(size, new java.awt.Color(175, 175, 175)));

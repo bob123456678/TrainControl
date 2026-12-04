@@ -235,11 +235,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * The Functions tab has one row of buttons: Copy Icons and its revert on the left, Save Current Functions as Preset
-     * and its revert on the right, the row ending where the table does; and the table starts where the Notes tab's
-     * labels do.
+     * The Functions tab has one row of buttons: Copy Icons and its revert on the left, the preset's (i) on the right,
+     * the row ending where the table does; and the table starts where the Notes tab's labels do.
      *
-     * MUTATION: put the preset buttons back on a row of their own above the copy ones in
+     * MUTATION: put the (i) back on a row of its own above the copy buttons in
      * `LocomotiveFunctionsTab.buttons`, or take the extra inset off `functionsTab` in `LocomotiveSettingsWindow.build`,
      * and this fails.
      */
@@ -253,28 +252,21 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         java.awt.Container pane = SettingsWindow.showing().getContentPane();
         javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
         javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
-        javax.swing.JButton preset = SettingsWindow.part("functions.useCurrent", javax.swing.JButton.class);
-        javax.swing.JButton clear = SettingsWindow.part("functions.clearPreset", javax.swing.JButton.class);
+        javax.swing.JPanel presetRow = SettingsWindow.part("functions.presetGroup", javax.swing.JPanel.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
         java.awt.Rectangle c = Components.onTheEventThread(() -> bounds(copy, pane));
         java.awt.Rectangle r = Components.onTheEventThread(() -> bounds(reset, pane));
-        java.awt.Rectangle p = Components.onTheEventThread(() -> bounds(preset, pane));
-        java.awt.Rectangle k = Components.onTheEventThread(() -> bounds(clear, pane));
         java.awt.Rectangle t = Components.onTheEventThread(() -> bounds(javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, table), pane));
+        java.awt.Rectangle presetGroup = Components.onTheEventThread(() -> bounds(presetRow, pane));
 
-        for (java.awt.Rectangle each : new java.awt.Rectangle[] {r, p, k})
+        for (java.awt.Rectangle each : new java.awt.Rectangle[] {r, presetGroup})
         {
             assertTrue(Math.abs(c.getCenterY() - each.getCenterY()) <= 2, "the buttons are not in one row: " + c + " " + each);
         }
 
         assertTrue(c.x + c.width <= r.x, "Copy Icons is not left of its revert");
-        assertTrue(r.x + r.width < p.x, "the preset buttons are not right of the copy ones");
-        assertTrue(p.x + p.width <= k.x, "Clear Preset is not right of Save Current Functions");
-
-        java.awt.Container presetRow = preset.getParent();
-        java.awt.Rectangle presetGroup = Components.onTheEventThread(() -> bounds(presetRow, pane));
-
+        assertTrue(r.x + r.width < presetGroup.x, "the preset's (i) is not right of the copy buttons");
         assertTrue(Math.abs(presetGroup.x + presetGroup.width - (t.x + t.width)) <= 1, "the preset buttons end at "
             + (presetGroup.x + presetGroup.width) + " and the table at " + (t.x + t.width));
 
@@ -340,34 +332,6 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         assertEquals(listX, notes, "the list does not start where the Notes labels do");
         assertEquals(headingX, boxX, "the Locomotive Name heading does not start where the check boxes are drawn");
         assertEquals(reverseX, reverseBoxX, "the Reverse heading does not start where its check boxes are drawn");
-    }
-
-    /**
-     * The (i) on the Functions tab's preset buttons sits to the left of Save Current Functions as Preset, a Save-button
-     * distance from it, as the Save button's own (i) does.
-     *
-     * MUTATION: put the mark last in the `presetGroup` in `LocomotiveFunctionsTab.buttons`, and this fails.
-     */
-    @Test
-    public void testThePresetMarkIsLeftOfItsButton() throws Exception
-    {
-        opened();
-        SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
-        Components.settle();
-
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
-        javax.swing.JButton preset = SettingsWindow.part("functions.useCurrent", javax.swing.JButton.class);
-        javax.swing.JButton save = SettingsWindow.save();
-        JLabel mark = Components.find(preset.getParent(), JLabel.class, l -> l.getIcon() == InfoMark.icon());
-        JLabel saveMark = Components.find(save.getParent(), JLabel.class, l -> l.getIcon() == InfoMark.icon());
-
-        assertNotNull(mark, "precondition: no (i) beside the preset buttons");
-
-        int gap = Components.onTheEventThread(() -> bounds(preset, pane).x - (bounds(mark, pane).x + mark.getWidth()));
-        int saveGap = Components.onTheEventThread(() -> bounds(save, pane).x - (bounds(saveMark, pane).x + saveMark.getWidth()));
-
-        assertTrue(Components.onTheEventThread(() -> bounds(mark, pane).x < bounds(preset, pane).x), "the (i) is not left of Save Current Functions");
-        assertEquals(gap, saveGap, "the (i) is not the Save button's distance from its control");
     }
 
     /**
