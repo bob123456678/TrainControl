@@ -1032,6 +1032,7 @@ public class LayoutDiagram
 
         Map<String, Integer> out = new java.util.LinkedHashMap<>();
 
+        if (path == null) return out;
         File index = new File(Paths.get(path, "config", "gleisbild.cs2").toString());
 
         if (!index.isFile()) return out;
@@ -1090,6 +1091,7 @@ public class LayoutDiagram
     {
         Map<String, List<String>> out = new LinkedHashMap<>();
 
+        if (path == null) return out;
         File index = new File(Paths.get(path, "config", "gleisbild.cs2").toString());
 
         if (!index.exists()) return out;

@@ -471,6 +471,9 @@ Tab icons provided by Freepik.
             - In `Station Settings`, the pencil beside a guard signal or `Unavailable while` now opens a short menu, with a `Remove` for each one listed, instead of a separate window.
         - Interface
             - On the `Functions` tab of `Locomotive Settings`, the arrow that clears the preset now sits in the table's `Preset` heading, and the `Save Active Functions as Preset` button is gone: tick `Preset` and press `Save` instead, or use the same item on the key menu.
+    - Bug Fixes
+        - Interface
+            - Fixed a bug where some buttons were a little shorter than the others when you ran TrainControl on a newer Java version, on the `Layout` tab and the keyboard tab.
 * v3.1.4 [12/03/2026]
     - New Features
         - Autonomy

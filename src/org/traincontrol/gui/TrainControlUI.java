@@ -4445,6 +4445,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         beside.add(this.layoutNewWindow, BorderLayout.CENTER);
         beside.add(all, BorderLayout.EAST);
+
+        // The form's 24 is a minimum its layout skips, as tall as the strip's buttons (OB-313)
+        for (JButton b : new JButton[] {this.editLayoutButton, this.smallButton, this.mediumButton, this.layoutNewWindow, all})
+            AutonomyOverlayToggle.holdToButtonHeight(b);
     }
 
     /** Takes the pages Help would open, in a test, so no browser opens; null opens them. */
@@ -4654,18 +4658,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.gridx = 0;
         at.anchor = GridBagConstraints.NORTHWEST;
 
-        at.gridy = 0;
-        at.insets = new Insets(6, 0, 6, 0);
-        this.KeyboardPanel.add(this.KeyboardLabel, at);
+        // The heading's corner is the Routes heading's, the form's container gap (OB-435); the keys start at its left
+        // edge (MT-954), and a filler column takes the rest of the width
+        LayoutStyle style = LayoutStyle.getInstance();
+        int left = style.getContainerGap(this.KeyboardLabel, SwingConstants.WEST, this.KeyboardPanel);
 
-        // The keys start at the heading's left edge (MT-954); the 6 on the right keeps the centered column's width, so
-        // the heading stays where the Routes heading is (OB-435)
+        at.gridy = 0;
+        at.insets = new Insets(style.getContainerGap(this.KeyboardLabel, SwingConstants.NORTH, this.KeyboardPanel), left, 6, 0);
+        this.KeyboardPanel.add(this.KeyboardLabel, at);
+        at.gridx = 1;
+        at.weightx = 1;
+        this.KeyboardPanel.add(Box.createGlue(), at);
+        at.gridx = 0;
+        at.weightx = 0;
+
         at.gridy = 1;
-        at.insets = new Insets(0, 0, 0, 6);
+        at.insets = new Insets(0, left, 0, 6);
         this.KeyboardPanel.add(this.keyboardKeys, at);
 
         at.gridy = 2;
-        at.insets = new Insets(6, 0, 0, 6);
+        at.insets = new Insets(6, left, 0, 6);
         JPanel protocol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         protocol.setOpaque(false);
         protocol.add(this.MM2);
@@ -4713,7 +4725,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         b.setToolTipText(I18n.t(tip));
         b.setFocusable(false);
         b.addActionListener(action);
-        return b;
+        return AutonomyOverlayToggle.holdToButtonHeight(b);
     }
 
     /** Set once the Routes tab's sort choice has a row of its own (`wrapTheRoutesRowIfCut`). */
