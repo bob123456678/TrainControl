@@ -65,6 +65,11 @@ public final class Reflect
 
         boolean isInt = field.getType() == int.class;
 
+        if (!isInt && field.getType().isPrimitive())
+        {
+            throw new IllegalArgumentException("setStatic writes only int and reference fields, not " + field);
+        }
+
         type.getMethod(isInt ? "putIntVolatile" : "putObjectVolatile", Object.class, long.class,
             isInt ? int.class : Object.class).invoke(unsafe, base, offset, value);
     }

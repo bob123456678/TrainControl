@@ -1983,7 +1983,7 @@ public class testTheLayoutEditorManagesPages
             StandardCharsets.UTF_8).replace("\r", "");
     }
 
-    /** A page file's squares, each as its kind and turn, sorted. */
+    /** Whether a page file holds more than `than` squares; a half-written file counts as not yet. */
     private static boolean grew(File page, int than)
     {
         try
@@ -1996,6 +1996,7 @@ public class testTheLayoutEditorManagesPages
         }
     }
 
+    /** A page file's squares, each as its kind and turn, sorted. */
     private static List<String> tilesIn(File page) throws Exception
     {
         List<String> tiles = new ArrayList<>();
