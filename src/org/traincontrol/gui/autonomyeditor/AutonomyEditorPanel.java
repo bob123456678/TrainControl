@@ -4904,13 +4904,19 @@ public class AutonomyEditorPanel extends JPanel
             // Stays armed for another click, as the blocker pick does (FR-283)
             if (!isPairableSignal(component))
             {
-                say(hint, I18n.t("autosetup.ui.errorNotASignal"));
+                String notASignal = I18n.t("autosetup.ui.errorNotASignal");
+
+                // The prompt comes back once this fades, while the pick is still on
+                if (messageBanner == null) say(hint, notASignal);
+                else messageBanner.showThen(notASignal, () -> signalFor == station
+                    ? I18n.f(signalForGuard.click, describeTile(station)) : null);
+
                 return;
             }
 
             Guard guard = signalForGuard;
 
-            // Still awaited while it is answered, so Station Settings stays away until the list's own end (MT-956)
+            // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
             String refused = addGuardSignal(guard, station, tile, true);
 
             // Said before the list comes back over it (MT-505).
