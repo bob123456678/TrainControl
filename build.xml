@@ -607,6 +607,7 @@
         <test-one-class class="testRestoreFromBackup"/>
         <test-one-class class="testRecentLayouts"/>
         <test-one-class class="testTheLayoutEditorManagesPages"/>
+        <test-one-class class="testLeavingWithUnsavedWork"/>
         <test-one-class class="testMessagesStayShort"/>
         <test-one-class class="testTheRouteEditorListsWhatStopsASave"/>
         <test-one-class class="testTheToolsSitUnderTheHeading"/>
