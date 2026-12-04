@@ -494,6 +494,125 @@ public class testTheEditorSaysWhatItsToolsDo
         }
     }
 
+    /**
+     * Station Settings opened from the track diagram, which has no grid to click (FR-283): a guard's Pick on the
+     * Diagram... opens the editor on the station and arms no pick, while Enter Its Address... and Remove work in place.
+     *
+     * MUTATION: drop the `needsTheGrid` return from `EditorSignals.armGuardPick`, and this fails.
+     */
+    @Test
+    public void testTheTrackDiagramsGuardPickOpensTheEditor() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final java.util.List<TileKey> jumps = new java.util.ArrayList<>();
+        final javax.swing.JFrame frame = support.Components.onTheEventThread(() ->
+        {
+            javax.swing.JFrame main = new javax.swing.JFrame();
+            main.setBounds(100, 100, 600, 400);
+            main.setVisible(true);
+            return main;
+        });
+
+        // Set up as AutonomyLifecycle sets up the track diagram's menus
+        final AutonomyEditorPanel panel = support.Components.onTheEventThread(() ->
+        {
+            AutonomyEditorPanel menus = new AutonomyEditorPanel(his, null, () -> { });
+            menus.setMenuOnly(true);
+            menus.setDialogOwner(frame);
+            menus.setOnJumpToPage(jumps::add);
+            return menus;
+        });
+
+        try
+        {
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, SIGNALLED);
+
+            support.StationDoors.choose(window, "station.exitGuardChange", I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
+            support.Components.settle();
+
+            assertEquals(jumps, Arrays.asList(SIGNALLED), "Pick on the Diagram... did not open the editor on the station");
+            assertFalse(support.Components.onTheEventThread(panel::isFocusedOnSignals), "a pick was armed with no grid to click");
+            assertTrue(support.Components.onTheEventThread(window::isShowing), "Station Settings stepped aside for no pick");
+
+            // ENTER ITS ADDRESS... pairs the signal in place
+            support.Components.press(support.StationDoors.item(support.StationDoors.dropDown(window, "station.exitGuardChange"),
+                I18n.t("autosetup.ui.optionSignalAddress")));
+
+            final javax.swing.JOptionPane asked = awaitAnOptionPane(null, 10000);
+            final String address = privately(panel, "addressOf", SIGNAL_86);
+
+            assertNotNull(asked, "Enter Its Address... asked for no address");
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                textFieldIn(asked).setText(address);
+                buttonIn(asked, javax.swing.UIManager.getString("OptionPane.okButtonText")).doClick();
+            });
+            support.Components.settle();
+
+            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the address paired nothing");
+
+            // AND REMOVE takes it off again
+            support.StationDoors.choose(window, "station.exitGuardChange", I18n.f("autosetup.ui.optionRemoveOne", address));
+            support.Components.settle();
+
+            assertTrue(his.getProtectingSignals(SIGNALLED).isEmpty(), "Remove left the signal on the list");
+        }
+        finally
+        {
+            closeEveryDialog();
+            javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
+        }
+    }
+
+    /**
+     * Unavailable while's Pick on the Diagram... is grayed while no other station is named, as the empty checklist's
+     * button is (MT-376: "if there are no stations on the diagram yet, the 'choose on diagram' button should be greyed
+     * out to match the message"), and live once one is.
+     *
+     * MUTATION: leave the Pick item enabled in `StationSettingsWindow.dropDown`, and this fails.
+     */
+    @Test
+    public void testThePickIsGrayedWithNoOtherStation() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final TileKey other = new TileKey("main", 3, 1);
+
+        try
+        {
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, SIGNALLED);
+
+            assertFalse(blockerPickIsLive(window), "Pick on the Diagram... is live with no other station to pick");
+
+            support.Components.onTheEventThread(() ->
+            {
+                his.setStation(other, true);
+                his.setPointName(other, "Other");
+                his.rebuild();
+                return null;
+            });
+
+            assertTrue(blockerPickIsLive(window), "Pick on the Diagram... stayed grayed with another station named");
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
+    /** Whether Unavailable while's drop-down offers Pick on the Diagram... enabled; the drop-down closed again. */
+    private static boolean blockerPickIsLive(org.traincontrol.gui.autonomyeditor.StationSettingsWindow window) throws Exception
+    {
+        javax.swing.JMenuItem pick = support.StationDoors.item(support.StationDoors.dropDown(window, "station.unavailableChoose"),
+            I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
+
+        return support.Components.onTheEventThread(pick::isEnabled);
+    }
+
     private static final TileKey SIGNALLED = new TileKey("main", 1, 1);
     private static final TileKey SIGNAL_86 = new TileKey("main", 2, 0);
     private static final TileKey SIGNAL_87 = new TileKey("main", 3, 0);

@@ -806,7 +806,7 @@ public class testTheAutonomyEditorsTriageNotes
             {"station.exitGuardChange", pick, address, "-", removing(two.get(0)), removing(two.get(1))},
             {"station.entryGuardChange", pick, address},
             {"station.unavailableChoose", pick, I18n.t("autosetup.ui.optionChooseFromList"), "-",
-                I18n.f("layout.ui.menuRemoveLocomotive", Components.onTheEventThread(() -> session.describeTile(held)))}};
+                I18n.f("autosetup.ui.optionRemoveOne", Components.onTheEventThread(() -> session.describeTile(held)))}};
 
         for (String[] each : expected)
         {
@@ -822,7 +822,11 @@ public class testTheAutonomyEditorsTriageNotes
                 return new java.awt.Point(at.x, at.y + pencil.getHeight());
             });
 
-            assertEquals(Components.onTheEventThread(menu::getLocationOnScreen), under, each[0] + "'s drop-down is not right under it");
+            java.awt.Point at = Components.onTheEventThread(menu::getLocationOnScreen);
+
+            // 1 px allowed down or up: at 125% the pencil's and the menu's scaled bounds round apart
+            assertTrue(at.x == under.x && Math.abs(at.y - under.y) <= 1, each[0] + "'s drop-down is not right under it"
+                + " (1 px allowed for scaled rounding): expected " + under + " but found " + at);
 
             Components.onTheEventThread(() -> { javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath(); return null; });
         }
@@ -874,11 +878,43 @@ public class testTheAutonomyEditorsTriageNotes
 
             assertEquals(Components.onTheEventThread(() -> guard ? session.getProtectingSignals(station)
                 : session.getStore().getBlockingPoints(station)), left, each[0] + ": Remove did not take that one alone");
-            assertEquals(I18n.f("layout.ui.menuRemoveLocomotive", StationDoors.said(window, each[1])), items.get(7 - Integer.parseInt(each[2])),
+            assertEquals(I18n.f("autosetup.ui.optionRemoveOne", StationDoors.said(window, each[1])), items.get(7 - Integer.parseInt(each[2])),
                 each[0] + ": the row does not show the one left");
         }
 
         StationDoors.close(window);
+    }
+
+    // ------------------------------------------------------------------------------------------------ OB-441
+
+    /**
+     * Where a setting leaves a train at the station unable to leave, the setup check's own sentence stands in red under
+     * the picture, and goes when the setting is put right: TopR1ParkLong, at the end of its line, made a plain station
+     * and then a terminus again.
+     *
+     * MUTATION: pass null for `stuck` to `StationMatrixPanel.show` in `StationSettingsWindow.askTheRailway`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAStationTrainsCannotLeaveSaysSoUnderThePicture() throws Exception
+    {
+        TileKey square = named("TopR1ParkLong");
+        StationSettingsWindow window = StationDoors.open(panel, square);
+        JLabel problem = StationDoors.part(window, "station.matrixProblem", JLabel.class);
+
+        StationDoors.press(window, "station.preset.STATION");
+        StationDoors.current(window);
+
+        String said = I18n.f("autosetup.ui.checkStationAtTheEndOfALine", Components.onTheEventThread(() -> session.describeTile(square)))
+            .replaceAll("\\s+", " ");
+
+        assertTrue(Components.onTheEventThread(problem::isVisible), "no warning under the picture for a station trains cannot leave");
+        assertTrue(StationDoors.said(window, "station.matrixProblem").contains(said), "the warning is not the setup check's: "
+            + StationDoors.said(window, "station.matrixProblem"));
+
+        StationDoors.press(window, "station.preset.TERMINUS");
+        StationDoors.current(window);
+
+        assertFalse(Components.onTheEventThread(problem::isVisible), "the warning stayed once trains could leave");
     }
 
     /**
@@ -1159,7 +1195,7 @@ public class testTheAutonomyEditorsTriageNotes
     /** A guard's Remove item, as its drop-down names the signal. */
     private static String removing(TileKey signal)
     {
-        return I18n.f("layout.ui.menuRemoveLocomotive", Components.onTheEventThread(() ->
+        return I18n.f("autosetup.ui.optionRemoveOne", Components.onTheEventThread(() ->
             String.valueOf(session.getGraph().getTiles().get(signal).getAddress())));
     }
 
