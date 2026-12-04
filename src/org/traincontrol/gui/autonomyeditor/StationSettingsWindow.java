@@ -757,17 +757,20 @@ public final class StationSettingsWindow extends StationWindowBase
 
         JButton unavailableChoose = flat("station.unavailableChoose", "autosetup.ui.stationChoose");
 
-        // Pick on the Diagram... grayed where the checklist would be empty (MT-376)
-        unavailableChoose.addActionListener(e -> dropDown(unavailableChoose,
-            !editor.prompts.blockerChoices(tile).isEmpty(), () -> editor.armBlockerPick(tile),
-            "autosetup.ui.optionChooseFromList", () -> editor.promptBlockingPoints(tile),
-            editor.session.getStore().getBlockingPoints(tile), editor::describeTile, one ->
+        unavailableChoose.addActionListener(e ->
         {
-            List<TileKey> held = new ArrayList<>(editor.session.getStore().getBlockingPoints(tile));
-            held.remove(one);
-            editor.session.getStore().setBlockingPoints(tile, held);
-            editor.placementChanged(null);
-        }));
+            List<TileKey> choices = new ArrayList<>();
+            editor.prompts.promptBlockingPoints(tile, choices);
+            dropDown(unavailableChoose, !choices.isEmpty(), () -> editor.armBlockerPick(tile),
+                "autosetup.ui.optionChooseFromList", () -> editor.prompts.promptBlockingPoints(tile, null),
+                editor.session.getStore().getBlockingPoints(tile), editor::describeTile, one ->
+            {
+                List<TileKey> held = new ArrayList<>(editor.session.getStore().getBlockingPoints(tile));
+                held.remove(one);
+                editor.session.getStore().setBlockingPoints(tile, held);
+                editor.placementChanged(null);
+            });
+        });
 
         rowOf("autosetup.ui.stationUnavailable", "unavailable", fitted(unavailable, withReset(unavailableChoose,
             unavailableReset, otherControls)), null, otherControls);

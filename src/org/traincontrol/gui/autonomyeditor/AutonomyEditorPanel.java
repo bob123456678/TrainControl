@@ -3298,11 +3298,6 @@ public class AutonomyEditorPanel extends JPanel
     /** One station's row height in the blocked-points picker, and so one wheel notch. */
     static final int BLOCKED_ROW_HEIGHT = 24;
 
-    void promptBlockingPoints(TileKey station)
-    {
-        prompts.promptBlockingPoints(station);
-    }
-
     /**
      * The Pick on the Diagram button as the "nothing to list" message shows it, grayed (MT-376), for a test.
      * @return a disabled button carrying the option's own words
