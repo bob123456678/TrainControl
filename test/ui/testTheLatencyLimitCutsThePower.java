@@ -154,6 +154,7 @@ public class testTheLatencyLimitCutsThePower
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
         {
+            // Power and run are set directly: WindowRailway's simulation does not echo power, and a real run is out of scope
             power.setBoolean(model, powerOn);
             run.setBoolean(layout, running);
 
@@ -162,9 +163,16 @@ public class testTheLatencyLimitCutsThePower
             // The dialog is shown later on the event thread, and answered from the watcher
             for (int turn = 0; turn < 3; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            answering.awaitAsked(powerOn && running && latency > LIMIT ? 1 : 0, 5000);
+            // A dialog the check queued is open by now (modal, so the turns above ran inside it): count it, let it be answered
+            int shown = 0;
+            for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof java.awt.Dialog && w.isShowing()) shown++;
+
+            answering.awaitAsked(Math.max(shown, powerOn && running && latency > LIMIT ? 1 : 0), 5000);
 
             for (int turn = 0; turn < 3; turn++) SwingUtilities.invokeAndWait(() -> { });
+
+            for (java.awt.Window w : java.awt.Window.getWindows())
+                assertTrue(!(w instanceof java.awt.Dialog) || !w.isShowing(), "a dialog was left open: " + w);
 
             out.asked = new ArrayList<>(answering.asked());
         }
