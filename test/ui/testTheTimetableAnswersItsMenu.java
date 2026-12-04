@@ -342,9 +342,7 @@ public class testTheTimetableAnswersItsMenu
         final AbstractButton execute = executeButton();
 
         // Yes to the warning about armed conditional routes, which the snapshot's routes may raise first; OK to the rest
-        try (Answering answering = Answering.start(message ->
-            message.equals(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"))
-                ? Answering.press(I18n.t("ui.yes")) : Answering.pressAt(0)))
+        try (Answering answering = yesToTheArmedRoutes())
         {
             Components.select(execute);
 
@@ -420,10 +418,276 @@ public class testTheTimetableAnswersItsMenu
     }
 
     /**
-     * Puts the train on the platform, makes its timetable one journey to the far station, sets every accessory on the
-     * way the other way round, and presses Execute Timetable.
+     * Execute Timetable, answered No to the warning about an armed route, starts nothing and gives the button back:
+     * declining the warning once left it greyed for the session.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `this.executeTimetable.setEnabled(true);` after
+     * `!conditionalRoutesAccepted(this)`.
      */
-    private static List<Edge> runFromThePlatform() throws Exception
+    @Test
+    public void testExecuteTimetableDeclinedAtTheArmedRouteWarningGivesTheButtonBack() throws Exception
+    {
+        twoEntries(false);
+
+        final String armed = "TT menu armed";
+
+        assertTrue(model.newRoute(armed, new ArrayList<>(), 0, org.traincontrol.base.Route.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: no route made");
+
+        ((org.traincontrol.marklin.MarklinRoute) model.getRoute(armed)).enable();
+
+        // Asked once a session: forget an earlier Yes
+        Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", false);
+
+        powerOn();
+
+        final AbstractButton execute = executeButton();
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.no"))))
+        {
+            Components.select(execute);
+
+            Components.press(execute);
+
+            assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Execute Timetable did not ask about the armed route");
+
+            assertEquals(answering.asked().get(0), I18n.t("route.ui.confirmConditionalRoutesActiveProceed"));
+
+            Components.settle();
+        }
+        finally
+        {
+            model.deleteRoute(armed);
+        }
+
+        assertTrue(railway().getActiveLocomotives().isEmpty(), "Execute Timetable sent a train after No");
+
+        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after the warning was"
+            + " declined, and nothing gives it back");
+    }
+
+    /**
+     * Execute Timetable pressed while the trains are still stopping says to wait, starts nothing, and keeps the button.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `this.executeTimetable.setEnabled(true);` after the
+     * `WAIT_FOR_THE_TRAINS` message.
+     */
+    @Test
+    public void testExecuteTimetableWhileTheTrainsRunSaysToWait() throws Exception
+    {
+        twoEntries(false);
+
+        powerOn();
+
+        final AbstractButton execute = executeButton();
+
+        Reflect.set(TrainControlUI.class, ui, "stagingFlowActive", true);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            pressTheHandler();
+
+            assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Execute Timetable said nothing while the trains run");
+
+            assertEquals(answering.asked().get(0), I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"));
+
+            Components.settle();
+        }
+        finally
+        {
+            Reflect.set(TrainControlUI.class, ui, "stagingFlowActive", false);
+        }
+
+        assertTrue(railway().getActiveLocomotives().isEmpty(), "Execute Timetable sent a train while others were still"
+            + " stopping");
+
+        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after saying to wait");
+    }
+
+    /**
+     * A failure while Execute Timetable prepares the run is logged, starts nothing, and gives the button back.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `this.executeTimetable.setEnabled(true);` in
+     * `catch (RuntimeException gate)`.
+     */
+    @Test
+    public void testExecuteTimetableWhoseGateFailsStartsNothingAndGivesTheButtonBack() throws Exception
+    {
+        final List<Edge> way = timetableFromThePlatform();
+
+        powerOn();
+
+        // Non-atomic over unmeasured track and trains: the gate has to write the safe setting, and say so in the log
+        railway().setAtomicRoutes(false);
+
+        final String boom = "TT menu gate failure";
+
+        final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
+
+        final String prefix = key.substring(0, key.indexOf("{0}"));
+
+        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        final java.util.logging.Handler failing = new java.util.logging.Handler()
+        {
+            @Override
+            public void publish(java.util.logging.LogRecord record)
+            {
+                if (record.getMessage() != null && record.getMessage().startsWith(prefix) && logged.isEmpty())
+                {
+                    logged.add(record.getMessage());
+
+                    throw new IllegalStateException(boom);
+                }
+            }
+
+            @Override
+            public void flush()
+            {
+            }
+
+            @Override
+            public void close()
+            {
+            }
+        };
+
+        final AbstractButton execute = executeButton();
+
+        assertTrue(!railway().unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every track has a length,"
+            + " so the gate has nothing to say");
+
+        logger.addHandler(failing);
+
+        try (Answering answering = yesToTheArmedRoutes())
+        {
+            Components.select(execute);
+
+            Components.press(execute);
+
+            assertTrue(Components.waitFor(() -> !logged.isEmpty(), PATIENCE_MS), "the gate did not fail, or was not"
+                + " logged: " + answering.asked());
+
+            Components.settle();
+        }
+        finally
+        {
+            logger.removeHandler(failing);
+        }
+
+        assertTrue(railway().getActiveLocomotives().isEmpty() && !way.isEmpty(), "Execute Timetable ran after its gate"
+            + " failed");
+
+        assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after its gate failed");
+    }
+
+    /**
+     * A timetable run that gives up at an entry for no reason a sentence can name says which entry, and the button comes
+     * back.  Another train stands on where the entry ends, so the move is refused until the run gives up.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, `stoppedAt + 1` to `stoppedAt` in the `errorTimetableStopped`
+     * message.
+     */
+    @Test
+    public void testTheTimetableThatGivesUpSaysWhichEntryItStoppedAt() throws Exception
+    {
+        final List<Edge> way = timetableFromThePlatform();
+
+        powerOn();
+
+        final String blocker = "TT menu blocker";
+
+        if (model.getLocByName(blocker) == null) model.newMM2Locomotive(blocker, 67);
+
+        model.getLocByName(blocker).setPreferredSpeed(30);
+
+        assertTrue(railway().moveLocomotive(blocker, DESTINATION, false), "precondition: no train could be put on"
+            + " the entry's destination");
+
+        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+
+        Layout.TIMETABLE_STUCK_MS = 1500;
+
+        final AbstractButton execute = executeButton();
+
+        final String said = I18n.f("autolayout.ui.errorTimetableStopped", 1);
+
+        try (Answering answering = yesToTheArmedRoutes())
+        {
+            Components.select(execute);
+
+            Components.press(execute);
+
+            assertTrue(Components.waitFor(() -> answering.asked().contains(said), 60000), "the timetable did not say"
+                + " where it stopped: " + answering.asked() + " for a path of " + way.size() + " edges");
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(execute::isEnabled), PATIENCE_MS),
+                "Execute Timetable is not given back after the run gave up");
+
+            assertTrue(Components.waitFor(() -> !railway().isRunning(), PATIENCE_MS), "the run did not end");
+
+            Components.settle();
+        }
+        finally
+        {
+            Layout.TIMETABLE_STUCK_MS = stuckWas;
+
+            railway().moveLocomotive(null, DESTINATION, false);
+
+            model.deleteLoc(blocker);
+        }
+    }
+
+    /**
+     * The row under a right-click is what the window reports: its index and its entry, and nothing for a point past the
+     * last row or no click at all.
+     *
+     * MUTATION: in `getTimetableIndexAtCursor`, `return -1;` to `return 0;`, and in `getTimetableEntryAtCursor`,
+     * `.get(this.timetable.rowAtPoint(evt.getPoint()))` to `.get(0)`.
+     */
+    @Test
+    public void testTheRowUnderTheCursorIsTheEntryTheWindowReports() throws Exception
+    {
+        final List<TimetablePath> entries = twoEntries(false);
+
+        final JTable table = timetableTable();
+
+        final java.awt.Rectangle second = Components.onTheEventThread(() -> table.getCellRect(1, 1, true));
+
+        final java.awt.event.MouseEvent onSecond = clickAt(table, second.x + 4, (int) second.getCenterY());
+
+        assertEquals(ui.getTimetableIndexAtCursor(onSecond), 1, "the second row's click reads another row");
+
+        assertSame(ui.getTimetableEntryAtCursor(onSecond), entries.get(1), "the second row's click reads another entry");
+
+        final java.awt.event.MouseEvent below = clickAt(table, second.x + 4, second.y + 20 * second.height);
+
+        assertEquals(ui.getTimetableIndexAtCursor(below), -1, "a click below the last row reads a row");
+
+        assertEquals(ui.getTimetableEntryAtCursor(below), null, "a click below the last row reads an entry");
+
+        assertEquals(ui.getTimetableIndexAtCursor(null), -1, "no click reads a row");
+
+        assertEquals(ui.getTimetableEntryAtCursor(null), null, "no click reads an entry");
+    }
+
+    private static java.awt.event.MouseEvent clickAt(JTable table, int x, int y)
+    {
+        return new java.awt.event.MouseEvent(table, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+            x, y, 1, true, java.awt.event.MouseEvent.BUTTON3);
+    }
+
+    /** Presses Execute Timetable's handler, which a greyed button would not take, on the event thread. */
+    private static void pressTheHandler() throws Exception
+    {
+        Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "executeTimetableActionPerformed",
+            java.awt.event.ActionEvent.class).invoke(ui, new Object[] {null}));
+    }
+
+    /** Puts the train on the platform and makes its timetable one journey to the far station, accessories set the other way. */
+    private static List<Edge> timetableFromThePlatform() throws Exception
     {
         final Layout railway = railway();
 
@@ -453,15 +717,23 @@ public class testTheTimetableAnswersItsMenu
 
         railway.setTimetable(new ArrayList<>(Arrays.asList(entry)));
 
-        if (!model.getPowerState()) model.go();
+        return way;
+    }
 
-        assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power is not on");
+    /** The same, and presses Execute Timetable, and waits for the run to end. */
+    private static List<Edge> runFromThePlatform() throws Exception
+    {
+        final List<Edge> way = timetableFromThePlatform();
+
+        final Layout railway = railway();
+
+        final TimetablePath entry = railway.getTimetable().get(0);
+
+        powerOn();
 
         final AbstractButton execute = executeButton();
 
-        try (Answering answering = Answering.start(message ->
-            message.equals(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"))
-                ? Answering.press(I18n.t("ui.yes")) : Answering.pressAt(0)))
+        try (Answering answering = yesToTheArmedRoutes())
         {
             Components.select(execute);
 
@@ -488,6 +760,20 @@ public class testTheTimetableAnswersItsMenu
     }
 
     // ---------------------------------------------------------------- the fixture
+
+    /** Yes to the warning about armed conditional routes, which the snapshot's routes may raise; OK to the rest. */
+    private static Answering yesToTheArmedRoutes()
+    {
+        return Answering.start(message -> message.equals(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"))
+            ? Answering.press(I18n.t("ui.yes")) : Answering.pressAt(0));
+    }
+
+    private static void powerOn() throws Exception
+    {
+        if (!model.getPowerState()) model.go();
+
+        assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power is not on");
+    }
 
     private static Layout railway()
     {
