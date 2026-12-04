@@ -1253,4 +1253,47 @@ public class testMessageBundles
         assertTrue(said.contains("autonomy settings"), "the exit warning does not say that changes to the autonomy"
             + " settings are lost too, though the exit saves nothing while trains run (RSA49-C1): " + said);
     }
+
+    /**
+     * A locomotive card's second line on the Autonomy tab fits its card in every language (OB-559): with the main window
+     * at its least size, three cards to a row and a scroll bar, the line has 229 px on Java 8 (231 on Java 21), less the
+     * mark it can carry beside it (the house 18 px, the house and the (i) 35 px).  5.7 px a character was the densest of
+     * these texts before OB-559, a guide that keeps natural text in the room: 40, 37 or 34 characters.  The pixels are
+     * guaranteed by `ui.testEveryLanguageFitsTheEditors.testTheLocomotiveCardsFitInEveryLanguage`, which measures them.
+     *
+     * MUTATION: put back the English "Locomotive is not placed on the track diagram.", and this fails.
+     */
+    @Test
+    public void testALocomotiveCardsLineFitsTheCard() throws Exception
+    {
+        Map<String, Integer> mark = new java.util.LinkedHashMap<>();
+
+        mark.put("autolayout.ui.locNotOnGraph", 0);
+        mark.put("autolayout.ui.noActivePath", 18);
+        mark.put("autolayout.ui.doubleClickExecute", 18);
+        mark.put("autolayout.ui.noAvailPaths", 35);
+
+        File[] files = new File("src" + BUNDLE_DIR).listFiles((folder, name) -> name.matches("messages.*\\.properties"));
+        List<String> over = new ArrayList<>();
+
+        assertEquals(files == null ? 0 : files.length, 8, "precondition: the eight bundles");
+
+        for (File file : files)
+        {
+            java.util.Properties values = valuesOf(file);
+
+            for (Map.Entry<String, Integer> key : mark.entrySet())
+            {
+                String text = values.getProperty(key.getKey());
+                int cap = (int) ((229 - key.getValue()) / 5.7);
+
+                assertNotNull(text, file.getName() + " has no " + key.getKey());
+
+                if (text.length() > cap) over.add(file.getName() + " " + key.getKey() + ": " + text.length()
+                    + " characters, at most " + cap + ": " + text);
+            }
+        }
+
+        assertTrue(over.isEmpty(), "a locomotive card's line is too long for the card:\n" + String.join("\n", over));
+    }
 }
