@@ -882,7 +882,13 @@ public class testDownloadAndUpdateFromAJar
             TrainControlUI.LATEST_VERSION = VERSION;
         }
 
-        assertEquals(said, Collections.singletonList(I18n.f("ui.update.errorFailed", "java.lang.NullPointerException")));
+        // Java 14 and later word the exception after its name ("...NullPointerException: Cannot invoke ..."); the
+        // program's message is as it was, so on Java 9+ the worded one passes too
+        String[] around = I18n.f("ui.update.errorFailed", "java.lang.NullPointerException\u0001").split("\u0001");
+        boolean worded = !System.getProperty("java.specification.version").startsWith("1.") && said.size() == 1
+            && said.get(0).startsWith(around[0] + ": ") && said.get(0).endsWith(around[1]);
+
+        if (!worded) assertEquals(said, Collections.singletonList(around[0] + around[1]));
         assertEquals(requests.get(), before, "something was downloaded");
 
         assertTheJarAndTheProgramAreAsTheyWere();

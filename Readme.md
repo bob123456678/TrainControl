@@ -469,6 +469,9 @@ Tab icons provided by Freepik.
     - New Features
         - Interface
             - On the `Functions` tab of `Locomotive Settings`, the arrow that clears the preset now sits in the table's `Preset` heading, and the `Save Active Functions as Preset` button is gone: tick `Preset` and press `Save` instead, or use the same item on the key menu.
+    - Bug Fixes
+        - Interface
+            - Fixed a bug where the list of possible duplicates was cut off, and some buttons were a little shorter than the others, when you ran TrainControl on a newer Java version, in `Import from CSV...`, the `Layout` tab and the keyboard tab.
 * v3.1.4 [12/03/2026]
     - New Features
         - Autonomy
