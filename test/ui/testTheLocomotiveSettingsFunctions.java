@@ -14,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -31,6 +32,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.InfoMark;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.HandPointer;
@@ -124,13 +126,12 @@ public class testTheLocomotiveSettingsFunctions
     // The table and its buffer
 
     /**
-     * A row's icon dropdown opens a list with six columns of icons across, as the old function dialog's did, and the
-     * preset button says Active (MT-924).
+     * A row's icon dropdown opens a list with six columns of icons across, as the old function dialog's did (MT-924).
      *
      * MUTATION: take the popup-widening listener out of `IconCell`, and the list is two columns wide.
      */
     @Test
-    public void testTheIconDropdownShowsSixColumnsAndThePresetButtonSaysActive() throws Exception
+    public void testTheIconDropdownShowsSixColumns() throws Exception
     {
         JComboBox<?> combo = SettingsWindow.inEditor(0, 1, "functions.iconCombo", JComboBox.class);
 
@@ -154,8 +155,6 @@ public class testTheLocomotiveSettingsFunctions
         });
 
         assertEquals(columns, 6, "the icon dropdown does not show six columns of icons");
-
-        assertEquals(SettingsWindow.part("functions.useCurrent", JButton.class).getText(), "Save Active Functions as Preset");
     }
 
 
@@ -804,29 +803,20 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
-     * The preset ticks, Use Current Functions as Preset and Clear Preset change the table; Save writes the preset and
-     * Cancel does not.
+     * The preset ticks and Clear Preset change the table; Save writes the preset and Cancel does not.
      *
-     * MUTATION: write the preset from the buttons, or tick the functions that are off, and this fails.
+     * MUTATION: write the preset from a tick or from Clear Preset, and this fails.
      */
     @Test
     public void testThePresetWaitsForSave() throws Exception
     {
-        loc.setF(1, true);
-        loc.setF(F, true);
-
-        assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(F), WAIT));
-
-        press("functions.useCurrent");
+        tick(1);
+        tick(2);
 
         JTable table = table();
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.TRUE);
-        assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.TRUE);
-        assertEquals(Components.onTheEventThread(() -> table.getValueAt(2, 3)), Boolean.FALSE, "a function that is off was ticked");
-        assertFalse(saved(1), "Use Current Functions as Preset wrote before Save");
-
-        tick(2);
+        assertFalse(saved(1), "a preset tick wrote before Save");
 
         press("functions.clearPreset");
 
@@ -912,25 +902,100 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
-     * Use Current Functions as Preset says what every row holds too: a function now off leaves the preset, though the
-     * key menu saved it while the window was open.
+     * The tab has no button that makes the functions on now the preset, as Save does that (FR-293); the key menu keeps
+     * its own.
      *
-     * MUTATION: drop `wholePreset = true` from Use Current in `LocomotiveFunctionsTab.buttons`, and this fails.
+     * MUTATION: put a `loc.ui.menuSaveFunctionsAsPreset` button back in `LocomotiveFunctionsTab.buttons`, and this fails.
      */
-    @Test(timeOut = 120000)
-    public void testUseCurrentDropsATickSavedFromTheKeyMenuWhileOpen() throws Exception
+    @Test
+    public void testTheTabHasNoActiveFunctionsAsPresetButton() throws Exception
     {
-        presetFromTheKeyMenu(5);
+        String label = I18n.t("loc.ui.menuSaveFunctionsAsPreset");
 
-        loc.setF(5, false);
+        assertNull(Components.find(SettingsWindow.showing().getContentPane(), JButton.class, b -> label.equals(b.getText())),
+            "the Functions tab still has " + label);
+    }
 
-        assertTrue(Components.waitFor(() -> !loc.getF(5), WAIT));
+    /**
+     * Clear Preset is the small arrow in the Preset column's heading, right of its name, and the preset's (i) is right
+     * of it, both within the heading's height, which stays the height of a heading with nothing in it, and the column
+     * never drags too narrow for all three; the (i) is the tab's only one, so the button row's right is empty, and a
+     * click shows its sentence; a click on the arrow clears every tick, as before (FR-293, D279).
+     *
+     * MUTATION: leave `clearPreset` or the (i) in the button row in `LocomotiveFunctionsTab.buttons`, give the arrow
+     * the 18 pixel icon, place it from the left of the column, or drop the (i) from the Preset column's `setMinWidth`,
+     * and this fails.
+     */
+    @Test
+    public void testClearPresetSitsInThePresetHeading() throws Exception
+    {
+        JTable table = table();
+        JButton clear = SettingsWindow.part("functions.clearPreset", JButton.class);
+        javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
 
-        press("functions.useCurrent");
+        assertTrue(Components.onTheEventThread(() -> clear.getParent() == header), "Clear Preset is not in the table's heading");
 
-        SettingsWindow.press(SettingsWindow.save());
+        int plain = Components.onTheEventThread(() ->
+        {
+            javax.swing.table.JTableHeader bare = new JTable(new Object[0][1], new Object[] { "Preset" }).getTableHeader();
 
-        assertTrue(Components.waitFor(() -> !saved(5), WAIT), "Use Current and Save kept a function that is off in the preset");
+            bare.setFont(header.getFont());
+
+            return bare.getPreferredSize().height;
+        });
+        Rectangle cell = Components.onTheEventThread(() -> header.getHeaderRect(3));
+        Rectangle arrow = Components.onTheEventThread(clear::getBounds);
+        int name = Components.onTheEventThread(() -> header.getFontMetrics(header.getFont())
+            .stringWidth(table.getColumnName(3)));
+
+        assertEquals((int) Components.onTheEventThread(header::getHeight), plain, "the heading is not a plain heading's height");
+        assertTrue(cell.contains(arrow), "Clear Preset at " + arrow + " is not inside the Preset heading " + cell);
+        assertTrue(arrow.height < cell.height, "Clear Preset is " + arrow.height + " tall in a " + cell.height + " heading");
+        assertTrue(clear.getIcon().getIconHeight() < SettingsWindow.part("functions.resetAll", JButton.class).getIcon()
+            .getIconHeight(), "Clear Preset's arrow is not smaller than Reset All's");
+        assertTrue(arrow.x >= cell.x + (cell.width + name) / 2, "Clear Preset covers the Preset heading's name");
+        assertTrue(Components.onTheEventThread(() -> table.getColumnModel().getColumn(3).getMinWidth()) >= name + 2 * arrow.width,
+            "the Preset column drags narrower than its name and Clear Preset");
+        assertTrue(Components.onTheEventThread(() -> SwingUtilities.getDeepestComponentAt(header,
+            (int) arrow.getCenterX(), (int) arrow.getCenterY()) == clear), "something covers Clear Preset");
+        assertEquals(Components.onTheEventThread(clear::getToolTipText), I18n.t("loc.ui.settingsClearPreset"));
+
+        java.util.List<JLabel> marks = Components.onTheEventThread(() -> Components.all(table.getParent().getParent().getParent(),
+            JLabel.class, l -> l.getIcon() == InfoMark.icon()));
+
+        assertEquals(marks.size(), 1, "the Functions tab has " + marks.size() + " (i) marks");
+
+        JLabel mark = marks.get(0);
+        Rectangle info = Components.onTheEventThread(mark::getBounds);
+
+        assertTrue(Components.onTheEventThread(() -> mark.getParent() == header), "the preset's (i) is not in the table's heading");
+        assertTrue(cell.contains(info) && info.x >= arrow.x + arrow.width, "the (i) at " + info + " is not right of Clear Preset"
+            + " in the Preset heading " + cell);
+        assertTrue(Components.onTheEventThread(() -> table.getColumnModel().getColumn(3).getMinWidth()) >= name + 2 * (arrow.width
+            + info.width), "the Preset column drags narrower than its name, Clear Preset and the (i)");
+        assertTrue(Components.onTheEventThread(() -> SwingUtilities.getDeepestComponentAt(header,
+            (int) info.getCenterX(), (int) info.getCenterY()) == mark), "something covers the (i)");
+        assertEquals(Components.onTheEventThread(mark::getToolTipText),
+            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(I18n.t("loc.ui.settingsFunctionsHint")));
+
+        Mouse.click(mark);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Arrays.stream(java.awt.Window.getWindows())
+            .anyMatch(w -> w.isShowing() && Components.find(w, javax.swing.JToolTip.class,
+                tip -> tip.isShowing() && tip.getComponent() == mark) != null)), 1000), "a click on the (i) showed no tooltip");
+        Mouse.exit(mark);
+
+        tick(1);
+        tick(F);
+
+        assertTrue(Components.onTheEventThread(clear::isEnabled), "a tick did not light Clear Preset");
+
+        Mouse.click(clear);
+        Components.settle();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.FALSE, "the click left F1's tick");
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.FALSE, "the click left F3's tick");
+        assertFalse(Components.onTheEventThread(clear::isEnabled), "Clear Preset stayed lit with no tick");
     }
 
     /**

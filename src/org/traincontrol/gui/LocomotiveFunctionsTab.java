@@ -121,14 +121,15 @@ final class LocomotiveFunctionsTab extends JPanel
     private final IconCell iconRenderer;
     private final IconCell iconEditor;
     private final JButton copyIcons = button("");
-    private final JButton resetAll = revertButton("functions.resetAll", "loc.ui.resetAllCustomizations");
-    private final JButton clearPreset = revertButton("functions.clearPreset", "loc.ui.settingsClearPreset");
+    private final JButton resetAll = revertButton("functions.resetAll", "loc.ui.resetAllCustomizations", 18);
+    private final JButton clearPreset = revertButton("functions.clearPreset", "loc.ui.settingsClearPreset", 14);
+    private final JLabel presetMark = InfoMark.label(I18n.t("loc.ui.settingsFunctionsHint"));
     private final Timer spinner = new Timer(100, e -> turn());
     private int phase;
     private boolean reset;
     private boolean copied;
 
-    /** Set by the preset buttons, which say what every row holds: Save then writes every row's tick. */
+    /** Set by Clear Preset, which says what every row holds: Save then writes every row's tick. */
     private boolean wholePreset;
 
     /** What Copy Icons took, for the rows a bigger decoder type adds afterwards. */
@@ -165,6 +166,22 @@ final class LocomotiveFunctionsTab extends JPanel
 
         table = new JTable(model);
         table.setName("functions.table");
+        // The Preset heading holds Clear Preset and the (i), right of its name (FR-293); its height is the renderer's
+        table.setTableHeader(new javax.swing.table.JTableHeader(table.getColumnModel())
+        {
+            @Override
+            public void doLayout()
+            {
+                java.awt.Rectangle cell = getHeaderRect(3);
+                Dimension size = clearPreset.getPreferredSize(), mark = presetMark.getPreferredSize();
+                int x = cell.x + (cell.width + presetHeadingWidth()) / 2 + gap;
+
+                clearPreset.setBounds(x, cell.y + (cell.height - size.height) / 2, size.width, size.height);
+                presetMark.setBounds(x + size.width + gap, cell.y + (cell.height - mark.height) / 2, mark.width, mark.height);
+            }
+        });
+        table.getTableHeader().add(clearPreset);
+        table.getTableHeader().add(presetMark);
         table.setRowHeight(TrainControlUI.BUTTON_ICON_WIDTH + 8);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
@@ -185,6 +202,9 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
         table.getColumnModel().getColumn(2).setPreferredWidth(110);
         table.getColumnModel().getColumn(3).setPreferredWidth(70);
+        // A drag on the heading's edge stops where the name, the arrow and the (i) still fit
+        table.getColumnModel().getColumn(3).setMinWidth(presetHeadingWidth()
+            + 2 * (clearPreset.getPreferredSize().width + presetMark.getPreferredSize().width + 2 * gap));
         table.getColumnModel().getColumn(TEST).setPreferredWidth(70);
 
         // The Test column's cell is the target: a press anywhere in it switches the function
@@ -281,20 +301,18 @@ final class LocomotiveFunctionsTab extends JPanel
         return trigger == Locomotive.FUNCTION_PULSE ? 1 : 0;
     }
 
+    /** Between the Preset column's name and Clear Preset. */
+    private final int gap = com.formdev.flatlaf.util.UIScale.scale(2);
+
+    /** The width of the Preset column's name in the heading, which Clear Preset sits right of. */
+    private int presetHeadingWidth()
+    {
+        return table.getFontMetrics(table.getTableHeader().getFont()).stringWidth(model.getColumnName(3));
+    }
+
     private JPanel buttons()
     {
-        JButton useCurrent = button(I18n.t("loc.ui.menuSaveFunctionsAsPreset"));
-
-        useCurrent.setName("functions.useCurrent");
         copyIcons.setName("functions.copyIcons");
-
-        useCurrent.addActionListener(e ->
-        {
-            for (Row r : everyRow()) r.preset = r.function < loc.getNumF() && loc.getF(r.function);
-
-            wholePreset = true;
-            changed();
-        });
 
         clearPreset.addActionListener(e ->
         {
@@ -311,19 +329,12 @@ final class LocomotiveFunctionsTab extends JPanel
         refreshReverts();
         resetAll.addActionListener(e -> resetEverything());
 
-        // One row: the copy on the left, the preset on the right
+        // One row, on the left: the copy and its revert
         JPanel copyGroup = group(copyIcons, resetAll);
-        JPanel presetGroup = group(InfoMark.label(I18n.t("loc.ui.settingsFunctionsHint")), useCurrent, clearPreset);
 
         copyGroup.setName("functions.copyGroup");
-        presetGroup.setName("functions.presetGroup");
 
-        JPanel row = new JPanel(new BorderLayout(12, 0));
-
-        row.add(copyGroup, BorderLayout.WEST);
-        row.add(presetGroup, BorderLayout.EAST);
-
-        return row;
+        return copyGroup;
     }
 
     /** Components side by side with a 4 pixel gap and none at the ends, so the row's edges line up with the table's. */
@@ -536,7 +547,7 @@ final class LocomotiveFunctionsTab extends JPanel
         if (table.isEditing()) table.getCellEditor().stopCellEditing();
     }
 
-    /** The width the button row needs to keep its two groups apart, inside the tab's border. */
+    /** The width the button row needs, inside the tab's border. */
     int buttonRowWidth()
     {
         return buttonRow.getPreferredSize().width + getInsets().left + getInsets().right;
@@ -562,9 +573,9 @@ final class LocomotiveFunctionsTab extends JPanel
         resetAll.setEnabled(loc.isCustomFunctions() || reset);
     }
 
-    private static JButton revertButton(String name, String tipKey)
+    private static JButton revertButton(String name, String tipKey, int unscaled)
     {
-        int size = com.formdev.flatlaf.util.UIScale.scale(18);
+        int size = com.formdev.flatlaf.util.UIScale.scale(unscaled);
         JButton b = new JButton(RowIcons.revert(size, UiStyle.BLUE));
 
         b.setDisabledIcon(RowIcons.revert(size, new java.awt.Color(175, 175, 175)));
