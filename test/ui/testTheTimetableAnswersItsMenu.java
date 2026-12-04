@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import javax.swing.AbstractButton;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -29,6 +30,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.Mouse;
 import support.Reflect;
 
 /**
@@ -850,14 +852,17 @@ public class testTheTimetableAnswersItsMenu
         return Components.popupShowing();
     }
 
-    /** Presses the item of a menu that says this. */
+    /**
+     * Chooses the item of a menu that says this, as a click does: the menu closes first, so its question never opens
+     * under the menu still showing (flakes.tsv row 17).
+     */
     private static void press(JPopupMenu menu, String key)
     {
-        AbstractButton item = Components.withText(menu, I18n.t(key));
+        JMenuItem item = Components.itemNamed(menu, I18n.t(key));
 
         assertNotNull(item, "the timetable's menu has no " + I18n.t(key));
 
-        Components.press(item);
+        Mouse.choose(item);
     }
 
     /**
