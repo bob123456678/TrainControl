@@ -32,10 +32,7 @@ final class EditorSignals
         return guard == AutonomyEditorPanel.Guard.ENTRY ? editor.session.getEntrySignals(station) : editor.session.getProtectingSignals(station);
     }
 
-    /**
-     * Hands the next click to this guard's list (FR-283); Station Settings steps aside until the pick ends, its outline of
-     * the paired signals kept (MT-956).  The track diagram has no grid to click on: the editor opens at the square instead.
-     */
+    /** Hands the next click to this guard's list (FR-283); the track diagram, with no grid, opens the editor instead. */
     void armGuardPick(AutonomyEditorPanel.Guard guard, TileKey station)
     {
         if (editor.needsTheGrid(station)) return;
@@ -46,14 +43,7 @@ final class EditorSignals
         editor.refresh();
     }
 
-    /**
-     * Finds signals by the addresses written on them and adds them.  The LOGICAL address, the number the user sees
-     * everywhere, taken off the diagram component (the control station subtracts one to reach the accessory).  SEVERAL
-     * at once, separated by commas or spaces; every address that resolves is added and the rest are reported together
-     * at the end, since stopping at the first would throw away the good ones typed after it.
-     *
-     * @param station the station's square
-     */
+    /** Adds the signals at the logical addresses typed, several at once; the rest are reported together at the end. */
     void pairSignalsByAddress(AutonomyEditorPanel.Guard guard, TileKey station)
     {
         String typed = JOptionPane.showInputDialog(editor.owner(),
@@ -100,8 +90,6 @@ final class EditorSignals
 
         if (!found.isEmpty()) editor.refresh();
 
-        // Said once, however many went wrong, and after the good ones have been taken: a dialog per bad address would be
-        // a row of them to dismiss before seeing whether anything worked.
         if (!notNumbers.isEmpty() || !notFound.isEmpty() || !refused.isEmpty())
         {
             StringBuilder trouble = new StringBuilder();
@@ -150,12 +138,7 @@ final class EditorSignals
     }
 
     /**
-     * Adds one signal to a station's protection, and says so in words.  A refusal is RETURNED rather than said, so the
-     * caller can say it where it will be seen (MT-505).
-     *
-     * @param station the station's square
-     * @param signal the signal's square
-     * @param redraw whether to repaint now - false while several are being added at once
+     * Adds one signal to a guard and says so; a refusal is returned for the caller to say where it is seen (MT-505).
      * @return why the signal was refused, or null when it was added
      */
     String addGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, TileKey signal, boolean redraw)
@@ -165,7 +148,6 @@ final class EditorSignals
         if (paired.contains(signal)) return I18n.f("autosetup.ui.signalAlreadyPaired", editor.addressOf(signal));
 
         // NOT THE STATION'S OTHER GUARD (*"make sure the entry guard can never be the same as the exit guard"*).
-        // The store refuses it as well; this is where the operator is told why.
         if (signalsOf(guard == AutonomyEditorPanel.Guard.ENTRY ? AutonomyEditorPanel.Guard.EXIT : AutonomyEditorPanel.Guard.ENTRY, station).contains(signal))
         {
             return I18n.f(guard == AutonomyEditorPanel.Guard.ENTRY ? "autosetup.ui.signalIsTheExitGuard"
@@ -188,12 +170,7 @@ final class EditorSignals
         return null;
     }
 
-    /**
-     * Takes one signal out of a station's protection, and says so in words.
-     *
-     * @param station the station's square
-     * @param signal the signal's square
-     */
+    /** Takes one signal off a guard, and says so. */
     void removeGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, TileKey signal)
     {
         List<TileKey> paired = new ArrayList<>(signalsOf(guard, station));
