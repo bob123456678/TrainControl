@@ -33,7 +33,7 @@ import support.Settle;
  *
  * Nothing here starts TrainControl or the updater, ends this JVM or touches a real jar: every jar is built in a
  * temporary folder, the updater's renames and launcher are handed in, and the lock TrainControl holds is held by this
- * test (except `testALockHeldByAnotherProcessIsSeen`, which starts one plain JVM, `support.HoldsALock`).
+ * test (except the claims that start one plain JVM, `support.HoldsALock`, to hold it).
  *
  * MUTATIONS, each seen red: `backupName` not looking for a free name (the swap claim); `swap` not moving the backup
  * back when the second rename fails (the rollback claim); `waitForTheStart` reading an ended process as started, or
@@ -45,7 +45,9 @@ import support.Settle;
  * or keeping the lock when it does not (the updater-did-not-start claim); `HandOver.exitWith` disarming only after a
  * normal return, or `begin` allowing a second, or `startUpdater` letting go of a lock already held (the one-at-a-time
  * claim); `Request.parse` dropping the Java options (the command-line claim); `downloadTarget` returning the running
- * jar's own name (the download claim).
+ * jar's own name (the download claim).  FR-303 added the error-path claims (a damaged command line, a log or marker
+ * that cannot be written, interrupted waits, a failed or unstartable swap, a held or lost exit lock, a damaged note):
+ * each seen red by making its catch or check throw or do nothing.
  */
 public class testTheUpdaterSwapsTheJar
 {
@@ -406,25 +408,12 @@ public class testTheUpdaterSwapsTheJar
     public void testALockHeldByAnotherProcessIsSeen() throws Exception
     {
         File lock = new File(folder, JarUpdater.LOCK_NAME);
-        File ready = new File(folder, "ready");
         File stop = new File(folder, "stop");
-        File said = new File(folder, "other.log");
 
-        String classes = new File(support.HoldsALock.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-            .getPath();
-
-        String java = new File(new File(System.getProperty("java.home"), "bin"),
-            File.separatorChar == '\\' ? "java.exe" : "java").getPath();
-
-        Process other = new ProcessBuilder(java, "-cp", classes, "support.HoldsALock", lock.getPath(), ready.getPath(),
-            stop.getPath()).redirectErrorStream(true).redirectOutput(said).start();
+        Process other = holdingTheLockInAnotherJvm(lock, stop);
 
         try
         {
-            Settle.until(() -> !(!ready.isFile() && other.isAlive()), 20000);
-
-            assertTrue(ready.isFile(), "precondition: the other JVM did not take the lock: " + read(said));
-
             assertFalse(JarUpdater.waitForLock(lock, 500, 50), "a lock another process holds read as free, so the"
                 + " updater would swap the jar under a running TrainControl");
 
@@ -674,12 +663,7 @@ public class testTheUpdaterSwapsTheJar
 
         try
         {
-            SelfUpdate.startUpdater(jar, download, "3.0.1", "3.0.2", "Updating TrainControl...", (command, where) ->
-            {
-                second[0]++;
-
-                return sayingItRuns(command);
-            }, 5000);
+            startUpdater(counting(second));
 
             fail("a second updater was started while the first one's lock was held");
         }
@@ -707,6 +691,498 @@ public class testTheUpdaterSwapsTheJar
 
         assertEquals(SelfUpdate.downloadTarget(named, "3.0.2"), new File(folder, "TrainControl_v3_0_2_new.jar"),
             "a running jar already named for the new version would be downloaded over");
+    }
+
+    /** Starts one plain JVM that holds `lock` until `stop` appears, and returns once it says it does. */
+    private Process holdingTheLockInAnotherJvm(File lock, File stop) throws Exception
+    {
+        File ready = new File(folder, "ready");
+        File said = new File(folder, "other.log");
+
+        String classes = new File(support.HoldsALock.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+            .getPath();
+
+        String java = new File(new File(System.getProperty("java.home"), "bin"),
+            File.separatorChar == '\\' ? "java.exe" : "java").getPath();
+
+        Process other = new ProcessBuilder(java, "-cp", classes, "support.HoldsALock", lock.getPath(), ready.getPath(),
+            stop.getPath()).redirectErrorStream(true).redirectOutput(said).start();
+
+        Settle.until(() -> !(!ready.isFile() && other.isAlive()), 20000);
+
+        assertTrue(ready.isFile(), "precondition: the other JVM did not take the lock: " + read(said));
+
+        return other;
+    }
+
+    /** `SelfUpdate.startUpdater` for the claim's jar and download, with the starter given. */
+    private void startUpdater(SelfUpdate.ProcessStarter starter) throws java.io.IOException
+    {
+        SelfUpdate.startUpdater(jar, download, "3.0.1", "3.0.2", "Updating TrainControl...", starter, 5000);
+    }
+
+    /** A starter that counts its starts and has the updater say it runs. */
+    private static SelfUpdate.ProcessStarter counting(final int[] starts)
+    {
+        return (command, where) ->
+        {
+            starts[0]++;
+
+            return sayingItRuns(command);
+        };
+    }
+
+    /** A command line the updater did not write is refused, not guessed at: too few arguments, or a count that does not fit. */
+    @Test
+    public void testADamagedCommandLineIsRefused()
+    {
+        List<String> good = request().toArguments();
+
+        assertEquals(good.get(9), "1", "precondition: the option count is not where the claim looks");
+
+        List<String[]> damaged = new ArrayList<>();
+
+        damaged.add(null);
+        damaged.add(good.subList(0, 9).toArray(new String[0]));
+
+        for (String count : new String[] {"9", "-1"})
+        {
+            List<String> bad = new ArrayList<>(good);
+
+            bad.set(9, count);
+
+            damaged.add(bad.toArray(new String[0]));
+        }
+
+        for (String[] args : damaged)
+        {
+            try
+            {
+                JarUpdater.Request.parse(args);
+
+                fail("a damaged command line was taken for a request: " + Arrays.toString(args));
+            }
+            catch (IllegalArgumentException expected)
+            {
+                // refused, which `main` reports and ends on
+            }
+        }
+    }
+
+    /** A log that cannot be written (a folder in its place) does not stop the update, and its lines still reach stderr. */
+    @Test
+    public void testAnUnwritableLogDoesNotStopTheUpdate() throws Exception
+    {
+        java.io.PrintStream was = System.err;
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+
+        System.setErr(new java.io.PrintStream(err, true));
+
+        JarUpdater.Outcome outcome;
+
+        try
+        {
+            outcome = JarUpdater.update(request(), 5000, 10, 1, 0, 5000, launching(new ArrayList<>(),
+                new ArrayList<>(), new ArrayList<>(), NewVersion.SAYS_STARTED_AND_RUNS), rename(),
+                new JarUpdater.Log(folder), null);
+        }
+        finally
+        {
+            System.setErr(was);
+        }
+
+        assertEquals(outcome, JarUpdater.Outcome.UPDATED, "a log that could not be written stopped the update");
+        assertEquals(read(jar), "new");
+        assertTrue(err.toString("UTF-8").contains("TrainControl has closed"), "the line that could not be logged was lost");
+    }
+
+    /** A new version that cannot even be started is taken back out: the old jar returns, is started, and says so once. */
+    @Test
+    public void testANewVersionThatCannotBeStartedIsTakenBackOut() throws Exception
+    {
+        final List<String> started = new ArrayList<>();
+
+        JarUpdater.Launcher refusesTheFirst = (command, where, marker) ->
+        {
+            started.add(read(jarIn(command)));
+
+            if (started.size() == 1) throw new java.io.IOException("no Java here");
+
+            return () -> true;
+        };
+
+        JarUpdater.Outcome outcome = JarUpdater.update(request(), 5000, 10, 1, 0, 5000, refusesTheFirst, rename(), log,
+            null);
+
+        assertEquals(outcome, JarUpdater.Outcome.ROLLED_BACK);
+        assertEquals(started, Arrays.asList("new", "old"), "the old version was not started after the new one failed");
+        assertEquals(read(jar), "old", "the new jar was left under the old one's name");
+        assertEquals(read(download), "new", "the download was lost");
+        assertEquals(backups(), Collections.emptyList(), "a backup was left though the old jar went back");
+        assertEquals(SelfUpdate.takeRollbackNote(folder), new String[] {"3.0.2", "3.0.1", null});
+        assertTrue(read(log.getFile()).contains("could not be started: no Java here"));
+    }
+
+    /** A rollback that cannot leave its note or start the old version still ends, and the log says what failed. */
+    @Test
+    public void testARollbackThatCannotLeaveANoteOrStartTheOldVersionSaysSo() throws Exception
+    {
+        assertTrue(download.delete(), "precondition");
+        assertTrue(new File(folder, JarUpdater.ROLLBACK_NOTE_NAME).mkdir(), "precondition: a folder in the note's place");
+
+        final int[] launched = {0};
+
+        JarUpdater.Outcome outcome = JarUpdater.update(request(), 5000, 10, 1, 0, 5000, (command, where, marker) ->
+        {
+            throw new java.io.IOException("not even the old one");
+        }, rename(), log, () -> launched[0]++);
+
+        assertEquals(outcome, JarUpdater.Outcome.ROLLED_BACK);
+        assertEquals(launched[0], 1, "the window was not told it was over");
+
+        String said = read(log.getFile());
+
+        assertTrue(said.contains("Could not leave a note for the old version"), said);
+        assertTrue(said.contains("Could not start the old version either: not even the old one"), said);
+    }
+
+    /** An interrupted wait stops at once, whatever its cap: the start, the lock, and the pause between rename tries. */
+    @Test
+    public void testAnInterruptedWaitStopsAtOnce() throws Exception
+    {
+        long begun = System.nanoTime();
+
+        try
+        {
+            Thread.currentThread().interrupt();
+
+            assertEquals(JarUpdater.waitForTheStart(new File(folder, "never"), () -> true, 20000, 10000),
+                JarUpdater.Start.NO_WORD);
+
+            assertTrue(Thread.interrupted(), "the interrupt was swallowed");
+
+            File lock = new File(folder, JarUpdater.LOCK_NAME);
+
+            try (RandomAccessFile held = new RandomAccessFile(lock, "rw"); FileLock taken = held.getChannel().lock())
+            {
+                Thread.currentThread().interrupt();
+
+                assertFalse(JarUpdater.waitForLock(lock, 20000, 10000), "an interrupted wait for a held lock said it was free");
+            }
+
+            assertTrue(Thread.interrupted(), "the interrupt was swallowed");
+
+            final int[] tries = {0};
+
+            Thread.currentThread().interrupt();
+
+            try
+            {
+                JarUpdater.swap(jar, download, "3.0.1", (from, to) ->
+                {
+                    tries[0]++;
+
+                    throw new java.io.IOException("held by the test");
+                }, 5, 20000, log);
+
+                fail("a swap whose renames all failed said it worked");
+            }
+            catch (JarUpdater.SwapFailed expected)
+            {
+                assertEquals(tries[0], 1, "an interrupted swap went on trying the rename");
+            }
+
+            assertTrue(Thread.interrupted(), "the interrupt was swallowed");
+        }
+        finally
+        {
+            Thread.interrupted();
+        }
+
+        assertTrue(System.nanoTime() - begun < 10_000_000_000L, "an interrupted wait kept waiting out its cap");
+    }
+
+    /** A first rename that fails leaves the old jar where it was, and the failure says so. */
+    @Test
+    public void testAFailedRenameAsideLeavesTheOldJarWhereItWas() throws Exception
+    {
+        try
+        {
+            JarUpdater.swap(jar, download, "3.0.1", failsTheCall(1, "held by the test"), 1, 0, log);
+
+            fail("a swap whose first rename failed said it worked");
+        }
+        catch (JarUpdater.SwapFailed e)
+        {
+            assertEquals(e.oldIsAt, jar, "the old jar is said to be somewhere else");
+            assertTrue(e.getMessage().contains("held by the test"), e.getMessage());
+        }
+
+        assertEquals(read(jar), "old");
+        assertEquals(read(download), "new");
+        assertEquals(backups(), Collections.emptyList());
+    }
+
+    /** When the old jar cannot be put back either, the failure names the file it is in, for the user to rename. */
+    @Test
+    public void testAnOldJarThatCannotBePutBackIsNamed() throws Exception
+    {
+        final int[] calls = {0};
+
+        try
+        {
+            JarUpdater.swap(jar, download, "3.0.1", (from, to) ->
+            {
+                if (++calls[0] > 1) throw new java.io.IOException("held by the test");
+
+                Files.move(from, to);
+            }, 1, 0, log);
+
+            fail("a swap whose renames failed said it worked");
+        }
+        catch (JarUpdater.SwapFailed e)
+        {
+            assertEquals(e.oldIsAt, new File(folder, "TrainControl_v3_0_1_old.jar"));
+        }
+
+        assertTrue(read(log.getFile()).contains("COULD NOT put the old version back"));
+        assertFalse(jar.exists(), "precondition: the jar is at its backup name");
+    }
+
+    /** A marker that cannot be written, in a folder that is not there, does not stop the version that tried. */
+    @Test
+    public void testAMarkerThatCannotBeWrittenDoesNotStopTheStart()
+    {
+        File marker = new File(folder, "nowhere" + File.separator + JarUpdater.RUNNING_NAME);
+
+        JarUpdater.writeMarker(marker);
+        SelfUpdate.reportStarted(marker.getPath());
+
+        assertFalse(marker.exists());
+    }
+
+    /** A location that is not a file on disk (a web address) is no jar to replace. */
+    @Test
+    public void testALocationThatIsNotAFileIsNoJar() throws Exception
+    {
+        assertNull(SelfUpdate.jarAt(new java.net.URL("http://example.com/TrainControl.jar")));
+    }
+
+    /** Where Java will not say where the program came from, there is no jar, and nothing throws. */
+    @Test
+    public void testAJavaThatWillNotSayWhereTheProgramIsFromHasNoJar()
+    {
+        SecurityManager before = System.getSecurityManager();
+
+        System.setSecurityManager(new SecurityManager()
+        {
+            @Override
+            public void checkPermission(java.security.Permission permission)
+            {
+                if ("getProtectionDomain".equals(permission.getName())) throw new SecurityException("by the test");
+            }
+
+            @Override
+            public void checkPermission(java.security.Permission permission, Object context)
+            {
+                checkPermission(permission);
+            }
+        });
+
+        try
+        {
+            assertNull(SelfUpdate.runningJar(SelfUpdate.class));
+        }
+        finally
+        {
+            System.setSecurityManager(before);
+        }
+    }
+
+    /**
+     * A download that cannot be read to check its digest is not a whole jar (on Windows a locked stretch; elsewhere it
+     * reads, and the wrong digest says so).
+     */
+    @Test
+    public void testADownloadThatCannotBeReadIsNotWhole() throws Exception
+    {
+        buildJar(download, "TrainControl");
+
+        String wrong = "sha256:" + new String(new char[64]).replace('\0', '0');
+        boolean readable;
+
+        // A stretch in the middle of an entry: the digest reads all of it, the jar check only the ends and the manifest
+        try (RandomAccessFile held = new RandomAccessFile(download, "rw");
+            FileLock taken = held.getChannel().lock(40000, 100, false))
+        {
+            try
+            {
+                Files.readAllBytes(download.toPath());
+
+                readable = true;
+            }
+            catch (java.io.IOException locked)
+            {
+                readable = false;
+            }
+
+            assertEquals(SelfUpdate.whyNotAWholeJar(download, 0, wrong), org.traincontrol.util.I18n.t(readable
+                ? "ui.update.notWholeChecksum" : "ui.update.notWholeNotAJar"));
+        }
+    }
+
+    /** An exit interrupted while it waits for the updater stays open, ends the updater, and keeps the interrupt. */
+    @Test
+    public void testAnInterruptedExitWaitKeepsTrainControlOpen() throws Exception
+    {
+        buildJar(jar, "TrainControl");
+
+        final boolean[] stopped = {false};
+        long begun = System.nanoTime();
+
+        try
+        {
+            SelfUpdate.startUpdater(jar, download, "3.0.1", "3.0.2", "Updating TrainControl...", (command, where) ->
+            {
+                Thread.currentThread().interrupt();
+
+                return new SelfUpdate.Updater()
+                {
+                    @Override
+                    public boolean isAlive()
+                    {
+                        return !stopped[0];
+                    }
+
+                    @Override
+                    public void stop()
+                    {
+                        stopped[0] = true;
+                    }
+                };
+            }, 20000);
+
+            fail("an exit interrupted before the updater spoke was taken as started");
+        }
+        catch (java.io.IOException expected)
+        {
+            // TrainControl stays open
+        }
+        finally
+        {
+            assertTrue(Thread.interrupted(), "the interrupt was swallowed");
+        }
+
+        assertTrue(stopped[0], "the updater was left running");
+        assertFalse(SelfUpdate.isHoldingTheExitLock());
+        assertTrue(System.nanoTime() - begun < 10_000_000_000L, "the interrupt did not end the wait");
+    }
+
+    /** A rollback note that cannot be read is still said once, with question marks for what is lost, then removed. */
+    @Test
+    public void testADamagedRollbackNoteIsStillSaidOnce() throws Exception
+    {
+        File note = new File(folder, JarUpdater.ROLLBACK_NOTE_NAME);
+
+        Files.write(note.toPath(), new byte[] {'t', 'o', '=', (byte) 0xC3, (byte) 0x28, '\n'});
+
+        assertEquals(SelfUpdate.takeRollbackNote(folder), new String[] {"?", "?", null});
+        assertFalse(note.exists(), "the damaged note would be said at every start");
+        assertNull(SelfUpdate.takeRollbackNote(folder));
+    }
+
+    /** A lock another program holds refuses the update before the updater starts, and frees it once that program ends. */
+    @Test
+    public void testAnExitLockAnotherProgramHoldsRefusesTheUpdate() throws Exception
+    {
+        buildJar(jar, "TrainControl");
+
+        File lock = new File(folder, JarUpdater.LOCK_NAME);
+        File stop = new File(folder, "stop");
+
+        Process other = holdingTheLockInAnotherJvm(lock, stop);
+
+        try
+        {
+            final int[] starts = {0};
+
+            try
+            {
+                startUpdater(counting(starts));
+
+                fail("an update started while another program held the exit lock");
+            }
+            catch (java.io.IOException expected)
+            {
+                assertTrue(expected.getMessage().contains("held by another program"), expected.getMessage());
+            }
+
+            assertEquals(starts[0], 0, "the updater was started without the lock");
+            assertFalse(SelfUpdate.isHoldingTheExitLock());
+
+            write(stop, "stop");
+
+            assertTrue(other.waitFor(20, TimeUnit.SECONDS), "precondition: the other JVM did not end");
+
+            startUpdater(counting(new int[1]));
+
+            assertTrue(SelfUpdate.isHoldingTheExitLock(), "the refusal left the update unable to start again");
+        }
+        finally
+        {
+            if (other.isAlive()) other.destroyForcibly();
+        }
+    }
+
+    /** A lock this JVM already holds under another handle refuses the update and leaves no handle open on the file. */
+    @Test
+    public void testAnExitLockAlreadyHeldHereRefusesTheUpdateAndClosesTheFile() throws Exception
+    {
+        buildJar(jar, "TrainControl");
+
+        File lock = new File(folder, JarUpdater.LOCK_NAME);
+        final int[] starts = {0};
+
+        try (RandomAccessFile held = new RandomAccessFile(lock, "rw"); FileLock taken = held.getChannel().lock())
+        {
+            try
+            {
+                startUpdater(counting(starts));
+
+                fail("an update started while the lock was held");
+            }
+            catch (java.io.IOException | RuntimeException expected)
+            {
+                // refused
+            }
+        }
+
+        assertEquals(starts[0], 0);
+        assertFalse(SelfUpdate.isHoldingTheExitLock());
+        assertTrue(lock.delete(), "the refused update left the lock file open");
+    }
+
+    /** An exit lock whose channel is already gone is let go of all the same: the file is removed and a new update can start. */
+    @Test
+    public void testALostExitLockIsLetGoOfAllTheSame() throws Exception
+    {
+        buildJar(jar, "TrainControl");
+
+        startUpdater(counting(new int[1]));
+
+        java.lang.reflect.Field channel = SelfUpdate.class.getDeclaredField("exitChannel");
+
+        channel.setAccessible(true);
+
+        ((FileChannel) channel.get(null)).close();
+
+        SelfUpdate.releaseTheExitLockForTests();
+
+        assertFalse(new File(folder, JarUpdater.LOCK_NAME).exists(), "the lock file was left beside the jar");
+
+        startUpdater(counting(new int[1]));
+
+        assertTrue(SelfUpdate.isHoldingTheExitLock(), "a lost lock left the next update refused");
     }
 
     private JarUpdater.Request request()
