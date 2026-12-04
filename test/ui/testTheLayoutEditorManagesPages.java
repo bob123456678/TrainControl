@@ -301,7 +301,7 @@ public class testTheLayoutEditorManagesPages
 
         Watched editor = editPage(page, false);
 
-        try (java.io.FileInputStream held = new java.io.FileInputStream(pageFile(page));
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(pageFile(page), "r");
             Answering answering = Answering.start(message ->
                 Answering.press(I18n.t(message.startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage")
                     .replace("{0}", "")) ? "ui.ok" : "ui.yes"))))

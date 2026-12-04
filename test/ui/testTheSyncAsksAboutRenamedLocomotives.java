@@ -449,17 +449,17 @@ public class testTheSyncAsksAboutRenamedLocomotives
     /** These files held open, as another program would, until closed. */
     private static final class Holding implements AutoCloseable
     {
-        private final List<java.io.FileInputStream> streams = new ArrayList<>();
+        private final List<java.io.RandomAccessFile> streams = new ArrayList<>();
 
         Holding(java.io.File[] files) throws java.io.IOException
         {
-            for (java.io.File f : files) streams.add(new java.io.FileInputStream(f));
+            for (java.io.File f : files) streams.add(new java.io.RandomAccessFile(f, "r"));
         }
 
         @Override
         public void close() throws java.io.IOException
         {
-            for (java.io.FileInputStream s : streams) s.close();
+            for (java.io.RandomAccessFile s : streams) s.close();
         }
     }
 

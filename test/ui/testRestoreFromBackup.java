@@ -1173,7 +1173,8 @@ public class testRestoreFromBackup
     @Test(timeOut = 180000)
     public void testABackupWithTheDatabaseHeldSaysItHasItAsLastSaved() throws Exception
     {
-        String said = backUpHolding(() -> new java.io.FileInputStream(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)));
+        String said = backUpHolding(() ->
+            new java.io.RandomAccessFile(Util.dataPath(MarklinControlStation.DATA_FILE_NAME), "r"));
 
         assertTrue(said.contains(lastSavedLead()) && !said.contains(I18n.f("ui.backupNotSavedOrCopied",
             MarklinControlStation.DATA_FILE_NAME, I18n.t("ui.reasonInUse"))), "the backup does not say it has "
@@ -1388,7 +1389,8 @@ public class testRestoreFromBackup
      */
     private List<Answering.Question> closeWithTheDatabaseHeld(String first) throws Exception
     {
-        java.io.FileInputStream holding = new java.io.FileInputStream(Util.dataPath(MarklinControlStation.DATA_FILE_NAME));
+        java.io.RandomAccessFile holding =
+            new java.io.RandomAccessFile(Util.dataPath(MarklinControlStation.DATA_FILE_NAME), "r");
 
         int[] answered = {0};
 
