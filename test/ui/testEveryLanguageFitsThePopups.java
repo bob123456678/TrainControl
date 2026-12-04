@@ -21,6 +21,7 @@ import org.traincontrol.base.RenameProposals;
 import org.traincontrol.gui.ManualSync;
 import org.traincontrol.gui.SyncDifferencesWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -515,36 +516,37 @@ public class testEveryLanguageFitsThePopups
     {
         Locomotive held = railway.model.getLocomotives().stream().filter(l -> !l.hasLinkedLocomotives()
             && l.getDecoderType() != Locomotive.decoderType.MULTI_UNIT).findFirst().get();
+        // Ten columns, as each row has: with an eleventh in the heading every row is unreadable and no table shows
         String row = ",,{0},{1},0,0:00:00,0,0,,\n";
         File csv = new File(files, "duplicates.csv");
 
         java.nio.file.Files.write(csv.toPath(), ("Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,"
-            + "Start Year,End Year,RailwayName,Notes,LastRun\n" + "Fit first" + row + "Fit second" + row).replace("{0}",
+            + "Start Year,End Year,RailwayName,Notes\n" + "Fit first" + row + "Fit second" + row).replace("{0}",
             held.getDecoderType().name()).replace("{1}", String.valueOf(held.getAddress())).getBytes("UTF-8"));
 
         java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
-
         Callable<Object> door = later(() -> csvDoor.invoke(null, railway.ui, railway.ui));
         int screen = Components.onTheEventThread(() -> railway.ui.getGraphicsConfiguration().getBounds().width);
 
         LanguageFit.assertNothingClipped("csv duplicates", LanguageFit.everyLanguage(language ->
         {
             int[] natural = {0};
-            List<String> found = Collections.synchronizedList(new ArrayList<>(atWidth(screen, () -> popup("popup-csv-duplicates", language,
-                m -> Answering.pressAt(1), csv, door, null, dialog ->
+            List<String> found = Collections.synchronizedList(new ArrayList<>(atWidth(screen, () -> popup(
+                "popup-csv-duplicates", language, m -> Answering.pressAt(1), csv, door, null, dialog ->
             {
                 Components.all(dialog, javax.swing.AbstractButton.class, b -> "Fit first:REPLACE".equals(b.getName())
                     && b.isEnabled()).forEach(javax.swing.AbstractButton::doClick);
-                natural[0] = dialog.getWidth();
+                if (!Components.all(dialog, ChoiceTable.class, t -> true).isEmpty()) natural[0] = dialog.getWidth();
             }))));
+            assertTrue(natural[0] > 0, "precondition: the import showed no duplicates table in " + language);
+
             found.addAll(atWidth(natural[0], () -> popup("popup-csv-duplicates-exact", language, m -> Answering.pressAt(1),
                 csv, door, null, dialog ->
             {
                 if (dialog.getWidth() != natural[0]) found.add("popup-csv-duplicates-exact: the popup is "
                     + dialog.getWidth() + " px over a main window of " + natural[0] + " px, its width over the screen");
-                for (org.traincontrol.gui.widgets.ChoiceTable table : Components.all(dialog,
-                    org.traincontrol.gui.widgets.ChoiceTable.class, t -> t.getHorizontalScrollBar().isVisible()))
+                for (ChoiceTable table : Components.all(dialog, ChoiceTable.class, t -> t.getHorizontalScrollBar().isVisible()))
                     found.add("popup-csv-duplicates-exact: the table scrolls sideways, " + table.getViewport().getWidth()
                         + " of its " + table.getViewport().getView().getWidth() + " px show, in a main window of "
                         + natural[0] + " px");

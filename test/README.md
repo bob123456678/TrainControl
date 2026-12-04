@@ -86,7 +86,9 @@ CLAUDE.md ("Working efficiently") has the commands for running classes.
 
 **On Java 21:** `TC_JAVA=21` before `one.sh`, `battery.sh` or `wsl.sh` runs the test JVMs on Java 21 (on Windows
 `TC_JAVA21`, Android Studio's runtime by default), on classes JDK 8 still compiles for Java 8.  `docs/tools/java21.sh`
-holds the flags and why each is there; unset, the runners run Java 8 as before.
+holds the flags and why each is there; unset, the runners run Java 8 as before.  Java 9 and later lay text out with
+the screen's scale but draw a picture painted at 1x with wider text than the screen shows, so a claim or picture that
+judges whether text fits paints at the screen's transform.
 
 **A one-off probe opens `support.LayoutSandbox` before it builds a model or a window**, exactly as a test does, or it
 is run through `one.sh` where the fingerprint can see it.  There is no third safe option: the layout path is a
