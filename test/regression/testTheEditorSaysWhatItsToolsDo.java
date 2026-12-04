@@ -467,7 +467,7 @@ public class testTheEditorSaysWhatItsToolsDo
         try
         {
             final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
-            final String prompt = plain(I18n.t("autosetup.ui.promptClickEntrySignal").split("\{0\}")[0]);
+            final String prompt = plain(I18n.t("autosetup.ui.promptClickEntrySignal").split("\\{0\\}")[0]);
 
             clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
@@ -484,7 +484,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
             javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-            javax.swing.SwingUtilities.invokeAndWait(() -> Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null));
+            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
 
             fadeTheNotice(banner);
 
