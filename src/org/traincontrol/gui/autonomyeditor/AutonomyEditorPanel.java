@@ -4908,7 +4908,7 @@ public class AutonomyEditorPanel extends JPanel
                 return;
             }
 
-            // Still awaited while it is answered, so Station Settings stays away until a refusal is said (MT-956, MT-505)
+            // Still awaited while it is answered, so Station Settings stays away until a refusal is said (MT-505)
             String refused = addGuardSignal(signalForGuard, station, tile, true);
 
             if (refused != null) refuseGuard(refused);
