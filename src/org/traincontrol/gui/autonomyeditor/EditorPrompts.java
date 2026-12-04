@@ -99,11 +99,11 @@ final class EditorPrompts
     }
 
     /**
-     * Asks which squares hold this station back (FR-001), as a checklist of the other stations since more than one
-     * place may hold it back.  Only NAMED points are offered: the restriction is written as lock edges pointing at the
-     * watched square, and an unnamed square cannot be recognized in a list.
+     * The squares that may hold this station back, stored ones included, by name.  Only NAMED points are offered: the
+     * restriction is written as lock edges pointing at the watched square, and an unnamed square cannot be recognized
+     * in a list.
      */
-    void promptBlockingPoints(TileKey station)
+    List<TileKey> blockerChoices(TileKey station)
     {
         // Read FIRST, because what is already stored decides what has to be offered.
         List<TileKey> already = editor.session.getStore().getBlockingPoints(station);
@@ -149,6 +149,14 @@ final class EditorPrompts
                 return String.CASE_INSENSITIVE_ORDER.compare(editor.describeTile(a), editor.describeTile(b));
             }
         });
+        return choices;
+    }
+
+    /** Asks which squares hold this station back (FR-001), as a checklist, since more than one place may. */
+    void promptBlockingPoints(TileKey station)
+    {
+        List<TileKey> already = editor.session.getStore().getBlockingPoints(station);
+        List<TileKey> choices = blockerChoices(station);
 
         // Nothing to offer means nothing is stored: the loop above lists every stored entry.
         if (choices.isEmpty())

@@ -3328,7 +3328,6 @@ public class AutonomyEditorPanel extends JPanel
     /** Hands the next click to this station's blocking list (FR-025); Station Settings steps aside meanwhile (FR-283). */
     void armBlockerPick(TileKey station)
     {
-        // In the deep menu, needsTheGrid jumps to the page instead.
         if (needsTheGrid(station)) return;
 
         blockingFor = station;
@@ -4343,8 +4342,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Where a dialog goes so it does not cover the middle of its window: up and left of center.  Public and static on
-     * rectangles, to be tested without a dialog.
+     * Where a dialog goes so it does not cover the middle of its window: up and left of center.
      * @param parent the bounds of the window the dialog belongs to, in screen coordinates
      * @param dialog the size the dialog packed to
      * @return the screen point to put the dialog's top left corner at
@@ -4372,22 +4370,6 @@ public class AutonomyEditorPanel extends JPanel
         boolean room = window.x + window.width + dialog.width <= screen.x + screen.width;
 
         return onScreen(new java.awt.Point(window.x + window.width - (room ? 0 : dialog.width), room ? window.y : top), dialog, screen);
-    }
-
-    /**
-     * Under `above`, touching it and left-aligned; beside it, right where there is room and else left, when the screen
-     * has no room below (MT-948).
-     */
-    public static java.awt.Point under(Rectangle above, Dimension dialog, Rectangle screen)
-    {
-        if (above.y + above.height + dialog.height <= screen.y + screen.height)
-        {
-            return onScreen(new java.awt.Point(above.x, above.y + above.height), dialog, screen);
-        }
-
-        boolean right = above.x + above.width + dialog.width <= screen.x + screen.width;
-
-        return onScreen(new java.awt.Point(right ? above.x + above.width : above.x - dialog.width, above.y), dialog, screen);
     }
 
     private static java.awt.Point onScreen(java.awt.Point at, Dimension dialog, Rectangle screen)

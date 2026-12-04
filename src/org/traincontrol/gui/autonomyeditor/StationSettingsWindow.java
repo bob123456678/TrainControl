@@ -757,7 +757,9 @@ public final class StationSettingsWindow extends StationWindowBase
 
         JButton unavailableChoose = flat("station.unavailableChoose", "autosetup.ui.stationChoose");
 
-        unavailableChoose.addActionListener(e -> dropDown(unavailableChoose, () -> editor.armBlockerPick(tile),
+        // Pick on the Diagram... grayed where the checklist would be empty (MT-376)
+        unavailableChoose.addActionListener(e -> dropDown(unavailableChoose,
+            !editor.prompts.blockerChoices(tile).isEmpty(), () -> editor.armBlockerPick(tile),
             "autosetup.ui.optionChooseFromList", () -> editor.promptBlockingPoints(tile),
             editor.session.getStore().getBlockingPoints(tile), editor::describeTile, one ->
         {
@@ -804,26 +806,27 @@ public final class StationSettingsWindow extends StationWindowBase
         rowOf(labelKey, markName, fitted(shown, withReset(change, x, stopSection)), null, stopSection);
         stopSection.add(shown);
         perStation.addAll(rowsFrom(row - 1));
-        change.addActionListener(e -> dropDown(change, () -> editor.signalPairing.armGuardPick(guard, tile),
+        change.addActionListener(e -> dropDown(change, true, () -> editor.signalPairing.armGuardPick(guard, tile),
             "autosetup.ui.optionSignalAddress", () -> editor.signalPairing.pairSignalsByAddress(guard, tile),
             editor.signalPairing.signalsOf(guard, tile), editor::addressOf,
             one -> editor.signalPairing.removeGuardSignal(guard, tile, one)));
     }
 
     /** A pencil's drop-down under it (FR-283): pick on the diagram, the other way in, then Remove for each one listed. */
-    private void dropDown(JButton pencil, Runnable pick, String otherKey, Runnable other, List<TileKey> listed,
-        Function<TileKey, String> named, java.util.function.Consumer<TileKey> remove)
+    private void dropDown(JButton pencil, boolean canPick, Runnable pick, String otherKey, Runnable other,
+        List<TileKey> listed, Function<TileKey, String> named, java.util.function.Consumer<TileKey> remove)
     {
         JPopupMenu menu = new JPopupMenu();
         java.util.function.BiConsumer<String, Runnable> item = (text, door) ->
             menu.add(new JMenuItem(text)).addActionListener(e -> actAlone(door));
 
         item.accept(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"), pick);
+        menu.getComponent(0).setEnabled(canPick);
         item.accept(I18n.t(otherKey), other);
         if (!listed.isEmpty()) menu.addSeparator();
         for (TileKey one : listed)
         {
-            item.accept(I18n.f("layout.ui.menuRemoveLocomotive", named.apply(one)), () -> remove.accept(one));
+            item.accept(I18n.f("autosetup.ui.optionRemoveOne", named.apply(one)), () -> remove.accept(one));
         }
 
         menu.show(pencil, 0, pencil.getHeight());
