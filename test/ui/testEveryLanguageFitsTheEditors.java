@@ -2,11 +2,19 @@ package ui;
 
 import java.util.List;
 import java.util.Map;
+import javax.swing.Icon;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LayoutPopupWindow;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -268,6 +276,118 @@ public class testEveryLanguageFitsTheEditors
 
         LanguageFit.assertNothingClipped("main-window", java.util.Collections.singletonMap(language,
             LanguageFit.measureNow(LEDGER, "main-window", language, railway.ui, 30)));
+    }
+
+    /**
+     * The Autonomy tab's locomotive cards fit each line they can show, with the mark it can carry, in every language
+     * (OB-559): the main window at its least size, six trains three to a row, and seven, which bring a scroll bar.
+     * `core.testMessageBundles.testALocomotiveCardsLineFitsTheCard` caps the same texts by length.
+     *
+     * MUTATION: put back the English "Locomotive is not placed on the track diagram.", and this fails in English.
+     */
+    @Test(timeOut = 240000)
+    public void testTheLocomotiveCardsFitInEveryLanguage() throws Exception
+    {
+        Layout layout = railway.model.getAutoLayoutIfLoaded();
+        List<Locomotive> was = new java.util.ArrayList<>(layout.getLocomotivesToRun());
+        java.awt.Rectangle bounds = Components.onTheEventThread(() -> railway.ui.getBounds());
+        JScrollPane scroll = (JScrollPane) Reflect.get(TrainControlUI.class, railway.ui, "autoLocScroll");
+        Map<JTabbedPane, Integer> tabs = Components.onTheEventThread(() ->
+        {
+            Map<JTabbedPane, Integer> out = new java.util.HashMap<>();
+
+            for (java.awt.Container c = scroll; c != null; c = c.getParent())
+            {
+                if (c instanceof JTabbedPane) out.put((JTabbedPane) c, ((JTabbedPane) c).getSelectedIndex());
+            }
+
+            return out;
+        });
+
+        try
+        {
+            Components.select(scroll);
+
+            for (int trains : new int[] {6, 7})
+            {
+                List<Locomotive> run = new java.util.ArrayList<>(was);
+
+                for (Locomotive more : railway.model.getLocomotives())
+                {
+                    if (run.size() < trains && !run.contains(more)) run.add(more);
+                }
+
+                layout.setLocomotivesToRun(run);
+
+                LanguageFit.assertNothingClipped("locomotive-cards-" + trains, LanguageFit.everyLanguage(language ->
+                    cardLinesCut(scroll, trains)));
+            }
+        }
+        finally
+        {
+            layout.setLocomotivesToRun(was);
+
+            Components.onTheEventThread(() ->
+            {
+                railway.ui.setBounds(bounds);
+                tabs.forEach(JTabbedPane::setSelectedIndex);
+
+                return null;
+            });
+
+            railway.ui.repaintAutoLocListFull();
+            Components.settle();
+        }
+    }
+
+    /** Each line a card can show, with the widest mark it can carry, against the card's room, the tab's own cards. */
+    private static List<String> cardLinesCut(JScrollPane scroll, int trains) throws Exception
+    {
+        JPanel panel = (JPanel) Reflect.get(TrainControlUI.class, railway.ui, "autoLocPanel");
+
+        railway.ui.repaintAutoLocListFull();
+
+        assertTrue(Components.waitFor(() -> Components.all(panel, AutonomyLocomotiveStatus.class, c -> true).size()
+            == trains, 10000), "precondition: the Autonomy tab did not show " + trains + " cards");
+
+        Components.settle();
+
+        return Components.onTheEventThread(() ->
+        {
+            railway.ui.setSize(railway.ui.getMinimumSize());
+            railway.ui.validate();
+
+            List<AutonomyLocomotiveStatus> cards = Components.all(panel, AutonomyLocomotiveStatus.class, c -> true);
+            AutonomyLocomotiveStatus card = cards.get(0);
+
+            assertEquals(cards.stream().filter(c -> c.getY() == card.getY()).count(), 3L,
+                "precondition: the cards are not three to a row");
+            assertTrue(trains < 7 || scroll.getVerticalScrollBar().isVisible(),
+                "precondition: seven cards at the window's least size bring no scroll bar");
+
+            JLabel line = (JLabel) Reflect.get(AutonomyLocomotiveStatus.class, card, "locDest");
+            java.lang.reflect.Method mark = Reflect.method(AutonomyLocomotiveStatus.class, "markFor", boolean.class,
+                boolean.class);
+            List<String> found = new java.util.ArrayList<>();
+
+            // Each key with the marks it can carry: the house where the train stands at its home, the (i) with a reason
+            for (Object[] each : new Object[][] {{"autolayout.ui.locNotOnGraph", false, false},
+                {"autolayout.ui.noActivePath", true, false}, {"autolayout.ui.doubleClickExecute", true, false},
+                {"autolayout.ui.noAvailPaths", true, true}})
+            {
+                line.setText(I18n.t((String) each[0]));
+                line.setIcon((Icon) mark.invoke(null, each[1], each[2]));
+                card.validate();
+
+                int room = card.getWidth() - card.getInsets().right - line.getX();
+                int needs = LanguageFit.requiredWidth(line, line.getText());
+
+                if (needs > room + LanguageFit.SLACK) found.add(trains + " cards: " + each[0] + " needs " + needs
+                    + " px, has " + room + " px in a " + card.getWidth() + " px card: \"" + line.getText() + "\"");
+            }
+
+            return found;
+        });
     }
 
     /** A window the caller shows, shown. */
