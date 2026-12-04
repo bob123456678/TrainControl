@@ -4,7 +4,20 @@
 # keeps just its manifest's export.
 #   sun.awt.shell  the export the jar's manifest gives the product, which a class path run lacks
 #   sun.awt        support.Mouse's grab events (SunToolkit, UngrabEvent)
+#   sun.swing      testSwingSpeaksOurLanguage asks Swing's FilePane what it shows
+#   java.awt, java.awt.event, java.awt.dnd (+ its peer), javax.swing, javax.swing.plaf.basic  members the window tests reach
+#                  directly: a cursor, processKeyBinding, paintComponent, createTransferable, calculateGeometry, extendedKeyCode,
+#                  a drop target's addNotify
+#   java.util      support.SetupDump seeds the generator Collections.shuffle shares
+#   security.manager=allow  the tests that catch System.exit with a SecurityManager, which Java 18+ refuses unless asked
 JAVA21_FLAGS="--add-exports=java.desktop/sun.awt.shell=ALL-UNNAMED --add-exports=java.desktop/sun.awt=ALL-UNNAMED"
+JAVA21_FLAGS="$JAVA21_FLAGS --add-exports=java.desktop/sun.swing=ALL-UNNAMED"
+for P in java.awt java.awt.event java.awt.dnd javax.swing javax.swing.plaf.basic
+do
+    JAVA21_FLAGS="$JAVA21_FLAGS --add-opens=java.desktop/$P=ALL-UNNAMED"
+done
+JAVA21_FLAGS="$JAVA21_FLAGS --add-exports=java.desktop/java.awt.dnd.peer=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED"
+JAVA21_FLAGS="$JAVA21_FLAGS -Djava.security.manager=allow"
 
 if [ "${TC_JAVA:-}" = 21 ]
 then
