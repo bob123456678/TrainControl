@@ -249,6 +249,48 @@ public class testEditorSurfaceRules
     }
 
     /**
+     * The signal-focus flag (OB-040) is cleared where every exit passes: the window has four ways out (Done, Escape,
+     * the close box, a click on the diagram), so the clear sits in the `finally` around it, not in a handler.
+     */
+    @Test
+    public void testTheSignalFocusIsAlwaysTurnedOffAgain() throws Exception
+    {
+        // The CODE, with the comments taken out.
+        // Every clear in the program, each INSIDE a finally block: the finally's OWN brace has not closed when the
+        // clear is reached.
+        String source = SourceOf.allCode();
+
+        int clears = 0;
+
+        for (int at = source.indexOf("signalWindowOpen = false"); at >= 0;
+            at = source.indexOf("signalWindowOpen = false", at + 1))
+        {
+            clears++;
+
+            int block = source.lastIndexOf("finally", at);
+
+            int open = block < 0 ? -1 : source.indexOf('{', block);
+
+            int reached = open;
+
+            for (int depth = 0; open >= 0 && reached < at; reached++)
+            {
+                char c = source.charAt(reached);
+
+                if (c == '{') depth++;
+                else if (c == '}' && --depth == 0) break;
+            }
+
+            assertTrue(block >= 0 && open >= 0 && reached == at,
+                "the signal focus is turned off somewhere other than the finally block. The window has four "
+                + "ways out and only the finally sees all of them; anywhere else leaves the editor grey and "
+                + "arrowless with nothing on screen saying why");
+        }
+
+        assertTrue(clears > 0, "nothing ever turns the signal focus off (OB-040)");
+    }
+
+    /**
      * Every part of the de-clutter is asked the same question: graying, arrows and lengths are three decisions in
      * `annotationFor`, and three numbers that must agree is the shape that produced OB-037.
      */
@@ -278,6 +320,12 @@ public class testEditorSurfaceRules
                 "public boolean isFocusedOnSignals()", "    void followTheGuardPick()"), 0,
             "the signal focus is asked somewhere besides annotationFor, so the de-clutter is decided twice - and two "
             + "decisions that have to agree are the shape that produced OB-037");
+
+        assertEquals(outside("signalWindowOpen", "    boolean signalWindowOpen;",
+                "    void pairGuardSignals(AutonomyEditorPanel.Guard guard, TileKey station)",
+                "public boolean isFocusedOnSignals()"), 0,
+            "the flag under the signal focus is read somewhere besides isFocusedOnSignals, so a de-clutter is decided"
+            + " there without asking the one question annotationFor asks");
     }
     /**
      * The autonomy editor shows the railway, not a grid over it (OB-028): the palette keeps its visible border, the

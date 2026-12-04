@@ -269,7 +269,7 @@ public class testTheWaitMarkIsAnHourglass
     }
 
     /**
-     * A window placed beside its owner, as Station Settings is, does not open over the middle of the diagram (OB-107).
+     * The signal window does not open over the middle of the diagram it describes, which it points at (OB-107).
      *
      * MUTATION: making besideOwner return the centered point fails this test.
      */

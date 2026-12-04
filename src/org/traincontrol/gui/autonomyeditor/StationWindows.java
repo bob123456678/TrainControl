@@ -61,15 +61,18 @@ final class StationWindows
     }
 
     /**
-     * Station Settings steps aside while a guard signal, a blocker or a tail is picked on the diagram, and comes back
-     * where it was when that ends, however it ends (MT-956).
+     * Station Settings steps aside while a click on the diagram is awaited for it, and comes back where it was when that
+     * ends, however it ends (MT-956).  Before a pencil's window is made, which hangs off it.
      */
     void followTheGuardPick()
     {
-        if (station != null)
-        {
-            station.stepAside(editor.isFocusedOnSignals() || editor.blockingFor != null || editor.tailPickFor() != null);
-        }
+        if (station != null) station.stepAside(editor.signalFor != null || editor.blockingFor != null || editor.tailPickFor() != null);
+    }
+
+    /** Station Settings open on this square, which its pencils' windows hang off and open over (FR-283); else null. */
+    StationSettingsWindow openOn(TileKey square)
+    {
+        return station != null && station.isDisplayable() && square.equals(station.tile) ? station : null;
     }
 
     /** Something may have changed: read again once this gesture is over, after the rebuild it posted. */
@@ -105,6 +108,7 @@ final class StationWindows
         {
             editor.endGuardPick(square);
             editor.endTailPick(square);
+            editor.signalPairing.closeTheGuardWindow(square);
         }
 
         if (window == station) station = null;
