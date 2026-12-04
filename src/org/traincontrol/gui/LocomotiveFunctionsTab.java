@@ -123,6 +123,7 @@ final class LocomotiveFunctionsTab extends JPanel
     private final JButton copyIcons = button("");
     private final JButton resetAll = revertButton("functions.resetAll", "loc.ui.resetAllCustomizations", 18);
     private final JButton clearPreset = revertButton("functions.clearPreset", "loc.ui.settingsClearPreset", 14);
+    private final JLabel presetMark = InfoMark.label(I18n.t("loc.ui.settingsFunctionsHint"));
     private final Timer spinner = new Timer(100, e -> turn());
     private int phase;
     private boolean reset;
@@ -165,20 +166,22 @@ final class LocomotiveFunctionsTab extends JPanel
 
         table = new JTable(model);
         table.setName("functions.table");
-        // Clear Preset sits in the Preset heading, right of its name (FR-293); the heading's height is the renderer's
+        // The Preset heading holds Clear Preset and the (i), right of its name (FR-293); its height is the renderer's
         table.setTableHeader(new javax.swing.table.JTableHeader(table.getColumnModel())
         {
             @Override
             public void doLayout()
             {
                 java.awt.Rectangle cell = getHeaderRect(3);
-                Dimension size = clearPreset.getPreferredSize();
+                Dimension size = clearPreset.getPreferredSize(), mark = presetMark.getPreferredSize();
                 int x = cell.x + (cell.width + presetHeadingWidth()) / 2 + gap;
 
                 clearPreset.setBounds(x, cell.y + (cell.height - size.height) / 2, size.width, size.height);
+                presetMark.setBounds(x + size.width + gap, cell.y + (cell.height - mark.height) / 2, mark.width, mark.height);
             }
         });
         table.getTableHeader().add(clearPreset);
+        table.getTableHeader().add(presetMark);
         table.setRowHeight(TrainControlUI.BUTTON_ICON_WIDTH + 8);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
@@ -199,8 +202,9 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
         table.getColumnModel().getColumn(2).setPreferredWidth(110);
         table.getColumnModel().getColumn(3).setPreferredWidth(70);
-        // A drag on the heading's edge stops where the name and the arrow still fit
-        table.getColumnModel().getColumn(3).setMinWidth(presetHeadingWidth() + 2 * (clearPreset.getPreferredSize().width + gap));
+        // A drag on the heading's edge stops where the name, the arrow and the (i) still fit
+        table.getColumnModel().getColumn(3).setMinWidth(presetHeadingWidth()
+            + 2 * (clearPreset.getPreferredSize().width + presetMark.getPreferredSize().width + 2 * gap));
         table.getColumnModel().getColumn(TEST).setPreferredWidth(70);
 
         // The Test column's cell is the target: a press anywhere in it switches the function
@@ -325,19 +329,12 @@ final class LocomotiveFunctionsTab extends JPanel
         refreshReverts();
         resetAll.addActionListener(e -> resetEverything());
 
-        // One row: the copy on the left, the preset's (i) on the right
+        // One row, on the left: the copy and its revert
         JPanel copyGroup = group(copyIcons, resetAll);
-        JPanel presetGroup = group(InfoMark.label(I18n.t("loc.ui.settingsFunctionsHint")));
 
         copyGroup.setName("functions.copyGroup");
-        presetGroup.setName("functions.presetGroup");
 
-        JPanel row = new JPanel(new BorderLayout(12, 0));
-
-        row.add(copyGroup, BorderLayout.WEST);
-        row.add(presetGroup, BorderLayout.EAST);
-
-        return row;
+        return copyGroup;
     }
 
     /** Components side by side with a 4 pixel gap and none at the ends, so the row's edges line up with the table's. */
@@ -550,7 +547,7 @@ final class LocomotiveFunctionsTab extends JPanel
         if (table.isEditing()) table.getCellEditor().stopCellEditing();
     }
 
-    /** The width the button row needs to keep its two groups apart, inside the tab's border. */
+    /** The width the button row needs, inside the tab's border. */
     int buttonRowWidth()
     {
         return buttonRow.getPreferredSize().width + getInsets().left + getInsets().right;

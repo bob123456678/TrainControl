@@ -220,7 +220,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
-        for (JLabel l : Components.all(copy.getParent().getParent(), JLabel.class, null))
+        for (JLabel l : Components.all(copy.getParent(), JLabel.class, null))
         {
             assertTrue(l.getIcon() != null && l.getIcon() == InfoMark.icon(), "a label \"" + l.getText()
                 + "\" stands in the button row");
@@ -235,15 +235,14 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * The Functions tab has one row of buttons: Copy Icons and its revert on the left, the preset's (i) on the right,
-     * the row ending where the table does; and the table starts where the Notes tab's labels do.
+     * The Functions tab has one row of buttons, Copy Icons and its revert, on the left; and the table starts where the
+     * Notes tab's labels do.
      *
-     * MUTATION: put the (i) back on a row of its own above the copy buttons in
-     * `LocomotiveFunctionsTab.buttons`, or take the extra inset off `functionsTab` in `LocomotiveSettingsWindow.build`,
-     * and this fails.
+     * MUTATION: put Reset All on a row of its own above Copy Icons in `LocomotiveFunctionsTab.buttons`, or take the
+     * extra inset off `functionsTab` in `LocomotiveSettingsWindow.build`, and this fails.
      */
     @Test
-    public void testTheFunctionsButtonsAreOneRowWithThePresetOnTheRight() throws Exception
+    public void testTheFunctionsButtonsAreOneRowOnTheLeft() throws Exception
     {
         opened();
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
@@ -252,23 +251,14 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         java.awt.Container pane = SettingsWindow.showing().getContentPane();
         javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
         javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
-        javax.swing.JPanel presetRow = SettingsWindow.part("functions.presetGroup", javax.swing.JPanel.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
         java.awt.Rectangle c = Components.onTheEventThread(() -> bounds(copy, pane));
         java.awt.Rectangle r = Components.onTheEventThread(() -> bounds(reset, pane));
         java.awt.Rectangle t = Components.onTheEventThread(() -> bounds(javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, table), pane));
-        java.awt.Rectangle presetGroup = Components.onTheEventThread(() -> bounds(presetRow, pane));
 
-        for (java.awt.Rectangle each : new java.awt.Rectangle[] {r, presetGroup})
-        {
-            assertTrue(Math.abs(c.getCenterY() - each.getCenterY()) <= 2, "the buttons are not in one row: " + c + " " + each);
-        }
-
-        assertTrue(c.x + c.width <= r.x, "Copy Icons is not left of its revert");
-        assertTrue(r.x + r.width < presetGroup.x, "the preset's (i) is not right of the copy buttons");
-        assertTrue(Math.abs(presetGroup.x + presetGroup.width - (t.x + t.width)) <= 1, "the preset buttons end at "
-            + (presetGroup.x + presetGroup.width) + " and the table at " + (t.x + t.width));
+        assertTrue(Math.abs(c.getCenterY() - r.getCenterY()) <= 2, "the buttons are not in one row: " + c + " " + r);
+        assertTrue(c.x + c.width <= r.x && r.x + r.width < t.getCenterX(), "Copy Icons and its revert are not one row on the left");
 
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.NOTES.ordinal());
         Components.settle();
@@ -335,8 +325,8 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * Dragged as narrow as the window lets it go, the Functions tab's two button groups still do not overlap, in each
-     * language.
+     * Dragged as narrow as the window lets it go, the Functions tab's buttons and the Preset heading's (i) stay inside
+     * the window, in each language.
      *
      * MUTATION: drop `keepTheRowsWhole` from `LocomotiveSettingsWindow.fit`, and this fails.
      */
@@ -368,12 +358,12 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                 java.awt.Container pane = window.getContentPane();
                 java.awt.Rectangle copy = Components.onTheEventThread(
                     () -> bounds(SettingsWindow.part("functions.copyGroup", javax.swing.JPanel.class), pane));
-                java.awt.Rectangle preset = Components.onTheEventThread(
-                    () -> bounds(SettingsWindow.part("functions.presetGroup", javax.swing.JPanel.class), pane));
+                java.awt.Rectangle mark = Components.onTheEventThread(() -> bounds(Components.find(
+                    SettingsWindow.part("functions.table", javax.swing.JTable.class).getTableHeader(), JLabel.class, null), pane));
 
-                assertTrue(copy.x + copy.width <= preset.x, lang + ": at " + pane.getWidth() + " wide the preset buttons start at " + preset.x
-                    + " and the copy ones end at " + (copy.x + copy.width));
-                assertTrue(preset.x + preset.width <= pane.getWidth(), lang + ": the preset buttons run past the window");
+                assertTrue(copy.x + copy.width <= pane.getWidth(), lang + ": at " + pane.getWidth() + " wide the copy buttons end at "
+                    + (copy.x + copy.width));
+                assertTrue(mark.x + mark.width <= pane.getWidth(), lang + ": the Preset heading's (i) runs past the window");
             }
         }
         finally

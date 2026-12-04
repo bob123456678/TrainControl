@@ -14,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -31,6 +32,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.InfoMark;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.HandPointer;
@@ -915,12 +917,14 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
-     * Clear Preset is the small arrow in the Preset column's heading, right of its name, within the heading's height,
-     * which stays the height of a heading with nothing in it, and the column never drags too narrow for both; a click
-     * on it clears every tick, as before (FR-293).
+     * Clear Preset is the small arrow in the Preset column's heading, right of its name, and the preset's (i) is right
+     * of it, both within the heading's height, which stays the height of a heading with nothing in it, and the column
+     * never drags too narrow for all three; the (i) is the tab's only one, so the button row's right is empty, and a
+     * click shows its sentence; a click on the arrow clears every tick, as before (FR-293, D279).
      *
-     * MUTATION: leave `clearPreset` in the button row in `LocomotiveFunctionsTab.buttons`, give it the 18 pixel icon,
-     * place it from the left of the column, or drop the Preset column's `setMinWidth`, and this fails.
+     * MUTATION: leave `clearPreset` or the (i) in the button row in `LocomotiveFunctionsTab.buttons`, give the arrow
+     * the 18 pixel icon, place it from the left of the column, or drop the (i) from the Preset column's `setMinWidth`,
+     * and this fails.
      */
     @Test
     public void testClearPresetSitsInThePresetHeading() throws Exception
@@ -955,6 +959,31 @@ public class testTheLocomotiveSettingsFunctions
         assertTrue(Components.onTheEventThread(() -> SwingUtilities.getDeepestComponentAt(header,
             (int) arrow.getCenterX(), (int) arrow.getCenterY()) == clear), "something covers Clear Preset");
         assertEquals(Components.onTheEventThread(clear::getToolTipText), I18n.t("loc.ui.settingsClearPreset"));
+
+        java.util.List<JLabel> marks = Components.onTheEventThread(() -> Components.all(table.getParent().getParent().getParent(),
+            JLabel.class, l -> l.getIcon() == InfoMark.icon()));
+
+        assertEquals(marks.size(), 1, "the Functions tab has " + marks.size() + " (i) marks");
+
+        JLabel mark = marks.get(0);
+        Rectangle info = Components.onTheEventThread(mark::getBounds);
+
+        assertTrue(Components.onTheEventThread(() -> mark.getParent() == header), "the preset's (i) is not in the table's heading");
+        assertTrue(cell.contains(info) && info.x >= arrow.x + arrow.width, "the (i) at " + info + " is not right of Clear Preset"
+            + " in the Preset heading " + cell);
+        assertTrue(Components.onTheEventThread(() -> table.getColumnModel().getColumn(3).getMinWidth()) >= name + 2 * (arrow.width
+            + info.width), "the Preset column drags narrower than its name, Clear Preset and the (i)");
+        assertTrue(Components.onTheEventThread(() -> SwingUtilities.getDeepestComponentAt(header,
+            (int) info.getCenterX(), (int) info.getCenterY()) == mark), "something covers the (i)");
+        assertEquals(Components.onTheEventThread(mark::getToolTipText),
+            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(I18n.t("loc.ui.settingsFunctionsHint")));
+
+        Mouse.click(mark);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Arrays.stream(java.awt.Window.getWindows())
+            .anyMatch(w -> w.isShowing() && Components.find(w, javax.swing.JToolTip.class,
+                tip -> tip.isShowing() && tip.getComponent() == mark) != null)), 1000), "a click on the (i) showed no tooltip");
+        Mouse.exit(mark);
 
         tick(1);
         tick(F);
