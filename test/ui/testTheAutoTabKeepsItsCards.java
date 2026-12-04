@@ -214,7 +214,7 @@ public class testTheAutoTabKeepsItsCards
     }
 
     /**
-     * A refresh that changes nothing sets no new border on the station badge, as each one relayouts the card; a train
+     * A refresh that changes nothing sets no new border on the station badge, as each one repaints the badge; a train
      * whose station goes out of service and back still gets the gray border and then the blue one (FR-315).
      *
      * MUTATION: in `AutonomyLocomotiveStatus.colorBadge`, set the border every time, or never once set, and this fails.

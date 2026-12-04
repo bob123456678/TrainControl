@@ -208,7 +208,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
     private boolean haveGatheredTimetableStart;
 
-    /** The station badge in white on the color; the border only when its color changes, as one relayouts the card. */
+    /** The station badge in white on the color; the border only when its color changes, as each set repaints it. */
     private void colorBadge(Color color)
     {
         locStation.setBackground(color);
