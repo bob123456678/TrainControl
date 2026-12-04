@@ -283,6 +283,96 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageQ), "Alt+Right did not turn to the next page");
     }
 
+    /**
+     * A page turn by its tab runs `repaintMappings` once and paints the names that change in one pass, from one place:
+     * two names go to "---" and come back, so both of its ways of setting a name are seen.
+     *
+     * MUTATION: put back the `repaintMappings()` after `switchLocMapping` in the page tabs' listener, and this fails (2
+     * runs).  Each of `showKeyName`'s caret policy, `viewToModel` and `LocContainer.repaint()` dropped fails it too: the
+     * caret's later repaint and the scroll range the paint changes each paint the names again, and without the one
+     * repaint each name is its own place.
+     */
+    @Test
+    public void testAPageTurnPaintsItsNamesOnce() throws Exception
+    {
+        setKey(KeyEvent.VK_D, plain);
+
+        Component container = (Component) field("LocContainer");
+
+        int tabWas = Components.onTheEventThread(() -> ((JTabbedPane) keyboard()).getSelectedIndex());
+
+        // Only a component on screen asks for a paint
+        Components.select(container);
+
+        assertTrue(waitFor(() -> Components.onTheEventThread(container::isShowing)),
+            "precondition: the keys are not on screen");
+
+        @SuppressWarnings("unchecked")
+        Set<Component> names = new HashSet<>(((Map<JButton, Component>) field("labelMapping")).values());
+        java.util.concurrent.ThreadPoolExecutor mapping =
+            (java.util.concurrent.ThreadPoolExecutor) field("MappingRenderer");
+        List<Long> passes = new java.util.ArrayList<>();
+
+        // Each paint pass: 1 when the keys' container asked for it, else how many names did
+        javax.swing.RepaintManager counting = new javax.swing.RepaintManager()
+        {
+            private final Set<Component> asked = new HashSet<>();
+
+            @Override
+            public void paintDirtyRegions()
+            {
+                if (!this.asked.isEmpty()) passes.add(this.asked.contains(container) ? 1L : this.asked.size());
+
+                this.asked.clear();
+                super.paintDirtyRegions();
+            }
+
+            @Override
+            public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+            {
+                if (c == container || names.contains(c)) this.asked.add(c);
+
+                super.addDirtyRegion(c, x, y, w, h);
+            }
+        };
+        javax.swing.RepaintManager before =
+            Components.onTheEventThread(() -> javax.swing.RepaintManager.currentManager(container));
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(counting);
+
+                return null;
+            });
+
+            for (int page : new int[] {pageQ, pageP})
+            {
+                long runs = mapping.getCompletedTaskCount();
+
+                passes.clear();
+                turnTo(page);
+
+                assertEquals(mapping.getCompletedTaskCount() - runs, 1L, "turning to page " + page + " ran repaintMappings");
+                assertEquals(passes, java.util.Collections.singletonList(1L),
+                    "turning to page " + page + " painted the names in these passes, each from this many places");
+            }
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                javax.swing.RepaintManager.setCurrentManager(before);
+                ((JTabbedPane) keyboard()).setSelectedIndex(tabWas);
+
+                return null;
+            });
+
+            setKey(KeyEvent.VK_D, null);
+        }
+    }
+
     // Copy, paste and reset
 
     /**
