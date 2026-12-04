@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -655,8 +654,8 @@ public class testTheAutonomyEditorsTriageNotes
 
     /**
      * A guard pick waiting for a click on the diagram ends when Station Settings closes, by any route: a click on a
-     * signal afterward neither pairs it nor brings the guard window back.  Not by Escape there, as the window is hidden
-     * meanwhile (MT-956), whose claim takes the ways out in the editor.
+     * signal afterward does not pair it.  Not by Escape there, as the window is hidden meanwhile (MT-956), whose claim
+     * takes the ways out in the editor.
      *
      * MUTATION: drop the `endGuardPick` call in `StationWindows.closed`, and this fails.
      */
@@ -668,21 +667,7 @@ public class testTheAutonomyEditorsTriageNotes
             TileKey station = stations().get(0);
             StationSettingsWindow window = StationDoors.open(panel, station);
 
-            AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
-            JDialog guard = openTheGuardWindow(pencil);
-
-            Components.onTheEventThread(() ->
-            {
-                AbstractButton byClick = Components.withText(guard, I18n.t("autosetup.ui.optionClickSignal"));
-
-                byClick.doClick();
-
-                return null;
-            });
-
-            Components.settle();
-
-            assertTrue(Components.onTheEventThread(panel::isFocusedOnSignals), route + ": precondition: no click is awaited");
+            pickOnTheDiagram(window, "station.exitGuardChange");
 
             int before = session.getProtectingSignals(station).size();
 
@@ -705,7 +690,6 @@ public class testTheAutonomyEditorsTriageNotes
             Components.settle();
             Thread.sleep(300);
 
-            assertNull(StationDoors.guardWindow(), route + ": the guard window came back after Station Settings closed");
             assertEquals(session.getProtectingSignals(station).size(), before, route + ": the click paired a signal");
 
             support.AskingWindows.closeEveryDialog();
@@ -713,23 +697,31 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * The guard window itself closes with Station Settings: `StationWindows.closed` calls `closeTheGuardWindow`.
+     * A blocker pick from Unavailable while's pencil ends with Station Settings too (FR-283): a click afterward holds
+     * nothing back.
      *
-     * MUTATION: drop the closeTheGuardWindow call in StationWindows.closed, and this fails.
+     * MUTATION: drop the `blockingFor` term from `AutonomyEditorPanel.endGuardPick`'s first line, and this fails.
      */
     @Test(timeOut = 180000)
-    public void testClosingStationSettingsClosesTheOpenGuardWindow() throws Exception
+    public void testClosingStationSettingsEndsABlockerPick() throws Exception
     {
         TileKey station = stations().get(0);
+        TileKey other = aStationNotHolding(station);
+        List<TileKey> before = Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station)));
         StationSettingsWindow window = StationDoors.open(panel, station);
 
-        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
+        StationDoors.choose(window, "station.unavailableChoose", I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
 
-        assertNotNull(guard);
+        assertFalse(Components.onTheEventThread(window::isShowing), "precondition: Station Settings stayed up for the pick");
 
         closeBy("close box", window);
+        Components.settle();
 
-        assertTrue(Components.waitFor(() -> StationDoors.guardWindow() == null, 10000), "the guard window stayed open");
+        SwingUtilities.invokeLater(() -> panel.tileClicked(other, session.getGraph().getTiles().get(other), false));
+        Components.settle();
+
+        assertEquals(Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station))), before,
+            "a click after Station Settings closed held the station back");
     }
 
     /**
@@ -786,178 +778,117 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * The guard window opens under Station Settings, touching its bottom edge and left-aligned, covering none of it;
-     * where the screen has no room below, beside it at its top (MT-948).
+     * Each pencil opens its drop-down right under it (FR-283): a guard's offers Pick on the Diagram... and Enter Its
+     * Address..., Unavailable while's Pick on the Diagram... and Choose From the List..., then, after a separator, a
+     * Remove for each one on its row, for one as for two.
      *
-     * MUTATION: have `EditorSignals.place` always use `besideOwner`, and this fails.
+     * MUTATION: drop the separator or the Remove items in `StationSettingsWindow.dropDown`, or show it at the pencil's
+     * top, and this fails.
      */
     @Test(timeOut = 180000)
-    public void testTheGuardWindowOpensUnderStationSettings() throws Exception
+    public void testThePencilsOpenTheirDropDownsUnderThem() throws Exception
     {
         java.awt.Rectangle screen = Components.onTheEventThread(() -> AutonomyEditorPanel.screenOf(editor));
-        StationSettingsWindow window = StationDoors.open(panel, stations().get(0));
+        TileKey station = stations().get(0);
+        List<TileKey> two = signals(2);
+        TileKey held = aStationNotHolding(station);
+
+        Components.onTheEventThread(() ->
+        {
+            session.setProtectingSignals(station, two);
+            session.setEntrySignals(station, java.util.Collections.emptyList());
+            session.getStore().setBlockingPoints(station, java.util.Collections.singletonList(held));
+
+            return null;
+        });
+
+        StationSettingsWindow window = StationDoors.open(panel, station);
 
         Components.onTheEventThread(() -> { window.setLocation(screen.x + 40, screen.y + 20); return null; });
 
-        java.awt.Rectangle settings = Components.onTheEventThread(window::getBounds);
-        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-        java.awt.Rectangle under = Components.onTheEventThread(guard::getBounds);
-        // A screen too short for both (Java 21 at 125%: 960 px) puts it beside, which the second half proves
-        boolean room = settings.y + settings.height + under.height <= screen.y + screen.height;
+        String pick = I18n.t("autosetup.ui.optionPickBlockerOnDiagram");
+        String address = I18n.t("autosetup.ui.optionSignalAddress");
+        String[][] expected = {
+            {"station.exitGuardChange", pick, address, "-", removing(two.get(0)), removing(two.get(1))},
+            {"station.entryGuardChange", pick, address},
+            {"station.unavailableChoose", pick, I18n.t("autosetup.ui.optionChooseFromList"), "-",
+                I18n.f("autosetup.ui.optionRemoveOne", Components.onTheEventThread(() -> session.describeTile(held)))}};
 
-        if (room) assertEquals(under.getLocation(), new java.awt.Point(settings.x, settings.y + settings.height),
-            "the guard window is not under Station Settings: " + under + " under " + settings);
+        for (String[] each : expected)
+        {
+            AbstractButton pencil = StationDoors.part(window, each[0], AbstractButton.class);
+            javax.swing.JPopupMenu menu = StationDoors.dropDown(window, each[0]);
 
-        Components.onTheEventThread(() -> { guard.dispose(); return null; });
-        assertTrue(Components.waitFor(() -> StationDoors.guardWindow() == null, 10000), "precondition: the guard window stayed");
+            assertEquals(StationDoors.itemsOf(menu), java.util.Arrays.asList(each).subList(1, each.length), each[0] + "'s items");
 
-        // Near the screen's bottom: beside it
-        Components.onTheEventThread(() -> { window.setLocation(screen.x + 40, screen.y + screen.height - settings.height - 10); return null; });
+            java.awt.Point under = Components.onTheEventThread(() ->
+            {
+                java.awt.Point at = pencil.getLocationOnScreen();
 
-        java.awt.Rectangle low = Components.onTheEventThread(window::getBounds);
-        JDialog again = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-        java.awt.Rectangle beside = Components.onTheEventThread(again::getBounds);
+                return new java.awt.Point(at.x, at.y + pencil.getHeight());
+            });
 
-        assertFalse(beside.intersects(low), "the guard window covers Station Settings: " + beside + " over " + low);
-        assertEquals(beside.y, low.y, "the guard window is not beside Station Settings at its top: " + beside);
+            java.awt.Point at = Components.onTheEventThread(menu::getLocationOnScreen);
 
-        if (!room) throw new org.testng.SkipException("no room under Station Settings on " + screen + ": only beside was proved");
+            // 1 px allowed down or up: at 125% the pencil's and the menu's scaled bounds round apart
+            assertTrue(at.x == under.x && Math.abs(at.y - under.y) <= 1, each[0] + "'s drop-down is not right under it"
+                + " (1 px allowed for scaled rounding): expected " + under + " but found " + at);
+
+            Components.onTheEventThread(() -> { javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath(); return null; });
+        }
+
+        StationDoors.close(window);
     }
 
     /**
-     * The guard window is no wider than its buttons, at most `GUARD_WIDTH` and its border, its sentence wrapping; each
-     * row has a red X at its right end, Remove as its tooltip and a hand over it, which removes that signal; Remove
-     * Selected is gone (MT-948).
+     * Remove takes that one alone off its row (FR-283): the second of two exit guards, and the first of two stations
+     * that hold this one back; each row then shows the one left.
      *
-     * MUTATION: drop the `remove.accept` in `EditorSignals.RemovableList`'s click, or its `setCursor`, and this fails.
+     * MUTATION: have a Remove item in `StationSettingsWindow` remove every one listed, or the first, and this fails.
      */
     @Test(timeOut = 180000)
-    public void testTheGuardWindowIsNarrowAndEachRowHasARemovingX() throws Exception
+    public void testRemoveTakesOnlyThatOne() throws Exception
     {
         TileKey station = stations().get(0);
-        List<TileKey> signals = signals(2);
+        List<TileKey> two = signals(2);
+        TileKey first = aStationNotHolding(station);
+        TileKey second = stations().stream().filter(k -> !k.equals(station) && !k.equals(first)).findFirst().get();
 
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, signals); return null; });
-
-        StationSettingsWindow window = StationDoors.open(panel, station);
-        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-
-        int width = Components.onTheEventThread(guard::getWidth);
-
-        assertTrue(width <= 480, "the guard window is " + width + " pixels wide");
-        assertNull(Components.withText(guard, "Remove Selected"), "Remove Selected is still there");
-
-        javax.swing.JList<?> list = Components.find(guard, javax.swing.JList.class, null);
-        java.awt.Point cross = Components.onTheEventThread(() ->
+        Components.onTheEventThread(() ->
         {
-            java.awt.Rectangle row = list.getCellBounds(0, 0);
+            session.setProtectingSignals(station, two);
+            session.getStore().setBlockingPoints(station, java.util.Arrays.asList(first, second));
 
-            return new java.awt.Point(row.x + row.width - 10, row.y + row.height / 2);
+            return null;
         });
 
-        assertEquals(Components.onTheEventThread(() -> list.getToolTipText(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED, cross))),
-            I18n.t("autosetup.ui.optionRemoveSignal"), "the X's tooltip");
-        assertNull(Components.onTheEventThread(() -> list.getToolTipText(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED,
-            new java.awt.Point(8, cross.y)))), "the row's text has the X's tooltip");
-
-        // A hand over the X, the usual pointer over the text
-        for (java.awt.Point at : new java.awt.Point[] {cross, new java.awt.Point(8, cross.y)})
-        {
-            boolean shown = Components.onTheEventThread(() ->
-            {
-                list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED, at));
-
-                return org.traincontrol.gui.widgets.HandPointer.isHand(list.getCursor());
-            });
-
-            assertEquals(shown, at == cross, "the pointer over " + (at == cross ? "the X" : "the text"));
-        }
-
-        for (int kind : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-            java.awt.event.MouseEvent.MOUSE_CLICKED})
-        {
-            Components.onTheEventThread(() -> { list.dispatchEvent(mouse(list, kind, cross)); return null; });
-        }
-
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session.getProtectingSignals(station))
-            .equals(signals.subList(1, 2)), 10000), "the X did not remove its row's signal: "
-            + Components.onTheEventThread(() -> session.getProtectingSignals(station)));
-        assertEquals((int) Components.onTheEventThread(() -> list.getModel().getSize()), 1, "the list did not follow");
-    }
-
-    /**
-     * A double click on the first row's X removes that signal alone, not the next row's that comes up under the second
-     * click; a right click on an X removes nothing; Delete and Backspace remove the row chosen.
-     *
-     * MUTATION: have `RemovableList` take any button and any click count on an X, and the right click takes one; drop
-     * its Delete binding, and the keys take one too few.
-     */
-    @Test(timeOut = 180000)
-    public void testTheXTakesOneSignalPerClickAndTheKeysTakeTheChosenOne() throws Exception
-    {
-        TileKey station = stations().get(0);
-        List<TileKey> signals = signals(4);
-
-        assertEquals(signals.size(), 4, "precondition: the page has four signals");
-
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, signals); return null; });
-
         StationSettingsWindow window = StationDoors.open(panel, station);
-        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-        javax.swing.JList<?> list = Components.find(guard, javax.swing.JList.class, null);
-        java.awt.Point cross = Components.onTheEventThread(() ->
+
+        // Each: the pencil, its row, and which item is chosen (the separator is the third)
+        for (String[] each : new String[][] {{"station.exitGuardChange", "station.exitGuard", "4"},
+            {"station.unavailableChoose", "station.unavailable", "3"}})
         {
-            java.awt.Rectangle row = list.getCellBounds(0, 0);
+            boolean guard = each[1].equals("station.exitGuard");
+            List<TileKey> before = Components.onTheEventThread(() -> new ArrayList<>(guard
+                ? session.getProtectingSignals(station) : session.getStore().getBlockingPoints(station)));
+            javax.swing.JPopupMenu menu = StationDoors.dropDown(window, each[0]);
+            List<String> items = StationDoors.itemsOf(menu);
+            int removed = Integer.parseInt(each[2]) - 3;
 
-            return new java.awt.Point(row.x + row.width - 10, row.y + row.height / 2);
-        });
+            StationDoors.choose(menu, items.get(Integer.parseInt(each[2])), message -> null);
+            StationDoors.current(window);
 
-        // A right click
-        clickAt(list, cross, java.awt.event.MouseEvent.BUTTON3, 1);
+            List<TileKey> left = new ArrayList<>(before);
 
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), signals, "a right click removed a signal");
+            left.remove(removed);
 
-        // A double click
-        clickAt(list, cross, java.awt.event.MouseEvent.BUTTON1, 1);
-        clickAt(list, cross, java.awt.event.MouseEvent.BUTTON1, 2);
-
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), signals.subList(1, 4),
-            "a double click on the first X did not remove that signal alone");
-
-        // The keys, on the row chosen
-        int[] keys = {java.awt.event.KeyEvent.VK_DELETE, java.awt.event.KeyEvent.VK_BACK_SPACE};
-
-        for (int k = 0; k < keys.length; k++)
-        {
-            final int chosen = k;
-
-            Components.onTheEventThread(() -> { list.setSelectedIndex(1 - chosen); return null; });
-
-            support.Keys.press(list, keys[k]);
+            assertEquals(Components.onTheEventThread(() -> guard ? session.getProtectingSignals(station)
+                : session.getStore().getBlockingPoints(station)), left, each[0] + ": Remove did not take that one alone");
+            assertEquals(I18n.f("autosetup.ui.optionRemoveOne", StationDoors.said(window, each[1])), items.get(7 - Integer.parseInt(each[2])),
+                each[0] + ": the row does not show the one left");
         }
 
-        // Delete on the second row (the third signal), then Backspace on the first (the second)
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), signals.subList(3, 4),
-            "Delete and Backspace did not each remove the row chosen");
-    }
-
-    /** Press, release and click with a button, as the n-th click of a run, dispatched where AWT would send them. */
-    private static void clickAt(Component on, java.awt.Point at, int button, int count)
-    {
-        int down = button == java.awt.event.MouseEvent.BUTTON3 ? java.awt.event.InputEvent.BUTTON3_DOWN_MASK : java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
-
-        for (int kind : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-            java.awt.event.MouseEvent.MOUSE_CLICKED})
-        {
-            Components.onTheEventThread(() ->
-            {
-                on.dispatchEvent(new java.awt.event.MouseEvent(on, kind, System.currentTimeMillis(),
-                    kind == java.awt.event.MouseEvent.MOUSE_PRESSED ? down : 0, at.x, at.y, count, button == java.awt.event.MouseEvent.BUTTON3
-                    && kind == java.awt.event.MouseEvent.MOUSE_PRESSED, button));
-
-                return null;
-            });
-        }
+        StationDoors.close(window);
     }
 
     // ------------------------------------------------------------------------------------------------ OB-441
@@ -1047,80 +978,47 @@ public class testTheAutonomyEditorsTriageNotes
     // ------------------------------------------------------------------------------------------------ MT-956
 
     /**
-     * Station Settings is hidden while its guard signals are picked, the guard window up or its click on the diagram
-     * awaited, and comes back where it was once the guard window closes, by Done, Escape or its close box, showing the
-     * signal picked (Adam: "hide the station window while the guard signal popup is open. once the selections are
-     * submitted, restore the window").
+     * Station Settings is hidden while a guard signal or a blocker is picked on the diagram from its pencil's drop-down,
+     * and comes back where it was once the click lands, its row showing what was picked (Adam: "hide the station window
+     * while the guard signal popup is open. once the selections are submitted, restore the window"; FR-283).
      *
-     * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), and this fails.
+     * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), drop the
+     * `blockingFor` term in `StationWindows.followTheGuardPick`, or the `backToEditing` after a blocker click in
+     * `AutonomyEditorPanel.tileClicked`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testStationSettingsStepsAsideWhileItsGuardsArePicked() throws Exception
     {
         TileKey station = stations().get(0);
-        TileKey signal = anUnpairedSignal(station);
 
-        for (String route : new String[] {"Done", "Escape", "close box"})
+        for (String pencil : new String[] {"station.exitGuardChange", "station.unavailableChoose"})
         {
+            boolean guard = pencil.equals("station.exitGuardChange");
+            TileKey picked = guard ? anUnpairedSignal(station) : aStationNotHolding(station);
+            String row = guard ? "station.exitGuard" : "station.unavailable";
             StationSettingsWindow window = StationDoors.open(panel, station);
             java.awt.Point where = Components.onTheEventThread(window::getLocation);
-            String before = StationDoors.said(window, "station.exitGuard");
+            String before = StationDoors.said(window, row);
 
-            JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            StationDoors.choose(window, pencil, I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
 
-            assertFalse(Components.onTheEventThread(window::isShowing), route + ": Station Settings shows behind the guard window");
+            assertFalse(Components.onTheEventThread(window::isShowing), pencil + ": Station Settings stayed up for the pick");
 
-            if (route.equals("Done"))
-            {
-                pressByClick(guard);
-
-                assertFalse(Components.onTheEventThread(window::isShowing), route + ": Station Settings came back while a click"
-                    + " on a signal is awaited");
-
-                SwingUtilities.invokeLater(() -> panel.tileClicked(signal, session.getGraph().getTiles().get(signal), false));
-
-                assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 10000), "the guard window did not come back");
-
-                guard = StationDoors.guardWindow();
-
-                assertFalse(Components.onTheEventThread(window::isShowing), route + ": Station Settings came back with the guard window");
-            }
-
-            final JDialog shown = guard;
-
-            switch (route)
-            {
-                case "Done":
-                    Components.onTheEventThread(() ->
-                    {
-                        Components.withText(shown, I18n.t("autosetup.ui.optionSignalsDone")).doClick();
-
-                        return null;
-                    });
-                    break;
-                case "Escape":
-                    support.Keys.press(shown.getRootPane(), java.awt.event.KeyEvent.VK_ESCAPE);
-                    break;
-                default:
-                    Components.onTheEventThread(() ->
-                    {
-                        shown.dispatchEvent(new java.awt.event.WindowEvent(shown, java.awt.event.WindowEvent.WINDOW_CLOSING));
-
-                        return null;
-                    });
-            }
+            SwingUtilities.invokeLater(() -> panel.tileClicked(picked, session.getGraph().getTiles().get(picked), false));
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isShowing), 10000),
-                route + ": Station Settings did not come back when the guard window closed");
-            assertEquals(Components.onTheEventThread(window::getLocation), where, route + ": Station Settings came back elsewhere");
+                pencil + ": Station Settings did not come back after the click");
+            assertEquals(Components.onTheEventThread(window::getLocation), where, pencil + ": Station Settings came back elsewhere");
 
-            if (route.equals("Done"))
+            StationDoors.current(window);
+
+            assertFalse(StationDoors.said(window, row).equals(before), pencil + ": Station Settings came back without the pick: "
+                + before);
+
+            if (!guard)
             {
-                assertTrue(Components.onTheEventThread(() -> session.getProtectingSignals(station).contains(signal)),
-                    "precondition: the click did not pair the signal");
-                StationDoors.current(window);
-                assertFalse(StationDoors.said(window, "station.exitGuard").equals(before),
-                    "Station Settings came back without the guard picked: " + before);
+                assertNotEquals(bannerSaying(), I18n.f("autosetup.ui.promptClickBlocker", Components.onTheEventThread(() ->
+                    session.describeTile(station))), "the banner still asks for the click after it landed");
             }
 
             StationDoors.close(window);
@@ -1149,7 +1047,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             java.awt.Point where = Components.onTheEventThread(window::getLocation);
 
-            pressByClick(openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class)));
+            pickOnTheDiagram(window, "station.exitGuardChange");
 
             assertFalse(Components.onTheEventThread(window::isShowing), route + ": precondition: Station Settings shows");
 
@@ -1184,9 +1082,9 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * Across a whole pick by a click on the diagram, Station Settings is never shown until the guard window's Done: of
-     * every change in its visibility there are two, away as the guard window opens and back at the end.  The click's
-     * own redraw must not bring it back for a moment.
+     * Across a whole pick by a click on the diagram, Station Settings is shown again only once the click is answered: of
+     * every change in its visibility there are two, away as the pick is armed and back at the end.  The click's own
+     * redraw must not bring it back for a moment.
      *
      * MUTATION: clear `signalFor` before `addGuardSignal` in `AutonomyEditorPanel.tileClicked` again, and this fails.
      */
@@ -1218,23 +1116,12 @@ public class testTheAutonomyEditorsTriageNotes
 
         try
         {
-            pressByClick(openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class)));
+            pickOnTheDiagram(window, "station.exitGuardChange");
 
             SwingUtilities.invokeLater(() -> panel.tileClicked(signal, session.getGraph().getTiles().get(signal), false));
 
-            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 10000), "the guard window did not come back");
-
-            final JDialog guard = StationDoors.guardWindow();
-
-            Components.onTheEventThread(() ->
-            {
-                Components.withText(guard, I18n.t("autosetup.ui.optionSignalsDone")).doClick();
-
-                return null;
-            });
-
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isShowing), 10000),
-                "Station Settings did not come back at Done");
+                "Station Settings did not come back after the click");
 
             Components.settle();
 
@@ -1249,19 +1136,73 @@ public class testTheAutonomyEditorsTriageNotes
         }
     }
 
-    /** Presses the guard window's Click It on the Diagram, which hands the next click to the diagram. */
-    private void pressByClick(JDialog guard)
+    /**
+     * The guard's paired signals stay outlined while its pick awaits a click, Station Settings stepped aside, and the
+     * signal the click pairs joins them (FR-283).
+     *
+     * MUTATION: drop the protecting signals from `StationWindows.outline`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testThePairedSignalsStayOutlinedWhilePicked() throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            Components.withText(guard, I18n.t("autosetup.ui.optionClickSignal")).doClick();
+        TileKey station = stations().get(0);
+        List<TileKey> two = signals(2);
 
-            return null;
-        });
+        Components.onTheEventThread(() -> { session.setProtectingSignals(station, two); return null; });
 
-        Components.settle();
+        TileKey another = anUnpairedSignal(station);
+        StationSettingsWindow window = StationDoors.open(panel, station);
+
+        pickOnTheDiagram(window, "station.exitGuardChange");
+
+        for (TileKey each : two) assertTrue(Components.onTheEventThread(() -> panel.isOutlined(each)), each + " is not outlined");
+
+        SwingUtilities.invokeLater(() -> panel.tileClicked(another, session.getGraph().getTiles().get(another), false));
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> panel.isOutlined(another)), 10000),
+            "the signal the click paired is not outlined");
+
+        StationDoors.close(window);
+    }
+
+    /** Pick on the Diagram... from a guard pencil's drop-down, which hands the next click to the diagram (FR-283). */
+    private void pickOnTheDiagram(StationSettingsWindow window, String pencil) throws Exception
+    {
+        StationDoors.choose(window, pencil, I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
 
         assertTrue(Components.onTheEventThread(panel::isFocusedOnSignals), "precondition: no click on a signal is awaited");
+    }
+
+    /** Another station on the page that does not hold this one back yet. */
+    private static TileKey aStationNotHolding(TileKey station)
+    {
+        return Components.onTheEventThread(() -> stations().stream().filter(k -> !k.equals(station)
+            && !session.getStore().getBlockingPoints(station).contains(k)).findFirst().get());
+    }
+
+    /** What the editor's banner says now. */
+    private String bannerSaying()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            try
+            {
+                Object banner = support.Reflect.get(AutonomyEditorPanel.class, panel, "messageBanner");
+
+                return String.valueOf(support.Reflect.get(banner.getClass(), banner, "saying"));
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    /** A guard's Remove item, as its drop-down names the signal. */
+    private static String removing(TileKey signal)
+    {
+        return I18n.f("autosetup.ui.optionRemoveOne", Components.onTheEventThread(() ->
+            String.valueOf(session.getGraph().getTiles().get(signal).getAddress())));
     }
 
     /** A signal on the page that is neither of the station's guards, so a click pairs it without a refusal. */
@@ -1363,13 +1304,6 @@ public class testTheAutonomyEditorsTriageNotes
 
     // ------------------------------------------------------------------------------------------------ helpers
 
-    private static java.awt.event.MouseEvent mouse(Component on, int kind, java.awt.Point at)
-    {
-        return new java.awt.event.MouseEvent(on, kind, System.currentTimeMillis(),
-            kind == java.awt.event.MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
-            at.x, at.y, 1, false, kind == java.awt.event.MouseEvent.MOUSE_MOVED ? 0 : java.awt.event.MouseEvent.BUTTON1);
-    }
-
     /** Station Settings' bounds as it first opens over an editor with these bounds. */
     private java.awt.Rectangle boundsOfAFreshWindow(java.awt.Rectangle bounds) throws Exception
     {
@@ -1416,15 +1350,6 @@ public class testTheAutonomyEditorsTriageNotes
             default:
                 support.FrozenEditor.dispose(editor);
         }
-    }
-
-    private JDialog openTheGuardWindow(AbstractButton pencil) throws Exception
-    {
-        Components.press(pencil);
-
-        assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 10000), "the guard window did not open");
-
-        return StationDoors.guardWindow();
     }
 
     private static TileKey aSignal()

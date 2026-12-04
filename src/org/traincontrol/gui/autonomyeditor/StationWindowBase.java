@@ -224,7 +224,7 @@ abstract class StationWindowBase extends JDialog
         toFront();
     }
 
-    /** Hidden while guard signals are picked, as it cannot be minimized behind their window (MT-956). */
+    /** Hidden while a guard signal or a station holding it back is picked on the diagram (MT-956). */
     private boolean steppedAside;
 
     /** Hides the window, state kept, or brings it back where it was. */

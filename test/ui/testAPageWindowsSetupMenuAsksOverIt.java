@@ -173,8 +173,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
     }
 
     /** A control of Station Settings pressed from each window; its one question comes back over that window's settings. */
-    private static void asksOverTheSettings(TileKey square, String control, Function<String, Answering.Answer> rule,
-        String title, int type, String startsOn, String... buttons) throws Exception
+    private static void asksOverTheSettings(TileKey square, String control, String item,
+        Function<String, Answering.Answer> rule, String title, int type, String startsOn, String... buttons) throws Exception
     {
         for (Window window : new Window[] {ui, page})
         {
@@ -182,7 +182,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
             try (Answering answering = Answering.start(rule))
             {
-                Components.press(StationDoors.part(settings, control, javax.swing.AbstractButton.class));
+                Components.press(item == null ? StationDoors.part(settings, control, javax.swing.AbstractButton.class)
+                    : StationDoors.item(StationDoors.dropDown(settings, control), item));
 
                 assertTrue(answering.awaitAsked(1, PATIENCE_MS), control + " asked nothing");
 
@@ -338,7 +339,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
             && !session.getStore().isStation(new TileKey(station.getPage(), each.getX(), each.getY()))
             && session.getStore().getPointName(new TileKey(station.getPage(), each.getX(), each.getY())) == null);
 
-        asksOverTheSettings(nameless, "station.stops", message -> cancel(), input(), JOptionPane.QUESTION_MESSAGE, null, ok(),
+        asksOverTheSettings(nameless, "station.stops", null, message -> cancel(), input(), JOptionPane.QUESTION_MESSAGE, null, ok(),
             UIManager.getString("OptionPane.cancelButtonText"));
 
         assertFalse(session.getStore().isStation(nameless), "Cancel made it a station");
@@ -425,7 +426,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     // ---------------------------------------------------------------- the advanced parameters
 
     /**
-     * Unavailable While asks over Station Settings, and Cancel writes nothing.
+     * Unavailable while's Choose From the List... asks over Station Settings, and Cancel writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and it hangs off the window behind.
      */
@@ -434,9 +435,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
     {
         List<TileKey> was = new ArrayList<>(session.getStore().getBlockingPoints(station));
 
-        asksOverTheSettings(station, "station.unavailableChoose", message -> cancel(),
-            I18n.t("autosetup.ui.menuBlockedByPointsTitle"), JOptionPane.PLAIN_MESSAGE, ok(), ok(),
-            I18n.t("autosetup.ui.optionPickBlockerOnDiagram"), UIManager.getString("OptionPane.cancelButtonText"));
+        asksOverTheSettings(station, "station.unavailableChoose", I18n.t("autosetup.ui.optionChooseFromList"),
+            message -> cancel(), I18n.t("autosetup.ui.menuBlockedByPointsTitle"), JOptionPane.PLAIN_MESSAGE, ok(), ok(),
+            UIManager.getString("OptionPane.cancelButtonText"));
 
         assertEquals(new ArrayList<>(session.getStore().getBlockingPoints(station)), was, "Cancel changed them");
     }
@@ -452,7 +453,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     {
         Object was = String.valueOf(session.getPointProperty(station, "excludedLocs"));
 
-        asksOverTheSettings(station, "station.whichBlack", message -> cancel(), I18n.t("autosetup.ui.labelLocomotiveExclusions"),
+        asksOverTheSettings(station, "station.whichBlack", null, message -> cancel(), I18n.t("autosetup.ui.labelLocomotiveExclusions"),
             JOptionPane.PLAIN_MESSAGE, null, ok(), UIManager.getString("OptionPane.cancelButtonText"));
 
         assertEquals(String.valueOf(session.getPointProperty(station, "excludedLocs")), was, "Cancel changed the list");

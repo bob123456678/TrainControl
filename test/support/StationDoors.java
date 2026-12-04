@@ -245,24 +245,57 @@ public final class StationDoors
         }
     }
 
-    /** The guard signal window (Exit or Entry) showing, or null. */
-    public static javax.swing.JDialog guardWindow()
+    /** Presses a named pencil, Advanced unfolded first where it hides it, and returns the drop-down under it (FR-283). */
+    public static javax.swing.JPopupMenu dropDown(Component window, String pencil) throws Exception
+    {
+        if (!Components.onTheEventThread(part(window, pencil, AbstractButton.class)::isShowing)) press(window, "station.advanced");
+
+        press(window, pencil);
+
+        javax.swing.JPopupMenu menu = Components.popupShowing();
+
+        Assert.assertNotNull(menu, "the " + pencil + " opened no drop-down");
+
+        return menu;
+    }
+
+    /** What a drop-down offers, a separator as "-". */
+    public static List<String> itemsOf(javax.swing.JPopupMenu menu)
     {
         return Components.onTheEventThread(() ->
         {
-            for (java.awt.Window each : java.awt.Window.getWindows())
-            {
-                String title = each instanceof javax.swing.JDialog ? ((javax.swing.JDialog) each).getTitle() : null;
+            List<String> out = new java.util.ArrayList<>();
 
-                if (each.isShowing() && (org.traincontrol.util.I18n.t("autosetup.ui.menuPairSignal").equals(title)
-                    || org.traincontrol.util.I18n.t("autosetup.ui.menuPairEntrySignal").equals(title)))
-                {
-                    return (javax.swing.JDialog) each;
-                }
+            for (Component each : menu.getComponents())
+            {
+                out.add(each instanceof javax.swing.JMenuItem ? ((javax.swing.JMenuItem) each).getText() : "-");
             }
 
-            return null;
+            return out;
         });
+    }
+
+    /** A drop-down's item, the menu closed as a click on the item closes it first: press it to choose it. */
+    public static javax.swing.JMenuItem item(javax.swing.JPopupMenu menu, String text)
+    {
+        javax.swing.JMenuItem item = AskingWindows.itemOf(menu, text);
+
+        Components.onTheEventThread(() -> { javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath(); return null; });
+
+        return item;
+    }
+
+    /** Chooses a drop-down's item as a click does; its questions answered by the rule. */
+    public static List<String> choose(javax.swing.JPopupMenu menu, String text, Function<String, Answering.Answer> rule)
+        throws Exception
+    {
+        return pressAndAnswer(item(menu, text), rule);
+    }
+
+    /** A pencil's drop-down item chosen, whose door asks nothing. */
+    public static void choose(Component window, String pencil, String text) throws Exception
+    {
+        choose(dropDown(window, pencil), text, message -> null);
     }
 
     /** The one showing window of this kind, or null. */

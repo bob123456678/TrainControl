@@ -61,13 +61,15 @@ final class StationWindows
     }
 
     /**
-     * Station Settings steps aside while guard signals are picked, their window up or its click awaited, and comes back
-     * where it was when that ends, however it ends (MT-956).  Before the guard window is made, which hangs off a window
-     * that stays up.
+     * Station Settings steps aside while a guard signal, a blocker or a tail is picked on the diagram, and comes back
+     * where it was when that ends, however it ends (MT-956).
      */
     void followTheGuardPick()
     {
-        if (station != null) station.stepAside(editor.isFocusedOnSignals() || editor.tailPickFor() != null);
+        if (station != null)
+        {
+            station.stepAside(editor.isFocusedOnSignals() || editor.blockingFor != null || editor.tailPickFor() != null);
+        }
     }
 
     /** Something may have changed: read again once this gesture is over, after the rebuild it posted. */
@@ -103,7 +105,6 @@ final class StationWindows
         {
             editor.endGuardPick(square);
             editor.endTailPick(square);
-            editor.signalPairing.closeTheGuardWindow(square);
         }
 
         if (window == station) station = null;
