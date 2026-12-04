@@ -14,3 +14,4 @@ date	commit	class	outcome	first failure
 2026-12-02	997f6c266	ui.testEveryWayBackFromALayoutSwitch	flaky	ui.testEveryWayBackFromALayoutSwitch: Total tests run: 4, Failures: 1, Skips: 0 (testAfterAGoneFolderTheOthersStillOpen)
 2026-12-02	997f6c266	ui.testPagesFollowTheFileOrder	flaky	ui.testPagesFollowTheFileOrder: Total tests run: 12, Failures: 1, Skips: 0 (testSortPagesByNameWritesNameOrderOnce)
 2026-12-03	0d3be6156	core.testTheStationIsReachedOverTcp	flaky	core.testTheStationIsReachedOverTcp: Total tests run: 44, Failures: 1, Skips: 0 (testUdpIsHeardWhileAReconnectHangs: of 68 frames broadcast while connecting, 1 never reached the model); final314-v2; 4 reruns green; code unchanged since v3_1_3
+2026-12-03	4997bb801	ui.testTheTimetableAnswersItsMenu	flaky	ui.testTheTimetableAnswersItsMenu: Total tests run: 12, Failures: 2, Skips: 0 (testChangeDelaySetsTheTypedDelayOnThatEntry,testClearTimetableAnsweredNoChangesNothing)
