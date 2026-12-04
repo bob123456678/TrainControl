@@ -239,21 +239,17 @@ final class EditorPrompts
         scroll.setPreferredSize(new java.awt.Dimension(460,
             Math.min(360, 80 + choices.size() * AutonomyEditorPanel.BLOCKED_ROW_HEIGHT)));
 
-        // Three answers, not two (FR-025: "the 'unavailable when occupied' dialog should allow users to select a s88
-        // tile by clicking, similar to the signal guard popup."): the checklist stays the default button, and picking
-        // on the diagram is faster for "that one, there".  OK and Cancel take their words from the look and feel.
+        // Picking on the diagram is the pencil's other item (FR-283); OK and Cancel are the look and feel's words.
         final String ok = UIManager.getString("OptionPane.okButtonText");
-        final String cancel = UIManager.getString("OptionPane.cancelButtonText");
-        final String pick = I18n.t("autosetup.ui.optionPickBlockerOnDiagram");
 
-        Object[] answers = { ok, pick, cancel };
+        Object[] answers = { ok, UIManager.getString("OptionPane.cancelButtonText") };
 
         int chose = JOptionPane.showOptionDialog(editor.owner(), scroll,
             I18n.t("autosetup.ui.menuBlockedByPointsTitle"),
             JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, answers, ok);
 
-        // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing.
-        if (chose != 0 && chose != 1) return;
+        // Cancel, Escape and the close box change nothing.
+        if (chose != 0) return;
 
         List<TileKey> chosen = new ArrayList<>();
 
@@ -268,10 +264,6 @@ final class EditorPrompts
         // The restriction is built into the configuration as lock edges, so the running layout has to
         // be regenerated for it to mean anything - the same seam every other setup edit uses.
         editor.placementChanged(null);
-
-        // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
-        // applying would quietly undo the operator's work in this dialog.
-        if (chose == 1) editor.armBlockerPick(station);
     }
 
     /**

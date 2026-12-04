@@ -37,8 +37,10 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JRadioButton;
 import javax.swing.JSeparator;
 import javax.swing.JSpinner;
@@ -755,7 +757,15 @@ public final class StationSettingsWindow extends StationWindowBase
 
         JButton unavailableChoose = flat("station.unavailableChoose", "autosetup.ui.stationChoose");
 
-        unavailableChoose.addActionListener(e -> actAlone(() -> editor.promptBlockingPoints(tile)));
+        unavailableChoose.addActionListener(e -> dropDown(unavailableChoose, () -> editor.armBlockerPick(tile),
+            "autosetup.ui.optionChooseFromList", () -> editor.promptBlockingPoints(tile),
+            editor.session.getStore().getBlockingPoints(tile), editor::describeTile, one ->
+        {
+            List<TileKey> held = new ArrayList<>(editor.session.getStore().getBlockingPoints(tile));
+            held.remove(one);
+            editor.session.getStore().setBlockingPoints(tile, held);
+            editor.placementChanged(null);
+        }));
 
         rowOf("autosetup.ui.stationUnavailable", "unavailable", fitted(unavailable, withReset(unavailableChoose,
             unavailableReset, otherControls)), null, otherControls);
@@ -794,7 +804,29 @@ public final class StationSettingsWindow extends StationWindowBase
         rowOf(labelKey, markName, fitted(shown, withReset(change, x, stopSection)), null, stopSection);
         stopSection.add(shown);
         perStation.addAll(rowsFrom(row - 1));
-        change.addActionListener(e -> pressGuard(guard));
+        change.addActionListener(e -> dropDown(change, () -> editor.signalPairing.armGuardPick(guard, tile),
+            "autosetup.ui.optionSignalAddress", () -> editor.signalPairing.pairSignalsByAddress(guard, tile),
+            editor.signalPairing.signalsOf(guard, tile), editor::addressOf,
+            one -> editor.signalPairing.removeGuardSignal(guard, tile, one)));
+    }
+
+    /** A pencil's drop-down under it (FR-283): pick on the diagram, the other way in, then Remove for each one listed. */
+    private void dropDown(JButton pencil, Runnable pick, String otherKey, Runnable other, List<TileKey> listed,
+        Function<TileKey, String> named, java.util.function.Consumer<TileKey> remove)
+    {
+        JPopupMenu menu = new JPopupMenu();
+        java.util.function.BiConsumer<String, Runnable> item = (text, door) ->
+            menu.add(new JMenuItem(text)).addActionListener(e -> actAlone(door));
+
+        item.accept(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"), pick);
+        item.accept(I18n.t(otherKey), other);
+        if (!listed.isEmpty()) menu.addSeparator();
+        for (TileKey one : listed)
+        {
+            item.accept(I18n.f("layout.ui.menuRemoveLocomotive", named.apply(one)), () -> remove.accept(one));
+        }
+
+        menu.show(pencil, 0, pencil.getHeight());
     }
 
     /** A row's (i), made the first time it is asked for. */
@@ -1906,15 +1938,6 @@ public final class StationSettingsWindow extends StationWindowBase
             StationBoxes now = StationBoxes.of(editor.session, each);
 
             return editor.setUsage(each, pressed == stops ? wanted : now.stops, pressed == runsThrough ? wanted : now.runsThrough);
-        });
-    }
-
-    private void pressGuard(AutonomyEditorPanel.Guard guard)
-    {
-        // The track diagram has no grid to click a signal on: the editor opens at this square
-        actAlone(() ->
-        {
-            if (!editor.needsTheGrid(tile)) editor.pairGuardSignals(guard, tile);
         });
     }
 
