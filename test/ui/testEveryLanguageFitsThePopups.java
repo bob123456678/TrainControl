@@ -397,7 +397,7 @@ public class testEveryLanguageFitsThePopups
      */
     private static AutoCloseable holding(File file) throws Exception
     {
-        if (System.getProperty("os.name", "").startsWith("Windows")) return new java.io.FileInputStream(file);
+        if (System.getProperty("os.name", "").startsWith("Windows")) return new java.io.RandomAccessFile(file, "r");
         File folder = file.getParentFile();
         AutoCloseable freed = () -> folder.setWritable(true);
         if (folder.setWritable(false) && !java.nio.file.Files.isWritable(folder.toPath())) return freed;

@@ -502,14 +502,14 @@ public class testLogPanel
         }
     }
 
-    /** What is wrong with the search in a row `width` px wide, or null. */
+    /** What is wrong with the search in a row `width` px wide, or narrower when the row wants less (Java 21), or null. */
     private static String narrow(int width)
     {
         LogPanel panel = new LogPanel();
         int tall = panel.search.getPreferredSize().height;
-        panel.setSize(width, 400);
-        laidOut(panel);
         java.awt.Container row = panel.infoBox.getParent();
+        panel.setSize(Math.min(width, row.getPreferredSize().width - 1), 400);
+        laidOut(panel);
         if (row.getWidth() >= row.getPreferredSize().width) return "precondition: the row has its preferred width";
         java.awt.Rectangle field = SwingUtilities.convertRectangle(panel.search.getParent(), panel.search.getBounds(),
             row);

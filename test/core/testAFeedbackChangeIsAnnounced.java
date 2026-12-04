@@ -1,7 +1,6 @@
 package core;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -80,10 +79,6 @@ public class testAFeedbackChangeIsAnnounced
         // OVER THE MODEL'S OWN VIEW, which is final and private; reflection keeps this inside the test, where a
         // test-only door would be one the application also has.
         Field view = Reflect.field(MarklinControlStation.class, "view");
-
-        Field modifiers = Reflect.field(Field.class, "modifiers");
-
-        modifiers.setInt(view, view.getModifiers() & ~Modifier.FINAL);
 
         view.set(model, recorder);
 

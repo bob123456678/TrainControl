@@ -396,12 +396,7 @@ public class testBothProtectingSignalsAreThrown
             }
         };
 
-        java.lang.reflect.Field journeysField = Reflect.field(Layout.class, "activeLocomotives");
-
-        java.lang.reflect.Field modifiers = Reflect.field(java.lang.reflect.Field.class, "modifiers");
-        modifiers.setInt(journeysField, journeysField.getModifiers() & ~java.lang.reflect.Modifier.FINAL);
-
-        journeysField.set(layout, journeys);
+        Reflect.set(Layout.class, layout, "activeLocomotives", journeys);
 
         // THE CLAIM TAKEN
         taking.put(train, path);

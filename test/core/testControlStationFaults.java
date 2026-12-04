@@ -571,7 +571,7 @@ public class testControlStationFaults
 
             String why;
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(live))
+            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(live, "r"))
             {
                 why = model.saveState(false);
             }
@@ -605,8 +605,8 @@ public class testControlStationFaults
         {
             Object outcome;
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(runsOwnFile(
-                MarklinControlStation.DATA_FILE_NAME)))
+            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(runsOwnFile(
+                MarklinControlStation.DATA_FILE_NAME), "r"))
             {
                 outcome = outcomeOf(ui);
             }

@@ -741,13 +741,17 @@ public class testTheAutonomyEditorsTriageNotes
 
         StationDoors.close(window);
 
-        // Room on the right
+        // Room on the right, where the screen holds both at the editor's least width (Java 21 at 125%: 1536 px does not)
         java.awt.Rectangle roomy = new java.awt.Rectangle(screen.x, screen.y, screen.width - size.width - 40, 700);
+        boolean wide = Components.onTheEventThread(() -> editor.getMinimumSize().width) <= roomy.width;
 
-        java.awt.Rectangle at = boundsOfAFreshWindow(roomy);
+        java.awt.Rectangle at = wide ? boundsOfAFreshWindow(roomy) : null;
 
-        assertEquals(at.x, roomy.x + roomy.width, "Station Settings is not right of the editor: " + at + ", editor " + roomy);
-        assertEquals(at.y, roomy.y, "Station Settings is not level with the editor's top: " + at);
+        if (wide)
+        {
+            assertEquals(at.x, roomy.x + roomy.width, "Station Settings is not right of the editor: " + at + ", editor " + roomy);
+            assertEquals(at.y, roomy.y, "Station Settings is not level with the editor's top: " + at);
+        }
 
         // No room: over the right-hand column, inside the editor's right edge
         java.awt.Rectangle full = new java.awt.Rectangle(screen.x, screen.y, screen.width, screen.height);
@@ -769,6 +773,8 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertEquals(Components.onTheEventThread(open::getLocation), new java.awt.Point(screen.x + 30, screen.y + 30),
             "Station Settings moved when another station was opened in it");
+
+        if (!wide) throw new org.testng.SkipException("no room right of the editor on " + screen + ": that half was not proved");
     }
 
     /**

@@ -90,7 +90,8 @@ fingerprint()
 live_before=$(fingerprint)
 
 JDK8=/usr/lib/jvm/java-8-openjdk-amd64
-if [ "$TC_JAVA" = 21 ]; then JAVA=/usr/lib/jvm/java-21-openjdk-amd64/bin/java; else JAVA=$JDK8/bin/java; fi
+JAVA=$JDK8/bin/java JAVA_FLAGS="" TC_JAVA21=/usr/lib/jvm/java-21-openjdk-amd64/bin/java
+. docs/tools/java21.sh
 
 CP=$(sed -n 's/^CP="\(.*\)"$/\1/p' docs/tools/one.sh | head -1 | tr ';' ':')
 RUN="$W/build/wsl-run-$$"
@@ -130,7 +131,7 @@ run_lane()
             case "$T" in *:*) TARGS="-methods ${T#*:}";; *) TARGS="-testclass $T";; esac
 
             xvfb-run -n $((90 + k)) -s "-screen 0 1920x1080x24" "$JAVA" -Dtraincontrol.anyReceivePort=true -Xmx768m \
-                -XX:+ExitOnOutOfMemoryError -Dtraincontrol.dataDir="$state" -Dtraincontrol.preferences="$id" \
+                -XX:+ExitOnOutOfMemoryError $JAVA_FLAGS -Dtraincontrol.dataDir="$state" -Dtraincontrol.preferences="$id" \
                 -Djava.io.tmpdir="$state/tmp/" -Dtraincontrol.batteryRun="$id" -cp "$BUILD:$CP" org.testng.TestNG \
                 -listener support.NoUpdateCheck,support.WindowsNotOnTop,support.DialogWatchdog,support.DataFolderWatch \
                 $TARGS -d "$out.d" > "$out.txt" 2>&1 &

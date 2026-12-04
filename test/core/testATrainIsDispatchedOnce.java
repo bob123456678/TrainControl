@@ -135,12 +135,7 @@ public class testATrainIsDispatchedOnce
             }
         };
 
-        java.lang.reflect.Field claimsField = Reflect.field(Layout.class, "takingPath");
-
-        java.lang.reflect.Field modifiers = Reflect.field(java.lang.reflect.Field.class, "modifiers");
-        modifiers.setInt(claimsField, claimsField.getModifiers() & ~java.lang.reflect.Modifier.FINAL);
-
-        claimsField.set(layout, claims);
+        Reflect.set(Layout.class, layout, "takingPath", claims);
 
         java.lang.reflect.Method lock = Reflect.method(Layout.class,
             "configureAndLockPath", List.class, Locomotive.class, Layout.ReversalPolicy.class,

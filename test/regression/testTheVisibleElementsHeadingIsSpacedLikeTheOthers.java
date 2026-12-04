@@ -650,7 +650,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
 
         java.awt.Rectangle opened = openedBeside(new java.awt.Rectangle(0, 0, 1920, 1248));
 
-        if (opened.height != 1000) wrong.append("on a taller second screen: ").append(opened).append("; ");
+        if (opened.height != 900) wrong.append("on a taller second screen: ").append(opened).append("; ");
 
         opened = openedBeside(new java.awt.Rectangle(0, 100, 1920, 768));
 
@@ -661,13 +661,14 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
 
         if (opened.height != 720 || opened.y != 0) wrong.append("on no screen, so the default: ").append(opened);
 
-        assertEquals(wrong.toString(), "", "a window remembered at (100, 0), 900 by 1000, opened where its work area is"
+        assertEquals(wrong.toString(), "", "a window remembered at (100, 0), 900 by 900, opened where its work area is"
             + " not the one it was measured against");
     }
 
     /**
-     * Where an autonomy editor remembered at (100, 0), 900 by 1000, opens with this second screen and a default screen
-     * 768 tall at its left, both under a 48-pixel taskbar.
+     * Where an autonomy editor remembered at (100, 0), 900 by 900, opens with this second screen and a default screen
+     * 768 tall at its left, both under a 48-pixel taskbar.  No taller than 900: Windows keeps a window within the
+     * machine's real screen, 960 tall at 125% on Java 21.
      */
     private static java.awt.Rectangle openedBeside(java.awt.Rectangle second) throws Exception
     {
@@ -677,7 +678,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
         screens.put(new java.awt.Rectangle(-1366, 0, 1366, 768), taskbar);
         screens.put(second, taskbar);
 
-        return openedFromMemory(new java.awt.Rectangle(100, 0, 900, 1000), 0, screens, false);
+        return openedFromMemory(new java.awt.Rectangle(100, 0, 900, 900), 0, screens, false);
     }
 
     /**

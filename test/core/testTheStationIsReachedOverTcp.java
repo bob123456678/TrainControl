@@ -338,11 +338,16 @@ public class testTheStationIsReachedOverTcp
         return Components.waitFor(() -> this.model.count(key) > 0, ms);
     }
 
-    /** Connected to a station that answers, over a connection that has carried a frame, so a loss is retried. */
     private void connectedAndAnswered() throws Exception
     {
-        this.station = new TcpStation(STATION).answering(true);
-        connect(this.station.port());
+        connectedAndAnswered(STATION);
+    }
+
+    /** Connected to a station that answers, over a connection that has carried a frame, so a loss is retried. */
+    private void connectedAndAnswered(String address) throws Exception
+    {
+        this.station = new TcpStation(address).answering(true);
+        connect(address, this.station.port());
 
         CS2Message ping = new CS2Message(CS2Message.CAN_CMD_PING, new byte[0]);
         assertTrue(this.proxy.sendMessage(ping), "the ping was not sent");
@@ -482,7 +487,7 @@ public class testTheStationIsReachedOverTcp
     @Test(timeOut = 30000)
     public void testAStationThatRefusesTcpIsReachedOverUdp() throws Exception
     {
-        connect("127.0.0.1", TcpStation.closedPort());
+        connect("127.0.0.1", TcpStation.closedPort("127.0.0.1"));
         assertReachedOverUdpAndSaidOnce();
         assertEquals(this.model.count("network.tcpConnected"), 0, "the log says TCP: " + this.model.lines);
     }
@@ -588,20 +593,22 @@ public class testTheStationIsReachedOverTcp
     }
 
     /**
-     * UDP stays live while a connect hangs (a closed loopback port on Windows times out after about 2 s): every frame
-     * the station broadcasts meanwhile, a handset's locomotive, accessory or GO/STOP frame as much as a sensor's,
-     * reaches the model.
+     * UDP stays live while a connect hangs (a closed port at the machine's own address times out after about 2 s):
+     * every frame the station broadcasts meanwhile, a handset's locomotive, accessory or GO/STOP frame as much as a
+     * sensor's, reaches the model.
      *
      * MUTATION: in `NetworkProxy.startTcp`, move `setUdpLive(false);` to before `connectTcp()`.
      */
     @Test(timeOut = 30000)
     public void testUdpIsHeardWhileTheFirstConnectHangs() throws Exception
     {
-        this.proxy = new NetworkProxy(InetAddress.getByName("127.0.0.1"));
+        String own = ownAddress();
+
+        this.proxy = new NetworkProxy(InetAddress.getByName(own));
         this.proxy.setModel(this.model);
         assertTrue(logged("network.canListenerRunning", WAIT_MS), "no UDP listener started: " + this.model.lines);
 
-        int port = TcpStation.closedPort();
+        int port = TcpStation.closedPort(own);
         Thread connecting = new Thread(() -> this.proxy.connectOverTcp(port), "tcp-claim-connect");
         long start = System.nanoTime();
         connecting.start();
@@ -618,13 +625,34 @@ public class testTheStationIsReachedOverTcp
     public void testUdpIsHeardWhileAReconnectHangs() throws Exception
     {
         giveUpQuickly();
-        connectedAndAnswered();
+        connectedAndAnswered(ownAddress());
 
         long start = System.nanoTime();
         this.station.close();
 
         assertAllHeard(broadcastWhile(4000, () -> this.model.count("network.tcpReconnectFailed") == 0
             && System.nanoTime() - start < 30000000000L), start, 1500);
+    }
+
+    /**
+     * The machine's own non-loopback IPv4 address, where a connect to a closed port waits about 2 s on Java 8 and 21,
+     * as a station's network does; on loopback Java 9 and later are refused at once.  Skips the claim without one.
+     */
+    private static String ownAddress() throws Exception
+    {
+        for (java.net.NetworkInterface each : Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))
+        {
+            if (!each.isUp() || each.isLoopback()) continue;
+
+            for (InetAddress address : Collections.list(each.getInetAddresses()))
+            {
+                if (address instanceof java.net.Inet4Address && !address.isLinkLocalAddress())
+                    return address.getHostAddress();
+            }
+        }
+
+        throw new org.testng.SkipException("this machine has no network address but loopback, where a connect to a"
+            + " closed port is refused at once on Java 9 and later instead of hanging as a station's does");
     }
 
     /** Broadcasts a sensor frame every 20 ms, from `contact` up, while `going` holds; returns them. */
@@ -1029,7 +1057,7 @@ public class testTheStationIsReachedOverTcp
      */
     private Thread syncingOverUdp(DatagramSocket wire, int contact) throws Exception
     {
-        connect(STATION, TcpStation.closedPort());
+        connect(STATION, TcpStation.closedPort("127.0.0.1"));
         assertTrue(logged("network.tcpUnavailable", WAIT_MS), "precondition: TCP was taken: " + this.model.lines);
 
         byte[] event = linkS88(contact, true);

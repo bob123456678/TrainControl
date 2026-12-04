@@ -24,11 +24,11 @@ public class testWrappingOptionPaneUI
 {
     private static final FontMetrics MONO = new JLabel().getFontMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
-    /** The width of this many letters. */
+    /** The width of this many letters, measured whole: Java 21 rounds a string's width, not each letter's. */
     private static int letters(int n)
     {
-        assertEquals(MONO.stringWidth("abcdefghij"), 10 * MONO.charWidth('m'), "precondition: the font is not monospaced");
-        return n * MONO.charWidth('m');
+        assertEquals(MONO.stringWidth("abcdefghij"), MONO.stringWidth("mmmmmmmmmm"), "precondition: the font is not monospaced");
+        return MONO.stringWidth(new String(new char[n]).replace('\0', 'm'));
     }
 
     /**
