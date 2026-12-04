@@ -313,6 +313,7 @@
         <test-one-class class="testAPastedTrainFacesTheWayTheOperatorChose"/>
         <test-one-class class="testACutTrainArrivesTheWayItWouldDrive"/>
         <test-one-class class="testThePlaceDoorsKeepTheHeading"/>
+        <test-one-class class="testTheLatencyLimitCutsThePower"/>
         <test-one-class class="testWhereHisTrainsMayBeSent"/>
         <test-one-class class="testARouteOverATrainAtItsDoors"/>
         <test-one-class class="testAnImportKeepsOnlyThisLayoutsPages"/>
