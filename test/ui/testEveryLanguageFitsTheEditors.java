@@ -231,6 +231,61 @@ public class testEveryLanguageFitsTheEditors
             }, 0, AskingWindows::closeThePage)));
     }
 
+    /**
+     * The autonomy tab's locomotive cards fit each line they can show under the station, in every language, with the main
+     * window at its least size: a card has a fixed size, and its line takes the room the card gives it.
+     *
+     * MUTATION: in `repaintAutoLocListFull`, lay the cards out six to a row, and this fails in every language.
+     */
+    @Test(timeOut = 240000)
+    public void testTheLocomotiveCardsFitInEveryLanguage() throws Exception
+    {
+        java.awt.Rectangle was = Components.onTheEventThread(() -> railway.ui.getBounds());
+        try
+        {
+            LanguageFit.assertNothingClipped("locomotive-cards", LanguageFit.everyLanguage(language ->
+            {
+                railway.ui.repaintAutoLocListFull();
+                Components.settle();
+                return Components.onTheEventThread(() ->
+                {
+                    railway.ui.setSize(railway.ui.getMinimumSize());
+                    railway.ui.validate();
+                    List<String> found = new java.util.ArrayList<>();
+                    List<org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus> cards = Components.all((java.awt.Component)
+                        Reflect.get(TrainControlUI.class, railway.ui, "autoLocPanel"),
+                        org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class, c -> true);
+                    assertFalse(cards.isEmpty(), "precondition: the autonomy tab shows no locomotive card");
+                    org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus card = cards.get(0);
+                    javax.swing.JLabel line = (javax.swing.JLabel) Reflect.get(card.getClass(), card, "locDest");
+                    for (String key : new String[] {"autolayout.ui.noActivePath", "autolayout.ui.locNotOnGraph",
+                        "autolayout.ui.doubleClickExecute", "autolayout.ui.noAvailPaths"})
+                    {
+                        line.setText(I18n.t(key));
+                        card.validate();
+                        int room = Math.min(line.getWidth(), card.getWidth() - card.getInsets().right - line.getX());
+                        int needs = LanguageFit.requiredWidth(line, line.getText());
+                        assertTrue(room > 0, "precondition: the card was not laid out (" + card.getWidth() + " px)");
+                        if (needs > room + LanguageFit.SLACK) found.add("a locomotive card: " + key
+                            + " needs " + needs + "px, has " + room + "px in a " + card.getWidth() + " px card  -  \""
+                            + line.getText() + "\"");
+                    }
+                    return found;
+                });
+            }));
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                railway.ui.setBounds(was);
+                return null;
+            });
+            railway.ui.repaintAutoLocListFull();
+            Components.settle();
+        }
+    }
+
     /** The locomotive selector and the usage chart fit in every language. */
     @Test(timeOut = 240000)
     public void testTheSelectorAndTheUsageChartFitInEveryLanguage() throws Exception

@@ -503,11 +503,14 @@ public class testEveryLanguageFitsThePopups
 
     /**
      * The CSV import's possible-duplicates table fits in every language: its headings, a row's gray "(can't apply)" and the
-     * one a Merge or Replace puts on the row that wanted the same locomotive (FR-249).
+     * one a Merge or Replace puts on the row that wanted the same locomotive (FR-249).  Then again over a main window just
+     * as wide as the popup was over the whole screen: the popup keeps that width and its table scrolls nothing sideways,
+     * whatever the window's frame measures on this Java and scale.
      *
-     * MUTATION: in `ChoiceTable.link`, fix a heading's preferred size at 20 by 20 pixels, and this fails in every language.
+     * MUTATION: in `ChoiceTable.link`, fix a heading's preferred size at 20 by 20 pixels, and this fails in every language;
+     * in `LocomotiveCsvImport`, take 18 more pixels off the room, and the table scrolls in the window as wide as the popup.
      */
-    @Test(timeOut = 300000)
+    @Test(timeOut = 600000)
     public void testTheCsvDuplicatesTableFitsInEveryLanguage() throws Exception
     {
         Locomotive held = railway.model.getLocomotives().stream().filter(l -> !l.hasLinkedLocomotives()
@@ -522,10 +525,63 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
 
-        LanguageFit.assertNothingClipped("csv duplicates", LanguageFit.everyLanguage(language -> popup("popup-csv-duplicates",
-            language, m -> Answering.pressAt(1), csv, later(() -> csvDoor.invoke(null, railway.ui, railway.ui)), null,
-            dialog -> Components.all(dialog, javax.swing.AbstractButton.class, b -> "Fit first:REPLACE".equals(b.getName())
-            && b.isEnabled()).forEach(javax.swing.AbstractButton::doClick))));
+        Callable<Object> door = later(() -> csvDoor.invoke(null, railway.ui, railway.ui));
+        int screen = Components.onTheEventThread(() -> railway.ui.getGraphicsConfiguration().getBounds().width);
+
+        LanguageFit.assertNothingClipped("csv duplicates", LanguageFit.everyLanguage(language ->
+        {
+            int[] natural = {0};
+            List<String> found = Collections.synchronizedList(new ArrayList<>(atWidth(screen, () -> popup("popup-csv-duplicates", language,
+                m -> Answering.pressAt(1), csv, door, null, dialog ->
+            {
+                Components.all(dialog, javax.swing.AbstractButton.class, b -> "Fit first:REPLACE".equals(b.getName())
+                    && b.isEnabled()).forEach(javax.swing.AbstractButton::doClick);
+                natural[0] = dialog.getWidth();
+            }))));
+            found.addAll(atWidth(natural[0], () -> popup("popup-csv-duplicates-exact", language, m -> Answering.pressAt(1),
+                csv, door, null, dialog ->
+            {
+                if (dialog.getWidth() != natural[0]) found.add("popup-csv-duplicates-exact: the popup is "
+                    + dialog.getWidth() + " px over a main window of " + natural[0] + " px, its width over the screen");
+                for (org.traincontrol.gui.widgets.ChoiceTable table : Components.all(dialog,
+                    org.traincontrol.gui.widgets.ChoiceTable.class, t -> t.getHorizontalScrollBar().isVisible()))
+                    found.add("popup-csv-duplicates-exact: the table scrolls sideways, " + table.getViewport().getWidth()
+                        + " of its " + table.getViewport().getView().getWidth() + " px show, in a main window of "
+                        + natural[0] + " px");
+            })));
+            return found;
+        }));
+    }
+
+    /** Runs `work` with the main window shown `width` px wide (narrower than its least, if need be), then puts it back. */
+    private static <T> T atWidth(int width, Callable<T> work) throws Exception
+    {
+        java.awt.Rectangle was = Components.onTheEventThread(() -> railway.ui.getBounds());
+        java.awt.Dimension least = Components.onTheEventThread(() -> railway.ui.getMinimumSize());
+        boolean shown = Components.onTheEventThread(() -> railway.ui.isVisible());
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                railway.ui.setMinimumSize(new java.awt.Dimension(300, 300));
+                railway.ui.setSize(width, was.height);
+                railway.ui.setVisible(true);
+                return null;
+            });
+            assertEquals((int) Components.onTheEventThread(() -> railway.ui.getWidth()), width,
+                "precondition: the main window did not take the width");
+            return work.call();
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                railway.ui.setMinimumSize(least);
+                railway.ui.setBounds(was);
+                railway.ui.setVisible(shown);
+                return null;
+            });
+        }
     }
 
     /**

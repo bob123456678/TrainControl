@@ -336,14 +336,22 @@ public class AutonomyOverlayToggle extends JPanel
     /** The height of the app's buttons (OB-313): the strip's, the Layout tab's Edit to All, the keyboard's counts. */
     static final int BUTTON_HEIGHT = 24;
 
-    /** Holds a button at {@link #BUTTON_HEIGHT}, as wide as its text asks; call again after its text or font change. */
+    /** Holds a button at {@link #BUTTON_HEIGHT}, as wide as its text asks, held again whenever its text or font change. */
     static <T extends AbstractButton> T holdToButtonHeight(T button)
     {
         // Cleared first: a preferred size read after setting one is just what was set
         button.setPreferredSize(null);
         button.setPreferredSize(new Dimension(button.getPreferredSize().width, BUTTON_HEIGHT));
+        // Removed first, so a button held twice listens once; a language or font swap later must not keep this width
+        for (String change : new String[] {"text", "font"})
+        {
+            button.removePropertyChangeListener(change, REHOLD);
+            button.addPropertyChangeListener(change, REHOLD);
+        }
         return button;
     }
+
+    private static final java.beans.PropertyChangeListener REHOLD = e -> holdToButtonHeight((AbstractButton) e.getSource());
 
     /** The padding round a strip button's text: two above and below, ten at the sides (OB-313). */
     private static final Insets BUTTON_MARGIN = new Insets(2, 10, 2, 10);
