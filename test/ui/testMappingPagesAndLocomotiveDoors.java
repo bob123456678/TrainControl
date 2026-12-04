@@ -298,6 +298,15 @@ public class testMappingPagesAndLocomotiveDoors
         setKey(KeyEvent.VK_D, plain);
 
         Component container = (Component) field("LocContainer");
+
+        int tabWas = Components.onTheEventThread(() -> ((JTabbedPane) keyboard()).getSelectedIndex());
+
+        // Only a component on screen asks for a paint
+        Components.select(container);
+
+        assertTrue(waitFor(() -> Components.onTheEventThread(container::isShowing)),
+            "precondition: the keys are not on screen");
+
         @SuppressWarnings("unchecked")
         Set<Component> names = new HashSet<>(((Map<JButton, Component>) field("labelMapping")).values());
         java.util.concurrent.ThreadPoolExecutor mapping =
@@ -352,6 +361,7 @@ public class testMappingPagesAndLocomotiveDoors
             Components.onTheEventThread(() ->
             {
                 javax.swing.RepaintManager.setCurrentManager(before);
+                ((JTabbedPane) keyboard()).setSelectedIndex(tabWas);
 
                 return null;
             });
