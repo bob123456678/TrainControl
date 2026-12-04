@@ -1257,9 +1257,9 @@ public class testMessageBundles
     /**
      * A locomotive card's second line on the Autonomy tab fits its card in every language (OB-559): with the main window
      * at its least size, three cards to a row and a scroll bar, the line has 229 px on Java 8 (231 on Java 21), less the
-     * mark it can carry beside it (the house 18 px, the house and the (i) 35 px).  The densest of these texts measured
-     * 5.7 px a character, so a key may have its room over 5.7 characters: 40, 37 or 34.
-     * `ui.testEveryLanguageFitsTheEditors.testTheLocomotiveCardsFitInEveryLanguage` measures the pixels.
+     * mark it can carry beside it (the house 18 px, the house and the (i) 35 px).  5.7 px a character was the densest of
+     * these texts before OB-559, a guide that keeps natural text in the room: 40, 37 or 34 characters.  The pixels are
+     * guaranteed by `ui.testEveryLanguageFitsTheEditors.testTheLocomotiveCardsFitInEveryLanguage`, which measures them.
      *
      * MUTATION: put back the English "Locomotive is not placed on the track diagram.", and this fails.
      */
