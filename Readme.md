@@ -467,6 +467,8 @@ Tab icons provided by Freepik.
 
 * v3.1.5
     - New Features
+        - Autonomy
+            - The guard signal and `Unavailable while` windows now open over `Station Settings`, and a click that is not a signal while you pick a guard keeps you picking.
         - Interface
             - On the `Functions` tab of `Locomotive Settings`, the arrow that clears the preset now sits in the table's `Preset` heading, and the `Save Active Functions as Preset` button is gone: tick `Preset` and press `Save` instead, or use the same item on the key menu.
     - Bug Fixes

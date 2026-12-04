@@ -89,10 +89,11 @@ final class EditorSignals
      */
     void askAboutSignals(final AutonomyEditorPanel.Guard guard, TileKey station)
     {
-        // Station Settings aside first, so this hangs off a window that stays up (MT-956)
+        // Station Settings back first, so this hangs off it (MT-956)
         editor.stationWindows.followTheGuardPick();
+        StationSettingsWindow settings = editor.stationWindows.openOn(station);
         final JDialog dialog = new JDialog(
-            editor.ownerWindow(),
+            settings != null ? settings : editor.ownerWindow(),
             I18n.t(guard.title),
             java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
@@ -226,7 +227,7 @@ final class EditorSignals
         // Not smaller than it packed to (OB-107): dragging the edge up would hide the buttons that finish the pairing.
         dialog.setMinimumSize(dialog.getSize());
 
-        place(dialog, station);
+        place(dialog, settings);
 
         guardWindow = dialog;
         guardStation = station;
@@ -244,18 +245,14 @@ final class EditorSignals
     static final int GUARD_WIDTH = 420;
 
     /**
-     * Under Station Settings on this station, hidden meanwhile (MT-956), where it opened before (MT-948); without one,
-     * beside the diagram rather than over the middle of it, as its text says the signals are outlined behind it (OB-107).
+     * Over Station Settings on this station (FR-283); without one, beside the diagram rather than over the middle of it,
+     * as its text says the signals are outlined behind it (OB-107).
      */
-    private void place(Window dialog, TileKey station)
+    private void place(Window dialog, StationSettingsWindow settings)
     {
-        StationSettingsWindow settings = editor.stationWindows.stationWindow();
         Window parent = editor.ownerWindow();
 
-        if (settings != null && settings.isDisplayable() && station.equals(settings.tile))
-        {
-            dialog.setLocation(AutonomyEditorPanel.under(settings.getBounds(), dialog.getSize(), AutonomyEditorPanel.screenOf(settings)));
-        }
+        if (settings != null) AutonomyEditorPanel.putOver(dialog, settings);
         else if (parent == null) dialog.setLocationRelativeTo(editor.owner());
         else dialog.setLocation(AutonomyEditorPanel.besideOwner(parent.getBounds(), dialog.getSize()));
     }

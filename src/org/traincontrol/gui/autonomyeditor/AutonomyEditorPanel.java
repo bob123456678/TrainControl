@@ -494,7 +494,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** The station waiting to be told which square holds it back (FR-025), handled as `signalFor` is. */
-    private TileKey blockingFor;
+    TileKey blockingFor;
 
     /** Whether the "which signals protect this station" window is on screen - see isFocusedOnSignals */
     boolean signalWindowOpen;
@@ -4389,20 +4389,15 @@ public class AutonomyEditorPanel extends JPanel
         return onScreen(new java.awt.Point(window.x + window.width - (room ? 0 : dialog.width), room ? window.y : top), dialog, screen);
     }
 
-    /**
-     * Under `above`, touching it and left-aligned; beside it, right where there is room and else left, when the screen
-     * has no room below (MT-948).
-     */
-    public static java.awt.Point under(Rectangle above, Dimension dialog, Rectangle screen)
+    /** Centered over Station Settings, whole on its screen (FR-283). */
+    static void putOver(Window dialog, Window settings)
     {
-        if (above.y + above.height + dialog.height <= screen.y + screen.height)
-        {
-            return onScreen(new java.awt.Point(above.x, above.y + above.height), dialog, screen);
-        }
+        Rectangle at = settings.getBounds();
+        Dimension size = dialog.getSize();
 
-        boolean right = above.x + above.width + dialog.width <= screen.x + screen.width;
+        java.awt.Point centered = new java.awt.Point(at.x + (at.width - size.width) / 2, at.y + (at.height - size.height) / 2);
 
-        return onScreen(new java.awt.Point(right ? above.x + above.width : above.x - dialog.width, above.y), dialog, screen);
+        dialog.setLocation(onScreen(centered, size, screenOf(settings)));
     }
 
     private static java.awt.Point onScreen(java.awt.Point at, Dimension dialog, Rectangle screen)
@@ -4917,15 +4912,10 @@ public class AutonomyEditorPanel extends JPanel
 
             TileKey station = signalFor;
 
-            // In a popup too (`refuseGuard`), and back to the guard window (MT-588: *"it should send the user back to
-            // the existing popup so they can click on another square."*).
+            // Stays armed for another click, as the blocker pick does (FR-283)
             if (!isPairableSignal(component))
             {
-                refuseGuard(I18n.t("autosetup.ui.errorNotASignal"));
-
-                signalFor = null;
-
-                pairGuardSignals(signalForGuard, station);
+                say(hint, I18n.t("autosetup.ui.errorNotASignal"));
                 return;
             }
 

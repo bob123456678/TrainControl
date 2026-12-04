@@ -786,42 +786,97 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * The guard window opens under Station Settings, touching its bottom edge and left-aligned, covering none of it;
-     * where the screen has no room below, beside it at its top (MT-948).
+     * The guard window and the Unavailable while window open centered over Station Settings, whole on the screen and
+     * hanging off it, which stays up behind; Unavailable while's Pick on the Diagram... hides both, and the window comes
+     * back there after the click (FR-283).
      *
-     * MUTATION: have `EditorSignals.place` always use `besideOwner`, and this fails.
+     * MUTATION: have `EditorSignals.place` put the guard window under Station Settings again, or have
+     * `EditorPrompts.askOver` parent the window on `editor.owner()` alone, and this fails.
      */
     @Test(timeOut = 180000)
-    public void testTheGuardWindowOpensUnderStationSettings() throws Exception
+    public void testEachWindowOpensOverStationSettings() throws Exception
     {
         java.awt.Rectangle screen = Components.onTheEventThread(() -> AutonomyEditorPanel.screenOf(editor));
-        StationSettingsWindow window = StationDoors.open(panel, stations().get(0));
+        TileKey station = stations().get(0);
+        TileKey other = aStationNotHolding(station);
+        List<TileKey> held = Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station)));
+        StationSettingsWindow window = StationDoors.open(panel, station);
 
         Components.onTheEventThread(() -> { window.setLocation(screen.x + 40, screen.y + 20); return null; });
 
-        java.awt.Rectangle settings = Components.onTheEventThread(window::getBounds);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-        java.awt.Rectangle under = Components.onTheEventThread(guard::getBounds);
-        // A screen too short for both (Java 21 at 125%: 960 px) puts it beside, which the second half proves
-        boolean room = settings.y + settings.height + under.height <= screen.y + screen.height;
 
-        if (room) assertEquals(under.getLocation(), new java.awt.Point(settings.x, settings.y + settings.height),
-            "the guard window is not under Station Settings: " + under + " under " + settings);
-
+        assertOver(guard, window, screen, "the guard window");
         Components.onTheEventThread(() -> { guard.dispose(); return null; });
-        assertTrue(Components.waitFor(() -> StationDoors.guardWindow() == null, 10000), "precondition: the guard window stayed");
 
-        // Near the screen's bottom: beside it
-        Components.onTheEventThread(() -> { window.setLocation(screen.x + 40, screen.y + screen.height - settings.height - 10); return null; });
+        try
+        {
+            String title = I18n.t("autosetup.ui.menuBlockedByPointsTitle");
 
-        java.awt.Rectangle low = Components.onTheEventThread(window::getBounds);
-        JDialog again = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-        java.awt.Rectangle beside = Components.onTheEventThread(again::getBounds);
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
 
-        assertFalse(beside.intersects(low), "the guard window covers Station Settings: " + beside + " over " + low);
-        assertEquals(beside.y, low.y, "the guard window is not beside Station Settings at its top: " + beside);
+            JDialog list = dialogTitled(title, null);
 
-        if (!room) throw new org.testng.SkipException("no room under Station Settings on " + screen + ": only beside was proved");
+            assertOver(list, window, screen, "the Unavailable while window");
+            Components.onTheEventThread(() ->
+            {
+                Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
+
+                return null;
+            });
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(window::isShowing), "Station Settings stayed up for the pick");
+
+            SwingUtilities.invokeLater(() -> panel.tileClicked(other, session.getGraph().getTiles().get(other), false));
+
+            assertOver(dialogTitled(title, list), window, screen, "the Unavailable while window back after the pick");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            Components.onTheEventThread(() -> { session.getStore().setBlockingPoints(station, held); return null; });
+        }
+    }
+
+    /** Centered over Station Settings within 3 px, whole on the screen, hanging off it, and it up behind. */
+    private static void assertOver(JDialog dialog, StationSettingsWindow settings, java.awt.Rectangle screen, String what)
+    {
+        java.awt.Rectangle over = Components.onTheEventThread(dialog::getBounds);
+        java.awt.Rectangle under = Components.onTheEventThread(settings::getBounds);
+
+        assertTrue(Math.abs(over.getCenterX() - under.getCenterX()) <= 3 && Math.abs(over.getCenterY() - under.getCenterY()) <= 3,
+            what + " is not centered over Station Settings: " + over + " over " + under);
+        assertTrue(screen.contains(over), what + " is off the screen: " + over + " on " + screen);
+        assertTrue(Components.onTheEventThread(dialog::getOwner) == settings, what + " does not hang off Station Settings");
+        assertTrue(Components.onTheEventThread(settings::isShowing), what + ": Station Settings is not up behind it");
+    }
+
+    /** The dialog showing with this title, other than `notThisOne`, waited for. */
+    private static JDialog dialogTitled(String title, JDialog notThisOne)
+    {
+        JDialog[] found = new JDialog[1];
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (each != notThisOne && each instanceof JDialog && each.isShowing() && title.equals(((JDialog) each).getTitle()))
+                {
+                    found[0] = (JDialog) each;
+                }
+            }
+
+            return found[0] != null;
+        }), 10000), "no window titled " + title + " opened");
+
+        return found[0];
+    }
+
+    private static TileKey aStationNotHolding(TileKey station)
+    {
+        return Components.onTheEventThread(() -> stations().stream().filter(k -> !k.equals(station)
+            && !session.getStore().getBlockingPoints(station).contains(k)).findFirst().get());
     }
 
     /**
@@ -1047,10 +1102,9 @@ public class testTheAutonomyEditorsTriageNotes
     // ------------------------------------------------------------------------------------------------ MT-956
 
     /**
-     * Station Settings is hidden while its guard signals are picked, the guard window up or its click on the diagram
-     * awaited, and comes back where it was once the guard window closes, by Done, Escape or its close box, showing the
-     * signal picked (Adam: "hide the station window while the guard signal popup is open. once the selections are
-     * submitted, restore the window").
+     * Station Settings stays up behind the guard window, steps aside only while a click on the diagram is awaited, and
+     * comes back where it was with the guard window, showing the signal picked; Done, Escape or the close box then
+     * leave it where it was (MT-956, FR-283).
      *
      * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), and this fails.
      */
@@ -1068,7 +1122,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
 
-            assertFalse(Components.onTheEventThread(window::isShowing), route + ": Station Settings shows behind the guard window");
+            assertTrue(Components.onTheEventThread(window::isShowing), route + ": Station Settings is not up behind the guard window");
 
             if (route.equals("Done"))
             {
@@ -1083,7 +1137,7 @@ public class testTheAutonomyEditorsTriageNotes
 
                 guard = StationDoors.guardWindow();
 
-                assertFalse(Components.onTheEventThread(window::isShowing), route + ": Station Settings came back with the guard window");
+                assertTrue(Components.onTheEventThread(window::isShowing), route + ": Station Settings did not come back with the guard window");
             }
 
             final JDialog shown = guard;
@@ -1111,7 +1165,7 @@ public class testTheAutonomyEditorsTriageNotes
             }
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isShowing), 10000),
-                route + ": Station Settings did not come back when the guard window closed");
+                route + ": Station Settings went when the guard window closed");
             assertEquals(Components.onTheEventThread(window::getLocation), where, route + ": Station Settings came back elsewhere");
 
             if (route.equals("Done"))
@@ -1184,11 +1238,10 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * Across a whole pick by a click on the diagram, Station Settings is never shown until the guard window's Done: of
-     * every change in its visibility there are two, away as the guard window opens and back at the end.  The click's
-     * own redraw must not bring it back for a moment.
+     * Across a whole pick by a click on the diagram, Station Settings changes its visibility twice: away at Click It on
+     * the Diagram, and back with the guard window once the click lands; Done changes nothing.
      *
-     * MUTATION: clear `signalFor` before `addGuardSignal` in `AutonomyEditorPanel.tileClicked` again, and this fails.
+     * MUTATION: drop the `signalFor` term from `StationWindows.followTheGuardPick`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testStationSettingsStaysAwayThroughTheWholeClickPick() throws Exception
@@ -1226,15 +1279,14 @@ public class testTheAutonomyEditorsTriageNotes
 
             final JDialog guard = StationDoors.guardWindow();
 
+            assertTrue(Components.onTheEventThread(window::isShowing), "Station Settings did not come back with the guard window");
+
             Components.onTheEventThread(() ->
             {
                 Components.withText(guard, I18n.t("autosetup.ui.optionSignalsDone")).doClick();
 
                 return null;
             });
-
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isShowing), 10000),
-                "Station Settings did not come back at Done");
 
             Components.settle();
 
