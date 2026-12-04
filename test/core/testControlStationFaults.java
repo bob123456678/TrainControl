@@ -571,7 +571,7 @@ public class testControlStationFaults
 
             String why;
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(live))
+            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(live, "r"))
             {
                 why = model.saveState(false);
             }
@@ -635,7 +635,7 @@ public class testControlStationFaults
 
             Object outcome;
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(live))
+            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(live, "r"))
             {
                 outcome = new org.traincontrol.gui.widgets.BackupAction(ui).writeTheBackup(false);
             }
