@@ -4389,17 +4389,6 @@ public class AutonomyEditorPanel extends JPanel
         return onScreen(new java.awt.Point(window.x + window.width - (room ? 0 : dialog.width), room ? window.y : top), dialog, screen);
     }
 
-    /** Centered over Station Settings, whole on its screen (FR-283). */
-    static void putOver(Window dialog, Window settings)
-    {
-        Rectangle at = settings.getBounds();
-        Dimension size = dialog.getSize();
-
-        java.awt.Point centered = new java.awt.Point(at.x + (at.width - size.width) / 2, at.y + (at.height - size.height) / 2);
-
-        dialog.setLocation(onScreen(centered, size, screenOf(settings)));
-    }
-
     private static java.awt.Point onScreen(java.awt.Point at, Dimension dialog, Rectangle screen)
     {
         at.x = Math.max(screen.x, Math.min(at.x, screen.x + screen.width - dialog.width));

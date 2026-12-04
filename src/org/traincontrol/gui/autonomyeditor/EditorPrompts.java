@@ -105,9 +105,6 @@ final class EditorPrompts
      */
     void promptBlockingPoints(TileKey station)
     {
-        // Station Settings back first, so this hangs off it (MT-956)
-        editor.stationWindows.followTheGuardPick();
-
         // Read FIRST, because what is already stored decides what has to be offered.
         List<TileKey> already = editor.session.getStore().getBlockingPoints(station);
 
@@ -274,14 +271,12 @@ final class EditorPrompts
         if (chose == 1) editor.armBlockerPick(station);
     }
 
-    /** The Unavailable while window, over Station Settings on this station where it is open (FR-283). */
+    /** The Unavailable while window, centered over Station Settings on this station where it is open (FR-283). */
     private void askOver(JOptionPane pane, TileKey station)
     {
         StationSettingsWindow settings = editor.stationWindows.openOn(station);
         javax.swing.JDialog dialog = pane.createDialog(settings != null ? settings : editor.owner(),
             I18n.t("autosetup.ui.menuBlockedByPointsTitle"));
-
-        if (settings != null) AutonomyEditorPanel.putOver(dialog, settings);
 
         pane.selectInitialValue();
         dialog.setVisible(true);

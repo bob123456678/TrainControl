@@ -245,14 +245,14 @@ final class EditorSignals
     static final int GUARD_WIDTH = 420;
 
     /**
-     * Over Station Settings on this station (FR-283); without one, beside the diagram rather than over the middle of it,
-     * as its text says the signals are outlined behind it (OB-107).
+     * Centered over Station Settings on this station (FR-283); without one, beside the diagram rather than over its
+     * middle, as its text says the signals are outlined behind it (OB-107).
      */
     private void place(Window dialog, StationSettingsWindow settings)
     {
         Window parent = editor.ownerWindow();
 
-        if (settings != null) AutonomyEditorPanel.putOver(dialog, settings);
+        if (settings != null) dialog.setLocationRelativeTo(settings);
         else if (parent == null) dialog.setLocationRelativeTo(editor.owner());
         else dialog.setLocation(AutonomyEditorPanel.besideOwner(parent.getBounds(), dialog.getSize()));
     }
