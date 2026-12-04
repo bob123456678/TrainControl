@@ -460,31 +460,23 @@ public class AutonomyEditorPanel extends JPanel
     enum Guard
     {
         /** Red while the platform is claimed: the menu's "Exit Guard Signal...". */
-        EXIT("autosetup.ui.menuPairSignal", "autosetup.ui.promptSignalHow", "autosetup.ui.promptSignalsPaired",
-            "autosetup.ui.promptClickSignal", "autosetup.ui.setSignal", "autosetup.ui.addedSignal",
-            "autosetup.ui.removedSignal", "autosetup.ui.clearedSignal"),
+        EXIT("autosetup.ui.menuPairSignal", "autosetup.ui.promptClickSignal", "autosetup.ui.setSignal",
+            "autosetup.ui.addedSignal", "autosetup.ui.removedSignal", "autosetup.ui.clearedSignal"),
 
         /** Red when a train arrives at the station as the end of its journey (FR-096). */
-        ENTRY("autosetup.ui.menuPairEntrySignal", "autosetup.ui.promptEntrySignalHow",
-            "autosetup.ui.promptEntrySignalsPaired", "autosetup.ui.promptClickEntrySignal",
-            "autosetup.ui.setEntrySignal", "autosetup.ui.addedEntrySignal", "autosetup.ui.removedEntrySignal",
-            "autosetup.ui.clearedEntrySignal");
+        ENTRY("autosetup.ui.menuPairEntrySignal", "autosetup.ui.promptClickEntrySignal", "autosetup.ui.setEntrySignal",
+            "autosetup.ui.addedEntrySignal", "autosetup.ui.removedEntrySignal", "autosetup.ui.clearedEntrySignal");
 
         final String title;
-        final String how;
-        final String paired;
         final String click;
         final String set;
         final String added;
         final String removed;
         final String cleared;
 
-        Guard(String title, String how, String paired, String click, String set, String added, String removed,
-            String cleared)
+        Guard(String title, String click, String set, String added, String removed, String cleared)
         {
             this.title = title;
-            this.how = how;
-            this.paired = paired;
             this.click = click;
             this.set = set;
             this.added = added;
@@ -494,10 +486,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** The station waiting to be told which square holds it back (FR-025), handled as `signalFor` is. */
-    private TileKey blockingFor;
-
-    /** Whether the "which signals protect this station" window is on screen - see isFocusedOnSignals */
-    boolean signalWindowOpen;
+    TileKey blockingFor;
 
     // The signals drawn outlined, so a pairing can be pointed at
     final Set<TileKey> highlightedSignals = new LinkedHashSet<>();
@@ -3309,11 +3298,6 @@ public class AutonomyEditorPanel extends JPanel
     /** One station's row height in the blocked-points picker, and so one wheel notch. */
     static final int BLOCKED_ROW_HEIGHT = 24;
 
-    void promptBlockingPoints(TileKey station)
-    {
-        prompts.promptBlockingPoints(station);
-    }
-
     /**
      * The Pick on the Diagram button as the "nothing to list" message shows it, grayed (MT-376), for a test.
      * @return a disabled button carrying the option's own words
@@ -3336,10 +3320,9 @@ public class AutonomyEditorPanel extends JPanel
         return whyNotABlocker(station, tile);
     }
 
-    /** Hands the next click to this station's blocking list (FR-025): one method for both doors into the gesture. */
+    /** Hands the next click to this station's blocking list (FR-025); Station Settings steps aside meanwhile (FR-283). */
     void armBlockerPick(TileKey station)
     {
-        // In the deep menu, needsTheGrid jumps to the page instead.
         if (needsTheGrid(station)) return;
 
         blockingFor = station;
@@ -4336,19 +4319,15 @@ public class AutonomyEditorPanel extends JPanel
             && component.getAccessory() != null;
     }
 
-    void pairGuardSignals(Guard guard, TileKey station)
-    {
-        signalPairing.pairGuardSignals(guard, station);
-    }
-
     /**
-     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).
+     * Station Settings closed: a guard or blocker pick waiting for a click on its square ends as if canceled (MT-948).
      */
     void endGuardPick(TileKey station)
     {
-        if (!station.equals(signalFor)) return;
+        if (!station.equals(signalFor) && !station.equals(blockingFor)) return;
 
         signalFor = null;
+        blockingFor = null;
 
         highlightedSignals.clear();
 
@@ -4358,8 +4337,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Where a dialog goes so it does not cover the middle of its window: up and left of center.  Public and static on
-     * rectangles, to be tested without a dialog.
+     * Where a dialog goes so it does not cover the middle of its window: up and left of center.
      * @param parent the bounds of the window the dialog belongs to, in screen coordinates
      * @param dialog the size the dialog packed to
      * @return the screen point to put the dialog's top left corner at
@@ -4387,22 +4365,6 @@ public class AutonomyEditorPanel extends JPanel
         boolean room = window.x + window.width + dialog.width <= screen.x + screen.width;
 
         return onScreen(new java.awt.Point(window.x + window.width - (room ? 0 : dialog.width), room ? window.y : top), dialog, screen);
-    }
-
-    /**
-     * Under `above`, touching it and left-aligned; beside it, right where there is room and else left, when the screen
-     * has no room below (MT-948).
-     */
-    public static java.awt.Point under(Rectangle above, Dimension dialog, Rectangle screen)
-    {
-        if (above.y + above.height + dialog.height <= screen.y + screen.height)
-        {
-            return onScreen(new java.awt.Point(above.x, above.y + above.height), dialog, screen);
-        }
-
-        boolean right = above.x + above.width + dialog.width <= screen.x + screen.width;
-
-        return onScreen(new java.awt.Point(right ? above.x + above.width : above.x - dialog.width, above.y), dialog, screen);
     }
 
     private static java.awt.Point onScreen(java.awt.Point at, Dimension dialog, Rectangle screen)
@@ -4443,8 +4405,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * A guard signal refused, said in a popup too (MT-505; Adam: *"any rejection errors should trigger a popup."*): the
-     * guard window covers the gray line.
+     * A guard signal refused, said in a popup too (MT-505; Adam: *"any rejection errors should trigger a popup."*).
      * @param why the sentence
      */
     private void refuseGuard(String why)
@@ -4917,30 +4878,21 @@ public class AutonomyEditorPanel extends JPanel
 
             TileKey station = signalFor;
 
-            // In a popup too (`refuseGuard`), and back to the guard window (MT-588: *"it should send the user back to
-            // the existing popup so they can click on another square."*).
+            // Stays armed for another click, as the blocker pick does (FR-283)
             if (!isPairableSignal(component))
             {
-                refuseGuard(I18n.t("autosetup.ui.errorNotASignal"));
-
-                signalFor = null;
-
-                pairGuardSignals(signalForGuard, station);
+                say(hint, I18n.t("autosetup.ui.errorNotASignal"));
                 return;
             }
 
-            Guard guard = signalForGuard;
+            // Still awaited while it is answered, so Station Settings stays away until a refusal is said (MT-505)
+            String refused = addGuardSignal(signalForGuard, station, tile, true);
 
-            // Still awaited while it is answered, so Station Settings stays away until the list's own end (MT-956)
-            String refused = addGuardSignal(guard, station, tile, true);
-
-            // Said before the list comes back over it (MT-505).
             if (refused != null) refuseGuard(refused);
 
+            // Station Settings comes back with the signal on its row; the hint the pairing said stays.
             signalFor = null;
-
-            // And back to the list, where the signal now appears.
-            pairGuardSignals(guard, station);
+            refresh();
             return;
         }
 
@@ -4968,11 +4920,9 @@ public class AutonomyEditorPanel extends JPanel
 
             session.getStore().setBlockingPoints(station, held);
 
-            // Built as lock edges, so the running layout is regenerated.
+            // Built as lock edges, so the running layout is regenerated; Station Settings comes back with it (FR-283).
+            backToEditing();
             placementChanged(null);
-
-            // And back to the list, the square now ticked.
-            promptBlockingPoints(station);
             return;
         }
 
@@ -5828,13 +5778,13 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Whether the diagram is pointing at signals, while the protecting-signals window is up or its click awaited
-     * (OB-040), so everything that is not a signal gets out of the way.
+     * Whether the diagram is pointing at signals, while a guard signal's click is awaited (OB-040), so everything that
+     * is not a signal gets out of the way.
      * @return whether everything that is not a signal should get out of the way
      */
     public boolean isFocusedOnSignals()
     {
-        return signalFor != null || signalWindowOpen;
+        return signalFor != null;
     }
 
     public Set<TileKey> getSelection()

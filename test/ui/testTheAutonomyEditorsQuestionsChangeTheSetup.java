@@ -6,11 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
-import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
@@ -683,10 +680,10 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     // ---------------------------------------------------------------- the station's protecting signals
 
     /**
-     * Exit Guard's pencil, then By Address with a signal's address, then Done: the window closes and the station is
-     * protected by that signal, saved.
+     * Exit Guard's pencil, then Enter Its Address... with a signal's address: the station is protected by that signal,
+     * saved.
      *
-     * MUTATION: have By Address skip pairing what it found, or Done leave the window open, and this fails.
+     * MUTATION: have By Address skip pairing what it found, and this fails.
      */
     @Test
     public void testASignalPairedByAddressIsKeptOnDone() throws Exception
@@ -696,7 +693,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         int address = session.getGraph().getTiles().get(signal).getAddress();
 
-        List<String> asked = pairBy(station, String.valueOf(address), 1, 1);
+        List<String> asked = pairBy(station, String.valueOf(address));
 
         assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.promptSignalAddress")),
             "pairing by address asked something else, or more");
@@ -715,7 +712,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey station = aStationWithNoSignal();
 
-        List<String> asked = pairBy(station, "north", 0, 2);
+        List<String> asked = pairBy(station, "north");
 
         assertEquals(asked.size(), 2, "the word was not refused with a message: " + asked);
 
@@ -727,115 +724,16 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * Opens the station's Exit Guard Signal window from Station Settings, presses By Address, types this, then presses
-     * Done once every question has been answered and the window lists as many signals as expected (or three seconds
-     * later).  The window is a dialog of the editor's own, so it is driven here.
+     * Enter Its Address... from the exit guard pencil's drop-down in Station Settings (FR-283), this typed, and every
+     * other question answered with its first button.
      *
-     * @param questions how many questions the address brings: its own, and a refusal if there is one
+     * @return what was asked: the address question, and a refusal if there is one
      */
-    private List<String> pairBy(TileKey station, final String typed, final int expected, final int questions)
-        throws Exception
+    private List<String> pairBy(TileKey station, final String typed) throws Exception
     {
-        final String title = I18n.t("autosetup.ui.menuPairSignal");
-
-        final AbstractButton item = support.StationDoors.part(support.StationDoors.open(panel(), station),
-            "station.exitGuardChange", AbstractButton.class);
-
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-        final java.util.concurrent.atomic.AtomicBoolean byAddress = new java.util.concurrent.atomic.AtomicBoolean();
-        final long[] answeredAt = {0};
-        final CountDownLatch done = new CountDownLatch(1);
-
-        try (final Answering answering = Answering.start(
-            message -> message.equals(I18n.t("autosetup.ui.promptSignalAddress")) ? Answering.type(typed) : null))
-        {
-            Thread driving = new Thread(() ->
-            {
-                while (going.get())
-                {
-                    Components.onTheEventThread(() ->
-                    {
-                        javax.swing.JDialog window = null;
-                        boolean questionUp = false;
-
-                        for (java.awt.Window w : java.awt.Window.getWindows())
-                        {
-                            if (!(w instanceof javax.swing.JDialog) || !w.isShowing()) continue;
-
-                            if (Components.find(w, JOptionPane.class, null) != null) questionUp = true;
-                            else if (title.equals(((javax.swing.JDialog) w).getTitle())) window = (javax.swing.JDialog) w;
-                        }
-
-                        if (window == null || questionUp) return null;
-
-                        if (byAddress.compareAndSet(false, true))
-                        {
-                            Components.press(Components.withText(window, I18n.t("autosetup.ui.optionSignalAddress")));
-                        }
-                        else if (answering.asked().size() >= questions)
-                        {
-                            JList<?> list = Components.find(window, JList.class, null);
-
-                            // the empty list says so in a row of its own
-                            int listed = list == null ? -1 : list.getModel().getSize() == 1
-                                && I18n.t("autosetup.ui.signalListEmpty").equals(list.getModel().getElementAt(0))
-                                ? 0 : list.getModel().getSize();
-
-                            if (answeredAt[0] == 0) answeredAt[0] = System.currentTimeMillis();
-
-                            // Done once the list shows the answer, or after three seconds: then the claim reads what
-                            // was kept, rather than waiting for a list that is not coming
-                            if (listed == expected || System.currentTimeMillis() - answeredAt[0] > 3000)
-                            {
-                                Components.press(Components.withText(window, I18n.t("autosetup.ui.optionSignalsDone")));
-                            }
-                        }
-
-                        return null;
-                    });
-
-                    try
-                    {
-                        Thread.sleep(100);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        return;
-                    }
-                }
-            }, "pairing");
-
-            driving.setDaemon(true);
-            driving.start();
-
-            SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    item.doClick();
-                }
-                finally
-                {
-                    done.countDown();
-                }
-            });
-
-            try
-            {
-                assertTrue(done.await(30, TimeUnit.SECONDS), "the Exit Guard Signal window did not close on Done; it"
-                    + " asked: " + answering.asked());
-            }
-            finally
-            {
-                going.set(false);
-
-                driving.join(2000);
-            }
-
-            Components.settle();
-
-            return answering.asked();
-        }
+        return support.StationDoors.choose(support.StationDoors.dropDown(support.StationDoors.open(panel(), station),
+            "station.exitGuardChange"), I18n.t("autosetup.ui.optionSignalAddress"),
+            message -> message.equals(I18n.t("autosetup.ui.promptSignalAddress")) ? Answering.type(typed) : null);
     }
 
     /** A station on the main page that no signal protects yet. */
