@@ -1536,6 +1536,13 @@ public class Layout
         this.stopsEnded = this.stopsOrdered.get();
         Locomotive.wakeEveryWait();
     }
+    /** A journey's sensor wait, given up on a retired railway or an ended stop; the latter leaves by JourneyEnded. */
+    private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch)
+    {
+        loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
+            () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded);
+        if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
+    }
 
     /**
      * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
@@ -6254,9 +6261,6 @@ public class Layout
         // The stops counted where this journey was chosen, or now: before the claim, which can wait seconds.
         final int stopsAtDispatch = stopsAtChoice < 0 ? this.stopsOrdered.get() : stopsAtChoice;
 
-        // What its sensor waits give up on
-        final java.util.function.BooleanSupplier givenUp = () -> !this.isCurrentLayout()
-            || stopsAtDispatch < this.stopsEnded;
         // The power's epoch before the route's first switch: odd means off now, a change later means a cut in between.
         final int powerAtDispatch = this.control.getPowerEpoch();
 
@@ -6485,9 +6489,7 @@ public class Layout
                     this.updatePendingS88(loc, current.getS88());
 
                     // With an advisory: the wait that means "a train was sent and has not got there".
-                    loc.waitForOccupiedFeedback(current.getS88(),
-                        Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, givenUp);
-                    if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
+                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch);
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
                     // credits it.
@@ -6685,9 +6687,7 @@ public class Layout
                     this.updatePendingS88(loc, current.getS88());
                     
                     // With an advisory - see the intermediate points above
-                    loc.waitForOccupiedFeedback(current.getS88(),
-                        Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, givenUp);
-                    if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
+                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch);
 
                     if (isSimulate())
                     {            
