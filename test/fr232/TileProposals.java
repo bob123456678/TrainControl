@@ -12,7 +12,7 @@ import javax.imageio.ImageIO;
 
 /**
  * FR-232 check-in: throwaway Java2D drawings of track squares (today's bitmaps beside simplified designs drawn in code).
- * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview]
+ * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps]
  */
 public class TileProposals
 {
@@ -27,6 +27,7 @@ public class TileProposals
     {
         ICONS = new File(a[0]); LAYOUTS = new File(a[1]); OUT = new File(a[2]); OUT.mkdirs();
         if (a.length > 3 && a[3].equals("overview")) { overview(); return; }
+        if (a.length > 3 && a[3].equals("lamps")) { lamps(); return; }
         sameLook();
         proposals();
     }
@@ -651,6 +652,7 @@ public class TileProposals
             String k = (String) e.get("kind");
             if (k.equals("text")) continue;
             int o = (Integer) e.get("o"), st = hasActive(k) ? stateFor(e) : 0;
+            if (k.equals("lamp") && FORCE_LAMP >= 0) st = FORCE_LAMP;
             BufferedImage im = option > 0 && d.covers(k) ? d.draw(k, s, st, o, option)
                 : today(k + (st == 0 ? "" : st == 1 ? "_active" : "_active2"), s, o);
             g.drawImage(im, (x - r.x0) * s, (y - r.y0) * s, null);
@@ -680,6 +682,169 @@ public class TileProposals
             m.put(f[0], new Region(file, Integer.parseInt(f[2]), Integer.parseInt(f[3]), Integer.parseInt(f[4]), Integer.parseInt(f[5]), f[6]));
         }
         return m;
+    }
+
+    // ---------------------------------------------------------------- FR-232 D301: more lamp designs (sheet H)
+
+    static final String[] LAMP_NAMES = {"", "Bulb with rays: close to today", "Bulb, rays only when lit", "Plain bulb, no rays",
+        "Bulb outline, empty glass when off", "Lantern", "Lamp post with a head"};
+    /** Lamp state forced in the layout strips (-1 = as stateFor). */
+    static int FORCE_LAMP = -1;
+
+    static double lampT(int s) { return Math.max(1.5, s / 24.0); }
+
+    /** A bulb: round glass of radius R (fractions of s) centered at cx, cy, a tapered neck, a banded base and a tip. */
+    static void bulb(Graphics2D g, int s, double cx, double cy, double R, Color glass, boolean outline)
+    {
+        double x = cx * s, y = cy * s, r = R * s;
+        Area a = new Area(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+        Path2D.Double neck = new Path2D.Double();
+        neck.moveTo(x - 0.9 * r, y + 0.42 * r); neck.lineTo(x + 0.9 * r, y + 0.42 * r);
+        neck.lineTo(x + 0.46 * r, y + 1.3 * r); neck.lineTo(x - 0.46 * r, y + 1.3 * r); neck.closePath();
+        a.add(new Area(neck));
+        g.setColor(glass); g.fill(a);
+        if (outline) { g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) lampT(s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(a); }
+        g.setColor(Color.BLACK);
+        g.fill(new Rectangle2D.Double(x - 0.48 * r, y + 1.3 * r, 0.96 * r, 0.62 * r));
+        g.fill(new RoundRectangle2D.Double(x - 0.24 * r, y + 1.85 * r, 0.48 * r, 0.32 * r, 0.2 * r, 0.2 * r));
+        g.setColor(Color.WHITE);
+        g.fill(new Rectangle2D.Double(x - 0.48 * r, y + 1.58 * r, 0.96 * r, Math.max(1, s / 40.0)));
+    }
+
+    /** Five short rays fanned over the top of a glass centered at cx, cy: black when off, today's yellow outlined black when lit. */
+    static void rays(Graphics2D g, int s, double cx, double cy, double r0, double r1, boolean lit)
+    {
+        double t = lampT(s);
+        for (int pass = lit ? 0 : 1; pass < 2; pass++)
+        {
+            g.setColor(pass == 0 ? Color.BLACK : lit ? YELLOW : Color.BLACK);
+            g.setStroke(new BasicStroke((float) (pass == 0 ? t * 2.4 : lit ? t * 1.1 : t * 1.4), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            for (int i = -2; i <= 2; i++)
+            {
+                double an = Math.toRadians(-90 + 42 * i);
+                g.draw(new Line2D.Double((cx + Math.cos(an) * r0) * s, (cy + Math.sin(an) * r0) * s, (cx + Math.cos(an) * r1) * s, (cy + Math.sin(an) * r1) * s));
+            }
+        }
+    }
+
+    static Shape poly(int s, double... p)
+    {
+        Path2D.Double path = new Path2D.Double();
+        path.moveTo(p[0] * s, p[1] * s);
+        for (int i = 2; i < p.length; i += 2) path.lineTo(p[i] * s, p[i + 1] * s);
+        path.closePath();
+        return path;
+    }
+
+    static final Design LAMP = new Design()
+    {
+        public boolean covers(String k) { return k.equals("lamp"); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            boolean lit = st == 1;
+            return canvas(s, 0, g ->
+            {
+                float t = (float) lampT(s);
+                switch (opt)
+                {
+                    case 1: // close to today: filled bulb with rays in both states
+                        rays(g, s, 0.5, 0.45, 0.25, 0.36, lit);
+                        bulb(g, s, 0.5, 0.45, 0.19, lit ? YELLOW : Color.BLACK, lit);
+                        break;
+                    case 2: // rays only when lit
+                        if (lit) rays(g, s, 0.5, 0.45, 0.25, 0.36, true);
+                        bulb(g, s, 0.5, 0.45, 0.19, lit ? YELLOW : Color.BLACK, lit);
+                        break;
+                    case 3: // plain bulb, as large as the square allows
+                        bulb(g, s, 0.5, 0.33, 0.24, lit ? YELLOW : Color.BLACK, lit);
+                        break;
+                    case 4: // outline: empty glass when off
+                        bulb(g, s, 0.5, 0.33, 0.24, lit ? YELLOW : Color.WHITE, true);
+                        break;
+                    case 5: // lantern: ring, roof, framed glass with a mullion, base
+                    {
+                        g.setColor(Color.BLACK); g.setStroke(new BasicStroke(t));
+                        g.draw(new Ellipse2D.Double(0.455 * s, 0.04 * s, 0.09 * s, 0.08 * s));
+                        g.fill(poly(s, 0.28, 0.24, 0.72, 0.24, 0.5, 0.11));
+                        Shape glass = poly(s, 0.33, 0.24, 0.67, 0.24, 0.62, 0.72, 0.38, 0.72);
+                        g.setColor(lit ? YELLOW : EDGE); g.fill(glass);
+                        g.setColor(Color.BLACK); g.setStroke(new BasicStroke(t, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); g.draw(glass);
+                        g.draw(new Line2D.Double(0.5 * s, 0.24 * s, 0.5 * s, 0.72 * s));
+                        g.fill(poly(s, 0.33, 0.72, 0.67, 0.72, 0.62, 0.82, 0.38, 0.82));
+                        g.fill(new Rectangle2D.Double(0.42 * s, 0.82 * s, 0.16 * s, 0.06 * s));
+                        break;
+                    }
+                    default: // lamp post: foot, post, arched arm, a shade and the glass under it
+                    {
+                        g.setColor(Color.BLACK);
+                        g.fill(new Rectangle2D.Double(0.18 * s, 0.86 * s, 0.24 * s, 0.07 * s));
+                        g.setStroke(new BasicStroke((float) Math.max(2, s * 0.07), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+                        Path2D.Double post = new Path2D.Double();
+                        post.moveTo(0.30 * s, 0.87 * s); post.lineTo(0.30 * s, 0.32 * s); post.quadTo(0.30 * s, 0.12 * s, 0.52 * s, 0.12 * s);
+                        g.draw(post);
+                        g.fill(new Arc2D.Double(0.44 * s, 0.06 * s, 0.46 * s, 0.36 * s, 0, 180, Arc2D.CHORD));
+                        Shape glass = new Arc2D.Double(0.51 * s, 0.10 * s, 0.32 * s, 0.34 * s, 180, 180, Arc2D.CHORD);
+                        g.setColor(lit ? YELLOW : EDGE); g.fill(glass);
+                        g.setColor(Color.BLACK); g.setStroke(new BasicStroke(t, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(glass);
+                    }
+                }
+            });
+        }
+    };
+
+    static void lamps() throws IOException
+    {
+        int gap = 8, left = 230, rowH = 120 + 26, sizesW = 0;
+        for (int sz : SIZES) sizesW += sz + gap;
+        int groupW = 2 * sizesW + 16;
+        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
+        String[] best = System.getProperty("best", "3,2").split(",");
+        int cols = reg.x1 - reg.x0 + 1, rws = reg.y1 - reg.y0 + 1;
+        int W = Math.max(left + 2 * (groupW + 30), 20 + 3 * (cols * 60 + 20));
+        Sheet sh = new Sheet("H", "Lamp: more designs (D301); today's bitmap first in each row", W, 70 + 18 + 6 * rowH + 2 * (40 + 2 * (18 + rws * 30 + 14)) + 2 * rws * 60 + 200);
+        int y = 66;
+        for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
+            sh.label(x, y + 10, (st == 0 ? "normal (off)" : "active (lit)") + ": today 30/46/60/120, then the design");
+        y += 18;
+        for (int d = 1; d <= 6; d++)
+        {
+            sh.label(20, y + 66, d + ".");
+            sh.small(38, y + 66, LAMP_NAMES[d].split(": ")[0]);
+            if (LAMP_NAMES[d].contains(": ")) sh.small(38, y + 82, LAMP_NAMES[d].split(": ")[1]);
+            for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
+            {
+                int xx = x;
+                for (int pass = 0; pass < 2; pass++, xx += 16)
+                    for (int sz : SIZES)
+                    {
+                        BufferedImage im = pass == 0 ? today(st == 0 ? "lamp" : "lamp_active", sz, 0) : LAMP.draw("lamp", sz, st, 0, d);
+                        sh.tile(im, xx, y + (120 - sz), 1);
+                        sh.tiny(xx, y + 132, pass == 0 && sz == 30 ? "today" : sz + " px");
+                        xx += sz + gap;
+                    }
+            }
+            y += rowH;
+        }
+        List<Map<String, Object>> page = load(reg.file);
+        for (int s : new int[]{30, 60})
+            for (int lit = 0; lit < 2; lit++)
+            {
+                FORCE_LAMP = lit;
+                sh.label(20, y + 14, "Among neighbors at " + s + " px, lamp " + (lit == 0 ? "off" : "lit") + ": " + reg.note);
+                y += 18;
+                int x = 20;
+                for (int r = 0; r < 3; r++)
+                {
+                    int opt = r == 0 ? 0 : Integer.parseInt(best[r - 1].trim());
+                    sh.small(x, y + 12, r == 0 ? "Today" : "Design " + opt + ": " + LAMP_NAMES[opt].split(": ")[0]);
+                    sh.tile(context(page, reg, s, LAMP, opt), x, y + 18, 1);
+                    x += cols * s + 20;
+                }
+                y += 18 + rws * s + 18;
+            }
+        FORCE_LAMP = -1;
+        sh.crop(y + 10);
+        sh.save("fr232-H-lamps.png");
     }
 
     // ---------------------------------------------------------------- overview (scratch: to pick the context windows)
