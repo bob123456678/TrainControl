@@ -705,7 +705,8 @@ public class TileProposals
         "Bell lamp, today's 14 proportions", "Bell lamp, step 2: slimmer bell", "Bell lamp, step 3: taller post",
         "Bell lamp, step 4: station proportions",
         "Photo lamp gray, thick lower mast, facing right", "Bell lamp, taller mast", "Bell lamp, taller mast and smaller head",
-        "Photo lamp facing right, 3 rays, head nearer the edge", "Photo lamp facing right, 4 rays, head nearer the edge"};
+        "Photo lamp facing right, 3 rays, head nearer the edge", "Photo lamp facing right, 4 rays, head nearer the edge",
+        "Photo lamp facing right, 4 rays along the glass, fanned out", "Photo lamp facing right, 4 rays along the glass, straight down"};
     /** Lamp state forced in the layout strips (-1 = as stateFor). */
     static int FORCE_LAMP = -1;
 
@@ -846,7 +847,7 @@ public class TileProposals
                         }
                         break;
                     }
-                    case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: case 33: case 39: case 42: case 43: // Adam's photo
+                    case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: case 33: case 39: case 42: case 43: case 44: case 45: // Adam's photo
                         photoLamp(g, s, opt, lit);
                         break;
                     case 35: case 36: case 37: case 38: case 40: case 41: // design 14 toward real proportions
@@ -1183,6 +1184,8 @@ public class TileProposals
         {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0, 1, 0, 1},
         {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 1, 1, 0, 0}, // 39: 30 mirrored
         {10, 0.71, 0.20, 0.60, 0.07, 0.17, 1, 1, 1, 1, 0, 0}, // 42, 43: 39 with a longer head
+        {10, 0.71, 0.20, 0.60, 0.07, 0.17, 1, 1, 1, 1, 0, 0},
+        {10, 0.71, 0.20, 0.60, 0.07, 0.17, 1, 1, 1, 1, 0, 0}, // 44, 45: 42's lamp with rays along the glass
         {10, 0.71, 0.20, 0.60, 0.07, 0.17, 1, 1, 1, 1, 0, 0}};
 
     /** The photo's lamp: base disc, mast, a gooseneck into a long flat head held at its end, the glass under it, rays when lit. */
@@ -1207,11 +1210,23 @@ public class TileProposals
             if (p[7] == 1) g.fill(poly(s, mx - 0.055, 0.885, mx + 0.055, 0.885, mx + 0.04, 0.50, mx - 0.04, 0.50));
             if (p[6] == 1) g.fill(u(s, new Ellipse2D.Double(mx - 0.13, 0.83, 0.26, 0.10)));
         }
-        if (lit && LAMP_PART != 2)
+        if (lit && LAMP_PART != 2 && opt >= 44) // D319: four plain rays spaced along the glass, fanned out (44) or straight down (45)
+        {
+            g.setColor(RAY); g.setStroke(new BasicStroke((float) Math.max(2.2, 0.05 * s), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+            for (int i = 0; i < 4; i++)
+            {
+                double x = gx0 + w * (i + 0.5) / 4, y = gy0 + gh + 0.07, an = Math.toRadians(opt == 44 ? 105 - 10 * i : 90);
+                g.draw(head.createTransformedShape(new Line2D.Double(x, y, x + 0.14 * Math.cos(an), y + 0.14 * Math.sin(an))));
+            }
+        }
+        else if (lit && LAMP_PART != 2)
             // a box glass fans from the middle of its free end (every ray the same gap from the glass), measured from level, not the tilt
             thinRays(g, s, head, bowl ? gx0 + w / 2 : gx0 + gh / 2, bowl ? gy0 : gy0 + gh / 2, bowl ? w / 2 : gh / 2, bowl ? gh : gh / 2, !bowl, 0.08, two ? 0.045 : 0.08,
                 java.util.Arrays.stream(opt == 42 ? new double[]{120, 90, 60} : opt == 43 ? new double[]{120, 100, 80, 60} : new double[]{180, 150, 120, 90, 60}).map(x -> x - p[0]).toArray());
     }
+
+    /** D319's rays: a yellow a little deeper than today's, which fades into white without a black edge. */
+    static final Color RAY = new Color(0xff, 0xcc, 0x00);
 
     /** Glass that is gray when off and today's yellow when lit, outlined black; leaves the color black. */
     static void grayGlass(Graphics2D g, int s, Shape glass, boolean lit)
@@ -1286,11 +1301,12 @@ public class TileProposals
         o.save("fr232-O-bell-lamp-gray.png");
     }
 
-    /** FR-232 D313/D314: sign-off sheets P (39, backups 40 and 41) and Q (42 and 43 side by side). */
+    /** FR-232 D313/D314: sign-off sheets P (39, backups 40 and 41), Q (42 and 43) and R (44 and 45). */
     static void signOff() throws IOException
     {
         signSheet("P", "Lamp for sign-off: design 39 (design 30 facing right)", "fr232-P-lamp-signoff.png", new int[]{39}, 40, 41);
         signSheet("Q", "Lamp for sign-off: designs 42 and 43 (39 with 3 or 4 rays, the head nearer the edge)", "fr232-Q-lamp-signoff.png", new int[]{42, 43});
+        signSheet("R", "Lamp for sign-off: designs 44 and 45 (42 with four plain rays along the glass)", "fr232-R-lamp-signoff.png", new int[]{44, 45});
     }
 
     /** One column per design: off and lit at 30 to 120 px, the 30 px square at 3x, page 1 Main at 30 and 60 px; backups below. */
