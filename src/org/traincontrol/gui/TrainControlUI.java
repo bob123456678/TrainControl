@@ -7022,6 +7022,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** For tests only: runs on the renderer thread just BEFORE a render is posted, so a request finds one in flight. */
     public static volatile Runnable beforeARenderIsPosted;
 
+    /** For tests only: runs on Start's run thread before the run takes up its claim, so a stop can land between. */
+    public static volatile Runnable beforeStartsRunTakesItsClaim;
+
     @Override
     synchronized public void repaintLoc(boolean force, List<Locomotive> updatedLocs)
     {     
@@ -17336,6 +17339,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             {
                                 try
                                 {
+                                    if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
                                     starting.runLocomotives();
                                 }
                                 finally

@@ -1513,7 +1513,6 @@ public class testNoSetupEditDuringARun
     @Test
     public void testAStopBeforeTheTrainsSetOffIsNotCalledAFailure() throws Exception
     {
-        final java.lang.reflect.Field hook = Reflect.field(org.traincontrol.automation.Layout.class, "atTheTakeUpForTest");
         final java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
         final String nothing = I18n.t("autolayout.ui.errorNothingStarted");
@@ -1522,7 +1521,7 @@ public class testNoSetupEditDuringARun
         {
             final List<String> asked = answeringAll(ui, going);
 
-            hook.set(null, (Runnable) () ->
+            TrainControlUI.beforeStartsRunTakesItsClaim = () ->
             {
                 try
                 {
@@ -1532,7 +1531,7 @@ public class testNoSetupEditDuringARun
                 {
                     Thread.currentThread().interrupt();
                 }
-            });
+            };
 
             try
             {
@@ -1548,7 +1547,7 @@ public class testNoSetupEditDuringARun
             }
             finally
             {
-                hook.set(null, null);
+                TrainControlUI.beforeStartsRunTakesItsClaim = null;
                 stopped.countDown();
                 going.set(false);
             }

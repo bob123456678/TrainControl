@@ -1773,13 +1773,9 @@ public class Layout
         }
     }
 
-    /** Run first at a take-up when set: where a test holds a door's claim open.  Null in the application. */
-    private static volatile Runnable atTheTakeUpForTest;
-
     /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
     private boolean takeTheClaim()
     {
-        if (atTheTakeUpForTest != null) atTheTakeUpForTest.run();
         final boolean doors;
         final boolean now;
         synchronized (this.stopLock)
