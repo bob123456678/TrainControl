@@ -37,31 +37,24 @@ final class StandingTrains
     {
         if (road == null) return null;
 
-        Point cameFrom = null;
-
-        for (Edge driven : road)
+        for (boolean ending : new boolean[] {true, false})
         {
-            if (driven.getStart() == null || driven.getEnd() == null) continue;
+            Point cameFrom = null;
 
-            if (driven.getEnd().isSamePlaceAs(here) && !walkedAPlaceLike(driven.getStart(), walked))
+            for (Edge driven : road)
             {
-                cameFrom = driven.getStart();
+                Point near = ending ? driven.getEnd() : driven.getStart();
+                Point far = ending ? driven.getStart() : driven.getEnd();
+
+                if (near == null || far == null) continue;
+
+                if (near.isSamePlaceAs(here) && !walkedAPlaceLike(far, walked)) cameFrom = far;
             }
+
+            if (cameFrom != null) return cameFrom;
         }
 
-        if (cameFrom != null) return cameFrom;
-
-        for (Edge driven : road)
-        {
-            if (driven.getStart() == null || driven.getEnd() == null) continue;
-
-            if (driven.getStart().isSamePlaceAs(here) && !walkedAPlaceLike(driven.getEnd(), walked))
-            {
-                cameFrom = driven.getEnd();
-            }
-        }
-
-        return cameFrom;
+        return null;
     }
 
     /**
