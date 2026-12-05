@@ -699,7 +699,10 @@ public class TileProposals
         "Car headlamp, beam when lit", "Yard floodlight, tall mast", "Wall bracket, hanging lantern",
         "Photo lamp, faithful (head tilted)", "Photo lamp, head level", "Photo lamp, short mast and big head",
         "Photo lamp, head facing right", "Photo lamp, no base disc", "Photo lamp, thick lower mast",
-        "Design 6, with thin rays when lit", "Design 14, with thin rays when lit"};
+        "Photo lamp gray, short mast and big head (25)", "Photo lamp gray, thick lower mast (28)", "Photo lamp gray, slim head",
+        "Photo lamp gray, rounded bowl glass", "Photo lamp gray, rays in two lengths", "Design 6 gray, with rays",
+        "Bell lamp, today's 14 proportions", "Bell lamp, step 2: slimmer bell", "Bell lamp, step 3: taller post",
+        "Bell lamp, step 4: station proportions"};
     /** Lamp state forced in the layout strips (-1 = as stateFor). */
     static int FORCE_LAMP = -1;
 
@@ -754,16 +757,15 @@ public class TileProposals
         public BufferedImage draw(String k, int s, int st, int o, int opt)
         {
             boolean lit = st == 1;
-            if (opt == 29 || opt == 30) // designs 6 and 14 with thin rays when lit
+            if (opt == 34) // design 6 with gray glass and no gap under the shade (drawn as -6), thin rays when lit
             {
-                BufferedImage b = LAMP_PART == 1 ? new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB) : draw(k, s, st, o, opt == 29 ? 6 : 14);
+                BufferedImage b = LAMP_PART == 1 ? new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB) : draw(k, s, st, o, -6);
                 if (!lit || LAMP_PART == 2) return b;
                 Graphics2D g = b.createGraphics();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                 AffineTransform at = AffineTransform.getScaleInstance(s, s);
-                if (opt == 29) thinRays(g, s, at, 0.67, 0.27, 0.16, 0.17, false, 0.07, 30, 60, 90, 120, 150);
-                else thinRays(g, s, at, 0.67, 0.52, 0.22, 0.19, false, 0.07, 45, 75, 105, 135, 165);
+                thinRays(g, s, at, 0.67, 0.24, 0.16, 0.17, false, 0.07, 0.07, 30, 60, 90, 120, 150);
                 g.dispose();
                 return b;
             }
@@ -841,8 +843,11 @@ public class TileProposals
                         }
                         break;
                     }
-                    case 23: case 24: case 25: case 26: case 27: case 28: // the lamp in Adam's photo
+                    case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: case 33: // Adam's photo
                         photoLamp(g, s, opt, lit);
+                        break;
+                    case 35: case 36: case 37: case 38: // design 14 toward real proportions
+                        bellLamp(g, s, opt, lit);
                         break;
                     case 13: // German/Dutch whip mast ("Peitschenmast") with a flat dish and a wide pan of glass
                         lampGlass(g, s, poly(s, 0.42, 0.20, 0.98, 0.20, 0.90, 0.40, 0.50, 0.40), lit);
@@ -929,8 +934,8 @@ public class TileProposals
                         post.moveTo(0.30 * s, 0.87 * s); post.lineTo(0.30 * s, 0.32 * s); post.quadTo(0.30 * s, 0.12 * s, 0.52 * s, 0.12 * s);
                         g.draw(post);
                         g.fill(new Arc2D.Double(0.44 * s, 0.06 * s, 0.46 * s, 0.36 * s, 0, 180, Arc2D.CHORD));
-                        Shape glass = new Arc2D.Double(0.51 * s, 0.10 * s, 0.32 * s, 0.34 * s, 180, 180, Arc2D.CHORD);
-                        g.setColor(lit ? YELLOW : EDGE); g.fill(glass);
+                        Shape glass = new Arc2D.Double(0.51 * s, (opt < 0 ? 0.07 : 0.10) * s, 0.32 * s, 0.34 * s, 180, 180, Arc2D.CHORD);
+                        g.setColor(lit ? YELLOW : opt < 0 ? BAR : EDGE); g.fill(glass);
                         g.setColor(Color.BLACK); g.setStroke(new BasicStroke(t, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(glass);
                     }
                 }
@@ -1159,14 +1164,20 @@ public class TileProposals
     /** What photoLamp draws: 0 everything, 1 the rays only (edge check), 2 everything but the rays. */
     static int LAMP_PART = 0;
 
-    /** Variants 23 to 28: tilt (degrees), neck end x and y, head length, cap and glass height, then disc, thick lower mast, mirrored. */
+    /** Variants 23 to 28: tilt (degrees), neck end x and y, head length, cap and glass height, then disc, thick lower mast, mirrored;
+     *  rows with three more (29 on): gray glass and no gap, bowl glass, rays in two lengths. */
     static final double[][] PHOTO = {
         {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 0, 0},
         {0, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 0, 0},
         {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0},
         {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 0, 1},
         {10, 0.71, 0.20, 0.48, 0.07, 0.17, 0, 0, 0},
-        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 0}};
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 0},
+        {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0, 1, 0, 0},
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 0, 1, 0, 0},
+        {5, 0.73, 0.34, 0.52, 0.05, 0.25, 1, 0, 0, 1, 0, 0},
+        {5, 0.73, 0.30, 0.52, 0.07, 0.24, 1, 0, 0, 1, 1, 0},
+        {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0, 1, 0, 1}};
 
     /** The photo's lamp: base disc, mast, a gooseneck into a long flat head held at its end, the glass under it, rays when lit. */
     static void photoLamp(Graphics2D g, int s, int opt, boolean lit)
@@ -1176,18 +1187,51 @@ public class TileProposals
         if (p[8] == 1) { g.translate(s, 0); g.scale(-1, 1); }
         AffineTransform head = AffineTransform.getScaleInstance(s, s);
         head.translate(ax, ay); head.rotate(th);
-        double gx0 = -L + 0.03, gx1 = -0.09, gy0 = ch / 2 + 0.025;
+        boolean gray = p.length > 9, bowl = gray && p[10] == 1, two = gray && p[11] == 1;
+        double gx0 = -L + 0.03, gx1 = gray ? -0.05 : -0.09, gy0 = ch / 2 + (gray ? -0.01 : 0.025), w = gx1 - gx0;
+        Shape glass = head.createTransformedShape(bowl ? new Arc2D.Double(gx0, gy0 - gh, w, 2 * gh, 180, 180, Arc2D.CHORD) : new RoundRectangle2D.Double(gx0, gy0, w, gh, 0.06, 0.06));
         if (LAMP_PART != 1)
         {
             double mx = ax + 0.11 * Math.cos(th), my = ay + 0.11 * Math.sin(th);
-            lampGlass(g, s, head.createTransformedShape(new RoundRectangle2D.Double(gx0, gy0, gx1 - gx0, gh, 0.06, 0.06)), lit);
-            shade(g, s, head.createTransformedShape(new RoundRectangle2D.Double(-L, -ch / 2, L + 0.03, ch, ch, ch)));
+            Shape cap = head.createTransformedShape(new RoundRectangle2D.Double(-L, -ch / 2, L + 0.03, ch, ch, ch));
+            if (gray) { grayGlass(g, s, glass, lit); g.fill(cap); }
+            else { lampGlass(g, s, glass, lit); shade(g, s, cap); }
             g.setStroke(postStroke(s));
             g.draw(u(s, mx, p[7] == 1 ? 0.55 : 0.885, 'L', mx, my + 0.12, 'Q', mx, my, ax, ay));
             if (p[7] == 1) g.fill(poly(s, mx - 0.055, 0.885, mx + 0.055, 0.885, mx + 0.04, 0.50, mx - 0.04, 0.50));
             if (p[6] == 1) g.fill(u(s, new Ellipse2D.Double(mx - 0.13, 0.83, 0.26, 0.10)));
         }
-        if (lit && LAMP_PART != 2) thinRays(g, s, head, (gx0 + gx1) / 2, gy0 + gh / 2, (gx1 - gx0) / 2, gh / 2, true, 0.08, 180, 150, 120, 90, 60);
+        if (lit && LAMP_PART != 2)
+            thinRays(g, s, head, gx0 + w / 2, bowl ? gy0 : gy0 + gh / 2, w / 2, bowl ? gh : gh / 2, !bowl, 0.08, two ? 0.045 : 0.08, 180, 150, 120, 90, 60);
+    }
+
+    /** Glass that is gray when off and today's yellow when lit, outlined black; leaves the color black. */
+    static void grayGlass(Graphics2D g, int s, Shape glass, boolean lit)
+    {
+        g.setColor(lit ? YELLOW : BAR); g.fill(glass);
+        g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) lampT(s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(glass);
+    }
+
+    /** Design 14 steps 35 to 38: post x, curve start y, arc top y, bell center x, bell top y, mouth half width, bell height, bulb width, bulb height. */
+    static final double[][] BELL = {
+        {0.19, 0.28, 0.00, 0.67, 0.15, 0.32, 0.26, 0.44, 0.38},
+        {0.22, 0.26, 0.02, 0.66, 0.20, 0.25, 0.20, 0.44, 0.37},
+        {0.24, 0.24, 0.03, 0.64, 0.24, 0.20, 0.16, 0.35, 0.26},
+        {0.26, 0.22, 0.04, 0.62, 0.28, 0.16, 0.13, 0.28, 0.21}};
+
+    /** Gooseneck post, enamel bell and a gray bulb that turns yellow when lit; the neck runs into the bell; thin rays when lit. */
+    static void bellLamp(Graphics2D g, int s, int opt, boolean lit)
+    {
+        double[] p = BELL[opt - 35];
+        double px = p[0], bx = p[3], bt = p[4], hw = p[5], bm = bt + p[6], ht = 0.19 * hw, bw = p[7], bh = p[8], by = bm - 0.25 * bh;
+        if (LAMP_PART != 1)
+        {
+            grayGlass(g, s, u(s, new Ellipse2D.Double(bx - bw / 2, by, bw, bh)), lit);
+            g.fill(u(s, bx - ht, bt, 'L', bx + ht, bt, 'Q', bx + 1.5 * ht, bt + 0.7 * p[6], bx + hw, bm, 'L', bx - hw, bm, 'Q', bx - 1.5 * ht, bt + 0.7 * p[6], bx - ht, bt, 'Z'));
+            mast(g, s, px - 0.13, px + 0.13, u(s, px, 0.87, 'L', px, p[1], 'C', px, p[2], bx, p[2], bx, bt + 0.02));
+        }
+        if (lit && LAMP_PART != 2) thinRays(g, s, AffineTransform.getScaleInstance(s, s), bx, by + bh / 2, bw / 2, bh / 2, false, 0.07, 0.07,
+            opt <= 36 ? new double[]{45, 75, 105, 135, 165} : new double[]{15, 52.5, 90, 127.5, 165});
     }
 
     /** Fewest pixels between the rays of the lit square and its edge (rays drawn alone). */
@@ -1216,14 +1260,20 @@ public class TileProposals
         m.save("fr232-M-photo-lamp-strips.png");
     }
 
-    /** FR-232: thin straight rays on designs 25 and 28 and on designs 6 and 14 (29 and 30), on one sheet N. */
+    /** FR-232: gray glass, no gap and thin rays: photo lamp variants (sheet N) and design 14 steps (sheet O). */
     static void photoRays() throws IOException
     {
         Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
-        Sheet n = new Sheet("N", "Thin straight rays (lit only): designs 25 and 28, and 6 and 14 with rays as 29 and 30", 250 + 2 * photoGroupW() + 50, 3000);
-        int y = photoRows(n, 66, 25, 28, 29, 30);
-        n.crop(photoStrips(n, y, reg, new int[]{6, 14, 25, 28, 29, 30}, new int[]{29, 25, 28}, 1) + 10);
-        n.save("fr232-N-thin-rays.png");
+        int w = 250 + 2 * photoGroupW() + 50;
+        String[] b = System.getProperty("best", "29,31").split(","), c = System.getProperty("best14", "36,37").split(",");
+        Sheet n = new Sheet("N", "Photo lamp: gray glass when off, no gap at the neck, thin rays when lit; designs 6 and 14 first in each block", w, 3000);
+        int y = photoRows(n, 66, 29, 30, 31, 32, 33, 34);
+        n.crop(photoStrips(n, y, reg, new int[]{6, 14, 29, 30, 31, 32, 33, 34}, new int[]{34, Integer.parseInt(b[0].trim()), Integer.parseInt(b[1].trim())}, 0, 1) + 10);
+        n.save("fr232-N-photo-lamp-gray.png");
+        Sheet o = new Sheet("O", "Design 14 toward real proportions: gray bulb when off, no gap at the neck, thin rays when lit", w, 3000);
+        y = photoRows(o, 66, 35, 36, 37, 38);
+        o.crop(photoStrips(o, y, reg, new int[]{14, 35, 36, 37, 38}, new int[]{14, Integer.parseInt(c[0].trim()), Integer.parseInt(c[1].trim())}, 0, 1) + 10);
+        o.save("fr232-O-bell-lamp-gray.png");
     }
 
     static int photoGroupW() { int w = 0; for (int sz : SIZES) w += sz + 8; return 3 * w + 2 * 16; }
@@ -1299,16 +1349,16 @@ public class TileProposals
         return y;
     }
 
-    /** Thin tapered rays (yellow, thin black edge) at the given angles around a glass of half sizes a, b at cx, cy, a gap beyond it. */
-    static void thinRays(Graphics2D g, int s, AffineTransform at, double cx, double cy, double a, double b, boolean box, double len, double... deg)
+    /** Thin tapered rays (yellow, thin black edge; lengths alternate len, len2) at the given angles around a glass of half sizes a, b at cx, cy, a gap beyond it. */
+    static void thinRays(Graphics2D g, int s, AffineTransform at, double cx, double cy, double a, double b, boolean box, double len, double len2, double... deg)
     {
         double A = a + 0.07, B = b + 0.07, w1 = Math.max(1.6, 0.03 * s) / s, w0 = 0.35 * w1;
         List<Shape> rays = new ArrayList<>();
-        for (double d : deg)
+        for (int i = 0; i < deg.length; i++)
         {
-            double c = Math.cos(Math.toRadians(d)), n = Math.sin(Math.toRadians(d));
+            double d = deg[i], l = i % 2 == 0 ? len : len2, c = Math.cos(Math.toRadians(d)), n = Math.sin(Math.toRadians(d));
             double r = box ? Math.min(A / Math.max(1e-9, Math.abs(c)), B / Math.max(1e-9, Math.abs(n))) : 1 / Math.sqrt(c * c / (A * A) + n * n / (B * B));
-            double x0 = cx + r * c, y0 = cy + r * n, x1 = x0 + len * c, y1 = y0 + len * n;
+            double x0 = cx + r * c, y0 = cy + r * n, x1 = x0 + l * c, y1 = y0 + l * n;
             rays.add(at.createTransformedShape(poly(1, x0 - n * w0 / 2, y0 + c * w0 / 2, x1 - n * w1 / 2, y1 + c * w1 / 2, x1 + n * w1 / 2, y1 - c * w1 / 2, x0 + n * w0 / 2, y0 - c * w0 / 2)));
         }
         g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) Math.max(0.8, s / 80.0), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
