@@ -484,7 +484,7 @@ final class EditorTileMenus
     {
         final TileKey target = editor.leaderOf(tile);
 
-        if (editor.menuOnly || editor.isAToolArmed() || editor.isIgnored(tile) || editor.heldByARun()
+        if (editor.menuOnly || editor.isIgnored(tile) || editor.heldByARun() || editor.isAToolArmed()
             || !isPoint(target)) return;
 
         String standing = editor.locomotiveAt(target);
