@@ -520,8 +520,8 @@ public class testAutonomyPathValidation
                 return started;
             });
 
-            // B's own setting takes 2 x CONFIGURE_SLEEP; then it must still be waiting.
-            assertFalse(waitFor(b::isDone, 2L * Layout.CONFIGURE_SLEEP + 300),
+            // B's own setting takes 2 x CONFIGURE_SLEEP (300 ms); then it must still be waiting.
+            assertFalse(waitFor(b::isDone, 600),
                 "Path B started on the switch's old straight echo, before the station had answered "
                 + "B's own command; A's queued command then threw the turnout under B's train");
 
@@ -625,7 +625,8 @@ public class testAutonomyPathValidation
             java.util.concurrent.CompletableFuture<Boolean> retry = java.util.concurrent.CompletableFuture.supplyAsync(
                 () -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
 
-            assertFalse(waitFor(retry::isDone, 3L * Layout.CONFIGURE_SLEEP + 300),
+            // Its own setting takes 3 x CONFIGURE_SLEEP (450 ms); then it must still be waiting.
+            assertFalse(waitFor(retry::isDone, 750),
                 "The retry must not start on the late echoes of the commands it gave up on");
 
             model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
