@@ -79,6 +79,7 @@ public class testTranslationsKeepTheirShape
         + "loc.multiUnitLinked = da de es fr it nl pl; loc.ui.cropZoom = da de es fr it nl; "
         + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = da de es fr it nl pl; loc.ui.settingsColumnTest = nl; "
+        + "loc.ui.settingsColumnPreset = de; " // German says Preset throughout the Functions tab
         + "loc.ui.settingsMetadata = da nl; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
         + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da; page.ui.labelDefaultPageName = fr; "
         + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr; "
@@ -101,7 +102,8 @@ public class testTranslationsKeepTheirShape
         + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = da de es fr it nl pl; "
         + "ui.main.toolbar.qwertzKeyboard = da de es fr it nl pl; ui.main.toolbar.routes = nl; "
         + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = da de fr it nl pl; "
-        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl;");
+        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
+        + "ui.update.download = da;"); // Danish says Download throughout the update dialog
 
     /**
      * Each language's terms and register, as `language :: what a value must not say :: the rule :: the keys that still
@@ -126,7 +128,9 @@ public class testTranslationsKeepTheirShape
         "de :: \\bRouten?\\b :: the Routes tab says Fahrstra\u00dfe; Route is autonomy's word ::  :: " + ROUTES_TAB,
 
         // Spanish says usted; Italian says Fai clic; Dutch says de Central Station
-        "es :: \\b[Hh]az\\b|(?:^|[.:]\\s+)(?:Elige|Vuelve a|Renombra|Detenla)\\b :: Spanish says usted, never t\u00fa :: ",
+        "es :: \\b[Hh]az\\b|\\b(?:[Tt]us?|[Qq]uieres|[Pp]uedes|[Tt]ienes)\\b|(?:^|[.:;,]\\s+|\\b[yo]\\s+)(?:[Ee]lige|[Vv]uelve a"
+            + "|[Rr]enombra|[Dd]etenl[ao]s?|[Ii]ntroduce|[Ss]elecciona|[Cc]onsulta|[Cc]omprueba|[Ee]limina primero|[Pp]rueba a"
+            + "|[Rr]evisa|[Aa]rrastra)\\b|(?:^|[.:;]\\s+)Espera a\\b :: Spanish says usted, never t\u00fa :: ",
         "it :: (?:^|[.!?]\\s+)Clic per\\b :: Italian says Fai clic per, not Clic per :: ",
         "nl :: \\b[Hh]et Central Station :: Dutch says de Central Station :: ",
         "nl :: \\b(?:[Jj]e|[Jj]ouw|[Jj]ij|[Jj]ezelf|[Jj]ou)\\b :: Dutch says u, never je :: ",
@@ -220,7 +224,7 @@ public class testTranslationsKeepTheirShape
     public void testEveryAllowanceIsStillNeeded() throws Exception
     {
         Map<String, Properties> bundles = bundlesByLanguage();
-        Properties english = bundles.remove("en");
+        Properties english = bundles.get("en");
         Set<String> stale = new TreeSet<>();
 
         for (Map.Entry<String, Set<String>> each : MEANT_AS_ENGLISH.entrySet())
@@ -238,7 +242,9 @@ public class testTranslationsKeepTheirShape
 
             for (String key : words(rule[3]))
             {
-                if (!says.matcher(bundles.get(rule[0]).getProperty(key, "")).find()) stale.add(rule[0] + " " + key);
+                // A "*" rule's key is still needed while any bundle says it.
+                if (bundles.entrySet().stream().noneMatch(b -> (rule[0].equals("*") || rule[0].equals(b.getKey()))
+                    && says.matcher(b.getValue().getProperty(key, "")).find())) stale.add(rule[0] + " " + key);
             }
         }
 
@@ -292,13 +298,17 @@ public class testTranslationsKeepTheirShape
         assertTrue(termProblems(properties("plant.words", "Fai clic per scegliere"), "it").isEmpty());
         assertFalse(termProblems(properties(ROUTES_TAB + "plant", "Route l\u00f6schen"), "de").isEmpty());
         assertTrue(termProblems(properties("autosetup.plant", "Route l\u00f6schen"), "de").isEmpty());
-        for (String[] plant : new String[][] {{"es", "Haz clic para elegir"}, {"nl", "Weet je het zeker?"},
-            {"fr", "Erreur: {0}"}, {"en", "Sensor S88"}})
+        for (String[] plant : new String[][] {{"es", "Haz clic para elegir"}, {"es", "Elige otro nombre."},
+            {"es", "Para obtenerlo, elige uno."}, {"es", "A\u00f1ade, renombra o elimina p\u00e1ginas."}, {"es", "\u00bfQuieres seguir?"},
+            {"es", "Listo.  Espera a que termine."}, {"nl", "Weet je het zeker?"}, {"nl", "Het Central Station wijkt af"},
+            {"de", "Button dr\u00fccken"}, {"fr", "Erreur: {0}"}, {"fr", "Nom:"}, {"en", "Sensor S88"}})
         {
             assertFalse(termProblems(properties("plant.words", plant[1]), plant[0]).isEmpty(), plant[1] + " went unseen");
         }
 
-        assertTrue(termProblems(properties("plant.words", "Erreur : {0}, 10:30, http://x"), "fr").isEmpty());
+        assertTrue(termProblems(properties("plant.words", "Erreur : {0}, nom\u00a0: 10:30, http://x"), "fr").isEmpty());
+        assertTrue(termProblems(properties("plant.words", "La autonom\u00eda nunca elige; la ruta vuelve a v\u00eda, espera a que"), "es")
+            .isEmpty(), "a third-person Spanish verb was taken for t\u00fa");
     }
 
     private static List<String> shapeProblems(String shape, Properties english, Properties translated, String language)
