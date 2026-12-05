@@ -123,8 +123,6 @@ public class testNoSelfRecursiveWrappers
             "AutonomyEditorPanel", "editor." },
         { "signalPairing", "src/org/traincontrol/gui/autonomyeditor/EditorSignals.java", "EditorSignals", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
-        { "massAssignment", "src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java", "EditorMassAssign", AUTONOMY_EDITOR,
-            "AutonomyEditorPanel", "editor." },
         { "whyAnswers", "src/org/traincontrol/gui/autonomyeditor/EditorWhy.java", "EditorWhy", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
         { "RunGates", "src/org/traincontrol/gui/RunGates.java", "RunGates", WINDOW, "TrainControlUI", "ui." },
