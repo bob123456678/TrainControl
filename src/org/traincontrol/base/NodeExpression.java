@@ -75,23 +75,17 @@ public abstract class NodeExpression implements Serializable
      */
     public static NodeExpression normalize(NodeExpression expr)
     {
-        if (expr instanceof NodeAnd)
+        if (expr instanceof NodeBinary)
         {
-            NodeExpression left = normalize(((NodeAnd) expr).getLeft());
-            NodeExpression right = normalize(((NodeAnd) expr).getRight());
+            NodeExpression left = normalize(((NodeBinary) expr).getLeft());
+            NodeExpression right = normalize(((NodeBinary) expr).getRight());
 
-            if (left instanceof NodeOr) left = new NodeGroup(java.util.Arrays.asList(left));
+            if (left instanceof NodeBinary && left.getClass() != expr.getClass())
+            {
+                left = new NodeGroup(java.util.Arrays.asList(left));
+            }
 
-            return new NodeAnd(left, right);
-        }
-        else if (expr instanceof NodeOr)
-        {
-            NodeExpression left = normalize(((NodeOr) expr).getLeft());
-            NodeExpression right = normalize(((NodeOr) expr).getRight());
-
-            if (left instanceof NodeAnd) left = new NodeGroup(java.util.Arrays.asList(left));
-
-            return new NodeOr(left, right);
+            return expr instanceof NodeAnd ? new NodeAnd(left, right) : new NodeOr(left, right);
         }
         else if (expr instanceof NodeGroup)
         {

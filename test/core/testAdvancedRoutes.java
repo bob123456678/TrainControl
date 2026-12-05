@@ -609,6 +609,26 @@ public class testAdvancedRoutes
     }
 
     /**
+     * Normalizing brackets a bare OR on an AND's left as it does a bare AND on an OR's left, and leaves a left side with
+     * the same operator bare.
+     *
+     * MUTATION: bracket only under an OR in `NodeExpression.normalize`, and the OR under the AND stays bare.
+     */
+    @Test
+    public void testABareOrUnderAnAndIsBracketed()
+    {
+        NodeExpression a = new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46821, true));
+        NodeExpression b = new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46822, true));
+        NodeExpression c = new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46823, true));
+
+        assertEquals(NodeExpression.normalize(new NodeAnd(new NodeOr(a, b), c)),
+            new NodeAnd(new org.traincontrol.base.NodeGroup(java.util.Arrays.asList(new NodeOr(a, b))), c),
+            "the OR on the AND's left was not bracketed");
+        assertEquals(NodeExpression.normalize(new NodeAnd(new NodeAnd(a, b), c)), new NodeAnd(new NodeAnd(a, b), c),
+            "an AND on an AND's left was bracketed");
+    }
+
+    /**
      * Renaming a locomotive repairs the routes whose CONDITION names it, not only their commands.
      * `Route.locomotiveRenamed` sweeps the command list; conditions are held separately, on MarklinRoute.  The
      * consequence of missing them is silent: evaluate asks getLocByName for a name that no longer exists, gets null,
