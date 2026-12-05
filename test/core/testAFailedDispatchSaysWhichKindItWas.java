@@ -273,7 +273,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run whose route list throws gives its claim back, for full autonomy and a timetable alike: the railway is not
      * left claimed with nothing running, which only Graceful Stop would clear.
      *
-     * MUTATION: in `Layout.takeTheClaim`, take out the catch's `stopLocomotives()`.
+     * MUTATION: in `Layout.takeTheClaim`, take out the finally's `stopLocomotives()`.
      */
     @Test
     public void testARunWhoseRoutesThrowGivesItsClaimBack() throws Exception

@@ -1776,10 +1776,7 @@ public class Layout
     /** Run first at a take-up when set: where a test holds a door's claim open.  Null in the application. */
     private static volatile Runnable atTheTakeUpForTest;
 
-    /**
-     * Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy.  Then
-     * holds the run to the configuration's route list, giving the claim back where that throws.
-     */
+    /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
     private boolean takeTheClaim()
     {
         if (atTheTakeUpForTest != null) atTheTakeUpForTest.run();
@@ -1793,15 +1790,17 @@ public class Layout
         }
         if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
         if (!now) return false;
+        boolean applied = false;
         try
         {
             // Every run holds to the configuration's route list, unless its Activate Routes box is off
             if (this.control != null) this.control.applyAutonomyRouteActivations();
+            applied = true;
         }
-        catch (RuntimeException e)
+        finally
         {
-            this.stopLocomotives();
-            throw e;
+            // A route list that threw gives the claim back: nothing would run to clear it
+            if (!applied) this.stopLocomotives();
         }
         return true;
     }
