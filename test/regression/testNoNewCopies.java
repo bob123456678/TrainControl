@@ -79,7 +79,6 @@ public class testNoNewCopies
         "NodeExpression:2 (69)",
         "RouteCommand:1,TrainControlUI:1 (130)",
         "RouteCommand:2 (105)",
-        "RouteEditorWindow:2 (65)",
         "RowIcons:2 (64)",
         "TileAnnotation:1,TileOverlay:1 (101)",
         "TileAnnotation:3,TileOverlay:1 (86)",
