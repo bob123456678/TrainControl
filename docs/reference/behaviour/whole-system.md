@@ -288,6 +288,17 @@ TCP, so a recovered connection ends at the stop too.
 `core.testTheStationIsReachedOverTcp.testACommandDuringAReconnectGoesOverUdpAtOnce`,
 `core.testTheStationIsReachedOverTcp.testAHungConnectionIsResetSoTheStationRunsNothingLate`.
 
+**A switch a journey gave up on is set again by the next one** (OB-567; Adam: *"190 must be retried by B.  the original
+command can't be treated as valid.  we also can't expect an echo on the original request if it hadn't arrived after
+30s..."*, D320, 2026-12-05). A journey whose switches the station has not confirmed within its wait (30 periods at most
+behind a busy station, OB-425) is given up, but the station still carries out the commands it received, in order (D63).
+So every switch that journey commanded loses its confirmation: the next journey over it sends its own command and starts
+only on an echo that arrives after that command and shows the position it asked for, and gives up as before if none
+comes in time. It does not wait for the echo of the given-up command. A switch no given-up journey touched still counts
+its last echo, as before. `core.testAutonomyPathValidation.testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain`,
+`testAPathThatGivesUpLeavesItsSwitchesUnconfirmed`, `testARetryDoesNotStartOnTheLateEchoesOfTheCommandsItGaveUpOn`,
+`testASwitchNoGivenUpPathTouchedStillPassesOnItsLastEcho`.
+
 **A short circuit is the track power going off** (OB-426). The station's System Overload is taken as a Stop from the
 station: the power reads off, so the rule above holds every new journey, the log names the output that tripped, and a
 warning names it once per cut. Go turns the power back on as before. An Overload on any output counts; whether a station

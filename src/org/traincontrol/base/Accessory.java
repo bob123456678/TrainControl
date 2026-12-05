@@ -41,6 +41,8 @@ abstract public class Accessory
     // and isConfirmedAt would pass without the CS having acknowledged anything at all.
     // volatile for the same reason as the field above.
     protected volatile boolean actuationConfirmed = false;
+    // A path gave up on this accessory: no echo before its next command confirms it (OB-567)
+    protected volatile boolean confirmAfterNextCommand;
 
     // Notified whenever a CS echo advances stateAtLastActuation (see MarklinAccessory.parseMessage), so
     // autonomy path validation can wait for confirmed actuations.  Deliberately separate from Locomotive's
@@ -217,6 +219,13 @@ abstract public class Accessory
     public boolean isConfirmedAt(boolean desired)
     {
         return this.actuationConfirmed && this.stateAtLastActuation == desired;
+    }
+
+    /** For a path that gave up: its command may still be queued at the station, so the last echo no longer counts. */
+    public void forgetConfirmation()
+    {
+        this.confirmAfterNextCommand = true;
+        this.actuationConfirmed = false;
     }
 
     /**

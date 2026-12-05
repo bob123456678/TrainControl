@@ -211,7 +211,6 @@ public class MarklinAccessory extends Accessory
     synchronized public Accessory setSwitched(boolean state)
     {
         this._setSwitched(state);
-        
         this.updateTiles(false);
 
         if (this.network.getGUI() != null)
@@ -222,7 +221,9 @@ public class MarklinAccessory extends Accessory
             // Not necessary because we can update a single keyboard button at a time above
             // this.network.getGUI().repaintSwitches();
         }
-        
+
+        // Under this monitor, so a forgotten accessory is confirmed only by an echo after this command (OB-567)
+        if (this.confirmAfterNextCommand) this.confirmAfterNextCommand = this.actuationConfirmed = false;
         this.network.exec(new CS2Message(
             CS2Message.CMD_ACC_SWITCH,
             new byte[]
