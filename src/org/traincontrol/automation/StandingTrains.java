@@ -26,10 +26,8 @@ final class StandingTrains
     }
 
     /**
-     * Where a standing train's road says its tail goes from here: the road's edge ENDING at this square first (a road a
-     * train drove runs towards it; when a road passes a square twice the later arrival wins), else the edge STARTING
-     * here (a road the operator gave, on a one-way rail laid the other way).  Both by place, so a train turned onto the
-     * other lane's copy still follows its road.
+     * Where a standing train's road says its tail goes from here: the last edge ENDING at this square, else the last
+     * STARTING here (a road given on a one-way rail laid the other way).  By place, so another copy still counts.
      *
      * @return the Point the tail goes back to, or null when the road says nothing here
      */

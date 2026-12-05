@@ -1638,21 +1638,13 @@ public final class HomeStaging
         if (!list.contains(sentence)) list.add(sentence);
     }
 
-    /**
-     * Whether this locomotive could get home at all, over any copy of the home square.  One method, so resting and
-     * reaching cannot accept different copies.  Blind to occupancy, like `connected`.
-     */
+    /** Whether this locomotive could get home over any copy of the home square, blind to occupancy. */
     private boolean canGetHome(Locomotive loc, Point from, Point home)
     {
-        // Every copy, or those facing the way a held home faces: a home reachable only turned round would pass and cost
-        // budget.
         return homeCopiesOf(home).stream().anyMatch(copy -> canRest(loc, copy) && connected(from, copy));
     }
 
-    /**
-     * Whether a locomotive could stand anywhere on this square: `canRest` answers for one graph Point, the wrong
-     * question about a HOME, which is a square.
-     */
+    /** Whether a locomotive could stand on any copy of this square: a HOME is a square, not one Point. */
     private static boolean canRestOnSquare(Locomotive loc, Point at)
     {
         return at != null && copiesOf(at).stream().anyMatch(copy -> canRest(loc, copy));
