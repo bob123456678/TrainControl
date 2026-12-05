@@ -4679,8 +4679,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.insets = new Insets(0, left, 0, 6);
         this.KeyboardPanel.add(this.keyboardKeys, at);
 
+        // The glue takes the spare height, so the bottom row stays at the panel's bottom, as far from it as the heading
+        // is from the top (OB-560)
         at.gridy = 2;
-        at.insets = new Insets(6, left, 0, 6);
+        at.weighty = 1;
+        this.KeyboardPanel.add(Box.createGlue(), at);
+        at.weighty = 0;
+
+        at.gridy = 3;
+        at.insets = new Insets(6, left, style.getContainerGap(this.KeyboardLabel, SwingConstants.NORTH, this.KeyboardPanel), 6);
         JPanel protocol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         protocol.setOpaque(false);
         protocol.add(this.MM2);
@@ -4715,10 +4722,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.fill = GridBagConstraints.HORIZONTAL;
         this.KeyboardPanel.add(row, at);
         at.fill = GridBagConstraints.NONE;
-
-        at.gridy = 3;
-        at.weighty = 1;
-        this.KeyboardPanel.add(Box.createGlue(), at);
     }
 
     /** A button of the keyboard tab's counts row, in Bold 12. */

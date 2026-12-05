@@ -51,8 +51,8 @@ public class AccessoryKeyboard extends JPanel
 
     private static final Font NUMBER_FONT = FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 12));
     public static final Font COUNT_FONT = FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 11));
-    private static final int KEY_HEIGHT = 43;
-    private static final int NUMBER_HEIGHT = 16;
+    private static final int KEY_HEIGHT = 54;
+    private static final int NUMBER_HEIGHT = 24;
     private static final int TAB_HEIGHT = 26;
     private static final int GAP = 3;
     private static final int KEY_GAP = 4;

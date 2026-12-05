@@ -11,6 +11,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.AccessoryKeyboard;
 import org.traincontrol.gui.TrainControlUI;
@@ -161,6 +162,81 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
                     {
                         assertEquals((int) edges.get(row), (int) edges.get(0), "row " + row + "'s first key does not start at the "
                             + "heading's left edge, with the window " + grown + " pixels wider");
+                    }
+                }
+            }
+            finally
+            {
+                Components.onTheEventThread(() ->
+                {
+                    ui.setSize(was);
+
+                    return null;
+                });
+            }
+
+            return null;
+        });
+    }
+
+    /** The key's height, its number strip's, the keys' bottom and the bottom row's top and bottom, in the keyboard page's pixels. */
+    private static int[] measure(JTabbedPane tabs) throws Exception
+    {
+        corner(tabs, "KeyboardPanel", "KeyboardLabel");
+
+        java.awt.Container page = (java.awt.Container) Reflect.get(TrainControlUI.class, ui, "KeyboardPanel");
+        JLabel heading = (JLabel) Reflect.get(TrainControlUI.class, ui, "KeyboardLabel");
+        AccessoryKeyboard keys = (AccessoryKeyboard) Reflect.get(TrainControlUI.class, ui, "keyboardKeys");
+        Component row = ((Component) Reflect.get(TrainControlUI.class, ui, "resetActuationsButton")).getParent();
+
+        return Components.onTheEventThread(() -> new int[]
+        {
+            keys.number(1).getParent().getHeight(), keys.number(1).getHeight(), keys.getY() + keys.getHeight(), row.getY(),
+            page.getHeight() - (row.getY() + row.getHeight()), heading.getY()
+        });
+    }
+
+    /**
+     * The keys are 54 pixels tall with a 24 pixel number strip, the bottom row stands as far above the page's bottom as
+     * the heading is below its top, and the keys end close above that row; with the window 200 pixels taller the keys
+     * keep their height and the row stays at the bottom (OB-560).
+     *
+     * MUTATION: set `KEY_HEIGHT` back to 43 or `NUMBER_HEIGHT` back to 16 in `AccessoryKeyboard`, or put the weighty glue
+     * back under the bottom row in `TrainControlUI.mountKeyboardPanel`, and this fails.
+     */
+    @Test
+    public void testTheKeysAreTallAndTheBottomRowStaysAtTheBottom() throws Exception
+    {
+        JTabbedPane tabs = tabs();
+
+        shown(() ->
+        {
+            Dimension was = Components.onTheEventThread(ui::getSize);
+
+            try
+            {
+                for (int grown : new int[] {0, 200})
+                {
+                    Components.onTheEventThread(() ->
+                    {
+                        ui.setSize(was.width, was.height + grown);
+                        ui.validate();
+
+                        return null;
+                    });
+
+                    Components.settle();
+
+                    int[] m = measure(tabs);
+                    String at = ", with the window " + grown + " pixels taller";
+
+                    assertEquals(m[0], 54, "a key is not 54 pixels tall" + at);
+                    assertEquals(m[1], 24, "a key's number strip is not 24 pixels tall" + at);
+                    assertEquals(m[4], m[5], "the bottom row is not the heading's top gap above the page's bottom" + at);
+
+                    if (grown == 0)
+                    {
+                        assertTrue(m[3] - m[2] <= 12, "the keys end more than 12 pixels above the bottom row: " + (m[3] - m[2]));
                     }
                 }
             }

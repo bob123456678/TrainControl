@@ -465,6 +465,10 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
+* v3.1.6
+    - New Features
+        - Interface
+            - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
 * v3.1.5
     - New Features
         - Autonomy
