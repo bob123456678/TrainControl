@@ -4,9 +4,11 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import support.TileMatch;
 
@@ -21,6 +23,12 @@ public class testTilesLookAsTheyDid
     private static final List<String> numbers = new ArrayList<>();
 
     private static final List<String[]> track = new ArrayList<>();
+
+    /** The switch family's rows, for its own contact sheet (B). */
+    private static final List<String[]> switches = new ArrayList<>();
+
+    /** The sensor and device families' rows, for sheet C. */
+    private static final List<String[]> devices = new ArrayList<>();
 
     private static void looksAsItDid(String kind, int states) throws Exception
     {
@@ -52,7 +60,12 @@ public class testTilesLookAsTheyDid
         File folder = new File(System.getenv("TC_SCRATCH"), "fr232-tiles");
         folder.mkdirs();
         Files.write(new File(folder, "track-match.tsv").toPath(), numbers, StandardCharsets.UTF_8);
+        track.removeAll(switches);
+        track.removeAll(devices);
         TileMatch.sheet(new File(folder, "A-track.png"), 'A', "Track", track);
+        if (!switches.isEmpty()) TileMatch.sheet(new File(folder, "B-switches.png"), 'B', "Switches", switches);
+        if (!devices.isEmpty()) TileMatch.sheet(new File(folder, "C-sensors.png"), 'C',
+            "Sensors, signal, route, turntable", devices);
     }
 
     /** MUTATION: make the rail 2 px wider in `TilePen` (`h = ... + 2`). */
@@ -125,10 +138,23 @@ public class testTilesLookAsTheyDid
         looksAsItDid("empty", 1);
         looksAsItDid("text", 1);
     }
-    private static final List<String[]> sensors = new ArrayList<>();
 
-    /** As looksAsItDid, the rows going on sheet C (sensors, signal, route and turntable). */
-    private static void looksAsItDidOnC(String kind, int states) throws Exception
+    /** The kinds named, one run each. */
+    private static Object[][] kinds(String kinds)
+    {
+        return Arrays.stream(kinds.split(" ")).map(kind -> new Object[] {kind}).toArray(Object[][]::new);
+    }
+
+    /** The switch family's kinds (FR-232 1b). */
+    @DataProvider
+    public static Object[][] switchKinds()
+    {
+        return kinds("switch_left switch_right switch_y threeway crossswitch custom_scissors custom_perm_left"
+            + " custom_perm_right custom_perm_scissors custom_perm_threeway custom_perm_y");
+    }
+
+    /** As looksAsItDid, its rows going on a family's own sheet instead of the track sheet. */
+    private static void looksAsItDidOn(List<String[]> sheet, String kind, int states) throws Exception
     {
         int from = track.size();
 
@@ -138,62 +164,56 @@ public class testTilesLookAsTheyDid
         }
         finally
         {
-            List<String[]> rows = track.subList(from, track.size());
-            sensors.addAll(rows);
-            rows.clear();
+            sheet.addAll(track.subList(from, track.size()));
         }
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void writeSheetC() throws Exception
+    /**
+     * Each switch kind looks as it did in each of its states, one run per kind; its rows go on the switch family's
+     * sheet (B).
+     *
+     * MUTATION: in `SwitchArt.ROADS`, change one kind's roads (the left switch's states "SW" then "NS", the fixed Y
+     * switch "NW NE", ...): that kind's run fails.
+     */
+    @Test(dataProvider = "switchKinds")
+    public void testEachSwitchKindLooksAsItDid(String kind) throws Exception
     {
-        if (System.getenv("TC_SCRATCH") == null || sensors.isEmpty()) return;
-
-        File folder = new File(System.getenv("TC_SCRATCH"), "fr232-tiles");
-        folder.mkdirs();
-        Files.write(new File(folder, "sensors-match.tsv").toPath(), numbers, StandardCharsets.UTF_8);
-        TileMatch.sheet(new File(folder, "C-sensors.png"), 'C', "Sensors, signal, route, turntable", sensors);
+        looksAsItDidOn(switches, kind, kind.equals("threeway") ? 3 : kind.startsWith("custom_perm") ? 1 : 2);
     }
 
-    /** MUTATION: make the ring's inside 1 unit smaller in `SensorArt.draw` (`p.u(8.4)`). */
-    @Test
-    public void testTheSensorLooksAsItDid() throws Exception
+    @DataProvider
+    public static Object[][] sensorKinds()
     {
-        looksAsItDidOnC("s88", 2);
+        return kinds("s88 s88_curve s88_double_curve");
     }
 
-    /** MUTATION: center the ring on the square (`p.u(30)`) in `SensorArt.draw` for the curves too. */
-    @Test
-    public void testTheCurvedSensorLooksAsItDid() throws Exception
+    /**
+     * Each sensor kind (SensorArt, FR-232 1c) looks as it did, free and occupied, one run per kind; sheet C.
+     *
+     * MUTATION: make the ring's inside 1 unit smaller in `SensorArt.draw`, or leave out the double curve's north-west
+     * dash: that kind's run fails.
+     */
+    @Test(dataProvider = "sensorKinds")
+    public void testEachSensorKindLooksAsItDid(String kind) throws Exception
     {
-        looksAsItDidOnC("s88_curve", 2);
+        looksAsItDidOn(devices, kind, 2);
     }
 
-    /** MUTATION: leave out the north-west dash (`p.dashes("NW")`) in `SensorArt.draw`. */
-    @Test
-    public void testTheDoubleCurvedSensorLooksAsItDid() throws Exception
+    @DataProvider
+    public static Object[][] deviceKinds()
     {
-        looksAsItDidOnC("s88_double_curve", 2);
+        return kinds("signal route turntable");
     }
 
-    /** MUTATION: light the red lamp at the right end (`aspect == RED ? 39 : 21`) in `DeviceArt.signal`. */
-    @Test
-    public void testTheSignalLooksAsItDid() throws Exception
+    /**
+     * The signal, the route and the turntable (DeviceArt, FR-232 1c) look as they did, one run per kind; sheet C.
+     *
+     * MUTATION: light the red lamp at the right end in `DeviceArt.signal`, close the route's gap, or leave out the
+     * turntable's pit: that kind's run fails.
+     */
+    @Test(dataProvider = "deviceKinds")
+    public void testEachDeviceKindLooksAsItDid(String kind) throws Exception
     {
-        looksAsItDidOnC("signal", 2);
-    }
-
-    /** MUTATION: close the gap in the route's S (a band 0 units high) in `DeviceArt.broken`. */
-    @Test
-    public void testTheRouteLooksAsItDid() throws Exception
-    {
-        looksAsItDidOnC("route", 2);
-    }
-
-    /** MUTATION: leave out the pit (`PIT` disc) in `DeviceArt.turntable`. */
-    @Test
-    public void testTheTurntableLooksAsItDid() throws Exception
-    {
-        looksAsItDidOnC("turntable", 1);
+        looksAsItDidOn(devices, kind, kind.equals("turntable") ? 1 : 2);
     }
 }
