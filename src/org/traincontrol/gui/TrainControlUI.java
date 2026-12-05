@@ -4691,6 +4691,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         JPanel protocol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         protocol.setOpaque(false);
         protocol.add(this.MM2);
+        protocol.add(Box.createHorizontalStrut(6));
         protocol.add(this.DCC);
         this.showCountsBox = new JCheckBox(I18n.t("acc.ui.showCounts"), Preference.KEYBOARD_COUNTS.flag());
         this.showCountsBox.setFont(this.MM2.getFont());
