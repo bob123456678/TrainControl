@@ -77,6 +77,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
@@ -2275,8 +2276,7 @@ public class LayoutEditor extends PositionAwareJFrame
                 if (switching || changingPage) return;
 
                 popup = menuFor(label, lc);
-
-                popup.show(e.getComponent(), e.getX(), e.getY());      
+                MenuClosingClick.show(popup, e.getComponent(), e.getX(), e.getY());
             });
         }
         else if (e.getButton() == MouseEvent.BUTTON2)

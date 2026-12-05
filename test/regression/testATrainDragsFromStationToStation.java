@@ -505,6 +505,209 @@ public class testATrainDragsFromStationToStation
     }
 
     /**
+     * The left click that closes a square's right-click menu only closes it (OB-568): the setup is unchanged and
+     * nothing is left to save; the next click turns the square's arrow as before.  A right-click on another square with
+     * the menu open opens that square's menu, and the shared `PopupMenu.consumeEventOnClose` is left as it was.
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` line from `LayoutLabel`'s mouseClicked and the closing click turns
+     * the arrow.
+     */
+    @Test(timeOut = 120000)
+    public void testTheClickThatClosesAMenuOnlyClosesIt() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        boolean dirty = editor.getAutonomyPanel().isDirty();
+        Object consume = javax.swing.UIManager.get("PopupMenu.consumeEventOnClose");
+
+        try
+        {
+            aClosingClickChangesNothing(f, asFound, "with no tool");
+
+            assertEquals(editor.getAutonomyPanel().isDirty(), dirty, "the click that closed the menu left a change to save");
+
+            Mouse.click(arrowSquare());
+            Components.drain(8);
+
+            assertFalse(asFound.similar(session.snapshotSetup()), "the click after it did not turn the arrow");
+
+            assertNotNull(Mouse.rightClick(f.toLabel, 10000), "a right-click on a station opened no menu");
+
+            javax.swing.JPopupMenu next = Mouse.rightClick(f.trackLabel, 10000);
+
+            assertNotNull(next, "a right-click on another square with the menu open opened no menu");
+            assertSame(next.getInvoker(), f.trackLabel, "the menu open is not the square right-clicked last");
+            assertEquals(javax.swing.UIManager.get("PopupMenu.consumeEventOnClose"), consume,
+                "the editor's menus changed PopupMenu.consumeEventOnClose");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            putBack(asFound);
+        }
+    }
+
+    /**
+     * The same with Test a Path armed, then with a tail pick waiting: the right-click ends either as before, and the
+     * click that closes the menu changes nothing (OB-568).
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` line from `LayoutLabel`'s mouseClicked and the closing click turns
+     * the arrow.
+     */
+    @Test(timeOut = 120000)
+    public void testTheClickThatClosesAMenuOnlyClosesItAfterATool() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        final Object panel = editor.getAutonomyPanel();
+        final java.lang.reflect.Field tool = panel.getClass().getDeclaredField("tool");
+
+        tool.setAccessible(true);
+
+        try
+        {
+            onTheEventThread(() -> tool.set(panel, AutonomyEditorPanel.Tool.TEST));
+
+            aClosingClickChangesNothing(f, asFound, "after Test a Path");
+
+            assertEquals(tool.get(panel), AutonomyEditorPanel.Tool.NONE, "the right-click did not end Test a Path");
+
+            onTheEventThread(() -> Reflect.set(AutonomyEditorPanel.class, panel, "tailFor", f.from));
+
+            aClosingClickChangesNothing(f, asFound, "after a tail pick");
+
+            assertNull(editor.getAutonomyPanel().tailPickFor(), "the right-click did not end the tail pick");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            onTheEventThread(() -> tool.set(panel, AutonomyEditorPanel.Tool.NONE));
+
+            putBack(asFound);
+        }
+    }
+
+    /**
+     * A press on a train that closes a menu drags nothing: carried to a free station and let go, the train stays put
+     * (OB-568).
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` test from `LayoutLabel`'s mousePressed and the train is carried.
+     */
+    @Test(timeOut = 120000)
+    public void testAPressThatClosesAMenuDragsNoTrain() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        try
+        {
+            assertNotNull(Mouse.rightClick(f.trackLabel, 10000), "a right-click on plain track opened no menu");
+
+            Mouse.drag(f.fromLabel, f.toLabel);
+            Components.drain(8);
+
+            assertUnchanged(asFound, "the press that closed the menu dragged a train");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            putBack(asFound);
+        }
+    }
+
+    /**
+     * Only the editor's menus (OB-568): with a menu of the main window's diagram open, a click on its turnout still
+     * switches it.
+     *
+     * MUTATION: have the main window turnout's mouseClicked in `LayoutLabel` return on `MenuClosingClick.drops` and
+     * the turnout keeps its state.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMainWindowsClickThatClosesAMenuStillActs() throws Exception
+    {
+        final boolean shown = ui.isShowing();
+
+        final LayoutLabel turnout = Components.onTheEventThread(() -> Components.find(ui, LayoutLabel.class,
+            each -> each.getComponent() != null && !each.getComponent().isThreeWay()
+            && each.getComponent().getAccessory() != null && each.getComponent().isSwitch()));
+
+        assertNotNull(turnout, "precondition: the main window shows no turnout");
+
+        final org.traincontrol.base.Accessory device = turnout.getComponent().getAccessory();
+        final boolean was = device.isSwitched();
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.optionProceed"))))
+        {
+            if (!shown) onTheEventThread(() -> ui.setVisible(true));
+
+            assertNotNull(Mouse.rightClick(turnout, 10000), "a right-click on the main window's turnout opened no menu");
+
+            Mouse.click(turnout);
+
+            assertTrue(Components.waitFor(() -> device.isSwitched() != was, 10000),
+                "the click that closed the main window's menu did not switch the turnout");
+
+            // Switched back the same way
+            Mouse.click(turnout);
+            Components.waitFor(() -> device.isSwitched() == was, 10000);
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            if (!shown) onTheEventThread(() -> ui.setVisible(false));
+        }
+    }
+
+    /** A square whose plain click turns an arrow, not a station or a train's square (OB-568). */
+    private static LayoutLabel arrowSquare() throws Exception
+    {
+        LayoutGrid grid = gridOf();
+
+        return Components.onTheEventThread(() ->
+        {
+            for (int x = 0; grid.getValueAt(x, 0) != null; x++)
+            {
+                for (int y = 0; grid.getValueAt(x, y) != null; y++)
+                {
+                    TileKey tile = new TileKey(PAGE, x, y);
+
+                    LayoutLabel label = drawnLabel(grid, tile);
+
+                    if (label != null && !session.getStore().isStation(tile) && session.getLocomotiveNameAt(tile) == null
+                        && editor.getAutonomyPanel().clickChangesDirections(tile))
+                    {
+                        return label;
+                    }
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /** Opens a station's menu, then left-clicks a square that turns an arrow, which closes it and must change nothing (OB-568). */
+    private static void aClosingClickChangesNothing(Fixture f, org.json.JSONObject asFound, String when)
+        throws Exception
+    {
+        assertNotNull(Mouse.rightClick(f.toLabel, 10000), "a right-click on a station opened no menu");
+
+        Mouse.click(arrowSquare());
+        Components.drain(8);
+
+        assertNull(Components.popupShowing(), "the click did not close the menu");
+        assertUnchanged(asFound, "the click that closed the menu " + when + " changed the setup");
+    }
+
+    /**
      * A right press while a caption is being dragged puts the carried name down at once (FR-035).
      *
      * MUTATION: removing the two `hideCaptionGhost`/`clearCaptionDropTarget` lines from the press branch of

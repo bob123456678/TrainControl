@@ -77,6 +77,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TailCrossedPrompt;
@@ -1345,8 +1346,7 @@ public class AutonomyEditorPanel extends JPanel
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
-
-        if (menu != null) menu.show(invoker, x, y);
+        if (menu != null) MenuClosingClick.show(menu, invoker, x, y);
     }
 
     /** A right-click on another square moves a window already open there (FR-111). */
