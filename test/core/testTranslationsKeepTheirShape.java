@@ -77,7 +77,7 @@ public class testTranslationsKeepTheirShape
         + "layout.tunnel = da de fr nl; layout.ui.errorDownloadFailedWithMessage = es; "
         + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
         + "loc.multiUnitLinked = da de es fr it nl pl; loc.ui.cropZoom = da de es fr it nl; "
-        + "loc.ui.errorLocomotiveEditException = es; loc.ui.labelNotes = fr; "
+        + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = da de es fr it nl pl; loc.ui.settingsColumnTest = nl; "
         + "loc.ui.settingsMetadata = da nl; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
         + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da; page.ui.labelDefaultPageName = fr; "
@@ -101,10 +101,7 @@ public class testTranslationsKeepTheirShape
         + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = da de es fr it nl pl; "
         + "ui.main.toolbar.qwertzKeyboard = da de es fr it nl pl; ui.main.toolbar.routes = nl; "
         + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = da de fr it nl pl; "
-        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl;"
-        // Not settled: a native reader may want these translated (FR-274)
-        + "autosetup.ui.testColorAmber = nl; loc.ui.settingsColumnPreset = de; ui.main.powerON = it; "
-        + "ui.update.download = da;");
+        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl;");
 
     /**
      * Each language's terms and register, as `language :: what a value must not say :: the rule :: the keys that still
@@ -123,32 +120,20 @@ public class testTranslationsKeepTheirShape
         // German: Sie, Fahrstra\u00dfe on the Routes tab, Synchronisierung, Schaltfl\u00e4che
         "de :: \\b(?:[Dd]u|[Dd]ich|[Dd]ir|[Dd]eine?[mnrs]?)\\b :: German says Sie, never du :: ",
         "de :: Synchronisation :: German says Synchronisierung :: ",
-        "de :: \\bButtons?\\b :: German says Schaltfl\u00e4che :: layout.ui.controlledByGreenBtn "
+        "de :: \\bButtons?\\b :: German says Schaltfl\u00e4che (a Keyboard tab locomotive key stays Button) :: "
             + "loc.ui.assignToActiveButton loc.ui.menuAssignToButton loc.ui.menuClearButton loc.ui.messageClickToAssign "
             + "loc.ui.messageNoActiveButton",
         "de :: \\bRouten?\\b :: the Routes tab says Fahrstra\u00dfe; Route is autonomy's word ::  :: " + ROUTES_TAB,
 
         // Spanish says usted; Italian says Fai clic; Dutch says de Central Station
-        "es :: \\b(?:[Hh]az|[Ee]lige|Vuelve a|[Rr]enombra|[Dd]etenla)\\b :: Spanish says usted, never t\u00fa :: "
-            + "autolayout.rules.noTripThroughAuto autolayout.rules.notChosen "
-            + "autolayout.ui.errorLayoutStateInvalidRevalidateJson autolayout.ui.tooltip.currentLocation "
-            + "autosetup.ui.checkUnnamedStation autosetup.ui.flyAutoOffNow autosetup.ui.flyAutoOnChange "
-            + "autosetup.ui.flyEntryChange autosetup.ui.flyExitChange autosetup.ui.stationMatrixAutoHelp "
-            + "layout.ui.infoChooseFolderForCentralStationDownload layout.ui.tooltipCutTile layout.ui.tooltipPasteTile "
-            + "layout.ui.tooltipPlaceNewComponent layout.ui.tooltipRightClickOptions loc.addressUpdateDeferredWhileRunning "
-            + "loc.ui.clickToAssign loc.ui.importCsvDuplicatesInfo loc.ui.importCsvWhyTaken "
-            + "loc.ui.labelNoLocomotiveClickHere loc.ui.messageClickToAssign loc.ui.tooltip.cropCheckbox "
-            + "route.syncLeftRunningRoute route.ui.conditionWordDisagrees route.ui.conditionWordJoinsNothing "
-            + "route.ui.errorRouteAlreadyExistsPickDifferentName route.ui.frameHelp route.ui.frameLogicDisagrees "
-            + "route.ui.tooltipRedo ui.infoRestoreComplete ui.main.infoUpdateFound ui.main.toolbar.tooltip.modifyLayout "
-            + "ui.main.toolbar.tooltip.switchToCSLayout ui.main.tooltip.locKeyMapping ui.main.tooltip.routingLogic "
-            + "ui.update.errorNotWhole",
+        "es :: \\b[Hh]az\\b|(?:^|[.:]\\s+)(?:Elige|Vuelve a|Renombra|Detenla)\\b :: Spanish says usted, never t\u00fa :: ",
         "it :: (?:^|[.!?]\\s+)Clic per\\b :: Italian says Fai clic per, not Clic per :: ",
-        "nl :: \\bhet Central Station :: Dutch says de Central Station :: layout.ui.errorNoLayoutFromCentralStation "
-            + "layout.ui.warnFolderUnreadAtStart loc.addressUpdateDeferredWhileRunning loc.invalidCs2Locomotive "
-            + "loc.renameAmbiguousCentralStationDuplicate loc.renameAmbiguousDuplicateAddress loc.renameApplied "
-            + "loc.renameCycleRefused loc.renameKept loc.renameKeptAsAnswered loc.ui.infoCroppedFromCentralStation "
-            + "route.syncKeptArmed route.syncKeptArmedNoSensor route.syncLeftRunningRoute route.unparseableCs2Route");
+        "nl :: \\bhet Central Station :: Dutch says de Central Station :: ",
+        "nl :: \\b(?:[Jj]e|[Jj]ouw|[Jj]ij|[Jj]ezelf|[Jj]ou)\\b :: Dutch says u, never je :: ",
+
+        // French puts a space before a colon; every language writes s88 as M\u00e4rklin does
+        "fr :: [^\\s\\u00a0]:(?=\\s|\\\\n|$) :: French puts a space before a colon :: ",
+        "* :: (?<!\\w)S88 :: write s88, as M\u00e4rklin does :: ");
 
     private interface Check
     {
@@ -217,8 +202,14 @@ public class testTranslationsKeepTheirShape
     @Test
     public void testEachLanguageKeepsItsTermsAndRegister() throws Exception
     {
-        assertNone(everyTranslation((en, tr, lang) -> termProblems(tr, lang)),
-            "a translation breaks its language's terms or register (TERMS in this test)");
+        List<String> found = new ArrayList<>();
+
+        for (Map.Entry<String, Properties> each : bundlesByLanguage().entrySet())
+        {
+            found.addAll(termProblems(each.getValue(), each.getKey()));
+        }
+
+        assertNone(found, "a bundle breaks its language's terms or register (TERMS in this test)");
     }
 
     /**
@@ -301,6 +292,11 @@ public class testTranslationsKeepTheirShape
         assertTrue(termProblems(properties("plant.words", "Fai clic per scegliere"), "it").isEmpty());
         assertFalse(termProblems(properties(ROUTES_TAB + "plant", "Route l\u00f6schen"), "de").isEmpty());
         assertTrue(termProblems(properties("autosetup.plant", "Route l\u00f6schen"), "de").isEmpty());
+        assertFalse(termProblems(properties("plant.words", "Haz clic para elegir"), "es").isEmpty());
+        assertFalse(termProblems(properties("plant.words", "Weet je het zeker?"), "nl").isEmpty());
+        assertFalse(termProblems(properties("plant.words", "Erreur: {0}"), "fr").isEmpty());
+        assertTrue(termProblems(properties("plant.words", "Erreur : {0}, 10:30, http://x"), "fr").isEmpty());
+        assertFalse(termProblems(properties("plant.words", "Sensor S88"), "en").isEmpty());
     }
 
     private static List<String> shapeProblems(String shape, Properties english, Properties translated, String language)
@@ -394,7 +390,7 @@ public class testTranslationsKeepTheirShape
 
         for (String[] rule : TERMS)
         {
-            if (!rule[0].equals(language)) continue;
+            if (!rule[0].equals(language) && !rule[0].equals("*")) continue;
 
             Pattern says = Pattern.compile(rule[1]);
             Set<String> known = words(rule[3]);
