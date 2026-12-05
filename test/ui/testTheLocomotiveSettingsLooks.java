@@ -1177,10 +1177,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * The revert icons beside Preset and Icons are dim when there is nothing to put back, lit when there is a preset or
-     * a customization, and the Preset one clears the preset on a click and dims again.
+     * The revert icons beside Preset and Icons are dim (Preset's hidden) when there is nothing to put back, lit when
+     * there is a preset or a customization, and the Preset one clears the preset on a click and hides again.
      *
-     * MUTATION: leave `refreshReverts` out of `changed`, or enable the icon always, and this fails.
+     * MUTATION: leave `refreshReverts` out of `changed`, or show the Preset arrow always, and this fails.
      */
     @Test
     public void testTheRevertIconsLightWhenThereIsSomethingToReset() throws Exception
@@ -1190,7 +1190,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
-        assertTrue(!Components.onTheEventThread(clear::isEnabled), "Clear Preset is lit with no preset");
+        assertTrue(!Components.onTheEventThread(clear::isVisible), "Clear Preset shows with no preset");
         assertTrue(!Components.onTheEventThread(reset::isEnabled), "Reset All is lit with nothing customized");
 
         Components.onTheEventThread(() ->
@@ -1200,12 +1200,12 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
             return null;
         });
 
-        assertTrue(Components.onTheEventThread(clear::isEnabled), "a ticked preset did not light Clear Preset");
+        assertTrue(Components.onTheEventThread(clear::isVisible), "a ticked preset did not show Clear Preset");
 
         SettingsWindow.press(clear);
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.FALSE, "the click left the tick");
-        assertTrue(!Components.onTheEventThread(clear::isEnabled), "Clear Preset stayed lit after it cleared");
+        assertTrue(!Components.onTheEventThread(clear::isVisible), "Clear Preset stayed after it cleared");
 
         loc.setCustomFunctions(true);
         // The window asks again every second
