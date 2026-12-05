@@ -16,8 +16,7 @@ import java.time.ZoneId;
 public class Conversion
 {
     /**
-     * Formats a duration given in MILLISECONDS as h:mm:ss.  The name says seconds but every caller passes milliseconds;
-     * documented rather than renamed, because the method is public and a silent rename is a worse trap.
+     * Formats a duration in MILLISECONDS as h:mm:ss, as every caller passes; the public name stays.
      *
      * @param ms the duration in milliseconds
      * @return h:mm:ss
