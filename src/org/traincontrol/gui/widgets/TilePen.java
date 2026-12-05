@@ -187,10 +187,7 @@ final class TilePen
         boolean gray = color.equals(Color.BLACK) || color.equals(Color.WHITE);
         solid(color, new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r), gray && s >= 46);
     }
-    /**
-     * Fills a shape in pixels, each pixel as much as its 16 x 16 grid of points inside, the same on every Java; with
-     * {@code levels} it snaps to 0, 0.4, 0.6 or 1: a black or white edge on white or black takes the dash grays.
-     */
+    /** Fills a shape, each pixel by its share of a 16 x 16 grid, alike on every Java; levels snap it to 0, 0.4, 0.6, 1. */
     void solid(Color color, Shape shape, boolean levels)
     {
         Rectangle r = shape.getBounds().intersection(new Rectangle(s, s));
