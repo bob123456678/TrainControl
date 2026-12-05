@@ -120,6 +120,103 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A run whose railway is made invalid can dispatch nothing, so it ends, saying why once, rather than choosing and
+     * being refused for good (with a Minimum Delay of 0, in a tight loop).
+     *
+     * MUTATION: in `Layout.runLocomotive`, take out the invalid-or-retired check at the top of the loop.  And: in
+     * `Layout.endTheRun`, take out the `if (!this.running) return;` (two lines then, timing allowing).
+     */
+    @Test
+    public void testARunOnARailwayMadeInvalidEndsAndSaysWhy() throws Exception
+    {
+        Layout layout = aRunGoingNowhere("IV", 1444);
+
+        try
+        {
+            layout.invalidate("deliberately invalid");
+
+            String why = I18n.t("autolayout.infoRunEndedInvalid");
+
+            assertTrue(support.Settle.until(() -> !layout.isRunning(), 5000), "a run on a railway made invalid did not"
+                + " end, so it goes on choosing and being refused until the operator stops it: " + tail());
+            assertTrue(support.Settle.until(() -> LOGGED.contains(why), 2000), "the run ended without saying why: "
+                + tail());
+            assertTrue(Collections.frequency(LOGGED, why) == 1, "the end was said more than once: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
+     * The same for a railway retired under its run (a configuration loaded without stopping it), with its own reason.
+     *
+     * MUTATION: in `Layout.runLocomotive`, pass the invalid reason for both cases.
+     */
+    @Test
+    public void testARunOnARetiredRailwayEndsAndSaysWhy() throws Exception
+    {
+        Layout layout = aRunGoingNowhere("RT", 1448);
+
+        try
+        {
+            Layout.retireEveryLayout();
+
+            assertTrue(support.Settle.until(() -> !layout.isRunning(), 5000), "a run on a retired railway did not end: "
+                + tail());
+            assertTrue(support.Settle.until(() -> LOGGED.contains(I18n.t("autolayout.infoRunEndedRetired")), 2000),
+                "the run on a retired railway did not say why it ended: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
+     * A run started with two trains on a railway of two points each and no edges, so each train looks for a path and
+     * finds none, with no delays; `name` prefixes the points, from feedback `sensor`.
+     */
+    private static Layout aRunGoingNowhere(String name, int sensor) throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere(name, sensor);
+
+        layout.runLocomotives();
+
+        assertTrue(layout.isAutoRunning(), "precondition: the run did not start: " + tail());
+
+        return layout;
+    }
+
+    /** That railway, its trains set to run and not started. */
+    private static Layout aRailwayGoingNowhere(String name, int sensor) throws Exception
+    {
+        LOGGED.clear();
+
+        Layout layout = new Layout(model);
+        List<Locomotive> trains = new ArrayList<>();
+
+        layout.setMinDelay(0);
+        layout.setMaxDelay(0);
+
+        for (int i = 0; i < 2; i++)
+        {
+            MarklinFeedback at = model.newFeedback(sensor + i, null);
+
+            model.setFeedbackState(at.getName(), true);
+            layout.createPoint(name + i, true, at.getName());
+
+            trains.add(model.getLocByName(model.getLocList().get(i)));
+            layout.getPoint(name + i).setLocomotive(trains.get(i));
+        }
+
+        layout.setLocomotivesToRun(trains);
+
+        return layout;
+    }
+
+    /**
      * Builds a two-point railway, makes the dispatch throw part way, and returns the locomotive.
      */
     private static Locomotive failADispatch(String fromName, int fromSensor, String toName,

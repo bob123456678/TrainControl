@@ -1656,6 +1656,17 @@ public class Layout
         }
     }
 
+    /** Ends a run its railway can no longer dispatch, saying why unless a stop came first. */
+    private void endTheRun(String why)
+    {
+        synchronized (this.stopLock)
+        {
+            if (!this.running) return;
+            this.stopLocomotives();
+        }
+        this.control.logf(why);
+    }
+
     /** Set by the first train to find the track power off, so the wait is logged once; cleared when it reads on. */
     private final java.util.concurrent.atomic.AtomicBoolean waitingForThePower =
         new java.util.concurrent.atomic.AtomicBoolean();
@@ -3980,6 +3991,12 @@ public class Layout
             {
             while(running)
             {                
+                // A railway made invalid or retired refuses every dispatch, so the run ends, said once.
+                if (!this.isValid() || !this.isCurrentLayout())
+                {
+                    this.endTheRun(this.isValid() ? "autolayout.infoRunEndedRetired" : "autolayout.infoRunEndedInvalid");
+                    break;
+                }
                 // Nothing chosen or sent while the track power is off; once it is back, ask again whether the run goes.
                 if (this.waitWhileThePowerIsOff()) continue;
 
