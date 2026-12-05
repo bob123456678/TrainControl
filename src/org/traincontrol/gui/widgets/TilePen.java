@@ -6,11 +6,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.Arrays;
 import java.util.Comparator;
-/**
- * What every diagram square is drawn from (FR-232), measured from today's 60-pixel art and sized for one square of
- * {@code s} device pixels: rails, chords, center dashes, the end bar and arrowheads.  Ports are the midpoints of the
- * square's edges, N, E, S and W; a road joins two, as "WE" or "SE".  Units are sixtieths of the square.
- */
+/** The parts every square is drawn from (FR-232), sized for s pixels; a road joins two ports of N, E, S and W. */
 final class TilePen
 {
     /** Where the 30-pixel art's gray differs from the larger sets', the lighter one at every size (D303). */
@@ -78,10 +74,7 @@ final class TilePen
         return p == 'N' || p == 'S' ? new Point2D[] {new Point2D.Double(a, at), new Point2D.Double(b, at)}
             : new Point2D[] {new Point2D.Double(at, a), new Point2D.Double(at, b)};
     }
-    /**
-     * A chord between two ports: today's 45-degree band, cut as wide as a straight on each edge so the two meet, and a
-     * seventh of a pixel wider each side so its antialiased edges come out as dark as the art's.
-     */
+    /** Today's 45-degree band between two ports, as wide as a rail on the edges and a hair wider, as the art. */
     private Shape chord(String road)
     {
         Point2D[] corners = Arrays.copyOf(cut(road.charAt(0), 0.14), 4);
@@ -104,10 +97,7 @@ final class TilePen
     {
         dash(x0, x1 + 1, roads);
     }
-    /**
-     * Center dashes from {@code from} to {@code to} along the straight roads, outlined where 4 pixels stay inside, below
-     * that with end caps only, as the 30-pixel art; a chord's is 0.42 of the square long, its edges antialiased only.
-     */
+    /** Dashes from {@code from} to {@code to} on straights, outlined from 46 px, else end caps; chords' are fixed. */
     void dash(int from, int to, String... roads)
     {
         int y = (s - hin) / 2;
@@ -123,10 +113,12 @@ final class TilePen
             Point2D a = port(road.charAt(0)), b = port(road.charAt(1));
             double len = s * 0.42, w = hin / Math.sqrt(2), d = a.distance(b);
             double dx = (b.getX() - a.getX()) / d * len / 2, dy = (b.getY() - a.getY()) / d * len / 2;
-            double wx = -dy / len * w, wy = dx / len * w, cx = (a.getX() + b.getX()) / 2, cy = (a.getY() + b.getY()) / 2;
+            double wx = -dy / len * w, wy = dx / len * w;
+            double cx = (a.getX() + b.getX()) / 2, cy = (a.getY() + b.getY()) / 2;
             g.setColor(DASH);
-            g.fill(polygon(new Point2D.Double(cx - dx - wx, cy - dy - wy), new Point2D.Double(cx + dx - wx, cy + dy - wy),
-                new Point2D.Double(cx + dx + wx, cy + dy + wy), new Point2D.Double(cx - dx + wx, cy - dy + wy)));
+            g.fill(polygon(new Point2D.Double(cx - dx - wx, cy - dy - wy),
+                new Point2D.Double(cx + dx - wx, cy + dy - wy), new Point2D.Double(cx + dx + wx, cy + dy + wy),
+                new Point2D.Double(cx - dx + wx, cy - dy + wy)));
         }
     }
     /** The bar across a rail's end: the dash's length, the rail's width, edged like a rail. */
@@ -140,7 +132,8 @@ final class TilePen
     /** A filled arrowhead in pixels: the middle of its base, its tip, and half its base's width. */
     void arrow(Color color, double baseX, double baseY, double tipX, double tipY, double half)
     {
-        double d = Math.hypot(tipX - baseX, tipY - baseY), nx = (baseY - tipY) / d * half, ny = (tipX - baseX) / d * half;
+        double d = Math.hypot(tipX - baseX, tipY - baseY);
+        double nx = (baseY - tipY) / d * half, ny = (tipX - baseX) / d * half;
         g.setColor(color);
         g.fill(polygon(new Point2D.Double(baseX + nx, baseY + ny), new Point2D.Double(tipX, tipY),
             new Point2D.Double(baseX - nx, baseY - ny)));
