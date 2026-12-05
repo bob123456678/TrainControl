@@ -81,17 +81,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
 
         session.open(support.LayoutSandbox.wiredPages(model));
 
-        model.parseAuto(session.buildConfiguration());
-
-        layout = model.getAutoLayout();
-
-        if (layout == null) throw new AssertionError("the snapshot did not build");
-
-        // Nothing of his standing about, so everything drawn is this class's train.
-        for (Point point : layout.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null) layout.moveLocomotive(null, point.getName(), true);
-        }
+        layout = support.LayoutSandbox.builtWithNoTrains(model, session);
 
         List<String> copies = session.getStationIndex().pointNamesAt(PLATFORM);
 
@@ -442,14 +432,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
     /** The places this class's train claims. */
     private static Set<String> claimsOfOurTrain()
     {
-        Set<String> claims = new LinkedHashSet<>();
-
-        for (Map.Entry<String, Locomotive> claim : layout.placesCoveredByStandingTrains().entrySet())
-        {
-            if (claim.getValue() == train) claims.add(claim.getKey());
-        }
-
-        return claims;
+        return support.LayoutSandbox.claimedBy(layout, train);
     }
 
     /**
@@ -477,12 +460,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
      */
     private static Map<TileKey, Set<RouteId>> roadsOfTheRailsIntoThePlatform()
     {
-        Set<String> claims = new LinkedHashSet<>();
-
-        for (Map.Entry<String, Locomotive> claim : layout.placesCoveredByStandingTrains().entrySet())
-        {
-            if (claim.getValue() == train) claims.add(claim.getKey());
-        }
+        Set<String> claims = support.LayoutSandbox.claimedBy(layout, train);
 
         assertFalse(claims.isEmpty(), "precondition: the train claims nothing");
 
