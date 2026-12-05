@@ -57,6 +57,8 @@ public final class TileMatch
         {
             case "tunnel": return new int[] {0x000000, 0x666666, 0x999999, 0xeeeeee};
             case "link": return new int[] {0x000000, 0x666666, 0x787878};
+            case "switch_left": case "switch_right": case "switch_y": case "threeway": case "crossswitch":
+            case "custom_scissors": return new int[] {0x000000, 0x666666, 0x999999, 0xcccccc};
             default: return new int[] {0x000000, 0x666666, 0x999999};
         }
     }
