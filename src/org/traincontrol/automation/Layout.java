@@ -1564,21 +1564,21 @@ public class Layout
         for (Locomotive active : this.activeLocomotives.keySet()) active.setSpeed(0);
     }
 
-    /** Graceful Stops pressed; written under stopLock, so a timetable starting sees the stop or is stopped by it. */
-    private volatile int gracefulStops;
-    /** The Graceful Stop button's stop: stopLocomotives, counted for a timetable not yet started. */
+    private final java.util.concurrent.atomic.AtomicInteger gracefulStops =
+        new java.util.concurrent.atomic.AtomicInteger();
+    /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
     public void stopGracefully()
     {
         synchronized (this.stopLock)
         {
             stopLocomotives();
-            this.gracefulStops++;
+            this.gracefulStops.incrementAndGet();
         }
     }
-    /** How many Graceful Stops were pressed; a door reads it with stopsOrdered where it chooses a timetable run. */
+    /** Graceful Stops pressed, read with stopsOrdered where a timetable run is chosen. */
     public int gracefulStops()
     {
-        return this.gracefulStops;
+        return this.gracefulStops.get();
     }
 
     /**
@@ -1681,7 +1681,7 @@ public class Layout
      * echo after its own command (OB-567). */
     private void forgetConfirmations(List<Edge> path)
     {
-        // Guarded, as both callers release the track after it; before the release, so no path takes it on an old echo.
+        // Guarded, so it cannot stop the release that follows it.
         try
         {
             for (Edge e : path)
@@ -5169,12 +5169,11 @@ public class Layout
      */
     public boolean executeTimetable()
     {
-        return executeTimetable(this.stopsOrdered.get(), this.gracefulStops);
+        return executeTimetable(this.stopsOrdered.get(), this.gracefulStops.get());
     }
 
     /**
-     * The same, with the stops and the Graceful Stops counted where the run was chosen: a stop of either kind since
-     * starts nothing.
+     * The same, with the stops and Graceful Stops counted where the run was chosen: either since starts nothing.
      */
     public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice)
     {
@@ -5206,13 +5205,12 @@ public class Layout
 
         this.timetableStoppedBecause = null;
 
-        // Not after a stop ordered since the run was chosen: the counts are asked under stopLock, so a Yes or a
-        // Graceful Stop cannot fall between.
+        // Not after a stop since the run was chosen: the counts are asked under stopLock, so no stop falls between.
         synchronized (this.stopLock)
         {
             this.running = true;
 
-            if (this.stopsOrdered.get() != stopsAtChoice || this.gracefulStops != gracefulAtChoice)
+            if (this.stopsOrdered.get() != stopsAtChoice || this.gracefulStops.get() != gracefulAtChoice)
             {
                 this.stopLocomotives();
 
