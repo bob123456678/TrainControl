@@ -16,11 +16,6 @@ public class testSwitchArt
 
     private static final int UNSET = 0xffcccccc;
 
-    private static BufferedImage drawn(String kind, int state, int s)
-    {
-        return testTilePen.drawn(s, p -> ART.draw(p, kind, state));
-    }
-
     /** As testTilePen.pixels, and each "x,y" in {@code unset} has the unset road's gray. */
     private static void pixels(BufferedImage image, String what, String spec, String unset)
     {
@@ -34,9 +29,10 @@ public class testSwitchArt
         }
     }
 
-    private static void pixels(String kind, int state, int s, String spec, String unset)
+    /** The pixels of {@code kind} in {@code state}, unturned at 30. */
+    private static void pixels(String kind, int state, String spec, String unset)
     {
-        pixels(drawn(kind, state, s), kind + " in state " + state + " at " + s, spec, unset);
+        pen(30, p -> ART.draw(p, kind, state), kind + " in state " + state, spec, unset);
     }
 
     private static void pen(int s, Consumer<TilePen> draw, String what, String spec, String unset)
@@ -53,14 +49,13 @@ public class testSwitchArt
     @Test
     public void testItDrawsTheSwitchKinds()
     {
-        for (String kind : new String[] {"switch_left", "switch_right", "switch_y", "threeway", "crossswitch",
-            "custom_scissors", "custom_perm_left", "custom_perm_right", "custom_perm_y", "custom_perm_threeway",
-            "custom_perm_scissors"}) assertTrue(ART.draws(kind), kind);
-
-        for (String kind : new String[] {"straight", "curve", "signal", "s88", "turntable", "lamp"})
+        for (String kind : ("switch_left switch_right switch_y threeway crossswitch custom_scissors custom_perm_left"
+            + " custom_perm_right custom_perm_y custom_perm_threeway custom_perm_scissors").split(" "))
         {
-            assertFalse(ART.draws(kind), kind);
+            assertTrue(ART.draws(kind), kind);
         }
+
+        for (String kind : "straight curve signal s88 turntable lamp".split(" ")) assertFalse(ART.draws(kind), kind);
     }
 
     /**
@@ -97,8 +92,8 @@ public class testSwitchArt
     @Test
     public void testTheSetRoadLiesOverTheUnset()
     {
-        pixels("switch_left", 0, 30, "11,22 E 14,22 E 13,15 D 11,0 E", "2,15 10,22");
-        pixels("switch_left", 1, 30, "1,15 B 10,22 B 6,22 D", "13,5 13,22");
+        pixels("switch_left", 0, "11,22 E 14,22 E 13,15 D 11,0 E", "2,15 10,22");
+        pixels("switch_left", 1, "1,15 B 10,22 B 6,22 D", "13,5 13,22");
     }
 
     /**
@@ -110,9 +105,9 @@ public class testSwitchArt
     @Test
     public void testEachStateSetsItsRoads()
     {
-        pixels("threeway", 2, 30, "28,15 B 19,22 B", "13,5 2,15 15,22");
-        pixels("crossswitch", 1, 30, "0,15 B 27,15 B 13,0 B", "15,15 13,22");
-        pixels("custom_scissors", 1, 30, "17,5 B 28,15 B 19,5 D", "13,5 13,15");
+        pixels("threeway", 2, "28,15 B 19,22 B", "13,5 2,15 15,22");
+        pixels("crossswitch", 1, "0,15 B 27,15 B 13,0 B", "15,15 13,22");
+        pixels("custom_scissors", 1, "17,5 B 28,15 B 19,5 D", "13,5 13,15");
     }
 
     /**
@@ -126,7 +121,8 @@ public class testSwitchArt
     {
         for (String[] each : new String[][] {{"custom_perm_left", "1"}, {"switch_left", "2"}, {"switch_y", "2"}})
         {
-            BufferedImage first = drawn(each[0], 0, 30), other = drawn(each[0], Integer.parseInt(each[1]), 30);
+            BufferedImage first = testTilePen.drawn(30, p -> ART.draw(p, each[0], 0));
+            BufferedImage other = testTilePen.drawn(30, p -> ART.draw(p, each[0], Integer.parseInt(each[1])));
 
             for (int y = 0; y < 30; y++) for (int x = 0; x < 30; x++)
             {
