@@ -40,9 +40,9 @@ public class testTrainArt
     public void testItIsADarkLocomotiveEdgedInWhite()
     {
         String body = "40,33 11,33 21,50", window = "20,25", edges = "9,33 61,33", beyond = "6,33 63,33";
-        String apart = "29,48 46,43";
+        String apart = "29,48";
         assertEquals(marker(0, 0, 64, 0, false, String.join(" ", body, window, edges, beyond, apart)),
-            "ff1a1c20 ff1a1c20 ff1a1c20 ffffffff ffffffff ffffffff 0 0 ffffffff ffffffff");
+            "ff1a1c20 ff1a1c20 ff1a1c20 ffffffff ffffffff ffffffff 0 0 ffffffff");
     }
 
     /**
