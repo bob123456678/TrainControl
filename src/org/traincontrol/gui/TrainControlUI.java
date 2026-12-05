@@ -18143,42 +18143,56 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
-            AutonomyRenderer.submit(() ->
-            {
-                final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found =
-                    new java.util.LinkedHashMap<>();
-                final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
-                for (AutonomyLocomotiveStatus panel : panels)
-                {
-                    try
-                    {
-                        searchCard(panel, found, searchedOn);
-                    }
-                    catch (RuntimeException e)
-                    {
-                        // The layout is being replaced underneath us; the next refresh catches up
-                        this.model.log(e);
+            searchThenDraw(panels, false);
+        });
+    }
 
+    /**
+     * Searches the cards off the event thread, then draws them on it.  A search that throws ends the pass unless `full`
+     * (the layout is being replaced; the next refresh catches up); `full` draws that card as "did not search".
+     */
+    private void searchThenDraw(java.util.List<AutonomyLocomotiveStatus> panels, boolean full)
+    {
+        AutonomyRenderer.submit(() ->
+        {
+            final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found =
+                new java.util.LinkedHashMap<>();
+            final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
+            for (AutonomyLocomotiveStatus panel : panels)
+            {
+                try
+                {
+                    searchCard(panel, found, searchedOn);
+                }
+                catch (RuntimeException e)
+                {
+                    if (!full)
+                    {
+                        this.model.log(e);
                         return;
                     }
+
+                    // Entered, or the card sat blank until something else repainted the whole list.
+                    found.put(panel, null);
+                    if (this.model.isDebug()) this.model.log(e);
                 }
+            }
 
-                javax.swing.SwingUtilities.invokeLater(() ->
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                // null is "did not search", not "searched and found nothing": findPaths bails while the layout runs,
+                // and the run can have ended by now, so the card would print "no available paths" with nothing to
+                // correct it.
+                for (java.util.Map.Entry<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> entry
+                    : found.entrySet())
                 {
-                    for (AutonomyLocomotiveStatus panel : panels)
-                    {
-                        // null is "did not search", not "searched and found nothing": findPaths bails while the layout
-                        // runs, and the run can have ended by now, so the panel would print "no available paths" with
-                        // nothing to correct it.
-                        java.util.List<java.util.List<Edge>> answer = found.get(panel);
-
-                        panel.updateState(null, answer, answer != null, searchedOn.get(panel));
-                    }
-                });
+                    entry.getKey().updateState(full ? entry.getKey().getLocomotive() : null, entry.getValue(),
+                        entry.getValue() != null, searchedOn.get(entry.getKey()));
+                }
             });
         });
     }
-    
+
     /** A card's search, noting the running layout it searched on so a later landing can drop a stale answer. */
     private static void searchCard(AutonomyLocomotiveStatus panel, java.util.Map<AutonomyLocomotiveStatus,
         java.util.List<java.util.List<Edge>>> found, java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn)
@@ -18246,39 +18260,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
             }
 
-            AutonomyRenderer.submit(() ->
-            {
-                final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found
-                    = new java.util.LinkedHashMap<>();
-                final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
-                for (AutonomyLocomotiveStatus panel : panels)
-                {
-                    try
-                    {
-                        searchCard(panel, found, searchedOn);
-                    }
-                    catch (Exception e)
-                    {
-                        // Still entered, as "did not search".  A panel left out of the map was never
-                        // updated at all, so one locomotive whose search threw sat blank until
-                        // something else repainted the whole list.
-                        found.put(panel, null);
+            searchThenDraw(panels, true);
 
-                        if (this.model.isDebug()) this.model.log(e);
-                    }
-                }
-
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    for (java.util.Map.Entry<AutonomyLocomotiveStatus,
-                        java.util.List<java.util.List<Edge>>> entry : found.entrySet())
-                    {
-                        entry.getKey().updateState(entry.getKey().getLocomotive(),
-                            entry.getValue(), entry.getValue() != null, searchedOn.get(entry.getKey()));
-                    }
-                });
-            });
-            
             // Speed up scrolling
             autoLocScroll.getVerticalScrollBar().setUnitIncrement(16);
 
