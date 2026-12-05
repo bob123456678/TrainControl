@@ -3539,6 +3539,8 @@ public class Layout
                     {
                         misconfigured.add(name + " (" + state.toString().toLowerCase() + ")");
                     }
+                    // Its command may still run at the station later, so the next path waits for its own echo (OB-567)
+                    if (acc != null) acc.forgetConfirmation();
                 }
             }
         }
