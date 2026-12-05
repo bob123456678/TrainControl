@@ -450,7 +450,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
      * the nearest such line above a call is its member; anonymous classes and lambdas are stepped over.  A call in a
      * field initializer is attributed to the member above it: wrong, and harmless, since the message quotes the line.
      */
-    private static String memberAround(String code, int at)
+    static String memberAround(String code, int at)
     {
         int from = code.lastIndexOf('\n', at) + 1;
 
@@ -471,7 +471,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     }
 
     /** The name a class-member declaration declares, or null where this line is not one. */
-    private static String declaredName(String line)
+    static String declaredName(String line)
     {
         if (line.length() < 6) return null;
 
@@ -505,7 +505,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     }
 
     /** The line a call is on, for a message somebody can act on. */
-    private static String lineAround(String code, int at)
+    static String lineAround(String code, int at)
     {
         int from = code.lastIndexOf('\n', at) + 1;
 

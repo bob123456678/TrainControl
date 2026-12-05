@@ -34,9 +34,9 @@ Each runs from its standing brief in `release/`, with the placeholders filled in
 |---|---|---|---|
 | Cross-feature | `release/cross-feature.md` | one Opus and one Fable, independently | follow one piece of data, and one window, across features |
 | Data safety | `release/data-safety.md` | Opus | every door that writes the user's data; after the first use, the doors changed or new since the last tag |
-| Concurrency | `release/concurrency.md` | Opus | locks, threads, timers and gates added or changed since the last tag |
+| Concurrency | `release/concurrency.md` | Opus | locks, threads, timers and gates added or changed since the last tag; liveness on a slow station over the whole tree, 2 or 3 areas a release |
 | Upgrade path | `release/upgrade-path.md` | Sonnet | first run, self-update, old files in the new version and new files in the old |
-| Translation wording | `release/translations.md` | Sonnet | strings added or changed since the last tag |
+| Translation wording | `release/translations.md` | Sonnet | the meaning of strings added or changed since the last tag; the mechanical checks are `core.testTranslationsKeepTheirShape` in the battery |
 | Visual | `release/visual.md` | Opus | every window and tab in English and German, changed windows also at minimum size (Adam, 2026-12-01) |
 
 Findings are catalogued (`docs/tools/catalog-findings.py`) and fixed as usual. Rulings in `docs/reference/behaviour.md` are not defects.

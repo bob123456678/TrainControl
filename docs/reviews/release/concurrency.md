@@ -1,4 +1,4 @@
-# Concurrency review of TrainControl {RELEASE}: locks, threads and gates across features
+# Concurrency review of TrainControl {RELEASE}: locks, threads, gates and liveness across features
 
 Model: Opus. Read-only; a headless probe only for a claim that reading cannot settle. Prefix `{PREFIX}`.
 
@@ -10,7 +10,7 @@ Model: Opus. Read-only; a headless probe only for a claim that reading cannot se
 - **Never** read or write `cs2_sample_layout/`, LocDB.data, UIState.data or preferences. Never connect to a Central Station. No window tests unless the orchestrator grants a slot. Probes: your own detached worktree, headless, each run under about 4 minutes. Don't commit, merge or push.
 - **Known items are not new:** `py -3 docs/manual-tests/triagedb.py issues`, `... findings <ref>`, and the earlier reports the orchestrator names. When the orchestrator says a calibration run is on, don't read tracker items filed or commented on after `{FREEZE}`.
 - **Helpers:** Sonnet subagents may read for you; re-read every site you keep, and say so.
-- **Grades:** A = wrong behavior on the layout, or data silently lost; B = incorrect results, crashes or hangs in specific configurations; C = narrow; D = checked and clean. Grade by consequence and say what mitigates it.
+- **Grades:** A = wrong behavior on the layout, or data silently lost; B = incorrect results, crashes or hangs in specific configurations; C = narrow; D = checked and clean. Grade by consequence and say what mitigates it. A softlock or freeze a user meets on a slow, silent or missing station, with no way out but waiting or closing TrainControl, is B however long its timeouts are.
 
 ## Scope: what changed since `{LAST_TAG}`
 
@@ -37,8 +37,20 @@ Also read `git diff --stat {LAST_TAG} {DEV}` for bodies moved between classes: a
 
 Prioritize new paths: sync and the owed sync; any editor gate; page-window and diagram redraws and their caches; sensor passes; station-file reads with retries; autonomy's Cancel and restore; anything on a timer.
 
+## Liveness: how long can the user be stuck, and how do they get out
+
+This part reads the whole tree at `{DEV}`, not the diff, in the 2 or 3 areas the orchestrator names (rotating through sync, start-up, station search, pictures and the rest). Code from before `{LAST_TAG}` counts. For each thing a user does in the area, with the station slow, silent or missing:
+- the worst-case wait: timeouts times files times retries, and what holds the event thread or a modal window meanwhile;
+- the way out: a busy sign that can last over 3 seconds offers a Cancel that works, and Cancel leaves things as they were;
+- the feedback: a sign within a second or two, and a message in front of the window (not behind the console) when the station never answers;
+- the order: what a callback or a start-up step uses before it is set.
+
+The guards `regression.testASlowStationCannotHangTheWindow` (every network read has a timeout; every station read a window calls is written down with its thread) and `regression.testNothingOnTheEventThreadTakesTheRailwaysMonitor` hold the static part. Read what they cannot see: a read reached through a method their lists do not name, and a wait on a worker the event thread blocks for.
+
+**A lead you cannot confirm** by reading or a headless probe is a repro request, not a dropped lead: a `### {PREFIX}-R1` heading with the steps, the station behavior it needs and what the user would see. The orchestrator runs it before the freeze closes; a confirmed one becomes a finding.
+
 ## Report
 
-To the file the orchestrator names: a title; `**Status:** open`; `**Prefix:** {PREFIX}`; `**Reviewed:** dev {DEV} against {LAST_TAG}, <date>`; a method paragraph; the lock and gate map as a table (its first cell must not look like a finding id); each finding as `### {PREFIX}-A1 - <title>` then `| **Disposition** | open |`, with file:line, who holds what, scenario, consequence, mitigation, the commit that brought it, and a verification request (a claim that holds the monitor on another thread and asserts the other side doesn't block, or a single-flag fix). D headings for clean areas, a "Not reached" list, and a Round 2 section if you read more.
+To the file the orchestrator names: a title; `**Status:** open`; `**Prefix:** {PREFIX}`; `**Reviewed:** dev {DEV} against {LAST_TAG}, <date>`; a method paragraph; the lock and gate map as a table (its first cell must not look like a finding id); each finding as `### {PREFIX}-A1 - <title>` then `| **Disposition** | open |`, with file:line, who holds what, scenario, consequence, mitigation, the commit that brought it, and a verification request (a claim that holds the monitor on another thread and asserts the other side doesn't block, or a single-flag fix). A liveness table (area, action, worst-case wait, way out, feedback), the repro requests, D headings for clean areas, a "Not reached" list, and a Round 2 section if you read more.
 
-End with the report line: counts by grade; each A and B in one line; what wasn't reached; `Converged: yes` or `Converged: no`.
+End with the report line: counts by grade; each A and B in one line; the repro requests; what wasn't reached; `Converged: yes` or `Converged: no`. A `no` sends the review to a round 2 on what it did not reach.

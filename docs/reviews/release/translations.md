@@ -14,13 +14,8 @@ Model: Sonnet. Read-only. Prefix `{PREFIX}`.
 
 1. **List the keys:** `git diff {LAST_TAG} {DEV} -- src/org/traincontrol/resources/messages.properties` gives the English keys added or changed. Count new and changed.
 2. **Check every key in all 7 other bundles** (`messages_de`, `_fr`, `_nl`, `_es`, `_it`, `_pl`, `_da`), by script for the mechanical points and by reading for meaning:
-   - present, and not left in English (unless the term is the same in that language: QWERTY, Fn, Multi-Unit and so on);
-   - the same meaning as the English;
-   - the same placeholders (`{0}`, `{1}`, `%s`) and `\n` counts, in a sensible order;
-   - the same HTML tags;
-   - ASCII with `\uXXXX` escapes only, none malformed;
-   - no raw apostrophe in a `MessageFormat` string;
-   - German uses "Fahrstra\u00dfe" (escaped) for the Routes tab and its import, export and delete texts, and "Route" for autonomy routes; check the existing German bundle's usage if unsure;
+   - the mechanical points run in the battery and need no script: `core.testMessageBundles` (presence, ASCII, apostrophes) and `core.testTranslationsKeepTheirShape` (placeholders, line breaks, HTML tags, text left in English, key names shown as text, and each language's terms and register in its TERMS table, Fahrstra\u00dfe and Route included). Read their allowlists only to propose a term rule they lack;
+   - the same meaning as the English, with placeholders in a sensible order;
    - no text likely to overflow: flag a button, menu or column label over about 1.5 times its English length, and say where it is shown (a fixed-width column is worth a look; a sentence is not);
    - register and terms match the same language's older keys (formal or informal "you" in es and nl, and so on).
 3. **Changed English keys:** if the English change was only spelling (UK to US), the translations are not stale. If the meaning changed, the translation must change.
