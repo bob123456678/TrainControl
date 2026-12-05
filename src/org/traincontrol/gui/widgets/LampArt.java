@@ -38,7 +38,8 @@ final class LampArt implements TileArt.Family
         p.g.setColor(Color.BLACK);
         p.g.setStroke(new BasicStroke((float) Math.max(1.5, s / 24.0), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         p.g.draw(glass);
-        p.g.fill(head.createTransformedShape(new RoundRectangle2D.Double(-LENGTH, -CAP / 2, LENGTH + 0.03, CAP, CAP, CAP)));
+        p.g.fill(head.createTransformedShape(new RoundRectangle2D.Double(-LENGTH, -CAP / 2, LENGTH + 0.03, CAP, CAP,
+            CAP)));
         double mx = NECK_X + 0.11 * Math.cos(TILT), my = NECK_Y + 0.11 * Math.sin(TILT);
         Path2D.Double mast = new Path2D.Double();
         mast.moveTo(mx, 0.55);
@@ -59,7 +60,8 @@ final class LampArt implements TileArt.Family
         p.g.setStroke(new BasicStroke((float) Math.max(2.2, 0.05 * s), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
         for (int i = 0; i < 4; i++) // along the glass at its eighths, a gap below it, fanned out from the middle
         {
-            double x = GLASS_X + GLASS_W * (i + 0.5) / 4, y = GLASS_Y + GLASS_H + 0.07, angle = Math.toRadians(105 - 10 * i);
+            double x = GLASS_X + GLASS_W * (i + 0.5) / 4, y = GLASS_Y + GLASS_H + 0.07;
+            double angle = Math.toRadians(105 - 10 * i);
             p.g.draw(head.createTransformedShape(new Line2D.Double(x, y, x + 0.14 * Math.cos(angle), y + 0.14
                 * Math.sin(angle))));
         }

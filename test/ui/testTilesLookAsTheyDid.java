@@ -131,7 +131,7 @@ public class testTilesLookAsTheyDid
         looksAsItDid("text", 1);
     }
 
-    /** A lamp pixel's kinds: drawn at all, half opaque or more, today's lamp yellow (in any opacity), the gray glass. */
+    /** A lamp pixel's kinds: drawn at all, half opaque or more, today's lamp yellow in any opacity. */
     private static boolean ink(int argb)
     {
         return argb >>> 24 != 0;
@@ -157,7 +157,8 @@ public class testTilesLookAsTheyDid
             for (int dx = -1; dx <= 1; dx++)
             {
                 int x = i % s + dx, y = i / s + dy;
-                if (x >= 0 && y >= 0 && x < s && y < s && (dx != 0 || dy != 0) && in.test(y * s + x)) out.add(y * s + x);
+                boolean inside = x >= 0 && y >= 0 && x < s && y < s && (dx != 0 || dy != 0);
+                if (inside && in.test(y * s + x)) out.add(y * s + x);
             }
         }
 

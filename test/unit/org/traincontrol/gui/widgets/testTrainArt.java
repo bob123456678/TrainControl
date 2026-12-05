@@ -1,6 +1,7 @@
 package org.traincontrol.gui.widgets;
 
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import static org.testng.Assert.*;
@@ -17,14 +18,16 @@ public class testTrainArt
     {
         BufferedImage image = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         paint.accept(g);
         g.dispose();
         return image;
     }
 
-    private static String at(BufferedImage image, int... xy)
+    /** The marker painted at (x, y) on a clear square of 64 pixels: its colors at the points {@code xy}. */
+    private static String marker(double x, double y, double side, double halo, boolean paused, String points)
     {
-        return testLampArt.at(image, xy);
+        return testLampArt.at(painted(64, g -> TrainArt.paint(g, x, y, side, halo, paused)), points);
     }
 
     /**
@@ -36,10 +39,10 @@ public class testTrainArt
     @Test
     public void testItIsADarkLocomotiveEdgedInWhite()
     {
-        BufferedImage train = painted(64, g -> TrainArt.paint(g, 0, 0, 64, 0, false));
-        assertEquals(at(train, 40, 33, 11, 33, 20, 25, 9, 33, 61, 33, 6, 33, 63, 33, 21, 50),
-            "ff1a1c20 ff1a1c20 ffffffff ffffffff ffffffff 0 0 ff1a1c20");
-        assertEquals(at(train, 29, 48, 46, 43), "ffffffff ffffffff", "white between the wheels");
+        String body = "40,33 11,33 21,50", window = "20,25", edges = "9,33 61,33", beyond = "6,33 63,33";
+        String apart = "29,48 46,43";
+        assertEquals(marker(0, 0, 64, 0, false, String.join(" ", body, window, edges, beyond, apart)),
+            "ff1a1c20 ff1a1c20 ff1a1c20 ffffffff ffffffff ffffffff 0 0 ffffffff ffffffff");
     }
 
     /**
@@ -51,8 +54,7 @@ public class testTrainArt
     @Test
     public void testTheHaloReachesPastTheEdge()
     {
-        assertEquals(at(painted(64, g -> TrainArt.paint(g, 0, 0, 64, 3, false)), 6, 33, 5, 33, 4, 33, 40, 33),
-            "ffffffff ffffffff 0 ff1a1c20");
+        assertEquals(marker(0, 0, 64, 3, false, "6,33 5,33 4,33 40,33"), "ffffffff ffffffff 0 ff1a1c20");
     }
 
     /**
@@ -63,8 +65,7 @@ public class testTrainArt
     @Test
     public void testAPausedTrainIsGray()
     {
-        assertEquals(at(painted(64, g -> TrainArt.paint(g, 0, 0, 64, 0, true)), 40, 33, 20, 25, 9, 33),
-            "ffa1a1a1 ffffffff ffffffff");
+        assertEquals(marker(0, 0, 64, 0, true, "40,33 20,25 9,33"), "ffa1a1a1 ffffffff ffffffff");
     }
 
     /**
@@ -76,8 +77,7 @@ public class testTrainArt
     @Test
     public void testItFollowsThePlaceSizeAndTurn()
     {
-        assertEquals(at(painted(64, g -> TrainArt.paint(g, 10, 6, 32, 0, false)), 30, 22, 20, 18, 14, 22, 12, 22),
-            "ff1a1c20 ffffffff ffffffff 0");
+        assertEquals(marker(10, 6, 32, 0, false, "30,22 20,18 14,22 12,22"), "ff1a1c20 ffffffff ffffffff 0");
 
         BufferedImage turned = painted(64, g ->
         {
@@ -86,7 +86,7 @@ public class testTrainArt
             TrainArt.paint(g, 0, 0, 64, 0, false);
         });
 
-        assertEquals(at(turned, 39, 20, 31, 40), "ffffffff ff1a1c20");
-        assertEquals(at(painted(64, g -> TrainArt.paint(g, 0, 0, 64, 0, false)), 39, 20), "ff1a1c20", "the dome");
+        assertEquals(testLampArt.at(turned, "39,20 31,40"), "ffffffff ff1a1c20");
+        assertEquals(marker(0, 0, 64, 0, false, "39,20"), "ff1a1c20", "the dome");
     }
 }

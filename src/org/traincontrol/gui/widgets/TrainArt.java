@@ -26,8 +26,6 @@ public final class TrainArt
     }
     private static Area body()
     {
-        Area a = new Area(new RoundRectangle2D.Double(7, 14, 26, 5, 2, 2));
-        a.add(new Area(new Rectangle2D.Double(10, 18, 20, 25)));
         Path2D.Double boiler = new Path2D.Double();
         boiler.moveTo(26, 23);
         boiler.lineTo(56, 23);
@@ -37,13 +35,12 @@ public final class TrainArt
         boiler.lineTo(58, 43);
         boiler.lineTo(26, 43);
         boiler.closePath();
-        a.add(new Area(boiler));
-        a.add(new Area(new RoundRectangle2D.Double(37, 19, 7.5, 6, 2, 2)));
-        a.add(new Area(new RoundRectangle2D.Double(49, 14, 8, 10, 2, 2)));
-        a.add(new Area(new Rectangle2D.Double(13, 43, 33, 2)));
-        for (double x : new double[] {21.5, 37.5}) a.add(new Area(new Ellipse2D.Double(x - 8, 36.8, 16, 16)));
-        a.add(new Area(new Rectangle2D.Double(47, 43, 9, 3)));
-        a.add(new Area(new Ellipse2D.Double(46.5, 41, 10, 10)));
+        Area a = new Area();
+        for (Shape part : new Shape[] {new RoundRectangle2D.Double(7, 14, 26, 5, 2, 2),
+            new Rectangle2D.Double(10, 18, 20, 25), boiler, new RoundRectangle2D.Double(37, 19, 7.5, 6, 2, 2),
+            new RoundRectangle2D.Double(49, 14, 8, 10, 2, 2), new Rectangle2D.Double(13, 43, 33, 2),
+            new Ellipse2D.Double(13.5, 36.8, 16, 16), new Ellipse2D.Double(29.5, 36.8, 16, 16),
+            new Rectangle2D.Double(47, 43, 9, 3), new Ellipse2D.Double(46.5, 41, 10, 10)}) a.add(new Area(part));
         return a;
     }
     /**
@@ -54,23 +51,17 @@ public final class TrainArt
     {
         double u = side / 64;
         AffineTransform t = new AffineTransform(u, 0, 0, u, x, y);
-        Shape body = t.createTransformedShape(BODY);
-        Area white = new Area(new BasicStroke((float) (4 * u + 2 * halo), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            .createStrokedShape(body)), dark = new Area(body);
-        white.add(dark);
-        dark.subtract(new Area(t.createTransformedShape(WINDOW)));
+        Area body = new Area(t.createTransformedShape(BODY));
         Graphics2D d = (Graphics2D) g.create();
-        try
-        {
-            d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            d.setColor(Color.WHITE);
-            d.fill(white);
-            d.setColor(paused ? PAUSED : DARK);
-            d.fill(dark);
-        }
-        finally
-        {
-            d.dispose();
-        }
+        d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        d.setColor(Color.WHITE);
+        d.setStroke(new BasicStroke((float) (4 * u + 2 * halo), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        d.draw(body);
+        d.fill(body);
+        body.subtract(new Area(t.createTransformedShape(WINDOW)));
+        d.setColor(paused ? PAUSED : DARK);
+        d.fill(body);
+        d.dispose();
     }
 }
