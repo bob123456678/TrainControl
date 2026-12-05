@@ -189,8 +189,9 @@ public class NetworkProxy
     // The passes among `asks` that hold routes: a connect's and a reconnect's (D133, D139); guarded as `asks` is
     private int holds;
 
-    // Whether the connect's pass, the first sync's with a model, has been asked
+    // Whether the connect's pass, the first sync's with a model, has been asked; and begun before setModel, unasked
     private boolean connectAsked;
+    private boolean connectBegun;
 
     private long askEnded;
 
@@ -756,15 +757,34 @@ public class NetworkProxy
         }
 
         boolean holding;
+        boolean begun;
 
         synchronized (this.overtaken)
         {
-            holding = !this.connectAsked;
+            begun = this.connectBegun;
+            holding = begun || !this.connectAsked;
             this.connectAsked = true;
+            this.connectBegun = false;
         }
 
-        beginAsk(holding);
+        if (!begun) beginAsk(holding);
         ask(overTcp, epoch, overTcp ? 1 : 2, "network.sensorsSynced", holding);
+    }
+
+    /**
+     * Begins the connect's pass before setModel, so the backlog setModel delivers fires no route (D133); the next
+     * syncSensors asks it.  Call it only where that syncSensors follows, or routes stay held.
+     */
+    public void beginTheConnectPass()
+    {
+        synchronized (this.overtaken)
+        {
+            if (this.connectAsked) return;
+            this.connectAsked = true;
+            this.connectBegun = true;
+        }
+        this.learnsDevices = true;
+        beginAsk(true);
     }
 
     /**
