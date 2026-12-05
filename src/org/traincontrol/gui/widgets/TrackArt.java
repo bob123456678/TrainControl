@@ -1,5 +1,4 @@
 package org.traincontrol.gui.widgets;
-
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Shape;
@@ -10,21 +9,17 @@ import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-
 /** The plain track kinds, which have no state, drawn as today's art (FR-232); coordinates in units are the 60 art's. */
 final class TrackArt implements TileArt.Family
 {
     private static final Set<String> KINDS = new HashSet<>(Arrays.asList("straight", "curve", "curve_parallel", "cross",
         "overpass", "tunnel", "end", "decouple", "link", "empty", "text"));
-
     private static final Color PORTAL = new Color(0xeeeeee), LINK = new Color(0x787878);
-
     @Override
     public boolean draws(String kind)
     {
         return KINDS.contains(kind);
     }
-
     @Override
     public void draw(TilePen p, String kind, int state)
     {
@@ -42,7 +37,6 @@ final class TrackArt implements TileArt.Family
             default: break; // empty and text are blank: the grid writes a text square's words
         }
     }
-
     /** The lower rail stops short of the upper with a gap each side, and a bracket over each gap. */
     private static void overpass(TilePen p)
     {
@@ -56,10 +50,8 @@ final class TrackArt implements TileArt.Family
         p.g.setClip(clip);
         p.rails("WE");
         p.dashes("WE");
-
         p.g.setColor(Color.BLACK);
         p.g.setStroke(new BasicStroke((float) p.u(3), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-
         for (int side : new int[] {0, 60})
         {
             double sign = side == 0 ? 1 : -1;
@@ -71,7 +63,6 @@ final class TrackArt implements TileArt.Family
             p.g.draw(bracket);
         }
     }
-
     /** A portal with a roof and a round mouth, the rail running out of it to the south. */
     private static void tunnel(TilePen p)
     {
@@ -86,7 +77,6 @@ final class TrackArt implements TileArt.Family
         p.rail("NS", p.at(36), p.s);
         p.dash(p.x0 + p.at(12), p.x1 + 1 + p.at(12), "NS");
     }
-
     /** A straight with a raised step on its north side, edged like the rail. */
     private static void decouple(TilePen p)
     {
@@ -97,7 +87,6 @@ final class TrackArt implements TileArt.Family
         p.fill(Color.BLACK, foot + in, low, x + slant, high + p.e, p.s - x - slant, high + p.e, p.s - foot - in, low);
         p.dashes("WE");
     }
-
     /** An open box with an arrow running into it from the west: the way to another page. */
     private static void link(TilePen p)
     {
