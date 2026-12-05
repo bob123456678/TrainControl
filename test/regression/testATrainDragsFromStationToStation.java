@@ -528,7 +528,7 @@ public class testATrainDragsFromStationToStation
 
             assertEquals(editor.getAutonomyPanel().isDirty(), dirty, "the click that closed the menu left a change to save");
 
-            Mouse.click(f.trackLabel);
+            Mouse.click(arrowSquare());
             Components.drain(8);
 
             assertFalse(asFound.similar(session.snapshotSetup()), "the click after it did not turn the arrow");
@@ -667,13 +667,40 @@ public class testATrainDragsFromStationToStation
         }
     }
 
-    /** Opens a station's menu, then left-clicks plain track, which closes it and must change nothing (OB-568). */
+    /** A square whose plain click turns an arrow, not a station or a train's square (OB-568). */
+    private static LayoutLabel arrowSquare() throws Exception
+    {
+        LayoutGrid grid = gridOf();
+
+        return Components.onTheEventThread(() ->
+        {
+            for (int x = 0; grid.getValueAt(x, 0) != null; x++)
+            {
+                for (int y = 0; grid.getValueAt(x, y) != null; y++)
+                {
+                    TileKey tile = new TileKey(PAGE, x, y);
+
+                    LayoutLabel label = drawnLabel(grid, tile);
+
+                    if (label != null && !session.getStore().isStation(tile) && session.getLocomotiveNameAt(tile) == null
+                        && editor.getAutonomyPanel().clickChangesDirections(tile))
+                    {
+                        return label;
+                    }
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /** Opens a station's menu, then left-clicks a square that turns an arrow, which closes it and must change nothing (OB-568). */
     private static void aClosingClickChangesNothing(Fixture f, org.json.JSONObject asFound, String when)
         throws Exception
     {
         assertNotNull(Mouse.rightClick(f.toLabel, 10000), "a right-click on a station opened no menu");
 
-        Mouse.click(f.trackLabel);
+        Mouse.click(arrowSquare());
         Components.drain(8);
 
         assertNull(Components.popupShowing(), "the click did not close the menu");
