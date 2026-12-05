@@ -33,10 +33,11 @@ public class testTranslationsKeepTheirShape
     private static final Pattern WORD = Pattern.compile("\\p{L}{2,}");
     private static final Pattern KEY_LIKE = Pattern.compile("\\b[a-z]\\w*(?:\\.\\w+)+\\b");
 
-    /** A key literal handed straight to something that shows text: the user then reads the key, not its message. */
+    /** Something that shows text: a key literal anywhere in its arguments is read by the user as the key, not its message. */
     private static final Pattern RAW_SINK = Pattern.compile(
-        "(?:\\bnew\\s+(?:\\w*(?:Exception|Error)|J[A-Z]\\w*)|\\.(?:setText|setToolTipText|setTitle|println|print|append"
-        + "|log|warning|severe|info)|\\bshow(?:Message|Confirm|Option|Input)Dialog\\s*\\([^,()]*,)\\s*\\(?\\s*\"([^\"\\\\]+)\"");
+        "(?:\\bnew\\s+(?:\\w+\\s*\\.\\s*)*(?:\\w*(?:Exception|Error)|J[A-Z]\\w*)|\\.(?:setText|setToolTipText|setTitle"
+        + "|println|print|append|log|warning|severe|info)|\\bshow(?:Message|Confirm|Option|Input)Dialog)\\s*\\(");
+    private static final Pattern LITERAL = Pattern.compile("\"([^\"\\\\\\n]+)\"");
 
     /** What the three shape checks compare: placeholders as a set (a translation may name one twice), the others counted. */
     private static final Map<String, Function<String, Object>> SHAPES = new LinkedHashMap<>();
@@ -56,33 +57,54 @@ public class testTranslationsKeepTheirShape
     /** The prefix of the Routes tab's keys, which the German Fahrstra\u00dfe rule reads alone. */
     private static final String ROUTES_TAB = "route.";
 
-    /** Keys whose text is meant to read as the English does in some language: names, key caps, units, shared words. */
-    private static final Set<String> MEANT_AS_ENGLISH = words(
-        "app.title autolayout.ui.reversible autolayout.ui.tailCrossedVia autolayout.ui.whyColumnStation "
-        + "autosetup.ui.captionFilterFindings autosetup.ui.countErrorsOne autosetup.ui.findingOnPage "
-        + "autosetup.ui.labelLocomotiveRoster autosetup.ui.menuConfigurations autosetup.ui.presetStation "
-        + "autosetup.ui.presetTerminus autosetup.ui.sideW autosetup.ui.stationAnswerNo autosetup.ui.stationName "
-        + "autosetup.ui.stationPriority autosetup.ui.stationsPicked autosetup.ui.testVia "
-        + "autosetup.ui.tooltipMaxTrainLengthKey autosetup.ui.trainTrain autosetup.ui.whyStationOnPage error.generic "
-        + "layout.dimensions layout.route layout.signal layout.signalAddr layout.tunnel "
-        + "layout.ui.errorDownloadFailedWithMessage layout.ui.menuDiagram layout.ui.sidebarPages loc.locomotives "
-        + "loc.multiUnitLinked loc.ui.cropZoom loc.ui.errorLocomotiveEditException loc.ui.labelNotes "
-        + "loc.ui.settingsColumnFn loc.ui.settingsColumnTest loc.ui.settingsMetadata loc.ui.settingsTabMultiUnit "
-        + "loc.ui.settingsTabNotes log.cs3Firmware page.ui.labelDefaultPageName page.ui.pageNo page.ui.plainPageName "
-        + "route.kind.SIGNAL route.reads.route route.reads.signal route.ui.frameColProtocol route.ui.frameName "
-        + "route.ui.id route.ui.route stats.ui.columnLocomotive stats.ui.labelLocomotivePlural "
-        + "stats.ui.labelLocomotiveSingular swing.fileChooser.details swing.fileChooser.detailsTip "
-        + "swing.fileChooser.help swing.fileChooser.homeFolder swing.fileChooser.nameHeader swing.fileChooser.typeHeader "
-        + "swing.optionPane.inputTitle swing.optionPane.messageTitle sync.ui.centralStation sync.ui.name "
-        + "timetable.ui.columnDestination timetable.ui.columnIndex timetable.ui.columnLocomotive "
-        + "timetable.ui.columnStart ui.debug ui.details ui.help ui.images ui.log.markError ui.log.showInfo "
-        + "ui.main.enterButton ui.main.layoutLabel ui.main.pageLabel ui.main.shiftButton ui.main.sortByName "
-        + "ui.main.station ui.main.toolbar.azertyKeyboard ui.main.toolbar.debug ui.main.toolbar.file "
-        + "ui.main.toolbar.help ui.main.toolbar.layouts ui.main.toolbar.locomotives ui.main.toolbar.qwertyKeyboard "
-        + "ui.main.toolbar.qwertzKeyboard ui.main.toolbar.routes ui.main.tooltip.connection ui.name ui.no ui.ok "
-        + "ui.tooltip.Layout ui.tooltip.Log ui.tooltip.Routes "
+    /**
+     * Keys whose text is meant to read as the English does, each as `key = the languages` where it is meant: names, key
+     * caps, units, shared words.  A key is licensed only in the languages listed for it.
+     */
+    private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
+        "app.title = da de es fr it nl pl; autolayout.ui.reversible = es; "
+        + "autolayout.ui.tailCrossedVia = da it nl; autolayout.ui.whyColumnStation = da de nl; "
+        + "autosetup.ui.captionFilterFindings = da de nl; autosetup.ui.countErrorsOne = es; "
+        + "autosetup.ui.findingOnPage = fr; autosetup.ui.labelLocomotiveRoster = fr; "
+        + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl; "
+        + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
+        + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationName = de; "
+        + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "
+        + "autosetup.ui.testVia = da fr it nl; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = da de es fr it nl pl; autosetup.ui.trainTrain = fr; "
+        + "autosetup.ui.whyStationOnPage = fr; error.generic = es; layout.dimensions = da de; "
+        + "layout.route = nl; layout.signal = da de fr; layout.signalAddr = da de fr; "
+        + "layout.tunnel = da de fr nl; layout.ui.errorDownloadFailedWithMessage = es; "
+        + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
+        + "loc.multiUnitLinked = da de es fr it nl pl; loc.ui.cropZoom = da de es fr it nl; "
+        + "loc.ui.errorLocomotiveEditException = es; loc.ui.labelNotes = fr; "
+        + "loc.ui.settingsColumnFn = da de es fr it nl pl; loc.ui.settingsColumnTest = nl; "
+        + "loc.ui.settingsMetadata = da nl; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
+        + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da; page.ui.labelDefaultPageName = fr; "
+        + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr; "
+        + "route.reads.route = nl; route.reads.signal = da de fr; route.ui.frameColProtocol = nl; "
+        + "route.ui.frameName = de; route.ui.id = da de es fr it nl pl; route.ui.route = nl; "
+        + "stats.ui.columnLocomotive = fr; stats.ui.labelLocomotivePlural = fr; "
+        + "stats.ui.labelLocomotiveSingular = fr; swing.fileChooser.details = de nl; "
+        + "swing.fileChooser.detailsTip = de nl; swing.fileChooser.help = nl; "
+        + "swing.fileChooser.homeFolder = it; swing.fileChooser.nameHeader = de; "
+        + "swing.fileChooser.typeHeader = da fr nl; swing.optionPane.inputTitle = it; "
+        + "swing.optionPane.messageTitle = fr; sync.ui.centralStation = nl; sync.ui.name = de; "
+        + "timetable.ui.columnDestination = da fr; timetable.ui.columnIndex = de fr; "
+        + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = da de; ui.debug = da de it; "
+        + "ui.details = de nl; ui.help = nl; ui.images = fr; ui.log.markError = es; "
+        + "ui.log.showInfo = da de es it nl pl; ui.main.enterButton = da nl pl; "
+        + "ui.main.layoutLabel = da de; ui.main.pageLabel = fr; ui.main.shiftButton = da nl pl; "
+        + "ui.main.sortByName = de; ui.main.station = da de es fr it nl pl; "
+        + "ui.main.toolbar.azertyKeyboard = da de es fr it nl pl; ui.main.toolbar.debug = de it; "
+        + "ui.main.toolbar.file = it; ui.main.toolbar.help = nl; ui.main.toolbar.layouts = da de; "
+        + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = da de es fr it nl pl; "
+        + "ui.main.toolbar.qwertzKeyboard = da de es fr it nl pl; ui.main.toolbar.routes = nl; "
+        + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = da de fr it nl pl; "
+        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl;"
         // Not settled: a native reader may want these translated (FR-274)
-        + "autosetup.ui.testColorAmber loc.ui.settingsColumnPreset ui.main.powerON ui.update.download");
+        + "autosetup.ui.testColorAmber = nl; loc.ui.settingsColumnPreset = de; ui.main.powerON = it; "
+        + "ui.update.download = da;");
 
     /**
      * Each language's terms and register, as `language :: what a value must not say :: the rule :: the keys that still
@@ -208,13 +230,14 @@ public class testTranslationsKeepTheirShape
     {
         Map<String, Properties> bundles = bundlesByLanguage();
         Properties english = bundles.remove("en");
-        Set<String> stale = new TreeSet<>(MEANT_AS_ENGLISH);
+        Set<String> stale = new TreeSet<>();
 
-        for (Map.Entry<String, Properties> each : bundles.entrySet())
+        for (Map.Entry<String, Set<String>> each : MEANT_AS_ENGLISH.entrySet())
         {
-            for (String key : MEANT_AS_ENGLISH)
+            for (String language : each.getValue())
             {
-                if (english.getProperty(key, "").equals(each.getValue().getProperty(key))) stale.remove(key);
+                String key = each.getKey();
+                if (!english.getProperty(key, "").equals(bundles.get(language).getProperty(key))) stale.add(language + " " + key);
             }
         }
 
@@ -248,14 +271,29 @@ public class testTranslationsKeepTheirShape
             assertFalse(shapeProblems(shape, english, broken, "de").isEmpty(), shape + " misses a planted defect");
         }
 
-        assertTrue(leftInEnglish(english, clean, "de").isEmpty());
-        assertEquals(leftInEnglish(english, broken, "de"), Collections.singletonList("de plant.words"));
+        Map<String, Set<String>> meant = meant("plant.key = es");
+
+        assertTrue(leftInEnglish(english, clean, "de", meant).isEmpty());
+        assertEquals(leftInEnglish(english, broken, "de", meant), Collections.singletonList("de plant.words"));
+        assertEquals(leftInEnglish(english, properties("plant.key", "Name"), "da", meant),
+            Collections.singletonList("da plant.key"), "a key meant for es was licensed in da");
+        assertTrue(leftInEnglish(english, properties("plant.key", "Name"), "es", meant).isEmpty());
         assertTrue(keyNamesAsText(english, clean, "de").isEmpty());
         assertFalse(keyNamesAsText(english, broken, "de").isEmpty(), "a value saying a key's name went unseen");
 
         assertEquals(rawKeysInSource(Collections.singletonMap("src/Plant.java",
             "        if (x) throw new IllegalStateException(\"plant.words\");\n        I18n.t(\"plant.words\");\n"),
             english.stringPropertyNames()).size(), 1, "a key literal thrown as exception text went unseen");
+
+        for (String line : new String[] {"new javax.swing.JLabel(\"plant.key\");", "showMessageDialog(null, \"x\", \"plant.key\", 0);",
+            "new JLabel(\"Name\", \"plant.key\", 2);"})
+        {
+            assertEquals(rawKeysInSource(Collections.singletonMap("src/Plant.java", line), english.stringPropertyNames()).size(),
+                1, line + " went unseen");
+        }
+
+        assertTrue(rawKeysInSource(Collections.singletonMap("src/Plant.java", "new JLabel(I18n.t(\"plant.key\"));"),
+            english.stringPropertyNames()).isEmpty(), "a looked-up key was flagged");
 
         assertTrue(termProblems(clean, "de").isEmpty());
         assertFalse(termProblems(properties("plant.words", "Klicke, wenn du willst"), "de").isEmpty());
@@ -285,6 +323,12 @@ public class testTranslationsKeepTheirShape
 
     private static List<String> leftInEnglish(Properties english, Properties translated, String language)
     {
+        return leftInEnglish(english, translated, language, MEANT_AS_ENGLISH);
+    }
+
+    private static List<String> leftInEnglish(Properties english, Properties translated, String language,
+        Map<String, Set<String>> meant)
+    {
         List<String> out = new ArrayList<>();
 
         for (String key : new TreeSet<>(english.stringPropertyNames()))
@@ -292,7 +336,7 @@ public class testTranslationsKeepTheirShape
             String value = english.getProperty(key);
             boolean hasWords = WORD.matcher(TAG.matcher(PLACEHOLDER.matcher(value).replaceAll("")).replaceAll("")).find();
 
-            if (hasWords && value.equals(translated.getProperty(key)) && !MEANT_AS_ENGLISH.contains(key))
+            if (hasWords && value.equals(translated.getProperty(key)) && !meant.getOrDefault(key, Collections.emptySet()).contains(language))
             {
                 out.add(language + " " + key);
             }
@@ -322,11 +366,22 @@ public class testTranslationsKeepTheirShape
 
         for (Map.Entry<String, String> file : code.entrySet())
         {
-            Matcher sink = RAW_SINK.matcher(file.getValue());
+            String text = file.getValue();
+            Matcher sink = RAW_SINK.matcher(text);
 
             while (sink.find())
             {
-                if (keys.contains(sink.group(1))) out.add(file.getKey() + ": " + sink.group().trim());
+                String args = topLevelOnly(text.substring(sink.end(), closing(text, sink.end())));
+                Matcher literal = LITERAL.matcher(args);
+
+                while (literal.find())
+                {
+                    if (keys.contains(literal.group(1)))
+                    {
+                        out.add(file.getKey() + ":" + lineOf(text, sink.start()) + ": "
+                            + text.substring(sink.start(), sink.end() + literal.end()).trim());
+                    }
+                }
             }
         }
 
@@ -397,6 +452,68 @@ public class testTranslationsKeepTheirShape
         Matcher m = pattern.matcher(text);
 
         while (m.find()) out.add(m.group());
+
+        return out;
+    }
+
+    /** Where the parenthesis opened just before `from` closes, skipping string literals. */
+    private static int closing(String text, int from)
+    {
+        int end = from;
+
+        for (int depth = 1; end < text.length() && depth > 0; end++)
+        {
+            char c = text.charAt(end);
+
+            if (c == '"') end = Math.max(text.indexOf('"', end + 1), end);
+            else if (c == '(') depth++;
+            else if (c == ')') depth--;
+        }
+
+        return end;
+    }
+
+    /** The arguments with everything inside a nested call blanked: a key there is handed to a helper that asks for it. */
+    private static String topLevelOnly(String args)
+    {
+        StringBuilder out = new StringBuilder();
+        int depth = 0;
+
+        for (int i = 0; i < args.length(); i++)
+        {
+            char c = args.charAt(i);
+
+            if (c == '"' && depth == 0)
+            {
+                int end = args.indexOf('"', i + 1);
+
+                out.append(args, i, end < 0 ? args.length() : end + 1);
+                i = end < 0 ? args.length() : end;
+                continue;
+            }
+
+            if (c == ')') depth--;
+            out.append(depth > 0 ? ' ' : c);
+            if (c == '(') depth++;
+        }
+
+        return out.toString();
+    }
+
+    private static long lineOf(String text, int at)
+    {
+        return text.substring(0, at).chars().filter(c -> c == '\n').count() + 1;
+    }
+
+    /** `key = languages` entries joined by semicolons, as a map from the key to its languages. */
+    private static Map<String, Set<String>> meant(String entries)
+    {
+        Map<String, Set<String>> out = new LinkedHashMap<>();
+
+        for (String entry : entries.split(";"))
+        {
+            if (!entry.trim().isEmpty()) out.put(entry.split("=")[0].trim(), words(entry.split("=")[1]));
+        }
 
         return out;
     }

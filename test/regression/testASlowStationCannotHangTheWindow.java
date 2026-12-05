@@ -104,7 +104,7 @@ public class testASlowStationCannotHangTheWindow
             assertTrue(calls.contains(each.getKey()), each.getKey() + " no longer calls a station read; take it out");
         }
 
-        Set<String> exempt = untimedReads(SourceOf.code(), false);
+        Set<String> exempt = untimedReads(SourceOf.code(), false).keySet();
 
         for (String key : allExemptions()) assertTrue(exempt.contains(key), key + " is exempt and no longer needs it");
     }
@@ -116,7 +116,12 @@ public class testASlowStationCannotHangTheWindow
     @Test
     public void testEveryNetworkReadHasATimeout()
     {
-        Set<String> found = untimedReads(SourceOf.code(), true);
+        List<String> found = new ArrayList<>();
+
+        for (Map.Entry<String, String> each : untimedReads(SourceOf.code(), true).entrySet())
+        {
+            found.add(each.getKey() + " (line " + each.getValue() + ")");
+        }
 
         assertTrue(found.isEmpty(), "a network read can wait forever on a silent station or server:\n    "
             + String.join("\n    ", found) + "\n\nSet connect and read timeouts (CS2File.openWithTimeouts), or, for a"
@@ -138,7 +143,22 @@ public class testASlowStationCannotHangTheWindow
         planted.put("src/org/traincontrol/gui/PlantWindow.java", "class PlantWindow\n{\n    void pressed()\n    {\n"
             + "        CS2File.readPicture(url);\n    }\n\n    ImageIcon getLocIcon(String url, int size);\n}\n");
 
-        assertEquals(untimedReads(planted, true).toString(), "[Plant.java#fetch, Plant.java#socket]");
+        assertEquals(untimedReads(planted, true).keySet().toString(), "[Plant.java#fetch, Plant.java#socket]");
+
+        String zero = "class Zero\n{\n    static void fetch(String u) throws Exception\n    {\n        java.net.URLConnection c ="
+            + " new java.net.URL(u).openConnection();\n        c.setConnectTimeout(1);\n        c.setReadTimeout(0);\n    }\n}\n";
+
+        assertEquals(untimedReads(Collections.singletonMap("src/org/traincontrol/util/Zero.java", zero), true).keySet()
+            .toString(), "[Zero.java#fetch]", "a zero timeout waits forever");
+        assertEquals(untimedReads(Collections.singletonMap("src/org/traincontrol/util/Zero.java", zero.replace("(0)",
+            "(5)")), true).size(), 0);
+
+        // An exemption whose read is now timed is stale
+        String timed = "class NetworkProxy\n{\n    void ReadMessages(java.net.DatagramSocket s) throws Exception\n    {\n"
+            + "        s.setSoTimeout(5);\n        s.receive(null);\n    }\n}\n";
+
+        assertEquals(untimedReads(Collections.singletonMap("src/org/traincontrol/NetworkProxy.java", timed), false).size(),
+            0, "an exempted read that gained a timeout still counts as needing its exemption");
         assertEquals(stationReads(planted).keySet().toString(), "[PlantWindow.java#pressed]");
     }
 
@@ -174,12 +194,13 @@ public class testASlowStationCannotHangTheWindow
     }
 
     /**
-     * The network reads with no timeout, as `File.java#member`: with `exempting`, less the exemptions above; without,
-     * only those an exemption names, so the exemptions can be checked for staleness.
+     * The network reads with no timeout, as `File.java#member` to the line: with `exempting`, less the exemptions above;
+     * without, only those an exemption names that is still untimed, so the exemptions can be checked for staleness.
+     * A timeout of 0 waits forever and does not count.
      */
-    private static Set<String> untimedReads(Map<String, String> code, boolean exempting)
+    private static Map<String, String> untimedReads(Map<String, String> code, boolean exempting)
     {
-        Set<String> found = new LinkedHashSet<>();
+        Map<String, String> found = new LinkedHashMap<>();
 
         for (Map.Entry<String, String> file : code.entrySet())
         {
@@ -195,21 +216,28 @@ public class testASlowStationCannotHangTheWindow
                 String what = read.group();
                 boolean timed;
 
-                if (what.contains("openConnection")) timed = body.contains("setConnectTimeout(")
-                    && body.contains("setReadTimeout(");
+                if (what.contains("openConnection")) timed = sets(body, "setConnectTimeout") && sets(body, "setReadTimeout");
                 else if (what.contains("Socket")) timed = body.matches("(?s).*\\.connect\\s*\\([^;]*,.*")
-                    && body.contains("setSoTimeout(") || CONNECTS_ONLY.containsKey(key) && exempting;
-                else if (what.contains("receive")) timed = body.contains("setSoTimeout(")
-                    || WAITS_BY_DESIGN.containsKey(key) && exempting;
+                    && sets(body, "setSoTimeout");
+                else if (what.contains("receive")) timed = sets(body, "setSoTimeout");
                 else if (what.contains("openStream")) timed = testNothingOnTheEventThreadTakesTheRailwaysMonitor
                     .lineAround(text, read.start()).contains("getResource(");
-                else timed = body.contains("openWithTimeouts(") || LOCAL_PICTURES.containsKey(key) && exempting;
+                else timed = body.contains("openWithTimeouts(");
 
-                if (exempting ? !timed : allExemptions().contains(key)) found.add(key);
+                if (!timed && exempting != allExemptions().contains(key))
+                {
+                    found.putIfAbsent(key, String.valueOf(text.substring(0, read.start()).chars().filter(c -> c == '\n').count() + 1));
+                }
             }
         }
 
         return found;
+    }
+
+    /** Whether the code calls `setter` with something other than a bare 0, which waits forever. */
+    private static boolean sets(String body, String setter)
+    {
+        return Pattern.compile("\\b" + setter + "\\s*\\(\\s*(?!0\\s*\\))").matcher(body).find();
     }
 
     private static Set<String> allExemptions()

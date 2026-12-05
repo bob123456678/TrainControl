@@ -21,6 +21,8 @@
 #   testEditorSurfaceRules            source rules (paint never creates an accessory, ...) by text; only static calls
 #   core.testMessageBundles           the 8 bundles hold the same keys and escapes (properties files only)
 #   core.testMessagesStayShort        bundle value lengths
+#   core.testTranslationsKeepTheirShape  translations keep placeholders, tags, terms; no key name shown as text (bundles, src)
+#   regression.testASlowStationCannotHangTheWindow  network reads set timeouts; window calls onto station reads listed (src)
 # A guard that opens a window (ui.* classes) is not here; the merge check runs it.
 
 set -u
@@ -40,7 +42,8 @@ CLASSES="regression.testEveryTestIsInTheBattery regression.testNoNewCopies regre
 regression.testBlankLinesStayLean regression.testTestSleepsOnlyGoDown regression.testJavadocsAreAttached
 regression.testEveryDialogHasARealParent regression.testEveryMessageKeyIsAskedFor
 regression.testEveryScenarioIsUsedAndSaysSo regression.testEditorSurfaceRules
-core.testMessageBundles core.testMessagesStayShort"
+core.testMessageBundles core.testMessagesStayShort core.testTranslationsKeepTheirShape
+regression.testASlowStationCannotHangTheWindow"
 
 started=$(date +%s)
 failed=0
