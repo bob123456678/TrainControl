@@ -186,9 +186,7 @@ public class MarklinAccessory extends Accessory
                 this.lastEchoAt = System.nanoTime();
                 this.actuationConfirmed = true;
 
-                // Wake anyone waiting for a CS-confirmed actuation (e.g. autonomy path validation).
-                // A dedicated monitor (not Locomotive.accessoryMonitor) so existing accessoryMonitor
-                // waiters are undisturbed, and it fires only now that the confirmed state is current.
+                // Wakes path validation; its own monitor, so Locomotive.accessoryMonitor's waiters are undisturbed.
                 synchronized (Accessory.actuationConfirmedMonitor)
                 {
                     Accessory.echoes++;
@@ -222,7 +220,7 @@ public class MarklinAccessory extends Accessory
             // this.network.getGUI().repaintSwitches();
         }
 
-        // Under this monitor, so a forgotten accessory is confirmed only by an echo after this command (OB-567)
+        // A forgotten accessory counts only echoes after this command, which this monitor orders (OB-567)
         if (this.confirmAfterNextCommand) this.confirmAfterNextCommand = this.actuationConfirmed = false;
         this.network.exec(new CS2Message(
             CS2Message.CMD_ACC_SWITCH,
