@@ -6,7 +6,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.widgets.TileArt;
 
 /**
@@ -207,25 +206,20 @@ public class testTileArt
     }
 
     /**
-     * A kind no family draws yet is today's picture, turned and sized as LayoutDiagramComponent draws it; one with no
-     * picture draws nothing and says so; empty and text squares are blank.
+     * Every kind is drawn in code now (FR-232 1c); a kind no family draws and with no picture draws nothing and says so;
+     * empty and text squares are blank.
      *
-     * MUTATION: in `TileArt.paint`, return without drawing when no family draws the kind.
+     * MUTATION: in `TileArt.paint`, return true without drawing when no family draws the kind.
      */
     @Test
-    public void testAKindNotYetDrawnIsTodaysPicture() throws Exception
+    public void testAKindWithNoArtDrawsNothing() throws Exception
     {
         assertTrue(TileArt.drawn("curve"));
-        assertFalse(TileArt.drawn("signal"));
-
-        BufferedImage today = new BufferedImage(60, 60, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = today.createGraphics();
-        g.drawImage(LayoutDiagramComponent.getImage("signal_active.png", 60, 1), 0, 0, null);
-        g.dispose();
-        assertTrue(same(TileArt.image("signal", 1, 1, 60), today, 0, 0), "an active signal is today's picture");
+        assertTrue(TileArt.drawn("lamp"));
+        assertFalse(TileArt.drawn("no such kind"));
 
         BufferedImage nothing = new BufferedImage(30, 30, BufferedImage.TYPE_INT_ARGB);
-        g = nothing.createGraphics();
+        Graphics2D g = nothing.createGraphics();
         assertFalse(TileArt.paint(g, "no such kind", 0, 0, 0, 0, 30));
         g.dispose();
 
@@ -237,5 +231,39 @@ public class testTileArt
                 for (int x = 0; x < blank.getWidth(); x++) assertEquals(blank.getRGB(x, y), 0, "a blank square");
             }
         }
+    }
+    /**
+     * An active sensor's red arrows come alone, turned as its square, and are exactly the active square's red:
+     * LayoutLabel can draw them unfaded without cutting them out of the picture.  Other kinds have none.
+     *
+     * MUTATION: in `TileArt.arrows`, leave out the turn (`return art`).
+     */
+    @Test
+    public void testASensorsArrowsComeAlone()
+    {
+        for (String kind : new String[] {"s88", "s88_curve", "s88_double_curve"})
+        {
+            for (int turn = 0; turn < 4; turn++)
+            {
+                BufferedImage arrows = TileArt.arrows(kind, turn, 60), square = TileArt.image(kind, 1, turn, 60);
+                int solid = 0;
+
+                for (int i = 0; i < 3600; i++)
+                {
+                    int a = arrows.getRGB(i % 60, i / 60), q = square.getRGB(i % 60, i / 60);
+                    String where = kind + " turn " + turn + " at (" + i % 60 + ", " + i / 60 + ")";
+
+                    if (a >>> 24 == 255) solid++;
+                    if (a >>> 24 == 255) assertEquals(Integer.toHexString(q), Integer.toHexString(a), where);
+                    else assertNotEquals(Integer.toHexString(q), "ffe60000", where + ": left out");
+                }
+
+                assertTrue(solid > 100, kind + " turn " + turn + ": " + solid + " arrow pixels");
+            }
+        }
+
+        BufferedImage none = TileArt.arrows("straight", 0, 30);
+
+        for (int i = 0; i < 900; i++) assertEquals(none.getRGB(i % 30, i / 30), 0, "a straight has no arrows");
     }
 }

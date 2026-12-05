@@ -16,8 +16,7 @@ import java.time.ZoneId;
 public class Conversion
 {
     /**
-     * Formats a duration given in MILLISECONDS as h:mm:ss.  The name says seconds but every caller passes milliseconds;
-     * documented rather than renamed, because the method is public and a silent rename is a worse trap.
+     * Formats a duration in MILLISECONDS as h:mm:ss, as every caller passes; the public name stays.
      *
      * @param ms the duration in milliseconds
      * @return h:mm:ss
@@ -41,15 +40,6 @@ public class Conversion
         long h = (seconds / (60 * 60));
         
         return String.format("%d:%02d", h,m);
-    }
-    
-    public static String convertSecondsToDate(long timestamp)
-    {
-        if (timestamp == 0) return I18n.f("ui.never");
-        
-        LocalDateTime i = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime();
-         
-        return i.toString().split("T")[0];
     }
     
     public static String convertSecondsToDatetime(long timestamp)
