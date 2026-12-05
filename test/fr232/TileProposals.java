@@ -12,7 +12,7 @@ import javax.imageio.ImageIO;
 
 /**
  * FR-232 check-in: throwaway Java2D drawings of track squares (today's bitmaps beside simplified designs drawn in code).
- * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european | photo]
+ * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european | photo | rays]
  */
 public class TileProposals
 {
@@ -31,6 +31,7 @@ public class TileProposals
         if (a.length > 3 && a[3].equals("lampposts")) { lampPosts(); return; }
         if (a.length > 3 && a[3].equals("european")) { europeanLamps(); return; }
         if (a.length > 3 && a[3].equals("photo")) { photoLamps(); return; }
+        if (a.length > 3 && a[3].equals("rays")) { photoRays(); return; }
         sameLook();
         proposals();
     }
@@ -697,7 +698,8 @@ public class TileProposals
         "Modern LED, slim head on an arm", "Platform post, long tube light", "Canopy pendant, dish over a globe",
         "Car headlamp, beam when lit", "Yard floodlight, tall mast", "Wall bracket, hanging lantern",
         "Photo lamp, faithful (head tilted)", "Photo lamp, head level", "Photo lamp, short mast and big head",
-        "Photo lamp, head facing right", "Photo lamp, no base disc", "Photo lamp, thick lower mast"};
+        "Photo lamp, head facing right", "Photo lamp, no base disc", "Photo lamp, thick lower mast",
+        "Design 6, with thin rays when lit", "Design 14, with thin rays when lit"};
     /** Lamp state forced in the layout strips (-1 = as stateFor). */
     static int FORCE_LAMP = -1;
 
@@ -752,6 +754,19 @@ public class TileProposals
         public BufferedImage draw(String k, int s, int st, int o, int opt)
         {
             boolean lit = st == 1;
+            if (opt == 29 || opt == 30) // designs 6 and 14 with thin rays when lit
+            {
+                BufferedImage b = LAMP_PART == 1 ? new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB) : draw(k, s, st, o, opt == 29 ? 6 : 14);
+                if (!lit || LAMP_PART == 2) return b;
+                Graphics2D g = b.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                AffineTransform at = AffineTransform.getScaleInstance(s, s);
+                if (opt == 29) thinRays(g, s, at, 0.67, 0.27, 0.16, 0.17, false, 0.07, 30, 60, 90, 120, 150);
+                else thinRays(g, s, at, 0.67, 0.52, 0.22, 0.19, false, 0.07, 45, 75, 105, 135, 165);
+                g.dispose();
+                return b;
+            }
             return canvas(s, 0, g ->
             {
                 float t = (float) lampT(s);
@@ -1157,7 +1172,7 @@ public class TileProposals
     static void photoLamp(Graphics2D g, int s, int opt, boolean lit)
     {
         double[] p = PHOTO[opt - 23];
-        double th = Math.toRadians(p[0]), ax = p[1], ay = p[2], L = p[3], ch = p[4], gh = p[5], t = lampT(s);
+        double th = Math.toRadians(p[0]), ax = p[1], ay = p[2], L = p[3], ch = p[4], gh = p[5];
         if (p[8] == 1) { g.translate(s, 0); g.scale(-1, 1); }
         AffineTransform head = AffineTransform.getScaleInstance(s, s);
         head.translate(ax, ay); head.rotate(th);
@@ -1172,18 +1187,7 @@ public class TileProposals
             if (p[7] == 1) g.fill(poly(s, mx - 0.055, 0.885, mx + 0.055, 0.885, mx + 0.04, 0.50, mx - 0.04, 0.50));
             if (p[6] == 1) g.fill(u(s, new Ellipse2D.Double(mx - 0.13, 0.83, 0.26, 0.10)));
         }
-        if (!lit || LAMP_PART == 2) return;
-        double cx = (gx0 + gx1) / 2, cy = gy0 + gh / 2, a = (gx1 - gx0) / 2 + 0.07, b = gh / 2 + 0.07;
-        for (int pass = 0; pass < 2; pass++)
-        {
-            g.setColor(pass == 0 ? Color.BLACK : YELLOW);
-            g.setStroke(new BasicStroke((float) (pass == 0 ? t * 2.4 : t * 1.1), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            for (double deg : new double[]{150, 120, 90, 60})
-            {
-                double an = Math.toRadians(deg), x = cx + a * Math.cos(an), y = cy + b * Math.sin(an);
-                g.draw(head.createTransformedShape(new Line2D.Double(x, y, x + 0.08 * Math.cos(an), y + 0.08 * Math.sin(an))));
-            }
-        }
+        if (lit && LAMP_PART != 2) thinRays(g, s, head, (gx0 + gx1) / 2, gy0 + gh / 2, (gx1 - gx0) / 2, gh / 2, true, 0.08, 180, 150, 120, 90, 60);
     }
 
     /** Fewest pixels between the rays of the lit square and its edge (rays drawn alone). */
@@ -1199,24 +1203,45 @@ public class TileProposals
         return m;
     }
 
-    /** FR-232: the photo lamp's variants beside designs 6 and 14 (sheet L); 30 px at 3x and page 1 Main strips (sheet M). */
+    /** FR-232: the photo lamp's variants (sheet L), their 30 px at 3x and page 1 Main strips (sheet M). */
     static void photoLamps() throws IOException
     {
-        int gap = 8, left = 250, rowH = 120 + 26, sizesW = 0, first = 23, last = 28;
-        for (int sz : SIZES) sizesW += sz + gap;
-        int groupW = 3 * sizesW + 2 * 16;
-        Sheet sh = new Sheet("L", "Lamp modeled on Adam's photo; designs 6 and 14 first in each block", left + 2 * groupW + 30 + 20, 70 + 18 + (last - first + 1) * rowH + 40);
-        int y = 66;
+        Sheet l = new Sheet("L", "Lamp modeled on Adam's photo; designs 6 and 14 first in each block", 250 + 2 * photoGroupW() + 50, 1100);
+        l.crop(photoRows(l, 66, 23, 24, 25, 26, 27, 28) + 10);
+        l.save("fr232-L-photo-lamp.png");
+        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
+        String[] best = System.getProperty("best", "25,28").split(",");
+        Sheet m = new Sheet("M", "Lamp modeled on Adam's photo: 30 px at 3x, and among neighbors on page 1 Main", Math.max(20 + 8 * 208, 20 + 3 * (7 * 60 + 20)), 3000);
+        m.crop(photoStrips(m, 66, reg, new int[]{6, 14, 23, 24, 25, 26, 27, 28}, new int[]{14, Integer.parseInt(best[0].trim()), Integer.parseInt(best[1].trim())}, 0, 1) + 10);
+        m.save("fr232-M-photo-lamp-strips.png");
+    }
+
+    /** FR-232: thin straight rays on designs 25 and 28 and on designs 6 and 14 (29 and 30), on one sheet N. */
+    static void photoRays() throws IOException
+    {
+        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
+        Sheet n = new Sheet("N", "Thin straight rays (lit only): designs 25 and 28, and 6 and 14 with rays as 29 and 30", 250 + 2 * photoGroupW() + 50, 3000);
+        int y = photoRows(n, 66, 25, 28, 29, 30);
+        n.crop(photoStrips(n, y, reg, new int[]{6, 14, 25, 28, 29, 30}, new int[]{29, 25, 28}, 1) + 10);
+        n.save("fr232-N-thin-rays.png");
+    }
+
+    static int photoGroupW() { int w = 0; for (int sz : SIZES) w += sz + 8; return 3 * w + 2 * 16; }
+
+    /** Rows of design 6, design 14 and each design at 30/46/60/120, off then lit, with its lit yellow count; returns the next y. */
+    static int photoRows(Sheet sh, int y, int... designs)
+    {
+        int left = 250, groupW = photoGroupW();
         for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
             sh.label(x, y + 10, (st == 0 ? "normal (off)" : "active (lit)") + ": design 6, design 14, then the variant; 30/46/60/120 each");
         y += 18;
-        for (int d = first; d <= last; d++)
+        for (int d : designs)
         {
             String[] words = LAMP_NAMES[d].split(", ", 2);
             LAMP_PART = 2;
             int glass = litPixels(d);
             LAMP_PART = 0;
-            int all = litPixels(d), edge = rayClearance(d, 30);
+            int all = litPixels(d);
             for (int sz : SIZES) System.out.println(d + " at " + sz + ": rays clear the edge by " + rayClearance(d, sz) + " px");
             System.out.println(d + ": " + all + " yellow px at 30 (glass " + glass + ")");
             sh.label(20, y + 40, d + ".");
@@ -1224,7 +1249,7 @@ public class TileProposals
             sh.small(46, y + 56, words[1]);
             sh.tiny(46, y + 76, "lit at 30 px: " + all + " yellow px");
             sh.tiny(46, y + 90, "glass " + glass + ", rays " + (all - glass) + " (6: " + litPixels(6) + ", 14: " + litPixels(14) + ")");
-            sh.tiny(46, y + 104, "rays " + edge + " px from the edge at 30 px");
+            sh.tiny(46, y + 104, "rays " + rayClearance(d, 30) + " px from the edge at 30 px");
             for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
             {
                 int xx = x;
@@ -1233,49 +1258,63 @@ public class TileProposals
                     {
                         sh.tile(LAMP.draw("lamp", sz, st, 0, pass == 0 ? 6 : pass == 1 ? 14 : d), xx, y + (120 - sz), 1);
                         sh.tiny(xx, y + 132, sz == 30 ? (pass == 0 ? "6" : pass == 1 ? "14" : "" + d) : sz + " px");
-                        xx += sz + gap;
+                        xx += sz + 8;
                     }
             }
-            y += rowH;
+            y += 146;
         }
-        sh.crop(y + 10);
-        sh.save("fr232-L-photo-lamp.png");
+        return y;
+    }
 
-        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
-        String[] best = System.getProperty("best", "25,28").split(",");
-        int cols = reg.x1 - reg.x0 + 1, rws = reg.y1 - reg.y0 + 1;
-        Sheet m = new Sheet("M", "Lamp modeled on Adam's photo: 30 px at 3x, and among neighbors on page 1 Main", Math.max(20 + 8 * 208, 20 + 3 * (cols * 60 + 20)), 3000);
-        y = 66;
-        m.label(20, y + 10, "Each design's 30 px square drawn 3x larger (nearest neighbor), off then lit");
+    /** Each design's 30 px square at 3x (off, lit), then page 1 Main strips at 30 and 60 px in the given lamp states; returns the next y. */
+    static int photoStrips(Sheet sh, int y, Region reg, int[] big, int[] strips, int... states) throws IOException
+    {
+        int cols = reg.x1 - reg.x0 + 1, rws = reg.y1 - reg.y0 + 1, x = 20;
+        sh.label(20, y + 10, "Each design's 30 px square drawn 3x larger (nearest neighbor), off then lit");
         y += 20;
-        int x = 20;
-        for (int d : new int[]{6, 14, 23, 24, 25, 26, 27, 28})
+        for (int d : big)
         {
-            m.small(x, y + 12, d + ". " + (d < 23 ? LAMP_NAMES[d].split(", ")[0] : LAMP_NAMES[d].split(", ", 2)[1]));
-            for (int st = 0; st < 2; st++) m.tile(LAMP.draw("lamp", 30, st, 0, d), x + st * 94, y + 18, 3);
+            sh.small(x, y + 12, d + ". " + (d < 23 ? LAMP_NAMES[d].split(", ")[0] : LAMP_NAMES[d].split(", ", 2)[1]));
+            for (int st = 0; st < 2; st++) sh.tile(LAMP.draw("lamp", 30, st, 0, d), x + st * 94, y + 18, 3);
             x += 208;
         }
         y += 90 + 40;
         List<Map<String, Object>> page = load(reg.file);
         for (int s : new int[]{30, 60})
-            for (int lit = 0; lit < 2; lit++)
+            for (int lit : states)
             {
                 FORCE_LAMP = lit;
-                m.label(20, y + 14, "Among neighbors at " + s + " px, lamp " + (lit == 0 ? "off" : "lit") + ": " + reg.note);
+                sh.label(20, y + 14, "Among neighbors at " + s + " px, lamp " + (lit == 0 ? "off" : "lit") + ": " + reg.note);
                 y += 18;
                 x = 20;
-                for (int r = 0; r < 3; r++)
+                for (int opt : strips)
                 {
-                    int opt = r == 0 ? 14 : Integer.parseInt(best[r - 1].trim());
-                    m.small(x, y + 12, "Design " + opt + (s == 30 ? "" : ": " + LAMP_NAMES[opt]));
-                    m.tile(context(page, reg, s, LAMP, opt), x, y + 18, 1);
+                    sh.small(x, y + 12, "Design " + opt + (s == 30 ? "" : ": " + LAMP_NAMES[opt]));
+                    sh.tile(context(page, reg, s, LAMP, opt), x, y + 18, 1);
                     x += cols * s + 20;
                 }
                 y += 18 + rws * s + 18;
             }
         FORCE_LAMP = -1;
-        m.crop(y + 10);
-        m.save("fr232-M-photo-lamp-strips.png");
+        return y;
+    }
+
+    /** Thin tapered rays (yellow, thin black edge) at the given angles around a glass of half sizes a, b at cx, cy, a gap beyond it. */
+    static void thinRays(Graphics2D g, int s, AffineTransform at, double cx, double cy, double a, double b, boolean box, double len, double... deg)
+    {
+        double A = a + 0.07, B = b + 0.07, w1 = Math.max(1.6, 0.03 * s) / s, w0 = 0.35 * w1;
+        List<Shape> rays = new ArrayList<>();
+        for (double d : deg)
+        {
+            double c = Math.cos(Math.toRadians(d)), n = Math.sin(Math.toRadians(d));
+            double r = box ? Math.min(A / Math.max(1e-9, Math.abs(c)), B / Math.max(1e-9, Math.abs(n))) : 1 / Math.sqrt(c * c / (A * A) + n * n / (B * B));
+            double x0 = cx + r * c, y0 = cy + r * n, x1 = x0 + len * c, y1 = y0 + len * n;
+            rays.add(at.createTransformedShape(poly(1, x0 - n * w0 / 2, y0 + c * w0 / 2, x1 - n * w1 / 2, y1 + c * w1 / 2, x1 + n * w1 / 2, y1 - c * w1 / 2, x0 + n * w0 / 2, y0 - c * w0 / 2)));
+        }
+        g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) Math.max(0.8, s / 80.0), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        for (Shape r : rays) g.draw(r);
+        g.setColor(YELLOW);
+        for (Shape r : rays) g.fill(r);
     }
 
     static void lamps() throws IOException
