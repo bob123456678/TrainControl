@@ -18147,10 +18147,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
 
-    /**
-     * Searches the cards off the event thread, then draws them on it.  A search that throws ends the pass unless `full`
-     * (the layout is being replaced; the next refresh catches up); `full` draws that card as "did not search".
-     */
+    /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */
     private void searchThenDraw(java.util.List<AutonomyLocomotiveStatus> panels, boolean full)
     {
         AutonomyRenderer.submit(() ->
@@ -18168,11 +18165,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     if (!full)
                     {
+                        // The layout is being replaced underneath us; the next refresh catches up.
                         this.model.log(e);
                         return;
                     }
 
-                    // Entered, or the card sat blank until something else repainted the whole list.
+                    // Entered as "did not search", or the card sat blank until something else repainted the list.
                     found.put(panel, null);
                     if (this.model.isDebug()) this.model.log(e);
                 }
