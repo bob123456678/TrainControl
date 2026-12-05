@@ -8,8 +8,7 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 /**
- * The lamp, Adam's design 44 (FR-232): a mast on the left with a gooseneck into a long head reaching right, gray glass
- * under the head, yellow when lit with four rays below it.  Coordinates are fractions of the square, mirrored.
+ * The lamp, Adam's design 44 (FR-232): mast left, head reaching right, its glass gray off and yellow lit with four rays.
  */
 final class LampArt implements TileArt.Family
 {
@@ -28,6 +27,7 @@ final class LampArt implements TileArt.Family
     {
         int s = p.s;
         boolean lit = state == 1;
+        // In fractions of the square, mirrored so the mast stands left.
         AffineTransform square = new AffineTransform(-s, 0, 0, s, s, 0), head = new AffineTransform(square);
         head.translate(NECK_X, NECK_Y);
         head.rotate(TILT);
