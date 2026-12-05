@@ -17210,7 +17210,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                             // Report the outcome: a timetable that gave up part way looked like one that finished. A
                             // graceful stop is not a failure and is not reported.
-                            final boolean completed = running.executeClaimedTimetable(running.stopsOrdered());
+                            final boolean completed = running.executeTimetable();
                             final int stoppedAt = running.getUnfinishedTimetablePathIndex();
 
                             if (!completed && !this.gracefulStopRequested)
@@ -17336,7 +17336,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             {
                                 try
                                 {
-                                    starting.runClaimedLocomotives();
+                                    starting.runLocomotives();
                                 }
                                 finally
                                 {

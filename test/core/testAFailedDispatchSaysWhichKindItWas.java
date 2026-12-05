@@ -209,8 +209,8 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run claimed and then stopped, before its thread gets going, starts nothing: Graceful Stop is offered from the
      * claim on, and a stop pressed then counts, for full autonomy and for a timetable alike.
      *
-     * MUTATION: in `Layout.runClaimedLocomotives`, take out `if (!this.running) return;`.  And: in
-     * `Layout.executeTimetableInternal`, take out `!this.running ||`.  And: there, the `stopLocomotives()` for no entry.
+     * MUTATION: in `Layout.takeTheClaim`, `return this.running;` to `return true;`.  And: in
+     * `Layout.executeTimetableInternal`, take out the `stopLocomotives()` for no entry.
      */
     @Test
     public void testAStopAfterTheClaimStartsNothing() throws Exception
@@ -223,14 +223,14 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed");
         layout.stopLocomotives();
-        layout.runClaimedLocomotives();
+        layout.runLocomotives();
 
         assertFalse(LOGGED.contains(I18n.f("autolayout.infoAutonomousLocomotiveStarted", train.getName())),
             "a run stopped after its claim started its trains: " + tail());
 
         assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed again");
         layout.stopLocomotives();
-        layout.executeClaimedTimetable(layout.stopsOrdered());
+        layout.executeTimetable();
 
         assertFalse(LOGGED.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 1)),
             "a timetable stopped after its claim started: " + tail());

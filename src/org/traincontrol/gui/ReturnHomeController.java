@@ -171,7 +171,7 @@ final class ReturnHomeController extends SettledQuestion
                 this.ui.timetableTab().repaintTimetable();
 
                 // Blocks until every train has arrived, not merely until the last one set off
-                final boolean completed = layout.executeClaimedTimetable(stopsAtPress);
+                final boolean completed = layout.executeTimetable(stopsAtPress);
 
                 // Asked outright rather than trusting the boolean: one occupancy read; a paused train is not short
                 // (FR-117)

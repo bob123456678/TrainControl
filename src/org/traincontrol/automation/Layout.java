@@ -1656,7 +1656,7 @@ public class Layout
         }
     }
 
-    /** Ends a run its railway can no longer dispatch, saying why unless a stop came first. */
+    /** Ends a run its railway can no longer dispatch, saying why unless stopped already. */
     private void endTheRun(String why)
     {
         synchronized (this.stopLock)
@@ -1755,10 +1755,12 @@ public class Layout
         return (least + Math.round(Math.random() * (most - least))) * 1000L;
     }
     
+    /** A door's claim (claimRun) no run has taken up yet; guarded by stopLock. */
+    private boolean claimed;
+
     /**
-     * Claims the railway in one step, so a second run door is refused: false while a run or a train holds it, or a
-     * staging flow does and `staging` is false.  A run's claim sets `running`, so a graceful stop from then on counts.
-     * A staging flow claims with `staging` twice: first to plan, then its run.
+     * Claims the railway in one step: false while a run, a train or (unless `staging`) a staging flow holds it.  A run's
+     * claim sets `running`, so a graceful stop counts from then on; a staging flow claims to plan, then its run.
      */
     public boolean claimRun(boolean staging)
     {
@@ -1766,29 +1768,35 @@ public class Layout
         {
             if (this.isRunning() || this.stagingInProgress && !staging) return false;
             if (staging && !this.stagingInProgress) this.stagingInProgress = true;
-            else this.running = true;
+            else this.running = this.claimed = true;
             return true;
         }
     }
 
-    /**
-     * Starts locomotives as configured, unless the railway is already claimed (claimRun)
-     */
-    public void runLocomotives()
+    /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
+    private boolean takeTheClaim()
     {
-        if (this.claimRun(false)) this.runClaimedLocomotives();
-        else this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        synchronized (this.stopLock)
+        {
+            final boolean doors = this.claimed;
+            final boolean now = doors ? this.running : this.claimRun(false);
+
+            this.claimed = false;
+            if (doors || now) return now;
+        }
+        this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        return false;
     }
 
     /**
-     * Starts the run claimRun claimed; a stop since the claim starts nothing.
+     * Starts locomotives as configured, on a door's claim or one made here
      */
-    public void runClaimedLocomotives()
+    public void runLocomotives()
     {
+        if (!this.takeTheClaim()) return;
+
         // Every run holds to the configuration's route list, unless its Activate Routes box is off
         if (this.control != null) this.control.applyAutonomyRouteActivations();
-
-        if (!this.running) return;
 
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
@@ -3317,7 +3325,7 @@ public class Layout
                 return false;
             }
 
-            // A railway retired since the outer check commands nothing.
+            // Retired since the outer check
             if (!this.isCurrentLayout()) return false;
             // Moved only from where this dispatch found it: another may have moved it since.
             if (stood != null && !loc.equals(stood.getCurrentLocomotive()))
@@ -4013,7 +4021,7 @@ public class Layout
             {
             while(running)
             {                
-                // A railway made invalid or retired refuses every dispatch, so the run ends, said once.
+                // A railway made invalid or retired refuses every dispatch
                 if (!this.isValid() || !this.isCurrentLayout())
                 {
                     this.endTheRun(this.isValid() ? "autolayout.infoRunEndedRetired" : "autolayout.infoRunEndedInvalid");
@@ -5146,8 +5154,7 @@ public class Layout
      *
      * @return false if a move was abandoned because its path would not clear.  Reachable in BOTH
      *         modes: sequential gives up after a few attempts, parallel after TIMETABLE_STUCK_MS of
-     *         being refused, or where the railway was already claimed (claimRun).  A graceful stop is not an
-     *         abandonment and returns true.
+     *         being refused, or where the railway is busy.  A graceful stop is not an abandonment and returns true.
      */
     public boolean executeTimetable()
     {
@@ -5159,16 +5166,8 @@ public class Layout
      */
     public boolean executeTimetable(int stopsAtChoice)
     {
-        if (this.claimRun(false)) return executeClaimedTimetable(stopsAtChoice);
-        this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
-        return false;
-    }
+        if (!this.takeTheClaim()) return !this.isRunning();
 
-    /**
-     * The same on a railway claimRun claimed: a stop since the claim starts nothing.
-     */
-    public boolean executeClaimedTimetable(int stopsAtChoice)
-    {
         // As runLocomotives: the route list holds for the run
         if (this.control != null) this.control.applyAutonomyRouteActivations();
 
@@ -5198,11 +5197,11 @@ public class Layout
 
         this.timetableStoppedBecause = null;
 
-        // Not after a stop since the claim, nor one ordered since the run was chosen: the count is asked under
-        // stopLock, so a Yes cannot fall between.
+        // Not after a stop ordered since the run was chosen: the count is asked under stopLock, so a Yes cannot fall
+        // between.
         synchronized (this.stopLock)
         {
-            if (!this.running || this.stopsOrdered.get() != stopsAtChoice)
+            if (this.stopsOrdered.get() != stopsAtChoice)
             {
                 this.stopLocomotives();
 
@@ -7409,7 +7408,7 @@ public class Layout
         if (point == null || this.control == null) return;
 
         // Only while trains are being run on the railway in use, so arranging it by hand throws no real signals.
-        // isRunning, not isAutoRunning: a hand-driven train's arrival still protects its platform.
+        // isRunning: a hand-driven train's arrival still protects its platform.
         if (!this.isRunning() || !this.isCurrentLayout()) return;
 
         List<String> accessories = point.getProtectingSignals();

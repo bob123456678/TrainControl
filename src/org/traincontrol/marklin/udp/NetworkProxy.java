@@ -191,7 +191,7 @@ public class NetworkProxy
 
     // Whether the connect's pass, the first sync's with a model, has been asked; and begun before setModel, unasked
     private boolean connectAsked;
-    private boolean connectBegun;
+    private final java.util.concurrent.atomic.AtomicBoolean connectBegun = new java.util.concurrent.atomic.AtomicBoolean();
 
     private long askEnded;
 
@@ -761,10 +761,9 @@ public class NetworkProxy
 
         synchronized (this.overtaken)
         {
-            begun = this.connectBegun;
+            begun = this.connectBegun.getAndSet(false);
             holding = begun || !this.connectAsked;
             this.connectAsked = true;
-            this.connectBegun = false;
         }
 
         if (!begun) beginAsk(holding);
@@ -777,14 +776,8 @@ public class NetworkProxy
      */
     public void beginTheConnectPass()
     {
-        synchronized (this.overtaken)
-        {
-            if (this.connectAsked) return;
-            this.connectAsked = true;
-            this.connectBegun = true;
-        }
         this.learnsDevices = true;
-        beginAsk(true);
+        if (this.connectBegun.compareAndSet(false, true)) beginAsk(true);
     }
 
     /**
