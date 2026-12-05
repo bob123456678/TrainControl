@@ -18,7 +18,7 @@ public final class TileArt
         boolean draws(String kind);
         void draw(TilePen pen, String kind, int state);
     }
-    private static final Family[] FAMILIES = {new TrackArt(), new LampArt()};
+    private static final Family[] FAMILIES = {new TrackArt(), new SwitchArt(), new LampArt()};
     private static final String[] STATES = {"", "_active", "_active2"};
     private TileArt()
     {

@@ -6,9 +6,11 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.gui.widgets.TileArt;
@@ -26,6 +28,9 @@ public class testTilesLookAsTheyDid
     private static final List<String> numbers = new ArrayList<>();
 
     private static final List<String[]> track = new ArrayList<>();
+
+    /** The switch family's rows, for its own contact sheet (B). */
+    private static final List<String[]> switches = new ArrayList<>();
 
     private static void looksAsItDid(String kind, int states) throws Exception
     {
@@ -57,7 +62,9 @@ public class testTilesLookAsTheyDid
         File folder = new File(System.getenv("TC_SCRATCH"), "fr232-tiles");
         folder.mkdirs();
         Files.write(new File(folder, "track-match.tsv").toPath(), numbers, StandardCharsets.UTF_8);
+        track.removeAll(switches);
         TileMatch.sheet(new File(folder, "A-track.png"), 'A', "Track", track);
+        if (!switches.isEmpty()) TileMatch.sheet(new File(folder, "B-switches.png"), 'B', "Switches", switches);
     }
 
     /** MUTATION: make the rail 2 px wider in `TilePen` (`h = ... + 2`). */
@@ -415,5 +422,35 @@ public class testTilesLookAsTheyDid
         }
 
         assertTrue(misses.isEmpty(), "the train marker does not look as it did: " + misses);
+    }
+    /** The switch family's kinds (FR-232 1b). */
+    @DataProvider
+    public static Object[][] switchKinds()
+    {
+        return Arrays.stream(("switch_left switch_right switch_y threeway crossswitch custom_scissors custom_perm_left"
+            + " custom_perm_right custom_perm_scissors custom_perm_threeway custom_perm_y").split(" "))
+            .map(kind -> new Object[] {kind}).toArray(Object[][]::new);
+    }
+
+    /**
+     * Each switch kind looks as it did in each of its states, one run per kind; its rows go on the switch family's
+     * sheet (B).
+     *
+     * MUTATION: in `SwitchArt.ROADS`, change one kind's roads (the left switch's states "SW" then "NS", the fixed Y
+     * switch "NW NE", ...): that kind's run fails.
+     */
+    @Test(dataProvider = "switchKinds")
+    public void testEachSwitchKindLooksAsItDid(String kind) throws Exception
+    {
+        int from = track.size(), states = kind.equals("threeway") ? 3 : kind.startsWith("custom_perm") ? 1 : 2;
+
+        try
+        {
+            looksAsItDid(kind, states);
+        }
+        finally
+        {
+            switches.addAll(track.subList(from, track.size()));
+        }
     }
 }

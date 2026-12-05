@@ -60,6 +60,8 @@ public final class TileMatch
             case "running_train": return new int[] {0x1a1c20};
             case "running_train_paused": return new int[] {0xa1a1a1};
             case "running_train_shape": return new int[] {0x000000};
+            case "switch_left": case "switch_right": case "switch_y": case "threeway": case "crossswitch":
+            case "custom_scissors": return new int[] {0x000000, 0x666666, 0x999999, 0xcccccc};
             default: return new int[] {0x000000, 0x666666, 0x999999};
         }
     }

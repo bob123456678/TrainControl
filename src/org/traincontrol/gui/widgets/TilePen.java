@@ -11,6 +11,8 @@ final class TilePen
 {
     /** Where the 30-pixel art's gray differs from the larger sets', the lighter one at every size (D303). */
     static final Color EDGE = new Color(0x666666), DASH = new Color(0x999999);
+    /** A switch's unset road, the same at every size. */
+    static final Color UNSET = new Color(0xcccccc);
     final Graphics2D g;
     /** The square, the rail's width and top, its edge lines, and the dash's height, first and last pixel. */
     final int s, h, top, e, hin, x0, x1;
@@ -47,6 +49,23 @@ final class TilePen
         for (String road : roads) if (!straight(road)) g.fill(chord(road));
         for (String road : roads) if (straight(road)) span(road, 0, s, top, h, EDGE);
         for (String road : roads) if (straight(road)) span(road, 0, s, top + e, h - 2 * e, Color.BLACK);
+    }
+    /** Whole roads, rails and dashes, the chords' dashes under the straights as well. */
+    void roads(String... roads)
+    {
+        for (boolean straights : new boolean[] {false, true})
+        {
+            String[] these = Arrays.stream(roads).filter(road -> straight(road) == straights).toArray(String[]::new);
+            rails(these);
+            dashes(these);
+        }
+    }
+    /** A switch's unset roads: each a plain band as wide as the rail, no edge lines and no dash. */
+    void unset(String... roads)
+    {
+        for (String road : roads) if (straight(road)) span(road, 0, s, top, h, UNSET);
+        g.setColor(UNSET);
+        for (String road : roads) if (!straight(road)) g.fill(chord(road));
     }
     /** A straight rail from {@code from} to {@code to} along it. */
     void rail(String road, int from, int to)
