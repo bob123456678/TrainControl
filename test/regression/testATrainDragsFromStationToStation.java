@@ -883,12 +883,12 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
+        liftAndCarry(f);
+
         org.json.JSONObject asFound = session.snapshotSetup();
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
         {
-            liftAndCarry(f);
-
             Point there = pointOn(f.toLabel, f.fromLabel);
 
             // Only Escape lets go at once
