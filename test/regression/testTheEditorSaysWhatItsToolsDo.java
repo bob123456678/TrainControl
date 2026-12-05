@@ -566,8 +566,8 @@ public class testTheEditorSaysWhatItsToolsDo
         javax.swing.SwingUtilities.invokeAndWait(() -> banner.show(refusal));
         final int plain = lingerOf(banner);
 
-        assertTrue(refused < plain && refused <= 3000, "the refusal \"" + refusal + "\" stays " + refused
-            + " ms, the same words as a notice " + plain + " ms");
+        assertTrue(refused == plain / 2 && refused >= 3000, "the refusal \"" + refusal + "\" stays " + refused
+            + " ms, not half of the same words as a notice (" + plain + " ms) and at least 3 s");
     }
 
     /** How long the banner leaves what it says now before it fades. */
