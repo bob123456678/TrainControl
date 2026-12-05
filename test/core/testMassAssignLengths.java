@@ -1919,11 +1919,12 @@ public class testMassAssignLengths
     /** Starts the named mass-assign walk of the panel on the event thread without waiting for it, as its menu item does. */
     private static void startTheWalk(final AutonomyEditorPanel panel, String name) throws Exception
     {
-        final java.lang.reflect.Method walk = Reflect.method(AutonomyEditorPanel.class, name);
+        final Object assign = Reflect.get(AutonomyEditorPanel.class, panel, "massAssignment");
+        final java.lang.reflect.Method walk = Reflect.method(assign.getClass(), name);
 
         javax.swing.SwingUtilities.invokeLater(() ->
         {
-            try { walk.invoke(panel); } catch (Exception e) { throw new RuntimeException(e); }
+            try { walk.invoke(assign); } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
 

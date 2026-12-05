@@ -1458,7 +1458,7 @@ public class AutonomyEditorPanel extends JPanel
 
             boolean leftOut = session != null && session.getStore().getExcludedPages().contains(page);
 
-            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignLengths());
+            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignment.massAssignLengths());
 
             massAssign.setEnabled(piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0);
 
@@ -1474,7 +1474,8 @@ public class AutonomyEditorPanel extends JPanel
             int stationsToLimit = session == null ? 0 : session.stationsWithoutAMaximumOn(page).size();
 
             massAssignMaximum =
-                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"), () -> massAssignMaxTrainLengths());
+                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"),
+                    () -> massAssignment.massAssignMaxTrainLengths());
 
             massAssignMaximum.setEnabled(stationsToLimit > 0);
 
@@ -1490,7 +1491,8 @@ public class AutonomyEditorPanel extends JPanel
             // Never grayed, the count in its label (MT-533: *"This option should never be greyed out completely (show
             // the number of missing trains in parens)"*).
             massAssignTrains = item(
-                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure), () -> massAssignTrainLengths());
+                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure),
+                () -> massAssignment.massAssignTrainLengths());
 
             massAssignTrains.setName("massAssignTrainLengths");
 
@@ -3091,11 +3093,6 @@ public class AutonomyEditorPanel extends JPanel
         return null;
     }
 
-    void promptNumber(TileKey tile, String key, String promptKey, int unset)
-    {
-        prompts.promptNumber(tile, key, promptKey, unset);
-    }
-
     String applyNumber(TileKey tile, String key, String entered, int unset)
     {
         return prompts.applyNumber(tile, key, entered, unset);
@@ -4150,7 +4147,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (!keyActsOn(tile, this::offersAMaximumTrainLength, "autosetup.ui.infoNotAStationHere")) return;
 
-        promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
+        prompts.promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
             "autolayout.ui.promptEnterMaxTrainLength", 0);
     }
 
@@ -4255,11 +4252,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
 
         return null;
-    }
-
-    void promptLinkName(TileKey tile)
-    {
-        prompts.promptLinkName(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
@@ -4444,11 +4436,6 @@ public class AutonomyEditorPanel extends JPanel
         say(hint, why);
 
         JOptionPane.showMessageDialog(owner(), why);
-    }
-
-    private String addGuardSignal(Guard guard, TileKey station, TileKey signal, boolean redraw)
-    {
-        return signalPairing.addGuardSignal(guard, station, signal, redraw);
     }
 
     String signalAddresses(List<TileKey> signals)
@@ -4925,7 +4912,7 @@ public class AutonomyEditorPanel extends JPanel
             Guard guard = signalForGuard;
 
             // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
-            String refused = addGuardSignal(guard, station, tile, true);
+            String refused = signalPairing.addGuardSignal(guard, station, tile, true);
 
             // Said before the list comes back over it (MT-505).
             if (refused != null) refuseGuard(refused);
@@ -6706,24 +6693,9 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    private void massAssignLengths()
-    {
-        massAssignment.massAssignLengths();
-    }
-
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";
     static final String MAXIMA_TITLE = "autosetup.ui.menuMassAssignMaxTrainLengths";
     static final String TRAINS_TITLE = "autosetup.ui.menuMassAssignTrainLengths";
-
-    private void massAssignMaxTrainLengths()
-    {
-        massAssignment.massAssignMaxTrainLengths();
-    }
-
-    private void massAssignTrainLengths()
-    {
-        massAssignment.massAssignTrainLengths();
-    }
 
     /** Whether a typed train length is one the railway takes: 1 to the locomotive menu's maximum. */
     public static boolean acceptsATrainLength(int units)

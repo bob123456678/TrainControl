@@ -375,7 +375,7 @@ final class EditorTileMenus
         if (component != null && (component.isLink()
             || component.getType() == LayoutDiagramComponent.componentType.TUNNEL))
         {
-            menu.add(editor.item(I18n.t("autosetup.ui.menuSetName"), () -> editor.promptLinkName(target)));
+            menu.add(editor.item(I18n.t("autosetup.ui.menuSetName"), () -> editor.prompts.promptLinkName(target)));
         }
 
         // On the square's own menu (OB-013): a length belongs to any square, not only a station.  Offered where
