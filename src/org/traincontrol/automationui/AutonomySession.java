@@ -1,6 +1,7 @@
 package org.traincontrol.automationui;
 
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 
@@ -30,6 +31,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.Landing;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.Run;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -562,6 +564,7 @@ public class AutonomySession
         graph = new TileGraph(pages, store.getExcludedPages());
 
         store.applyTo(graph);
+        store.setSignalLookup(this::guardAt);
 
         // A square brought to its arrows is written back to the setup (OB-351), as is each square of a run (OB-361)
         Map<TileKey, Map<RouteId, Direction>> brought = graph.getNormalizedToArms();
@@ -4055,10 +4058,104 @@ public class AutonomySession
         return store.isStation(station) ? store.getProtectingSignal(station) : null;
     }
 
-    /** The squares of every signal protecting a station, in the order they were paired. */
+    /** Every square on any page carrying the address of a signal protecting a station (FR-326). */
     public List<TileKey> getProtectingSignals(TileKey station)
     {
-        return store.isStation(station) ? store.getProtectingSignals(station) : new ArrayList<TileKey>();
+        return squaresOf(getExitGuards(station));
+    }
+
+    /** The signals protecting a station, by address (FR-326); none for a square that is not a station. */
+    public List<GuardSignal> getExitGuards(TileKey station)
+    {
+        return store.isStation(station) ? store.getExitGuards(station) : new ArrayList<GuardSignal>();
+    }
+
+    /** The signals guarding the way into a station, by address (FR-326); none for a square that is not a station. */
+    public List<GuardSignal> getEntryGuards(TileKey station)
+    {
+        return store.isStation(station) ? store.getEntryGuards(station) : new ArrayList<GuardSignal>();
+    }
+
+    /** A signal's address or protocol edited on the diagram: every guard picked on its square follows (FR-326). */
+    public boolean signalReaddressed(TileKey square, int address, Accessory.accessoryDecoderType protocol)
+    {
+        boolean changed = store.readdressSignal(square, address, protocol);
+
+        if (changed) touched();
+
+        return changed;
+    }
+
+    /** Replaces a station's exit guards, by address (FR-326). */
+    public void setExitGuards(TileKey station, List<GuardSignal> guards)
+    {
+        store.setExitGuards(station, guards);
+        touched();
+    }
+
+    /** Replaces a station's entry guards, by address (FR-326). */
+    public void setEntryGuards(TileKey station, List<GuardSignal> guards)
+    {
+        store.setEntryGuards(station, guards);
+        touched();
+    }
+
+    /** The accessory on a square of any page, as a guard picked there; null where there is none with an address. */
+    public GuardSignal guardAt(TileKey square)
+    {
+        LayoutDiagramComponent component = componentOn(square);
+
+        return component == null || !component.isAccessory() || component.getAddress() <= 0 ? null
+            : new GuardSignal(component.getAddress(), component.getProtocol(), square);
+    }
+
+    /** Every square on any page whose accessory has a guard's address and protocol, page by page (FR-326). */
+    public List<TileKey> squaresOf(GuardSignal guard)
+    {
+        List<TileKey> out = new ArrayList<>();
+
+        if (guard.address <= 0)
+        {
+            if (componentOn(guard.square) != null) out.add(guard.square);
+
+            return out;
+        }
+
+        for (LayoutDiagram page : pages)
+        {
+            for (LayoutDiagramComponent component : page.getAll())
+            {
+                if (component.isAccessory() && component.getAddress() == guard.address
+                    && component.getProtocol() == guard.protocol)
+                {
+                    out.add(new TileKey(page.getName(), component.getX(), component.getY()));
+                }
+            }
+        }
+
+        return out;
+    }
+
+    /** The squares of all these guards, each once. */
+    private List<TileKey> squaresOf(List<GuardSignal> guards)
+    {
+        Set<TileKey> out = new LinkedHashSet<>();
+
+        for (GuardSignal guard : guards) out.addAll(squaresOf(guard));
+
+        return new ArrayList<>(out);
+    }
+
+    private LayoutDiagramComponent componentOn(TileKey square)
+    {
+        if (square == null) return null;
+
+        for (LayoutDiagram page : pages)
+        {
+            if (page.getName().equals(square.getPage())) return page.getComponent(square.getX(), square.getY());
+        }
+
+        return null;
     }
 
     /** Pairs a station with a signal; a null signal unpairs. */
@@ -4075,10 +4172,10 @@ public class AutonomySession
         touched();
     }
 
-    /** The squares of every signal guarding the way into a station (FR-096). */
+    /** Every square on any page carrying the address of a signal guarding the way into a station (FR-096, FR-326). */
     public List<TileKey> getEntrySignals(TileKey station)
     {
-        return store.isStation(station) ? store.getEntrySignals(station) : new ArrayList<TileKey>();
+        return squaresOf(getEntryGuards(station));
     }
 
     /** Replaces every signal guarding the way into a station (FR-096); empty or null unpairs. */
@@ -4096,40 +4193,32 @@ public class AutonomySession
             tilesWhere((key, point) -> Boolean.FALSE.equals(point.opt("active"))));
     }
     /**
-     * Which accessories protect each station, by name: the running layout commands accessories, the store pairs
-     * squares.  Signals gone or without an address are left out.
+     * Which accessories protect each station, by name: the running layout commands accessories by name, the store keeps
+     * addresses (FR-326), on the diagram or not.  A guard with no address is left out.
      */
     public Map<TileKey, List<String>> protectingSignalNames()
     {
-        return signalNames(stationsOnly(store.getProtectingSignals()));
+        return signalNames(stationsOnly(store.getExitGuards()));
     }
 
     /** @return the entry-guard pairings (FR-096) as station square to accessory names */
     public Map<TileKey, List<String>> entrySignalNames()
     {
-        return signalNames(stationsOnly(store.getEntrySignals()));
+        return signalNames(stationsOnly(store.getEntryGuards()));
     }
 
-    /** Pairings as station square to accessory names, leaving out signals that have gone or have no address. */
-    private Map<TileKey, List<String>> signalNames(Map<TileKey, List<TileKey>> pairings)
+    /** Pairings as station square to accessory names, each once, leaving out guards with no address. */
+    private Map<TileKey, List<String>> signalNames(Map<TileKey, List<GuardSignal>> pairings)
     {
         Map<TileKey, List<String>> out = new LinkedHashMap<>();
 
-        if (graph == null) return out;
-
-        for (Map.Entry<TileKey, List<TileKey>> pair : pairings.entrySet())
+        for (Map.Entry<TileKey, List<GuardSignal>> pair : pairings.entrySet())
         {
             List<String> names = new ArrayList<>();
 
-            for (TileKey tile : pair.getValue())
+            for (GuardSignal guard : pair.getValue())
             {
-                LayoutDiagramComponent signal = graph.getTiles().get(tile);
-
-                if (signal == null || signal.getAccessory() == null) continue;
-
-                String name = signal.getAccessory().getName();
-
-                if (!names.contains(name)) names.add(name);
+                if (guard.address > 0 && !names.contains(guard.accessoryName())) names.add(guard.accessoryName());
             }
 
             if (!names.isEmpty()) out.put(pair.getKey(), names);
@@ -5544,7 +5633,7 @@ public class AutonomySession
         {
             if (!store.isStation(tile)) continue;
 
-            if (store.getProtectingSignals(tile).isEmpty()) out.add(tile);
+            if (store.getExitGuards(tile).isEmpty()) out.add(tile);
         }
 
         return out;
@@ -5584,7 +5673,7 @@ public class AutonomySession
         return out;
     }
 
-    /** Stations whose paired signal no longer resolves to an accessory, which the build drops silently. */
+    /** Stations with a guard known by its square alone that carries no accessory with an address, so nothing is thrown. */
     private Set<TileKey> signalsThatAreGone()
     {
         Set<TileKey> out = new LinkedHashSet<>();
@@ -5592,33 +5681,36 @@ public class AutonomySession
         if (graph == null) return out;
 
         // Any of them, not all: one gone signal leaves one approach unprotected.  Both guards (FR-096); stations only.
-        Map<TileKey, List<TileKey>> both = new LinkedHashMap<>(stationsOnly(store.getProtectingSignals()));
-
-        for (Map.Entry<TileKey, List<TileKey>> entry : stationsOnly(store.getEntrySignals()).entrySet())
+        for (Map<TileKey, List<GuardSignal>> guards : Arrays.asList(stationsOnly(store.getExitGuards()),
+            stationsOnly(store.getEntryGuards())))
         {
-            List<TileKey> merged = new ArrayList<>(both.containsKey(entry.getKey())
-                ? both.get(entry.getKey()) : Collections.<TileKey>emptyList());
+            for (Map.Entry<TileKey, List<GuardSignal>> pair : guards.entrySet())
+            {
+                // Not a station on an excluded page: the graph lacks it
+                if (store.getExcludedPages().contains(pair.getKey().getPage())) continue;
 
-            for (TileKey signal : entry.getValue()) if (!merged.contains(signal)) merged.add(signal);
-
-            both.put(entry.getKey(), merged);
+                if (pair.getValue().stream().anyMatch(guard -> guard.address <= 0)) out.add(pair.getKey());
+            }
         }
 
-        for (Map.Entry<TileKey, List<TileKey>> pair : both.entrySet())
+        return out;
+    }
+
+    /** Stations against the names of their guards on no page (FR-326): kept and still thrown, so only said. */
+    private Map<TileKey, String> guardsNotOnTheDiagram()
+    {
+        Map<TileKey, String> out = new LinkedHashMap<>();
+
+        for (Map<TileKey, List<GuardSignal>> guards : Arrays.asList(stationsOnly(store.getExitGuards()),
+            stationsOnly(store.getEntryGuards())))
         {
-            // Not a station on an excluded page: the graph lacks it, so its signal would read as gone.
-            if (store.getExcludedPages().contains(pair.getKey().getPage())) continue;
-
-            // A signal on an excluded page IS gone from the build, so it is reported: never silence this warning
-            // wrongly.
-            for (TileKey tile : pair.getValue())
+            for (Map.Entry<TileKey, List<GuardSignal>> pair : guards.entrySet())
             {
-                LayoutDiagramComponent signal = graph.getTiles().get(tile);
-
-                if (signal == null || signal.getAccessory() == null)
+                for (GuardSignal guard : pair.getValue())
                 {
-                    out.add(pair.getKey());
-                    break;
+                    if (guard.address <= 0 || !squaresOf(guard).isEmpty()) continue;
+
+                    out.merge(pair.getKey(), guard.accessoryName(), (was, name) -> was + ", " + name);
                 }
             }
         }
@@ -5896,6 +5988,8 @@ public class AutonomySession
             guardsOnBothLists(), guards.entryOffTheWayIn, guards.exitOnNoRoute, guards.exitCrossed, guards.exitOnTheWayIn,
             restrictionsToList());
 
+        found.addAll(AutonomyChecks.checkGuardsNotOnTheDiagram(guardsNotOnTheDiagram()));
+
         // Said, not refused
         found.addAll(AutonomyChecks.checkTrainsFacingTrackTowardsThem(reducer, trainsFacingTrackTowardsThem()));
         Set<TileKey> endsOfLines = stationsAtTheEndOfALine();
@@ -6043,17 +6137,20 @@ public class AutonomySession
 
         if (graph == null) return out;
 
-        Map<TileKey, List<TileKey>> exits = stationsOnly(store.getProtectingSignals());
+        Map<TileKey, List<GuardSignal>> exits = stationsOnly(store.getExitGuards());
 
-        for (Map.Entry<TileKey, List<TileKey>> entry : stationsOnly(store.getEntrySignals()).entrySet())
+        for (Map.Entry<TileKey, List<GuardSignal>> entry : stationsOnly(store.getEntryGuards()).entrySet())
         {
             if (store.getExcludedPages().contains(entry.getKey().getPage()) || !exits.containsKey(entry.getKey())) continue;
 
-            for (TileKey signal : entry.getValue())
+            for (GuardSignal guard : entry.getValue())
             {
-                if (exits.get(entry.getKey()).contains(signal))
+                TileKey signal = guard.square != null ? guard.square : squaresOf(guard).stream().findFirst().orElse(null);
+
+                if (signal != null && exits.get(entry.getKey()).stream().anyMatch(guard::sameDecoder))
                 {
-                    out.computeIfAbsent(entry.getKey(), k -> new LinkedHashMap<>()).put(signal, signalName(signal));
+                    out.computeIfAbsent(entry.getKey(), k -> new LinkedHashMap<>()).put(signal, guard.address > 0
+                        ? guard.accessoryName() : signalName(signal));
                 }
             }
         }
@@ -6121,9 +6218,9 @@ public class AutonomySession
             commands.add(accessories);
         }
 
-        Set<TileKey> stations = new LinkedHashSet<>(store.getEntrySignals().keySet());
+        Set<TileKey> stations = new LinkedHashSet<>(store.getEntryGuards().keySet());
 
-        stations.addAll(store.getProtectingSignals().keySet());
+        stations.addAll(store.getExitGuards().keySet());
 
         for (TileKey station : stations)
         {
@@ -6137,9 +6234,12 @@ public class AutonomySession
             // A station no route reaches or leaves is cut off, which its own check says
             if (in.isEmpty() && outOf.isEmpty()) continue;
 
-            for (TileKey signal : nonNull(store.getEntrySignals().get(station)))
+            // By address, at one square carrying it (FR-326); a guard on no page is said on its own
+            for (GuardSignal guard : store.getEntryGuards(station))
             {
-                if (!graph.getTiles().containsKey(signal)) continue;
+                TileKey signal = onTheBuild(guard);
+
+                if (signal == null) continue;
 
                 if (!commandedBy(accessoryOf(signal), in, commands))
                 {
@@ -6147,9 +6247,11 @@ public class AutonomySession
                 }
             }
 
-            for (TileKey signal : nonNull(store.getProtectingSignals().get(station)))
+            for (GuardSignal guard : store.getExitGuards(station))
             {
-                if (!graph.getTiles().containsKey(signal)) continue;
+                TileKey signal = onTheBuild(guard);
+
+                if (signal == null) continue;
 
                 String accessory = accessoryOf(signal);
 
@@ -6170,7 +6272,7 @@ public class AutonomySession
                     TileKey leaving = named.get(from[i]);
 
                     if (leaving == null || !store.isStation(leaving)
-                        || !nonNull(store.getProtectingSignals().get(leaving)).contains(signal)) comingIn.add(i);
+                        || store.getExitGuards(leaving).stream().noneMatch(guard::sameDecoder)) comingIn.add(i);
                 }
 
                 // No route at all is noticed only off the station's own track, where it shows occupancy
@@ -6247,6 +6349,14 @@ public class AutonomySession
         for (Integer edge : edges) if (commands.get(edge).contains(accessory)) return true;
 
         return false;
+    }
+
+    /** The first square in the build carrying a guard's address, or null. */
+    private TileKey onTheBuild(GuardSignal guard)
+    {
+        for (TileKey square : squaresOf(guard)) if (graph.getTiles().containsKey(square)) return square;
+
+        return null;
     }
 
     /** The accessory a signal's square carries, or null: routes command accessories by name. */

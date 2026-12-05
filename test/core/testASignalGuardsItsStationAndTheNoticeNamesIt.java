@@ -742,6 +742,259 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         javax.swing.SwingUtilities.invokeAndWait(() -> { });
     }
 
+    /**
+     * A guard's square deleted, by the track editor (exit) or found gone at a save (entry), keeps the guard by its
+     * address (FR-326): the run still throws it, the file keeps it, nothing reports it dropped, and the check says it
+     * is not on the diagram as information, never as a warning.
+     *
+     * MUTATION: `clearGoneSquares` dropping the guard instead of clearing its square.
+     */
+    @Test
+    public void testAGuardWhoseSquareIsDeletedIsKeptByAddress() throws Exception
+    {
+        session.open(Arrays.asList(pageWithTwoSignals()));
+
+        TileKey station = onMain(1, 1);
+
+        session.setStation(station, true);
+        session.setProtectingSignal(station, onMain(2, 1));
+        session.setEntrySignals(station, Arrays.asList(onMain(3, 1)));
+        session.forgetTiles(Arrays.asList(onMain(2, 1)));
+        session.save();
+
+        AutonomySession reopened = new AutonomySession(layout);
+        reopened.open(Arrays.asList(pageWithoutSignals()));
+
+        org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report = reopened.save();
+
+        assertTrue(report.getDroppedTileProperties().isEmpty(),
+            "a guard kept by its address was reported as dropped: " + report.getDroppedTileProperties());
+
+        AutonomySession third = new AutonomySession(layout);
+        third.open(Arrays.asList(pageWithoutSignals()));
+
+        assertEquals(third.protectingSignalNames().get(station), Arrays.asList("Signal 21"),
+            "the exit guard whose square was deleted is gone from the run, or did not survive the file");
+        assertEquals(third.entrySignalNames().get(station), Arrays.asList("Signal 22"),
+            "the entry guard whose square was deleted is gone from the run, or did not survive the file");
+
+        String built = third.buildConfiguration();
+
+        assertTrue(built.contains("\"Signal 21\"") && built.contains("\"Signal 22\""),
+            "the built configuration the run reads does not name both guards: " + built);
+
+        session = third;
+
+        assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.SIGNAL_GONE),
+            "a guard kept by its address is warned about as gone");
+        assertEquals(findingsAbout("autosetup.ui.checkGuardNotOnTheDiagram", station), 1,
+            "nothing says the station's guards are not on the diagram");
+    }
+
+    /**
+     * A signal drawn later on a guard's deleted square does not become the guard (FR-326): the guard keeps its own
+     * address, and the new signal's square is not shown as the guard's.
+     *
+     * MUTATION: `GuardMapKept.forget` leaving the square on the guard.
+     */
+    @Test
+    public void testASignalDrawnOnADeletedGuardsSquareIsNotTheGuard() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+
+        session.open(Arrays.asList(page));
+
+        TileKey station = onMain(1, 1);
+
+        session.setStation(station, true);
+        session.setProtectingSignal(station, onMain(2, 1));
+        session.forgetTiles(Arrays.asList(onMain(2, 1)));
+
+        Diagrams.put(page, componentType.SIGNAL, 2, 1, 0, 50, 0);
+        wire(page, 2, 1, 50);
+        session.rebuild();
+
+        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 21"),
+            "the guard did not keep its own address once a new signal was drawn on its old square");
+        assertFalse(session.getProtectingSignals(station).contains(onMain(2, 1)),
+            "the new signal's square is shown as the guard's");
+    }
+
+    /**
+     * One address on two squares and on a second page: every square is the guard's, and the run names it once
+     * (FR-326).
+     *
+     * MUTATION: `AutonomySession.squaresOf` returning only the square the guard was picked on.
+     */
+    @Test
+    public void testOneAddressOnSeveralSquaresIsShownEverywhereAndThrownOnce() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+
+        Diagrams.put(page, componentType.SIGNAL, 3, 1, 0, 21, 0);
+        wire(page, 3, 1, 21);
+
+        LayoutDiagram far = aSecondPage();
+
+        Diagrams.put(far, componentType.SIGNAL, 2, 1, 0, 21, 0);
+        wire(far, 2, 1, 21);
+
+        session.open(Arrays.asList(page, far));
+
+        TileKey station = onMain(1, 1);
+
+        session.setStation(station, true);
+        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1), onMain(3, 1)));
+
+        assertEquals(session.getProtectingSignals(station),
+            Arrays.asList(onMain(2, 1), onMain(3, 1), new TileKey("far", 2, 1)),
+            "not every square carrying the guard's address is shown as the guard");
+        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 21"),
+            "one address on several squares is sent more than once");
+    }
+
+    /**
+     * MM2 88 and DCC 88 both on the diagram: a guard picked on the DCC one stays DCC through the file and in the run,
+     * also once its square is gone (FR-326).
+     *
+     * MUTATION: `GuardMapKept.write` leaving the protocol out.
+     */
+    @Test
+    public void testADccGuardStaysDcc() throws Exception
+    {
+        LayoutDiagram page = pageOnDisk();
+
+        page.addComponent(componentType.SIGNAL, 2, 1, 0, 0, 88, 0, accessoryDecoderType.MM2, null);
+        page.addComponent(componentType.SIGNAL, 3, 1, 0, 0, 88, 0, accessoryDecoderType.DCC, null);
+        wire(page, 2, 1, 88);
+        page.getComponent(3, 1).setAccessory(new org.traincontrol.marklin.MarklinAccessory(null, 88,
+            org.traincontrol.base.Accessory.accessoryType.SIGNAL, accessoryDecoderType.DCC, "Signal 88 DCC", false, 0));
+
+        session.open(Arrays.asList(page));
+
+        TileKey station = onMain(1, 1);
+
+        session.setStation(station, true);
+        session.setProtectingSignal(station, onMain(3, 1));
+        session.save();
+
+        AutonomySession reopened = new AutonomySession(layout);
+        reopened.open(Arrays.asList(pageWithoutSignals()));
+        reopened.save();
+
+        assertEquals(reopened.protectingSignalNames().get(station), Arrays.asList("Signal 88 DCC"),
+            "the DCC guard is not DCC after the file, with its square gone");
+    }
+
+    /**
+     * An old setup, squares only, loads with every guard's address filled in from its square, and the next save writes
+     * it (FR-326).
+     *
+     * MUTATION: `setSignalLookup` not filling in guards that have no address.
+     */
+    @Test
+    public void testAnOldSetupGainsItsGuardsAddresses() throws Exception
+    {
+        File folder = new File(layout, "config/autonomy");
+
+        assertTrue(folder.mkdirs() || folder.isDirectory(), "could not create " + folder);
+
+        Files.write(new File(folder, "setup.json").toPath(),
+            ("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:2,1\"}}").getBytes(StandardCharsets.UTF_8));
+
+        session.open(Arrays.asList(pageWithTwoSignals()));
+        session.save();
+
+        org.json.JSONObject written = new org.json.JSONObject(new String(
+            Files.readAllBytes(new File(folder, "setup.json").toPath()), StandardCharsets.UTF_8));
+        String shared = written.has("shared") ? written.get("shared").toString() : written.toString();
+
+        assertTrue(shared.contains("\"stationSignalAddresses\"") && shared.contains("\"address\":21"),
+            "the old setup's guard was not given its address: " + shared);
+        assertTrue(shared.contains("\"stationSignals\":{\"1:1,1\":\"1:2,1\"}"),
+            "the square list older builds read changed shape: " + shared);
+    }
+
+    /**
+     * A square list an older build changed no longer matches the squares recorded with the addresses: the older build's
+     * list is taken, its addresses read from the diagram (FR-326).
+     *
+     * MUTATION: `GuardMapKept.read` taking the recorded guards whatever the square list says.
+     */
+    @Test
+    public void testAnOlderBuildsChangedGuardsAreTaken() throws Exception
+    {
+        File folder = new File(layout, "config/autonomy");
+
+        assertTrue(folder.mkdirs() || folder.isDirectory(), "could not create " + folder);
+
+        Files.write(new File(folder, "setup.json").toPath(), ("{\"stations\": [\"1:1,1\"], \"stationSignals\": "
+            + "{\"1:1,1\": \"1:3,1\"}, \"stationSignalAddresses\": {\"1:1,1\": [{\"address\": 21, \"protocol\": \"MM2\", "
+            + "\"square\": \"1:2,1\"}]}}").getBytes(StandardCharsets.UTF_8));
+
+        session.open(Arrays.asList(pageWithTwoSignals()));
+
+        assertEquals(session.protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 22"),
+            "the guard an older build changed was not taken");
+    }
+
+    /**
+     * A guard signal's address and protocol edited in the track diagram editor: the guard follows (FR-326), through the
+     * call `LayoutEditor.editAddress` makes.
+     *
+     * MUTATION: `readdressSignal` leaving the guard as it was.
+     */
+    @Test
+    public void testAGuardFollowsItsSignalsNewAddress() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+
+        session.open(Arrays.asList(page));
+
+        TileKey station = onMain(1, 1);
+
+        session.setStation(station, true);
+        session.setProtectingSignal(station, onMain(2, 1));
+
+        page.getComponent(2, 1).setLogicalAddress(77, accessoryDecoderType.DCC, false);
+        page.getComponent(2, 1).setProtocol(accessoryDecoderType.DCC);
+        AutonomySession.class.getMethod("signalReaddressed", TileKey.class, int.class, accessoryDecoderType.class)
+            .invoke(session, onMain(2, 1), 77, accessoryDecoderType.DCC);
+
+        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 77 DCC"),
+            "the guard did not follow its signal's new address");
+    }
+
+    /** Deleting a station still drops its guards (FR-326): kept by address, but only while the station is. */
+    @Test
+    public void testDeletingAStationDropsItsGuards() throws Exception
+    {
+        session.open(Arrays.asList(pageWithTwoSignals()));
+
+        TileKey station = onMain(1, 1);
+
+        session.setStation(station, true);
+        session.setProtectingSignal(station, onMain(2, 1));
+        session.setEntrySignals(station, Arrays.asList(onMain(3, 1)));
+        session.forgetTiles(Arrays.asList(station, onMain(2, 1), onMain(3, 1)));
+        session.setStation(station, true);
+
+        assertNull(session.protectingSignalNames().get(station), "a deleted station kept its exit guard");
+        assertNull(session.entrySignalNames().get(station), "a deleted station kept its entry guard");
+    }
+
+    /** `pageWithTwoSignals` with both signals deleted. */
+    private LayoutDiagram pageWithoutSignals() throws IOException
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
+
+        Diagrams.feedback(page, 1, 1, 5, 11);
+        Diagrams.feedback(page, 4, 1, 6, 12);
+        page.setPageId("1");
+
+        return page;
+    }
+
     /** A second page, "far", with one sensor on it. */
     private LayoutDiagram aSecondPage() throws IOException
     {

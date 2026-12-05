@@ -2887,6 +2887,15 @@ public class LayoutEditor extends PositionAwareJFrame
                     
                     layout.addComponent(lc, grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]);
                     lc.setProtocol(addressPopup.getProtocol());
+
+                    // A guard picked on this square follows its new address (FR-326)
+                    AutonomySession autonomy = parent.getAutonomySession();
+
+                    if (autonomy != null && !lc.isLink() && autonomy.signalReaddressed(new TileGraph.TileKey(layout.getName(),
+                        grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]), lc.getAddress(), lc.getProtocol()))
+                    {
+                        rememberAutonomy(autonomy);
+                    }
                     
                     this.resetClipboard();
                 }

@@ -35,6 +35,7 @@ import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.Util;
 import org.json.JSONException;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Accessory;
 
 /**
  * What the diagram cannot say: names, stations, lengths, directions, and where the locomotives go.  Geometry is
@@ -200,10 +201,10 @@ public class AutonomyCompanionStore
     private final Map<TileKey, TileKey> portals = new LinkedHashMap<>();
 
     /**
-     * The signals protecting each station, square to squares.  Paired by hand (the nearest signal is not always the
-     * protecting one); several per station; a bare string is still read as one.
+     * The signals protecting each station, paired by hand (the nearest signal is not always the protecting one); several
+     * per station, kept by address so a guard outlives its square (FR-326).
      */
-    private final Map<TileKey, List<TileKey>> stationSignals = new LinkedHashMap<>();
+    private final Map<TileKey, List<GuardSignal>> stationSignals = new LinkedHashMap<>();
 
     /** Squares whose occupancy makes a station unavailable (FR-001), resolved to a Point name only when built. */
     private final Map<TileKey, List<TileKey>> blockedPoints = new LinkedHashMap<>();
@@ -211,7 +212,10 @@ public class AutonomyCompanionStore
     /**
      * Signals thrown red when a train ARRIVES at a station ending its journey (FR-096); only the next route clears one.
      */
-    private final Map<TileKey, List<TileKey>> entrySignals = new LinkedHashMap<>();
+    private final Map<TileKey, List<GuardSignal>> entrySignals = new LinkedHashMap<>();
+
+    /** How a square's signal is found on the diagram, for guards known by square alone; null until the diagram is. */
+    private Function<TileKey, GuardSignal> signalLookup;
 
     /** The squares that make a station unavailable while occupied, in the order they were added. */
     public List<TileKey> getBlockingPoints(TileKey station)
@@ -284,6 +288,63 @@ public class AutonomyCompanionStore
         return listsOf(blockedPoints);
     }
 
+    /**
+     * A guard signal (FR-326): its address and protocol say which decoder is thrown; the square it was picked on is shown,
+     * and gives the address where none is recorded.
+     */
+    public static final class GuardSignal
+    {
+        /** The address on the diagram, counting from 1; 0 while only the square is known. */
+        public final int address;
+        public final Accessory.accessoryDecoderType protocol;
+        /** Where it was picked, or null: deleted since, or typed in. */
+        public final TileKey square;
+
+        public GuardSignal(int address, Accessory.accessoryDecoderType protocol, TileKey square)
+        {
+            this.address = Math.max(0, address);
+            this.protocol = protocol == null ? Accessory.accessoryDecoderType.MM2 : protocol;
+            this.square = square;
+        }
+
+        /** Whether both throw one decoder: by address once both have one, else by square. */
+        public boolean sameDecoder(GuardSignal other)
+        {
+            if (other == null) return false;
+
+            if (address > 0 && other.address > 0) return address == other.address && protocol == other.protocol;
+
+            return square != null && square.equals(other.square);
+        }
+
+        /** The name the running layout commands it by, as accessories are named: "Signal 88", "Signal 88 DCC". */
+        public String accessoryName()
+        {
+            return Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL) + " " + address
+                + Accessory.getProtocolStringForName(protocol.name());
+        }
+
+        /** The same signal picked on another square, or on none. */
+        public GuardSignal at(TileKey to)
+        {
+            return new GuardSignal(address, protocol, to);
+        }
+
+        @Override public boolean equals(Object o)
+        {
+            if (!(o instanceof GuardSignal)) return false;
+
+            GuardSignal other = (GuardSignal) o;
+
+            return address == other.address && protocol == other.protocol && java.util.Objects.equals(square, other.square);
+        }
+
+        @Override public int hashCode()
+        {
+            return java.util.Objects.hash(address, protocol, square);
+        }
+    }
+
     /** The square of the first signal protecting a station, or null. */
     public TileKey getProtectingSignal(TileKey station)
     {
@@ -292,10 +353,10 @@ public class AutonomyCompanionStore
         return all.isEmpty() ? null : all.get(0);
     }
 
-    /** The squares of every signal protecting a station, in the order they were paired. */
+    /** The squares the signals protecting a station were picked on, in pairing order; a guard on none is left out. */
     public List<TileKey> getProtectingSignals(TileKey station)
     {
-        return listOf(stationSignals, station);
+        return squaresOf(getExitGuards(station));
     }
 
     /** Pairs one signal with a station; a null signal unpairs everything. */
@@ -305,46 +366,228 @@ public class AutonomyCompanionStore
             ? Collections.<TileKey>emptyList() : Collections.singletonList(signal));
     }
 
-    /** Replaces every signal protecting a station; empty or null unpairs. */
+    /** Replaces every signal protecting a station by the squares picked; empty or null unpairs. */
     public void setProtectingSignals(TileKey station, List<TileKey> signals)
     {
-        // De-duplicated here so no writer (an import, a restored snapshot) can leave one signal twice; never the
-        // station's own entry guard.
-        putList(stationSignals, station, signals, signal -> onList(entrySignals, station, signal));
+        setExitGuards(station, guardsAt(signals));
     }
 
-    /** Every station that has protecting signals, against those signals' squares. */
+    /** Every station that has protecting signals on squares, against those squares. */
     public Map<TileKey, List<TileKey>> getProtectingSignals()
     {
-        return listsOf(stationSignals);
+        return squaresOf(stationSignals);
     }
 
     /** The squares of every signal guarding the way into a station (FR-096), in the order they were paired. */
     public List<TileKey> getEntrySignals(TileKey station)
     {
-        return listOf(entrySignals, station);
+        return squaresOf(getEntryGuards(station));
     }
 
-    /** Replaces every signal guarding the way into a station (FR-096); empty or null unpairs. */
+    /** Replaces every signal guarding the way into a station (FR-096) by the squares picked; empty or null unpairs. */
     public void setEntrySignals(TileKey station, List<TileKey> signals)
     {
-        // De-duplicated as the protecting list is, and never the station's own exit guard: a signal on both lists is
-        // thrown red on arrival and then set by the platform's occupancy.  Refused in both setters; the editor says why.
-        putList(entrySignals, station, signals, signal -> onList(stationSignals, station, signal));
+        setEntryGuards(station, guardsAt(signals));
     }
 
-    /** Whether a station's list in one of the two guard maps holds this signal */
-    private static boolean onList(Map<TileKey, List<TileKey>> guards, TileKey station, TileKey signal)
-    {
-        List<TileKey> listed = guards.get(station);
-
-        return listed != null && listed.contains(signal);
-    }
-
-    /** Every station with entry-guard signals, against those signals' squares (FR-096). */
+    /** Every station with entry-guard signals on squares, against those squares (FR-096). */
     public Map<TileKey, List<TileKey>> getEntrySignals()
     {
-        return listsOf(entrySignals);
+        return squaresOf(entrySignals);
+    }
+
+    /** The signals protecting a station, by address (FR-326), in pairing order. */
+    public List<GuardSignal> getExitGuards(TileKey station)
+    {
+        List<GuardSignal> guards = station == null ? null : stationSignals.get(station);
+
+        return guards == null ? new ArrayList<>() : new ArrayList<>(guards);
+    }
+
+    /** The signals guarding the way into a station, by address (FR-326), in pairing order. */
+    public List<GuardSignal> getEntryGuards(TileKey station)
+    {
+        List<GuardSignal> guards = station == null ? null : entrySignals.get(station);
+
+        return guards == null ? new ArrayList<>() : new ArrayList<>(guards);
+    }
+
+    /** Every station with exit guards, against them. */
+    public Map<TileKey, List<GuardSignal>> getExitGuards()
+    {
+        return copyGuards(stationSignals);
+    }
+
+    /** Every station with entry guards, against them. */
+    public Map<TileKey, List<GuardSignal>> getEntryGuards()
+    {
+        return copyGuards(entrySignals);
+    }
+
+    /** Replaces a station's exit guards, each decoder once; empty or null unpairs. */
+    public void setExitGuards(TileKey station, List<GuardSignal> guards)
+    {
+        // Never the station's own entry guard: a signal on both lists is thrown red on arrival and then set by the
+        // platform's occupancy.  Refused in both setters; the editor says why.
+        putGuards(stationSignals, station, guards, getEntryGuards(station));
+    }
+
+    /** Replaces a station's entry guards (FR-096), as `setExitGuards` does. */
+    public void setEntryGuards(TileKey station, List<GuardSignal> guards)
+    {
+        putGuards(entrySignals, station, guards, getExitGuards(station));
+    }
+
+    /**
+     * Tells the store how a square's signal is found on the diagram, and fills in the address of every guard known by
+     * square alone (the square is authoritative only while there is no address).
+     */
+    public void setSignalLookup(Function<TileKey, GuardSignal> lookup)
+    {
+        signalLookup = lookup;
+
+        if (lookup == null) return;
+
+        for (Map<TileKey, List<GuardSignal>> map : Arrays.asList(stationSignals, entrySignals))
+        {
+            map.replaceAll((station, guards) -> distinct(guards.stream().map(guard -> guard.address > 0 ? guard
+                : guardsAt(Collections.singletonList(guard.square)).get(0)).collect(Collectors.toList())));
+        }
+    }
+
+    /** Every guard picked on this square takes the signal's new address and protocol (FR-326); true if any did. */
+    public boolean readdressSignal(TileKey square, int address, Accessory.accessoryDecoderType protocol)
+    {
+        boolean any = false;
+
+        for (Map<TileKey, List<GuardSignal>> map : Arrays.asList(stationSignals, entrySignals))
+        {
+            for (Map.Entry<TileKey, List<GuardSignal>> entry : map.entrySet())
+            {
+                List<GuardSignal> guards = new ArrayList<>(entry.getValue());
+
+                guards.replaceAll(guard -> square.equals(guard.square) ? new GuardSignal(address, protocol, square) : guard);
+
+                if (guards.equals(entry.getValue())) continue;
+
+                any = true;
+                entry.setValue(distinct(guards));
+            }
+        }
+
+        return any;
+    }
+
+    private static Map<TileKey, List<GuardSignal>> copyGuards(Map<TileKey, List<GuardSignal>> map)
+    {
+        Map<TileKey, List<GuardSignal>> out = new LinkedHashMap<>();
+
+        for (Map.Entry<TileKey, List<GuardSignal>> entry : map.entrySet())
+        {
+            out.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+        }
+
+        return out;
+    }
+
+    /** The squares guards were picked on, each once, without the guards on none. */
+    private static List<TileKey> squaresOf(List<GuardSignal> guards)
+    {
+        List<TileKey> out = new ArrayList<>();
+
+        for (GuardSignal guard : guards) if (guard.square != null && !out.contains(guard.square)) out.add(guard.square);
+
+        return out;
+    }
+
+    private static Map<TileKey, List<TileKey>> squaresOf(Map<TileKey, List<GuardSignal>> map)
+    {
+        Map<TileKey, List<TileKey>> out = new LinkedHashMap<>();
+
+        for (Map.Entry<TileKey, List<GuardSignal>> entry : map.entrySet())
+        {
+            List<TileKey> squares = squaresOf(entry.getValue());
+
+            if (!squares.isEmpty()) out.put(entry.getKey(), squares);
+        }
+
+        return out;
+    }
+
+    /** Squares as guards, each with the address the diagram gives it, or none yet. */
+    private List<GuardSignal> guardsAt(List<TileKey> squares)
+    {
+        List<GuardSignal> out = new ArrayList<>();
+
+        for (TileKey square : squares == null ? Collections.<TileKey>emptyList() : squares)
+        {
+            GuardSignal found = signalLookup == null || square == null ? null : signalLookup.apply(square);
+
+            out.add(found != null ? found.at(square) : new GuardSignal(0, null, square));
+        }
+
+        return out;
+    }
+
+    /** Each decoder once, the first kept, without a guard that has neither address nor square. */
+    private static List<GuardSignal> distinct(List<GuardSignal> guards)
+    {
+        List<GuardSignal> out = new ArrayList<>();
+
+        for (GuardSignal guard : guards)
+        {
+            if (guard != null && (guard.address > 0 || guard.square != null)
+                && out.stream().noneMatch(guard::sameDecoder)) out.add(guard);
+        }
+
+        return out;
+    }
+
+    /** Stores a station's guards, each decoder once and none `refused` holds; empty clears the entry. */
+    private static void putGuards(Map<TileKey, List<GuardSignal>> into, TileKey station, List<GuardSignal> given,
+        List<GuardSignal> refused)
+    {
+        if (station == null) return;
+
+        List<GuardSignal> guards = distinct(given == null ? Collections.<GuardSignal>emptyList() : given);
+
+        guards.removeIf(guard -> refused.stream().anyMatch(guard::sameDecoder));
+
+        if (guards.isEmpty()) into.remove(station);
+        else into.put(station, guards);
+    }
+
+    /** Clears every guard square `gone` names, dropping a guard left with no address either; true if any was. */
+    private static boolean clearGoneSquares(Map<TileKey, List<GuardSignal>> map, Predicate<TileKey> gone)
+    {
+        boolean any = false;
+
+        for (Iterator<Map.Entry<TileKey, List<GuardSignal>>> entries = map.entrySet().iterator(); entries.hasNext();)
+        {
+            Map.Entry<TileKey, List<GuardSignal>> entry = entries.next();
+            List<GuardSignal> kept = new ArrayList<>();
+
+            for (GuardSignal guard : entry.getValue())
+            {
+                boolean cleared = guard.square != null && gone.test(guard.square);
+
+                any |= cleared;
+
+                if (!cleared) kept.add(guard);
+                else if (guard.address > 0) kept.add(guard.at(null));
+            }
+
+            if (kept.isEmpty()) entries.remove();
+            else entry.setValue(kept);
+        }
+
+        return any;
+    }
+
+    /** The square a held list member names: the member itself, or a guard's "square" (FR-326); null for none. */
+    private static String memberSquare(Object member)
+    {
+        return member instanceof JSONObject ? ((JSONObject) member).optString("square", null) : String.valueOf(member);
     }
 
     /**
@@ -543,6 +786,8 @@ public class AutonomyCompanionStore
 
             return false;
         }
+
+        if (held instanceof JSONObject) return mentionsAny(((JSONObject) held).opt("square"), parts);
 
         if (!(held instanceof String)) return false;
 
@@ -1925,7 +2170,21 @@ public class AutonomyCompanionStore
 
                     for (int at = 0; at < ((JSONArray) entry).length(); at++)
                     {
-                        String member = squareIntoMine(String.valueOf(((JSONArray) entry).get(at)), theirIdToMine);
+                        Object raw = ((JSONArray) entry).get(at);
+
+                        // A guard by address (FR-326) keeps its address where its square is not here
+                        if (raw instanceof JSONObject)
+                        {
+                            JSONObject guard = new JSONObject(((JSONObject) raw).toString());
+                            String square = squareIntoMine(guard.optString("square", null), theirIdToMine);
+
+                            if (square == null) guard.remove("square"); else guard.put("square", square);
+
+                            members.put(guard);
+                            continue;
+                        }
+
+                        String member = squareIntoMine(String.valueOf(raw), theirIdToMine);
 
                         if (member != null) members.put(member);
                     }
@@ -2974,12 +3233,9 @@ public class AutonomyCompanionStore
         report.droppedTileProperties.addAll(asStrings(dropMissing(blockedPoints, keys)));
         report.droppedTileProperties.addAll(asStrings(dropMissing(entrySignals, keys)));
 
-        // THE ENTRY GUARD'S SIGNAL SQUARES TOO (FR-096), on the same rule; this list commands real hardware.
-        dropPointers(entrySignals, signal -> !keys.contains(signal),
-            signal -> report.droppedTileProperties.add("entry guard signal at " + signal));
-
-        dropPointers(stationSignals, signal -> !keys.contains(signal),
-            signal -> report.droppedTileProperties.add("protecting signal at " + signal));
+        // A guard whose square is gone keeps its address, unreported (FR-326): only the square is cleared.
+        clearGoneSquares(entrySignals, signal -> !keys.contains(signal));
+        clearGoneSquares(stationSignals, signal -> !keys.contains(signal));
 
         // And the squares a station is held back by: a restriction on a gone square cannot be satisfied and would be
         // INHERITED.
@@ -3175,7 +3431,12 @@ public class AutonomyCompanionStore
     {
         Set<String> known = new LinkedHashSet<>(KNOWN_SHARED_NOT_A_COLLECTION);
 
-        for (Kept k : kept()) known.add(k.json);
+        for (Kept k : kept())
+        {
+            known.add(k.json);
+
+            if (k instanceof GuardMapKept) known.add(((GuardMapKept) k).addresses);
+        }
 
         return known;
     }
@@ -3219,6 +3480,8 @@ public class AutonomyCompanionStore
         fields.put("captions", Held.SQUARE_VALUE);
         fields.put("stationSignals", Held.SQUARE_LIST_VALUE);
         fields.put("entrySignals", Held.SQUARE_LIST_VALUE);
+        fields.put("stationSignalAddresses", Held.SQUARE_LIST_VALUE);
+        fields.put("entrySignalAddresses", Held.SQUARE_LIST_VALUE);
         fields.put("blockedPoints", Held.SQUARE_LIST_VALUE);
         fields.put("stations", Held.SQUARE_LIST);
         fields.put("disabledLinks", Held.SQUARE_LIST);
@@ -3300,7 +3563,7 @@ public class AutonomyCompanionStore
                 {
                     JSONArray each = (JSONArray) value;
 
-                    for (int at = 0; here && at < each.length(); at++) here = allHere(String.valueOf(each.get(at)));
+                    for (int at = 0; here && at < each.length(); at++) here = allHere(memberSquare(each.get(at)));
                 }
             }
 
@@ -3671,6 +3934,145 @@ public class AutonomyCompanionStore
         }
     }
 
+    /**
+     * A station's guards (FR-326): the square lists every earlier version reads stay under `json`, and `addresses`
+     * holds each guard's address, protocol and square.  A square list that no longer matches the squares under
+     * `addresses` was changed by an older build, and wins, its addresses taken from the diagram.
+     */
+    private class GuardMapKept extends MapKept<TileKey, List<GuardSignal>>
+    {
+        final String addresses;
+
+        GuardMapKept(String json, String addresses, Map<TileKey, List<GuardSignal>> map)
+        {
+            super(json, map, null, null);
+            this.addresses = addresses;
+        }
+
+        @Override void write(JSONObject root)
+        {
+            root.put(json, new JSONObject(translateTileListMap(squaresOf(map))));
+
+            JSONObject out = new JSONObject();
+
+            for (Map.Entry<TileKey, List<GuardSignal>> entry : map.entrySet())
+            {
+                JSONArray guards = new JSONArray();
+
+                for (GuardSignal guard : entry.getValue())
+                {
+                    JSONObject one = new JSONObject();
+
+                    if (guard.address > 0) one.put("address", guard.address).put("protocol", guard.protocol.name());
+                    if (guard.square != null) one.put("square", toStored(guard.square.toString()));
+
+                    guards.put(one);
+                }
+
+                out.put(toStored(entry.getKey().toString()), guards);
+            }
+
+            root.put(addresses, out);
+        }
+
+        @Override void read(JSONObject root)
+        {
+            Map<TileKey, List<TileKey>> lists = new LinkedHashMap<>();
+
+            readSquareListMap(root, json, lists);
+
+            Map<TileKey, List<GuardSignal>> recorded = new LinkedHashMap<>();
+            JSONObject object = root.optJSONObject(addresses);
+
+            for (String key : object == null ? Collections.<String>emptySet() : object.keySet())
+            {
+                TileKey station = parseTileKey(fromStored(key));
+                JSONArray guards = object.optJSONArray(key);
+
+                if (station == null || guards == null) continue;
+
+                List<GuardSignal> read = new ArrayList<>();
+
+                for (int at = 0; at < guards.length(); at++)
+                {
+                    JSONObject one = guards.optJSONObject(at);
+                    String square = one == null ? null : one.optString("square", null);
+
+                    if (one != null) read.add(new GuardSignal(one.optInt("address", 0),
+                        Accessory.determineAccessoryDecoderType(one.optString("protocol", null)),
+                        square == null ? null : parseTileKey(fromStored(square))));
+                }
+
+                recorded.put(station, read);
+            }
+
+            Set<TileKey> stations = new LinkedHashSet<>(lists.keySet());
+
+            stations.addAll(recorded.keySet());
+
+            for (TileKey station : stations)
+            {
+                List<TileKey> squares = lists.containsKey(station) ? lists.get(station) : Collections.<TileKey>emptyList();
+                List<GuardSignal> guards = recorded.get(station);
+
+                // Unrecorded (an older setup) or changed by an older build: the square list, plus the guards on no square
+                if (guards == null || !squaresOf(guards).equals(squares))
+                {
+                    List<GuardSignal> rebuilt = guardsAt(squares);
+
+                    if (guards != null) for (GuardSignal guard : guards) if (guard.square == null) rebuilt.add(guard);
+
+                    guards = rebuilt;
+                }
+
+                guards = distinct(guards);
+
+                if (!guards.isEmpty()) map.put(station, guards);
+            }
+        }
+
+        @Override void followValues(UnaryOperator<TileKey> to)
+        {
+            map.replaceAll((key, guards) -> guards.stream().map(guard -> guard.square == null ? guard
+                : guard.at(to.apply(guard.square))).collect(Collectors.toCollection(ArrayList::new)));
+        }
+
+        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
+        {
+            boolean any = super.forget(squares, arriving);
+
+            return clearGoneSquares(map, squares::contains) | any;
+        }
+
+        // BOTH ends, as `ListMapKept`: a guard is routinely on another page.
+        @Override Object snapshotOf(String page)
+        {
+            Map<TileKey, List<GuardSignal>> out = copyGuards(map);
+
+            out.entrySet().removeIf(entry -> !mentionsPage(entry.getKey(), squaresOf(entry.getValue()), page));
+
+            return out;
+        }
+
+        @Override @SuppressWarnings("unchecked")
+        void restoreTo(String page, Object snapshot)
+        {
+            map.entrySet().removeIf(entry -> mentionsPage(entry.getKey(), squaresOf(entry.getValue()), page));
+
+            if (snapshot != null) map.putAll(copyGuards((Map<TileKey, List<GuardSignal>>) snapshot));
+        }
+
+        @Override void squaresOn(String page, Set<TileKey> into)
+        {
+            super.squaresOn(page, into);
+
+            for (List<GuardSignal> guards : new ArrayList<>(map.values()))
+            {
+                for (TileKey one : squaresOf(guards)) if (isOnPage(one, page)) into.add(one);
+            }
+        }
+    }
+
     /** A set the store keeps; subclasses say what its members are. */
     private abstract class SetKept<T> extends Kept
     {
@@ -3790,8 +4192,8 @@ public class AutonomyCompanionStore
         all.add(new MapKept<>("tileLengths", tileLengths, this::translateLengths, this::readSquareIntMap));
         all.add(new DirectionMapKept("tileDirections", tileDirections));
         all.add(new MapKept<>("barredArrivals", barredArrivals, this::translateKeys, this::readSquareMap));
-        all.add(new ListMapKept("stationSignals", stationSignals));
-        all.add(new ListMapKept("entrySignals", entrySignals));
+        all.add(new GuardMapKept("stationSignals", "stationSignalAddresses", stationSignals));
+        all.add(new GuardMapKept("entrySignals", "entrySignalAddresses", entrySignals));
         all.add(new ListMapKept("blockedPoints", blockedPoints));
         all.add(new PairMapKept("portals", portals, false));
         all.add(new PairMapKept("captions", captions, true));
@@ -3937,9 +4339,9 @@ public class AutonomyCompanionStore
      */
     private int versionWritten()
     {
-        for (List<TileKey> signals : stationSignals.values())
+        for (List<GuardSignal> signals : stationSignals.values())
         {
-            if (signals != null && signals.size() > 1) return 2;
+            if (squaresOf(signals).size() > 1) return 2;
         }
 
         return 1;
