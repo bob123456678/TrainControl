@@ -1773,18 +1773,37 @@ public class Layout
         }
     }
 
-    /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
+    /** Run first at a take-up when set: where a test holds a door's claim open.  Null in the application. */
+    private static volatile Runnable atTheTakeUpForTest;
+
+    /**
+     * Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy.  Then
+     * holds the run to the configuration's route list, giving the claim back where that throws.
+     */
     private boolean takeTheClaim()
     {
+        if (atTheTakeUpForTest != null) atTheTakeUpForTest.run();
+        final boolean doors;
+        final boolean now;
         synchronized (this.stopLock)
         {
-            final boolean doors = this.claimed;
-            final boolean now = doors ? this.running : this.claimRun(false);
+            doors = this.claimed;
+            now = doors ? this.running : this.claimRun(false);
             this.claimed = false;
-            if (doors || now) return now;
         }
-        this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
-        return false;
+        if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        if (!now) return false;
+        try
+        {
+            // Every run holds to the configuration's route list, unless its Activate Routes box is off
+            if (this.control != null) this.control.applyAutonomyRouteActivations();
+        }
+        catch (RuntimeException e)
+        {
+            this.stopLocomotives();
+            throw e;
+        }
+        return true;
     }
 
     /**
@@ -1793,10 +1812,6 @@ public class Layout
     public void runLocomotives()
     {
         if (!this.takeTheClaim()) return;
-
-        // Every run holds to the configuration's route list, unless its Activate Routes box is off
-        if (this.control != null) this.control.applyAutonomyRouteActivations();
-
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -5153,7 +5168,8 @@ public class Layout
      *
      * @return false if a move was abandoned because its path would not clear.  Reachable in BOTH
      *         modes: sequential gives up after a few attempts, parallel after TIMETABLE_STUCK_MS of
-     *         being refused, or where the railway is busy.  A graceful stop is not an abandonment and returns true.
+     *         being refused, or where a run holds the railway.  A graceful stop is not an abandonment and returns true,
+     *         as does a refusal while Return Home plans.
      */
     public boolean executeTimetable()
     {
@@ -5166,9 +5182,6 @@ public class Layout
     public boolean executeTimetable(int stopsAtChoice)
     {
         if (!this.takeTheClaim()) return !this.isRunning();
-
-        // As runLocomotives: the route list holds for the run
-        if (this.control != null) this.control.applyAutonomyRouteActivations();
 
         // The flag is set here rather than inside, so that nothing thrown from the run can leave it
         // set - which would silently disable timetable capture for the rest of the session.

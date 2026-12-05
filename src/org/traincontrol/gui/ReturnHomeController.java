@@ -155,7 +155,12 @@ final class ReturnHomeController extends SettledQuestion
 
                 if (editorCame[0]) return;
 
-                // The run claimed before Graceful Stop is offered, so a stop from then on counts
+                // So the operator sees what is about to run; from this thread, as repaintTimetable waits on the Layout
+                // monitor
+                this.ui.timetableTab().repaintTimetable();
+
+                // The run claimed before Graceful Stop is offered, so a stop from then on counts; nothing that can throw
+                // stands between the claim and the run taking it up
                 if (!layout.claimRun(true)) return;
                 tookTheButtons = true;
 
@@ -165,10 +170,6 @@ final class ReturnHomeController extends SettledQuestion
                     this.ui.startAutonomyButton().setEnabled(false);
                     this.ui.gracefulStopButton().setEnabled(true);
                 });
-
-                // So the operator sees what is about to run; from this thread, as repaintTimetable waits on the Layout
-                // monitor
-                this.ui.timetableTab().repaintTimetable();
 
                 // Blocks until every train has arrived, not merely until the last one set off
                 final boolean completed = layout.executeTimetable(stopsAtPress);
@@ -198,8 +199,8 @@ final class ReturnHomeController extends SettledQuestion
                 // Released before the buttons come back, so no surface offers the action meanwhile
                 this.ui.stagingFlowActive = false;
 
-                // A run claimed but never started gives the claim back with the flow's
-                layout.stopLocomotives();
+                // A run this flow claimed but never started gives the claim back with the flow's
+                if (tookTheButtons) layout.stopLocomotives();
                 layout.setStagingInProgress(false);
 
                 // Hands the timetable back, in the finally so it survives every way out; setTimetable clears the

@@ -17356,8 +17356,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         });
 
                                         // Said, not only logged, once the buttons are back; not where the railway gave
-                                        // up on a train, which says so itself.
-                                        if (starting.isValid())
+                                        // up on a train, which says so itself, nor where the operator stopped it.
+                                        if (starting.isValid() && !this.gracefulStopRequested)
                                         {
                                             javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
                                                 stillShowing(asked), I18n.t("autolayout.ui.errorNothingStarted")));

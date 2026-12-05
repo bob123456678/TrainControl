@@ -16,6 +16,7 @@ import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 
 /**
@@ -241,6 +242,64 @@ public class testAFailedDispatchSaysWhichKindItWas
         layout.executeTimetable();
 
         assertFalse(layout.isRunning(), "a timetable with no entry kept the railway claimed");
+    }
+
+    /**
+     * No run starts while Return Home plans: its claim holds the railway from the press, so a Start, or a timetable
+     * with no door, that passed the window's busy check meanwhile is refused.
+     *
+     * MUTATION: in `Layout.claimRun`, take out `|| this.stagingInProgress && !staging`.
+     */
+    @Test
+    public void testNoRunStartsWhileReturnHomePlans() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("RP", 1460);
+
+        try
+        {
+            assertTrue(layout.claimRun(true), "precondition: Return Home could not claim the railway");
+            assertFalse(layout.claimRun(false), "Start claimed the railway while Return Home planned");
+            layout.runLocomotives();
+            assertFalse(layout.isAutoRunning(), "a run started while Return Home planned: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+            layout.setStagingInProgress(false);
+        }
+    }
+
+    /**
+     * A run whose route list throws gives its claim back, for full autonomy and a timetable alike: the railway is not
+     * left claimed with nothing running, which only Graceful Stop would clear.
+     *
+     * MUTATION: in `Layout.takeTheClaim`, take out the catch's `stopLocomotives()`.
+     */
+    @Test
+    public void testARunWhoseRoutesThrowGivesItsClaimBack() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("RW", 1462);
+
+        support.Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if ("applyAutonomyRouteActivations".equals(method.getName())) throw new IllegalStateException("routes");
+                return method.invoke(model, args);
+            }));
+
+        for (boolean timetable : new boolean[] {false, true})
+        {
+            try
+            {
+                if (timetable) layout.executeTimetable(); else layout.runLocomotives();
+                fail("precondition: the route list did not throw");
+            }
+            catch (IllegalStateException expected)
+            {
+                assertFalse(layout.isRunning(), "a run whose route list threw kept the railway claim (timetable: "
+                    + timetable + ")");
+            }
+        }
     }
 
     /**
