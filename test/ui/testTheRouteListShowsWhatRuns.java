@@ -1262,7 +1262,7 @@ public class testTheRouteListShowsWhatRuns
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.type("abc")))
         {
-            SwingUtilities.invokeLater(() -> ui.changeRouteId(route));
+            SwingUtilities.invokeLater(() -> ui.routeListPanel().changeRouteId(route));
 
             assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to text did not say so: " + answering.asked());
 
@@ -1452,7 +1452,7 @@ public class testTheRouteListShowsWhatRuns
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
         {
-            ui.enableOrDisableRoute(route, true);
+            ui.routeListPanel().enableOrDisableRoute(route, true);
 
             assertTrue(answering.awaitAsked(1, 10000), "Enable Auto Execution on a route with no sensor said nothing");
 
@@ -1879,8 +1879,8 @@ public class testTheRouteListShowsWhatRuns
 
     private static Object pointerOver(final int x, final int y)
     {
-        return Components.onTheEventThread(() -> ui.getRouteAtCursor(new java.awt.event.MouseEvent(routeTable(),
-            java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
+        return Components.onTheEventThread(() -> ui.routeListPanel().getRouteAtCursor(new java.awt.event.MouseEvent(
+            routeTable(), java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
     }
 
     /**

@@ -572,7 +572,7 @@ public class testTheRoutesImportDoorAsksByName
 
                 final String arming = withASensor;
 
-                SwingUtilities.invokeAndWait(() -> ui[0].enableOrDisableRoute(arming, true));
+                SwingUtilities.invokeAndWait(() -> ui[0].routeListPanel().enableOrDisableRoute(arming, true));
 
                 // THE EDIT DELETES AND RE-ADDS THE ROUTE, so for a moment it is in the list under no name at all, and
                 // getRoute answered null.

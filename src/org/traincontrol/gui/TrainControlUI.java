@@ -13909,11 +13909,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardTab.setSelectedIndex(index);
     }
 
-    public void deleteRoute(String routeName)
-    {
-        this.routeListPanel.deleteRoute(routeName);
-    }
-    
     /**
      * Goes to the page a link tile leads to, found by the page ID it carries (FR-175).  A link to nothing clicks to
      * nothing, its tooltip says so; one to a page that is gone, or a number past the page list, says so in the log.
@@ -14114,11 +14109,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (currentButtonlocMappingNumber == this.locMappingNumber) this.displayCurrentButtonLoc(this.currentButton);
     }
     
-    public void changeRouteId(String routeName)
-    {
-        this.routeListPanel.changeRouteId(routeName);
-    }
-    
     public void deleteLoc(String value)
     {
         this.locomotiveActions.deleteLoc(value, (MouseEvent) null);
@@ -14270,11 +14260,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         };
     }
          
-    public Route getRouteAtCursor(MouseEvent evt)
-    {
-        return this.routeListPanel.getRouteAtCursor(evt);
-    }
-    
     public int getTimetableIndexAtCursor(MouseEvent evt)
     {
         try
@@ -14301,11 +14286,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }  
     }
     
-    public void enableOrDisableRoute(String routeName, boolean enable)
-    {
-        this.routeListPanel.enableOrDisableRoute(routeName, enable);
-    }
-
     public void resetFocus()
     {
         this.KeyboardTab.requestFocus();
@@ -16546,7 +16526,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // A hand over the play button (OB-147); it asks the same method as the click, so the cursor and the guard
         // agree.
-        Route under = getRouteAtCursor(evt);
+        Route under = this.routeListPanel.getRouteAtCursor(evt);
 
         // The pointer arriving on the Find Route highlight dismisses it (MT-218).
         if (under != null && under.getName().equals(foundRoute)) this.routeListPanel.clearFoundRoute();
