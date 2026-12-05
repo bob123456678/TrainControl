@@ -1502,8 +1502,11 @@ public class testNoSetupEditDuringARun
         assertTrue(Settle.until(control(ui, "gracefulStop")::isEnabled, 10000), "precondition: no Graceful Stop offered");
         SwingUtilities.invokeAndWait(() -> press(ui, "gracefulStopActionPerformed"));
 
-        // The stop's own thread has had time to stop the railway before a claim held up by the lock could go on
-        Thread.sleep(1000);
+        // Released once the stop's own thread has stopped the railway: it waits in its loop, or is gone
+        assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().contains("gracefulStopActionPerformed"))
+            && Arrays.stream(trace).noneMatch(f -> "sleep".equals(f.getMethodName()))), 5000), "precondition: the stop's"
+            + " thread did not act");
         release.countDown();
 
         // Trains already under way may coast on to their next station; the run itself must not go on
