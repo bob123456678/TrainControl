@@ -81,6 +81,8 @@ final class LocomotiveFunctionsTab extends JPanel
         final int behavior0;
         final String custom0;
         boolean preset0;
+        /** The operator's own tick, which a preset saved elsewhere does not take back. */
+        boolean presetChosen;
 
         Row(int function, int icon, int behavior, String custom)
         {
@@ -93,6 +95,12 @@ final class LocomotiveFunctionsTab extends JPanel
         boolean differs()
         {
             return icon != icon0 || behavior != behavior0 || !Objects.equals(custom, custom0) || preset != preset0;
+        }
+
+        void choosePreset(boolean on)
+        {
+            preset = on;
+            presetChosen = on != preset0;
         }
     }
 
@@ -585,7 +593,7 @@ final class LocomotiveFunctionsTab extends JPanel
         for (Row r : everyRow())
         {
             boolean stored = held != null && r.function < held.length && held[r.function];
-            if (r.preset == r.preset0 && !wholePreset) r.preset = stored;
+            if (!r.presetChosen && !wholePreset) r.preset = stored;
             r.preset0 = stored;
         }
     }
@@ -1010,7 +1018,7 @@ final class LocomotiveFunctionsTab extends JPanel
         inPreset.setName("functions.menuPreset");
         inPreset.addActionListener(e ->
         {
-            r.preset = inPreset.isSelected();
+            r.choosePreset(inPreset.isSelected());
 
             changed();
         });
@@ -1185,7 +1193,7 @@ final class LocomotiveFunctionsTab extends JPanel
             }
             else if (c == 3)
             {
-                row.preset = Boolean.TRUE.equals(value);
+                row.choosePreset(Boolean.TRUE.equals(value));
                 refreshReverts();
             }
 

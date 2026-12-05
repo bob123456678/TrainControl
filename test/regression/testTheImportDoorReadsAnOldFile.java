@@ -1678,7 +1678,8 @@ public class testTheImportDoorReadsAnOldFile
      * no track stays held, and Start is accepted once the setup is put right, on the railway the refusal left in use.
      * Asked straight after the refusal: his railway is not simulated here, so no sensor ends the stopped journey.
      *
-     * MUTATION: drop `endTheStoppedJourneys` from `AutonomyConfigurationsPanel.load`, and every door fails.
+     * MUTATION: drop `endTheStoppedJourneys` from `AutonomyConfigurationsPanel.load`, and every door fails; or drop
+     * `if (!ended)` or `if (ended) return true;` in `Layout.executePath`, and the stop is logged as a failure.
      */
     @Test(dataProvider = "loadsRefusedAfterTheYes")
     public void testALoadRefusedAfterTheYesEndsTheRunItStopped(String door, boolean editWaits, boolean another)
@@ -1700,7 +1701,8 @@ public class testTheImportDoorReadsAnOldFile
             final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
             final String heldBefore = heldOn(railway);
 
-            driving[0] = (Thread) dispatchATrain(ui, null)[3];
+            final Object[] sent = dispatchATrain(ui, null);
+            driving[0] = (Thread) sent[3];
 
             // LEFT OUT, a page a link points at: the blocking problem the build refuses on
             final Object leftOut = pageTwo(ui);
@@ -1713,6 +1715,7 @@ public class testTheImportDoorReadsAnOldFile
 
             declined.set(ui, editWaits);
 
+            final int logFrom = logged().length();
             List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(another ? "MT-491 other" : inUse,
                 true));
 
@@ -1728,6 +1731,15 @@ public class testTheImportDoorReadsAnOldFile
 
             assertEquals(heldOn(railway), heldBefore, "track the stopped journey held is still held after the load was"
                 + " refused (" + door + ")");
+
+            // The stop the user asked for is no failure: neither logged as one nor thrown on to the journey's caller
+            driving[0].join(10000);
+            for (String failure : new String[] {I18n.f("autolayout.errorRunStoppedByFailure", sent[0]),
+                I18n.f("autolayout.errorHandDispatchFailed", sent[0]), "JourneyEnded"})
+            {
+                assertFalse(logged().substring(logFrom).contains(failure), "the stopped journey logged " + failure + " ("
+                    + door + ")");
+            }
 
             // PUT RIGHT: the page back in and no edit waiting, so only the run could refuse Start
             SwingUtilities.invokeAndWait(() -> ui.getAutonomySession().setPageExcluded(String.valueOf(leftOut), false));

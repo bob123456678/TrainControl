@@ -4359,13 +4359,14 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).
+     * Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if canceled,
+     * and Escape afterward brings no window back (MT-948).
      */
     void endGuardPick(TileKey station)
     {
-        if (!station.equals(signalFor)) return;
-
-        signalFor = null;
+        if (station.equals(blockingFor)) blockingFor = null;
+        else if (station.equals(signalFor)) signalFor = null;
+        else return;
 
         highlightedSignals.clear();
 

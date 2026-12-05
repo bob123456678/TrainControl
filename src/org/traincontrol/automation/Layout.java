@@ -1640,6 +1640,7 @@ public class Layout
      */
     private void giveBackUnrun(List<Edge> path, Locomotive loc, Point stood, String why)
     {
+        forgetConfirmations(path);
         synchronized (this)
         {
             for (Edge e : path)
@@ -1657,6 +1658,20 @@ public class Layout
 
         // A hand send answers a false with "check log".
         this.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
+    }
+
+    /** A path given up or given back may still have its commands queued at the station: the next path waits for an
+     * echo after its own command (OB-567). */
+    private void forgetConfirmations(List<Edge> path)
+    {
+        for (Edge e : path)
+        {
+            for (String name : e.getConfigCommands().keySet())
+            {
+                Accessory acc = control.getAccessoryByName(name);
+                if (acc != null) acc.forgetConfirmation();
+            }
+        }
     }
 
     /**
@@ -3539,10 +3554,10 @@ public class Layout
                     {
                         misconfigured.add(name + " (" + state.toString().toLowerCase() + ")");
                     }
-                    // Its command may still run at the station later, so the next path waits for its own echo (OB-567)
-                    if (acc != null) acc.forgetConfirmation();
                 }
             }
+            // After the naming, so a switch on two edges is not named for having been forgotten at the first
+            forgetConfirmations(path);
         }
         catch (RuntimeException e)
         {
