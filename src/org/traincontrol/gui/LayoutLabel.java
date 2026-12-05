@@ -209,6 +209,7 @@ public final class LayoutLabel extends JLabel
                 @Override
                 public void mouseClicked(MouseEvent e)
                 {
+                    if (MenuClosingClick.drops(e)) return;
                     ((LayoutEditor) parent).receiveClickEvent(e, clicked);
                 }
 
@@ -229,7 +230,7 @@ public final class LayoutLabel extends JLabel
                 @Override
                 public void mousePressed(MouseEvent e)
                 {
-                    if (e.getButton() == MouseEvent.BUTTON1)
+                    if (e.getButton() == MouseEvent.BUTTON1 && !MenuClosingClick.drops(e))
                     {
                         ((LayoutEditor) parent).beginDrag(e, clicked);
                     }
@@ -238,7 +239,7 @@ public final class LayoutLabel extends JLabel
                 @Override
                 public void mouseReleased(MouseEvent e)
                 {
-                    if (e.getButton() == MouseEvent.BUTTON1)
+                    if (e.getButton() == MouseEvent.BUTTON1 && !MenuClosingClick.drops(e))
                     {
                         ((LayoutEditor) parent).endDrag(e, clicked);
                     }
@@ -250,7 +251,7 @@ public final class LayoutLabel extends JLabel
                 @Override
                 public void mouseDragged(MouseEvent e)
                 {
-                    ((LayoutEditor) parent).updateDrag(e, clicked); 
+                    if (!MenuClosingClick.drops(e)) ((LayoutEditor) parent).updateDrag(e, clicked);
                 }
             });
 

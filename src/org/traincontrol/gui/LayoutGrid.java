@@ -112,7 +112,7 @@ public class LayoutGrid
             @Override
             public void mouseClicked(MouseEvent e)
             {
-                if (handle != square && (javax.swing.SwingUtilities.isRightMouseButton(e)
+                if (handle != square && !MenuClosingClick.drops(e) && (javax.swing.SwingUtilities.isRightMouseButton(e)
                     || editor.trainClicked(e) != null))
                 {
                     editor.receiveClickEvent(
@@ -124,7 +124,7 @@ public class LayoutGrid
             public void mousePressed(MouseEvent e)
             {
                 // Left button only: a right-press asks about the square (menu from `mouseClicked`).
-                if (!javax.swing.SwingUtilities.isLeftMouseButton(e))
+                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e))
                 {
                 // Clear both: clearing only `began` would leave `dragging` true and freeze the ghost.
                     began[0] = null;

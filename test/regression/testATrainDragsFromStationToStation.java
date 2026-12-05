@@ -505,6 +505,154 @@ public class testATrainDragsFromStationToStation
     }
 
     /**
+     * The left click that closes a square's right-click menu only closes it (OB-568): the setup is unchanged and
+     * nothing is left to save; the next click turns the square's arrow as before.  A right-click on another square with
+     * the menu open opens that square's menu, and the shared `PopupMenu.consumeEventOnClose` is left as it was.
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` line from `LayoutLabel`'s mouseClicked and the closing click turns
+     * the arrow.
+     */
+    @Test(timeOut = 120000)
+    public void testTheClickThatClosesAMenuOnlyClosesIt() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        boolean dirty = editor.getAutonomyPanel().isDirty();
+        Object consume = javax.swing.UIManager.get("PopupMenu.consumeEventOnClose");
+
+        try
+        {
+            openTheMenuOf(f.toLabel);
+
+            Mouse.click(f.trackLabel);
+            Components.drain(8);
+
+            assertNull(Components.popupShowing(), "the click did not close the menu");
+            assertUnchanged(asFound, "the click that closed the menu changed the setup");
+            assertEquals(editor.getAutonomyPanel().isDirty(), dirty, "the click that closed the menu left a change to save");
+
+            Mouse.click(f.trackLabel);
+            Components.drain(8);
+
+            assertFalse(asFound.similar(session.snapshotSetup()), "the click after it did not turn the arrow");
+
+            openTheMenuOf(f.toLabel);
+
+            javax.swing.JPopupMenu next = Mouse.rightClick(f.trackLabel, 10000);
+
+            assertNotNull(next, "a right-click on another square with the menu open opened no menu");
+            assertSame(next.getInvoker(), f.trackLabel, "the menu open is not the square right-clicked last");
+            assertEquals(javax.swing.UIManager.get("PopupMenu.consumeEventOnClose"), consume,
+                "the editor's menus changed PopupMenu.consumeEventOnClose");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            putBack(asFound);
+        }
+    }
+
+    /**
+     * The same with Test a Path armed, then with a tail pick waiting: the right-click ends either as before, and the
+     * click that closes the menu changes nothing (OB-568).
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` line from `LayoutLabel`'s mouseClicked and the closing click turns
+     * the arrow.
+     */
+    @Test(timeOut = 120000)
+    public void testTheClickThatClosesAMenuOnlyClosesItAfterATool() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        final Object panel = editor.getAutonomyPanel();
+        final java.lang.reflect.Field tool = panel.getClass().getDeclaredField("tool");
+        final java.lang.reflect.Field tail = panel.getClass().getDeclaredField("tailFor");
+
+        tool.setAccessible(true);
+        tail.setAccessible(true);
+
+        try
+        {
+            onTheEventThread(() -> tool.set(panel, AutonomyEditorPanel.Tool.TEST));
+
+            openTheMenuOf(f.toLabel);
+
+            assertEquals(tool.get(panel), AutonomyEditorPanel.Tool.NONE, "the right-click did not end Test a Path");
+
+            Mouse.click(f.trackLabel);
+            Components.drain(8);
+
+            assertUnchanged(asFound, "the click that closed the menu after Test a Path changed the setup");
+
+            onTheEventThread(() -> tail.set(panel, f.from));
+
+            openTheMenuOf(f.toLabel);
+
+            assertNull(editor.getAutonomyPanel().tailPickFor(), "the right-click did not end the tail pick");
+
+            Mouse.click(f.trackLabel);
+            Components.drain(8);
+
+            assertUnchanged(asFound, "the click that closed the menu after a tail pick changed the setup");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            onTheEventThread(() ->
+            {
+                tool.set(panel, AutonomyEditorPanel.Tool.NONE);
+                tail.set(panel, null);
+            });
+
+            putBack(asFound);
+        }
+    }
+
+    /**
+     * A press on a train that closes a menu drags nothing: carried to a free station and let go, the train stays put
+     * (OB-568).
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` test from `LayoutLabel`'s mousePressed and the train is carried.
+     */
+    @Test(timeOut = 120000)
+    public void testAPressThatClosesAMenuDragsNoTrain() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        Map<String, String> expected = placements();
+
+        try
+        {
+            openTheMenuOf(f.trackLabel);
+
+            Mouse.drag(f.fromLabel, f.toLabel);
+            Components.drain(8);
+
+            assertEquals(placements(), expected, "the press that closed the menu dragged a train");
+            assertUnchanged(asFound, "the press that closed the menu changed the setup");
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            putBack(asFound);
+        }
+    }
+
+    private static void openTheMenuOf(LayoutLabel square)
+    {
+        assertNotNull(Mouse.rightClick(square, 10000), "a right-click on a square opened no menu");
+    }
+
+    /**
      * A right press while a caption is being dragged puts the carried name down at once (FR-035).
      *
      * MUTATION: removing the two `hideCaptionGhost`/`clearCaptionDropTarget` lines from the press branch of
