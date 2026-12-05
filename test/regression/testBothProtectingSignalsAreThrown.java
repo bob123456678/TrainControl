@@ -9,6 +9,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
@@ -702,6 +703,104 @@ public class testBothProtectingSignalsAreThrown
         {
             layout.getPoint("EG B").setLocomotive(null);
             layout.getPoint("EG A").setLocomotive(null);
+        }
+    }
+
+    /**
+     * A train arriving on a railway retired since its last check throws neither the entry guard of its destination nor
+     * the protecting signal of the platform it left: both would be set from a railway no longer in use, over platforms
+     * the new one may hold.  Retired by the arrival's own repaint callback, which runs after that check.
+     *
+     * MUTATION: in `Layout.throwEntryGuard`, take out `|| !this.isCurrentLayout()`.  And: the same in
+     * `Layout.refreshProtectingSignal`.
+     */
+    @Test
+    public void testARailwayRetiredAsATrainArrivesThrowsNoSignal() throws Exception
+    {
+        Layout layout = entryGuardLine();
+        Point arrival = layout.getPoint("EG B");
+
+        arrival.setEntrySignals(Arrays.asList(far.getName()));
+        layout.getPoint("EG A").setProtectingSignal(near.getName());
+
+        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+
+        assertTrue(layout.moveLocomotive(loc.getName(), "EG A", false), "precondition - the train must start at A");
+
+        final java.util.concurrent.atomic.AtomicBoolean retired = new java.util.concurrent.atomic.AtomicBoolean();
+
+        layout.setCallback("retires at the arrival", (edges, l, flag) ->
+        {
+            List<Point> reached = l == null ? null : layout.getReachedMilestones(l);
+
+            if (reached != null && reached.contains(arrival) && retired.compareAndSet(false, true))
+            {
+                // The platform left held by the new railway, as far as the signal shows
+                near.setState(Accessory.accessorySetting.RED);
+                far.setState(Accessory.accessorySetting.GREEN);
+
+                Layout.retireEveryLayout();
+            }
+
+            return null;
+        });
+
+        try
+        {
+            layout.executePath(edgesAlong(layout, "EG A", "EG B"), loc, 30, null);
+
+            assertTrue(retired.get(), "precondition: the railway was not retired at the arrival");
+            assertFalse(far.isSwitched(), "a railway retired as the train arrived threw the entry guard");
+            assertTrue(near.isSwitched(), "a railway retired as the train arrived cleared a protecting signal");
+        }
+        finally
+        {
+            arrival.setLocomotive(null);
+            layout.getPoint("EG A").setLocomotive(null);
+
+            near.setState(Accessory.accessorySetting.GREEN);
+            far.setState(Accessory.accessorySetting.GREEN);
+        }
+    }
+
+    /**
+     * A railway retired before a path is locked commands no switch: the lock's own monitor asks again, as the check
+     * before it can be stale.
+     *
+     * MUTATION: in `Layout.configureAndLockPath`, take out the `isCurrentLayout()` return inside the monitor.
+     */
+    @Test
+    public void testARetiredRailwayCommandsNothingAsItLocks() throws Exception
+    {
+        clearFeedbacks("47467", "47468");
+
+        Layout layout = instantLayout();
+
+        layout.createPoint("RT A", true, "47467");
+        layout.createPoint("RT B", true, "47468");
+
+        List<Edge> path = createEdgesAlong(layout, "RT A", "RT B");
+
+        path.get(0).addConfigCommand(near.getName(), Accessory.accessorySetting.RED);
+
+        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+
+        assertTrue(layout.moveLocomotive(loc.getName(), "RT A", false), "precondition - the train must start at A");
+
+        near.setState(Accessory.accessorySetting.GREEN);
+
+        try
+        {
+            Layout.retireEveryLayout();
+
+            assertFalse(layout.configureAndLockPath(path, loc), "a retired railway locked a path");
+            assertFalse(near.isSwitched(), "a retired railway commanded its path's switch");
+        }
+        finally
+        {
+            layout.getPoint("RT A").setLocomotive(null);
+
+            near.setState(Accessory.accessorySetting.GREEN);
         }
     }
 

@@ -3284,6 +3284,8 @@ public class Layout
                 return false;
             }
 
+            // A railway retired since the outer check commands nothing.
+            if (!this.isCurrentLayout()) return false;
             // Moved only from where this dispatch found it: another may have moved it since.
             if (stood != null && !loc.equals(stood.getCurrentLocomotive()))
             {
@@ -7279,7 +7281,7 @@ public class Layout
      */
     void throwEntryGuard(Point arrived)
     {
-        if (arrived == null || this.control == null) return;
+        if (arrived == null || this.control == null || !this.isCurrentLayout()) return;
 
         for (String accessory : arrived.getEntrySignals())
         {
@@ -7357,9 +7359,9 @@ public class Layout
     {
         if (point == null || this.control == null) return;
 
-        // Only while trains are being run, so arranging the railway by hand throws no real signals.  isRunning, not
-        // isAutoRunning: a hand-driven train's arrival still protects its platform.
-        if (!this.isRunning()) return;
+        // Only while trains are being run on the railway in use, so arranging it by hand throws no real signals.
+        // isRunning, not isAutoRunning: a hand-driven train's arrival still protects its platform.
+        if (!this.isRunning() || !this.isCurrentLayout()) return;
 
         List<String> accessories = point.getProtectingSignals();
 
