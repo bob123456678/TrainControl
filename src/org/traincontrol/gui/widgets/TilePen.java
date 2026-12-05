@@ -2,6 +2,7 @@ package org.traincontrol.gui.widgets;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.Arrays;
@@ -110,16 +111,21 @@ final class TilePen
                 span(road, from + e, to - e, outlined ? y + e : y, outlined ? hin - 2 * e : hin, DASH);
                 continue;
             }
-            Point2D a = port(road.charAt(0)), b = port(road.charAt(1));
-            double len = s * 0.42, w = hin / Math.sqrt(2), d = a.distance(b);
-            double dx = (b.getX() - a.getX()) / d * len / 2, dy = (b.getY() - a.getY()) / d * len / 2;
-            double wx = -dy / len * w, wy = dx / len * w;
-            double cx = (a.getX() + b.getX()) / 2, cy = (a.getY() + b.getY()) / 2;
-            g.setColor(DASH);
-            g.fill(polygon(new Point2D.Double(cx - dx - wx, cy - dy - wy),
-                new Point2D.Double(cx + dx - wx, cy + dy - wy), new Point2D.Double(cx + dx + wx, cy + dy + wy),
-                new Point2D.Double(cx - dx + wx, cy - dy + wy)));
+            chordDash(road, s * 0.42);
         }
+    }
+    /** A chord's dash, {@code len} pixels long on its middle, as wide as a straight's, with no outline. */
+    void chordDash(String road, double len)
+    {
+        Point2D a = port(road.charAt(0)), b = port(road.charAt(1));
+        double w = hin / Math.sqrt(2), d = a.distance(b);
+        double dx = (b.getX() - a.getX()) / d * len / 2, dy = (b.getY() - a.getY()) / d * len / 2;
+        double wx = -dy / len * w, wy = dx / len * w;
+        double cx = (a.getX() + b.getX()) / 2, cy = (a.getY() + b.getY()) / 2;
+        g.setColor(DASH);
+        g.fill(polygon(new Point2D.Double(cx - dx - wx, cy - dy - wy),
+            new Point2D.Double(cx + dx - wx, cy + dy - wy), new Point2D.Double(cx + dx + wx, cy + dy + wy),
+            new Point2D.Double(cx - dx + wx, cy - dy + wy)));
     }
     /** The bar across a rail's end: the dash's length, the rail's width, edged like a rail. */
     void endBar()
@@ -145,5 +151,11 @@ final class TilePen
         for (int i = 0; i < corners.length; i++) corners[i] = new Point2D.Double(xy[2 * i], xy[2 * i + 1]);
         g.setColor(color);
         g.fill(polygon(corners));
+    }
+    /** A filled circle, its center and radius in pixels. */
+    void disc(Color color, double cx, double cy, double r)
+    {
+        g.setColor(color);
+        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
     }
 }

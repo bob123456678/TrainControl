@@ -125,4 +125,75 @@ public class testTilesLookAsTheyDid
         looksAsItDid("empty", 1);
         looksAsItDid("text", 1);
     }
+    private static final List<String[]> sensors = new ArrayList<>();
+
+    /** As looksAsItDid, the rows going on sheet C (sensors, signal, route and turntable). */
+    private static void looksAsItDidOnC(String kind, int states) throws Exception
+    {
+        int from = track.size();
+
+        try
+        {
+            looksAsItDid(kind, states);
+        }
+        finally
+        {
+            List<String[]> rows = track.subList(from, track.size());
+            sensors.addAll(rows);
+            rows.clear();
+        }
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void writeSheetC() throws Exception
+    {
+        if (System.getenv("TC_SCRATCH") == null || sensors.isEmpty()) return;
+
+        File folder = new File(System.getenv("TC_SCRATCH"), "fr232-tiles");
+        folder.mkdirs();
+        Files.write(new File(folder, "sensors-match.tsv").toPath(), numbers, StandardCharsets.UTF_8);
+        TileMatch.sheet(new File(folder, "C-sensors.png"), 'C', "Sensors, signal, route, turntable", sensors);
+    }
+
+    /** MUTATION: make the ring's inside 1 unit smaller in `SensorArt.draw` (`p.u(8.4)`). */
+    @Test
+    public void testTheSensorLooksAsItDid() throws Exception
+    {
+        looksAsItDidOnC("s88", 2);
+    }
+
+    /** MUTATION: center the ring on the square (`p.u(30)`) in `SensorArt.draw` for the curves too. */
+    @Test
+    public void testTheCurvedSensorLooksAsItDid() throws Exception
+    {
+        looksAsItDidOnC("s88_curve", 2);
+    }
+
+    /** MUTATION: leave out the north-west dash (`p.dashes("NW")`) in `SensorArt.draw`. */
+    @Test
+    public void testTheDoubleCurvedSensorLooksAsItDid() throws Exception
+    {
+        looksAsItDidOnC("s88_double_curve", 2);
+    }
+
+    /** MUTATION: light the red lamp at the right end (`aspect == RED ? 39 : 21`) in `DeviceArt.signal`. */
+    @Test
+    public void testTheSignalLooksAsItDid() throws Exception
+    {
+        looksAsItDidOnC("signal", 2);
+    }
+
+    /** MUTATION: close the gap in the route's S (a band 0 units high) in `DeviceArt.broken`. */
+    @Test
+    public void testTheRouteLooksAsItDid() throws Exception
+    {
+        looksAsItDidOnC("route", 2);
+    }
+
+    /** MUTATION: leave out the pit (`PIT` disc) in `DeviceArt.turntable`. */
+    @Test
+    public void testTheTurntableLooksAsItDid() throws Exception
+    {
+        looksAsItDidOnC("turntable", 1);
+    }
 }
