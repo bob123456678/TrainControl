@@ -1167,7 +1167,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         
         for (int i = 0; i < this.numLocMappings; i++)
         {
-            locKeyTabs.add(getLocMappingPageTabTitle(i + 1), new JPanel());
+            locKeyTabs.add(this.locMappingPages.getLocMappingPageTabTitle(i + 1), new JPanel());
         }
         
         this.locKeyTabs.addChangeListener(e -> this.switchLocMapping(locKeyTabs.getSelectedIndex() + 1));
@@ -1388,11 +1388,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.locMappingPages;
     }
 
-    public boolean canDeleteCurrentPage()
-    {
-        return this.locMappingPages.canDeleteCurrentPage();
-    }
-
     /** Whether another page may be added; the menu offering the action grays it, with the reason on it, when not. */
     public boolean canAddLocMappingPage()
     {
@@ -1419,11 +1414,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.numLocMappings--;
 
         prefs.putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
-    }
-
-    private String getLocMappingPageTabTitle(int tabNumber)
-    {
-        return this.locMappingPages.getLocMappingPageTabTitle(tabNumber);
     }
 
     public javax.swing.JTabbedPane locKeyTabs()
@@ -4504,7 +4494,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.LocMappingNumberLabel.setText(this.locMappingPages.getPageLabelText(this.locMappingNumber));
             
             this.locKeyTabs.setSelectedIndex(this.locMappingNumber - 1);
-            this.locKeyTabs.setTitleAt(this.locMappingNumber - 1, getLocMappingPageTabTitle(this.locMappingNumber));
+            this.locKeyTabs.setTitleAt(this.locMappingNumber - 1,
+                this.locMappingPages.getLocMappingPageTabTitle(this.locMappingNumber));
             
             // Display current mapping number in the tab label
             this.KeyboardTab.setToolTipTextAt(
@@ -4616,11 +4607,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
     }
-    public void renameCurrentPage()
-    {
-        this.locMappingPages.renameCurrentPage(this);
-    }
-
     private void switchKeyboard(int keyboardNum)
     {
         SwingUtilities.invokeLater(() ->
@@ -4835,7 +4821,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             // The tab as well as the page: the tab strip is built in the constructor from the preference's count, and
             // switchLocMapping would throw out of the tab pane for a page with no tab.
-            this.locKeyTabs.add(getLocMappingPageTabTitle(this.numLocMappings), new JPanel());
+            this.locKeyTabs.add(this.locMappingPages.getLocMappingPageTabTitle(this.numLocMappings), new JPanel());
 
             grew = true;
         }
@@ -6201,7 +6187,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {            
                 for (int i = 0; i < locKeyTabs.getTabCount(); i++)
                 {
-                    locKeyTabs.setTitleAt(i, getLocMappingPageTabTitle(i + 1));
+                    locKeyTabs.setTitleAt(i, this.locMappingPages.getLocMappingPageTabTitle(i + 1));
                     locKeyTabs.setToolTipTextAt(i, I18n.f("page.ui.pageNo", i + 1));
                 }
                 
@@ -6343,11 +6329,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
     
-    public void mapUnassignedLocomotives()
-    {
-        this.locMappingPages.mapUnassignedLocomotives();
-    }
-
     /**
      * Maps a specific list of locomotives to a page
      */
@@ -14119,30 +14100,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
 
-    /**
-     * Puts the current keyboard mappings on the keyboard
-     */
-    public void copyCurrentPage()
-    {
-        this.locMappingPages.copyCurrentPage();
-    }
-    
-    /**
-     * Pastes copied mappings to the current page
-     */
-    public void pasteCopiedPage()
-    {
-        this.locMappingPages.pasteCopiedPage(this);
-    }
-    
-    /**
-     * Is there anything on the page clipboard?
-     */
-    public boolean pageCopied()
-    {
-        return this.locMappingPages.pageCopied();
-    }
-
     /** Makes page `to` a copy of page `from`. */
     @Override
     public void replacePage(int to, int from)
@@ -14157,11 +14114,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (currentButtonlocMappingNumber == this.locMappingNumber) this.displayCurrentButtonLoc(this.currentButton);
     }
     
-    public void clearCurrentPage()
-    {
-        this.locMappingPages.clearCurrentPage(this);
-    }
-
     public void changeRouteId(String routeName)
     {
         this.routeListPanel.changeRouteId(routeName);
