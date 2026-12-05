@@ -12,7 +12,7 @@ import javax.imageio.ImageIO;
 
 /**
  * FR-232 check-in: throwaway Java2D drawings of track squares (today's bitmaps beside simplified designs drawn in code).
- * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps]
+ * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european]
  */
 public class TileProposals
 {
@@ -29,6 +29,7 @@ public class TileProposals
         if (a.length > 3 && a[3].equals("overview")) { overview(); return; }
         if (a.length > 3 && a[3].equals("lamps")) { lamps(); return; }
         if (a.length > 3 && a[3].equals("lampposts")) { lampPosts(); return; }
+        if (a.length > 3 && a[3].equals("european")) { europeanLamps(); return; }
         sameLook();
         proposals();
     }
@@ -690,7 +691,10 @@ public class TileProposals
     static final String[] LAMP_NAMES = {"", "Bulb with rays: close to today", "Bulb, rays only when lit", "Plain bulb, no rays",
         "Bulb outline, empty glass when off", "Lantern", "Lamp post with a head",
         "Short post, big head", "Straight post, round globe", "Straight post, lantern head", "Double-arm post, two globes",
-        "Short post, light cone when lit", "Short post, head facing left"};
+        "Short post, light cone when lit", "Short post, head facing left",
+        "Whip mast, flat dish", "Gooseneck post, enamel bell", "Bishop's crook, hanging lantern", "Paris lantern, ladder-bar post",
+        "Modern LED, slim head on an arm", "Platform post, long tube light", "Canopy pendant, dish over a globe",
+        "Car headlamp, beam when lit", "Yard floodlight, tall mast", "Wall bracket, hanging lantern"};
     /** Lamp state forced in the layout strips (-1 = as stateFor). */
     static int FORCE_LAMP = -1;
 
@@ -819,6 +823,82 @@ public class TileProposals
                         }
                         break;
                     }
+                    case 13: // German/Dutch whip mast ("Peitschenmast") with a flat dish and a wide pan of glass
+                        lampGlass(g, s, poly(s, 0.42, 0.20, 0.98, 0.20, 0.90, 0.40, 0.50, 0.40), lit);
+                        shade(g, s, poly(s, 0.50, 0.10, 0.92, 0.10, 0.985, 0.20, 0.42, 0.20));
+                        mast(g, s, 0.08, 0.36, u(s, 0.22, 0.87, 'L', 0.22, 0.50, 'C', 0.22, 0.20, 0.36, 0.15, 0.52, 0.15));
+                        break;
+                    case 14: // station gooseneck post with an enamel bell and the bulb under it
+                        lampGlass(g, s, u(s, new Ellipse2D.Double(0.45, 0.33, 0.44, 0.38)), lit);
+                        shade(g, s, u(s, 0.61, 0.15, 'L', 0.73, 0.15, 'Q', 0.76, 0.33, 0.99, 0.41, 'L', 0.35, 0.41, 'Q', 0.58, 0.33, 0.61, 0.15, 'Z'));
+                        mast(g, s, 0.06, 0.32, u(s, 0.19, 0.87, 'L', 0.19, 0.28, 'C', 0.19, 0.0, 0.67, 0.0, 0.67, 0.16));
+                        break;
+                    case 15: // Bischofsstab: bishop's crook with a lantern hanging from the hook
+                        lantern(g, s, 0.70, 0.31, lit);
+                        mast(g, s, 0.10, 0.38, u(s, 0.24, 0.87, 'L', 0.24, 0.30, 'C', 0.24, 0.01, 0.70, 0.01, 0.70, 0.32));
+                        break;
+                    case 16: // Paris gas lantern (glass wider at the top) on a candelabra post with a ladder bar
+                        lampGlass(g, s, poly(s, 0.29, 0.21, 0.71, 0.21, 0.61, 0.52, 0.39, 0.52), lit);
+                        shade(g, s, poly(s, 0.22, 0.22, 0.78, 0.22, 0.63, 0.11, 0.37, 0.11));
+                        shade(g, s, poly(s, 0.38, 0.51, 0.62, 0.51, 0.56, 0.58, 0.44, 0.58));
+                        g.fill(u(s, new Ellipse2D.Double(0.45, 0.03, 0.10, 0.10)));
+                        g.fill(poly(s, 0.38, 0.93, 0.62, 0.93, 0.56, 0.78, 0.44, 0.78));
+                        g.setStroke(postStroke(s)); g.draw(u(s, 0.5, 0.80, 'L', 0.5, 0.57));
+                        g.setStroke(armStroke(s)); g.draw(u(s, 0.34, 0.65, 'L', 0.66, 0.65));
+                        for (double x : new double[]{0.34, 0.66}) g.fill(u(s, new Ellipse2D.Double(x - 0.04, 0.61, 0.08, 0.08)));
+                        break;
+                    case 17: // modern LED street light: slim head on a long arm, the glass panel under it
+                        lampGlass(g, s, poly(s, 0.46, 0.215, 0.97, 0.215, 0.93, 0.355, 0.50, 0.355), lit);
+                        shade(g, s, u(s, new RoundRectangle2D.Double(0.43, 0.13, 0.56, 0.09, 0.06, 0.06)));
+                        mast(g, s, 0.06, 0.30, u(s, 0.18, 0.87, 'L', 0.18, 0.30, 'Q', 0.18, 0.175, 0.30, 0.175, 'L', 0.46, 0.175));
+                        break;
+                    case 18: // DB platform light: a long tube luminaire across a post
+                        lampGlass(g, s, poly(s, 0.07, 0.27, 0.93, 0.27, 0.88, 0.41, 0.12, 0.41), lit);
+                        shade(g, s, u(s, new RoundRectangle2D.Double(0.04, 0.19, 0.92, 0.09, 0.06, 0.06)));
+                        mast(g, s, 0.36, 0.64, u(s, 0.5, 0.87, 'L', 0.5, 0.44));
+                        g.fill(u(s, new Rectangle2D.Double(0.42, 0.41, 0.16, 0.05)));
+                        break;
+                    case 19: // station canopy pendant: canopy edge, rod, a dish shade over a big globe
+                        lampGlass(g, s, u(s, new Ellipse2D.Double(0.30, 0.32, 0.40, 0.42)), lit);
+                        shade(g, s, poly(s, 0.44, 0.24, 0.56, 0.24, 0.90, 0.42, 0.10, 0.42));
+                        g.fill(u(s, new Rectangle2D.Double(0.06, 0.03, 0.88, 0.07)));
+                        g.setStroke(armStroke(s)); g.draw(u(s, 0.5, 0.10, 'L', 0.5, 0.25));
+                        break;
+                    case 20: // car headlamp head-on on its bracket: chrome ring, round glass, dipped beam when lit
+                    {
+                        mast(g, s, 0.28, 0.52, u(s, 0.40, 0.87, 'L', 0.40, 0.80));
+                        Area ring = new Area(u(s, new Ellipse2D.Double(0.07, 0.15, 0.66, 0.66)));
+                        ring.subtract(new Area(u(s, new Ellipse2D.Double(0.13, 0.21, 0.54, 0.54))));
+                        g.fill(ring);
+                        lampGlass(g, s, u(s, new Ellipse2D.Double(0.165, 0.245, 0.47, 0.47)), lit);
+                        if (lit)
+                            for (int pass = 0; pass < 2; pass++)
+                            {
+                                g.setColor(pass == 0 ? Color.BLACK : YELLOW);
+                                g.setStroke(new BasicStroke(pass == 0 ? t * 2.4f : t * 1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                                for (double y : new double[]{0.34, 0.48, 0.62}) g.draw(u(s, 0.80, y, 'L', 0.96, y + 0.05));
+                            }
+                        break;
+                    }
+                    case 21: // signal-box / yard floodlight: tall mast, a square lamp on a bracket, tilted to aim down
+                    {
+                        mast(g, s, 0.10, 0.38, u(s, 0.24, 0.87, 'L', 0.24, 0.08));
+                        g.setStroke(armStroke(s)); g.draw(u(s, 0.24, 0.30, 'L', 0.50, 0.30));
+                        AffineTransform keep = g.getTransform();
+                        g.rotate(Math.toRadians(12), 0.68 * s, 0.32 * s);
+                        g.fill(u(s, new RoundRectangle2D.Double(0.44, 0.14, 0.48, 0.38, 0.06, 0.06)));
+                        g.fill(poly(s, 0.42, 0.17, 0.94, 0.17, 0.98, 0.08, 0.38, 0.08));
+                        gapGlass(g, s, u(s, new Rectangle2D.Double(0.50, 0.20, 0.36, 0.26)), lit);
+                        g.setTransform(keep);
+                        break;
+                    }
+                    case 22: // station wall bracket: wall plate, arm with a brace, a lantern hanging from it
+                        lantern(g, s, 0.68, 0.30, lit);
+                        g.fill(u(s, new Rectangle2D.Double(0.04, 0.10, 0.10, 0.42)));
+                        g.setStroke(armStroke(s)); g.draw(u(s, 0.14, 0.18, 'L', 0.68, 0.18, 'L', 0.68, 0.31));
+                        g.setStroke(new BasicStroke((float) Math.max(1.5, s * 0.035), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+                        g.draw(u(s, 0.14, 0.44, 'Q', 0.20, 0.20, 0.50, 0.18));
+                        break;
                     default: // lamp post: foot, post, arched arm, a shade and the glass under it
                     {
                         g.setColor(Color.BLACK);
@@ -910,6 +990,147 @@ public class TileProposals
         FORCE_LAMP = -1;
         sh.crop(y + 10);
         sh.save("fr232-I-lamp-posts.png");
+    }
+
+    // ---------------------------------------------------------------- FR-232 D310: European lamps (sheets J and K)
+
+    static Stroke armStroke(int s) { return new BasicStroke((float) Math.max(1.5, s * 0.05), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND); }
+
+    /** A shape given in fractions of the square, scaled to s. */
+    static Shape u(int s, Shape unit) { return AffineTransform.getScaleInstance(s, s).createTransformedShape(unit); }
+
+    /** A path in fractions of s: x, y, then 'L' x y, 'Q' cx cy x y, 'C' c1x c1y c2x c2y x y, 'Z'. */
+    static Shape u(int s, Object... p)
+    {
+        Path2D.Double path = new Path2D.Double();
+        path.moveTo(n(p[0]) * s, n(p[1]) * s);
+        for (int i = 2; i < p.length; )
+        {
+            char op = (Character) p[i++];
+            if (op == 'L') { path.lineTo(n(p[i]) * s, n(p[i + 1]) * s); i += 2; }
+            else if (op == 'Q') { path.quadTo(n(p[i]) * s, n(p[i + 1]) * s, n(p[i + 2]) * s, n(p[i + 3]) * s); i += 4; }
+            else if (op == 'C') { path.curveTo(n(p[i]) * s, n(p[i + 1]) * s, n(p[i + 2]) * s, n(p[i + 3]) * s, n(p[i + 4]) * s, n(p[i + 5]) * s); i += 6; }
+            else path.closePath();
+        }
+        return path;
+    }
+
+    static double n(Object o) { return ((Number) o).doubleValue(); }
+
+    /** A black shade over the glass, with a thin white gap so off glass and shade stay two shapes. */
+    static void shade(Graphics2D g, int s, Shape sh)
+    {
+        g.setColor(Color.WHITE); g.setStroke(new BasicStroke((float) (2 * lampT(s)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(sh);
+        g.setColor(Color.BLACK); g.fill(sh);
+    }
+
+    /** Glass set inside a black frame, with a thin white gap around it. */
+    static void gapGlass(Graphics2D g, int s, Shape glass, boolean lit)
+    {
+        g.setColor(Color.WHITE); g.setStroke(new BasicStroke((float) (3 * lampT(s)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(glass);
+        lampGlass(g, s, glass, lit);
+    }
+
+    /** A foot from x0 to x1 and the mast or arm path, black. */
+    static void mast(Graphics2D g, int s, double x0, double x1, Shape path)
+    {
+        g.setColor(Color.BLACK);
+        g.fill(new Rectangle2D.Double(x0 * s, 0.86 * s, (x1 - x0) * s, 0.07 * s));
+        g.setStroke(postStroke(s)); g.draw(path);
+    }
+
+    /** A hanging lantern centered at cx whose roof starts at top: roof, glass narrowing downward, bottom piece. */
+    static void lantern(Graphics2D g, int s, double cx, double top, boolean lit)
+    {
+        lampGlass(g, s, poly(s, cx - 0.20, top + 0.09, cx + 0.20, top + 0.09, cx + 0.13, top + 0.41, cx - 0.13, top + 0.41), lit);
+        shade(g, s, poly(s, cx - 0.25, top + 0.10, cx + 0.25, top + 0.10, cx + 0.09, top, cx - 0.09, top));
+        shade(g, s, poly(s, cx - 0.13, top + 0.41, cx + 0.13, top + 0.41, cx + 0.05, top + 0.48, cx - 0.05, top + 0.48));
+    }
+
+    /** Pixels of today's yellow in the lit 30 px square. */
+    static int litPixels(int d)
+    {
+        BufferedImage im = LAMP.draw("lamp", 30, 1, 0, d);
+        int n = 0;
+        for (int y = 0; y < 30; y++)
+            for (int x = 0; x < 30; x++)
+            {
+                int c = im.getRGB(x, y);
+                if ((c >>> 24) > 200 && ((c >> 16) & 255) > 200 && ((c >> 8) & 255) > 200 && (c & 255) < 100) n++;
+            }
+        return n;
+    }
+
+    /** FR-232 D310: European lamps 13 to 22 beside design 6 (sheet J), 30 px at 3x and page 1 Main strips (sheet K). */
+    static void europeanLamps() throws IOException
+    {
+        int gap = 8, left = 210, rowH = 120 + 26, sizesW = 0, first = 13, last = 22;
+        for (int sz : SIZES) sizesW += sz + gap;
+        int groupW = 2 * sizesW + 16;
+        Sheet sh = new Sheet("J", "European lamps (D310); design 6 first in each block", left + 2 * groupW + 30 + 20, 70 + 18 + (last - first + 1) * rowH + 40);
+        int y = 66;
+        for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
+            sh.label(x, y + 10, (st == 0 ? "normal (off)" : "active (lit)") + ": design 6, then the new design; 30/46/60/120 each");
+        y += 18;
+        int six = litPixels(6);
+        for (int d = first; d <= last; d++)
+        {
+            String[] words = LAMP_NAMES[d].split(", ");
+            sh.label(20, y + 50, d + ".");
+            sh.small(46, y + 50, words[0] + ",");
+            sh.small(46, y + 66, words[1]);
+            sh.tiny(46, y + 86, "lit at 30 px: " + litPixels(d) + " yellow px (6: " + six + ")");
+            for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
+            {
+                int xx = x;
+                for (int pass = 0; pass < 2; pass++, xx += 16)
+                    for (int sz : SIZES)
+                    {
+                        sh.tile(LAMP.draw("lamp", sz, st, 0, pass == 0 ? 6 : d), xx, y + (120 - sz), 1);
+                        sh.tiny(xx, y + 132, sz == 30 ? (pass == 0 ? "6" : "" + d) : sz + " px");
+                        xx += sz + gap;
+                    }
+            }
+            y += rowH;
+        }
+        sh.crop(y + 10);
+        sh.save("fr232-J-european-lamps.png");
+
+        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
+        String[] best = System.getProperty("best", "19,14,15").split(",");
+        int cols = reg.x1 - reg.x0 + 1, rws = reg.y1 - reg.y0 + 1;
+        Sheet k = new Sheet("K", "European lamps (D310): 30 px at 3x, and among neighbors on page 1 Main", 20 + 4 * (cols * 60 + 20), 3000);
+        y = 66;
+        k.label(20, y + 10, "Each design's 30 px square drawn 3x larger (nearest neighbor), off then lit");
+        y += 20;
+        for (int i = 0, x = 20, d = 6; d <= last; i++, d = d == 6 ? first : d + 1)
+        {
+            if (x + 184 > 20 + 6 * 208) { x = 20; y += 90 + 34; }
+            k.small(x, y + 12, d == 6 ? "6 (today's pick)" : d + ". " + LAMP_NAMES[d].split(", ")[0]);
+            for (int st = 0; st < 2; st++) k.tile(LAMP.draw("lamp", 30, st, 0, d), x + st * 94, y + 18, 3);
+            x += 208;
+        }
+        y += 90 + 40;
+        List<Map<String, Object>> page = load(reg.file);
+        for (int s : new int[]{30, 60})
+            for (int lit = 0; lit < 2; lit++)
+            {
+                FORCE_LAMP = lit;
+                k.label(20, y + 14, "Among neighbors at " + s + " px, lamp " + (lit == 0 ? "off" : "lit") + ": " + reg.note);
+                y += 18;
+                int x = 20;
+                for (int r = 0; r < 4; r++)
+                {
+                    int opt = r == 0 ? 6 : Integer.parseInt(best[r - 1].trim());
+                    k.small(x, y + 12, "Design " + opt + ": " + (s == 30 ? LAMP_NAMES[opt].split(", ")[0] : LAMP_NAMES[opt]));
+                    k.tile(context(page, reg, s, LAMP, opt), x, y + 18, 1);
+                    x += cols * s + 20;
+                }
+                y += 18 + rws * s + 18;
+            }
+        FORCE_LAMP = -1;
+        k.crop(y + 10);
+        k.save("fr232-K-european-lamps-strips.png");
     }
 
     static void lamps() throws IOException
