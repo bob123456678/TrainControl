@@ -875,8 +875,8 @@ public class testATrainDragsFromStationToStation
     /**
      * Escape while carrying, the release already queued behind the key: the train stays, and Escape asks nothing.
      *
-     * MUTATION: move the Escape line of `LayoutEditor.formKeyPressed` back into its `invokeLater`, and the release lands
-     * the train, then Escape asks to close the editor.
+     * MUTATION: move the Escape line of `LayoutEditor.formKeyPressed` back into its `invokeLater`, and the release
+     * lands the train, then Escape asks to close the editor.
      */
     @Test(timeOut = 120000)
     public void testEscapeBeatsAReleaseQueuedBehindIt() throws Exception
@@ -908,8 +908,8 @@ public class testATrainDragsFromStationToStation
 
                 editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, now, 0, KeyEvent.VK_ESCAPE,
                     KeyEvent.CHAR_UNDEFINED));
-                f.fromLabel.dispatchEvent(new MouseEvent(f.fromLabel, MouseEvent.MOUSE_RELEASED, now, 0, there.x, there.y,
-                    screen.x, screen.y, 1, false, MouseEvent.BUTTON1));
+                f.fromLabel.dispatchEvent(new MouseEvent(f.fromLabel, MouseEvent.MOUSE_RELEASED, now, 0, there.x,
+                    there.y, screen.x, screen.y, 1, false, MouseEvent.BUTTON1));
             });
             Components.drain(8);
 

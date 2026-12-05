@@ -1,5 +1,7 @@
 package ui;
 
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -563,8 +565,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * Delete and Control+V while a guard, Unavailable while or tail pick waits for a click change nothing, in the editor
-     * or once saved: the pick owns the next click, as it owns a press on a train.
+     * Delete and Control+V while a guard, Unavailable while or tail pick waits for a click change nothing, in the
+     * editor or once saved: the pick owns the next click, as it owns a press on a train.
      *
      * MUTATION: drop `editor.isAToolArmed()` from `EditorTileMenus.clickByKey`, and Delete takes the train off.
      */
@@ -585,7 +587,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         for (String pick : new String[] {"guard", "Unavailable while", "tail"})
         {
-            // The tail pick's own door needs sensors the frozen railway's train crossed: armed as the drag claims arm it
+            // The tail pick's own door needs sensors the frozen railway's train crossed: armed as the drag claims do
             if (pick.equals("guard")) armTheGuardPick(square);
             else if (pick.equals("tail")) Components.onTheEventThread(() ->
             {
@@ -598,11 +600,11 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             keyOver(square, java.awt.event.KeyEvent.VK_DELETE, 0);
 
-            assertTrue(asFound.similar(session.snapshotSetup()), "Delete during the " + pick + " pick changed the setup");
+            assertTrue(asFound.similar(session.snapshotSetup()), "Delete during a " + pick + " pick changed setup");
 
-            keyOver(empty, java.awt.event.KeyEvent.VK_V, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+            keyOver(empty, java.awt.event.KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
 
-            assertTrue(asFound.similar(session.snapshotSetup()), "Control+V during the " + pick + " pick changed the setup");
+            assertTrue(asFound.similar(session.snapshotSetup()), "Control+V during a " + pick + " pick changed setup");
 
             if (pick.equals("guard")) escapeAndDone();
             else invoke("cancelPendingGesture", null);
@@ -615,8 +617,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      * Escape during a guard pick ends it before a click already queued behind the key: the signal is not added (the
      * click does what a click does once no pick waits), and Escape asks nothing about closing the editor.
      *
-     * MUTATION: move the Escape line of `LayoutEditor.formKeyPressed` back into its `invokeLater`, and the click adds the
-     * signal, then the closing question comes.
+     * MUTATION: move the Escape line of `LayoutEditor.formKeyPressed` back into its `invokeLater`, and the click adds
+     * the signal, then the closing question comes.
      */
     @Test
     public void testEscapeEndsAGuardPickBeforeAClickQueuedBehindIt() throws Exception
@@ -643,11 +645,10 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
                 editor.dispatchEvent(escape());
 
-                for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                    java.awt.event.MouseEvent.MOUSE_CLICKED})
+                for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED})
                 {
-                    label.dispatchEvent(new java.awt.event.MouseEvent(label, id, now, id == java.awt.event.MouseEvent.MOUSE_PRESSED
-                        ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+                    label.dispatchEvent(new MouseEvent(label, id, now, id == MouseEvent.MOUSE_PRESSED
+                        ? InputEvent.BUTTON1_DOWN_MASK : 0, x, y, 1, false, MouseEvent.BUTTON1));
                 }
             });
 
@@ -659,8 +660,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             assertEquals(answering.asked(), new ArrayList<String>(), "Escape during the pick asked about closing");
 
-            assertEquals(Components.onTheEventThread(() -> new ArrayList<>(session.getProtectingSignals(station))), guards,
-                "the click queued behind Escape added a signal to the exit guard");
+            assertEquals(Components.onTheEventThread(() -> new ArrayList<>(session.getProtectingSignals(station))),
+                guards, "the click queued behind Escape added a signal to the exit guard");
 
             assertTrue(editor.isDisplayable(), "Escape during the pick closed the editor");
         }
@@ -975,10 +976,11 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** Station Settings' Exit Guard pencil, then Click It on the Diagram: the guard pick waits for a signal. */
     private void armTheGuardPick(TileKey station) throws Exception
     {
-        Components.press(support.StationDoors.part(support.StationDoors.open(panel(), station), "station.exitGuardChange",
-            AbstractButton.class));
+        Components.press(support.StationDoors.part(support.StationDoors.open(panel(), station),
+            "station.exitGuardChange", AbstractButton.class));
 
-        assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 6000), "precondition: no guard window");
+        assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 6000),
+            "precondition: no guard window");
 
         SwingUtilities.invokeAndWait(Components.withText(support.StationDoors.guardWindow(),
             I18n.t("autosetup.ui.optionClickSignal"))::doClick);
@@ -1040,11 +1042,11 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /** An empty station drawn on the main page. */
-    private static TileKey anEmptyStation()
+    private TileKey anEmptyStation()
     {
         for (TileKey tile : session.getStore().getNamedTiles())
         {
-            if (PAGE.equals(tile.getPage()) && session.getStore().isStation(tile) && session.getLocomotiveNameAt(tile) == null
+            if (PAGE.equals(tile.getPage()) && session.getStore().isStation(tile) && panel().locomotiveAt(tile) == null
                 && model.getLayout(PAGE).getComponent(tile.getX(), tile.getY()) != null) return tile;
         }
 
