@@ -882,23 +882,79 @@ public class testTheLocomotiveSettingsFunctions
 
     /**
      * Clear Preset says what every row holds, so its Save clears a tick saved from the key menu while the window was
-     * open, though that row still shows what it loaded.
+     * open, and the column, which the window then re-reads, does not take that tick back.
      *
-     * MUTATION: drop `wholePreset = true` from Clear Preset in `LocomotiveFunctionsTab.buttons`, and this fails.
+     * MUTATION: drop `wholePreset = true` from Clear Preset in `LocomotiveFunctionsTab.buttons`, or the `!wholePreset`
+     * in `LocomotiveFunctionsTab.followThePreset`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testClearPresetClearsATickSavedFromTheKeyMenuWhileOpen() throws Exception
     {
         presetFromTheKeyMenu(5);
 
-        // A tick in the table, as Clear Preset is gray with none
+        // A tick in the table, as Clear Preset is hidden with none
         tick(2);
 
         press("functions.clearPreset");
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table().getValueAt(5, 3)), Boolean.FALSE,
+            "the column took back the key menu's tick after Clear Preset");
 
         SettingsWindow.press(SettingsWindow.save());
 
         assertTrue(Components.waitFor(() -> !saved(5), WAIT), "Clear Preset and Save left the tick saved from the key menu");
+    }
+
+    /**
+     * With the window open, a preset saved from the main window (the door Alt+S and the key menu's Save Active
+     * Functions as Preset share) shows in the Preset column as the window re-reads, a box the operator then ticks is
+     * kept at the next re-read, and Save stores what the column shows.
+     *
+     * MUTATION: in `LocomotiveFunctionsTab.refresh`, leave out `followThePreset`, or in `followThePreset` take the
+     * stored tick into a row the operator changed, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testThePresetColumnFollowsAPresetSavedElsewhere() throws Exception
+    {
+        JTable table = table();
+
+        loc.setF(1, true);
+        loc.setF(2, true);
+        assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2), WAIT), "precondition: F1 and F2 are not on");
+
+        Components.onTheEventThread(() ->
+        {
+            ui.savePreferredFunctions(loc);
+
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(1, 3))
+            && Boolean.TRUE.equals(table.getValueAt(2, 3))), WAIT), "the Preset column did not take F1 and F2 saved elsewhere");
+
+        tick(5);
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(5, 3)), Boolean.TRUE,
+            "the column dropped the operator's F5 tick");
+
+        java.util.List<Integer> shown = Components.onTheEventThread(() ->
+        {
+            java.util.List<Integer> out = new java.util.ArrayList<>();
+
+            for (int r = 0; r < table.getRowCount(); r++) if (Boolean.TRUE.equals(table.getValueAt(r, 3))) out.add(r);
+
+            return out;
+        });
+
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> saved(5), WAIT), "Save did not write the F5 tick");
+        java.util.List<Integer> stored = new java.util.ArrayList<>();
+        for (int f = 0; f < loc.getNumF(); f++) if (saved(f)) stored.add(f);
+        assertEquals(shown, Arrays.asList(1, 2, 5), "the column did not show F1, F2 and F5");
+        assertEquals(stored, shown, "Save stored another preset than the column showed");
     }
 
     /**
@@ -920,9 +976,11 @@ public class testTheLocomotiveSettingsFunctions
      * Clear Preset is the small arrow in the Preset column's heading, right of its name, and the preset's (i) is right
      * of it, both within the heading's height, which stays the height of a heading with nothing in it, and the column
      * never drags too narrow for all three; the (i) is the tab's only one, so the button row's right is empty, and a
-     * click shows its sentence; a click on the arrow clears every tick, as before (FR-293, D279).
+     * click shows its sentence; a click on the arrow clears every tick, as before (FR-293, D279).  The arrow is hidden
+     * while no function is in the preset, and its showing moves neither the (i) nor the heading's height.
      *
-     * MUTATION: leave `clearPreset` or the (i) in the button row in `LocomotiveFunctionsTab.buttons`, give the arrow
+     * MUTATION: show the arrow with no preset in `LocomotiveFunctionsTab.refreshReverts`, or skip a hidden arrow in
+     * the heading's `doLayout`; leave `clearPreset` or the (i) in the button row in `LocomotiveFunctionsTab.buttons`, give the arrow
      * the 18 pixel icon, place it from the left of the column, or drop the (i) from the Preset column's `setMinWidth`,
      * and this fails.
      */
@@ -934,6 +992,17 @@ public class testTheLocomotiveSettingsFunctions
         javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
 
         assertTrue(Components.onTheEventThread(() -> clear.getParent() == header), "Clear Preset is not in the table's heading");
+
+        // Hidden with no function in the preset, shown with one; the heading and its (i) stay put
+        JLabel info0 = Components.onTheEventThread(() -> Components.find(header, JLabel.class, l -> l.getIcon() == InfoMark.icon()));
+        String unset = Components.onTheEventThread(() -> info0.getX() + "," + header.getHeight());
+
+        assertFalse(Components.onTheEventThread(clear::isVisible), "Clear Preset shows with no function in the preset");
+        tick(1);
+        Components.settle();
+        assertTrue(Components.onTheEventThread(clear::isVisible), "a tick did not show Clear Preset");
+        assertEquals(Components.onTheEventThread(() -> info0.getX() + "," + header.getHeight()), unset,
+            "the (i)'s x or the heading's height changed when Clear Preset showed");
 
         int plain = Components.onTheEventThread(() ->
         {
@@ -985,17 +1054,16 @@ public class testTheLocomotiveSettingsFunctions
                 tip -> tip.isShowing() && tip.getComponent() == mark) != null)), 1000), "a click on the (i) showed no tooltip");
         Mouse.exit(mark);
 
-        tick(1);
         tick(F);
 
-        assertTrue(Components.onTheEventThread(clear::isEnabled), "a tick did not light Clear Preset");
+        assertTrue(Components.onTheEventThread(clear::isVisible), "a tick did not show Clear Preset");
 
         Mouse.click(clear);
         Components.settle();
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.FALSE, "the click left F1's tick");
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.FALSE, "the click left F3's tick");
-        assertFalse(Components.onTheEventThread(clear::isEnabled), "Clear Preset stayed lit with no tick");
+        assertFalse(Components.onTheEventThread(clear::isVisible), "Clear Preset stayed with no tick");
     }
 
     /**
@@ -1576,6 +1644,14 @@ public class testTheLocomotiveSettingsFunctions
         loc.savePreferredFunctions();
 
         assertTrue(saved(f), "precondition: the key menu's preset took");
+    }
+
+    /** Has the window re-read the locomotive now, as its once-a-second watch does. */
+    private static void refreshed() throws Exception
+    {
+        java.lang.reflect.Method refresh = support.Reflect.method(LocomotiveSettingsWindow.class, "refresh");
+
+        Components.onTheEventThread(() -> refresh.invoke(SettingsWindow.showing()));
     }
 
     private static boolean saved(int function)

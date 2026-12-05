@@ -1635,8 +1635,9 @@ public class testTheLocomotiveSettingsAutonomyTab
             }
 
             assertEquals(asked.size(), 2, "not asked while held and again at the Retry that met it still held");
-            assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getPath() + ": "
-                + unbroken(name)), "the question does not name the file and the new name: " + asked.get(0).message);
+            assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getParent()
+                + java.io.File.separator) && asked.get(0).message.contains(unbroken(name) + ": " + unbroken(file.getName())),
+                "the question does not name the folder, then the new name and the file: " + asked.get(0).message);
             assertEquals(asked.get(0).buttons, java.util.Arrays.asList(retry, I18n.t("ui.exitAnyway")), "the buttons");
             assertEquals(asked.get(0).startsOn, retry, "Retry is not the default");
             assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the rename");
@@ -1730,6 +1731,56 @@ public class testTheLocomotiveSettingsAutonomyTab
         assertTrue(split.isEmpty(), "the German exit question splits these across two lines: " + split);
         assertTrue(logged.stream().anyMatch(line -> line.contains(away.getPath()) && line.contains(String.join(", ",
             names))), "the log does not name the renames with plain spaces: " + logged);
+    }
+
+    /**
+     * The exit question's Details list names each folder once, over a line per file in it that reads the renamed
+     * locomotive first and then the file's name; renames left in two folders list each folder over its own files.  The
+     * box shows whole lines under its top inset, so none is cut at its bottom.
+     *
+     * MUTATION: in `AutonomyLifecycle.byFolder`, put the file's name before the names or leave out the folder line; or
+     * in `DetailsArea.scrolling` leave `INSET` out of the viewport's height; and this fails.
+     */
+    @Test
+    public void testTheExitQuestionNamesEachFolderOnceAndTheLocomotiveFirst() throws Exception
+    {
+        final java.io.File base = new java.io.File(ui.localLayoutPath()).getParentFile();
+        final java.io.File one = new java.io.File(base, "AU reach one"), two = new java.io.File(base, "AU reach two");
+        final java.util.List<String> days = java.util.Arrays.asList("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun");
+        final String[] shown = new String[1];
+        final int[] box = new int[3];
+
+        forgetLacking();
+        new org.traincontrol.automationui.AutonomyCompanionStore(one).lacks(lacking(), days, "AU one was", "AU one");
+        new org.traincontrol.automationui.AutonomyCompanionStore(two).lacks(lacking(), java.util.Arrays.asList("Main"),
+            "AU two was", "AU two");
+        try
+        {
+            atExit(m -> Answering.pressAt(1), true, dialog ->
+            {
+                javax.swing.JTextArea area = Components.all(dialog, javax.swing.JTextArea.class,
+                    a -> a.getText().contains(one.getPath())).get(0);
+
+                shown[0] = area.getText().replace('\u00A0', ' ');
+                box[0] = area.getParent().getHeight();
+                box[1] = area.getInsets().top;
+                box[2] = area.getFontMetrics(area.getFont()).getHeight();
+            });
+        }
+        finally
+        {
+            forgetLacking();
+        }
+
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add(new java.io.File(one, "config/autonomy").getPath() + java.io.File.separator);
+        for (String day : days) lines.add("AU one: configuration-" + day + ".json");
+        lines.add("");
+        lines.add(new java.io.File(two, "config/autonomy").getPath() + java.io.File.separator);
+        lines.add("AU two: configuration-Main.json");
+        assertEquals(shown[0], String.join("\n", lines), "the Details list");
+        assertTrue(box[0] > box[1] && (box[0] - box[1]) % box[2] == 0, "the box at " + box[0] + " px is not whole "
+            + box[2] + " px lines under its " + box[1] + " px inset");
     }
 
     /** The row `offset` of `area` is laid out on, by its top. */

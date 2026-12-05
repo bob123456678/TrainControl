@@ -56,8 +56,9 @@ public final class DetailsArea
             ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createLineBorder(new Color(0x606060)));
         scroll.getViewport().setBackground(Color.WHITE);
+        // Below the top inset, whole lines: the last one shown is never cut at the box's bottom
         scroll.getViewport().setPreferredSize(new Dimension(WIDTH, Math.min(area.getPreferredSize().height,
-            rows * area.getFontMetrics(area.getFont()).getHeight())));
+            INSET + rows * area.getFontMetrics(area.getFont()).getHeight())));
         return scroll;
     }
 
