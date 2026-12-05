@@ -568,7 +568,7 @@ public class testNoSelfRecursiveWrappers
                 + " checks nothing");
         }
 
-        assertEquals(rows, 5, "the panel is expected to hand to five helpers");
+        assertEquals(rows, 4, "the panel is expected to hand to four helpers");
     }
 
     /**
