@@ -65,13 +65,7 @@ public final class Packets
      */
     public static CS2Message speedEcho(MarklinLocomotive locomotive, int stationSpeed)
     {
-        int uid = locomotive.getIntUID();
-
-        return frame(CS2Message.CMD_LOCO_VELOCITY, true, new byte[]
-        {
-            (byte) (uid >> 24), (byte) (uid >> 16), (byte) (uid >> 8), (byte) uid,
-            (byte) (stationSpeed >> 8), (byte) stationSpeed
-        });
+        return toUid(CS2Message.CMD_LOCO_VELOCITY, true, locomotive.getIntUID(), stationSpeed >> 8, stationSpeed);
     }
 
     /**
@@ -79,13 +73,7 @@ public final class Packets
      */
     public static CS2Message directionEcho(MarklinLocomotive locomotive, boolean forward)
     {
-        int uid = locomotive.getIntUID();
-
-        return frame(CS2Message.CMD_LOCO_DIRECTION, true, new byte[]
-        {
-            (byte) (uid >> 24), (byte) (uid >> 16), (byte) (uid >> 8), (byte) uid,
-            (byte) (forward ? 1 : 2)
-        });
+        return toUid(CS2Message.CMD_LOCO_DIRECTION, true, locomotive.getIntUID(), forward ? 1 : 2);
     }
 
     /**
@@ -93,13 +81,7 @@ public final class Packets
      */
     public static CS2Message functionEcho(MarklinLocomotive locomotive, int function, boolean on)
     {
-        int uid = locomotive.getIntUID();
-
-        return frame(CS2Message.CMD_LOCO_FUNCTION, true, new byte[]
-        {
-            (byte) (uid >> 24), (byte) (uid >> 16), (byte) (uid >> 8), (byte) uid,
-            (byte) function, (byte) (on ? 1 : 0)
-        });
+        return toUid(CS2Message.CMD_LOCO_FUNCTION, true, locomotive.getIntUID(), function, on ? 1 : 0);
     }
 
     /**
@@ -132,24 +114,28 @@ public final class Packets
     /** A single locomotive's emergency stop ("Lok Nothalt") at the station, addressed by the locomotive's UID. */
     public static CS2Message trainStop(int uid, boolean response)
     {
-        return frame(CS2Message.CMD_SYSTEM, response, new byte[] {(byte) (uid >> 24), (byte) (uid >> 16), (byte) (uid >> 8),
-            (byte) uid, (byte) CS2Message.CMD_SYSSUB_TRAINSTOP});
+        return toUid(CS2Message.CMD_SYSTEM, response, uid, CS2Message.CMD_SYSSUB_TRAINSTOP);
     }
 
     private static CS2Message system(int subCommand)
     {
-        return frame(CS2Message.CMD_SYSTEM, true, new byte[] {0, 0, 0, 0, (byte) subCommand});
+        return toUid(CS2Message.CMD_SYSTEM, true, 0, subCommand);
     }
 
     private static CS2Message accessory(MarklinAccessory accessory, boolean switched, boolean response)
     {
-        int uid = accessory.getUID();
+        return toUid(CS2Message.CMD_ACC_SWITCH, response, accessory.getUID(), switched ? 0 : 1, 1);
+    }
 
-        return frame(CS2Message.CMD_ACC_SWITCH, response, new byte[]
-        {
-            (byte) (uid >> 24), (byte) (uid >> 16), (byte) (uid >> 8), (byte) uid,
-            (byte) (switched ? 0 : 1), 1
-        });
+    /** A frame whose data is `uid`, most significant byte first, then `tail`, each value cut to a byte. */
+    private static CS2Message toUid(int command, boolean response, int uid, int... tail)
+    {
+        byte[] data = new byte[4 + tail.length];
+
+        for (int i = 0; i < 4; i++) data[i] = (byte) (uid >> (24 - 8 * i));
+        for (int i = 0; i < tail.length; i++) data[4 + i] = (byte) tail[i];
+
+        return frame(command, response, data);
     }
 
     /**
