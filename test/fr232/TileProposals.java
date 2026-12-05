@@ -1,0 +1,741 @@
+package fr232;
+
+import java.awt.*;
+import java.awt.geom.*;
+import java.awt.image.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.*;
+import java.util.List;
+import javax.imageio.ImageIO;
+
+/**
+ * FR-232 check-in: throwaway Java2D drawings of track squares (today's bitmaps beside simplified designs drawn in code).
+ * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview]
+ */
+public class TileProposals
+{
+    static File ICONS, LAYOUTS, OUT;
+    static final int[] SIZES = {30, 46, 60, 120};
+    static final Color EDGE30 = new Color(0x33, 0x33, 0x33), EDGE = new Color(0x66, 0x66, 0x66), BAR = new Color(0x99, 0x99, 0x99),
+        UNSET = new Color(0xcc, 0xcc, 0xcc), THIN = new Color(0xa8, 0xa8, 0xa8), YELLOW = new Color(0xff, 0xff, 0x00),
+        GREEN = new Color(0x00, 0xff, 0x00), RED = new Color(0xff, 0x00, 0x00), PIT = new Color(0xe6, 0xe6, 0xe6),
+        LABEL = new Color(0x1a, 0x3d, 0x8f);
+
+    public static void main(String[] a) throws Exception
+    {
+        ICONS = new File(a[0]); LAYOUTS = new File(a[1]); OUT = new File(a[2]); OUT.mkdirs();
+        if (a.length > 3 && a[3].equals("overview")) { overview(); return; }
+        sameLook();
+        proposals();
+    }
+
+    // ---------------------------------------------------------------- today's bitmaps, as LayoutDiagramComponent draws them
+
+    static final Map<String, BufferedImage> SRC = new HashMap<>();
+
+    static BufferedImage today(String name, int size, int orient) throws IOException
+    {
+        int set = size <= 30 ? 30 : size <= 60 ? 60 : 120;
+        String key = set + "/" + name;
+        BufferedImage src = SRC.get(key);
+        if (src == null)
+        {
+            src = ImageIO.read(new File(ICONS, "icons" + set + "/" + name + (set == 120 ? ".png" : ".gif")));
+            SRC.put(key, src);
+        }
+        Image img = src;
+        if (size != set) img = src.getScaledInstance(size, size, Image.SCALE_SMOOTH);
+        BufferedImage b = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = b.createGraphics(); g.drawImage(img, 0, 0, null); g.dispose();
+        if (orient > 0)
+        {
+            AffineTransform t = new AffineTransform();
+            t.rotate(Math.toRadians((4 - orient) * 90), size / 2.0, size / 2.0);
+            b = new AffineTransformOp(t, AffineTransformOp.TYPE_BILINEAR).filter(b, null);
+        }
+        return b;
+    }
+
+    // ---------------------------------------------------------------- geometry shared by every code-drawn square
+
+    /** Today's measured rules: band 8/30 of the square, edge line 1 px per 60, center bar half the band, half the square long. */
+    static final class Geo
+    {
+        final int s, h, top, e, hin, x0, x1;
+        Geo(int s)
+        {
+            this.s = s;
+            int hh = (int) Math.round(s * 8 / 30.0);
+            if ((s - hh) % 2 != 0) hh++;
+            h = hh; top = (s - h) / 2; e = Math.max(1, s / 60); hin = h / 2; x0 = s / 4; x1 = s - s / 4 - 1;
+        }
+        Color edge() { return s < 60 ? EDGE30 : EDGE; }
+        Point2D port(char p)
+        {
+            double c = s / 2.0;
+            switch (p) { case 'N': return new Point2D.Double(c, 0); case 'S': return new Point2D.Double(c, s);
+                case 'E': return new Point2D.Double(s, c); default: return new Point2D.Double(0, c); }
+        }
+        /** The two ends of the band's cut where a road leaves the square through port p. */
+        Point2D[] cut(char p)
+        {
+            switch (p)
+            {
+                case 'N': return new Point2D[]{new Point2D.Double(top, 0), new Point2D.Double(top + h, 0)};
+                case 'S': return new Point2D[]{new Point2D.Double(top, s), new Point2D.Double(top + h, s)};
+                case 'E': return new Point2D[]{new Point2D.Double(s, top), new Point2D.Double(s, top + h)};
+                default: return new Point2D[]{new Point2D.Double(0, top), new Point2D.Double(0, top + h)};
+            }
+        }
+        boolean straight(String r) { return r.equals("NS") || r.equals("WE"); }
+        /** The road's band: a rectangle for a straight, today's 45-degree chord (footprint h on each edge) otherwise. */
+        Shape band(String r)
+        {
+            if (r.equals("NS")) return new Rectangle(top, 0, h, s);
+            if (r.equals("WE")) return new Rectangle(0, top, s, h);
+            return hull(cut(r.charAt(0)), cut(r.charAt(1)));
+        }
+        double width(String r) { return straight(r) ? h : h / Math.sqrt(2); }
+        Point2D mid(String r) { Point2D p = port(r.charAt(0)), q = port(r.charAt(1)); return new Point2D.Double((p.getX() + q.getX()) / 2, (p.getY() + q.getY()) / 2); }
+        /** A rectangle w wide and len long centered on the road's middle, along the road. */
+        Shape along(String r, double len, double w) { return along(port(r.charAt(0)), port(r.charAt(1)), 0.5, len, w); }
+        Shape along(Point2D p, Point2D q, double at, double len, double w)
+        {
+            double dx = q.getX() - p.getX(), dy = q.getY() - p.getY(), l = Math.hypot(dx, dy);
+            dx /= l; dy /= l;
+            double cx = p.getX() + (q.getX() - p.getX()) * at, cy = p.getY() + (q.getY() - p.getY()) * at;
+            double nx = -dy, ny = dx;
+            Path2D.Double path = new Path2D.Double();
+            path.moveTo(cx - dx * len / 2 - nx * w / 2, cy - dy * len / 2 - ny * w / 2);
+            path.lineTo(cx + dx * len / 2 - nx * w / 2, cy + dy * len / 2 - ny * w / 2);
+            path.lineTo(cx + dx * len / 2 + nx * w / 2, cy + dy * len / 2 + ny * w / 2);
+            path.lineTo(cx - dx * len / 2 + nx * w / 2, cy - dy * len / 2 + ny * w / 2);
+            path.closePath();
+            return path;
+        }
+        /** The part of road r's band within f of its length from port p, cut square. */
+        Shape stub(String r, char p, double f)
+        {
+            char q = r.charAt(0) == p ? r.charAt(1) : r.charAt(0);
+            Point2D a = port(p), b = port(q);
+            double len = a.distance(b);
+            Area band = new Area(band(r));
+            band.intersect(new Area(along(a, b, 0, 2 * f * len, 4 * s)));
+            return band;
+        }
+        double roadLength(String r) { return port(r.charAt(0)).distance(port(r.charAt(1))); }
+    }
+
+    static Shape hull(Point2D[] a, Point2D[] b)
+    {
+        // A parallelogram: a[0], a[1] and b's two points in the order that keeps the outline simple
+        Path2D.Double p = new Path2D.Double();
+        Point2D[] q = a[1].distance(b[0]) + a[0].distance(b[1]) <= a[1].distance(b[1]) + a[0].distance(b[0]) ? b : new Point2D[]{b[1], b[0]};
+        // Pick the order whose edges a1-q0 and q1-a0 do not cross
+        Line2D l1 = new Line2D.Double(a[1], q[0]), l2 = new Line2D.Double(q[1], a[0]);
+        if (l1.intersectsLine(l2)) q = new Point2D[]{q[1], q[0]};
+        p.moveTo(a[0].getX(), a[0].getY()); p.lineTo(a[1].getX(), a[1].getY()); p.lineTo(q[0].getX(), q[0].getY()); p.lineTo(q[1].getX(), q[1].getY()); p.closePath();
+        return p;
+    }
+
+    static BufferedImage canvas(int s, int orient, java.util.function.Consumer<Graphics2D> paint)
+    {
+        BufferedImage b = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = b.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        if (orient > 0) g.rotate(Math.toRadians((4 - orient) * 90), s / 2.0, s / 2.0);
+        paint.accept(g);
+        g.dispose();
+        return b;
+    }
+
+    // ---------------------------------------------------------------- track painters
+
+    enum Unset { TODAY, THIN, STUB }
+
+    /** Today's track rules in code: unset roads under, straights over chords, bars last; unset roads drawn per style. */
+    static void roads(Graphics2D g, Geo q, List<String> set, List<String> unset, Unset style, boolean bars)
+    {
+        for (String r : unset)
+        {
+            if (style == Unset.TODAY) { g.setColor(UNSET); g.fill(q.band(r)); }
+            else if (style == Unset.THIN)
+            {
+                g.setColor(THIN);
+                g.fill(q.along(r, q.roadLength(r) + 2, Math.max(2, Math.round(q.h / 4.0))));
+            }
+            else
+            {
+                g.setColor(UNSET);
+                for (char p : r.toCharArray()) if (shares(p, set)) g.fill(q.stub(r, p, sharesBoth(r, set) ? 0.3 : 0.42));
+            }
+        }
+        g.setColor(Color.BLACK);
+        for (String r : set) if (!q.straight(r)) g.fill(q.band(r));
+        for (String r : set) if (q.straight(r)) { g.setColor(q.edge()); g.fill(q.band(r)); }
+        g.setColor(Color.BLACK);
+        for (String r : set)
+        {
+            if (!q.straight(r)) continue;
+            if (r.equals("WE")) g.fillRect(0, q.top + q.e, q.s, q.h - 2 * q.e); else g.fillRect(q.top + q.e, 0, q.h - 2 * q.e, q.s);
+        }
+        if (bars) for (String r : set) bar(g, q, r, BAR);
+    }
+
+    static boolean shares(char p, List<String> set) { for (String r : set) if (r.indexOf(p) >= 0) return true; return false; }
+    static boolean sharesBoth(String r, List<String> set) { return shares(r.charAt(0), set) && shares(r.charAt(1), set); }
+
+    /** Today's center bar: half the band wide, half the square long; outlined from 60 px, end caps only below. */
+    static void bar(Graphics2D g, Geo q, String r, Color fill)
+    {
+        double w = q.straight(r) ? q.hin : q.hin / Math.sqrt(2) * WF, len = q.s * LF;
+        if (q.straight(r))
+        {
+            // Whole pixels, as today's art: x0..x1 by hin
+            Rectangle o = r.equals("WE") ? new Rectangle(q.x0, (q.s - q.hin) / 2, q.x1 - q.x0 + 1, q.hin) : new Rectangle((q.s - q.hin) / 2, q.x0, q.hin, q.x1 - q.x0 + 1);
+            g.setColor(q.s < 60 ? EDGE30 : EDGE); g.fill(o);
+            int e = q.e;
+            g.setColor(fill);
+            if (q.s < 60) { if (r.equals("WE")) g.fillRect(o.x + 1, o.y, o.width - 2, o.height); else g.fillRect(o.x, o.y + 1, o.width, o.height - 2); }
+            else g.fillRect(o.x + e, o.y + e, o.width - 2 * e, o.height - 2 * e);
+            return;
+        }
+        Shape s = q.along(r, len, w);
+        g.setColor(fill); g.fill(s);
+        if (q.s >= 60) { g.setColor(EDGE); g.setStroke(new BasicStroke(q.e)); g.draw(s); }
+    }
+
+    static double LF = Double.parseDouble(System.getProperty("lf", "0.44")), WF = Double.parseDouble(System.getProperty("wf", "1.0"));
+
+    static List<String> L(String... r) { return Arrays.asList(r); }
+
+    // ---------------------------------------------------------------- the kinds, each as (set roads, unset roads) by state
+
+    /** Roads of a switch-like kind: [set..] / [unset..] for state 0, 1, 2. */
+    static List<String>[] roadsOf(String kind, int state)
+    {
+        List<String> set, unset;
+        switch (kind)
+        {
+            case "switch_left": set = state == 0 ? L("NS") : L("SW"); unset = state == 0 ? L("SW") : L("NS"); break;
+            case "switch_right": set = state == 0 ? L("NS") : L("SE"); unset = state == 0 ? L("SE") : L("NS"); break;
+            case "switch_y": set = state == 0 ? L("SW") : L("SE"); unset = state == 0 ? L("SE") : L("SW"); break;
+            case "threeway": set = state == 0 ? L("NS") : state == 1 ? L("SW") : L("SE");
+                unset = state == 0 ? L("SW", "SE") : state == 1 ? L("NS", "SE") : L("NS", "SW"); break;
+            case "crossswitch": set = state == 0 ? L("NS", "WE") : L("NW", "SE"); unset = state == 0 ? L("NW", "SE") : L("NS", "WE"); break;
+            case "custom_scissors": set = state == 0 ? L("NS") : L("NE", "SE"); unset = state == 0 ? L("NE", "SE") : L("NS"); break;
+            default: throw new IllegalArgumentException(kind);
+        }
+        @SuppressWarnings("unchecked") List<String>[] out = new List[]{set, unset};
+        return out;
+    }
+
+    static final Set<String> SWITCHES = new HashSet<>(L("switch_left", "switch_right", "switch_y", "threeway"));
+    static final Set<String> SLIPS = new HashSet<>(L("crossswitch", "custom_scissors"));
+    static final Set<String> SENSORS = new HashSet<>(L("s88", "s88_curve", "s88_double_curve"));
+
+    /** A proposal: which kinds it redraws and how, by option 1 or 2. */
+    interface Design { boolean covers(String kind); BufferedImage draw(String kind, int s, int state, int orient, int option); }
+
+    static final Design SWITCH = new Design()
+    {
+        public boolean covers(String k) { return SWITCHES.contains(k); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            Geo q = new Geo(s); List<String>[] r = roadsOf(k, st);
+            return canvas(s, o, g -> roads(g, q, r[0], r[1], opt == 0 ? Unset.TODAY : opt == 1 ? Unset.THIN : Unset.STUB, true));
+        }
+    };
+
+    static final Design SLIP = new Design()
+    {
+        public boolean covers(String k) { return SLIPS.contains(k); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            Geo q = new Geo(s); List<String>[] r = roadsOf(k, st);
+            return canvas(s, o, g -> roads(g, q, r[0], r[1], opt == 0 ? Unset.TODAY : opt == 1 ? Unset.THIN : Unset.STUB, true));
+        }
+    };
+
+    static final Design SENSOR = new Design()
+    {
+        public boolean covers(String k) { return SENSORS.contains(k); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            Geo q = new Geo(s);
+            List<String> rs = k.equals("s88") ? L("WE") : k.equals("s88_curve") ? L("SE") : L("SE", "NW");
+            String on = rs.get(0);
+            return canvas(s, o, g ->
+            {
+                roads(g, q, rs, L(), Unset.TODAY, false);
+                for (String r : rs) if (!(opt == 1 && r.equals(on))) bar(g, q, r, BAR);
+                Point2D m = q.mid(on);
+                if (opt == 1)
+                {
+                    // One ring, the same size on every kind, centered on the track; occupied = yellow fill
+                    double d = s * 13 / 30.0, t = Math.max(1.5, s / 15.0);
+                    Ellipse2D c = new Ellipse2D.Double(m.getX() - d / 2, m.getY() - d / 2, d, d);
+                    g.setColor(st == 1 ? YELLOW : Color.WHITE); g.fill(c);
+                    g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) t)); g.draw(c);
+                }
+                else
+                {
+                    // No ring: the center bar is the sensor, white when free, yellow when occupied
+                    Shape b = q.straight(on) ? new Rectangle(q.x0, (q.s - q.hin) / 2 - q.e, q.x1 - q.x0 + 1, q.hin + 2 * q.e)
+                        : q.along(on, s / 2.0, q.hin / Math.sqrt(2) + q.e * 2);
+                    g.setColor(st == 1 ? YELLOW : Color.WHITE); g.fill(b);
+                }
+            });
+        }
+    };
+
+    static final Design SIGNAL = new Design()
+    {
+        public boolean covers(String k) { return k.equals("signal"); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            Geo q = new Geo(s); Color aspect = st == 1 ? RED : GREEN;
+            return canvas(s, o, g ->
+            {
+                roads(g, q, L("WE"), L(), Unset.TODAY, false);
+                if (opt == 1)
+                {
+                    bar(g, q, "WE", aspect);
+                    double d = s * 9 / 30.0, t = Math.max(1.5, s / 20.0);
+                    Ellipse2D c = new Ellipse2D.Double(s * 0.62 - d / 2, s * 0.19 - d / 2, d, d);
+                    g.setColor(aspect); g.fill(c); g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) t)); g.draw(c);
+                }
+                else
+                {
+                    // Head only: one rounded body and one lamp, no post or arm; the rail keeps its gray bar
+                    bar(g, q, "WE", BAR);
+                    double hh = s * 9 / 30.0, w = s * 17 / 30.0, x = s * 0.2, y = s * 0.04;
+                    g.setColor(Color.BLACK); g.fill(new RoundRectangle2D.Double(x, y, w, hh, hh, hh));
+                    double d = hh * 0.78;
+                    g.setColor(aspect); g.fill(new Ellipse2D.Double(x + w - hh / 2 - d / 2, y + hh / 2 - d / 2, d, d));
+                }
+            });
+        }
+    };
+
+    static final Design LAMP_ROUTE = new Design()
+    {
+        public boolean covers(String k) { return k.equals("lamp") || k.equals("route"); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            return canvas(s, k.equals("lamp") ? 0 : o, g ->
+            {
+                float t = (float) Math.max(1.5, s / 15.0);
+                if (k.equals("lamp"))
+                {
+                    double d = opt == 1 ? s * 0.42 : s * 0.56, c = s / 2.0;
+                    Ellipse2D bulb = new Ellipse2D.Double(c - d / 2, c - d / 2, d, d);
+                    g.setColor(st == 1 ? YELLOW : Color.BLACK); g.fill(bulb);
+                    g.setColor(Color.BLACK); g.setStroke(new BasicStroke(t)); g.draw(bulb);
+                    if (opt == 1)
+                    {
+                        g.setStroke(new BasicStroke(t * 1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        g.setColor(st == 1 ? new Color(0xd0, 0xb0, 0x00) : Color.BLACK);
+                        for (int i = 0; i < 8; i++)
+                        {
+                            double an = Math.PI / 4 * i, r0 = d / 2 + s * 0.08, r1 = d / 2 + s * 0.17;
+                            g.draw(new Line2D.Double(c + Math.cos(an) * r0, c + Math.sin(an) * r0, c + Math.cos(an) * r1, c + Math.sin(an) * r1));
+                        }
+                    }
+                    return;
+                }
+                // Route: two end boxes joined by one stroke (an S on option 1, straight on option 2); running = yellow
+                double b = s * 0.2, x0 = s * 0.12, y0 = s * 0.62, x1 = s * 0.88, y1 = s * 0.38;
+                Shape path = opt == 1 ? new CubicCurve2D.Double(x0 + b / 2, y0, s * 0.62, y0, s * 0.38, y1, x1 - b / 2, y1)
+                    : new Line2D.Double(x0 + b / 2, y0, x1 - b / 2, y1);
+                float w = (float) (s * 0.16);
+                g.setColor(Color.BLACK); g.setStroke(new BasicStroke(w + 2 * Math.max(1, s / 30f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); g.draw(path);
+                g.setColor(st == 1 ? YELLOW : Color.BLACK); g.setStroke(new BasicStroke(w, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); g.draw(path);
+                for (double[] p : new double[][]{{x0, y0}, {x1, y1}})
+                {
+                    Rectangle2D box = new Rectangle2D.Double(p[0] - b / 2, p[1] - b / 2, b, b);
+                    g.setColor(Color.WHITE); g.fill(box); g.setColor(Color.BLACK); g.setStroke(new BasicStroke(t)); g.draw(box);
+                }
+            });
+        }
+    };
+
+    static final Design TURNTABLE = new Design()
+    {
+        public boolean covers(String k) { return k.equals("turntable"); }
+        public BufferedImage draw(String k, int s, int st, int o, int opt)
+        {
+            Geo q = new Geo(s);
+            return canvas(s, o, g ->
+            {
+                double d = opt == 1 ? s * 0.74 : s - Math.max(1, s / 30.0), c = s / 2.0, t = Math.max(1.5, s / 20.0);
+                if (opt == 1) roads(g, q, L("NS", "WE"), L(), Unset.TODAY, false);
+                Ellipse2D pit = new Ellipse2D.Double(c - d / 2, c - d / 2, d, d);
+                g.setColor(PIT); g.fill(pit); g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) t)); g.draw(pit);
+                Shape clip = g.getClip();
+                g.clip(pit);
+                g.setColor(Color.BLACK); g.fillRect(0, q.top, s, q.h);
+                g.setClip(clip);
+                bar(g, q, "WE", BAR);
+            });
+        }
+    };
+
+    // ---------------------------------------------------------------- item 4: today's look in code beside the bitmap
+
+    static void sameLook() throws IOException
+    {
+        int[] sizes = {30, 60};
+        String[] kinds = {"straight", "curve"};
+        Sheet sh = new Sheet("A", "Same look drawn in code: straight and curve", 1100, 560);
+        int y = 70;
+        StringBuilder stats = new StringBuilder();
+        for (String k : kinds)
+        {
+            int x = 20;
+            for (int s : sizes)
+            {
+                BufferedImage bm = today(k, s, 0);
+                Geo q = new Geo(s);
+                BufferedImage code = canvas(s, 0, g -> { if (k.equals("straight")) roads(g, q, L("WE"), L(), Unset.TODAY, true); else roads(g, q, L("SE"), L(), Unset.TODAY, true); });
+                int[] st = new int[3];
+                BufferedImage diff = diff(bm, code, st);
+                int z = s == 30 ? 4 : 2;
+                sh.label(x, y - 8, k + " at " + s + " px (shown " + z + "x)");
+                sh.tile(bm, x, y, z); sh.small(x, y + s * z + 14, "bitmap");
+                sh.tile(code, x + s * z + 10, y, z); sh.small(x + s * z + 10, y + s * z + 14, "code");
+                sh.tile(diff, x + 2 * (s * z + 10), y, z);
+                sh.small(x + 2 * (s * z + 10), y + s * z + 14, "diff: " + st[0] + " of " + s * s + " px");
+                sh.small(x + 2 * (s * z + 10), y + s * z + 28, st[1] + " by more than 32 levels");
+                stats.append(String.format("%s %d: %d px differ (%d by >32 levels, max %d)%n", k, s, st[0], st[1], st[2]));
+                // actual size, side by side
+                sh.small(x, y + s * z + 34, "actual size: bitmap, code");
+                sh.tile(bm, x, y + s * z + 40, 1); sh.tile(code, x + s + 6, y + s * z + 40, 1);
+                x += 3 * (s * z + 10) + 20;
+            }
+            y += 250;
+        }
+        sh.small(20, 545, "Diff: white = same pixel; gray to red = how far apart (red = 128 or more levels).");
+        sh.save("fr232-A-same-look.png");
+        Files.write(new File(OUT, "same-look-stats.txt").toPath(), stats.toString().getBytes(StandardCharsets.US_ASCII));
+        System.out.print(stats);
+    }
+
+    static BufferedImage diff(BufferedImage a, BufferedImage b, int[] st)
+    {
+        int s = a.getWidth();
+        BufferedImage d = new BufferedImage(s, s, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++)
+        {
+            int p = flat(a.getRGB(x, y)), q = flat(b.getRGB(x, y)), m = 0;
+            for (int sh = 0; sh < 24; sh += 8) m = Math.max(m, Math.abs(((p >> sh) & 255) - ((q >> sh) & 255)));
+            if (m > 0) st[0]++;
+            if (m > 32) st[1]++;
+            st[2] = Math.max(st[2], m);
+            int v = Math.min(255, m * 2);
+            d.setRGB(x, y, m == 0 ? 0xffffff : m >= 128 ? 0xe00000 : (255 - v / 2) << 16 | (255 - v) << 8 | (255 - v));
+        }
+        return d;
+    }
+
+    static int flat(int argb)
+    {
+        int al = argb >>> 24, r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255;
+        r = (r * al + 255 * (255 - al)) / 255; g = (g * al + 255 * (255 - al)) / 255; b = (b * al + 255 * (255 - al)) / 255;
+        return r << 16 | g << 8 | b;
+    }
+
+    // ---------------------------------------------------------------- proposal sheets
+
+    static final class Region { String file; int x0, y0, x1, y1; String note; Region(String f, int x0, int y0, int x1, int y1, String note) { file = f; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.note = note; } }
+
+    static void proposals() throws IOException
+    {
+        Map<String, Region> R = regions();
+        sheet("B", "Switches: left (right is its mirror), Y, three-way", SWITCH, new String[]{"switch_left", "switch_y", "threeway"},
+            new String[]{"Today (bitmap)", "Option 1: unset road as a thin line", "Option 2: unset road as a short stub"}, R.get("B"), "fr232-B-switches.png");
+        sheet("C", "Double slip and scissors", SLIP, new String[]{"crossswitch", "custom_scissors"},
+            new String[]{"Today (bitmap)", "Option 1: unset roads as thin lines", "Option 2: unset roads as short stubs"}, R.get("C"), "fr232-C-slips.png");
+        sheet("D", "Feedback sensors: straight, curve, double curve", SENSOR, new String[]{"s88", "s88_curve", "s88_double_curve"},
+            new String[]{"Today (bitmap)", "Option 1: one ring, yellow when occupied", "Option 2: no ring, the center bar is the sensor"}, R.get("D"), "fr232-D-sensors.png");
+        sheet("E", "Signal", SIGNAL, new String[]{"signal"},
+            new String[]{"Today (bitmap)", "Option 1: one lamp and the colored bar", "Option 2: head without its post, gray rail bar"}, R.get("E"), "fr232-E-signal.png");
+        sheet("F", "Lamp and route button", LAMP_ROUTE, new String[]{"lamp", "route"},
+            new String[]{"Today (bitmap)", "Option 1: disc with rays; S-shaped route", "Option 2: plain disc; straight route"}, R.get("F"), "fr232-F-lamp-route.png");
+        sheet("G", "Turntable", TURNTABLE, new String[]{"turntable"},
+            new String[]{"Today (bitmap)", "Option 1: pit, bridge and four track ends", "Option 2: pit filling the square, bridge"}, R.get("G"), "fr232-G-turntable.png");
+    }
+
+    static int states(String k)
+    {
+        if (k.equals("threeway")) return 3;
+        if (k.equals("turntable")) return 1;
+        return 2;
+    }
+
+    static final String[] STATE_NAMES = {"normal", "active", "active2"};
+
+    static void sheet(String letter, String title, Design d, String[] kinds, String[] rows, Region reg0, String file) throws IOException
+    {
+        int gap = 8, left = 250, rowH = 120 + 26;
+        int sizesW = 0; for (int s : SIZES) sizesW += s + gap;
+        int maxStates = 0; for (String k : kinds) maxStates = Math.max(maxStates, states(k));
+        List<Region> regs = new ArrayList<>();
+        if (reg0 != null) regs.add(reg0);
+        Region extra = regions().get(letter + "2");
+        if (extra != null) regs.add(extra);
+        int ctxH = 0, W = left + maxStates * (sizesW + 30);
+        for (Region g : regs)
+        {
+            int c = g.x1 - g.x0 + 1, rr = g.y1 - g.y0 + 1;
+            ctxH += 40 + rr * 30 + 36 + rr * 60 + 36;
+            W = Math.max(W, 20 + 3 * (c * 60 + 20));
+        }
+        Sheet sh = new Sheet(letter, title, W + 10, 70 + kinds.length * (24 + rows.length * rowH) + ctxH + 20);
+        int y = 66;
+        for (String k : kinds)
+        {
+            sh.label(20, y + 10, "Kind: " + k);
+            int x = left;
+            for (int st = 0; st < states(k) && states(k) > 1; st++, x += sizesW + 30) sh.label(x, y + 10, STATE_NAMES[st]);
+            y += 18;
+            for (int r = 0; r < rows.length; r++)
+            {
+                String[] lab = rows[r].split(": ");
+                sh.small(20, y + 70, lab[0]);
+                if (lab.length > 1) sh.small(20, y + 86, lab[1]);
+                x = left;
+                for (int st = 0; st < states(k); st++, x += sizesW + 30)
+                {
+                    int xx = x;
+                    for (int s : SIZES)
+                    {
+                        BufferedImage im = r == 0 ? today(k + (st == 0 ? "" : st == 1 ? "_active" : "_active2"), s, 0) : d.draw(k, s, st, 0, r);
+                        sh.tile(im, xx, y + (120 - s), 1);
+                        sh.tiny(xx, y + 120 + 12, s + " px");
+                        xx += s + gap;
+                    }
+                }
+                y += rowH;
+            }
+            y += 6;
+        }
+        for (Region reg : regs)
+        {
+            List<Map<String, Object>> page = load(reg.file);
+            int ctxCols = reg.x1 - reg.x0 + 1, ctxRows = reg.y1 - reg.y0 + 1;
+            sh.label(20, y + 14, "Among neighbors: " + reg.note);
+            y += 22;
+            for (int s : new int[]{30, 60})
+            {
+                int x = 20;
+                for (int r = 0; r < 3; r++)
+                {
+                    sh.small(x, y + 12, (r == 0 ? "Today" : "Option " + r) + ", " + s + " px");
+                    sh.tile(context(page, reg, s, d, r), x, y + 18, 1);
+                    x += ctxCols * (s == 30 ? 30 : 60) + 20;
+                }
+                y += 18 + ctxRows * s + 14;
+            }
+        }
+        sh.crop(y + 10);
+        sh.save(file);
+    }
+
+    // ---------------------------------------------------------------- layout pages
+
+    static List<Map<String, Object>> load(String rel) throws IOException
+    {
+        List<Map<String, Object>> out = new ArrayList<>();
+        Map<String, String> cur = null;
+        List<String> lines = Files.readAllLines(new File(LAYOUTS, rel).toPath(), StandardCharsets.ISO_8859_1);
+        lines.add("element");
+        for (String line : lines)
+        {
+            if (!line.startsWith(" ."))
+            {
+                if (cur != null && cur.containsKey("_el")) out.add(elementOf(cur));
+                cur = new HashMap<>();
+                if (line.trim().equals("element")) cur.put("_el", "1");
+                continue;
+            }
+            int eq = line.indexOf('=');
+            if (eq > 0 && cur != null) cur.put(line.substring(2, eq), line.substring(eq + 1));
+        }
+        out.removeIf(Objects::isNull);
+        return out;
+    }
+
+    static Map<String, Object> elementOf(Map<String, String> m)
+    {
+        int coord = m.get("id") == null ? 0 : Integer.parseInt(m.get("id").replace("0x", ""), 16);
+        String typ = m.get("typ") == null ? (m.get("text") != null ? "text" : "unknown") : m.get("typ");
+        int raw = 0;
+        try { raw = Integer.parseInt(m.get("artikel")); } catch (Exception e) { }
+        int addr = "fahrstrasse".equals(typ) ? raw : (raw % 2 == 0 ? raw / 2 : (raw - 1) / 2);
+        int orient = m.get("drehung") == null ? 0 : Integer.parseInt(m.get("drehung"));
+        if (typ.contains("_f_")) orient = Math.floorMod(orient - 1, 4);
+        String kind = kindOf(typ, addr);
+        if (kind == null) return null;
+        Map<String, Object> e = new HashMap<>();
+        e.put("x", coord % 256); e.put("y", (coord >> 8) % 256); e.put("kind", kind); e.put("o", orient);
+        e.put("state", m.get("zustand") == null ? -1 : Integer.parseInt(m.get("zustand")));
+        return e;
+    }
+
+    static String kindOf(String t, int addr)
+    {
+        if (t.startsWith("signal") || t.startsWith("std_rot") || t.equals("k84_einfach") || t.equals("sonstige_gbs") || t.equals("standard")) return "signal";
+        if (t.startsWith("lampe") || t.equals("bahnschranke")) return "lamp";
+        switch (t)
+        {
+            case "entkuppler": case "entkuppler_1": return "decouple";
+            case "prellbock": return "end";
+            case "s88kontakt": return "s88";
+            case "s88bogen": return "s88_curve";
+            case "s88doppelbogen": return "s88_double_curve";
+            case "gerade": return "straight";
+            case "doppelbogen": return "curve_parallel";
+            case "bogen": return "curve";
+            case "tunnel": return "tunnel";
+            case "kreuzung": return "cross";
+            case "unterfuehrung": return "overpass";
+            case "dkweiche": case "dkweiche_2": case "andreaskreuz": return "crossswitch";
+            case "drehscheibe": return "turntable";
+            case "fahrstrasse": return "route";
+            case "text": return "text";
+            case "pfeil": return "link";
+            case "linksweiche": case "dkw3_li_2": case "dkw3_li": return addr > 0 ? "switch_left" : "custom_perm_left";
+            case "custom_perm_left": return "custom_perm_left";
+            case "rechtsweiche": case "dkw3_re": case "dkw3_re_2": return addr > 0 ? "switch_right" : "custom_perm_right";
+            case "custom_perm_right": return "custom_perm_right";
+            case "yweiche": return addr > 0 ? "switch_y" : "custom_perm_y";
+            case "custom_perm_y": return "custom_perm_y";
+            case "dreiwegweiche": return addr > 0 ? "threeway" : "custom_perm_threeway";
+            case "custom_perm_threeway": return "custom_perm_threeway";
+            case "hosentraeger": case "custom_scissors": return addr > 0 ? "custom_scissors" : "custom_perm_scissors";
+            case "custom_perm_scissors": return "custom_perm_scissors";
+            default: return null;
+        }
+    }
+
+    /** The state a context square is shown in: the file's .zustand where it has one, else every other square active. */
+    static int stateFor(Map<String, Object> e)
+    {
+        String k = (String) e.get("kind");
+        int st = (Integer) e.get("state"), x = (Integer) e.get("x"), y = (Integer) e.get("y");
+        if (states(k) <= 1) return 0;
+        if (st > 0) return Math.min(st, states(k) - 1);
+        if (SLIPS.contains(k)) return 1;
+        return (x + y) % 2 == 0 ? Math.min(1 + (x / 2) % 2, states(k) - 1) : 0;
+    }
+
+    static boolean hasActive(String k)
+    {
+        return SWITCHES.contains(k) || SLIPS.contains(k) || SENSORS.contains(k) || k.equals("signal") || k.equals("lamp") || k.equals("route");
+    }
+
+    static BufferedImage context(List<Map<String, Object>> page, Region r, int s, Design d, int option) throws IOException
+    {
+        int cols = r.x1 - r.x0 + 1, rows = r.y1 - r.y0 + 1;
+        BufferedImage b = new BufferedImage(cols * s, rows * s, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = b.createGraphics();
+        g.setColor(Color.WHITE); g.fillRect(0, 0, b.getWidth(), b.getHeight());
+        for (Map<String, Object> e : page)
+        {
+            int x = (Integer) e.get("x"), y = (Integer) e.get("y");
+            if (x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1) continue;
+            String k = (String) e.get("kind");
+            if (k.equals("text")) continue;
+            int o = (Integer) e.get("o"), st = hasActive(k) ? stateFor(e) : 0;
+            BufferedImage im = option > 0 && d.covers(k) ? d.draw(k, s, st, o, option)
+                : today(k + (st == 0 ? "" : st == 1 ? "_active" : "_active2"), s, o);
+            g.drawImage(im, (x - r.x0) * s, (y - r.y0) * s, null);
+        }
+        g.dispose();
+        return b;
+    }
+
+    static Map<String, Region> regions()
+    {
+        Map<String, Region> m = new HashMap<>();
+        String p1 = "live-snapshot/config/gleisbilder/1 - Main.cs2", p3 = "live-snapshot/config/gleisbilder/3 - Top Parking.cs2",
+            p4 = "live-snapshot/config/gleisbilder/4 - Combined.cs2", p5 = "live-snapshot/config/gleisbilder/5 - Test.cs2";
+        String[] spec = System.getProperty("regions",
+            "B,1,0,1,8,7,page 1 - Main, top left (three-way at 4/2 set right, three-way at 2/4, left and right switches);"
+            + "C,3,2,2,8,6,page 3 - Top Parking, top left (double slip at 4/3);"
+            + "C2,cs3-main-layout/config/gleisbilder/Main Layout.cs2,12,2,19,6,cs3-main-layout - Main Layout (scissors at 15/4 and 15/5, fixed ones at 17/4 and 17/5);"
+            + "D,3,4,12,9,17,page 3 - Top Parking, bottom left (double curve at 5/16, curve at 5/17);"
+            + "E,1,14,10,22,14,page 1 - Main, bottom right (signals at the station tracks);"
+            + "F,1,5,3,12,10,page 1 - Main, middle (route buttons and the lamp at 9/10);"
+            + "G,5,15,1,21,5,page 5 - Test, top (turntable at 18/3 among signals)").split(";");
+        for (String sp : spec)
+        {
+            if (sp.trim().isEmpty()) continue;
+            String[] f = sp.split(",");
+            String file = f[1].equals("1") ? p1 : f[1].equals("3") ? p3 : f[1].equals("4") ? p4 : f[1].equals("5") ? p5 : f[1];
+            m.put(f[0], new Region(file, Integer.parseInt(f[2]), Integer.parseInt(f[3]), Integer.parseInt(f[4]), Integer.parseInt(f[5]), f[6]));
+        }
+        return m;
+    }
+
+    // ---------------------------------------------------------------- overview (scratch: to pick the context windows)
+
+    static void overview() throws IOException
+    {
+        for (File f : new File(LAYOUTS, "live-snapshot/config/gleisbilder").listFiles())
+        {
+            if (!f.getName().endsWith(".cs2")) continue;
+            List<Map<String, Object>> page = load("live-snapshot/config/gleisbilder/" + f.getName());
+            int mx = 0, my = 0;
+            for (Map<String, Object> e : page) { mx = Math.max(mx, (Integer) e.get("x")); my = Math.max(my, (Integer) e.get("y")); }
+            Region r = new Region("", 0, 0, mx, my, "");
+            BufferedImage im = context(page, r, 30, SWITCH, 0);
+            BufferedImage b = new BufferedImage(im.getWidth() + 30, im.getHeight() + 30, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = b.createGraphics(); g.setColor(Color.WHITE); g.fillRect(0, 0, b.getWidth(), b.getHeight());
+            g.drawImage(im, 30, 30, null); g.setColor(Color.RED); g.setFont(new Font("SansSerif", Font.PLAIN, 10));
+            for (int x = 0; x <= mx; x++) g.drawString("" + x, 30 + x * 30 + 8, 12);
+            for (int y = 0; y <= my; y++) g.drawString("" + y, 4, 30 + y * 30 + 18);
+            g.setColor(new Color(255, 0, 0, 40));
+            for (int x = 0; x <= mx + 1; x++) g.drawLine(30 + x * 30, 30, 30 + x * 30, b.getHeight());
+            for (int y = 0; y <= my + 1; y++) g.drawLine(30, 30 + y * 30, b.getWidth(), 30 + y * 30);
+            ImageIO.write(b, "png", new File(OUT, "overview-" + f.getName().charAt(0) + ".png"));
+        }
+    }
+
+    // ---------------------------------------------------------------- sheet canvas with a letter badge
+
+    static final class Sheet
+    {
+        BufferedImage img; Graphics2D g; String name;
+        Sheet(String letter, String title, int w, int h)
+        {
+            img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            g = img.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new Color(0xf2, 0xf2, 0xf2)); g.fillRect(0, 0, w, h);
+            g.setColor(new Color(200, 30, 30)); g.fillOval(8, 8, 36, 36);
+            g.setColor(Color.WHITE); g.setFont(new Font("SansSerif", Font.BOLD, 22));
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(letter, 26 - fm.stringWidth(letter) / 2, 34);
+            g.setColor(LABEL); g.setFont(new Font("SansSerif", Font.BOLD, 18)); g.drawString(title, 56, 33);
+        }
+        void label(int x, int y, String t) { g.setColor(LABEL); g.setFont(new Font("SansSerif", Font.BOLD, 13)); g.drawString(t, x, y); }
+        void small(int x, int y, String t) { g.setColor(Color.DARK_GRAY); g.setFont(new Font("SansSerif", Font.PLAIN, 12)); g.drawString(t, x, y); }
+        void tiny(int x, int y, String t) { g.setColor(Color.GRAY); g.setFont(new Font("SansSerif", Font.PLAIN, 10)); g.drawString(t, x, y); }
+        void tile(BufferedImage t, int x, int y, int z)
+        {
+            g.setColor(Color.WHITE); g.fillRect(x, y, t.getWidth() * z, t.getHeight() * z);
+            Object hint = g.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g.drawImage(t, x, y, t.getWidth() * z, t.getHeight() * z, null);
+            g.setColor(new Color(0xd0, 0xd0, 0xd0)); g.drawRect(x - 1, y - 1, t.getWidth() * z + 1, t.getHeight() * z + 1);
+        }
+        void crop(int h) { if (h < img.getHeight()) img = img.getSubimage(0, 0, img.getWidth(), h); }
+        void save(String file) throws IOException { ImageIO.write(img, "png", new File(OUT, file)); }
+    }
+}
