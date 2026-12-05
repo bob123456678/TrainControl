@@ -568,7 +568,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      * Delete and Control+V while a guard, Unavailable while or tail pick waits for a click change nothing, in the
      * editor or once saved: the pick owns the next click, as it owns a press on a train.
      *
-     * MUTATION: drop `editor.isAToolArmed()` from `EditorTileMenus.clickByKey`, and Delete takes the train off.
+     * MUTATION: drop `editor.pickOrReturnInProgress()` from `EditorTileMenus.clickByKey`, and Delete takes the train off.
      */
     @Test
     public void testDeleteAndControlVChangeNothingWhileAPickWaits() throws Exception
@@ -611,6 +611,60 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         }
 
         assertTrue(saved.similar(saveAndReadBack().snapshotSetup()), "Save wrote a change made during a pick");
+    }
+
+    /**
+     * Delete with Test a Path armed still takes the train off, as it did: only a guard, Unavailable while or tail pick
+     * owns the key.
+     *
+     * MUTATION: put `editor.isAToolArmed()` back in `EditorTileMenus.clickByKey`, and Delete does nothing.
+     */
+    @Test
+    public void testDeleteStillWorksWithTestAPathArmed() throws Exception
+    {
+        TileKey square = aStationWithATrain();
+
+        AbstractButton testButton = (AbstractButton) support.Reflect.get(AutonomyEditorPanel.class, panel(), "testButton");
+
+        SwingUtilities.invokeAndWait(testButton::doClick);
+
+        assertTrue(Components.onTheEventThread(() -> panel().isAToolArmed()), "precondition: Test a Path is not armed");
+
+        keyOver(square, java.awt.event.KeyEvent.VK_DELETE, 0);
+
+        assertNull(panel().locomotiveAt(square), "Delete did nothing with Test a Path armed");
+    }
+
+    /**
+     * Escape, then Delete queued right behind it, during a guard pick changes nothing: the pick's window is on its way
+     * back, and the key waits for it as it does for the pick.
+     *
+     * MUTATION: test `signalFor != null || blockingFor != null` in `pickOrReturnInProgress` instead, and Delete takes the
+     * train off.
+     */
+    @Test
+    public void testDeleteQueuedBehindEscapeDuringAGuardPickChangesNothing() throws Exception
+    {
+        TileKey square = aStationWithATrain();
+        final org.traincontrol.gui.LayoutLabel label = labelAt(square);
+
+        armTheGuardPick(square);
+
+        String train = panel().locomotiveAt(square);
+
+        // Both in one task, so Delete is handled before the guard window comes back
+        SwingUtilities.invokeLater(() ->
+        {
+            editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED,
+                System.currentTimeMillis(), 0, 1, 1, 0, false), label);
+            editor.dispatchEvent(escape());
+            editor.dispatchEvent(new java.awt.event.KeyEvent(editor, java.awt.event.KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_DELETE, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+        });
+
+        doneWithTheGuardWindow();
+
+        assertEquals(panel().locomotiveAt(square), train, "Delete queued behind Escape took " + train + " off");
     }
 
     /**

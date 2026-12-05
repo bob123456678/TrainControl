@@ -2884,7 +2884,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The sensors that click may land on, with the road each means. */
     private final Map<TileKey, List<TailCrossedPrompt.Choice>> tailPicks = new LinkedHashMap<>();
 
-    /** For tests: the square whose tail a click is awaited for, or null. */
+    /** The square whose tail a click is awaited for, or null. */
     public TileKey tailPickFor()
     {
         return tailFor;
