@@ -110,8 +110,8 @@ final class ReturnHomeController extends SettledQuestion
 
         new Thread(() ->
         {
-            // Whether this flow disabled those two buttons, so the finally restores exactly that
-            boolean tookTheButtons = false;
+            // Whether this flow disabled those two buttons, so the finally restores exactly that; set on the event thread
+            final boolean[] tookTheButtons = {false};
 
             try
             {
@@ -136,16 +136,19 @@ final class ReturnHomeController extends SettledQuestion
 
                 // The question the other run doors ask: a train with no length hands back the track under itself.  On
                 // the event thread, where the setting's checkbox lives; a failing gate stops the run and the finally
-                // hands the timetable back.  And no editor since the press, asked at the same moment.
-                final boolean[] editorCame = {false};
-
+                // hands the timetable back.  And no editor, nor a Graceful Stop (OB-565), since the press, asked in
+                // the same turn that offers Graceful Stop, so no stop falls between.
                 try
                 {
                     SwingUtilities.invokeAndWait(() ->
                     {
-                        editorCame[0] = this.ui.refusedForAnEditorOnItsWay(asked);
+                        if (this.ui.gracefulStopRequested || this.ui.refusedForAnEditorOnItsWay(asked)) return;
 
-                        if (!editorCame[0]) this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                        this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                        this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
+                        this.ui.startAutonomyButton().setEnabled(false);
+                        this.ui.gracefulStopButton().setEnabled(true);
+                        tookTheButtons[0] = true;
                     });
                 }
                 catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
@@ -155,16 +158,7 @@ final class ReturnHomeController extends SettledQuestion
                     return;
                 }
 
-                if (editorCame[0]) return;
-
-                tookTheButtons = true;
-
-                SwingUtilities.invokeLater(() ->
-                {
-                    this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
-                    this.ui.startAutonomyButton().setEnabled(false);
-                    this.ui.gracefulStopButton().setEnabled(true);
-                });
+                if (!tookTheButtons[0]) return;
 
                 // So the operator sees what is about to run; from this thread, as repaintTimetable waits on the Layout
                 // monitor
@@ -204,12 +198,11 @@ final class ReturnHomeController extends SettledQuestion
                 // sequential flag
                 layout.setTimetable(borrowedTimetable);
 
-                // Re-enabled in a finally, or an exception would leave Start Autonomy dead
-                final boolean restoreButtons = tookTheButtons;
-
+                // Re-enabled in a finally, or an exception would leave Start Autonomy dead; read in the posted turn, after
+                // the gate's
                 SwingUtilities.invokeLater(() ->
                 {
-                    if (restoreButtons)
+                    if (tookTheButtons[0])
                     {
                         this.ui.startAutonomyButton().setEnabled(true);
                         this.ui.gracefulStopButton().setEnabled(false);

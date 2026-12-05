@@ -386,6 +386,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // asked it to is not reported as a failure.  Volatile: written on the EDT, read on the run thread.
     volatile boolean gracefulStopRequested = false;
 
+    // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
+    private volatile boolean stopUnderWay = false;
+
     // True from the moment a return-home run is committed until its worker has finished. isRunning() is false while
     // planning, so it cannot stand in: a second press would start a second worker over the first one's staging plan.
     volatile boolean stagingFlowActive = false;
@@ -16127,11 +16130,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             gracefulStopActionPerformed(null);
         }
+        else if (this.stagingFlowActive && !this.gracefulStopRequested)
+        {
+            // Return Home's planning: its run then starts nothing (OB-565)
+            this.gracefulStopRequested = true;
+        }
         else
         {
-            throw new Exception(
-                I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains")
-            );
+            // "Already issued" only for a stop that was; a hand send is not autonomy
+            throw new Exception(I18n.t(this.stopUnderWay || this.stagingFlowActive
+                ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
     
@@ -17395,6 +17403,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void gracefulStopActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_gracefulStopActionPerformed
 
         this.gracefulStopRequested = true;
+        this.stopUnderWay = true;
 
         this.gracefulStop.setEnabled(false);
         this.returnHomeController.refreshReturnHomeButton();
@@ -17407,6 +17416,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 if (stopping == null)
                 {
+                    this.stopUnderWay = false;
                     javax.swing.SwingUtilities.invokeLater(() ->
                     {
                         this.startAutonomy.setEnabled(true);
@@ -17434,9 +17444,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     catch (InterruptedException ex)
                     {
                         Thread.currentThread().interrupt();
+                        this.stopUnderWay = false;
                         return;
                     }
                 }
+                this.stopUnderWay = false;
 
                 javax.swing.SwingUtilities.invokeLater(() ->
                 {
