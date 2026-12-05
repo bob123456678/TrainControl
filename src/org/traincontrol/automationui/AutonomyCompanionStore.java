@@ -4517,7 +4517,10 @@ public class AutonomyCompanionStore
         readSquareValues(root, field, into, JSONObject::getInt);
     }
 
-    /** The two above: each key translated as it arrives, its value read only where the key parses. */
+    /**
+     * Every reader keyed by a square: each key translated as it arrives, its value read only where the key parses, and
+     * the entry dropped where `value` answers null.
+     */
     private <V> void readSquareValues(JSONObject root, String field, Map<TileKey, V> into,
         java.util.function.BiFunction<JSONObject, String, V> value)
     {
@@ -4528,40 +4531,23 @@ public class AutonomyCompanionStore
         for (String key : object.keySet())
         {
             TileKey tile = parseTileKey(fromStored(key));
+            V read = tile == null ? null : value.apply(object, key);
 
-            if (tile != null) into.put(tile, value.apply(object, key));
+            if (read != null) into.put(tile, read);
         }
     }
 
     /** The same where the VALUE is a square too; an entry whose value will not parse is dropped whole. */
     private void readSquarePairMap(JSONObject root, String field, Map<TileKey, TileKey> into)
     {
-        JSONObject object = root.optJSONObject(field);
-
-        if (object == null) return;
-
-        for (String key : object.keySet())
-        {
-            TileKey tile = parseTileKey(fromStored(key));
-            TileKey value = parseTileKey(fromStored(object.getString(key)));
-
-            if (tile != null && value != null) into.put(tile, value);
-        }
+        readSquareValues(root, field, into, (object, key) -> parseTileKey(fromStored(object.getString(key))));
     }
 
     /** The same where the value is one square or an array; a bad member is dropped and the rest kept. */
     private void readSquareListMap(JSONObject root, String field, Map<TileKey, List<TileKey>> into)
     {
-        JSONObject object = root.optJSONObject(field);
-
-        if (object == null) return;
-
-        for (String key : object.keySet())
+        readSquareValues(root, field, into, (object, key) ->
         {
-            TileKey tile = parseTileKey(fromStored(key));
-
-            if (tile == null) continue;
-
             List<TileKey> values = new ArrayList<>();
 
             Object raw = object.get(key);
@@ -4586,8 +4572,8 @@ public class AutonomyCompanionStore
 
             // An entry whose members ALL failed is dropped, not stored empty: `"key": []` is the array form gained at
             // version 2.
-            if (!values.isEmpty()) into.put(tile, values);
-        }
+            return values.isEmpty() ? null : values;
+        });
     }
 
     /** A set of squares, translated as it is read. */
