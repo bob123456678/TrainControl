@@ -3,16 +3,17 @@ package ui;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import javax.imageio.ImageIO;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.gui.widgets.TileArt;
 import org.traincontrol.gui.widgets.TrainArt;
 import support.TileMatch;
@@ -338,27 +339,14 @@ public class testTilesLookAsTheyDid
         }
     }
 
-    /** Today's train marker as TileOverlay paints it on a square of {@code tile} at {@code scale}, its 90% undone. */
-    private static BufferedImage todaysTrain(int tile, double scale, boolean paused)
+    /**
+     * Today's train marker on a square of {@code tile} at {@code scale}: what TileOverlay.paintTrain drew before
+     * TrainArt, with its 90% undone, kept in test/fixtures/tiles/train.
+     */
+    private static BufferedImage todaysTrain(int tile, double scale, boolean paused) throws IOException
     {
-        int px = (int) Math.round(tile * scale);
-        BufferedImage image = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        g.scale(scale, scale);
-        new TileOverlay(TileOverlay.State.ACTIVE, true, true, new ArrayList<>()).withPaused(paused).paintTrain(g, tile,
-            tile, null);
-        g.dispose();
-
-        for (int y = 0; y < px; y++)
-        {
-            for (int x = 0; x < px; x++)
-            {
-                int argb = image.getRGB(x, y);
-                image.setRGB(x, y, (int) Math.min(255, Math.round((argb >>> 24) / 0.9)) << 24 | argb & 0xffffff);
-            }
-        }
-
-        return image;
+        return ImageIO.read(new File("test/fixtures/tiles/train/" + tile + "_" + Math.round(scale * 100)
+            + (paused ? "_paused" : "_moving") + ".png"));
     }
 
     /** TrainArt's marker where TileOverlay puts its picture: 0.76 of the square, centered, with today's halo reach. */
@@ -390,12 +378,12 @@ public class testTilesLookAsTheyDid
     /**
      * The running train's marker drawn in code looks as today's picture did where TileOverlay draws it (D307 B): on
      * squares of 30, 46 and 60 at 100%, 125%, 150% and 200%, moving and paused, its body's color class and its whole
-     * shape, halo and white edge with it, pass D305's measures against what paintTrain draws today.
+     * shape, halo and white edge with it, pass D305's measures against what paintTrain drew (the fixtures in test/fixtures/tiles/train).
      *
      * MUTATION: drop the boiler from `TrainArt.body`, or draw a paused train #909090.
      */
     @Test
-    public void testTheTrainMarkerLooksAsItDid()
+    public void testTheTrainMarkerLooksAsItDid() throws IOException
     {
         List<String> misses = new ArrayList<>();
 

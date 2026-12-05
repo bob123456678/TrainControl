@@ -34,7 +34,7 @@ public class testTrainArt
      * The body is dark, #1A1C20, with a white cab window, edged in white 2 units wide (from 8 to 10 left of the cab,
      * 60 to 62 right of the boiler) and clear beyond; the wheels are apart.
      *
-     * MUTATION: leave the window out of the body in `TrainArt.paint` (drop `dark.subtract(...)`).
+     * MUTATION: leave the window out of the body in `TrainArt.paint` (drop `body.subtract(...)`).
      */
     @Test
     public void testItIsADarkLocomotiveEdgedInWhite()
@@ -88,5 +88,27 @@ public class testTrainArt
 
         assertEquals(testLampArt.at(turned, "39,20 31,40"), "ffffffff ff1a1c20");
         assertEquals(marker(0, 0, 64, 0, false, "39,20"), "ff1a1c20", "the dome");
+    }
+
+    /**
+     * It antialiases its own edge whatever the Graphics asks: on a plain Graphics some pixel is partly clear.
+     *
+     * MUTATION: in `TrainArt.paint`, turn `KEY_ANTIALIASING` off.
+     */
+    @Test
+    public void testItAntialiasesItself()
+    {
+        BufferedImage image = new BufferedImage(30, 30, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        TrainArt.paint(g, 3, 3, 24, 0, false);
+        g.dispose();
+        boolean partial = false;
+
+        for (int y = 0; y < 30; y++)
+        {
+            for (int x = 0; x < 30; x++) partial |= (image.getRGB(x, y) >>> 24) % 255 != 0;
+        }
+
+        assertTrue(partial, "no pixel is partly clear");
     }
 }
