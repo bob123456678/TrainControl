@@ -1286,7 +1286,7 @@ public class LayoutEditor extends PositionAwareJFrame
         if (label != null && label.getComponent() != null)
         {
             // Placing is not dragging (OB-169): with a palette tile held a press starts nothing, and the click places.
-            if (placingFromPalette() && (getX(label) != -1 || getY(label) != -1)) return;
+            if (selectionOps.placingFromPalette() && (getX(label) != -1 || getY(label) != -1)) return;
 
             this.dragSource = label;
 
@@ -2299,7 +2299,7 @@ public class LayoutEditor extends PositionAwareJFrame
     {
         this.snapshotLayout();
 
-        execCopy(label, toolFlag == tool.MOVE);
+        this.selectionOps.execCopy(label, toolFlag == tool.MOVE);
         
         // Tile is on the main diagram- update borders
         if (lastX != -1 || lastY != -1)
@@ -2404,11 +2404,6 @@ public class LayoutEditor extends PositionAwareJFrame
         return false;
     }
 
-    synchronized private void execCopy(LayoutLabel destLabel, boolean move)
-    {
-        this.selectionOps.execCopy(destLabel, move);
-    }
-    
     public LayoutDiagram getMarklinLayout()
     {
         return layout;
@@ -2419,11 +2414,6 @@ public class LayoutEditor extends PositionAwareJFrame
         this.selectionOps.resetClipboard();
     }
 
-    private boolean placingFromPalette()
-    {
-        return this.selectionOps.placingFromPalette();
-    }
-    
     /**
      * Adds this label's location to the clipboard
      *
