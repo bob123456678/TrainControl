@@ -652,6 +652,63 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
+     * At the narrowest window, in every language, the Behavior column dragged as wide as it goes stops the Preset column
+     * at its least width and leaves the Test heading's text uncut, every column inside the list (MT-1147).
+     *
+     * MUTATION: drop the Test column's `setMinWidth` in `LocomotiveFunctionsTab`, and this fails.
+     */
+    @Test
+    public void testTheTestHeadingIsWholeAtTheNarrowestPresetColumn() throws Exception
+    {
+        try
+        {
+            for (String lang : LANGUAGES)
+            {
+                narrowest(lang, LocomotiveSettingsWindow.Tab.FUNCTIONS);
+
+                javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
+                javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
+
+                // The Behavior|Preset edge dragged to the heading's right end, through the heading's own mouse handling; the
+                // table lays its columns out before the release, as between a real drag's moves
+                java.awt.Rectangle behavior = Components.onTheEventThread(() -> header.getHeaderRect(2));
+
+                for (int[] e : new int[][] {{java.awt.event.MouseEvent.MOUSE_PRESSED, behavior.x + behavior.width - 1},
+                    {java.awt.event.MouseEvent.MOUSE_DRAGGED, header.getWidth()}, {java.awt.event.MouseEvent.MOUSE_RELEASED, header.getWidth()}})
+                {
+                    Components.onTheEventThread(() ->
+                    {
+                        header.dispatchEvent(new java.awt.event.MouseEvent(header, e[0], System.currentTimeMillis(),
+                            e[0] == java.awt.event.MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+                            e[1], behavior.height / 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
+
+                        return null;
+                    });
+                    Components.settle();
+                }
+
+                // Preset's width and least width, Test's width and its heading's need, all columns' width, the list's
+                int[] w = Components.onTheEventThread(() ->
+                {
+                    javax.swing.table.TableColumnModel columns = table.getColumnModel();
+
+                    return new int[] {columns.getColumn(3).getWidth(), columns.getColumn(3).getMinWidth(), columns.getColumn(4).getWidth(),
+                        header.getDefaultRenderer().getTableCellRendererComponent(table, columns.getColumn(4).getHeaderValue(), false,
+                        false, -1, 4).getPreferredSize().width, columns.getTotalColumnWidth(), table.getParent().getWidth()};
+                });
+
+                assertEquals(w[0], w[1], lang + ": precondition: the drag did not take the Preset column to its least width");
+                assertTrue(w[3] <= w[2], lang + ": the Test heading needs " + w[3] + " pixels and has " + w[2]);
+                assertTrue(w[4] <= w[5], lang + ": the columns take " + w[4] + " pixels of the list's " + w[5]);
+            }
+        }
+        finally
+        {
+            I18n.setLocale(java.util.Locale.ENGLISH);
+        }
+    }
+
+    /**
      * At the narrowest window, in every language, no label on Basic Settings is cut short, nor on Add Locomotive, and the
      * footer's buttons and (i) are whole and inside the window.
      *
