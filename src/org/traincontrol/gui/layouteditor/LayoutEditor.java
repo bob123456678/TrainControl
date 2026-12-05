@@ -1721,8 +1721,7 @@ public class LayoutEditor extends PositionAwareJFrame
                 }
             });
 
-            // A finding on another page: close and reopen on that page, as the editor is built around one diagram.
-            // Nothing is lost, as every edit is already in the shared session.
+            // A finding on another page: close and reopen there; every edit is already in the shared session.
             autonomyPanel.setOnJumpToPage(new Consumer<
                 TileGraph.TileKey>()
             {
@@ -1733,7 +1732,7 @@ public class LayoutEditor extends PositionAwareJFrame
                 }
             });
 
-            // And the finding's other squares, outlined there as here; a finding or Find a Point asks first, as a link does
+            // And the finding's other squares, outlined there as here; it asks first, as a link does
             autonomyPanel.setOnJumpToNotice((at, named) ->
             {
                 if (!settleUnsavedWork()) return;
@@ -2311,11 +2310,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * Which way round a track tile put down should lie to join the track beside it (OB-292), by the port table the
      * autonomy graph uses.
-     * @param layout the page
-     * @param placing the tile about to be put down
-     * @param x its column
-     * @param y its row
-     * @return the orientation to put it down in
      */
     static int orientationThatJoins(LayoutDiagram layout, LayoutDiagramComponent placing, int x,
         int y)
@@ -2874,9 +2868,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * A tile's resting border (OB-028): none in autonomy mode, so tiles sit flush; the palette keeps its border in both
      * modes.
-     * @param palette whether this is the palette of new components rather than the diagram
-     * @param autonomy whether the editor is in autonomy mode
-     * @return the border to leave the tile with
      */
     public static Border restingBorder(boolean palette, boolean autonomy)
     {
@@ -2908,9 +2899,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * A line drawn ON a component, reserving no space, so the hover outline on a borderless square moves nothing
      * (FR-006); a border may paint outside what it reserves.
-     * @param color the outline color
-     * @param width how thick to draw it
-     * @return a border that paints a line and reports no insets
      */
     private static Border overlayLine(final Color color, final int width)
     {
@@ -4015,7 +4003,6 @@ public class LayoutEditor extends PositionAwareJFrame
     {
         layout.setEdit(false);
 
-        // Carried before the window goes: the user closed nothing
         final boolean clicked = squareClicked;
         final String typed = currentFindingFilter();
 

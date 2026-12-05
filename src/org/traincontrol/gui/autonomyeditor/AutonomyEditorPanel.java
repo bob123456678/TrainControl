@@ -3080,11 +3080,7 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  Public and static so it can be tested
-     * without the modal prompt.
-     * @param key the point property being written
-     * @param value the number typed
-     * @return the sentence to show, already translated, or null when the number is fine
+     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
      */
     public static String whyNotThisNumber(String key, int value)
     {
@@ -4000,9 +3996,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * The home this exclusion list would break, or null: allowed, but shown rather than found at the end of a run
      * (MT-112).
-     * @param home the locomotive homed at this station, or null
-     * @param excluded the locomotives being shut out of it
-     * @return the home that would be broken, or null
      */
     public static String homeBrokenBy(String home, List<String> excluded)
     {
@@ -4011,10 +4004,6 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * The same, read in the list's mode (FR-121): a named home where it shuts out, an unnamed one where it allows only.
-     * @param home the station's home locomotive, or null
-     * @param chosen the locomotives the list names
-     * @param allowOnly whether the list names the only locomotives allowed
-     * @return the home that would be contradicted, or null
      */
     public static String homeBrokenBy(String home, List<String> chosen, boolean allowOnly)
     {
@@ -4026,10 +4015,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * What the home list offers (MT-112): "None", the station's current home if autonomy no longer runs it (or OK would
      * clear it unasked, a combo cannot preselect what it lacks), then the locomotives autonomy runs.
-     * @param none the label for "no home"
-     * @param placed the locomotives autonomy runs
-     * @param current the home this station has, or null
-     * @return what the list should offer, in order
      */
     public static List<String> homeChoices(String none, List<String> placed, String current)
     {
@@ -4151,11 +4136,7 @@ public class AutonomyEditorPanel extends JPanel
             "autolayout.ui.promptEnterMaxTrainLength", 0);
     }
 
-    /**
-     * The gate of a key that asks the menu's question (`offers`): not while a run holds the setup, and a gesture in
-     * progress is put down first, as the right-click menu does.  Where the menu offers nothing it says why, the ignored
-     * square's sentence or `nothingHere`, and answers false.
-     */
+    /** Whether a key may ask the menu's question `offers`; where it may not, it says why (else `nothingHere`). */
     boolean keyActsOn(TileKey tile, Predicate<TileKey> offers, String nothingHere)
     {
         if (heldByARun()) return false;

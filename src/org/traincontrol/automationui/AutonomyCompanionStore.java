@@ -4517,10 +4517,7 @@ public class AutonomyCompanionStore
         readSquareValues(root, field, into, JSONObject::getInt);
     }
 
-    /**
-     * The square-keyed readers but the pair map: each key translated as it arrives, its value read only where the key
-     * parses, and the entry dropped where `value` answers null.
-     */
+    /** The square-keyed readers but the pair map: a value read only where its key parses; null drops the entry. */
     private <V> void readSquareValues(JSONObject root, String field, Map<TileKey, V> into,
         java.util.function.BiFunction<JSONObject, String, V> value)
     {
@@ -4537,10 +4534,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * The same where the VALUE is a square too; an entry whose value will not parse is dropped whole.  Its own loop:
-     * the value is read even where the key will not parse, so a corrupt file fails as before.
-     */
+    /** The same for a square VALUE, dropped where it will not parse; read even under a bad key, as it always was. */
     private void readSquarePairMap(JSONObject root, String field, Map<TileKey, TileKey> into)
     {
         JSONObject object = root.optJSONObject(field);

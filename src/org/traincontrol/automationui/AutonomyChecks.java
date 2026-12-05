@@ -312,14 +312,11 @@ public class AutonomyChecks
     public static final String NO_TRAIN_LENGTH = "autosetup.ui.checkNoTrainLength";
 
     /**
-     * A station told it can hold more train than its track measures.  Two rules can refuse a train a platform, set by
-     * different hands: the station's `maxTrainLength` is a number somebody typed, and the measured run in is what the
-     * track says, counted back from the platform to whichever of the last switch and a reversal is met first.  For a
-     * parking berth the figure is the berth rule's where that stops first, and 0 where every square before that stop
-     * was answered 0.  Where the measured run in is smaller the stated maximum never binds.
+     * A station told it can hold more train than its track measures: the typed `maxTrainLength` against the run in
+     * measured back to the last switch or reversal (at a parking berth, to the berth rule's stop; 0 where all are 0).
      *
-     * A NOTICE and not a warning, by ruling: a four-unit platform whose track is 2 + 2 across a switch has nothing
-     * wrong with it.  Reported per STATION, with the smallest room any approach has, which is the one that binds.
+     * A NOTICE, by ruling: a platform of 2 + 2 across a switch has nothing wrong with it.  Reported per station, with
+     * the smallest room any approach has.
      */
     public static final String RUN_IN_SHORTER_THAN_THE_BERTH = "autosetup.ui.checkRunInShorterThanTheBerth";
 
@@ -386,8 +383,6 @@ public class AutonomyChecks
      *        a reversing point), off the build; null where the setup does not build
      * @param reach each square to the other stations a train there can be sent to, off the build (`BuiltReach`); null
      *        where the setup does not build, and then nothing is said about reachability
-     *
-     * The two halves of the length comparison are supplied rather than derived: neither is visible from the graph.
      */
     public static List<Finding> run(TileGraph graph, GraphReducer reducer, Set<TileKey> termini,
         Set<TileKey> labelledStations, Set<TileKey> mayTurnOnDeadEnd, Map<TileKey, Set<TilePorts.Side>> trapped,
@@ -799,14 +794,12 @@ public class AutonomyChecks
     }
 
     /**
-     * A home on a square every train must turn around at, which is emitted as a TERMINUS: the berth is entered nose
-     * first and the train has to back out.  THIS NOTICE IS THE ONLY WARNING THERE IS, as Return Home is manual
-     * operation and staging does not refuse a terminus to a locomotive that cannot reverse.  Only at a parking berth no
-     * route can back a train into (MT-552).
+     * A home on a square every train must turn around at: the berth is entered nose first and the train backs out.
+     * THIS NOTICE IS THE ONLY WARNING, as Return Home is manual and staging does not refuse such a berth to a
+     * locomotive that cannot reverse.  Only at a parking berth no route can back a train into (MT-552).
      *
      * @param notAutoDestinations the stations autonomy never chooses - the parking berths
-     * @param berthsBackedInto the squares a route can back a train into; null where the setup does not build, and then
-     *        nothing is said
+     * @param berthsBackedInto the squares a route can back a train into; null where the setup does not build
      */
     private static List<Finding> checkHomesThatNeedReversing(GraphReducer reducer,
         Set<TileKey> homes, Set<TileKey> mustTurn, Set<TileKey> notAutoDestinations, Set<TileKey> berthsBackedInto)
@@ -835,9 +828,8 @@ public class AutonomyChecks
     }
 
     /**
-     * Squares a train can reach and then not leave: a train arriving points away from where it came from, so a square
-     * whose only way on is back is the end of its day unless trains may turn around there.  Usually the square IS a
-     * terminus and wants marking, or a branch off it is shut that should be open.
+     * Squares a train can reach and then not leave: the only way on is back, and trains may not turn there.  Usually
+     * the square IS a terminus that wants marking, or a branch off it is shut that should be open.
      *
      * @param closable the squares whose trapped sides the arrivals menu can close, the only ones told to
      */
