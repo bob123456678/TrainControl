@@ -753,6 +753,8 @@
         <test-one-class class="testCancelingASync"/>
         <test-one-class class="testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont"/>
         <test-one-class class="testTilesLookAsTheyDid"/>
+        <test-one-class class="testTranslationsKeepTheirShape"/>
+        <test-one-class class="testASlowStationCannotHangTheWindow"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>
