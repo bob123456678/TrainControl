@@ -105,8 +105,9 @@ final class ReturnHomeController extends SettledQuestion
         // and the settings, which wait for the trains as these do
         this.ui.refreshWhatWaitsForTheTrains();
 
-        // The stops counted at the press: the plan runs with them, so a reload's Yes during planning starts nothing
+        // The stops counted at the press: the plan runs with them, so a Yes or Graceful Stop since starts nothing
         final int stopsAtPress = layout.stopsOrdered();
+        final int gracefulAtPress = layout.gracefulStops();
 
         new Thread(() ->
         {
@@ -165,7 +166,7 @@ final class ReturnHomeController extends SettledQuestion
                 this.ui.timetableTab().repaintTimetable();
 
                 // Blocks until every train has arrived, not merely until the last one set off
-                final boolean completed = layout.executeTimetable(stopsAtPress);
+                final boolean completed = layout.executeTimetable(stopsAtPress, gracefulAtPress);
 
                 // Asked outright rather than trusting the boolean: one occupancy read; a paused train is not short
                 // (FR-117)

@@ -216,7 +216,7 @@ public class testStartingAutonomyFromTheWindow
      * Start, then Graceful Stop: every train finishes its journey and the railway comes to rest with no track held, and
      * Start is offered again.
      *
-     * MUTATION: have Graceful Stop's worker skip `stopLocomotives`, and the run never comes to rest.
+     * MUTATION: have Graceful Stop's worker skip `stopGracefully`, and the run never comes to rest.
      */
     @Test
     public void testGracefulStopLetsTheRunComeToRest() throws Exception

@@ -659,7 +659,8 @@ public class testTheRefusalsAreAskedAtTheDoors
     {
         String home = code("    void requestReturnToHome(");
 
-        assertTrue(home.contains(".executeTimetable(stopsAtPress)"), "Return Home runs its plan with the stops counted"
+        assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress)"),
+            "Return Home runs its plan with the stops counted"
             + " when it starts running, not when it was pressed - a Yes while it plans does not end it (RSA2-C1)");
 
         assertTrue(home.indexOf("stopsOrdered()") >= 0 && home.indexOf("stopsOrdered()") < home.indexOf("new Thread("),

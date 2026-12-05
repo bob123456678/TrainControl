@@ -17427,11 +17427,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                stopping.stopLocomotives();
+                stopping.stopGracefully();
 
                 this.repaintAutoLocListLite();
 
-                // stopLocomotives() returns at once and the trains coast to their next station, so isRunning() (hence
+                // stopGracefully() returns at once and the trains coast to their next station, so isRunning() (hence
                 // isAutonomyBusy()) stays true that whole time; enabling Start synchronously would flip the diagram
                 // strip to "Start Autonomous Operation" with trains still moving. So wait here, unbounded, until its
                 // trains stop or the model has let the railway go (Unload, another configuration).
