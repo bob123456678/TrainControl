@@ -548,40 +548,26 @@ public class testTheEditorSaysWhatItsToolsDo
 
     /**
      * The notice that refuses a click during a pick fades sooner than a plain notice of the same words (D341): the
-     * pick's prompt, back after it, is what to read next.
+     * pick's prompt, back after it, is what to read next.  The editor says a pick's refusals with `showThen`, as the
+     * two claims above prove.
      *
      * MUTATION: drop the shorter `setInitialDelay` from `AutonomyBanner.showThen`.
      */
     @Test
     public void testAPickRefusalFadesSoonerThanANotice() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the editor needs a display");
+        final String refusal = I18n.t("autosetup.ui.errorNotASignal");
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = support.Components.onTheEventThread(
+            org.traincontrol.gui.autonomy.AutonomyBanner::new);
 
-        final AutonomySession his = withTwoSignals();
-        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
-        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+        javax.swing.SwingUtilities.invokeAndWait(() -> banner.showThen(refusal, () -> null));
+        final int refused = lingerOf(banner);
 
-        try
-        {
-            final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
+        javax.swing.SwingUtilities.invokeAndWait(() -> banner.show(refusal));
+        final int plain = lingerOf(banner);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-
-            final String refusal = bannerSays(banner);
-            final int refused = lingerOf(banner);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> banner.show(refusal));
-
-            final int plain = lingerOf(banner);
-
-            assertTrue(refused < plain && refused <= 3000, "the refusal \"" + refusal + "\" stays " + refused
-                + " ms, the same words as a notice " + plain + " ms");
-        }
-        finally
-        {
-            closeEveryDialog();
-        }
+        assertTrue(refused < plain && refused <= 3000, "the refusal \"" + refusal + "\" stays " + refused
+            + " ms, the same words as a notice " + plain + " ms");
     }
 
     /** How long the banner leaves what it says now before it fades. */
