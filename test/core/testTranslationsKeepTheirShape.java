@@ -298,12 +298,13 @@ public class testTranslationsKeepTheirShape
         assertTrue(termProblems(properties("plant.words", "Fai clic per scegliere"), "it").isEmpty());
         assertFalse(termProblems(properties(ROUTES_TAB + "plant", "Route l\u00f6schen"), "de").isEmpty());
         assertTrue(termProblems(properties("autosetup.plant", "Route l\u00f6schen"), "de").isEmpty());
-        for (String[] plant : new String[][] {{"es", "Haz clic para elegir"}, {"es", "Elige otro nombre."},
-            {"es", "Para obtenerlo, elige uno."}, {"es", "A\u00f1ade, renombra o elimina p\u00e1ginas."}, {"es", "\u00bfQuieres seguir?"},
-            {"es", "Listo.  Espera a que termine."}, {"nl", "Weet je het zeker?"}, {"nl", "Het Central Station wijkt af"},
-            {"de", "Button dr\u00fccken"}, {"fr", "Erreur: {0}"}, {"fr", "Nom:"}, {"en", "Sensor S88"}})
+        for (String plant : ("es=Haz clic para elegir|es=Elige otro nombre.|es=Para obtenerlo, elige uno."
+            + "|es=A\u00f1ade, renombra o elimina p\u00e1ginas.|es=\u00bfQuieres seguir?|es=Listo.  Espera a que termine."
+            + "|nl=Weet je het zeker?|nl=Het Central Station wijkt af|de=Button dr\u00fccken|fr=Erreur: {0}|fr=Nom:"
+            + "|en=Sensor S88").split("\\|"))
         {
-            assertFalse(termProblems(properties("plant.words", plant[1]), plant[0]).isEmpty(), plant[1] + " went unseen");
+            String[] language = plant.split("=", 2);
+            assertFalse(termProblems(properties("plant.words", language[1]), language[0]).isEmpty(), plant + " went unseen");
         }
 
         assertTrue(termProblems(properties("plant.words", "Erreur : {0}, nom\u00a0: 10:30, http://x"), "fr").isEmpty());
