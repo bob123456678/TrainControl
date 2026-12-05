@@ -114,7 +114,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
         assertNotNull(built, "the configuration did not build, so there is no railway to stand on");
 
         // A MEASURED RAILWAY: the wash only appears behind a train whose tail is longer than the track it stands on.
-        measureEverything(10);
+        support.TileLengths.measureEveryTileAs(session, 10);
 
         model.parseAuto(session.buildConfiguration());
 
@@ -305,26 +305,5 @@ public class testTheShadingIsRedrawnWhenATrainMoves
                 }
             }
         }
-    }
-
-    /** Gives every square the reduction knows a length, so tails have something to be measured against. */
-    private void measureEverything(int units)
-    {
-        java.util.Set<TileKey> everyTile = new java.util.LinkedHashSet<>();
-
-        everyTile.addAll(session.getReducer().getPoints().keySet());
-
-        for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge
-            : session.getReducer().getEdges())
-        {
-            for (org.traincontrol.automationui.GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) everyTile.add(step.getTile());
-            }
-        }
-
-        // COLLECTED FIRST, THEN WRITTEN: setTileLength rebuilds the reducer, which would re-derive the graph under the
-        // iterator.
-        for (TileKey tile : everyTile) session.setTileLength(tile, units);
     }
 }

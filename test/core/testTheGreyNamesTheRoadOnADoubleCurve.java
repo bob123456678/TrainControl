@@ -60,16 +60,7 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
 
         session.rebuild();
 
-        model.parseAuto(session.buildConfiguration());
-
-        layout = model.getAutoLayout();
-
-        if (layout == null) throw new AssertionError("the snapshot did not build");
-
-        for (Point point : layout.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null) layout.moveLocomotive(null, point.getName(), true);
-        }
+        layout = support.LayoutSandbox.builtWithNoTrains(model, session);
 
         List<String> names = model.getLocList();
 
