@@ -466,24 +466,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
-            final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-
-            assertTrue(bannerSays(banner).contains(plain(I18n.t("autosetup.ui.errorNotASignal"))), "the refusal is not on the banner");
-
-            // THE NOTICE FADES: its timer fires
-            fadeTheNotice(banner);
-
-            assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
-
-            // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
-
-            fadeTheNotice(banner);
-
-            assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
+            promptComesBackWhilePicking(his, panel, banner, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt, "signalFor");
         }
         finally
         {
@@ -509,35 +492,45 @@ public class testTheEditorSaysWhatItsToolsDo
         try
         {
             final String prompt = plain(I18n.f("autosetup.ui.promptClickBlocker", privately(panel, "describeTile", SIGNALLED)));
-            final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
-
             javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
 
             assertTrue(bannerSays(banner).contains(prompt), "precondition: the pick's prompt is not on the banner: " + bannerSays(banner));
 
             // THE STATION ITSELF, which cannot hold itself back
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-
-            String refusal = plain(I18n.f("autosetup.ui.errorBlockerIsTheStation", privately(panel, "describeTile", SIGNALLED)));
-
-            assertTrue(bannerSays(banner).contains(refusal), "the refusal is not on the banner: " + bannerSays(banner));
-
-            fadeTheNotice(banner);
-
-            assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
-
-            // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-            Reflect.set(AutonomyEditorPanel.class, panel, "blockingFor", null);
-
-            fadeTheNotice(banner);
-
-            assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
+            promptComesBackWhilePicking(his, panel, banner, plain(I18n.f("autosetup.ui.errorBlockerIsTheStation",
+                privately(panel, "describeTile", SIGNALLED))), prompt, "blockingFor");
         }
         finally
         {
             closeEveryDialog();
         }
+    }
+
+    /**
+     * A click on the station refused with `refusal` on the banner, then `prompt` once the notice fades; a second refusal
+     * after the pick has ended (its field `pick` cleared) fades to no prompt.
+     */
+    private static void promptComesBackWhilePicking(AutonomySession his, AutonomyEditorPanel panel,
+        org.traincontrol.gui.autonomy.AutonomyBanner banner, String refusal, String prompt, String pick) throws Exception
+    {
+        final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+
+        assertTrue(bannerSays(banner).contains(refusal), "the refusal is not on the banner: " + bannerSays(banner));
+
+        // THE NOTICE FADES: its timer fires
+        fadeTheNotice(banner);
+
+        assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
+
+        // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
+        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+        Reflect.set(AutonomyEditorPanel.class, panel, pick, null);
+
+        fadeTheNotice(banner);
+
+        assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
     }
 
     /** A banner for the editor, as its window gives it one. */

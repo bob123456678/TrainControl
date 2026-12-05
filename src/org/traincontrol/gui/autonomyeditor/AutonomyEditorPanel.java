@@ -581,7 +581,6 @@ public class AutonomyEditorPanel extends JPanel
     /** A refusal that leaves a pick on: once it fades, the pick's prompt comes back while `prompt` gives one (FR-283). */
     private void refuseAndAskAgain(String refusal, java.util.function.Supplier<String> prompt)
     {
-        answering = false;
         if (messageBanner == null) say(hint, refusal);
         else messageBanner.showThen(refusal, prompt);
     }
