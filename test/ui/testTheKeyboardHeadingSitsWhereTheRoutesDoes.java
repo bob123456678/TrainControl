@@ -268,9 +268,8 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
     private static BufferedImage paintBar(Component bar)
     {
         BufferedImage img = new BufferedImage(bar.getWidth(), bar.getHeight(), BufferedImage.TYPE_INT_RGB);
+        java.util.Arrays.fill(((java.awt.image.DataBufferInt) img.getRaster().getDataBuffer()).getData(), 0xFFFFFF);
         Graphics2D g = img.createGraphics();
-        g.setColor(java.awt.Color.WHITE);
-        g.fillRect(0, 0, img.getWidth(), img.getHeight());
         bar.paint(g);
         g.dispose();
 
