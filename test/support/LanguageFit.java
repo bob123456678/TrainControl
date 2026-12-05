@@ -522,7 +522,11 @@ public final class LanguageFit
 
             for (Component c : parts.get(i))
             {
-                Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), content);
+                // In the picture's pixels: shoot paints at the screen's scale
+                double k = screenScale();
+                Rectangle u = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), content);
+                Rectangle r = new Rectangle((int) (u.x * k), (int) (u.y * k), (int) Math.ceil(u.width * k),
+                    (int) Math.ceil(u.height * k));
 
                 line.append('\t').append(r.x).append(',').append(r.y).append(',').append(r.width).append(',').append(r.height);
             }
