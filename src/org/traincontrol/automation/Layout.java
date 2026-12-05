@@ -1523,8 +1523,23 @@ public class Layout
     /** Stops ordered by stopEveryTrainWhereItIs; each journey reads it at dispatch and around every speed it writes. */
     private final java.util.concurrent.atomic.AtomicInteger stopsOrdered = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** Whether this railway has been retired: what a journey's sensor waits give up on. */
-    private final java.util.function.BooleanSupplier retiredRailway = () -> !this.isCurrentLayout();
+    /** The stop count up to which a stopped journey is ended where it stood (`endTheStoppedJourneys`). */
+    private volatile int stopsEnded;
+    /** How a journey ended by `endTheStoppedJourneys` leaves: through executePath's cleanup, with nothing logged. */
+    private static final class JourneyEnded extends RuntimeException
+    {
+    }
+
+    /**
+     * Ends every journey stopped where it stood, as a retirement would, on a railway that stays in use: the Yes's run
+     * when the load that asked is refused (OB-564).  Each gives its track back and stands its train at its last
+     * milestone.
+     */
+    public void endTheStoppedJourneys()
+    {
+        this.stopsEnded = this.stopsOrdered.get();
+        Locomotive.wakeEveryWait();
+    }
 
     /**
      * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
@@ -6168,11 +6183,11 @@ public class Layout
                 // And the run stops itself gracefully (Adam: "Autonomy gracefully stopping itself so that it can be
                 // resumed is the right approach."); `running` is read before the stop clears it.
                 final boolean wasRunning = this.running;
-
+                final boolean ended = e instanceof JourneyEnded;
                 stopLocomotives();
 
                 // The sentence for whichever it was: a hand dispatch also fails here, with autonomy stopped.
-                this.control.logf(wasRunning
+                if (!ended) this.control.logf(wasRunning
                     ? "autolayout.errorRunStoppedByFailure"
                     : "autolayout.errorHandDispatchFailed", loc.getName());
 
@@ -6220,8 +6235,9 @@ public class Layout
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
                 updatePendingS88(loc, null);
 
+                // Ended, as a retired railway's journey returns
+                if (ended) return true;
                 this.control.log(e);
-
                 throw e;
             }
         }
@@ -6243,6 +6259,9 @@ public class Layout
         // The stops counted where this journey was chosen, or now: before the claim, which can wait seconds.
         final int stopsAtDispatch = stopsAtChoice < 0 ? this.stopsOrdered.get() : stopsAtChoice;
 
+        // What its sensor waits give up on: a retired railway, or a stop since dispatch that was then ended.
+        final java.util.function.BooleanSupplier givenUp = () -> !this.isCurrentLayout()
+            || stopsAtDispatch < this.stopsEnded;
         // The power's epoch before the route's first switch: odd means off now, a change later means a cut in between.
         final int powerAtDispatch = this.control.getPowerEpoch();
 
@@ -6472,7 +6491,8 @@ public class Layout
 
                     // With an advisory: the wait that means "a train was sent and has not got there".
                     loc.waitForOccupiedFeedback(current.getS88(),
-                        Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, this.retiredRailway);
+                        Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, givenUp);
+                    if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
                     // credits it.
@@ -6671,8 +6691,9 @@ public class Layout
                     
                     // With an advisory - see the intermediate points above
                     loc.waitForOccupiedFeedback(current.getS88(),
-                        Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, this.retiredRailway);
-                       
+                        Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS, givenUp);
+                    if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
+
                     if (isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
