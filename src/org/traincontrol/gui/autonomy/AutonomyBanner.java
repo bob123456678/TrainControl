@@ -393,7 +393,10 @@ public class AutonomyBanner extends JPanel
     {
         show(text);
 
+        // Half the ordinary linger: the pick's prompt, back after it, is what to read next
         after = then;
+        clear.setInitialDelay(LINGER_MS / 2);
+        clear.restart();
     }
 
     /**
