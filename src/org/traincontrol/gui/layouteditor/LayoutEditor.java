@@ -5375,7 +5375,9 @@ public class LayoutEditor extends PositionAwareJFrame
     }// </editor-fold>//GEN-END:initComponents
 
     private void formKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_formKeyPressed
-        
+
+        // Escape lets go at once, so a click or release queued behind it finds nothing held; only closing waits.
+        if (evt.getKeyCode() == KeyEvent.VK_ESCAPE && letGoOfWhateverIsHeld()) return;
         // Handle key shortcuts
         javax.swing.SwingUtilities.invokeLater(() ->
         {

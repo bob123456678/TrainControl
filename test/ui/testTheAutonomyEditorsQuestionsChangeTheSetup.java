@@ -496,18 +496,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     @Test
     public void testControlVPlacesTheSelectedLocomotiveOnTheSquareUnderThePointer() throws Exception
     {
-        TileKey square = null;
-
-        for (TileKey tile : session.getStore().getNamedTiles())
-        {
-            if (square == null && PAGE.equals(tile.getPage()) && session.getStore().isStation(tile)
-                && panel().locomotiveAt(tile) == null && model.getLayout(PAGE).getComponent(tile.getX(), tile.getY()) != null)
-            {
-                square = tile;
-            }
-        }
-
-        assertNotNull(square, "precondition: no empty station on " + PAGE);
+        TileKey square = anEmptyStation();
 
         // One standing at another station, so it moves: the claims after this one expect the trains the setup has
         String train = session.getLocomotiveNameAt(aStationWithATrain());
@@ -571,6 +560,114 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         keyOver(square, java.awt.event.KeyEvent.VK_DELETE, 0, true);
 
         assertEquals(panel().locomotiveAt(square), train, "Delete with the pointer off the squares took " + train + " off");
+    }
+
+    /**
+     * Delete and Control+V while a guard, Unavailable while or tail pick waits for a click change nothing, in the editor
+     * or once saved: the pick owns the next click, as it owns a press on a train.
+     *
+     * MUTATION: drop `editor.isAToolArmed()` from `EditorTileMenus.clickByKey`, and Delete takes the train off.
+     */
+    @Test
+    public void testDeleteAndControlVChangeNothingWhileAPickWaits() throws Exception
+    {
+        TileKey square = aStationWithATrain();
+        TileKey empty = anEmptyStation();
+
+        select(panel().locomotiveAt(square));
+
+        AutonomySession disk = new AutonomySession(frozen.sandbox.getFolder());
+
+        disk.open(support.LayoutSandbox.wiredPages(model));
+
+        org.json.JSONObject saved = disk.snapshotSetup();
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        for (String pick : new String[] {"guard", "Unavailable while", "tail"})
+        {
+            // The tail pick's own door needs sensors the frozen railway's train crossed: armed as the drag claims arm it
+            if (pick.equals("guard")) armTheGuardPick(square);
+            else if (pick.equals("tail")) Components.onTheEventThread(() ->
+            {
+                support.Reflect.set(AutonomyEditorPanel.class, panel(), "tailFor", square);
+                return null;
+            });
+            else invoke("armBlockerPick", square);
+
+            assertTrue(Components.onTheEventThread(() -> panel().isAToolArmed()), "precondition: no " + pick + " pick");
+
+            keyOver(square, java.awt.event.KeyEvent.VK_DELETE, 0);
+
+            assertTrue(asFound.similar(session.snapshotSetup()), "Delete during the " + pick + " pick changed the setup");
+
+            keyOver(empty, java.awt.event.KeyEvent.VK_V, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+
+            assertTrue(asFound.similar(session.snapshotSetup()), "Control+V during the " + pick + " pick changed the setup");
+
+            if (pick.equals("guard")) escapeAndDone();
+            else invoke("cancelPendingGesture", null);
+        }
+
+        assertTrue(saved.similar(saveAndReadBack().snapshotSetup()), "Save wrote a change made during a pick");
+    }
+
+    /**
+     * Escape during a guard pick ends it before a click already queued behind the key: the signal is not added (the
+     * click does what a click does once no pick waits), and Escape asks nothing about closing the editor.
+     *
+     * MUTATION: move the Escape line of `LayoutEditor.formKeyPressed` back into its `invokeLater`, and the click adds the
+     * signal, then the closing question comes.
+     */
+    @Test
+    public void testEscapeEndsAGuardPickBeforeAClickQueuedBehindIt() throws Exception
+    {
+        // A station and a free signal its exit guard takes, on the frozen railway
+        TileKey station = new TileKey(PAGE, 1, 10);
+        TileKey signal = new TileKey(PAGE, 2, 2);
+
+        assertEquals(session.getGraph().getTiles().get(signal).getType(),
+            org.traincontrol.base.LayoutDiagramComponent.componentType.SIGNAL, "precondition: no signal at " + signal);
+
+        armTheGuardPick(station);
+
+        List<TileKey> guards = new ArrayList<>(session.getProtectingSignals(station));
+        final org.traincontrol.gui.LayoutLabel label = labelAt(signal);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+        {
+            // Both in one task, so the click is handled before anything the key posts
+            SwingUtilities.invokeLater(() ->
+            {
+                long now = System.currentTimeMillis();
+                int x = label.getWidth() / 2, y = label.getHeight() / 2;
+
+                editor.dispatchEvent(escape());
+
+                for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED})
+                {
+                    label.dispatchEvent(new java.awt.event.MouseEvent(label, id, now, id == java.awt.event.MouseEvent.MOUSE_PRESSED
+                        ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+                }
+            });
+
+            assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 10000),
+                "the guard window did not come back");
+
+            // A late Escape's question comes after the window: given two seconds to show
+            Components.waitFor(() -> !answering.asked().isEmpty(), 2000);
+
+            assertEquals(answering.asked(), new ArrayList<String>(), "Escape during the pick asked about closing");
+
+            assertEquals(Components.onTheEventThread(() -> new ArrayList<>(session.getProtectingSignals(station))), guards,
+                "the click queued behind Escape added a signal to the exit guard");
+
+            assertTrue(editor.isDisplayable(), "Escape during the pick closed the editor");
+        }
+        finally
+        {
+            doneWithTheGuardWindow();
+        }
     }
 
     /**
@@ -654,8 +751,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** The same, the pointer first leaving the squares for the panel beside them when `left`. */
     private List<String> keyOver(TileKey square, int key, int modifiers, boolean left) throws Exception
     {
-        final org.traincontrol.gui.LayoutLabel label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(
-            LayoutEditor.class, editor, "grid")).getValueAt(square.getX(), square.getY());
+        final org.traincontrol.gui.LayoutLabel label = labelAt(square);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -875,6 +971,85 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     // ---------------------------------------------------------------- doors
+
+    /** Station Settings' Exit Guard pencil, then Click It on the Diagram: the guard pick waits for a signal. */
+    private void armTheGuardPick(TileKey station) throws Exception
+    {
+        Components.press(support.StationDoors.part(support.StationDoors.open(panel(), station), "station.exitGuardChange",
+            AbstractButton.class));
+
+        assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 6000), "precondition: no guard window");
+
+        SwingUtilities.invokeAndWait(Components.withText(support.StationDoors.guardWindow(),
+            I18n.t("autosetup.ui.optionClickSignal"))::doClick);
+
+        Components.settle();
+    }
+
+    /** Calls the panel's package-private method on the event thread, with the square when it takes one. */
+    private void invoke(String method, TileKey square) throws Exception
+    {
+        java.lang.reflect.Method door = square == null ? support.Reflect.method(AutonomyEditorPanel.class, method)
+            : support.Reflect.method(AutonomyEditorPanel.class, method, TileKey.class);
+
+        Components.onTheEventThread(() -> square == null ? door.invoke(panel()) : door.invoke(panel(), square));
+        Components.settle();
+    }
+
+    /** Escape posted, as a modal window may open in its handler, then Done on the guard window it brings back. */
+    private void escapeAndDone() throws Exception
+    {
+        SwingUtilities.invokeLater(() -> editor.dispatchEvent(escape()));
+
+        doneWithTheGuardWindow();
+    }
+
+    private java.awt.event.KeyEvent escape()
+    {
+        return new java.awt.event.KeyEvent(editor, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+            java.awt.event.KeyEvent.VK_ESCAPE, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+    }
+
+    /** Done on the guard window once it is back, and Station Settings closed. */
+    private static void doneWithTheGuardWindow() throws Exception
+    {
+        Components.waitFor(() -> support.StationDoors.guardWindow() != null, 6000);
+
+        javax.swing.JDialog guard = support.StationDoors.guardWindow();
+
+        if (guard != null) SwingUtilities.invokeAndWait(
+            Components.withText(guard, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
+
+        closeStationSettings();
+    }
+
+    private static void closeStationSettings() throws Exception
+    {
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow open =
+            support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+
+        if (open != null) support.StationDoors.close(open);
+
+        support.AskingWindows.closeEveryDialog();
+    }
+
+    private org.traincontrol.gui.LayoutLabel labelAt(TileKey square) throws Exception
+    {
+        return ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class, editor, "grid"))
+            .getValueAt(square.getX(), square.getY());
+    }
+
+    /** An empty station drawn on the main page. */
+    private static TileKey anEmptyStation()
+    {
+        for (TileKey tile : session.getStore().getNamedTiles())
+        {
+            if (PAGE.equals(tile.getPage()) && session.getStore().isStation(tile) && session.getLocomotiveNameAt(tile) == null
+                && model.getLayout(PAGE).getComponent(tile.getX(), tile.getY()) != null) return tile;
+        }
+
+        throw new AssertionError("precondition: no empty station on " + PAGE);
+    }
 
     /** A square on the main page with a train standing on it, the first in the setup's order. */
     private static TileKey aStationWithATrain()
