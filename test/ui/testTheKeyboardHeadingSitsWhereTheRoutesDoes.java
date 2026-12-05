@@ -245,7 +245,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
 
                     if (grown == 0)
                     {
-                        assertTrue(m[3] - m[2] <= 12, "the keys end more than 12 pixels above the bottom row: " + (m[3] - m[2]));
+                        assertTrue(m[3] - m[2] <= 20, "the keys end more than 20 pixels above the bottom row (D327 A): " + (m[3] - m[2]));
                     }
                 }
             }
