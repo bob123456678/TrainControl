@@ -22,6 +22,9 @@ public class testTilesLookAsTheyDid
 
     private static final List<String[]> track = new ArrayList<>();
 
+    /** The switch family's rows, for its own contact sheet (B). */
+    private static final List<String[]> switches = new ArrayList<>();
+
     private static void looksAsItDid(String kind, int states) throws Exception
     {
         List<String> misses = new ArrayList<>();
@@ -52,7 +55,9 @@ public class testTilesLookAsTheyDid
         File folder = new File(System.getenv("TC_SCRATCH"), "fr232-tiles");
         folder.mkdirs();
         Files.write(new File(folder, "track-match.tsv").toPath(), numbers, StandardCharsets.UTF_8);
+        track.removeAll(switches);
         TileMatch.sheet(new File(folder, "A-track.png"), 'A', "Track", track);
+        if (!switches.isEmpty()) TileMatch.sheet(new File(folder, "B-switches.png"), 'B', "Switches", switches);
     }
 
     /** MUTATION: make the rail 2 px wider in `TilePen` (`h = ... + 2`). */
@@ -124,5 +129,97 @@ public class testTilesLookAsTheyDid
     {
         looksAsItDid("empty", 1);
         looksAsItDid("text", 1);
+    }
+
+    /** As looksAsItDid, the rows going on the switch family's sheet. */
+    private static void switchLooksAsItDid(String kind, int states) throws Exception
+    {
+        int from = track.size();
+
+        try
+        {
+            looksAsItDid(kind, states);
+        }
+        finally
+        {
+            switches.addAll(track.subList(from, track.size()));
+        }
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the left switch's states set "SW" then "NS". */
+    @Test
+    public void testTheLeftSwitchLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("switch_left", 2);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the right switch's turnout "NE". */
+    @Test
+    public void testTheRightSwitchLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("switch_right", 2);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the Y switch's states set "SE" then "SW". */
+    @Test
+    public void testTheYSwitchLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("switch_y", 2);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the three-way's states set "NS", "SE", "SW". */
+    @Test
+    public void testTheThreeWayLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("threeway", 3);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the double slip's active chords "NE SW". */
+    @Test
+    public void testTheDoubleSlipLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("crossswitch", 2);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the scissors' active chords "NW SW". */
+    @Test
+    public void testTheScissorsLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("custom_scissors", 2);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the fixed left switch "NS NW". */
+    @Test
+    public void testTheFixedLeftSwitchLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("custom_perm_left", 1);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the fixed right switch "NS NE". */
+    @Test
+    public void testTheFixedRightSwitchLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("custom_perm_right", 1);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the fixed scissors "NS NW SW". */
+    @Test
+    public void testTheFixedScissorsLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("custom_perm_scissors", 1);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the fixed three-way "NS SW" (no "SE"). */
+    @Test
+    public void testTheFixedThreeWayLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("custom_perm_threeway", 1);
+    }
+
+    /** MUTATION: in `SwitchArt.ROADS`, make the fixed Y switch "NW NE". */
+    @Test
+    public void testTheFixedYSwitchLooksAsItDid() throws Exception
+    {
+        switchLooksAsItDid("custom_perm_y", 1);
     }
 }
