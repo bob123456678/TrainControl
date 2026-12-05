@@ -179,7 +179,10 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
         });
     }
 
-    /** The key's height, its number strip's, the keys' bottom and the bottom row's top and bottom, in the keyboard page's pixels. */
+    /**
+     * The key's height, its number strip's, the keys' bottom, the bottom row's top and bottom, the heading's top and the
+     * gap between MM2 and DCC, in the keyboard page's pixels.
+     */
     private static int[] measure(JTabbedPane tabs) throws Exception
     {
         corner(tabs, "KeyboardPanel", "KeyboardLabel");
@@ -188,11 +191,13 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
         JLabel heading = (JLabel) Reflect.get(TrainControlUI.class, ui, "KeyboardLabel");
         AccessoryKeyboard keys = (AccessoryKeyboard) Reflect.get(TrainControlUI.class, ui, "keyboardKeys");
         Component row = ((Component) Reflect.get(TrainControlUI.class, ui, "resetActuationsButton")).getParent();
+        Component mm2 = (Component) Reflect.get(TrainControlUI.class, ui, "MM2");
+        Component dcc = (Component) Reflect.get(TrainControlUI.class, ui, "DCC");
 
         return Components.onTheEventThread(() -> new int[]
         {
             keys.number(1).getParent().getHeight(), keys.number(1).getHeight(), keys.getY() + keys.getHeight(), row.getY(),
-            page.getHeight() - (row.getY() + row.getHeight()), heading.getY()
+            page.getHeight() - (row.getY() + row.getHeight()), heading.getY(), dcc.getX() - (mm2.getX() + mm2.getWidth())
         });
     }
 
@@ -202,7 +207,8 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
      * keep their height and the row stays at the bottom (OB-560).
      *
      * MUTATION: set `KEY_HEIGHT` back to 43 or `NUMBER_HEIGHT` back to 16 in `AccessoryKeyboard`, or put the weighty glue
-     * back under the bottom row in `TrainControlUI.mountKeyboardPanel`, and this fails.
+     * back under the bottom row, or drop the strut between MM2 and DCC, in `TrainControlUI.mountKeyboardPanel`, and this
+     * fails.
      */
     @Test
     public void testTheKeysAreTallAndTheBottomRowStaysAtTheBottom() throws Exception
@@ -233,6 +239,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
                     assertEquals(m[0], 54, "a key is not 54 pixels tall" + at);
                     assertEquals(m[1], 24, "a key's number strip is not 24 pixels tall" + at);
                     assertEquals(m[4], m[5], "the bottom row is not the heading's top gap above the page's bottom" + at);
+                    assertTrue(m[6] >= 6, "DCC starts " + m[6] + " pixels after MM2, not at least 6" + at);
 
                     if (grown == 0)
                     {
