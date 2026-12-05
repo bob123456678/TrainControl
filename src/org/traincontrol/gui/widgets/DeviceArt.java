@@ -28,12 +28,11 @@ final class DeviceArt implements TileArt.Family
     {
         int bar = (p.s - p.hin) / 2;
         p.rails("WE");
-        p.g.setColor(aspect);
-        p.g.fill(new Rectangle2D.Double(p.u(15), bar, p.u(30), p.hin));
-        p.g.setColor(Color.BLACK);
-        p.g.fill(new RoundRectangle2D.Double(p.u(12), p.u(2), p.u(36), p.u(18), p.u(18), p.u(18)));
-        p.g.fill(new Rectangle2D.Double(p.u(56), p.u(2), p.u(4), p.u(18)));
-        p.g.fill(new Rectangle2D.Double(p.u(47), p.u(10), p.u(9), p.u(4)));
+        p.solid(aspect, new Rectangle2D.Double(p.u(15), bar, p.u(30), p.hin), false);
+        Area head = new Area(new RoundRectangle2D.Double(p.u(12), p.u(2), p.u(36), p.u(18), p.u(18), p.u(18)));
+        head.add(new Area(new Rectangle2D.Double(p.u(56), p.u(2), p.u(4), p.u(18))));
+        head.add(new Area(new Rectangle2D.Double(p.u(47), p.u(10), p.u(9), p.u(4))));
+        p.solid(Color.BLACK, head, false);
         p.disc(aspect, p.u(aspect == RED ? 21 : 39), p.u(11), p.u(7.3));
     }
     /** An S stroke broken in the middle between two open boxes; lit, it is yellow inside a thin black line. */
@@ -42,35 +41,31 @@ final class DeviceArt implements TileArt.Family
         Path2D.Double s = new Path2D.Double();
         s.moveTo(p.u(48.25), p.u(21));
         s.curveTo(p.u(16.1), p.u(21.5), p.u(46.4), p.u(44.1), p.u(11.95), p.u(43.25));
-        p.g.setColor(Color.BLACK);
-        p.g.fill(broken(p, s, 0));
-        if (lit)
-        {
-            p.g.setColor(LIT);
-            p.g.fill(broken(p, s, Math.max(p.u(0.55), 0.7)));
-        }
-        p.g.setColor(Color.BLACK);
+        boolean small = lit && p.s <= 30; // today's lit 30 has a wider S and a narrower gap
+        double w = small ? 8.6 : 8, gap = small ? 2.7 : 5.2;
+        p.solid(Color.BLACK, broken(p, s, 0, w, gap), false);
+        if (lit) p.solid(LIT, broken(p, s, small ? 0.45 : Math.max(p.u(0.4), 0.7), w, gap), false);
         for (double[] box : new double[][] {{48, 13.8}, {2, 36.8}})
         {
             Area open = new Area(new Rectangle2D.Double(p.u(box[0]), p.u(box[1]), p.u(10), p.u(13.2)));
             open.subtract(new Area(new Rectangle2D.Double(p.u(box[0] + 3), p.u(box[1] + 3.2), p.u(4), p.u(7))));
-            p.g.fill(open);
+            p.solid(Color.BLACK, open, false);
         }
     }
-    /** The S stroke {@code in} pixels thinner each side, broken by a band across its middle. */
-    private static Shape broken(TilePen p, Path2D s, double in)
+    /** The S stroke {@code w} units wide less {@code in} pixels each side, broken by a band {@code gap} units high. */
+    private static Shape broken(TilePen p, Path2D s, double in, double w, double gap)
     {
-        Area stroke = new Area(new BasicStroke((float) (p.u(8) - 2 * in)).createStrokedShape(s));
-        stroke.subtract(new Area(new Rectangle2D.Double(0, p.u(28.7) - in, p.s, p.u(5.2) + 2 * in)));
+        Area stroke = new Area(new BasicStroke((float) (p.u(w) - 2 * in)).createStrokedShape(s));
+        stroke.subtract(new Area(new Rectangle2D.Double(0, p.u(28.7) - in, p.s, p.u(gap) + 2 * in)));
         return stroke;
     }
     /** A pit on a black disc with a bridge across it, eight spokes out to the edges and corners. */
     private static void turntable(TilePen p)
     {
-        double s = p.s, d = p.u(6.2), c = s / 2;
+        double s = p.s, d = Math.min(p.u(6.2), Math.floor(p.u(6.2)) + 0.6), c = s / 2; // edges lighter than the dash
         p.rails("WE", "NS");
-        p.fill(Color.BLACK, 0, 0, d, 0, s, s - d, s, s, s - d, s, 0, d);
-        p.fill(Color.BLACK, s, 0, s, d, d, s, 0, s, 0, s - d, s - d, 0);
+        p.solid(Color.BLACK, TilePen.polygon(0, 0, d, 0, s, s - d, s, s, s - d, s, 0, d), false);
+        p.solid(Color.BLACK, TilePen.polygon(s, 0, s, d, d, s, 0, s, 0, s - d, s - d, 0), false);
         p.disc(Color.BLACK, c, c, p.u(18.5));
         Shape clip = p.g.getClip();
         Area pit = new Area(new Rectangle2D.Double(0, 0, s, s));

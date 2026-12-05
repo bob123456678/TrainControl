@@ -2,6 +2,8 @@ package org.traincontrol.gui.widgets;
 
 import java.awt.image.BufferedImage;
 import static org.testng.Assert.*;
+import static org.traincontrol.gui.widgets.testTilePen.argb;
+import static org.traincontrol.gui.widgets.testTilePen.drawn;
 import org.testng.annotations.Test;
 
 /**
@@ -12,23 +14,6 @@ public class testDeviceArt
 {
     private static final DeviceArt ART = new DeviceArt();
 
-    private static BufferedImage drawn(String kind, int state, int s)
-    {
-        return testTilePen.drawn(s, p -> ART.draw(p, kind, state));
-    }
-
-    /**
-     * It draws the signal, the route and the turntable, and nothing else.
-     *
-     * MUTATION: drop "turntable" from `DeviceArt.draws`.
-     */
-    @Test
-    public void testItDrawsTheDevices()
-    {
-        for (String kind : new String[] {"signal", "route", "turntable"}) assertTrue(ART.draws(kind), kind);
-        for (String kind : new String[] {"straight", "s88", "lamp", "switch_left"}) assertFalse(ART.draws(kind), kind);
-    }
-
     /**
      * The signal: a black head on a post beside the rail; green, its lamp is lit at the head's right end and the bar on
      * the rail is green; red, the lamp at the left end and the bar are red.
@@ -38,21 +23,24 @@ public class testDeviceArt
     @Test
     public void testTheSignal()
     {
-        testSensorArt.argb(drawn("signal", 0, 60), "green", "30,30 ff00ff00 39,11 ff00ff00 21,11 ff000000 58,5 ff000000 "
+        argb(drawn(ART, "signal", 0, 60), "green", "30,30 ff00ff00 39,11 ff00ff00 21,11 ff000000 58,5 ff000000 "
             + "52,12 ff000000 52,5 0 30,40 0");
-        testSensorArt.argb(drawn("signal", 1, 60), "red", "30,30 ffff0000 21,11 ffff0000 39,11 ff000000");
+        argb(drawn(ART, "signal", 1, 60), "red", "30,30 ffff0000 21,11 ffff0000 39,11 ff000000");
     }
 
     /**
-     * The route: an S broken in its middle between two open boxes; lit, the S is yellow inside its black line.
+     * The route: an S broken in its middle between two open boxes; lit, the S is yellow inside its black line, and at
+     * 30 its gap is narrower, as today's lit 30 art.
      *
-     * MUTATION: in `DeviceArt.route`, fill the boxes (leave out `open.subtract`).
+     * MUTATION: in `DeviceArt.route`, fill the boxes (leave out `open.subtract`), or draw the lit 30 as the others
+     * (`small = false`).
      */
     @Test
     public void testTheRoute()
     {
-        testSensorArt.argb(drawn("route", 0, 60), "unlit", "40,21 ff000000 31,31 0 50,20 ff000000 53,20 0 5,41 0");
-        testSensorArt.argb(drawn("route", 1, 60), "lit", "40,21 ffffff00 50,20 ff000000 31,31 0");
+        assertTrue(drawn(ART, "route", 1, 30).getRGB(15, 16) >>> 24 > 0, "lit at 30, the S runs on at (15,16)");
+        argb(drawn(ART, "route", 0, 60), "unlit", "40,21 ff000000 31,31 0 50,20 ff000000 53,20 0 5,41 0");
+        argb(drawn(ART, "route", 1, 60), "lit", "40,21 ffffff00 50,20 ff000000 31,31 0");
     }
 
     /**
@@ -64,11 +52,22 @@ public class testDeviceArt
     @Test
     public void testTheTurntable()
     {
-        testSensorArt.argb(drawn("turntable", 0, 60), "at 60", "2,2 ff000000 57,2 ff000000 30,17 ffe6e6e6 "
+        argb(drawn(ART, "turntable", 0, 60), "at 60", "2,2 ff000000 57,2 ff000000 30,17 ffe6e6e6 "
             + "30,30 ff999999 22,5 ff666666 14,3 0");
-        BufferedImage small = drawn("turntable", 0, 30);
-        testSensorArt.argb(small, "at 30", "15,6 ff000000 15,9 ffe6e6e6");
+        BufferedImage small = drawn(ART, "turntable", 0, 30);
+        argb(small, "at 30", "15,6 ff000000 15,9 ffe6e6e6");
         int ring = small.getRGB(15, 7);
         assertTrue((ring & 0xff) < 0x80, "at 30, (15,7) is mostly ring: " + Integer.toHexString(ring));
+    }
+
+    /**
+     * It draws the signal, the route and the turntable, and nothing else.
+     *
+     * MUTATION: drop "turntable" from `DeviceArt.draws`.
+     */
+    @Test
+    public void testItDrawsTheDevices()
+    {
+        testTilePen.draws(ART, "signal route turntable", "straight s88 lamp switch_left");
     }
 }

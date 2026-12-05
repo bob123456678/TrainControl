@@ -1,10 +1,13 @@
 package org.traincontrol.gui.widgets;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.Comparator;
 /** The parts every square is drawn from (FR-232), sized for s pixels; a road joins two ports of N, E, S and W. */
@@ -157,24 +160,60 @@ final class TilePen
     /** A filled arrowhead in pixels: the middle of its base, its tip, and half its base's width. */
     void arrow(Color color, double baseX, double baseY, double tipX, double tipY, double half)
     {
+        g.setColor(color);
+        g.fill(head(baseX, baseY, tipX, tipY, half));
+    }
+    static Shape head(double baseX, double baseY, double tipX, double tipY, double half)
+    {
         double d = Math.hypot(tipX - baseX, tipY - baseY);
         double nx = (baseY - tipY) / d * half, ny = (tipX - baseX) / d * half;
-        g.setColor(color);
-        g.fill(polygon(new Point2D.Double(baseX + nx, baseY + ny), new Point2D.Double(tipX, tipY),
-            new Point2D.Double(baseX - nx, baseY - ny)));
+        return polygon(baseX + nx, baseY + ny, tipX, tipY, baseX - nx, baseY - ny);
     }
     /** A filled polygon, its corners in pixels, x then y. */
     void fill(Color color, double... xy)
     {
+        g.setColor(color);
+        g.fill(polygon(xy));
+    }
+    static Shape polygon(double... xy)
+    {
         Point2D[] corners = new Point2D[xy.length / 2];
         for (int i = 0; i < corners.length; i++) corners[i] = new Point2D.Double(xy[2 * i], xy[2 * i + 1]);
-        g.setColor(color);
-        g.fill(polygon(corners));
+        return polygon(corners);
     }
-    /** A filled circle, its center and radius in pixels. */
+    /** A filled circle, its center and radius in pixels; black or white from 46 px with {@link #solid}'s levels. */
     void disc(Color color, double cx, double cy, double r)
     {
-        g.setColor(color);
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+        boolean gray = color.equals(Color.BLACK) || color.equals(Color.WHITE);
+        solid(color, new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r), gray && s >= 46);
+    }
+    /**
+     * Fills a shape in pixels, each pixel as much as its 16 x 16 grid of points inside, the same on every Java; with
+     * {@code levels} it snaps to 0, 0.4, 0.6 or 1: a black or white edge on white or black takes the dash grays.
+     */
+    void solid(Color color, Shape shape, boolean levels)
+    {
+        Rectangle r = shape.getBounds().intersection(new Rectangle(s, s));
+        if (r.isEmpty()) return;
+        BufferedImage grid = new BufferedImage(16 * r.width, 16 * r.height, BufferedImage.TYPE_BYTE_BINARY);
+        Graphics2D m = grid.createGraphics();
+        m.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        m.scale(16, 16);
+        m.translate(-r.x, -r.y);
+        m.fill(shape);
+        m.dispose();
+        for (int y = 0; y < r.height; y++)
+        {
+            for (int x = 0; x < r.width; x++)
+            {
+                double a = 0;
+                for (int i = 0; i < 256; i++) a += grid.getRaster().getSample(16 * x + i % 16, 16 * y + i / 16, 0);
+                a /= 256;
+                if (levels) a = a < 0.2 ? 0 : a < 0.5 ? 0.4 : a < 0.8 ? 0.6 : 1;
+                if (a == 0) continue;
+                g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), (int) Math.round(255 * a)));
+                g.fillRect(r.x + x, r.y + y, 1, 1);
+            }
+        }
     }
 }

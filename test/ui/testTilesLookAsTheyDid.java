@@ -1,6 +1,7 @@
 package ui;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -139,18 +140,13 @@ public class testTilesLookAsTheyDid
         looksAsItDid("text", 1);
     }
 
-    /** The kinds named, one run each. */
-    private static Object[][] kinds(String kinds)
-    {
-        return Arrays.stream(kinds.split(" ")).map(kind -> new Object[] {kind}).toArray(Object[][]::new);
-    }
-
     /** The switch family's kinds (FR-232 1b). */
     @DataProvider
     public static Object[][] switchKinds()
     {
-        return kinds("switch_left switch_right switch_y threeway crossswitch custom_scissors custom_perm_left"
-            + " custom_perm_right custom_perm_scissors custom_perm_threeway custom_perm_y");
+        return Arrays.stream(("switch_left switch_right switch_y threeway crossswitch custom_scissors custom_perm_left"
+            + " custom_perm_right custom_perm_scissors custom_perm_threeway custom_perm_y").split(" "))
+            .map(kind -> new Object[] {kind}).toArray(Object[][]::new);
     }
 
     /** As looksAsItDid, its rows going on a family's own sheet instead of the track sheet. */
@@ -181,37 +177,33 @@ public class testTilesLookAsTheyDid
         looksAsItDidOn(switches, kind, kind.equals("threeway") ? 3 : kind.startsWith("custom_perm") ? 1 : 2);
     }
 
+    /** The kinds of the 1c family a claim names (FR-232), one run each. */
     @DataProvider
-    public static Object[][] sensorKinds()
+    public static Object[][] familyKinds(Method claim)
     {
-        return kinds("s88 s88_curve s88_double_curve");
+        String kinds = claim.getName().contains("Sensor") ? "s88 s88_curve s88_double_curve" : "signal route turntable";
+        return Arrays.stream(kinds.split(" ")).map(kind -> new Object[] {kind}).toArray(Object[][]::new);
     }
 
     /**
      * Each sensor kind (SensorArt, FR-232 1c) looks as it did, free and occupied, one run per kind; sheet C.
      *
-     * MUTATION: make the ring's inside 1 unit smaller in `SensorArt.draw`, or leave out the double curve's north-west
-     * dash: that kind's run fails.
+     * MUTATION: in `SensorArt.draw`, make the straight ring's inside 1 unit smaller (`8.04`) or leave out the dark line
+     * across the curves' dash; or in `TilePen.disc`, give no disc the levels: that kind's run fails.
      */
-    @Test(dataProvider = "sensorKinds")
+    @Test(dataProvider = "familyKinds")
     public void testEachSensorKindLooksAsItDid(String kind) throws Exception
     {
         looksAsItDidOn(devices, kind, 2);
     }
 
-    @DataProvider
-    public static Object[][] deviceKinds()
-    {
-        return kinds("signal route turntable");
-    }
-
     /**
      * The signal, the route and the turntable (DeviceArt, FR-232 1c) look as they did, one run per kind; sheet C.
      *
-     * MUTATION: light the red lamp at the right end in `DeviceArt.signal`, close the route's gap, or leave out the
-     * turntable's pit: that kind's run fails.
+     * MUTATION: light the red lamp at the right end in `DeviceArt.signal`, draw the lit route at 30 as the larger ones
+     * (`small = false`), or in `DeviceArt.turntable` leave out the pit or the spokes' clamp: that kind's run fails.
      */
-    @Test(dataProvider = "deviceKinds")
+    @Test(dataProvider = "familyKinds")
     public void testEachDeviceKindLooksAsItDid(String kind) throws Exception
     {
         looksAsItDidOn(devices, kind, kind.equals("turntable") ? 1 : 2);

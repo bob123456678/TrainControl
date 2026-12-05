@@ -1,9 +1,9 @@
 package org.traincontrol.gui.widgets;
 
 import java.awt.image.BufferedImage;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import static org.testng.Assert.*;
+import static org.traincontrol.gui.widgets.testTilePen.argb;
+import static org.traincontrol.gui.widgets.testTilePen.drawn;
 import org.testng.annotations.Test;
 
 /**
@@ -14,24 +14,6 @@ public class testSensorArt
 {
     private static final SensorArt ART = new SensorArt();
 
-    /** SensorArt's square of {@code kind} in {@code state}, unturned, {@code s} pixels. */
-    static BufferedImage drawn(String kind, int state, int s)
-    {
-        return testTilePen.drawn(s, p -> ART.draw(p, kind, state));
-    }
-
-    /** Each pixel "x,y" in {@code spec} has the ARGB color in hex after it. */
-    static void argb(BufferedImage image, String what, String spec)
-    {
-        Matcher m = Pattern.compile("([0-9]+),([0-9]+) ([0-9a-f]+)").matcher(spec);
-
-        while (m.find())
-        {
-            int at = image.getRGB(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
-            assertEquals(Integer.toHexString(at), m.group(3), what + ": " + m.group());
-        }
-    }
-
     /**
      * It draws the three sensors and nothing else.
      *
@@ -40,8 +22,7 @@ public class testSensorArt
     @Test
     public void testItDrawsTheSensors()
     {
-        for (String kind : new String[] {"s88", "s88_curve", "s88_double_curve"}) assertTrue(ART.draws(kind), kind);
-        for (String kind : new String[] {"straight", "curve", "signal", "lamp"}) assertFalse(ART.draws(kind), kind);
+        testTilePen.draws(ART, "s88 s88_curve s88_double_curve", "straight curve signal lamp");
     }
 
     /**
@@ -53,22 +34,25 @@ public class testSensorArt
     @Test
     public void testTheStraightSensor()
     {
-        argb(drawn("s88", 0, 60), "free", "30,30 ffffffff 30,19 ff000000 5,30 ff000000 30,4 0");
-        argb(drawn("s88", 1, 60), "occupied", "30,30 ffffff00 30,19 ff000000 30,4 ffe60000 30,55 ffe60000 5,45 0");
-        argb(drawn("s88", 1, 30), "occupied at 30", "15,15 ffffff00 14,2 ffe60000 15,27 ffe60000");
+        argb(drawn(ART, "s88", 0, 60), "free", "30,30 ffffffff 30,19 ff000000 5,30 ff000000 30,4 0");
+        argb(drawn(ART, "s88", 1, 60), "occupied", "30,30 ffffff00 30,19 ff000000 30,4 ffe60000 30,55 ffe60000 5,45 0");
+        argb(drawn(ART, "s88", 1, 30), "occupied at 30", "15,15 ffffff00 14,2 ffe60000 15,27 ffe60000");
     }
 
     /**
-     * The curved sensors: the ring sits on the south-east chord's middle, its arrows in from the north and the west; the
-     * double one has the north-west chord with its dash as well.
+     * The curved sensors: the ring sits on the south-east chord's middle, its arrows in from the north and the west, and
+     * a dark line crosses the dash beside it from 46 px; the double one has the north-west chord with its dash as well.
      *
-     * MUTATION: in `SensorArt.arrows`, point the curves' second arrow in from the south (`'S'`).
+     * MUTATION: in `SensorArt.arrows`, point the curves' second arrow in from the south (`'S'`); or in `SensorArt.draw`,
+     * leave out the dark line.
      */
     @Test
     public void testTheCurvedSensors()
     {
-        argb(drawn("s88_curve", 1, 60), "curve", "45,45 ffffff00 45,5 ffe60000 5,45 ffe60000 45,52 ffffff00 15,15 0");
-        argb(drawn("s88_double_curve", 0, 60), "double curve", "45,45 ffffffff 15,15 ff999999 45,5 0");
+        assertTrue((drawn(ART, "s88_double_curve", 0, 120).getRGB(105, 67) & 0xff) < 0x40, "the dark line at (105,67)");
+        argb(drawn(ART, "s88_curve", 1, 60), "curve", "45,45 ffffff00 45,5 ffe60000 5,45 ffe60000 45,52 ffffff00 "
+            + "15,15 0");
+        argb(drawn(ART, "s88_double_curve", 0, 60), "double curve", "45,45 ffffffff 15,15 ff999999 45,5 0");
     }
 
     /**
@@ -80,8 +64,8 @@ public class testSensorArt
     @Test
     public void testAnArrowsShaftIsCrisp()
     {
-        argb(drawn("s88", 1, 46), "a straight at 46", "21,3 ffe60000 23,3 ffe60000 24,3 0 20,3 0");
-        BufferedImage curve = drawn("s88_curve", 1, 30);
+        BufferedImage curve = drawn(ART, "s88_curve", 1, 30);
+        argb(drawn(ART, "s88", 1, 46), "a straight at 46", "21,3 ffe60000 23,3 ffe60000 24,3 0 20,3 0");
         argb(curve, "a curve at 30", "22,2 ffe60000");
 
         for (int x : new int[] {21, 23})
