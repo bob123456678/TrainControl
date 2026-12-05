@@ -38,7 +38,7 @@ public class testDeviceArt
     @Test
     public void testTheRoute()
     {
-        assertTrue(drawn(ART, "route", 1, 30).getRGB(15, 16) >>> 24 > 0, "lit at 30, the S runs on at (15,16)");
+        assertTrue(drawn(ART, "route", 1, 30).getRGB(15, 15) >>> 24 > 0, "lit at 30, the S runs on at (15,15)");
         argb(drawn(ART, "route", 0, 60), "unlit", "40,21 ff000000 31,31 0 50,20 ff000000 53,20 0 5,41 0");
         argb(drawn(ART, "route", 1, 60), "lit", "40,21 ffffff00 50,20 ff000000 31,31 0");
     }
