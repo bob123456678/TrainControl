@@ -128,7 +128,7 @@ public class testTranslationsKeepTheirShape
         // Spanish says usted; Italian says Fai clic; Dutch says de Central Station
         "es :: \\b[Hh]az\\b|(?:^|[.:]\\s+)(?:Elige|Vuelve a|Renombra|Detenla)\\b :: Spanish says usted, never t\u00fa :: ",
         "it :: (?:^|[.!?]\\s+)Clic per\\b :: Italian says Fai clic per, not Clic per :: ",
-        "nl :: \\bhet Central Station :: Dutch says de Central Station :: ",
+        "nl :: \\b[Hh]et Central Station :: Dutch says de Central Station :: ",
         "nl :: \\b(?:[Jj]e|[Jj]ouw|[Jj]ij|[Jj]ezelf|[Jj]ou)\\b :: Dutch says u, never je :: ",
 
         // French puts a space before a colon; every language writes s88 as M\u00e4rklin does
