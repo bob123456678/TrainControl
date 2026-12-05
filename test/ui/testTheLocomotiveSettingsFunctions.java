@@ -1070,6 +1070,31 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
+     * A Preset tick the operator made stands through presets saved elsewhere, one that agrees with it and then one
+     * without it, and Save stores it (FR-293).
+     *
+     * MUTATION: in `LocomotiveFunctionsTab.followThePreset`, follow every row whose tick equals `preset0`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATickTheOperatorMadeStandsThroughPresetsSavedElsewhere() throws Exception
+    {
+        assertFalse(saved(2), "precondition: F2 is in the preset");
+
+        tick(2);
+        savedElsewhere(true);
+        refreshed();
+        savedElsewhere(false);
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table().getValueAt(2, 3)), Boolean.TRUE,
+            "a preset saved elsewhere took back the operator's F2 tick once another had agreed with it");
+
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> saved(2), WAIT), "Save did not store the operator's F2 tick");
+    }
+
+    /**
      * The tab has no button that makes the functions on now the preset, as Save does that (FR-293); the key menu keeps
      * its own.
      *

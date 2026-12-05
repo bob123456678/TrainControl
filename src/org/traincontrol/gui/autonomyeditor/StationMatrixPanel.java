@@ -86,6 +86,8 @@ final class StationMatrixPanel extends JPanel
         add(table, BorderLayout.CENTER);
 
         lineWidth = lockTheColumns();
+        // Its rows and headings blank until the railway answers, so the window opens at its size (OB-563)
+        show(null, null, null);
     }
 
     /**
@@ -197,7 +199,7 @@ final class StationMatrixPanel extends JPanel
     }
 
     /**
-     * @param rules what the railway answered, or null with `error` to say
+     * @param rules what the railway answered, or null with `error` to say; both null before it answers (blank cells)
      * @param error why every cell reads No, or null
      * @param stuck why a train here could not leave again, said in red where `error` is not (OB-441); or null
      */
@@ -282,6 +284,18 @@ final class StationMatrixPanel extends JPanel
         Map<String, Answer> answers = new LinkedHashMap<>();
 
         drawn.put(row + "." + tier, answers);
+
+        if (cells == null && error == null)
+        {
+            JLabel blank = line(Answer.NO, " ");
+
+            // The answer's icon's size, so the answer only fills the line in
+            blank.setIcon(new javax.swing.ImageIcon(new java.awt.image.BufferedImage(blank.getIcon().getIconWidth(),
+                blank.getIcon().getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB)));
+            out.add(blank);
+
+            return out;
+        }
 
         if (cells == null || cells.isEmpty())
         {

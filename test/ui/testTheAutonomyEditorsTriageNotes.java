@@ -1212,19 +1212,7 @@ public class testTheAutonomyEditorsTriageNotes
 
                 java.awt.Point where = Components.onTheEventThread(window::getLocation);
 
-                if (!pick.equals("guard")) Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
-
-                JDialog asked = pick.equals("guard") ? openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class))
-                    : dialogTitled(title, null);
-
-                Components.onTheEventThread(() ->
-                {
-                    Components.withText(asked, I18n.t(pick.equals("guard") ? "autosetup.ui.optionClickSignal"
-                        : "autosetup.ui.optionPickBlockerOnDiagram")).doClick();
-
-                    return null;
-                });
-                Components.settle();
+                JDialog asked = awaitAClickFor(pick, title, window);
 
                 assertFalse(Components.onTheEventThread(window::isShowing), at + ": precondition: Station Settings shows");
 
@@ -1237,8 +1225,7 @@ public class testTheAutonomyEditorsTriageNotes
 
                     Components.drain(8);
 
-                    if (route.startsWith("another")) assertFalse(Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
-                        .anyMatch(w -> w.isShowing() && w instanceof JDialog && title.equals(((JDialog) w).getTitle()))), at + ": a window came back");
+                    if (route.startsWith("another")) assertFalse(showingTitled(title), at + ": a window came back");
                     else assertOver(dialogTitled(title, asked), window, screen, at + ": the window back");
 
                     assertNull(Components.popupShowing(), at + ": a menu is open");
@@ -1258,11 +1245,79 @@ public class testTheAutonomyEditorsTriageNotes
         }
     }
 
+    /** Starts a guard or Unavailable while pick from Station Settings, as its window's Pick on the Diagram does. */
+    private JDialog awaitAClickFor(String pick, String title, StationSettingsWindow window) throws Exception
+    {
+        if (!pick.equals("guard")) Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+
+        JDialog asked = pick.equals("guard") ? openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class))
+            : dialogTitled(title, null);
+
+        Components.onTheEventThread(() ->
+        {
+            Components.withText(asked, I18n.t(pick.equals("guard") ? "autosetup.ui.optionClickSignal"
+                : "autosetup.ui.optionPickBlockerOnDiagram")).doClick();
+
+            return null;
+        });
+        Components.settle();
+
+        return asked;
+    }
+
+    private static boolean showingTitled(String title)
+    {
+        return Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+            .anyMatch(w -> w.isShowing() && w instanceof JDialog && title.equals(((JDialog) w).getTitle())));
+    }
+
+    /**
+     * An Unavailable while pick ends with Station Settings too: a right-click afterward opens its menu, and Escape brings
+     * no checklist back.
+     *
+     * MUTATION: in `AutonomyEditorPanel.endGuardPick`, end only a guard pick, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testClosingStationSettingsEndsAnUnavailableWhilePick() throws Exception
+    {
+        String title = I18n.t("autosetup.ui.menuBlockedByPointsTitle");
+
+        // Escape last: with nothing armed it closes the editor
+        for (String then : new String[] {"right-click", "Escape"})
+        {
+            StationSettingsWindow window = StationDoors.open(panel, stations().get(0));
+
+            awaitAClickFor("Unavailable while", title, window);
+            closeBy("close box", window);
+            Components.settle();
+
+            try
+            {
+                if (then.equals("Escape")) support.Keys.press(editor, java.awt.event.KeyEvent.VK_ESCAPE);
+                else
+                {
+                    javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.AskingWindows.awaitTileIn(frozen.ui, editor, stations().get(1)), 5000);
+
+                    assertNotNull(menu, "the right-click after Station Settings closed opened no menu");
+                    Components.onTheEventThread(() -> { menu.setVisible(false); return null; });
+                }
+
+                Components.drain(8);
+
+                assertFalse(showingTitled(title), then + ": the checklist came back after Station Settings closed");
+            }
+            finally
+            {
+                support.AskingWindows.closeEveryDialog();
+            }
+        }
+    }
+
     /**
      * Station Settings opens once at the size and place it keeps, by the right-click menu and by the Train tab's door
      * (OB-563): it showed before the railway's answer drew the matrix, and grew when that landed.
      *
-     * MUTATION: drop the wait for the answer at the end of `StationSettingsWindow.askTheRailway`, and this fails.
+     * MUTATION: drop the blank `show` from the `StationMatrixPanel` constructor, and this fails.
      */
     @Test(timeOut = 180000)
     public void testStationSettingsOpensOnceAtItsSize() throws Exception

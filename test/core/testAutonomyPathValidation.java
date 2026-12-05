@@ -641,6 +641,70 @@ public class testAutonomyPathValidation
     }
 
     /**
+     * A path given back by a stop during its wait may leave its commands queued as well: the next path needing its
+     * switch in the position an older echo confirmed does not start on that echo, only on its own command's (OB-567).
+     * MUTATION: drop `forgetConfirmations` from `Layout.giveBackUnrun`; the next path starts on the old echo.
+     */
+    @Test
+    public void testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed() throws Exception
+    {
+        TestPath tp = buildPath(230, "_givenBack");
+        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+
+        assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
+
+        // The next path: the same switch alone, the station answering nothing, then answering
+        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+                "The next path started on the switch's old echo while the given-back command could still be queued");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        }
+
+        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path must start on its own echo");
+    }
+
+    /**
+     * A failed path names only its switches really unconfirmed, not a confirmed one it commands on two edges (OB-567).
+     * MUTATION: in `Layout.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
+     * named for having been forgotten at its first edge.
+     */
+    @Test
+    public void testAFailedPathNamesOnlyItsUnconfirmedSwitches() throws Exception
+    {
+        TestPath tp = buildThreePointPath(240, "_named");
+        tp.path.get(1).addConfigCommand(tp.acc1.getName(), accessorySetting.TURN);
+        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the echo must land");
+
+        MarklinLocomotive loc = dummyLoc();
+        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            assertFalse(tp.layout.configureAndLockPath(tp.path, loc), "precondition: the path fails on its silent switch");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+        }
+
+        assertTrue(said.contains(org.traincontrol.util.I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
+            tp.acc2.getName() + " (turn)")), "The failure must name only the switch never confirmed: " + said);
+    }
+
+    /**
      * A Stop at the station ends the wait at once, rather than after the station's backlog, and the train goes back
      * unrun without counting against the accessories.
      * MUTATION: in `Layout.validatePathActuation`, take `this.control.getPowerEpoch() != power` out of the loop's test;
