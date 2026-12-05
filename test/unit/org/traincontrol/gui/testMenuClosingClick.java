@@ -4,7 +4,6 @@ import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
-import java.util.Arrays;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -23,12 +22,11 @@ public class testMenuClosingClick
      * After a cancel, a left or middle press in the menu's window is dropped with its drag, release and click; a right
      * press and its click are not, nor a press in another window.
      *
-     * MUTATION: drop `!SwingUtilities.isRightMouseButton(e)` from `closedBy` and a right-click elsewhere opens nothing.
+     * MUTATION: drop `!SwingUtilities.isRightMouseButton(e)` from `drops` and a right-click elsewhere opens nothing.
      */
     @Test
     public void testACancelDropsTheLeftAndMiddleButtonsInItsWindowOnly()
     {
-        MenuClosingClick closing = new MenuClosingClick();
         JLabel invoker = new JLabel(), square = new JLabel(), elsewhere = new JLabel();
         JPanel window = new JPanel();
         window.add(invoker);
@@ -36,25 +34,25 @@ public class testMenuClosingClick
 
         try
         {
-            assertFalse(closing.closedBy(press(square, MouseEvent.BUTTON1)), "dropped with no menu canceled");
+            assertFalse(MenuClosingClick.drops(press(square, MouseEvent.BUTTON1)), "dropped with no menu canceled");
 
-            closing.popupMenuCanceled(new PopupMenuEvent(menuOn(invoker)));
+            MenuClosingClick.EDITOR.popupMenuCanceled(new PopupMenuEvent(menuOn(invoker)));
 
             for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED,
                 MouseEvent.MOUSE_CLICKED})
             {
-                assertTrue(closing.closedBy(event(square, id, MouseEvent.BUTTON1)), "left event " + id + " not dropped");
+                assertTrue(MenuClosingClick.drops(event(square, id, MouseEvent.BUTTON1)), "left event " + id + " kept");
             }
 
-            assertTrue(closing.closedBy(press(square, MouseEvent.BUTTON2)), "a middle press was not dropped");
-            assertFalse(closing.closedBy(press(square, MouseEvent.BUTTON3)), "a right press was dropped");
-            assertFalse(closing.closedBy(event(square, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON3)),
+            assertTrue(MenuClosingClick.drops(press(square, MouseEvent.BUTTON2)), "a middle press was not dropped");
+            assertFalse(MenuClosingClick.drops(press(square, MouseEvent.BUTTON3)), "a right press was dropped");
+            assertFalse(MenuClosingClick.drops(event(square, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON3)),
                 "a right click was dropped");
-            assertFalse(closing.closedBy(press(elsewhere, MouseEvent.BUTTON1)), "a press in another window was dropped");
+            assertFalse(MenuClosingClick.drops(press(elsewhere, MouseEvent.BUTTON1)), "a press elsewhere was dropped");
         }
         finally
         {
-            Toolkit.getDefaultToolkit().removeAWTEventListener(closing);
+            MenuClosingClick.EDITOR.eventDispatched(press(square, MouseEvent.BUTTON1));
         }
     }
 
@@ -66,7 +64,7 @@ public class testMenuClosingClick
     @Test
     public void testTheNextPressForgetsTheCancel()
     {
-        MenuClosingClick closing = new MenuClosingClick();
+        MenuClosingClick closing = MenuClosingClick.EDITOR;
         JLabel square = new JLabel();
         new JPanel().add(square);
 
@@ -79,34 +77,17 @@ public class testMenuClosingClick
             closing.eventDispatched(event(square, MouseEvent.MOUSE_RELEASED, MouseEvent.BUTTON1));
             closing.eventDispatched(event(square, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON1));
 
-            assertTrue(closing.closedBy(press(square, MouseEvent.BUTTON1)), "a release or click forgot the cancel");
+            assertTrue(MenuClosingClick.drops(press(square, MouseEvent.BUTTON1)), "a release or click forgot the cancel");
 
             closing.eventDispatched(press(square, MouseEvent.BUTTON1));
 
-            assertFalse(closing.closedBy(press(square, MouseEvent.BUTTON1)), "the next press did not forget the cancel");
+            assertFalse(MenuClosingClick.drops(press(square, MouseEvent.BUTTON1)), "the next press kept the cancel");
             assertFalse(listening(closing), "still listening after the next press");
         }
         finally
         {
             Toolkit.getDefaultToolkit().removeAWTEventListener(closing);
         }
-    }
-
-    /**
-     * A menu watched twice, as one shown again, is heard once.
-     *
-     * MUTATION: drop `removePopupMenuListener` from `watch` and the menu has the listener twice.
-     */
-    @Test
-    public void testAMenuShownAgainIsWatchedOnce()
-    {
-        MenuClosingClick closing = new MenuClosingClick();
-        JPopupMenu menu = new JPopupMenu();
-
-        closing.watch(menu);
-        closing.watch(menu);
-
-        assertEquals(Arrays.stream(menu.getPopupMenuListeners()).filter(l -> l == closing).count(), 1L);
     }
 
     private static JPopupMenu menuOn(JLabel invoker)

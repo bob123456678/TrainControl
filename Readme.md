@@ -491,6 +491,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Preset` column did not show a preset saved with Alt+S or the key menu, and `Save` then stored ticks it had not shown, when `Locomotive Settings` was open on the `Functions` tab.
             - Fixed a bug where the `Preset` box stayed white while the rest of its row turned blue when you clicked it on an unselected row in the `Functions` tab of `Locomotive Settings`.
             - Fixed a bug where some buttons were a little shorter than the others on the `Layout` tab and the keyboard tab when you ran TrainControl on a newer Java version.
+        - Track Diagram
+            - Fixed a bug where the click that closed a right-click menu also changed the square you clicked, or started dragging a train or a square, when you clicked the diagram in the track diagram editor or the autonomy editor.
 * v3.1.4 [12/03/2026]
     - New Features
         - Autonomy

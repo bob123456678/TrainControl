@@ -100,13 +100,11 @@ public class LayoutGrid
             {
                 if (handle != square) editor.receiveMoveEvent(e, square);
             }
-
             @Override
             public void mouseMoved(MouseEvent e)
             {
                 if (handle != square) editor.receiveMoveEvent(e, square);
             }
-
             // A right-click belongs to the square (the caption would swallow the autonomy menu); a left click on a
             // train drawn over the name goes to a tool that takes it for its station too (OB-354).
             @Override
@@ -119,7 +117,6 @@ public class LayoutGrid
                         javax.swing.SwingUtilities.convertMouseEvent(handle, e, square), square);
                 }
             }
-
             @Override
             public void mousePressed(MouseEvent e)
             {

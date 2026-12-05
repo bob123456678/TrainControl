@@ -524,13 +524,8 @@ public class testATrainDragsFromStationToStation
 
         try
         {
-            openTheMenuOf(f.toLabel);
+            aClosingClickChangesNothing(f, asFound, "with no tool");
 
-            Mouse.click(f.trackLabel);
-            Components.drain(8);
-
-            assertNull(Components.popupShowing(), "the click did not close the menu");
-            assertUnchanged(asFound, "the click that closed the menu changed the setup");
             assertEquals(editor.getAutonomyPanel().isDirty(), dirty, "the click that closed the menu left a change to save");
 
             Mouse.click(f.trackLabel);
@@ -538,7 +533,7 @@ public class testATrainDragsFromStationToStation
 
             assertFalse(asFound.similar(session.snapshotSetup()), "the click after it did not turn the arrow");
 
-            openTheMenuOf(f.toLabel);
+            assertNotNull(Mouse.rightClick(f.toLabel, 10000), "a right-click on a station opened no menu");
 
             javax.swing.JPopupMenu next = Mouse.rightClick(f.trackLabel, 10000);
 
@@ -571,44 +566,28 @@ public class testATrainDragsFromStationToStation
 
         final Object panel = editor.getAutonomyPanel();
         final java.lang.reflect.Field tool = panel.getClass().getDeclaredField("tool");
-        final java.lang.reflect.Field tail = panel.getClass().getDeclaredField("tailFor");
 
         tool.setAccessible(true);
-        tail.setAccessible(true);
 
         try
         {
             onTheEventThread(() -> tool.set(panel, AutonomyEditorPanel.Tool.TEST));
 
-            openTheMenuOf(f.toLabel);
+            aClosingClickChangesNothing(f, asFound, "after Test a Path");
 
             assertEquals(tool.get(panel), AutonomyEditorPanel.Tool.NONE, "the right-click did not end Test a Path");
 
-            Mouse.click(f.trackLabel);
-            Components.drain(8);
+            onTheEventThread(() -> Reflect.set(AutonomyEditorPanel.class, panel, "tailFor", f.from));
 
-            assertUnchanged(asFound, "the click that closed the menu after Test a Path changed the setup");
-
-            onTheEventThread(() -> tail.set(panel, f.from));
-
-            openTheMenuOf(f.toLabel);
+            aClosingClickChangesNothing(f, asFound, "after a tail pick");
 
             assertNull(editor.getAutonomyPanel().tailPickFor(), "the right-click did not end the tail pick");
-
-            Mouse.click(f.trackLabel);
-            Components.drain(8);
-
-            assertUnchanged(asFound, "the click that closed the menu after a tail pick changed the setup");
         }
         finally
         {
             Mouse.closeMenus();
 
-            onTheEventThread(() ->
-            {
-                tool.set(panel, AutonomyEditorPanel.Tool.NONE);
-                tail.set(panel, null);
-            });
+            onTheEventThread(() -> tool.set(panel, AutonomyEditorPanel.Tool.NONE));
 
             putBack(asFound);
         }
@@ -627,17 +606,14 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        Map<String, String> expected = placements();
-
         try
         {
-            openTheMenuOf(f.trackLabel);
+            assertNotNull(Mouse.rightClick(f.trackLabel, 10000), "a right-click on plain track opened no menu");
 
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
 
-            assertEquals(placements(), expected, "the press that closed the menu dragged a train");
-            assertUnchanged(asFound, "the press that closed the menu changed the setup");
+            assertUnchanged(asFound, "the press that closed the menu dragged a train");
         }
         finally
         {
@@ -647,9 +623,61 @@ public class testATrainDragsFromStationToStation
         }
     }
 
-    private static void openTheMenuOf(LayoutLabel square)
+    /**
+     * Only the editor's menus (OB-568): with a menu of the main window's diagram open, a click on its turnout still
+     * switches it.
+     *
+     * MUTATION: have the main window turnout's mouseClicked in `LayoutLabel` return on `MenuClosingClick.drops` and
+     * the turnout keeps its state.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMainWindowsClickThatClosesAMenuStillActs() throws Exception
     {
-        assertNotNull(Mouse.rightClick(square, 10000), "a right-click on a square opened no menu");
+        final boolean shown = ui.isShowing();
+
+        final LayoutLabel turnout = Components.onTheEventThread(() -> Components.find(ui, LayoutLabel.class,
+            each -> each.getComponent() != null && !each.getComponent().isThreeWay()
+            && each.getComponent().getAccessory() != null && each.getComponent().isSwitch()));
+
+        assertNotNull(turnout, "precondition: the main window shows no turnout");
+
+        final org.traincontrol.base.Accessory device = turnout.getComponent().getAccessory();
+        final boolean was = device.isSwitched();
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.optionProceed"))))
+        {
+            if (!shown) onTheEventThread(() -> ui.setVisible(true));
+
+            assertNotNull(Mouse.rightClick(turnout, 10000), "a right-click on the main window's turnout opened no menu");
+
+            Mouse.click(turnout);
+
+            assertTrue(Components.waitFor(() -> device.isSwitched() != was, 10000),
+                "the click that closed the main window's menu did not switch the turnout");
+
+            // Switched back the same way
+            Mouse.click(turnout);
+            Components.waitFor(() -> device.isSwitched() == was, 10000);
+        }
+        finally
+        {
+            Mouse.closeMenus();
+
+            if (!shown) onTheEventThread(() -> ui.setVisible(false));
+        }
+    }
+
+    /** Opens a station's menu, then left-clicks plain track, which closes it and must change nothing (OB-568). */
+    private static void aClosingClickChangesNothing(Fixture f, org.json.JSONObject asFound, String when)
+        throws Exception
+    {
+        assertNotNull(Mouse.rightClick(f.toLabel, 10000), "a right-click on a station opened no menu");
+
+        Mouse.click(f.trackLabel);
+        Components.drain(8);
+
+        assertNull(Components.popupShowing(), "the click did not close the menu");
+        assertUnchanged(asFound, "the click that closed the menu " + when + " changed the setup");
     }
 
     /**

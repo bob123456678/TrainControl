@@ -1324,7 +1324,6 @@ public class AutonomyEditorPanel extends JPanel
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
-
         if (menu != null) MenuClosingClick.show(menu, invoker, x, y);
     }
 

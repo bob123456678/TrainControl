@@ -2276,7 +2276,6 @@ public class LayoutEditor extends PositionAwareJFrame
                 if (switching || changingPage) return;
 
                 popup = menuFor(label, lc);
-
                 MenuClosingClick.show(popup, e.getComponent(), e.getX(), e.getY());
             });
         }

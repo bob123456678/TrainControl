@@ -1123,42 +1123,6 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * Only the editor's menus (OB-568): with the main window's menu open on its turnout, a click there still switches it.
-     *
-     * MUTATION: have the main window turnout's mouseClicked return on `MenuClosingClick.drops` and it does not switch.
-     */
-    @Test
-    public void testTheMainWindowsClickThatClosesAMenuStillActs() throws Exception
-    {
-        final LayoutLabel turnout = Components.onTheEventThread(() -> Components.find(ui, LayoutLabel.class,
-            each -> each.getComponent() != null && each.getComponent().isSwitch()
-            && each.getComponent().getAccessory() != null));
-
-        assertNotNull(turnout, "precondition: the main window shows no turnout");
-
-        final org.traincontrol.marklin.MarklinAccessory device =
-            (org.traincontrol.marklin.MarklinAccessory) turnout.getComponent().getAccessory();
-        final boolean was = device.isSwitched();
-
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.optionProceed"))))
-        {
-            assertNotNull(Mouse.rightClick(turnout, 10000), "a right-click on the main window's turnout opened no menu");
-
-            Mouse.click(turnout);
-
-            assertTrue(Components.waitFor(() -> device.isSwitched() != was, 10000),
-                "the click that closed the main window's menu did not switch the turnout");
-        }
-        finally
-        {
-            Mouse.closeMenus();
-
-            model.setAccessoryState(device.getAddress() + 1, device.getDecoderType(), was);
-            Components.settle();
-        }
-    }
-
-    /**
      * The address popup on a sensor asks for its s88 contact, and the number typed is written to the file.
      *
      * MUTATION: drop the popup's feedback branch and its help text is not the s88 one.

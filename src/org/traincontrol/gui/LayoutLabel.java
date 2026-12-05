@@ -212,13 +212,11 @@ public final class LayoutLabel extends JLabel
                     if (MenuClosingClick.drops(e)) return;
                     ((LayoutEditor) parent).receiveClickEvent(e, clicked);
                 }
-
                 @Override
                 public void mouseEntered(MouseEvent e)
                 {
                     ((LayoutEditor) parent).receiveMoveEvent(e, clicked);
                 }
-
                 // A pointer can go straight off the squares onto the tools column, crossing no margin, so the square it
                 // left would keep the pointer's outline
                 @Override
@@ -226,7 +224,6 @@ public final class LayoutLabel extends JLabel
                 {
                     ((LayoutEditor) parent).receiveExitEvent(e, clicked);
                 }
-
                 @Override
                 public void mousePressed(MouseEvent e)
                 {
@@ -235,7 +232,6 @@ public final class LayoutLabel extends JLabel
                         ((LayoutEditor) parent).beginDrag(e, clicked);
                     }
                 }
-
                 @Override
                 public void mouseReleased(MouseEvent e)
                 {
