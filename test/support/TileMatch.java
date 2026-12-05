@@ -58,6 +58,9 @@ public final class TileMatch
         {
             case "tunnel": return new int[] {0x000000, 0x666666, 0x999999, 0xeeeeee};
             case "link": return new int[] {0x000000, 0x666666, 0x787878};
+            case "running_train": return new int[] {0x1a1c20};
+            case "running_train_paused": return new int[] {0xa1a1a1};
+            case "running_train_shape": return new int[] {0x000000};
             case "switch_left": case "switch_right": case "switch_y": case "threeway": case "crossswitch":
             case "custom_scissors": return new int[] {0x000000, 0x666666, 0x999999, 0xcccccc};
             case "s88": case "s88_curve": case "s88_double_curve":
@@ -167,7 +170,7 @@ public final class TileMatch
         public final double[] shift;
         public final List<String> misses = new ArrayList<>();
 
-        Match(String kind, int state, int orientation, int size)
+        public Match(String kind, int state, int orientation, int size)
         {
             this.kind = kind;
             this.state = state;
@@ -236,13 +239,24 @@ public final class TileMatch
      */
     public static Match match(String kind, int state, int orientation, int size) throws IOException
     {
-        Match m = new Match(kind, state, orientation, size);
-        int[] was = colors(today(kind, state, orientation, size), true);
-        int[] now = colors(drawn(kind, state, orientation, size), false);
-        int[] held = size == 46 && SMOOTHED.contains(kind)
-            ? colors(asToday(drawn(kind, state, 0, 60), 60, orientation, 46), false) : now;
+        BufferedImage drawn = drawn(kind, state, orientation, size);
+        return compare(new Match(kind, state, orientation, size), today(kind, state, orientation, size), drawn,
+            size == 46 && SMOOTHED.contains(kind) ? asToday(drawn(kind, state, 0, 60), 60, orientation, 46) : drawn,
+            size == 46 ? today(kind, state, orientation, 60) : null);
+    }
+
+    /**
+     * Compares two pictures of a square, each put on white, as {@code match} does: {@code held} is the drawn picture
+     * whose classes are measured, {@code solid} today's whose main colors are held to, null for {@code today}.
+     */
+    public static Match compare(Match m, BufferedImage today, BufferedImage drawn, BufferedImage held,
+        BufferedImage solid)
+    {
+        int size = m.size;
+        int[] was = colors(onWhite(today, size), true);
+        int[] now = colors(onWhite(drawn, size), false);
         int[] drawnColor = main(now, m.palette);
-        int[] solid = main(size == 46 ? colors(today(kind, state, orientation, 60), true) : was, m.palette);
+        int[] solidColor = main(solid == null ? was : colors(onWhite(solid, size), true), m.palette);
         int both = 0, either = 0, white = m.palette.length;
 
         for (int i = 0; i < was.length; i++)
@@ -253,8 +267,9 @@ public final class TileMatch
         }
 
         m.iou = either == 0 ? 1 : (double) both / either;
-        double[][] then = classes(was, size, m.palette), art = classes(held, size, m.palette);
-        String where = picture(kind, state) + " turn " + orientation + " at " + size + ": ";
+        double[][] then = classes(was, size, m.palette), art = classes(colors(onWhite(held, size), false), size,
+            m.palette);
+        String where = picture(m.kind, m.state) + " turn " + m.orientation + " at " + size + ": ";
 
         if (m.iou < iouFloor(size)) m.misses.add(where + String.format("IoU %.3f", m.iou));
 
@@ -265,7 +280,7 @@ public final class TileMatch
             m.drawnArea[c] = b;
             m.shift[c] = a == 0 || b == 0 ? 0 : Math.hypot(then[c][1] - art[c][1], then[c][2] - art[c][2]);
 
-            if (solid[c] == m.palette[c] && drawnColor[c] != solid[c])
+            if (solidColor[c] == m.palette[c] && drawnColor[c] != solidColor[c])
             {
                 m.misses.add(where + String.format("#%06x drawn mostly as #%06x", m.palette[c], drawnColor[c]));
             }
