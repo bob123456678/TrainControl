@@ -873,6 +873,59 @@ public class testATrainDragsFromStationToStation
     }
 
     /**
+     * Escape while carrying, the release already queued behind the key: the train stays, and Escape asks nothing.
+     *
+     * MUTATION: move the Escape line of `LayoutEditor.formKeyPressed` back into its `invokeLater`, and the release
+     * lands the train, then Escape asks to close the editor.
+     */
+    @Test(timeOut = 120000)
+    public void testEscapeBeatsAReleaseQueuedBehindIt() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        liftAndCarry(f);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+        {
+            Point there = pointOn(f.toLabel, f.fromLabel);
+
+            // Only Escape lets go at once
+            onTheEventThread(() -> editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_SHIFT, KeyEvent.CHAR_UNDEFINED)));
+            Components.drain(8);
+
+            assertNotNull(ghost(), "Shift let go of the carried train");
+
+            // Both in one task, so the release is handled before anything the key posts
+            onTheEventThread(() ->
+            {
+                long now = System.currentTimeMillis();
+                Point screen = new Point(there);
+
+                SwingUtilities.convertPointToScreen(screen, f.fromLabel);
+
+                editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, now, 0, KeyEvent.VK_ESCAPE,
+                    KeyEvent.CHAR_UNDEFINED));
+                f.fromLabel.dispatchEvent(new MouseEvent(f.fromLabel, MouseEvent.MOUSE_RELEASED, now, 0, there.x,
+                    there.y, screen.x, screen.y, 1, false, MouseEvent.BUTTON1));
+            });
+            Components.drain(8);
+
+            assertUnchanged(asFound, "the release queued behind Escape moved the train");
+
+            assertEquals(answering.asked(), new java.util.ArrayList<String>(), "Escape while carrying asked something");
+
+            assertTrue(editor.isDisplayable(), "Escape while carrying closed the editor");
+        }
+        finally
+        {
+            putBack(asFound);
+        }
+    }
+
+    /**
      * A plain click on the train, and a press that only jitters, are not drags: no name is lifted and nothing moves,
      * and a drag still works afterwards.
      *
