@@ -305,6 +305,7 @@
         <test-one-class class="testAMayTurnStationIsNotATerminus"/>
         <test-one-class class="testTheArrivalHonoursTheAnswer"/>
         <test-one-class class="testTheApiExamplesRun"/>
+        <test-one-class class="testThePythonExampleStillWorks"/>
         <test-one-class class="testAPasteDoesNotTurnTheTrainRound"/>
         <test-one-class class="testAStationsSizeIsAnAllowance"/>
         <test-one-class class="testAnAnsweredZeroIsNotMissing"/>
