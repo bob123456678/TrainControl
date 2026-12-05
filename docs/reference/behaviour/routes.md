@@ -72,7 +72,8 @@ route tile on the diagram run the route whatever its conditions say: the same ru
 
 A station can be paired with signals of two kinds, each set up from the station's right-click menu in the autonomy
 editor through the same dialog. The dialog is a list that opens over Station Settings (FR-283). It offers **Click It on the
-Diagram**, where a click that is not a signal keeps the pick on, and **Enter Its Address...** for several signals at once,
+Diagram**, where a click that is not a signal keeps the pick on and a right-click or Escape brings the list back with no menu,
+as for Unavailable while (OB-562), and **Enter Its Address...** for several signals at once,
 separated by commas. The red X at the end of each row, or Delete or Backspace on a selected row, takes one off, and
 **Done** closes the list. Each station may hold several signals, because a platform reachable from
 two ends needs one on each approach. Each item says what its guard does in a tooltip (OB-293; Adam: *"add brief tooltips on what

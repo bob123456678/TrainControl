@@ -23,6 +23,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -2213,14 +2217,11 @@ public final class StationSettingsWindow extends StationWindowBase
     private void askTheRailway()
     {
         final long asked = matrixAsked.incrementAndGet();
-
         final Layout railway = editor.builtRailway();
-
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
-
         final String error = editor.whyTheSetupStopsThisSquare(tile);
-
         final String stuck = editor.whyTrainsCannotLeave(tile);
+        final CompletableFuture<Runnable> answered = new CompletableFuture<>();
 
         editor.offTheEventThread(() ->
         {
@@ -2234,7 +2235,7 @@ public final class StationSettingsWindow extends StationWindowBase
             {
                 final StandingRules rules = answer;
 
-                SwingUtilities.invokeLater(() ->
+                Runnable paint = () ->
                 {
                     // Closed meanwhile: `pack()` would make the window displayable again, its pointer watch with it
                     if (asked != matrixAsked.get() || tile == null) return;
@@ -2250,9 +2251,21 @@ public final class StationSettingsWindow extends StationWindowBase
                     matrixPainted = asked;
 
                     if (getPreferredSize().height > getHeight()) pack();
-                });
+                };
+                answered.complete(paint);
+                SwingUtilities.invokeLater(paint);
             }
         });
+
+        // Not shown yet: a moment's wait for the answer, so it opens at its size, not growing as that lands (OB-563)
+        try
+        {
+            if (getHeight() == 0) answered.get(300, TimeUnit.MILLISECONDS).run();
+        }
+        catch (InterruptedException | ExecutionException | TimeoutException busy)
+        {
+            // A busy railway answers later, and the window grows then
+        }
     }
 
     // ------------------------------------------------------------------------------------------------- for tests

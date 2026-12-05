@@ -1182,58 +1182,130 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * While a click on a signal is awaited, every way out of it brings Station Settings back where it was: Escape in the
-     * editor, a right-click on another station (the window follows it before the menu ends the click), and another
-     * station's settings opened from the diagram; each shows the station it was asked about.
+     * While a click is awaited for a guard or for Unavailable while, Escape in the editor or a right-click on another
+     * station ends it and brings Station Settings back where it was, with the pick's window over it as a pick does and
+     * no menu (OB-562); opening another station's settings brings that station back, with no window.  The setup is
+     * unchanged.
      *
-     * MUTATION: put back `first = !isVisible()` in `StationWindowBase.aim`, and this fails: the right-clicked station
-     * opens beside the editor rather than where the window was.
+     * MUTATION: drop the `askAgainOnceDone` call in `AutonomyEditorPanel.putToolsDown`, or the early return before the
+     * menu in `tileRightClicked`, and this fails.
      */
     @Test(timeOut = 180000)
-    public void testEveryWayOutOfTheGuardClickBringsStationSettingsBack() throws Exception
+    public void testEveryWayOutOfThePickBringsStationSettingsBack() throws Exception
     {
+        java.awt.Rectangle screen = Components.onTheEventThread(() -> AutonomyEditorPanel.screenOf(editor));
         TileKey station = stations().get(0);
         TileKey other = stations().get(1);
+        List<TileKey> held = Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station)));
+        List<TileKey> guards = Components.onTheEventThread(() -> new ArrayList<>(session.getProtectingSignals(station)));
 
-        for (String route : new String[] {"Escape in the editor", "right-click on another", "another station"})
+        for (String pick : new String[] {"guard", "Unavailable while"})
         {
-            StationSettingsWindow window = StationDoors.open(panel, station);
+            String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
 
-            Components.onTheEventThread(() -> { window.setLocation(window.getX() - 37, window.getY() + 23); return null; });
-
-            java.awt.Point where = Components.onTheEventThread(window::getLocation);
-
-            pressByClick(openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class)));
-
-            assertFalse(Components.onTheEventThread(window::isShowing), route + ": precondition: Station Settings shows");
-
-            switch (route)
+            for (String route : new String[] {"Escape in the editor", "right-click on another", "another station"})
             {
-                case "Escape in the editor":
-                    Components.onTheEventThread(panel::putToolsDown);
-                    break;
-                case "right-click on another":
-                    Components.onTheEventThread(() ->
-                    {
-                        panel.stationWindowsFollow(other);
+                String at = pick + ", " + route;
+                StationSettingsWindow window = StationDoors.open(panel, station);
 
-                        return panel.buildTileMenu(other, null);
-                    });
-                    break;
-                default:
-                    StationDoors.open(panel, other);
+                Components.onTheEventThread(() -> { window.setLocation(window.getX() - 37, window.getY() + 23); return null; });
+
+                java.awt.Point where = Components.onTheEventThread(window::getLocation);
+
+                if (!pick.equals("guard")) Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+
+                JDialog asked = pick.equals("guard") ? openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class))
+                    : dialogTitled(title, null);
+
+                Components.onTheEventThread(() ->
+                {
+                    Components.withText(asked, I18n.t(pick.equals("guard") ? "autosetup.ui.optionClickSignal"
+                        : "autosetup.ui.optionPickBlockerOnDiagram")).doClick();
+
+                    return null;
+                });
+                Components.settle();
+
+                assertFalse(Components.onTheEventThread(window::isShowing), at + ": precondition: Station Settings shows");
+
+                try
+                {
+                    if (route.startsWith("Escape")) support.Keys.press(editor, java.awt.event.KeyEvent.VK_ESCAPE);
+                    else if (route.startsWith("right")) assertNull(support.Mouse.rightClick(support.AskingWindows.awaitTileIn(frozen.ui, editor, other), 1500),
+                        at + ": the right-click that ended the pick opened a menu");
+                    else StationDoors.open(panel, other);
+
+                    Components.drain(8);
+
+                    if (route.startsWith("another")) assertFalse(Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                        .anyMatch(w -> w.isShowing() && w instanceof JDialog && title.equals(((JDialog) w).getTitle()))), at + ": a window came back");
+                    else assertOver(dialogTitled(title, asked), window, screen, at + ": the window back");
+
+                    assertNull(Components.popupShowing(), at + ": a menu is open");
+                    assertEquals(Components.onTheEventThread(window::getLocation), where, at + ": Station Settings came back elsewhere");
+                    assertEquals(Components.onTheEventThread(window::squareForTest), route.startsWith("another") ? other : station,
+                        at + ": Station Settings is not about the station asked about");
+                }
+                finally
+                {
+                    support.AskingWindows.closeEveryDialog();
+                }
+
+                assertFalse(Components.onTheEventThread(panel::isFocusedOnSignals), at + ": the click is still awaited");
+                assertEquals(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(station)), held, at + ": Unavailable while changed");
+                assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), guards, at + ": the guards changed");
+            }
+        }
+    }
+
+    /**
+     * Station Settings opens once at the size and place it keeps, by the right-click menu and by the Train tab's door
+     * (OB-563): it showed before the railway's answer drew the matrix, and grew when that landed.
+     *
+     * MUTATION: drop the wait for the answer at the end of `StationSettingsWindow.askTheRailway`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testStationSettingsOpensOnceAtItsSize() throws Exception
+    {
+        for (String door : new String[] {"right-click menu", "Train tab"})
+        {
+            support.AskingWindows.closeEveryDialog();
+
+            TileKey station = stations().get(door.startsWith("right") ? 0 : 1);
+            List<java.awt.Rectangle> seen = java.util.Collections.synchronizedList(new ArrayList<>());
+
+            // Every size and place it has while showing, from the moment it shows
+            java.awt.event.AWTEventListener watch = e ->
+            {
+                java.awt.Rectangle now = ((Component) e.getSource()).getBounds();
+
+                if (e.getSource() instanceof StationSettingsWindow && ((Component) e.getSource()).isShowing()
+                    && (seen.isEmpty() || !seen.get(seen.size() - 1).equals(now))) seen.add(now);
+            };
+
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(watch, java.awt.AWTEvent.COMPONENT_EVENT_MASK);
+
+            try
+            {
+                if (door.startsWith("right"))
+                {
+                    javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.AskingWindows.awaitTileIn(frozen.ui, editor, station), 5000);
+
+                    assertNotNull(menu, "precondition: the right-click opened no menu");
+                    support.Mouse.choose(Components.itemNamed(menu, I18n.t("autosetup.ui.menuStationSettings")));
+                }
+                else StationDoors.openTrain(panel, station);
+
+                assertTrue(Components.waitFor(() -> StationDoors.showing(StationSettingsWindow.class) != null, 10000), door + ": nothing opened");
+                StationDoors.current(StationDoors.showing(StationSettingsWindow.class));
+                Components.drain(8);
+            }
+            finally
+            {
+                java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(watch);
             }
 
-            Components.settle();
-
-            assertTrue(Components.onTheEventThread(window::isShowing), route + ": Station Settings stayed hidden");
-            assertEquals(Components.onTheEventThread(window::getLocation), where, route + ": Station Settings came back elsewhere");
-            assertFalse(Components.onTheEventThread(panel::isFocusedOnSignals), route + ": the click is still awaited");
-
-            assertEquals(Components.onTheEventThread(window::squareForTest), route.startsWith("Escape") ? station : other,
-                route + ": Station Settings is not about the station asked about");
-
-            StationDoors.close(window);
+            assertEquals(seen.size(), 1, door + ": Station Settings changed its size or place after it showed: " + seen);
         }
     }
 

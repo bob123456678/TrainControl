@@ -1048,6 +1048,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (!anythingIsArmed()) return false;
 
+        askAgainOnceDone(signalFor, signalForGuard, blockingFor);
         for (JToggleButton other : toolButtons) other.setSelected(false);
 
         tool = Tool.NONE;
@@ -1059,6 +1060,13 @@ public class AutonomyEditorPanel extends JPanel
         refresh();
 
         return true;
+    }
+
+    /** Reopens a guard or Unavailable while pick's window as a pick does, once the key or click is done (OB-562). */
+    private void askAgainOnceDone(TileKey guarded, Guard guard, TileKey held)
+    {
+        if (guarded != null) SwingUtilities.invokeLater(() -> pairGuardSignals(guard, guarded));
+        else if (held != null) SwingUtilities.invokeLater(() -> promptBlockingPoints(held));
     }
 
     /**
@@ -1310,6 +1318,8 @@ public class AutonomyEditorPanel extends JPanel
     public void tileRightClicked(TileKey tile, LayoutDiagramComponent component,
         Component invoker, int x, int y)
     {
+        // Only ends a guard or Unavailable while pick, whose window comes back with no menu over it (OB-562)
+        if ((signalFor != null || blockingFor != null) && putToolsDown()) return;
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
