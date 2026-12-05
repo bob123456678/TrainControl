@@ -7,6 +7,7 @@
 # java -cp "/path/to/jython.jar;/path/to/TrainControl.jar" org.python.util.jython 
 
 # Import necessary Java classes
+import sys
 from java.util import List
 from org.traincontrol.marklin import (
     MarklinControlStation,
@@ -34,7 +35,7 @@ def execute_code():
 
         # Retrieve locomotive list
         locomotives = mcs.getLocList()
-        print("Available Locomotives:", locomotives)
+        print("Available Locomotives: " + str(locomotives))
         
         # Get a specific locomotive
         my_loc = mcs.getLocByName("BR 64")
@@ -60,10 +61,10 @@ def execute_code():
         
         # We need to manually invoke this to save the locomotive DB and state
         mcs.saveState(False)
-        exit()
+        sys.exit()
 
     except Exception as e:
-        print("Error occurred:", str(e))
+        print("Error occurred: " + str(e))
 
 # Run the function
 execute_code()
