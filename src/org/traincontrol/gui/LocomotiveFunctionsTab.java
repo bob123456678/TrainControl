@@ -286,10 +286,7 @@ final class LocomotiveFunctionsTab extends JPanel
         return b;
     }
 
-    /**
-     * The Preset box looks selected from the press, as the row does: the table starts the editor before it selects the
-     * row, and takes the selection color it paints in only when it gains the focus (OB-561).
-     */
+    /** The Preset box shows its row's selection color, which the press sets after it starts the editor (OB-561). */
     private static DefaultCellEditor presetEditor()
     {
         javax.swing.JCheckBox box = new javax.swing.JCheckBox()
@@ -297,7 +294,8 @@ final class LocomotiveFunctionsTab extends JPanel
             @Override
             public java.awt.Color getBackground()
             {
-                return getParent() instanceof JTable ? ((JTable) getParent()).getSelectionBackground() : super.getBackground();
+                Component table = getParent();
+                return table instanceof JTable ? ((JTable) table).getSelectionBackground() : super.getBackground();
             }
         };
         box.setHorizontalAlignment(javax.swing.JCheckBox.CENTER);
