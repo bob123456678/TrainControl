@@ -196,6 +196,17 @@ final class LocomotiveFunctionsTab extends JPanel
         DefaultCellEditor behaviorEditor = new DefaultCellEditor(behaviorBox);
         behaviorEditor.setClickCountToStart(1);
         table.getColumnModel().getColumn(2).setCellEditor(behaviorEditor);
+        // The box looks selected from the press: the table starts the editor before it selects the row (OB-561)
+        javax.swing.JCheckBox presetBox = new javax.swing.JCheckBox();
+        presetBox.setHorizontalAlignment(javax.swing.JCheckBox.CENTER);
+        table.getColumnModel().getColumn(3).setCellEditor(new DefaultCellEditor(presetBox)
+        {
+            @Override
+            public Component getTableCellEditorComponent(JTable t, Object value, boolean selected, int r, int c)
+            {
+                return super.getTableCellEditorComponent(t, value, true, r, c);
+            }
+        });
 
         fixTheFnColumn();
         table.getColumnModel().getColumn(1).setPreferredWidth(110);

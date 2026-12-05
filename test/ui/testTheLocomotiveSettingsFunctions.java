@@ -907,6 +907,70 @@ public class testTheLocomotiveSettingsFunctions
     }
 
     /**
+     * A click on the Preset box of a row not selected selects the row and paints the box's cell in the selection color
+     * in the same event-thread turn as the press, with the tick, which changes once, at the release, and is kept at
+     * the next re-read (OB-561).
+     *
+     * MUTATION: leave the Preset column on JTable's own Boolean editor, which takes its look before the row is
+     * selected, and the box's cell stays unselected while the mouse is down.
+     */
+    @Test
+    public void testAClickedPresetBoxPaintsItsRowSelectedAtOnce() throws Exception
+    {
+        JTable table = table();
+
+        select(0);
+        Components.settle();
+
+        boolean before = Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3));
+        // After the press, then after the release and the click: row selected, box cell's color, row's color, tick
+        Object[][] seen = Components.onTheEventThread(() ->
+        {
+            Rectangle cell = table.getCellRect(F, 3, false);
+            Point at = new Point(cell.x + cell.width / 6, cell.y + cell.height / 2);
+            Point onScreen = new Point(at);
+            Object[][] states = new Object[2][];
+
+            SwingUtilities.convertPointToScreen(onScreen, table);
+
+            for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED})
+            {
+                table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(),
+                    id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
+                    at.x, at.y, onScreen.x, onScreen.y, 1, false, MouseEvent.BUTTON1));
+
+                if (id == MouseEvent.MOUSE_RELEASED) continue;
+
+                BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = shot.createGraphics();
+
+                table.paint(g);
+                g.dispose();
+                states[id == MouseEvent.MOUSE_PRESSED ? 0 : 1] = new Object[] {table.isRowSelected(F),
+                    new Color(shot.getRGB(at.x, at.y)), new Color(shot.getRGB(table.getCellRect(F, 0, false).x + 2, at.y)),
+                    table.isEditing() ? ((AbstractButton) table.getEditorComponent()).isSelected() : table.getValueAt(F, 3)};
+            }
+
+            return states;
+        });
+
+        for (int i = 0; i < 2; i++)
+        {
+            String when = i == 0 ? "with the mouse down" : "after the click";
+
+            assertTrue((Boolean) seen[i][0], "the clicked row is not selected " + when);
+            assertEquals(seen[i][1], seen[i][2], "the Preset box's cell is not painted in the row's selection color " + when);
+        }
+        assertEquals(seen[0][3], before, "the tick changed at the press");
+        assertEquals(seen[1][3], !before, "the click did not change the tick once");
+
+        refreshed();
+
+        assertEquals((boolean) Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3)), !before,
+            "the window's re-read undid the clicked tick");
+    }
+
+    /**
      * With the window open, a preset saved from the main window (the door Alt+S and the key menu's Save Active
      * Functions as Preset share) shows in the Preset column as the window re-reads, a box the operator then ticks is
      * kept at the next re-read, and Save stores what the column shows.
