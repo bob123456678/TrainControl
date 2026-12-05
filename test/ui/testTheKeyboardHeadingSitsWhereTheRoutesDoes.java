@@ -2,6 +2,8 @@ package ui;
 
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +17,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.AccessoryKeyboard;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.SegmentedControl;
 import support.Components;
 import support.Reflect;
 
@@ -243,7 +246,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
 
                     if (grown == 0)
                     {
-                        assertTrue(m[3] - m[2] <= 12, "the keys end more than 12 pixels above the bottom row: " + (m[3] - m[2]));
+                        assertTrue(m[3] - m[2] <= 20, "the keys end more than 20 pixels above the bottom row (D327 A): " + (m[3] - m[2]));
                     }
                 }
             }
@@ -255,6 +258,107 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
 
                     return null;
                 });
+            }
+
+            return null;
+        });
+    }
+
+    /** The bar painted over white, as it shows on the page. */
+    private static BufferedImage paintBar(Component bar)
+    {
+        BufferedImage img = new BufferedImage(bar.getWidth(), bar.getHeight(), BufferedImage.TYPE_INT_RGB);
+        java.util.Arrays.fill(((java.awt.image.DataBufferInt) img.getRaster().getDataBuffer()).getData(), 0xFFFFFF);
+        Graphics2D g = img.createGraphics();
+        bar.paint(g);
+        g.dispose();
+
+        return img;
+    }
+
+    /**
+     * The 16 ranges are one bar: no button paints its own border or fill, the chosen one is filled with the accent
+     * blue, a divider (not the white background) sits between two ranges, one range is chosen at a time and clicking
+     * one still switches the page; the bar is under the old 55 pixels and the bottom row stays the heading's gap above
+     * the page's bottom (FR-318).
+     *
+     * MUTATION: give `AccessoryKeyboard`'s range buttons their content area and border back, or drop the strip's
+     * painting, and this fails.
+     */
+    @Test
+    public void testTheRangesAreOneBarWithTheChosenOneFilled() throws Exception
+    {
+        JTabbedPane tabs = tabs();
+
+        shown(() ->
+        {
+            int[] m = measure(tabs);
+            AccessoryKeyboard keys = (AccessoryKeyboard) Reflect.get(TrainControlUI.class, ui, "keyboardKeys");
+
+            assertEquals(m[4], m[5], "the bottom row is not the heading's top gap above the page's bottom");
+
+            for (int page : new int[] {1, 6, 16})
+            {
+                Components.press(keys.tab(page));
+                Components.settle();
+
+                int[] out = Components.onTheEventThread(() ->
+                {
+                    int chosen = 0;
+                    int accents = 0;
+                    int whiteInk = 0;
+                    int accent = SegmentedControl.accent().getRGB() & 0xFFFFFF;
+                    Component bar = keys.tab(1).getParent();
+                    BufferedImage img = paintBar(bar);
+
+                    for (int p = 1; p <= AccessoryKeyboard.PAGES; p++)
+                    {
+                        if (keys.tab(p).isSelected()) chosen++;
+                        if (keys.tab(p).isBorderPainted() || keys.tab(p).isContentAreaFilled()) chosen += 100;
+                        if ((img.getRGB(keys.tab(p).getX() + 4, keys.tab(p).getY() + 3) & 0xFFFFFF) == accent) accents += p == page ? 1 : 100;
+                    }
+
+                    Component sel = keys.tab(page);
+
+                    for (int x = sel.getX(); x < sel.getX() + sel.getWidth(); x++)
+                        for (int y = sel.getY(); y < sel.getY() + sel.getHeight(); y++)
+                            if ((img.getRGB(x, y) & 0xF0F0F0) == 0xF0F0F0) whiteInk++;
+
+                    return new int[] {chosen, bar.getHeight(), accents, img.getRGB(0, bar.getHeight() / 4) & 0xFFFFFF,
+                        keys.getPage(), img.getRGB(keys.tab(2).getX() - 2, 3) & 0xFFFFFF, whiteInk};
+                });
+
+                assertEquals(out[0], 1, "not exactly one range is chosen and flat, with " + page + " clicked");
+                assertTrue(out[1] < 55, "the bar is " + out[1] + " pixels tall, not under 55");
+                assertEquals(out[2], 1, "not only range " + page + " is accent blue (1 for it, 100 for each other), with it clicked");
+                assertTrue(out[6] > 10, "the chosen range's text is not white (" + out[6] + " white pixels)");
+                assertEquals(out[4], page, "clicking range " + page + " did not switch the page");
+                assertTrue(page == 1 || out[5] != 0xFFFFFF, "no divider between ranges 1 and 2 with " + page + " chosen");
+                assertEquals(out[3], SegmentedControl.themeColor(java.awt.Color.GRAY, "Component.borderColor").getRGB() & 0xFFFFFF, "the bar's left edge is not the outline color");
+            }
+
+            Components.press(keys.tab(1));
+            Components.settle();
+
+            for (boolean pressed : new boolean[] {false, true})
+            {
+                int[] px = Components.onTheEventThread(() ->
+                {
+                    javax.swing.AbstractButton b = keys.tab(5);
+
+                    if (pressed) b.getModel().setPressed(true);
+                    else b.getModel().setRollover(true);
+
+                    int rgb = paintBar(b.getParent()).getRGB(b.getX() + 4, b.getY() + 3) & 0xFFFFFF;
+
+                    b.getModel().setPressed(false);
+                    b.getModel().setRollover(false);
+
+                    return new int[] {rgb, SegmentedControl.themeColor(java.awt.Color.WHITE, pressed ? "Button.pressedBackground" : "Button.hoverBackground").getRGB() & 0xFFFFFF};
+                });
+
+                assertTrue(px[0] != 0xFFFFFF, "an unchosen range shows no " + (pressed ? "pressed" : "hover") + " fill");
+                assertEquals(px[0], px[1], "an unchosen range's " + (pressed ? "pressed" : "hover") + " fill is not the Presets pills' one");
             }
 
             return null;
