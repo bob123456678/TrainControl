@@ -294,10 +294,15 @@ command can't be treated as valid.  we also can't expect an echo on the original
 behind a busy station, OB-425) is given up, but the station still carries out the commands it received, in order (D63).
 So every switch that journey commanded loses its confirmation: the next journey over it sends its own command and starts
 only on an echo that arrives after that command and shows the position it asked for, and gives up as before if none
-comes in time. It does not wait for the echo of the given-up command. A switch no given-up journey touched still counts
-its last echo, as before. `core.testAutonomyPathValidation.testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain`,
+comes in time. It does not wait for the echo of the given-up command. A journey given back before its train moved, by a
+Stop, a power change, a reconnect or the reload's Yes, forgets its switches the same way (D325), and a journey given up
+names only the switches it could not confirm. Known limit (D324 B): while the station is behind, two opposite give-ups on
+one switch, or one give-up plus any later command on that switch that no journey validates (a key, a route, a diagram
+click), let the late echo of a given-up command confirm the switch, so the next journey can start before the station
+carries out the later command that moves it. `core.testAutonomyPathValidation.testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain`,
 `testAPathThatGivesUpLeavesItsSwitchesUnconfirmed`, `testARetryDoesNotStartOnTheLateEchoesOfTheCommandsItGaveUpOn`,
-`testASwitchNoGivenUpPathTouchedStillPassesOnItsLastEcho`.
+`testASwitchNoGivenUpPathTouchedStillPassesOnItsLastEcho`, `testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed`,
+`testAFailedPathNamesOnlyItsUnconfirmedSwitches`.
 
 **A short circuit is the track power going off** (OB-426). The station's System Overload is taken as a Stop from the
 station: the power reads off, so the rule above holds every new journey, the log names the output that tripped, and a

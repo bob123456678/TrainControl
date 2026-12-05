@@ -1564,6 +1564,23 @@ public class Layout
         for (Locomotive active : this.activeLocomotives.keySet()) active.setSpeed(0);
     }
 
+    private final java.util.concurrent.atomic.AtomicInteger gracefulStops =
+        new java.util.concurrent.atomic.AtomicInteger();
+    /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
+    public void stopGracefully()
+    {
+        synchronized (this.stopLock)
+        {
+            stopLocomotives();
+            this.gracefulStops.incrementAndGet();
+        }
+    }
+    /** Graceful Stops pressed, read with stopsOrdered where a timetable run is chosen. */
+    public int gracefulStops()
+    {
+        return this.gracefulStops.get();
+    }
+
     /**
      * How many times every train has been stopped where it stood; a journey carries the count from its dispatch, and
      * one chosen before a stop sends nothing after it.
@@ -1664,13 +1681,21 @@ public class Layout
      * echo after its own command (OB-567). */
     private void forgetConfirmations(List<Edge> path)
     {
-        for (Edge e : path)
+        // Guarded, so it cannot stop the release that follows it.
+        try
         {
-            for (String name : e.getConfigCommands().keySet())
+            for (Edge e : path)
             {
-                Accessory acc = control.getAccessoryByName(name);
-                if (acc != null) acc.forgetConfirmation();
+                for (String name : e.getConfigCommands().keySet())
+                {
+                    Accessory acc = control.getAccessoryByName(name);
+                    if (acc != null) acc.forgetConfirmation();
+                }
             }
+        }
+        catch (RuntimeException e)
+        {
+            this.control.log(e);
         }
     }
 
@@ -5144,13 +5169,13 @@ public class Layout
      */
     public boolean executeTimetable()
     {
-        return executeTimetable(this.stopsOrdered.get());
+        return executeTimetable(this.stopsOrdered.get(), this.gracefulStops.get());
     }
 
     /**
-     * The same, with the stops counted where the run was chosen (`stopsAtChoice`): a stop ordered since starts nothing.
+     * The same, with the stops and Graceful Stops counted where the run was chosen: either since starts nothing.
      */
-    public boolean executeTimetable(int stopsAtChoice)
+    public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice)
     {
         // As runLocomotives: the route list holds for the run
         if (this.control != null) this.control.applyAutonomyRouteActivations();
@@ -5161,7 +5186,7 @@ public class Layout
 
         try
         {
-            return executeTimetableInternal(stopsAtChoice);
+            return executeTimetableInternal(stopsAtChoice, gracefulAtChoice);
         }
         finally
         {
@@ -5169,7 +5194,7 @@ public class Layout
         }
     }
 
-    private boolean executeTimetableInternal(int stopsAtChoice)
+    private boolean executeTimetableInternal(int stopsAtChoice, int gracefulAtChoice)
     {
         // Before running is set: with no entry no thread would clear it.
         if (this.timetable.isEmpty())
@@ -5180,13 +5205,12 @@ public class Layout
 
         this.timetableStoppedBecause = null;
 
-        // Not after a stop ordered since the run was chosen: the count is asked under stopLock, so a Yes cannot fall
-        // between.
+        // Not after a stop since the run was chosen: the counts are asked under stopLock, so no stop falls between.
         synchronized (this.stopLock)
         {
             this.running = true;
 
-            if (this.stopsOrdered.get() != stopsAtChoice)
+            if (this.stopsOrdered.get() != stopsAtChoice || this.gracefulStops.get() != gracefulAtChoice)
             {
                 this.stopLocomotives();
 

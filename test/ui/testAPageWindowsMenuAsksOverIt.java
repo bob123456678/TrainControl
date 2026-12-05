@@ -486,6 +486,72 @@ public class testAPageWindowsMenuAsksOverIt
     }
 
     /**
+     * Graceful Stop pressed once Return to Home's gate has offered it, before its run starts, is seen by the run: no
+     * train is sent and the buttons come back.  The test takes the railway's monitor in the gate's own turn, so the
+     * worker waits in its repaint before the run, and lets go once the stop's worker is done.
+     *
+     * MUTATION: call `stopLocomotives()` for `stopGracefully()` in `gracefulStopActionPerformed`, and his train goes
+     * home.
+     */
+    @Test
+    public void testAStopJustAfterReturnHomeOffersItRunsNothing() throws Exception
+    {
+        offerReturnHome();
+
+        final Point before = railway().getLocomotiveLocation(train);
+        final Layout rail = railway();
+        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+
+        java.beans.PropertyChangeListener lit = lighting ->
+        {
+            if (!Boolean.TRUE.equals(lighting.getNewValue()) || held.getCount() == 0) return;
+
+            new Thread(() ->
+            {
+                synchronized (rail)
+                {
+                    held.countDown();
+                    Components.waitFor(() -> letGo.getCount() == 0, 3 * PATIENCE_MS);
+                }
+            }, "holds the railway").start();
+
+            Components.waitFor(() -> held.getCount() == 0, PATIENCE_MS);
+        };
+
+        button("gracefulStop").addPropertyChangeListener("enabled", lit);
+
+        String refused;
+
+        try
+        {
+            SwingUtilities.invokeLater(() -> ui.requestReturnToHome());
+
+            assertTrue(Components.waitFor(() -> held.getCount() == 0, PATIENCE_MS),
+                "precondition: Return to Home did not offer Graceful Stop");
+
+            refused = stopRefusal();
+
+            assertTrue(Components.waitFor(() -> !stopUnderWay(), PATIENCE_MS),
+                "precondition: the stop's worker did not finish while the run waited");
+        }
+        finally
+        {
+            letGo.countDown();
+            button("gracefulStop").removePropertyChangeListener("enabled", lit);
+        }
+
+        Components.waitFor(() -> !busy(), 3 * PATIENCE_MS);
+        Components.settle();
+
+        assertNull(refused, "the Graceful Stop Return to Home offered was refused");
+        assertTrue(railway().getActiveLocomotives().isEmpty() && railway().getLocomotiveLocation(train) == before,
+            "Graceful Stop was pressed once Return to Home offered it, and its run sent " + HIS_TRAIN + " all the same");
+        assertTrue(button("startAutonomy").isEnabled() && !button("gracefulStop").isEnabled(),
+            "the buttons did not come back after Return to Home ended on the stop");
+    }
+
+    /**
      * Start with the power gone off since the menu opened says so over the window, and starts nothing.
      *
      * MUTATION: `this` for `dialogParent()` at the message in `refusedToSendATrain`, and it hangs off the main window.

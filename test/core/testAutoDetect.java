@@ -8,11 +8,9 @@ import org.traincontrol.marklin.udp.CSDetect;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.file.CS2File;
-import support.Reflect;
 
 /**
  *
@@ -27,12 +25,6 @@ public class testAutoDetect
     
     // How many times to repeat each test
     public static int numAttempts = 1;
-    
-    // Configuration for the detection class
-    public static int TEST_NET_TIMEOUT_MS = 200;
-    public static int TEST_CONCURRENCY = 10;
-    public static int TEST_WEB_TIMEOUT_MS = 500;
-    public static int TEST_PING_RETRY = 2;
     
     public testAutoDetect()
     {
@@ -90,16 +82,6 @@ public class testAutoDetect
         // One or the other, but not both
         assertTrue(is260_plus || isOld);
         assertFalse(is260_plus && isOld);
-    }
-
-    @BeforeClass
-    public static void setUpClass() throws Exception
-    {
-        // Once tests reliably pass, input these values into the class
-        Reflect.setStatic(CSDetect.class, "NET_TIMEOUT_MS", TEST_NET_TIMEOUT_MS);
-        Reflect.setStatic(CSDetect.class, "THREAD_POOL_SIZE", TEST_CONCURRENCY);
-        Reflect.setStatic(CSDetect.class, "WEB_TIMEOUT_MS", TEST_WEB_TIMEOUT_MS);
-        Reflect.setStatic(CSDetect.class, "PING_RETRY", TEST_PING_RETRY);
     }
 
     @AfterClass(alwaysRun = true)
