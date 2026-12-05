@@ -460,13 +460,8 @@ public class AutonomyChecks
         findings.addAll(checkGuards(exitGuardsOnTheWayIn, EXIT_GUARD_ON_THE_WAY_IN, Severity.NOTICE));
 
         // Every restriction, where it is: the square is `{0}`, what it watches `{1}`.
-        if (restrictions != null)
-        {
-            for (Map.Entry<TileKey, String> held : restrictions.entrySet())
-            {
-                findings.add(new Finding(Severity.NOTICE, UNAVAILABLE_WHILE_OCCUPIED, held.getValue(), held.getKey()));
-            }
-        }
+        findings.addAll(perEntry(restrictions,
+            held -> new Finding(Severity.NOTICE, UNAVAILABLE_WHILE_OCCUPIED, held.getValue(), held.getKey())));
 
         bySeverity(findings);
 
@@ -506,11 +501,17 @@ public class AutonomyChecks
     /** A WARNING per square where trains may stop from a side but not run through, and cannot reverse (FR-260). */
     static List<Finding> checkTrainsThatCannotTurn(Map<TileKey, String> stuck)
     {
+        return perEntry(stuck,
+            each -> new Finding(Severity.WARNING, TRAINS_CANNOT_TURN, each.getValue(), each.getKey()));
+    }
+
+    /** One finding per entry, made by `finding`; none for a null map. */
+    private static <K, V> List<Finding> perEntry(Map<K, V> entries, Function<Map.Entry<K, V>, Finding> finding)
+    {
         List<Finding> findings = new ArrayList<>();
-        for (Map.Entry<TileKey, String> each : stuck.entrySet())
-        {
-            findings.add(new Finding(Severity.WARNING, TRAINS_CANNOT_TURN, each.getValue(), each.getKey()));
-        }
+
+        if (entries != null) for (Map.Entry<K, V> entry : entries.entrySet()) findings.add(finding.apply(entry));
+
         return findings;
     }
 
@@ -544,17 +545,13 @@ public class AutonomyChecks
      */
     static List<Finding> checkRunsPointingOppositeWays(Map<TileKey, List<TileKey>> runs)
     {
-        List<Finding> findings = new ArrayList<>();
-
-        for (Map.Entry<TileKey, List<TileKey>> run : runs.entrySet())
+        return perEntry(runs, run ->
         {
             TileKey last = run.getValue().get(run.getValue().size() - 1);
 
-            findings.add(new Finding(Severity.WARNING, RUN_POINTS_OPPOSITE_WAYS, last.getX() + "," + last.getY(),
-                run.getKey(), run.getValue()));
-        }
-
-        return findings;
+            return new Finding(Severity.WARNING, RUN_POINTS_OPPOSITE_WAYS, last.getX() + "," + last.getY(),
+                run.getKey(), run.getValue());
+        });
     }
 
     /** An ERROR per station at the end of a line trains may not turn at: a train sent there could never leave. */
@@ -779,25 +776,15 @@ public class AutonomyChecks
     private static List<Finding> checkReversalsWithoutLength(GraphReducer reducer,
         Map<TileKey, Integer> reversalsWithoutLength)
     {
-        List<Finding> findings = new ArrayList<>();
-
-        if (reversalsWithoutLength == null) return findings;
-
-        for (Map.Entry<TileKey, Integer> reversal : reversalsWithoutLength.entrySet())
+        return perEntry(reversalsWithoutLength, reversal ->
         {
-            TileKey tile = reversal.getKey();
-
-            String name = nameOf(reducer, tile);
-
             // ONE SQUARE, OR A RUN OF THEM (OB-171): the count is every square still without a length that this
             // reversal's guard needs.  Two messages rather than one with a number in it, so no "1 squares".
             int missing = reversal.getValue() == null ? 1 : reversal.getValue();
 
-            findings.add(new Finding(Severity.WARNING,
-                missing > 1 ? REVERSAL_NEEDS_LENGTH_RUN : REVERSAL_NEEDS_LENGTH, name, tile, missing));
-        }
-
-        return findings;
+            return new Finding(Severity.WARNING, missing > 1 ? REVERSAL_NEEDS_LENGTH_RUN : REVERSAL_NEEDS_LENGTH,
+                nameOf(reducer, reversal.getKey()), reversal.getKey(), missing);
+        });
     }
 
     /**
@@ -806,20 +793,9 @@ public class AutonomyChecks
      */
     private static List<Finding> checkBadCopies(Map<TileKey, String> copies, String key)
     {
-        List<Finding> findings = new ArrayList<>();
-
-        if (copies == null) return findings;
-
         // Nothing downstream refuses the trip either, so the train really can be sent there: filter at selection, never
         // refuse at execution, and tell the operator what the diagram says.
-        Severity severity = Severity.WARNING;
-
-        for (Map.Entry<TileKey, String> entry : copies.entrySet())
-        {
-            findings.add(new Finding(severity, key, entry.getValue(), entry.getKey()));
-        }
-
-        return findings;
+        return perEntry(copies, entry -> new Finding(Severity.WARNING, key, entry.getValue(), entry.getKey()));
     }
 
     /**
@@ -909,18 +885,8 @@ public class AutonomyChecks
     private static List<Finding> checkCoveredCaptions(GraphReducer reducer,
         Map<TileKey, TileKey> covered)
     {
-        List<Finding> findings = new ArrayList<>();
-
-        if (covered == null) return findings;
-
-        for (Map.Entry<TileKey, TileKey> entry : covered.entrySet())
-        {
-            findings.add(new Finding(Severity.WARNING, CAPTION_COVERED,
-                nameOf(reducer, entry.getValue()),
-                entry.getKey()));
-        }
-
-        return findings;
+        return perEntry(covered,
+            entry -> new Finding(Severity.WARNING, CAPTION_COVERED, nameOf(reducer, entry.getValue()), entry.getKey()));
     }
 
     /**
@@ -929,19 +895,10 @@ public class AutonomyChecks
      */
     private static List<Finding> checkRepeatedSensorPages(Map<TileKey, String> repeats)
     {
-        List<Finding> findings = new ArrayList<>();
-
-        if (repeats == null) return findings;
-
-        for (Map.Entry<TileKey, String> repeat : repeats.entrySet())
-        {
-            // WITH ITS SQUARE (MT-223): the message names a specific s88, and a finding that cannot take you to it is
-            // the worst of both.
-            findings.add(new Finding(Severity.ERROR, DUPLICATE_SENSOR_PAGE,
-                repeat.getValue(), repeat.getKey()));
-        }
-
-        return findings;
+        // WITH ITS SQUARE (MT-223): the message names a specific s88, and a finding that cannot take you to it is the
+        // worst of both.
+        return perEntry(repeats, repeat -> new Finding(Severity.ERROR, DUPLICATE_SENSOR_PAGE, repeat.getValue(),
+            repeat.getKey()));
     }
     /**
      * Trains with no length, and stations with no maximum (FR-046).  Handed the answers as sets of squares: the maximum
@@ -1022,18 +979,8 @@ public class AutonomyChecks
      */
     private static List<Finding> checkTermini(GraphReducer reducer, Map<TileKey, Integer> termini)
     {
-        List<Finding> findings = new ArrayList<>();
-
-        if (termini == null) return findings;
-
-        for (Map.Entry<TileKey, Integer> each : termini.entrySet())
-        {
-            findings.add(new Finding(Severity.ERROR, TERMINUS_WITH_TWO_WAYS_IN,
-                nameOf(reducer, each.getKey()), each.getKey(),
-                each.getValue()));
-        }
-
-        return findings;
+        return perEntry(termini, each -> new Finding(Severity.ERROR, TERMINUS_WITH_TWO_WAYS_IN,
+            nameOf(reducer, each.getKey()), each.getKey(), each.getValue()));
     }
 
     /**
