@@ -12,7 +12,7 @@ import javax.imageio.ImageIO;
 
 /**
  * FR-232 check-in: throwaway Java2D drawings of track squares (today's bitmaps beside simplified designs drawn in code).
- * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european | photo | rays]
+ * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european | photo | rays | signoff]
  */
 public class TileProposals
 {
@@ -32,6 +32,7 @@ public class TileProposals
         if (a.length > 3 && a[3].equals("european")) { europeanLamps(); return; }
         if (a.length > 3 && a[3].equals("photo")) { photoLamps(); return; }
         if (a.length > 3 && a[3].equals("rays")) { photoRays(); return; }
+        if (a.length > 3 && a[3].equals("signoff")) { signOff(); return; }
         sameLook();
         proposals();
     }
@@ -702,7 +703,8 @@ public class TileProposals
         "Photo lamp gray, short mast and big head (25)", "Photo lamp gray, thick lower mast (28)", "Photo lamp gray, slim head",
         "Photo lamp gray, rounded bowl glass", "Photo lamp gray, rays in two lengths", "Design 6 gray, with rays",
         "Bell lamp, today's 14 proportions", "Bell lamp, step 2: slimmer bell", "Bell lamp, step 3: taller post",
-        "Bell lamp, step 4: station proportions"};
+        "Bell lamp, step 4: station proportions",
+        "Photo lamp gray, thick lower mast, facing right", "Bell lamp, taller mast", "Bell lamp, taller mast and smaller head"};
     /** Lamp state forced in the layout strips (-1 = as stateFor). */
     static int FORCE_LAMP = -1;
 
@@ -843,10 +845,10 @@ public class TileProposals
                         }
                         break;
                     }
-                    case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: case 33: // Adam's photo
+                    case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: case 33: case 39: // Adam's photo
                         photoLamp(g, s, opt, lit);
                         break;
-                    case 35: case 36: case 37: case 38: // design 14 toward real proportions
+                    case 35: case 36: case 37: case 38: case 40: case 41: // design 14 toward real proportions
                         bellLamp(g, s, opt, lit);
                         break;
                     case 13: // German/Dutch whip mast ("Peitschenmast") with a flat dish and a wide pan of glass
@@ -1177,12 +1179,13 @@ public class TileProposals
         {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 0, 1, 0, 0},
         {5, 0.73, 0.34, 0.52, 0.05, 0.25, 1, 0, 0, 1, 0, 0},
         {5, 0.73, 0.30, 0.52, 0.07, 0.24, 1, 0, 0, 1, 1, 0},
-        {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0, 1, 0, 1}};
+        {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0, 1, 0, 1},
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 1, 1, 0, 0}}; // 39: 30 mirrored
 
     /** The photo's lamp: base disc, mast, a gooseneck into a long flat head held at its end, the glass under it, rays when lit. */
     static void photoLamp(Graphics2D g, int s, int opt, boolean lit)
     {
-        double[] p = PHOTO[opt - 23];
+        double[] p = PHOTO[opt == 39 ? 11 : opt - 23];
         double th = Math.toRadians(p[0]), ax = p[1], ay = p[2], L = p[3], ch = p[4], gh = p[5];
         if (p[8] == 1) { g.translate(s, 0); g.scale(-1, 1); }
         AffineTransform head = AffineTransform.getScaleInstance(s, s);
@@ -1202,7 +1205,9 @@ public class TileProposals
             if (p[6] == 1) g.fill(u(s, new Ellipse2D.Double(mx - 0.13, 0.83, 0.26, 0.10)));
         }
         if (lit && LAMP_PART != 2)
-            thinRays(g, s, head, gx0 + w / 2, bowl ? gy0 : gy0 + gh / 2, w / 2, bowl ? gh : gh / 2, !bowl, 0.08, two ? 0.045 : 0.08, 180, 150, 120, 90, 60);
+            // a box glass fans from the middle of its free end (every ray the same gap from the glass), measured from level, not the tilt
+            thinRays(g, s, head, bowl ? gx0 + w / 2 : gx0 + gh / 2, bowl ? gy0 : gy0 + gh / 2, bowl ? w / 2 : gh / 2, bowl ? gh : gh / 2, !bowl, 0.08, two ? 0.045 : 0.08,
+                java.util.Arrays.stream(new double[]{180, 150, 120, 90, 60}).map(x -> x - p[0]).toArray());
     }
 
     /** Glass that is gray when off and today's yellow when lit, outlined black; leaves the color black. */
@@ -1212,17 +1217,19 @@ public class TileProposals
         g.setColor(Color.BLACK); g.setStroke(new BasicStroke((float) lampT(s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(glass);
     }
 
-    /** Design 14 steps 35 to 38: post x, curve start y, arc top y, bell center x, bell top y, mouth half width, bell height, bulb width, bulb height. */
+    /** Design 14 steps 35 to 38, then 40 and 41: post x, curve start y, arc top y, bell center x, bell top y, mouth half width, bell height, bulb width, bulb height. */
     static final double[][] BELL = {
         {0.19, 0.28, 0.00, 0.67, 0.15, 0.32, 0.26, 0.44, 0.38},
         {0.22, 0.26, 0.02, 0.66, 0.20, 0.25, 0.20, 0.44, 0.37},
         {0.24, 0.24, 0.03, 0.64, 0.24, 0.20, 0.16, 0.35, 0.26},
-        {0.26, 0.22, 0.04, 0.62, 0.28, 0.16, 0.13, 0.28, 0.21}};
+        {0.26, 0.22, 0.04, 0.62, 0.28, 0.16, 0.13, 0.28, 0.21},
+        {0.28, 0.22, 0.03, 0.64, 0.20, 0.25, 0.17, 0.36, 0.25},
+        {0.30, 0.20, 0.04, 0.62, 0.22, 0.21, 0.14, 0.30, 0.21}}; // 40, 41: taller mast against the light
 
     /** Gooseneck post, enamel bell and a gray bulb that turns yellow when lit; the neck runs into the bell; thin rays when lit. */
     static void bellLamp(Graphics2D g, int s, int opt, boolean lit)
     {
-        double[] p = BELL[opt - 35];
+        double[] p = BELL[opt < 40 ? opt - 35 : opt - 36];
         double px = p[0], bx = p[3], bt = p[4], hw = p[5], bm = bt + p[6], ht = 0.19 * hw, bw = p[7], bh = p[8], by = bm - 0.25 * bh;
         if (LAMP_PART != 1)
         {
@@ -1274,6 +1281,63 @@ public class TileProposals
         y = photoRows(o, 66, 35, 36, 37, 38);
         o.crop(photoStrips(o, y, reg, new int[]{14, 35, 36, 37, 38}, new int[]{14, Integer.parseInt(c[0].trim()), Integer.parseInt(c[1].trim())}, 0, 1) + 10);
         o.save("fr232-O-bell-lamp-gray.png");
+    }
+
+    /** FR-232 D313: design 39 for sign-off (sheet P), the backups 40 and 41 in a smaller block below. */
+    static void signOff() throws IOException
+    {
+        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
+        int cols = reg.x1 - reg.x0 + 1, rws = reg.y1 - reg.y0 + 1, half = cols * 60 + 30, y = 66;
+        Sheet p = new Sheet("P", "Lamp for sign-off: design 39 (design 30 facing right)", 20 + 2 * half + 10, 3000);
+        p.label(20, y + 10, "Design 39 at 30, 46, 60, 90 and 120 px: " + signNote(39, 30, 46, 60, 90, 120));
+        y += 18;
+        for (int st = 0; st < 2; st++)
+        {
+            int x = 20 + st * half;
+            p.small(x, y + 12, st == 0 ? "Off" : "Lit");
+            for (int sz : new int[]{30, 46, 60, 90, 120}) { p.tile(LAMP.draw("lamp", sz, st, 0, 39), x, y + 18 + 120 - sz, 1); p.tiny(x, y + 152, sz + " px"); x += sz + 16; }
+        }
+        y += 170;
+        p.label(20, y + 10, "The 30 px square drawn 3x larger (nearest neighbor)");
+        for (int st = 0; st < 2; st++) { p.small(20 + st * half, y + 30, st == 0 ? "Off" : "Lit"); p.tile(LAMP.draw("lamp", 30, st, 0, 39), 20 + st * half, y + 36, 3); }
+        y += 36 + 90 + 20;
+        List<Map<String, Object>> page = load(reg.file);
+        for (int s : new int[]{30, 60})
+        {
+            p.label(20, y + 14, "Among neighbors at " + s + " px: " + reg.note);
+            y += 18;
+            for (int lit = 0; lit < 2; lit++)
+            {
+                FORCE_LAMP = lit;
+                p.small(20 + lit * half, y + 12, lit == 0 ? "Off" : "Lit");
+                p.tile(context(page, reg, s, LAMP, 39), 20 + lit * half, y + 18, 1);
+            }
+            y += 18 + rws * s + 18;
+        }
+        FORCE_LAMP = -1;
+        p.label(20, y + 20, "Backup: design 14 with the new rules and a taller mast against the light (off, then lit; 30, 60, 120 px)");
+        y += 30;
+        for (int d = 40; d <= 41; d++)
+        {
+            p.small(20, y + 14, d + ". " + LAMP_NAMES[d].split(", ", 2)[1] + ": " + signNote(d, 30, 60, 120));
+            for (int st = 0, x = 20; st < 2; st++, x = 20 + half)
+                for (int sz : new int[]{30, 60, 120}) { p.tile(LAMP.draw("lamp", sz, st, 0, d), x, y + 20 + 120 - sz, 1); x += sz + 16; }
+            y += 150;
+        }
+        p.crop(y + 10);
+        p.save("fr232-P-lamp-signoff.png");
+    }
+
+    /** Lit yellow at 30 px (glass and rays) and the rays' least distance from the edge over the sizes. */
+    static String signNote(int d, int... sizes)
+    {
+        LAMP_PART = 2;
+        int glass = litPixels(d);
+        LAMP_PART = 0;
+        int all = litPixels(d), edge = 999;
+        for (int sz : sizes) edge = Math.min(edge, rayClearance(d, sz));
+        System.out.println(d + ": " + all + " yellow px at 30 (glass " + glass + "), rays at least " + edge + " px from the edge");
+        return "lit at 30 px " + all + " yellow px (glass " + glass + ", rays " + (all - glass) + "); rays at least " + edge + " px from the edge";
     }
 
     static int photoGroupW() { int w = 0; for (int sz : SIZES) w += sz + 8; return 3 * w + 2 * 16; }
