@@ -1268,4 +1268,42 @@ public class testParseCS2Layout
         assertTrue(kept.contains("weiche"),
             "the surviving file is not the page that was renamed:\n" + kept);
     }
+
+    /**
+     * A null layout path names no layout, so writing its index writes nothing: Java 8 would make `null\config` in the
+     * working folder, and Java 9 and later throw.
+     *
+     * MUTATION: leave out `writeLayoutIndex`' null check, and this fails.
+     */
+    @Test
+    public void testANullLayoutPathWritesNoIndex() throws Exception
+    {
+        File stray = new File("null");
+
+        assertFalse(stray.exists(), "precondition: no folder called null in the working folder");
+
+        try
+        {
+            LayoutDiagram.writeLayoutIndex(null, new ArrayList<String>(java.util.Arrays.asList("A")), null, 0, null);
+
+            assertFalse(stray.exists(), "a null layout path wrote an index under a folder called null");
+        }
+        finally
+        {
+            new File(stray, "config/gleisbild.cs2").delete();
+            new File(stray, "config").delete();
+            stray.delete();
+        }
+    }
+
+    /**
+     * A null layout path has no extra index blocks: on Java 9 and later `Paths.get` refuses the null.
+     *
+     * MUTATION: leave out `readLayoutIndexExtras`' null check, and this throws on Java 9 and later.
+     */
+    @Test
+    public void testANullLayoutPathHasNoIndexExtras()
+    {
+        assertTrue(LayoutDiagram.readLayoutIndexExtras(null).isEmpty(), "a null layout path found index extras");
+    }
 }

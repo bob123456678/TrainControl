@@ -1176,12 +1176,18 @@ public final class LanguageFit
     {
         OUT.mkdirs();
 
-        BufferedImage shot = new BufferedImage(Math.max(1, pane.getWidth()), Math.max(1, pane.getHeight()),
-            BufferedImage.TYPE_INT_RGB);
+        // At the screen's own transform (1.25 on Java 21 at 125 percent), so the text is as wide as the user sees it
+        double scale = pane.getGraphicsConfiguration() != null
+            ? pane.getGraphicsConfiguration().getDefaultTransform().getScaleX()
+            : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+                .getDefaultConfiguration().getDefaultTransform().getScaleX();
+        BufferedImage shot = new BufferedImage((int) Math.ceil(Math.max(1, pane.getWidth()) * scale),
+            (int) Math.ceil(Math.max(1, pane.getHeight()) * scale), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = shot.createGraphics();
 
         try
         {
+            g.scale(scale, scale);
             pane.printAll(g);
         }
         finally
