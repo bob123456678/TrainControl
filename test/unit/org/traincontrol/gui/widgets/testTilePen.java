@@ -15,10 +15,13 @@ import org.testng.annotations.Test;
  */
 public class testTilePen
 {
-    private static final int CLEAR = 0, BLACK = 0xff000000, EDGE = 0xff666666, DASH = 0xff999999;
+    /** The colors a pixel spec names: clear, black, edge, dash, portal, link box, red. */
+    private static final String CODES = ".BEDPLR";
+
+    private static final int[] ARGB = {0, 0xff000000, 0xff666666, 0xff999999, 0xffeeeeee, 0xff787878, 0xffff0000};
 
     /** What {@code draw} puts on a clear square of {@code s} pixels, antialiased as TileArt draws. */
-    private static BufferedImage drawn(int s, Consumer<TilePen> draw)
+    static BufferedImage drawn(int s, Consumer<TilePen> draw)
     {
         BufferedImage image = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
@@ -29,12 +32,17 @@ public class testTilePen
         return image;
     }
 
-    private static void pixels(BufferedImage image, String what, int... xyArgb)
+    /** Each pixel "x,y" in {@code spec} has the color of the CODES letter after it. */
+    static void pixels(BufferedImage image, String what, String spec)
     {
-        for (int i = 0; i < xyArgb.length; i += 3)
+        String[] words = spec.split(" ");
+
+        for (int i = 0; i < words.length; i += 2)
         {
-            assertEquals(Integer.toHexString(image.getRGB(xyArgb[i], xyArgb[i + 1])), Integer.toHexString(xyArgb[i + 2]),
-                what + " at (" + xyArgb[i] + ", " + xyArgb[i + 1] + ")");
+            String[] xy = words[i].split(",");
+            int argb = image.getRGB(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
+            assertEquals(Integer.toHexString(argb), Integer.toHexString(ARGB[CODES.indexOf(words[i + 1])]),
+                what + " at (" + words[i] + ")");
         }
     }
 
@@ -70,10 +78,9 @@ public class testTilePen
     @Test
     public void testARailIsBlackBetweenItsEdges()
     {
-        pixels(drawn(60, p -> p.rails("NS")), "a whole rail at 60", 21, 30, CLEAR, 22, 30, EDGE, 23, 30, BLACK, 36, 59, BLACK,
-            37, 0, EDGE, 38, 0, CLEAR);
-        pixels(drawn(60, p -> p.rail("WE", 10, 20)), "a rail from 10 to 20 at 60", 9, 30, CLEAR, 10, 22, EDGE, 10, 30, BLACK,
-            19, 37, EDGE, 20, 30, CLEAR);
+        pixels(drawn(60, p -> p.rails("NS")), "a whole rail at 60", "21,30 . 22,30 E 23,30 B 36,59 B 37,0 E 38,0 .");
+        pixels(drawn(60, p -> p.rail("WE", 10, 20)), "a rail from 10 to 20 at 60",
+            "9,30 . 10,22 E 10,30 B 19,37 E 20,30 .");
     }
 
     /**
@@ -85,9 +92,9 @@ public class testTilePen
     @Test
     public void testAChordIsABandBetweenTwoPorts()
     {
-        pixels(drawn(60, p -> p.rails("SE")), "a chord from south to east at 60", 45, 45, BLACK, 40, 50, BLACK, 59, 25,
-            BLACK, 25, 59, BLACK, 30, 30, CLEAR, 52, 52, CLEAR, 0, 30, CLEAR);
-        pixels(drawn(60, p -> p.rails("SE", "WE")), "a straight over a chord at 60", 50, 22, EDGE, 50, 30, BLACK);
+        pixels(drawn(60, p -> p.rails("SE")), "a chord from south to east at 60",
+            "45,45 B 40,50 B 59,25 B 25,59 B 30,30 . 52,52 . 0,30 .");
+        pixels(drawn(60, p -> p.rails("SE", "WE")), "a straight over a chord at 60", "50,22 E 50,30 B");
     }
 
     /**
@@ -99,10 +106,9 @@ public class testTilePen
     @Test
     public void testADashIsOutlinedFrom46()
     {
-        pixels(drawn(46, p -> p.dashes("NS")), "the dash at 46", 20, 11, EDGE, 21, 11, EDGE, 21, 12, DASH, 24, 20, DASH,
-            25, 20, EDGE, 26, 20, CLEAR, 22, 34, EDGE, 22, 35, CLEAR);
-        pixels(drawn(30, p -> p.dashes("WE")), "the dash at 30", 7, 13, EDGE, 8, 13, DASH, 21, 16, DASH, 22, 14, EDGE,
-            15, 12, CLEAR);
+        pixels(drawn(46, p -> p.dashes("NS")), "the dash at 46",
+            "20,11 E 21,11 E 21,12 D 24,20 D 25,20 E 26,20 . 22,34 E 22,35 .");
+        pixels(drawn(30, p -> p.dashes("WE")), "the dash at 30", "7,13 E 8,13 D 21,16 D 22,14 E 15,12 .");
     }
 
     /**
@@ -113,8 +119,8 @@ public class testTilePen
     @Test
     public void testTheEndBarSpansTheDash()
     {
-        pixels(drawn(60, TilePen::endBar), "the end bar at 60", 14, 30, CLEAR, 15, 30, EDGE, 16, 30, BLACK, 44, 30, EDGE,
-            45, 30, CLEAR, 30, 21, CLEAR, 30, 22, EDGE, 30, 23, BLACK, 30, 37, EDGE, 30, 38, CLEAR);
+        pixels(drawn(60, TilePen::endBar), "the end bar at 60",
+            "14,30 . 15,30 E 16,30 B 44,30 E 45,30 . 30,21 . 30,22 E 30,23 B 30,37 E 30,38 .");
     }
 
     /**
@@ -125,8 +131,7 @@ public class testTilePen
     @Test
     public void testAnArrowheadNarrowsToItsTip()
     {
-        BufferedImage arrow = drawn(60, p -> p.arrow(Color.RED, 10, 30, 50, 30, 10));
-        pixels(arrow, "an arrowhead from 10 to 50 at 60", 12, 21, 0xffff0000, 12, 38, 0xffff0000, 45, 30, 0xffff0000,
-            12, 19, CLEAR, 9, 30, CLEAR, 51, 30, CLEAR, 40, 25, CLEAR);
+        pixels(drawn(60, p -> p.arrow(Color.RED, 10, 30, 50, 30, 10)), "an arrowhead from 10 to 50 at 60",
+            "12,21 R 12,38 R 45,30 R 12,19 . 9,30 . 51,30 . 40,25 .");
     }
 }

@@ -196,7 +196,8 @@ public final class TileMatch
 
         for (int c = 0; c < palette.length; c++)
         {
-            out[c] = counts.get(c).entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(-1);
+            out[c] = counts.get(c).entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey)
+                .orElse(-1);
         }
 
         return out;
