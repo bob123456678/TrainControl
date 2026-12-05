@@ -1522,7 +1522,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         showTyped(speed);
 
-        Integer pace = agreed(editor::percent);
+        Integer pace = agreed(session::getSpeedPercent);
 
         fly("speed", pace == null ? mixedTip() : StationFlyovers.speed(pace));
 
