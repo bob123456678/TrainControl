@@ -917,42 +917,64 @@ public class testTheLocomotiveSettingsFunctions
     @Test
     public void testAClickedPresetBoxPaintsItsRowSelectedAtOnce() throws Exception
     {
+        select(0);
+        clickThePresetBox(false);
+    }
+
+    /**
+     * In a window just opened, with the focus on the tab strip and no row selected, a click on a Preset box paints the
+     * box's cell in the row's selection color with the mouse still down, after the press gives the table the focus and
+     * the row its focused color (OB-561).
+     *
+     * MUTATION: drop the Preset box's own `getBackground` in `LocomotiveFunctionsTab.presetEditor`, and the box's cell
+     * keeps the unfocused gray in the blue row until the release.
+     */
+    @Test
+    public void testAClickedPresetBoxPaintsItsRowSelectedWithoutTheFocus() throws Exception
+    {
+        JTable table = table();
+        javax.swing.JTabbedPane tabs = SettingsWindow.showing().tabsForTest();
+
+        Components.onTheEventThread(() ->
+        {
+            table.clearSelection();
+
+            return tabs.requestFocusInWindow();
+        });
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(tabs::isFocusOwner), WAIT),
+            "precondition: the tab strip did not take the focus");
+        clickThePresetBox(true);
+    }
+
+    /**
+     * Clicks row F's Preset box and checks it is selected and its box's cell is in the row's color with the mouse down
+     * (once the table has the focus, if it gets it from the press) and after the click, and the tick changes once.
+     */
+    private static void clickThePresetBox(boolean focusFromThePress) throws Exception
+    {
         JTable table = table();
 
-        select(0);
         Components.settle();
 
         boolean before = Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3));
-        // After the press, then after the release and the click: row selected, box cell's color, row's color, tick
-        Object[][] seen = Components.onTheEventThread(() ->
+        // Row selected, box cell's color, row's color, tick: after the press, then after the release and the click
+        Object[][] seen = {presetBoxGets(table, MouseEvent.MOUSE_PRESSED), null};
+
+        if (focusFromThePress)
         {
-            Rectangle cell = table.getCellRect(F, 3, false);
-            Point at = new Point(cell.x + cell.width / 6, cell.y + cell.height / 2);
-            Point onScreen = new Point(at);
-            Object[][] states = new Object[2][];
+            Object pressTurn = seen[0][2];
 
-            SwingUtilities.convertPointToScreen(onScreen, table);
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> table.isAncestorOf(
+                java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()) || table.isFocusOwner()), WAIT),
+                "the press did not give the table the focus");
+            Components.settle();
+            seen[0] = Components.onTheEventThread(() -> presetBoxLooks(table));
 
-            for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED})
-            {
-                table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(),
-                    id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
-                    at.x, at.y, onScreen.x, onScreen.y, 1, false, MouseEvent.BUTTON1));
-
-                if (id == MouseEvent.MOUSE_RELEASED) continue;
-
-                BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
-                java.awt.Graphics2D g = shot.createGraphics();
-
-                table.paint(g);
-                g.dispose();
-                states[id == MouseEvent.MOUSE_PRESSED ? 0 : 1] = new Object[] {table.isRowSelected(F),
-                    new Color(shot.getRGB(at.x, at.y)), new Color(shot.getRGB(table.getCellRect(F, 0, false).x + 2, at.y)),
-                    table.isEditing() ? ((AbstractButton) table.getEditorComponent()).isSelected() : table.getValueAt(F, 3)};
-            }
-
-            return states;
-        });
+            assertFalse(seen[0][2].equals(pressTurn), "precondition: the row did not change color when the table took the focus");
+        }
+        presetBoxGets(table, MouseEvent.MOUSE_RELEASED);
+        seen[1] = presetBoxGets(table, MouseEvent.MOUSE_CLICKED);
 
         for (int i = 0; i < 2; i++)
         {
@@ -968,6 +990,46 @@ public class testTheLocomotiveSettingsFunctions
 
         assertEquals((boolean) Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3)), !before,
             "the window's re-read undid the clicked tick");
+    }
+
+    /** Where a click on row F's Preset box lands: left of the box, in its cell. */
+    private static Point presetBoxPoint(JTable table)
+    {
+        Rectangle cell = table.getCellRect(F, 3, false);
+
+        return new Point(cell.x + cell.width / 6, cell.y + cell.height / 2);
+    }
+
+    /** Gives the table a left-button event of this id on row F's Preset box, and returns what it then paints. */
+    private static Object[] presetBoxGets(JTable table, int id)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Point at = presetBoxPoint(table);
+            Point onScreen = new Point(at);
+
+            SwingUtilities.convertPointToScreen(onScreen, table);
+            table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(),
+                id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
+                at.x, at.y, onScreen.x, onScreen.y, 1, false, MouseEvent.BUTTON1));
+
+            return presetBoxLooks(table);
+        });
+    }
+
+    /** Row F selected, its Preset box cell's painted color, its Fn cell's painted color, and its tick, as shown now. */
+    private static Object[] presetBoxLooks(JTable table)
+    {
+        Point at = presetBoxPoint(table);
+        BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = shot.createGraphics();
+
+        table.paint(g);
+        g.dispose();
+
+        return new Object[] {table.isRowSelected(F), new Color(shot.getRGB(at.x, at.y)),
+            new Color(shot.getRGB(table.getCellRect(F, 0, false).x + 2, at.y)),
+            table.isEditing() ? ((AbstractButton) table.getEditorComponent()).isSelected() : table.getValueAt(F, 3)};
     }
 
     /**

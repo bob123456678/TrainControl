@@ -213,6 +213,9 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(3).setMinWidth(presetHeadingWidth()
             + 2 * (clearPreset.getPreferredSize().width + presetMark.getPreferredSize().width + 2 * gap));
         table.getColumnModel().getColumn(TEST).setPreferredWidth(70);
+        // A drag stops the Test column where its heading still fits
+        table.getColumnModel().getColumn(TEST).setMinWidth(table.getFontMetrics(table.getTableHeader().getFont())
+            .stringWidth(model.getColumnName(TEST)) + com.formdev.flatlaf.util.UIScale.scale(20));
 
         // The Test column's cell is the target: a press anywhere in it switches the function
         table.addMouseListener(OnMouse.released(e ->
@@ -283,10 +286,18 @@ final class LocomotiveFunctionsTab extends JPanel
         return b;
     }
 
-    /** The Preset box looks selected from the press: the table starts the editor before it selects the row (OB-561). */
+    /** The Preset box shows its row's selection color, which the press sets after it starts the editor (OB-561). */
     private static DefaultCellEditor presetEditor()
     {
-        javax.swing.JCheckBox box = new javax.swing.JCheckBox();
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox()
+        {
+            @Override
+            public java.awt.Color getBackground()
+            {
+                Component table = getParent();
+                return table instanceof JTable ? ((JTable) table).getSelectionBackground() : super.getBackground();
+            }
+        };
         box.setHorizontalAlignment(javax.swing.JCheckBox.CENTER);
         return new DefaultCellEditor(box)
         {
