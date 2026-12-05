@@ -41,10 +41,10 @@ final class DeviceArt implements TileArt.Family
         Path2D.Double s = new Path2D.Double();
         s.moveTo(p.u(48.25), p.u(21));
         s.curveTo(p.u(16.1), p.u(21.5), p.u(46.4), p.u(44.1), p.u(11.95), p.u(43.25));
-        boolean small = lit && p.s <= 30; // today's lit 30 has a wider S and a narrower gap
-        double w = small ? 8.6 : 8, gap = small ? 2.7 : 5.2;
-        p.solid(Color.BLACK, broken(p, s, 0, w, gap), false);
-        if (lit) p.solid(LIT, broken(p, s, small ? 0.45 : Math.max(p.u(0.4), 0.7), w, gap), false);
+        boolean small = lit && p.s <= 30; // today's lit 30 has a wider S and a narrower, higher gap
+        double w = small ? 8.6 : 8, top = small ? 28.2 : 28.7, gap = small ? 3.8 : 5.2;
+        p.solid(Color.BLACK, broken(p, s, 0, w, top, gap), false);
+        if (lit) p.solid(LIT, broken(p, s, small ? 0.45 : Math.max(p.u(0.575), 0.7), w, top, gap), false);
         for (double[] box : new double[][] {{48, 13.8}, {2, 36.8}})
         {
             Area open = new Area(new Rectangle2D.Double(p.u(box[0]), p.u(box[1]), p.u(10), p.u(13.2)));
@@ -52,11 +52,12 @@ final class DeviceArt implements TileArt.Family
             p.solid(Color.BLACK, open, false);
         }
     }
-    /** The S stroke {@code w} units wide less {@code in} pixels each side, broken by a band {@code gap} units high. */
-    private static Shape broken(TilePen p, Path2D s, double in, double w, double gap)
+    /** The S {@code w} units wide less {@code in} px each side, ending flat in the boxes' walls, broken by a band. */
+    private static Shape broken(TilePen p, Path2D s, double in, double w, double top, double gap)
     {
-        Area stroke = new Area(new BasicStroke((float) (p.u(w) - 2 * in)).createStrokedShape(s));
-        stroke.subtract(new Area(new Rectangle2D.Double(0, p.u(28.7) - in, p.s, p.u(gap) + 2 * in)));
+        Area stroke = new Area(new BasicStroke((float) (p.u(w) - 2 * in), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
+            .createStrokedShape(s));
+        stroke.subtract(new Area(new Rectangle2D.Double(0, p.u(top) - in, p.s, p.u(gap) + 2 * in)));
         return stroke;
     }
     /** A pit on a black disc with a bridge across it, eight spokes out to the edges and corners. */

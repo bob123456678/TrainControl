@@ -29,12 +29,13 @@ public class testSensorArt
      * The straight sensor: a black ring on the rail's middle, white inside when free; occupied, yellow inside with a red
      * arrow in from the north and the south.
      *
-     * MUTATION: make the occupied ring white inside (`state == 1 ? Color.WHITE : ...`) in `SensorArt.draw`.
+     * MUTATION: make the occupied ring white inside (`state == 1 ? Color.WHITE : ...`) in `SensorArt.draw`, or the
+     * straight ring's outer radius 11.75.
      */
     @Test
     public void testTheStraightSensor()
     {
-        argb(drawn(ART, "s88", 0, 60), "free", "30,30 ffffffff 30,19 ff000000 5,30 ff000000 30,4 0");
+        argb(drawn(ART, "s88", 0, 60), "free", "30,30 ffffffff 30,19 ff000000 30,17 99000000 5,30 ff000000 30,4 0");
         argb(drawn(ART, "s88", 1, 60), "occupied", "30,30 ffffff00 30,19 ff000000 30,4 ffe60000 30,55 ffe60000 5,45 0");
         argb(drawn(ART, "s88", 1, 30), "occupied at 30", "15,15 ffffff00 14,2 ffe60000 15,27 ffe60000");
     }

@@ -29,18 +29,19 @@ public class testDeviceArt
     }
 
     /**
-     * The route: an S broken in its middle between two open boxes; lit, the S is yellow inside its black line, and at
-     * 30 its gap is narrower, as today's lit 30 art.
+     * The route: an S broken in its middle between two open boxes, ending flat in their walls so the holes stay clear;
+     * lit, the S is yellow inside its black line, and at 30 its gap is narrower and higher, a clear row, as today's.
      *
      * MUTATION: in `DeviceArt.route`, fill the boxes (leave out `open.subtract`), or draw the lit 30 as the others
-     * (`small = false`).
+     * (`small = false`); in `DeviceArt.broken`, the stroke's default square cap.
      */
     @Test
     public void testTheRoute()
     {
-        assertTrue(drawn(ART, "route", 1, 30).getRGB(15, 15) >>> 24 > 0, "lit at 30, the S runs on at (15,15)");
-        argb(drawn(ART, "route", 0, 60), "unlit", "40,21 ff000000 31,31 0 50,20 ff000000 53,20 0 5,41 0");
-        argb(drawn(ART, "route", 1, 60), "lit", "40,21 ffffff00 50,20 ff000000 31,31 0");
+        assertEquals(drawn(ART, "route", 1, 30).getRGB(15, 15), 0, "lit at 30, the S breaks at (15,15)");
+        assertTrue(drawn(ART, "route", 1, 30).getRGB(15, 16) >>> 24 > 0x80, "lit at 30, the S runs on at (15,16)");
+        argb(drawn(ART, "route", 0, 60), "unlit", "40,21 ff000000 31,31 0 50,20 ff000000 52,20 0 53,20 0 5,41 0");
+        argb(drawn(ART, "route", 1, 60), "lit", "40,21 ffffff00 50,20 ff000000 52,20 0 31,31 0");
     }
 
     /**
