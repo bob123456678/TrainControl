@@ -1247,8 +1247,8 @@ public class testTheAutonomyEditorsTriageNotes
 
     /**
      * No click between a guard or Unavailable while pick's end by a right-click and its window's return edits
-     * (fix315k): a left click on a square a click turns, 150 ms later as the guard flow validator clicked or queued in
-     * the same turn, changes no direction, in memory or saved, and a right-click then opens no menu.
+     * (fix315k): a left click on a square a click turns, 300 ms later (the guard flow validator clicked at 150 ms) or
+     * queued in the same turn, changes no direction, in memory or saved, and a right-click then opens no menu.
      *
      * MUTATION: drop `pickReturning` from `tileClicked`'s first line, and this fails; from `tileRightClicked`'s, and its
      * menu check fails.
@@ -1265,7 +1265,7 @@ public class testTheAutonomyEditorsTriageNotes
         {
             String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
 
-            for (String when : new String[] {"150 ms later", "queued in the same turn"})
+            for (String when : new String[] {"300 ms later", "queued in the same turn"})
             {
                 String at = pick + ", a click " + when;
                 StationSettingsWindow window = StationDoors.open(panel, station);
@@ -1286,8 +1286,8 @@ public class testTheAutonomyEditorsTriageNotes
                     {
                         Component square = support.AskingWindows.awaitTileIn(frozen.ui, editor, track);
 
+                        // The right-click waits 300 ms for a menu that never opens, so the click comes after that
                         support.Mouse.rightClick(square, 300);
-                        Thread.sleep(150);
                         support.Mouse.click(square);
                         menu = support.Mouse.rightClick(square, 1000);
                     }

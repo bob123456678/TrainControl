@@ -1061,7 +1061,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** From a pick ended by a right-click or Escape until its window, posted back, closes: clicks wait as in a pick. */
-    private boolean pickReturning;
+    private volatile boolean pickReturning;
 
     /** Reopens a pick's window once the key or click is done (OB-562), only over the Station Settings it left. */
     private void askAgainOnceDone(TileKey guarded, Guard guard, TileKey held)
