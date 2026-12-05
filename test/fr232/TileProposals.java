@@ -12,7 +12,7 @@ import javax.imageio.ImageIO;
 
 /**
  * FR-232 check-in: throwaway Java2D drawings of track squares (today's bitmaps beside simplified designs drawn in code).
- * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european]
+ * Never merged.  Run: java fr232.TileProposals <icons dir> <layouts dir> <out dir> [overview | lamps | lampposts | european | photo]
  */
 public class TileProposals
 {
@@ -30,6 +30,7 @@ public class TileProposals
         if (a.length > 3 && a[3].equals("lamps")) { lamps(); return; }
         if (a.length > 3 && a[3].equals("lampposts")) { lampPosts(); return; }
         if (a.length > 3 && a[3].equals("european")) { europeanLamps(); return; }
+        if (a.length > 3 && a[3].equals("photo")) { photoLamps(); return; }
         sameLook();
         proposals();
     }
@@ -694,7 +695,9 @@ public class TileProposals
         "Short post, light cone when lit", "Short post, head facing left",
         "Whip mast, flat dish", "Gooseneck post, enamel bell", "Bishop's crook, hanging lantern", "Paris lantern, ladder-bar post",
         "Modern LED, slim head on an arm", "Platform post, long tube light", "Canopy pendant, dish over a globe",
-        "Car headlamp, beam when lit", "Yard floodlight, tall mast", "Wall bracket, hanging lantern"};
+        "Car headlamp, beam when lit", "Yard floodlight, tall mast", "Wall bracket, hanging lantern",
+        "Photo lamp, faithful (head tilted)", "Photo lamp, head level", "Photo lamp, short mast and big head",
+        "Photo lamp, head facing right", "Photo lamp, no base disc", "Photo lamp, thick lower mast"};
     /** Lamp state forced in the layout strips (-1 = as stateFor). */
     static int FORCE_LAMP = -1;
 
@@ -823,6 +826,9 @@ public class TileProposals
                         }
                         break;
                     }
+                    case 23: case 24: case 25: case 26: case 27: case 28: // the lamp in Adam's photo
+                        photoLamp(g, s, opt, lit);
+                        break;
                     case 13: // German/Dutch whip mast ("Peitschenmast") with a flat dish and a wide pan of glass
                         lampGlass(g, s, poly(s, 0.42, 0.20, 0.98, 0.20, 0.90, 0.40, 0.50, 0.40), lit);
                         shade(g, s, poly(s, 0.50, 0.10, 0.92, 0.10, 0.985, 0.20, 0.42, 0.20));
@@ -1131,6 +1137,145 @@ public class TileProposals
         FORCE_LAMP = -1;
         k.crop(y + 10);
         k.save("fr232-K-european-lamps-strips.png");
+    }
+
+    // ---------------------------------------------------------------- FR-232: a lamp modeled on Adam's photo (sheets L and M)
+
+    /** What photoLamp draws: 0 everything, 1 the rays only (edge check), 2 everything but the rays. */
+    static int LAMP_PART = 0;
+
+    /** Variants 23 to 28: tilt (degrees), neck end x and y, head length, cap and glass height, then disc, thick lower mast, mirrored. */
+    static final double[][] PHOTO = {
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 0, 0},
+        {0, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 0, 0},
+        {5, 0.73, 0.34, 0.52, 0.09, 0.22, 1, 0, 0},
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 0, 1},
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 0, 0, 0},
+        {10, 0.71, 0.20, 0.48, 0.07, 0.17, 1, 1, 0}};
+
+    /** The photo's lamp: base disc, mast, a gooseneck into a long flat head held at its end, the glass under it, rays when lit. */
+    static void photoLamp(Graphics2D g, int s, int opt, boolean lit)
+    {
+        double[] p = PHOTO[opt - 23];
+        double th = Math.toRadians(p[0]), ax = p[1], ay = p[2], L = p[3], ch = p[4], gh = p[5], t = lampT(s);
+        if (p[8] == 1) { g.translate(s, 0); g.scale(-1, 1); }
+        AffineTransform head = AffineTransform.getScaleInstance(s, s);
+        head.translate(ax, ay); head.rotate(th);
+        double gx0 = -L + 0.03, gx1 = -0.09, gy0 = ch / 2 + 0.025;
+        if (LAMP_PART != 1)
+        {
+            double mx = ax + 0.11 * Math.cos(th), my = ay + 0.11 * Math.sin(th);
+            lampGlass(g, s, head.createTransformedShape(new RoundRectangle2D.Double(gx0, gy0, gx1 - gx0, gh, 0.06, 0.06)), lit);
+            shade(g, s, head.createTransformedShape(new RoundRectangle2D.Double(-L, -ch / 2, L + 0.03, ch, ch, ch)));
+            g.setStroke(postStroke(s));
+            g.draw(u(s, mx, p[7] == 1 ? 0.55 : 0.885, 'L', mx, my + 0.12, 'Q', mx, my, ax, ay));
+            if (p[7] == 1) g.fill(poly(s, mx - 0.055, 0.885, mx + 0.055, 0.885, mx + 0.04, 0.50, mx - 0.04, 0.50));
+            if (p[6] == 1) g.fill(u(s, new Ellipse2D.Double(mx - 0.13, 0.83, 0.26, 0.10)));
+        }
+        if (!lit || LAMP_PART == 2) return;
+        double cx = (gx0 + gx1) / 2, cy = gy0 + gh / 2, a = (gx1 - gx0) / 2 + 0.07, b = gh / 2 + 0.07;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            g.setColor(pass == 0 ? Color.BLACK : YELLOW);
+            g.setStroke(new BasicStroke((float) (pass == 0 ? t * 2.4 : t * 1.1), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            for (double deg : new double[]{150, 120, 90, 60})
+            {
+                double an = Math.toRadians(deg), x = cx + a * Math.cos(an), y = cy + b * Math.sin(an);
+                g.draw(head.createTransformedShape(new Line2D.Double(x, y, x + 0.08 * Math.cos(an), y + 0.08 * Math.sin(an))));
+            }
+        }
+    }
+
+    /** Fewest pixels between the rays of the lit square and its edge (rays drawn alone). */
+    static int rayClearance(int d, int s)
+    {
+        LAMP_PART = 1;
+        BufferedImage im = LAMP.draw("lamp", s, 1, 0, d);
+        LAMP_PART = 0;
+        int m = s;
+        for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+                if ((im.getRGB(x, y) >>> 24) > 16) m = Math.min(m, Math.min(Math.min(x, y), Math.min(s - 1 - x, s - 1 - y)));
+        return m;
+    }
+
+    /** FR-232: the photo lamp's variants beside designs 6 and 14 (sheet L); 30 px at 3x and page 1 Main strips (sheet M). */
+    static void photoLamps() throws IOException
+    {
+        int gap = 8, left = 250, rowH = 120 + 26, sizesW = 0, first = 23, last = 28;
+        for (int sz : SIZES) sizesW += sz + gap;
+        int groupW = 3 * sizesW + 2 * 16;
+        Sheet sh = new Sheet("L", "Lamp modeled on Adam's photo; designs 6 and 14 first in each block", left + 2 * groupW + 30 + 20, 70 + 18 + (last - first + 1) * rowH + 40);
+        int y = 66;
+        for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
+            sh.label(x, y + 10, (st == 0 ? "normal (off)" : "active (lit)") + ": design 6, design 14, then the variant; 30/46/60/120 each");
+        y += 18;
+        for (int d = first; d <= last; d++)
+        {
+            String[] words = LAMP_NAMES[d].split(", ", 2);
+            LAMP_PART = 2;
+            int glass = litPixels(d);
+            LAMP_PART = 0;
+            int all = litPixels(d), edge = rayClearance(d, 30);
+            for (int sz : SIZES) System.out.println(d + " at " + sz + ": rays clear the edge by " + rayClearance(d, sz) + " px");
+            System.out.println(d + ": " + all + " yellow px at 30 (glass " + glass + ")");
+            sh.label(20, y + 40, d + ".");
+            sh.small(46, y + 40, words[0] + ",");
+            sh.small(46, y + 56, words[1]);
+            sh.tiny(46, y + 76, "lit at 30 px: " + all + " yellow px");
+            sh.tiny(46, y + 90, "glass " + glass + ", rays " + (all - glass) + " (6: " + litPixels(6) + ", 14: " + litPixels(14) + ")");
+            sh.tiny(46, y + 104, "rays " + edge + " px from the edge at 30 px");
+            for (int st = 0, x = left; st < 2; st++, x += groupW + 30)
+            {
+                int xx = x;
+                for (int pass = 0; pass < 3; pass++, xx += 16)
+                    for (int sz : SIZES)
+                    {
+                        sh.tile(LAMP.draw("lamp", sz, st, 0, pass == 0 ? 6 : pass == 1 ? 14 : d), xx, y + (120 - sz), 1);
+                        sh.tiny(xx, y + 132, sz == 30 ? (pass == 0 ? "6" : pass == 1 ? "14" : "" + d) : sz + " px");
+                        xx += sz + gap;
+                    }
+            }
+            y += rowH;
+        }
+        sh.crop(y + 10);
+        sh.save("fr232-L-photo-lamp.png");
+
+        Region reg = new Region("live-snapshot/config/gleisbilder/1 - Main.cs2", 6, 8, 12, 11, "page 1 - Main, the lamp at 9/10");
+        String[] best = System.getProperty("best", "25,28").split(",");
+        int cols = reg.x1 - reg.x0 + 1, rws = reg.y1 - reg.y0 + 1;
+        Sheet m = new Sheet("M", "Lamp modeled on Adam's photo: 30 px at 3x, and among neighbors on page 1 Main", Math.max(20 + 8 * 208, 20 + 3 * (cols * 60 + 20)), 3000);
+        y = 66;
+        m.label(20, y + 10, "Each design's 30 px square drawn 3x larger (nearest neighbor), off then lit");
+        y += 20;
+        int x = 20;
+        for (int d : new int[]{6, 14, 23, 24, 25, 26, 27, 28})
+        {
+            m.small(x, y + 12, d + ". " + (d < 23 ? LAMP_NAMES[d].split(", ")[0] : LAMP_NAMES[d].split(", ", 2)[1]));
+            for (int st = 0; st < 2; st++) m.tile(LAMP.draw("lamp", 30, st, 0, d), x + st * 94, y + 18, 3);
+            x += 208;
+        }
+        y += 90 + 40;
+        List<Map<String, Object>> page = load(reg.file);
+        for (int s : new int[]{30, 60})
+            for (int lit = 0; lit < 2; lit++)
+            {
+                FORCE_LAMP = lit;
+                m.label(20, y + 14, "Among neighbors at " + s + " px, lamp " + (lit == 0 ? "off" : "lit") + ": " + reg.note);
+                y += 18;
+                x = 20;
+                for (int r = 0; r < 3; r++)
+                {
+                    int opt = r == 0 ? 14 : Integer.parseInt(best[r - 1].trim());
+                    m.small(x, y + 12, "Design " + opt + (s == 30 ? "" : ": " + LAMP_NAMES[opt]));
+                    m.tile(context(page, reg, s, LAMP, opt), x, y + 18, 1);
+                    x += cols * s + 20;
+                }
+                y += 18 + rws * s + 18;
+            }
+        FORCE_LAMP = -1;
+        m.crop(y + 10);
+        m.save("fr232-M-photo-lamp-strips.png");
     }
 
     static void lamps() throws IOException
