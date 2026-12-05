@@ -506,17 +506,6 @@ public class AutonomyChecks
         return onePerSquare(reducer, squares, Severity.WARNING, TRAIN_FACES_TRACK_TOWARDS_IT);
     }
 
-    /** An INFO per station with guards on no page (FR-326), whose names are the sentence's `{1}`. */
-    static List<Finding> checkGuardsNotOnTheDiagram(Map<TileKey, String> guards)
-    {
-        List<Finding> findings = new ArrayList<>();
-        for (Map.Entry<TileKey, String> each : guards.entrySet())
-        {
-            findings.add(new Finding(Severity.INFO, GUARD_NOT_ON_THE_DIAGRAM, each.getValue(), each.getKey()));
-        }
-        return findings;
-    }
-
     /** A WARNING per square where trains may stop from a side but not run through, and cannot reverse (FR-260). */
     static List<Finding> checkTrainsThatCannotTurn(Map<TileKey, String> stuck)
     {

@@ -1919,12 +1919,16 @@ public class testAutonomyDiagramStore
     }
 
     /**
-     * A protecting signal goes when the SIGNAL's tile does, not only the station's: reconcile drops it when EITHER
-     * tile goes, else any accessory tile later drawn there is resolved as a protecting signal nobody paired.
+     * A protecting signal's square goes when the SIGNAL's tile does, not only the station's, else any accessory tile
+     * later drawn there would be a guard nobody paired; the guard itself is kept by its address (FR-326).
+     *
+     * MUTATION: have `reconcile` leave a deleted guard's square on it, or drop the guard, and this fails.
      */
     @Test
-    public void testAPairingGoesWhenTheSignalsTileDoes()
+    public void testAGuardsSquareGoesWhenTheSignalsTileDoesAndItsAddressStays()
     {
+        store.setSignalLookup(square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
+
         TileKey station = new TileKey("1 - Main", 6, 6);
         TileKey stays = new TileKey("1 - Main", 7, 6);
         TileKey deleted = new TileKey("1 - Main", 8, 6);
@@ -1938,14 +1942,22 @@ public class testAutonomyDiagramStore
         assertEquals(store.getProtectingSignals(station), java.util.Arrays.asList(stays),
             "the pairing with the deleted signal survived. Draw anything with an address at those "
             + "coordinates later and autonomy throws an accessory nobody paired (UR-13)");
+        assertEquals(store.getGuards(station, false).size(), 2, "the guard whose square went was dropped, not kept by address");
+        assertEquals(store.getGuards(station, false).get(1).address, 80, "the guard kept lost its address");
+        assertNull(store.getGuards(station, false).get(1).square, "the guard kept still names the deleted square");
     }
 
     /**
-     * An entry-guard pairing to a signal whose tile has been deleted goes, as a protecting one does (FR-096).
+     * An entry guard's square goes when its signal's tile does, and the guard is kept by address, as a protecting
+     * one is (FR-096, FR-326).
+     *
+     * MUTATION: have `reconcile` clear the exit guards' squares only, and this fails.
      */
     @Test
-    public void testAnEntryGuardPairingGoesWhenTheSignalsTileDoes()
+    public void testAnEntryGuardsSquareGoesWhenTheSignalsTileDoesAndItsAddressStays()
     {
+        store.setSignalLookup(square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
+
         TileKey station = new TileKey("1 - Main", 6, 10);
         TileKey stays = new TileKey("1 - Main", 7, 10);
         TileKey deleted = new TileKey("1 - Main", 8, 10);
@@ -1958,10 +1970,12 @@ public class testAutonomyDiagramStore
 
         assertEquals(store.getEntrySignals(station), java.util.Arrays.asList(stays),
             "the entry-guard pairing with the deleted signal survived - autonomy would throw an accessory nobody paired");
+        assertEquals(store.getGuards(station, true).size(), 2, "the entry guard whose square went was not kept by address");
     }
 
     /**
-     * And a station whose signals have all gone stops being paired at all.
+     * And a station whose only signal went, known by its square alone (no address), stops being paired at all: with
+     * neither square nor address there is nothing to throw (FR-326).
      */
     @Test
     public void testAStationWhoseOnlySignalWentIsNoLongerPaired()

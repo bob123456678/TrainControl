@@ -1497,8 +1497,8 @@ public final class StationSettingsWindow extends StationWindowBase
         {
             fillArrivals(boxes.stops && !readOnly);
 
-            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getExitGuards(tile), true);
-            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getEntryGuards(tile), false);
+            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getGuards(tile, false), true);
+            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getGuards(tile, true), false);
 
             fillHome();
 
@@ -1743,9 +1743,7 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         String addresses = signals.isEmpty() ? null : editor.signalAddresses(signals);
         List<String> rows = new ArrayList<>();
-
-        for (AutonomyCompanionStore.GuardSignal one : signals) rows.add(editor.describeGuard(one, tile));
-
+        for (AutonomyCompanionStore.GuardSignal one : signals) rows.add(editor.signalPairing.describe(one, tile));
         shown.setText(addresses == null ? noneShown : addresses);
         // Where each is, on every page or none (FR-326)
         shown.setToolTipText(rows.isEmpty() ? null : String.join("; ", rows));

@@ -114,14 +114,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     }
 
     /**
-     * A signal on an excluded page is still reported gone: a pairing whose station is on a switched-off page is not in
-     * play, but `protectingSignalNames` resolves signals through the graph, which does not carry an excluded page, so
-     * the signal really is dropped and the platform unprotected.
+     * A guard signal on an excluded page still guards its station, by address, and is not reported gone (FR-326): only
+     * addresses matter, so the run still throws it whichever pages are in the build.
      *
-     * MUTATION: putting the signal-side `continue` back.
+     * MUTATION: have `signalNames` leave out a guard none of whose squares is in the build.
      */
     @Test
-    public void testASignalOnAnExcludedPageIsStillReportedGone() throws Exception
+    public void testASignalOnAnExcludedPageStillGuardsByAddress() throws Exception
     {
         LayoutDiagram elsewhere = new LayoutDiagram("second", 6, 4, null, null);
 
@@ -153,9 +152,10 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setPageExcluded("second", true);
         session.rebuild();
 
-        assertTrue(hasFinding(org.traincontrol.automationui.AutonomyChecks.SIGNAL_GONE),
-            "the signal protecting a station in play is on a page that is switched off, so it is not "
-            + "in the built configuration and that platform has no protection - and nothing said so");
+        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 31"),
+            "the guard on a switched-off page is no longer commanded by its address");
+        assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.SIGNAL_GONE),
+            "a guard still commanded by its address is reported gone");
     }
 
     /**
@@ -983,11 +983,15 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         assertNull(session.entrySignalNames().get(station), "a deleted station kept its entry guard");
     }
 
-    /** `pageWithTwoSignals` with both signals deleted. */
+    /**
+     * `pageWithTwoSignals` with both signals deleted, and a sensor west of the station so it is still on track: the
+     * reduction leaves out a sensor nothing connects to, and with it the guards the built configuration would carry.
+     */
     private LayoutDiagram pageWithoutSignals() throws IOException
     {
         LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
 
+        Diagrams.feedback(page, 0, 1, 7, 13);
         Diagrams.feedback(page, 1, 1, 5, 11);
         Diagrams.feedback(page, 4, 1, 6, 12);
         page.setPageId("1");

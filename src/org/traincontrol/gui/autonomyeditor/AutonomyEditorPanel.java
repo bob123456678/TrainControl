@@ -4487,27 +4487,18 @@ public class AutonomyEditorPanel extends JPanel
         return signalPairing.signalAddresses(signals);
     }
 
-    /** Each guard's row, as the guard window lists it (FR-326). */
-    String describeGuard(AutonomyCompanionStore.GuardSignal signal, TileKey station)
-    {
-        return signalPairing.describe(signal, station);
-    }
-
     /** Whether a guard's address is a switch on any page or in the accessory list, which the guard throws (FR-326). */
     boolean isSwitchAddress(AutonomyCompanionStore.GuardSignal guard)
     {
         for (TileKey square : session.squaresOf(guard))
         {
             LayoutDiagramComponent component = componentAt(square);
-
             if (component != null && (component.isSwitch() || component.isUncoupler())) return true;
         }
-
         TrainControlUI window = parentWindow();
         Accessory listed = window == null || window.getModel() == null ? null : window.getModel().getAccessoryByName(
             Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH) + " " + guard.address
             + Accessory.getProtocolStringForName(guard.protocol.name()));
-
         return listed != null && listed.isSwitch();
     }
 

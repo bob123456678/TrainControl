@@ -1649,6 +1649,101 @@ public class testTheAutonomyEditorsTriageNotes
         }
     }
 
+    /**
+     * A guard whose address no square carries any more reads "not on the diagram" in the guard window, and is still
+     * commanded (FR-326): the window looks a guard up by its address, not by the square it was picked on.
+     *
+     * MUTATION: have `EditorSignals.describe` name the square the guard was picked on, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardOnNoSquareReadsNotOnTheDiagram() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey signal = signals(16).stream().filter(k -> carrying(drawnAt(k)) == 1).findFirst()
+            .orElseThrow(() -> new AssertionError("precondition: no signal on " + PAGE + " has an address of its own"));
+        org.traincontrol.base.LayoutDiagramComponent drawn = drawnAt(signal);
+        org.traincontrol.base.Accessory.accessoryDecoderType was = drawn.getProtocol();
+        String label = drawn.getAddress() + org.traincontrol.base.Accessory.getProtocolStringForName(was.name());
+
+        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+
+        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), java.util.Collections.singletonList(signal),
+            "precondition: the signal is not the station's exit guard");
+
+        try
+        {
+            // The signal changes protocol behind the setup's back, so no square carries the guard's address any more
+            Components.onTheEventThread(() -> { drawn.setProtocol(was == org.traincontrol.base.Accessory.accessoryDecoderType.MM2
+                ? org.traincontrol.base.Accessory.accessoryDecoderType.DCC : org.traincontrol.base.Accessory.accessoryDecoderType.MM2); return null; });
+
+            StationSettingsWindow window = StationDoors.open(panel, station);
+            JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            javax.swing.JList<?> list = Components.find(guard, javax.swing.JList.class, null);
+
+            assertEquals(Components.onTheEventThread(() -> String.valueOf(list.getModel().getElementAt(0))),
+                I18n.f("autosetup.ui.signalListEntryOffDiagram", label), "the guard's row");
+            assertEquals(Components.onTheEventThread(() -> session.protectingSignalNames().get(station)),
+                java.util.Collections.singletonList("Signal " + label), "the guard on no square is not commanded");
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { drawn.setProtocol(was); return null; });
+        }
+    }
+
+    /**
+     * While a guard is picked on the diagram a signal with no address is gray, as a click cannot take it, and one with
+     * an address is in color; the guard window's (i) says a signal needs an address (FR-326).
+     *
+     * MUTATION: drop the `InfoMark` from the guard window's buttons, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testASignalWithNoAddressIsGrayWhilePickingAndTheWindowSaysWhy() throws Exception
+    {
+        TileKey station = stations().get(0);
+        List<TileKey> two = signals(2);
+        org.traincontrol.base.LayoutDiagramComponent bare = drawnAt(two.get(0));
+        org.traincontrol.base.Accessory accessory = bare.getAccessory();
+        String why = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.signalNeedsAnAddress"));
+
+        StationSettingsWindow window = StationDoors.open(panel, station);
+        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+
+        assertFalse(Components.onTheEventThread(() -> Components.all(guard, JLabel.class, l -> why.equals(l.getToolTipText())))
+            .isEmpty(), "the guard window has no (i) saying a signal needs an address");
+
+        try
+        {
+            // A signal whose address was never set carries no accessory
+            Components.onTheEventThread(() -> { bare.setAccessory(null); return null; });
+
+            pressByClick(guard);
+
+            assertTrue(Components.onTheEventThread(() -> panel.annotationFor(two.get(0)).isInGray()),
+                "a signal with no address is in color while picking, as if a click could take it");
+            assertFalse(Components.onTheEventThread(() -> panel.annotationFor(two.get(1)).isInGray()),
+                "precondition: a signal with an address is gray while picking");
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { bare.setAccessory(accessory); return null; });
+        }
+    }
+
+    /** The component drawn on a square of the main page, as the editor reads it. */
+    private static org.traincontrol.base.LayoutDiagramComponent drawnAt(TileKey square)
+    {
+        return Components.onTheEventThread(() -> session.getPages().stream().filter(p -> p.getName().equals(square.getPage()))
+            .findFirst().get().getComponent(square.getX(), square.getY()));
+    }
+
+    /** How many accessories on any page carry this one's address and protocol. */
+    private static long carrying(org.traincontrol.base.LayoutDiagramComponent drawn)
+    {
+        return Components.onTheEventThread(() -> session.getPages().stream().flatMap(p -> p.getAll().stream())
+            .filter(c -> c.isAccessory() && c.getAddress() == drawn.getAddress() && c.getProtocol() == drawn.getProtocol()).count());
+    }
+
     /** Presses the guard window's Click It on the Diagram, which hands the next click to the diagram. */
     private void pressByClick(JDialog guard)
     {
