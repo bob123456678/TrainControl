@@ -1729,17 +1729,7 @@ public class LayoutEditor extends PositionAwareJFrame
                 @Override
                 public void accept(TileGraph.TileKey tile)
                 {
-                    layout.setEdit(false);
-
-                    // Carried before the window goes: the user closed nothing
-                    final boolean clicked = squareClicked;
-
-                    final String typed = currentFindingFilter();
-
-                    parent.editorWindows().autonomyEditorClosedFromTheEditor(() -> parent.editorWindows()
-                        .openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(tile)));
-
-                    dispose();
+                    reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
                 }
             });
 
@@ -1748,17 +1738,7 @@ public class LayoutEditor extends PositionAwareJFrame
             {
                 if (!settleUnsavedWork()) return;
 
-                layout.setEdit(false);
-
-                // Carried before the window goes: the user closed nothing
-                final boolean clicked = squareClicked;
-
-                final String typed = currentFindingFilter();
-
-                parent.editorWindows().autonomyEditorClosedFromTheEditor(() -> parent.editorWindows()
-                    .openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(at, named)));
-
-                dispose();
+                reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(at, named));
             });
 
             // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
@@ -4037,17 +4017,20 @@ public class LayoutEditor extends PositionAwareJFrame
         if (tile == null) return;
 
         // The sidebar's question and three answers (OB-046).
-        if (!settleUnsavedWork()) return;
+        if (settleUnsavedWork()) reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
+    }
 
+    /** Closes this window and reopens the autonomy editor by `open`, carrying the clicked square and the filter. */
+    private void reopenInAutonomyEditor(Runnable open)
+    {
         layout.setEdit(false);
 
         // Carried before the window goes: the user closed nothing
         final boolean clicked = squareClicked;
-
         final String typed = currentFindingFilter();
 
         parent.editorWindows().autonomyEditorClosedFromTheEditor(
-            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(tile)));
+            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, open));
 
         dispose();
     }
