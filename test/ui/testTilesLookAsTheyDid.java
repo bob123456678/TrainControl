@@ -1,15 +1,21 @@
 package ui;
 
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import javax.imageio.ImageIO;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.widgets.TileArt;
+import org.traincontrol.gui.widgets.TrainArt;
 import support.TileMatch;
 
 /**
@@ -133,6 +139,278 @@ public class testTilesLookAsTheyDid
         looksAsItDid("text", 1);
     }
 
+    /** A lamp pixel's kinds: drawn at all, half opaque or more, today's lamp yellow in any opacity. */
+    private static boolean ink(int argb)
+    {
+        return argb >>> 24 != 0;
+    }
+
+    private static boolean solid(int argb)
+    {
+        return argb >>> 24 >= 128;
+    }
+
+    private static boolean yellow(int argb)
+    {
+        return (argb & 0xffffff) == 0xffff00;
+    }
+
+    /** The pixels {@code in} holds that touch pixel i, 8 ways, on a square of {@code s}. */
+    private static List<Integer> around(int i, int s, java.util.function.IntPredicate in)
+    {
+        List<Integer> out = new ArrayList<>();
+
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int x = i % s + dx, y = i / s + dy;
+                boolean inside = x >= 0 && y >= 0 && x < s && y < s && (dx != 0 || dy != 0);
+                if (inside && in.test(y * s + x)) out.add(y * s + x);
+            }
+        }
+
+        return out;
+    }
+
+    /** The groups of solid yellow pixels that touch, 8 ways, each as its pixels' indexes. */
+    private static List<List<Integer>> yellowGroups(int[] argb, int s)
+    {
+        List<List<Integer>> groups = new ArrayList<>();
+        boolean[] seen = new boolean[argb.length];
+
+        for (int i = 0; i < argb.length; i++)
+        {
+            if (seen[i] || !solid(argb[i]) || !yellow(argb[i])) continue;
+
+            List<Integer> group = new ArrayList<>();
+            seen[i] = true;
+            group.add(i);
+
+            for (int k = 0; k < group.size(); k++)
+            {
+                for (int j : around(group.get(k), s, n -> !seen[n] && solid(argb[n]) && yellow(argb[n])))
+                {
+                    seen[j] = true;
+                    group.add(j);
+                }
+            }
+
+            groups.add(group);
+        }
+
+        return groups;
+    }
+
+    private static int[] pixels(BufferedImage image)
+    {
+        int s = image.getWidth();
+        return image.getRGB(0, 0, s, s, null, 0, s);
+    }
+
+    /**
+     * The lamp, Adam's design 44 (FR-232, D321), off and lit at 30, 46, 60 and 120 pixels: its glass gray #999999 when
+     * off and #FFFF00 when lit, every glass pixel walled in by the black outline; no yellow at all when off.
+     *
+     * MUTATION: leave out the glass's black outline in `LampArt.draw`.
+     */
+    @Test
+    public void testTheLampsGlassIsGrayOffAndYellowLit()
+    {
+        for (int s : TileMatch.SIZES)
+        {
+            int[] off = pixels(TileArt.image("lamp", 0, 0, s)), lit = pixels(TileArt.image("lamp", 1, 0, s));
+            List<Integer> gray = new ArrayList<>();
+
+            for (int i = 0; i < off.length; i++)
+            {
+                assertFalse(yellow(off[i]) && ink(off[i]), "yellow in the lamp off at " + s);
+                if (off[i] == 0xff999999) gray.add(i);
+            }
+
+            List<Integer> glass = yellowGroups(lit, s).get(0);
+            assertTrue(gray.size() > s * s / 40, "gray glass at " + s + ": " + gray.size() + " px");
+            assertEquals(glass.size(), gray.size(), 2 + s / 30, "the lit glass at " + s + " is the gray glass's size");
+
+            for (int[] look : new int[][] {off, lit})
+            {
+                for (int i : look == off ? gray : glass)
+                {
+                    assertTrue(around(i, s, n -> !solid(look[n])).isEmpty(), "the glass at " + s + " touches a clear "
+                        + "pixel at " + i % s + "," + i / s);
+                }
+            }
+        }
+    }
+
+    /**
+     * Lit, it has four rays below the glass, each its own group of solid yellow at least 2 pixels wide on some row
+     * (2.2 pixels at 30), with no solid pixel of the outline touching them: the white gap.
+     *
+     * MUTATION: start the rays at the glass in `LampArt.draw` (drop the `+ 0.07` gap).
+     */
+    @Test
+    public void testALitLampHasFourSeparateRays()
+    {
+        for (int s : TileMatch.SIZES)
+        {
+            int[] lit = pixels(TileArt.image("lamp", 1, 0, s));
+            List<List<Integer>> groups = yellowGroups(lit, s);
+            assertEquals(groups.size(), 5, "the glass and four rays at " + s);
+
+            for (List<Integer> ray : groups.subList(1, 5))
+            {
+                int widest = 0;
+
+                for (int i : ray)
+                {
+                    int run = 0;
+                    while (ray.contains(i + run)) run++;
+                    widest = Math.max(widest, run);
+                    assertTrue(around(i, s, n -> solid(lit[n]) && !yellow(lit[n])).isEmpty(), "a ray at " + s
+                        + " touches the outline at " + i % s + "," + i / s);
+                }
+
+                assertTrue(widest >= 2, "a ray at " + s + " is " + widest + " px wide");
+            }
+        }
+    }
+
+    /**
+     * Nothing is drawn on the square's outer pixels; the mast stands on the left (the lower 40%'s ink all in its left
+     * third) and the head reaches right (ink in the upper half past 85% of the square).
+     *
+     * MUTATION: draw the lamp unmirrored in `LampArt.draw` (`square = new AffineTransform(s, 0, 0, s, 0, 0)`).
+     */
+    @Test
+    public void testTheLampsMastIsLeftAndItKeepsOffTheEdge()
+    {
+        for (int s : TileMatch.SIZES)
+        {
+            for (int state = 0; state < 2; state++)
+            {
+                int[] lamp = pixels(TileArt.image("lamp", state, 0, s));
+                int right = 0;
+
+                for (int i = 0; i < lamp.length; i++)
+                {
+                    int x = i % s, y = i / s;
+                    if (!ink(lamp[i])) continue;
+                    assertFalse(x == 0 || y == 0 || x == s - 1 || y == s - 1, "ink on the edge at " + s);
+                    assertFalse(y >= 0.6 * s && x >= s / 3, "ink right of the mast at " + s + ": " + x + "," + y);
+                    if (y < s / 2) right = Math.max(right, x);
+                }
+
+                assertTrue(right >= 0.85 * s, "the head at " + s + " reaches " + right);
+            }
+        }
+    }
+
+    /**
+     * Each turn TileArt applies to the lamp is the unturned square turned, off and lit, at every size.
+     *
+     * MUTATION: in `TileArt.turned`, turn the other way (`turns = orientation % 4`).
+     */
+    @Test
+    public void testTheLampTurnsAsTheSquare()
+    {
+        for (int s : TileMatch.SIZES)
+        {
+            for (int state = 0; state < 2; state++)
+            {
+                BufferedImage lamp = TileArt.image("lamp", state, 0, s);
+
+                for (int turn = 1; turn < 4; turn++)
+                {
+                    BufferedImage turned = TileArt.image("lamp", state, turn, s);
+
+                    for (int y = 0; y < s; y++)
+                    {
+                        for (int x = 0; x < s; x++)
+                        {
+                            int[] to = turn == 1 ? new int[] {y, s - 1 - x} : turn == 2 ? new int[] {s - 1 - x,
+                                s - 1 - y} : new int[] {s - 1 - y, x};
+                            assertEquals(turned.getRGB(to[0], to[1]), lamp.getRGB(x, y), "the lamp turned " + turn
+                                + " at " + s);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Today's train marker on a square of {@code tile} at {@code scale}: what TileOverlay.paintTrain drew before
+     * TrainArt, with its 90% undone, kept in test/fixtures/tiles/train.
+     */
+    private static BufferedImage todaysTrain(int tile, double scale, boolean paused) throws IOException
+    {
+        return ImageIO.read(new File("test/fixtures/tiles/train/" + tile + "_" + Math.round(scale * 100)
+            + (paused ? "_paused" : "_moving") + ".png"));
+    }
+
+    /** TrainArt's marker where TileOverlay puts its picture: 0.76 of the square, centered, with today's halo reach. */
+    private static BufferedImage drawnTrain(int tile, double scale, boolean paused)
+    {
+        int px = (int) Math.round(tile * scale), side = Math.max((int) Math.round(tile * 0.76), Math.max(6, tile / 3));
+        double halo = Math.min(Math.round(5 * side / 64.0), Math.max(2, Math.round(side / 15.0)))
+            - (scale > 1 ? Math.round(scale) / scale : 0);
+        BufferedImage image = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.scale(scale, scale);
+        g.translate(tile / 2, tile / 2);
+        TrainArt.paint(g, -side / 2, -side / 2, side, halo, paused);
+        g.dispose();
+        return image;
+    }
+
+    /** The picture's shape alone: black, as opaque as each pixel. */
+    private static BufferedImage shape(BufferedImage image)
+    {
+        int s = image.getWidth();
+        BufferedImage black = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+
+        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) black.setRGB(x, y, image.getRGB(x, y) & 0xff000000);
+
+        return black;
+    }
+
+    /**
+     * The running train's marker drawn in code looks as today's picture did where TileOverlay draws it (D307 B): on
+     * squares of 30, 46 and 60 at 100%, 125%, 150% and 200%, moving and paused, its body's color class and its whole
+     * shape, halo and white edge with it, pass D305's measures against what paintTrain drew (the fixtures in test/fixtures/tiles/train).
+     *
+     * MUTATION: drop the boiler from `TrainArt.body`, or draw a paused train #909090.
+     */
+    @Test
+    public void testTheTrainMarkerLooksAsItDid() throws IOException
+    {
+        List<String> misses = new ArrayList<>();
+
+        for (double scale : new double[] {1, 1.25, 1.5, 2})
+        {
+            for (int tile : new int[] {30, 46, 60})
+            {
+                for (boolean paused : new boolean[] {false, true})
+                {
+                    BufferedImage was = todaysTrain(tile, scale, paused), now = drawnTrain(tile, scale, paused);
+                    int px = was.getWidth();
+                    TileMatch.Match body = TileMatch.compare(new TileMatch.Match(paused ? "running_train_paused"
+                        : "running_train", 0, 0, px), was, now, now, null);
+                    TileMatch.Match whole = TileMatch.compare(new TileMatch.Match("running_train_shape", 0, 0, px),
+                        shape(was), shape(now), shape(now), null);
+
+                    for (TileMatch.Match m : new TileMatch.Match[] {body, whole})
+                    {
+                        numbers.add(m.line() + "\tscale " + scale);
+                        for (String miss : m.misses) misses.add("at " + scale + ": " + miss);
+                    }
+                }
+            }
+        }
+
+        assertTrue(misses.isEmpty(), "the train marker does not look as it did: " + misses);
+    }
     /** The switch family's kinds (FR-232 1b). */
     @DataProvider
     public static Object[][] switchKinds()
