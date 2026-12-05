@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.Landing;
@@ -3299,14 +3300,10 @@ public class AutonomySession
      */
     public List<TileKey> stationsWithoutAMaximumOn(String page)
     {
-        List<TileKey> out = new ArrayList<>();
+        if (store == null || page == null) return new ArrayList<>();
 
-        if (reducer == null || store == null || page == null) return out;
-
-        for (TileKey square : reducer.getPoints().keySet())
-        {
-            if (page.equals(square.getPage()) && hasNoMaximumTrainLength(square)) out.add(square);
-        }
+        List<TileKey> out =
+            new ArrayList<>(pointsWhere(square -> page.equals(square.getPage()) && hasNoMaximumTrainLength(square)));
 
         out.sort(Comparator.comparingInt(TileKey::getY).thenComparingInt(TileKey::getX));
 
@@ -4300,30 +4297,12 @@ public class AutonomySession
      */
     public Set<TileKey> reversibleTiles()
     {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        if (reducer == null) return out;
-
-        for (TileKey tile : reducer.getPoints().keySet())
-        {
-            if (isTurnAround(tile)) out.add(tile);
-        }
-
-        return out;
+        return pointsWhere(this::isTurnAround);
     }
 
     public Set<TileKey> parkingTiles()
     {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        if (reducer == null) return out;
-
-        for (TileKey tile : reducer.getPoints().keySet())
-        {
-            if (isParking(tile)) out.add(tile);
-        }
-
-        return out;
+        return pointsWhere(this::isParking);
     }
 
     /** Whether every train arriving here must turn around, rather than merely being able to. */
@@ -4346,21 +4325,10 @@ public class AutonomySession
      */
     public Set<TileKey> stationsAutonomyWillNotChoose()
     {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        if (reducer == null) return out;
-
-        for (TileKey tile : reducer.getPoints().keySet())
-        {
-            // The runtime's clauses only (OB-195): `isMustTurnAround` decides no destination.
-            //
-            // Shut counts too: `isSendableDestination` requires `isActive()`.
-            boolean shut = Boolean.FALSE.equals(getPointProperty(tile, "active"));
-
-            if (store.isStation(tile) && (shut || !isAutoDestination(tile))) out.add(tile);
-        }
-
-        return out;
+        // The runtime's clauses only (OB-195): `isMustTurnAround` decides no destination.  Shut counts too:
+        // `isSendableDestination` requires `isActive()`.
+        return pointsWhere(tile -> store.isStation(tile)
+            && (Boolean.FALSE.equals(getPointProperty(tile, "active")) || !isAutoDestination(tile)));
     }
 
     /** The stations autonomy leaves alone that a person can still drive to: manual-only, not shut. */
@@ -4375,13 +4343,19 @@ public class AutonomySession
 
     public Set<TileKey> mandatoryTurnTiles()
     {
+        return pointsWhere(this::isMustTurnAround);
+    }
+
+    /** The build's squares that pass a test, in the build's order; empty before a build. */
+    private Set<TileKey> pointsWhere(Predicate<TileKey> wanted)
+    {
         Set<TileKey> out = new LinkedHashSet<>();
 
         if (reducer == null) return out;
 
         for (TileKey tile : reducer.getPoints().keySet())
         {
-            if (isMustTurnAround(tile)) out.add(tile);
+            if (wanted.test(tile)) out.add(tile);
         }
 
         return out;
@@ -5396,14 +5370,7 @@ public class AutonomySession
     /** @return every stop-only station (`isStopOnly`): somewhere to stop, never a way through */
     public Set<TileKey> stopOnlyTiles()
     {
-        Set<TileKey> out = new HashSet<>();
-
-        for (TileKey tile : reducer == null ? Collections.<TileKey>emptySet() : reducer.getPoints().keySet())
-        {
-            if (isStopOnly(tile)) out.add(tile);
-        }
-
-        return out;
+        return pointsWhere(this::isStopOnly);
     }
 
     /**
