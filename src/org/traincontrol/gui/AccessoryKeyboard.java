@@ -115,8 +115,9 @@ public class AccessoryKeyboard extends JPanel
             {
                 tab.setForeground(tab.isSelected() ? Color.WHITE : new Color(0x33, 0x33, 0x33));
                 tab.setFont(tab.getFont().deriveFont(tab.isSelected() ? Font.BOLD : Font.PLAIN));
-                tabRows.repaint();
             });
+            tab.addChangeListener(e -> tabRows.repaint());
+            tab.setRolloverEnabled(true);
             tab.setMargin(new java.awt.Insets(1, 2, 1, 2));
             tab.setFocusable(false);
             tab.addActionListener(e -> this.listener.pageChosen(chosen));
@@ -441,13 +442,14 @@ public class AccessoryKeyboard extends JPanel
                 Component b = this.getComponent(i);
                 int left = i % (PAGES / 2) == 0 ? 0 : b.getX() - KEY_GAP / 2;
                 int right = i % (PAGES / 2) == PAGES / 2 - 1 ? this.getWidth() : b.getX() + b.getWidth() + KEY_GAP / 2;
-                if (((JToggleButton) b).isSelected())
+                Color fill = SegmentedControl.stateFill((JToggleButton) b);
+                if (fill != null)
                 {
-                    g.setColor(SegmentedControl.accent());
+                    g.setColor(fill);
                     g.fillRect(left, b.getY(), right - left, b.getHeight());
                     g.setColor(line);
                 }
-                else if (left > 0) g.drawLine(left, b.getY(), left, b.getY() + b.getHeight());
+                if (left > 0 && !((JToggleButton) b).isSelected()) g.drawLine(left, b.getY(), left, b.getY() + b.getHeight());
             }
             g.setClip(null);
             g.setColor(line);
