@@ -2480,6 +2480,38 @@ public class testStationSettingsWindow
     }
 
     /**
+     * May arrive from's boxes stand side by side, as close as the Never / May / Must radio row's (D294): the second
+     * starts within that row's gap of the first's end, not halfway across the column.
+     *
+     * MUTATION: give `StationSettingsWindow.arrivals` a `GridLayout(0, 2)` again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testMayArriveFromBoxesStandClose() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStationWithTwoWaysIn());
+
+        StationDoors.current(window);
+
+        javax.swing.JPanel arrivals = StationDoors.part(window, "station.arrivals", javax.swing.JPanel.class);
+        AbstractButton never = StationDoors.part(window, "station.turnNever", AbstractButton.class);
+        AbstractButton may = StationDoors.part(window, "station.turnMay", AbstractButton.class);
+
+        int[] gaps = Components.onTheEventThread(() ->
+        {
+            java.awt.Component first = arrivals.getComponent(0), second = arrivals.getComponent(1);
+
+            // Where each box's own text ends, not its cell: a grid stretches a box across its half of the column
+            return new int[] {second.getX() - first.getX() - first.getPreferredSize().width,
+                may.getX() - never.getX() - never.getPreferredSize().width};
+        });
+
+        assertTrue(gaps[0] >= 0 && gaps[0] <= gaps[1], "the second box is " + gaps[0] + " px after the first; the radio"
+            + " row's gap is " + gaps[1]);
+
+        StationDoors.close(window);
+    }
+
+    /**
      * A preset that brings the matrix's problem, and one that clears it, moves neither the table nor the picture (Adam:
      * "the error below 'on the track diagram' so that the table and diagram don't move when changing presets"): the
      * problem stands under the picture.

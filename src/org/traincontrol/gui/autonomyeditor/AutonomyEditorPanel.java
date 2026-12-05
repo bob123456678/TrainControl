@@ -578,6 +578,14 @@ public class AutonomyEditorPanel extends JPanel
             + text.replace("&", "&amp;").replace("<", "&lt;") + "</body></html>");
     }
 
+    /** A refusal that leaves a pick on: once it fades, the pick's prompt comes back while `prompt` gives one (FR-283). */
+    private void refuseAndAskAgain(String refusal, java.util.function.Supplier<String> prompt)
+    {
+        answering = false;
+        if (messageBanner == null) say(hint, refusal);
+        else messageBanner.showThen(refusal, prompt);
+    }
+
     /** Says something that must stay until the user acts, such as a prompt for a second click. */
     void waitFor(String text)
     {
@@ -4904,13 +4912,8 @@ public class AutonomyEditorPanel extends JPanel
             // Stays armed for another click, as the blocker pick does (FR-283)
             if (!isPairableSignal(component))
             {
-                String notASignal = I18n.t("autosetup.ui.errorNotASignal");
-
-                // The prompt comes back once this fades, while the pick is still on
-                if (messageBanner == null) say(hint, notASignal);
-                else messageBanner.showThen(notASignal, () -> signalFor == station
+                refuseAndAskAgain(I18n.t("autosetup.ui.errorNotASignal"), () -> signalFor == station
                     ? I18n.f(signalForGuard.click, describeTile(station)) : null);
-
                 return;
             }
 
@@ -4940,8 +4943,9 @@ public class AutonomyEditorPanel extends JPanel
 
             if (refusal != null)
             {
-                // Stays armed on a refusal, unlike the signal pick: missing a small square is the ordinary mistake.
-                say(hint, refusal);
+                // Stays armed on a refusal: missing a small square is the ordinary mistake.
+                refuseAndAskAgain(refusal, () -> blockingFor == station
+                    ? I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)) : null);
                 return;
             }
 
