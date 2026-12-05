@@ -140,6 +140,35 @@ public class testThePythonExampleStillWorks
         {
             Class.forName("org.traincontrol.marklin." + name.trim());
         }
+
+        // Each Class.Nested.CONSTANT it uses exists (on the class or one it extends)
+        Matcher constants = Pattern.compile("\\b(Marklin\\w+)\\.(\\w+)\\.([A-Z][A-Z0-9_]*)\\b").matcher(code);
+
+        int used = 0;
+
+        while (constants.find())
+        {
+            used++;
+
+            Class<?> nested = null;
+
+            for (Class<?> c = Class.forName("org.traincontrol.marklin." + constants.group(1)); c != null; c = c.getSuperclass())
+            {
+                for (Class<?> each : c.getDeclaredClasses())
+                {
+                    if (each.getSimpleName().equals(constants.group(2))) nested = each;
+                }
+            }
+
+            assertNotNull(nested, constants.group(0) + ": no such nested type");
+
+            assertEquals(nested.getField(constants.group(3)).getName(), constants.group(3));
+
+            // The constant this guard's own calls use
+            assertEquals(constants.group(3), "MM2", "the guard's calls use MM2; change them with the example");
+        }
+
+        assertEquals(used, 2, "the example's uses of the decoder type are not the two this guard follows");
     }
 
     /** The example ends with sys.exit, as `exit` is not defined when Jython runs without its site module. */
