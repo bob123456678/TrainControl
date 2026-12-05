@@ -6016,7 +6016,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /**
-     * Save function presets
+     * Save function presets; an open Locomotive Settings shows them at once, so its Save stores only ticks it showed
      */
     public void savePreferredFunctions(Locomotive l)
     {
@@ -6025,6 +6025,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             new Thread(() ->
             {
                 this.model.getLocByName(l.getName()).savePreferredFunctions();
+                tellLocomotiveSettings();
             }).start();
         }
     }

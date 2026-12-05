@@ -972,17 +972,21 @@ public class testTheLocomotiveSettingsFunctions
 
     /**
      * With the window open, a preset saved from the main window (the door Alt+S and the key menu's Save Active
-     * Functions as Preset share) shows in the Preset column as the window re-reads, a box the operator then ticks is
-     * kept at the next re-read, and Save stores what the column shows.
+     * Functions as Preset share) shows in the Preset column at once, without the window's once-a-second re-read, a box
+     * the operator then ticks is kept at the next re-read, and a Save right after another such preset stores what the
+     * column shows.
      *
      * MUTATION: in `LocomotiveFunctionsTab.refresh`, leave out `followThePreset`, or in `followThePreset` take the
-     * stored tick into a row the operator changed, and this fails.
+     * stored tick into a row the operator changed, or leave `tellLocomotiveSettings` out of
+     * `TrainControlUI.savePreferredFunctions`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testThePresetColumnFollowsAPresetSavedElsewhere() throws Exception
     {
         JTable table = table();
 
+        // With the watch stopped, the column can only follow an outside save by being told of it
+        ((javax.swing.Timer) support.Reflect.get(LocomotiveSettingsWindow.class, SettingsWindow.showing(), "watch")).stop();
         loc.setF(1, true);
         loc.setF(2, true);
         assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2), WAIT), "precondition: F1 and F2 are not on");
@@ -1003,6 +1007,17 @@ public class testTheLocomotiveSettingsFunctions
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(5, 3)), Boolean.TRUE,
             "the column dropped the operator's F5 tick");
 
+        loc.setF(3, true);
+        assertTrue(Components.waitFor(() -> loc.getF(3), WAIT), "precondition: F3 is not on");
+        Components.onTheEventThread(() ->
+        {
+            ui.savePreferredFunctions(loc);
+
+            return null;
+        });
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(3, 3))),
+            WAIT), "the Preset column did not take F3 saved elsewhere");
+
         java.util.List<Integer> shown = Components.onTheEventThread(() ->
         {
             java.util.List<Integer> out = new java.util.ArrayList<>();
@@ -1017,8 +1032,41 @@ public class testTheLocomotiveSettingsFunctions
         assertTrue(Components.waitFor(() -> saved(5), WAIT), "Save did not write the F5 tick");
         java.util.List<Integer> stored = new java.util.ArrayList<>();
         for (int f = 0; f < loc.getNumF(); f++) if (saved(f)) stored.add(f);
-        assertEquals(shown, Arrays.asList(1, 2, 5), "the column did not show F1, F2 and F5");
+        assertEquals(shown, Arrays.asList(1, 2, 3, 5), "the column did not show F1, F2, F3 and F5");
         assertEquals(stored, shown, "Save stored another preset than the column showed");
+    }
+
+    /**
+     * A preset stored before the window opens leaves it clean, and a row that followed one preset saved elsewhere
+     * follows the next: F2 saved elsewhere, then saved off elsewhere, is unticked, and Save stays gray throughout.
+     *
+     * MUTATION: in `LocomotiveFunctionsTab.followThePreset`, leave out `r.preset0 = stored`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testARowFollowsEveryPresetSavedElsewhereAndLeavesTheWindowClean() throws Exception
+    {
+        boolean[] preset = new boolean[loc.getNumF()];
+
+        preset[F] = true;
+        loc.setPreferredFunctions(preset);
+        open();
+
+        JTable table = table();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.TRUE,
+            "precondition: the stored preset is not shown");
+        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "the window opened dirty on a stored preset");
+
+        savedElsewhere(true);
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(2, 3))),
+            WAIT), "the Preset column did not take F2 saved elsewhere");
+        savedElsewhere(false);
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(2, 3)), Boolean.FALSE,
+            "F2 did not follow the second preset saved elsewhere");
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.TRUE, "F1 did not follow either");
+        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "presets saved elsewhere dirtied the window");
     }
 
     /**
@@ -1708,6 +1756,23 @@ public class testTheLocomotiveSettingsFunctions
         loc.savePreferredFunctions();
 
         assertTrue(saved(f), "precondition: the key menu's preset took");
+    }
+
+    /** F1 on, and F2 when asked, and nothing else, saved as the preset from the main window. */
+    private static void savedElsewhere(boolean f2)
+    {
+        for (int f = 0; f < loc.getNumF(); f++) loc.setF(f, f == 1 || f == 2 && f2);
+
+        assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2) == f2, WAIT), "precondition: the functions did not switch");
+
+        Components.onTheEventThread(() ->
+        {
+            ui.savePreferredFunctions(loc);
+
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> saved(1) && saved(2) == f2, WAIT), "precondition: the preset was not saved");
     }
 
     /** Has the window re-read the locomotive now, as its once-a-second watch does. */
