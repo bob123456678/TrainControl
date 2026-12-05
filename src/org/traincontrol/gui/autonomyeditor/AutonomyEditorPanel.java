@@ -3926,7 +3926,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Whether a tool or a half-made gesture is waiting for a click, which a press on a train then belongs to. */
     public boolean isAToolArmed()
     {
-        return anythingIsArmed();
+        return anythingIsArmed() || pickReturning;
     }
 
     /** Whether a run holds the setup, asked without saying anything: a drag is simply not offered then (FR-160). */
