@@ -3,9 +3,13 @@ package org.traincontrol.gui.widgets;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 
@@ -30,6 +34,31 @@ public class testTilePen
         draw.accept(new TilePen(g, s));
         g.dispose();
         return image;
+    }
+
+    /** A family's square of {@code kind} in {@code state}, unturned, {@code s} pixels. */
+    static BufferedImage drawn(TileArt.Family art, String kind, int state, int s)
+    {
+        return drawn(s, p -> art.draw(p, kind, state));
+    }
+
+    /** The family draws each of {@code kinds} and none of {@code others}, space-separated. */
+    static void draws(TileArt.Family art, String kinds, String others)
+    {
+        for (String kind : kinds.split(" ")) assertTrue(art.draws(kind), kind);
+        for (String kind : others.split(" ")) assertFalse(art.draws(kind), kind);
+    }
+
+    /** Each pixel "x,y" in {@code spec} has the ARGB color in hex after it. */
+    static void argb(BufferedImage image, String what, String spec)
+    {
+        Matcher m = Pattern.compile("([0-9]+),([0-9]+) ([0-9a-f]+)").matcher(spec);
+
+        while (m.find())
+        {
+            int at = image.getRGB(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+            assertEquals(Integer.toHexString(at), m.group(3), what + ": " + m.group());
+        }
     }
 
     /** Each pixel "x,y" in {@code spec} has the color of the CODES letter after it. */
@@ -126,12 +155,37 @@ public class testTilePen
     /**
      * An arrowhead is a filled triangle from the middle of its base to its tip, {@code half} wide each side at the base.
      *
-     * MUTATION: in `TilePen.arrow`, put the base's corners `half / 2` from its middle.
+     * MUTATION: in `TilePen.head`, put the base's corners `half / 2` from its middle.
      */
     @Test
     public void testAnArrowheadNarrowsToItsTip()
     {
         pixels(drawn(60, p -> p.arrow(Color.RED, 10, 30, 50, 30, 10)), "an arrowhead from 10 to 50 at 60",
             "12,21 R 12,38 R 45,30 R 12,19 . 9,30 . 51,30 . 40,25 .");
+    }
+
+    /**
+     * A solid fill covers each pixel by its share of a 16 x 16 grid of points, the same on every Java; with levels the
+     * share snaps to 0, 0.4, 0.6 or 1, as a black or white disc's edge does from 46 px, so it takes the dash grays.
+     *
+     * MUTATION: in `TilePen.solid`, ignore `levels`; or in `TilePen.disc`, give the levels at every size.
+     */
+    @Test
+    public void testASolidFillCoversEachPixelByItsShare()
+    {
+        List<Integer> alphas = Arrays.asList(0, 0x66, 0x99, 0xff);
+        Rectangle2D half = new Rectangle2D.Double(0, 0, 10.5, 4), quarter = new Rectangle2D.Double(0, 0, 10.25, 4);
+        argb(drawn(60, p -> p.solid(Color.BLACK, half, false)), "half", "9,1 ff000000 10,1 80000000 11,1 0");
+        argb(drawn(60, p -> p.solid(Color.BLACK, quarter, false)), "a quarter", "10,1 40000000");
+        argb(drawn(60, p -> p.solid(Color.BLACK, half, true)), "half, in levels", "10,1 99000000");
+        argb(drawn(60, p -> p.solid(Color.BLACK, quarter, true)), "a quarter, in levels", "10,1 66000000");
+
+        for (int s : new int[] {30, 46})
+        {
+            BufferedImage disc = drawn(s, p -> p.disc(Color.BLACK, s / 2.0, s / 2.0, s / 3.3));
+            boolean levels = true;
+            for (int i = 0; i < s * s; i++) levels &= alphas.contains(disc.getRGB(i % s, i / s) >>> 24);
+            assertEquals(levels, s >= 46, "a black disc's edge in levels at " + s);
+        }
     }
 }

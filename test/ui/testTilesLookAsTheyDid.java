@@ -4,6 +4,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -32,6 +33,9 @@ public class testTilesLookAsTheyDid
 
     /** The switch family's rows, for its own contact sheet (B). */
     private static final List<String[]> switches = new ArrayList<>();
+
+    /** The sensor and device families' rows, for sheet C. */
+    private static final List<String[]> devices = new ArrayList<>();
 
     private static void looksAsItDid(String kind, int states) throws Exception
     {
@@ -64,8 +68,11 @@ public class testTilesLookAsTheyDid
         folder.mkdirs();
         Files.write(new File(folder, "track-match.tsv").toPath(), numbers, StandardCharsets.UTF_8);
         track.removeAll(switches);
+        track.removeAll(devices);
         TileMatch.sheet(new File(folder, "A-track.png"), 'A', "Track", track);
         if (!switches.isEmpty()) TileMatch.sheet(new File(folder, "B-switches.png"), 'B', "Switches", switches);
+        if (!devices.isEmpty()) TileMatch.sheet(new File(folder, "C-sensors.png"), 'C',
+            "Sensors, signal, route, turntable", devices);
     }
 
     /** MUTATION: make the rail 2 px wider in `TilePen` (`h = ... + 2`). */
@@ -420,6 +427,21 @@ public class testTilesLookAsTheyDid
             .map(kind -> new Object[] {kind}).toArray(Object[][]::new);
     }
 
+    /** As looksAsItDid, its rows going on a family's own sheet instead of the track sheet. */
+    private static void looksAsItDidOn(List<String[]> sheet, String kind, int states) throws Exception
+    {
+        int from = track.size();
+
+        try
+        {
+            looksAsItDid(kind, states);
+        }
+        finally
+        {
+            sheet.addAll(track.subList(from, track.size()));
+        }
+    }
+
     /**
      * Each switch kind looks as it did in each of its states, one run per kind; its rows go on the switch family's
      * sheet (B).
@@ -430,15 +452,38 @@ public class testTilesLookAsTheyDid
     @Test(dataProvider = "switchKinds")
     public void testEachSwitchKindLooksAsItDid(String kind) throws Exception
     {
-        int from = track.size(), states = kind.equals("threeway") ? 3 : kind.startsWith("custom_perm") ? 1 : 2;
+        looksAsItDidOn(switches, kind, kind.equals("threeway") ? 3 : kind.startsWith("custom_perm") ? 1 : 2);
+    }
 
-        try
-        {
-            looksAsItDid(kind, states);
-        }
-        finally
-        {
-            switches.addAll(track.subList(from, track.size()));
-        }
+    /** The kinds of the 1c family a claim names (FR-232), one run each. */
+    @DataProvider
+    public static Object[][] familyKinds(Method claim)
+    {
+        String kinds = claim.getName().contains("Sensor") ? "s88 s88_curve s88_double_curve" : "signal route turntable";
+        return Arrays.stream(kinds.split(" ")).map(kind -> new Object[] {kind}).toArray(Object[][]::new);
+    }
+
+    /**
+     * Each sensor kind (SensorArt, FR-232 1c) looks as it did, free and occupied, one run per kind; sheet C.
+     *
+     * MUTATION: in `SensorArt.draw`, make the straight ring's inside 1 unit smaller (`8.04`) or leave out the dark line
+     * across the curves' dash; or in `TilePen.disc`, give no disc the levels: that kind's run fails.
+     */
+    @Test(dataProvider = "familyKinds")
+    public void testEachSensorKindLooksAsItDid(String kind) throws Exception
+    {
+        looksAsItDidOn(devices, kind, 2);
+    }
+
+    /**
+     * The signal, the route and the turntable (DeviceArt, FR-232 1c) look as they did, one run per kind; sheet C.
+     *
+     * MUTATION: light the red lamp at the right end in `DeviceArt.signal`, draw the lit route at 30 as the larger ones
+     * (`small = false`), or in `DeviceArt.turntable` leave out the pit or the spokes' clamp: that kind's run fails.
+     */
+    @Test(dataProvider = "familyKinds")
+    public void testEachDeviceKindLooksAsItDid(String kind) throws Exception
+    {
+        looksAsItDidOn(devices, kind, kind.equals("turntable") ? 1 : 2);
     }
 }

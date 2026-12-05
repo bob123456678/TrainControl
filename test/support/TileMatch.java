@@ -38,7 +38,8 @@ public final class TileMatch
     private static final int WHITE = 0xffffff;
 
     /** Today's 46 is the 60 art scaled smooth: these kinds' classes at 46 are held against TileArt's 60 scaled so. */
-    private static final List<String> SMOOTHED = Arrays.asList("tunnel", "end", "link");
+    private static final List<String> SMOOTHED = Arrays.asList("tunnel", "end", "link", "s88", "s88_curve",
+        "s88_double_curve", "turntable", "route");
 
     private TileMatch()
     {
@@ -62,6 +63,11 @@ public final class TileMatch
             case "running_train_shape": return new int[] {0x000000};
             case "switch_left": case "switch_right": case "switch_y": case "threeway": case "crossswitch":
             case "custom_scissors": return new int[] {0x000000, 0x666666, 0x999999, 0xcccccc};
+            case "s88": case "s88_curve": case "s88_double_curve":
+                return new int[] {0x000000, 0x666666, 0x999999, 0xffff00, 0xe60000};
+            case "signal": return new int[] {0x000000, 0x666666, 0x00ff00, 0xff0000};
+            case "route": return new int[] {0x000000, 0xffff00};
+            case "turntable": return new int[] {0x000000, 0x666666, 0x999999, 0xe6e6e6};
             default: return new int[] {0x000000, 0x666666, 0x999999};
         }
     }
