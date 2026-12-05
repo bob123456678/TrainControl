@@ -483,6 +483,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Station Settings` flickered and grew taller just after it appeared when you opened it for a station in the autonomy editor.
             - Fixed a bug where the `May arrive from` boxes stood far apart when you opened `Station Settings` for a station trains can enter from two sides.
             - Fixed a bug where the prompt disappeared after a refused square when you picked the squares for `Unavailable while` on the diagram.
+            - Fixed a bug where a click on the diagram could change a track's direction when you stopped picking a guard signal or an `Unavailable while` station and clicked again right away.
             - Fixed a bug where autonomy stayed busy, so no train could be started, sent home or moved, when you agreed to stop the trains to load a configuration that then could not be loaded.
             - Fixed a bug where TrainControl said a stop was already requested, and `Return Home` then ran anyway, when you used `Gracefully Stop Autonomy` while `Return Home` was planning or a train you sent by hand was running.
             - Fixed a bug where a train could set off over a switch the Central Station was still about to throw the other way when an earlier journey ended with its commands still queued, such as after a route gave up, a Stop, a power change, a reconnect or a reload in autonomy.

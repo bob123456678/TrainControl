@@ -1245,6 +1245,167 @@ public class testTheAutonomyEditorsTriageNotes
         }
     }
 
+    /**
+     * No click between a guard or Unavailable while pick's end by a right-click and its window's return edits
+     * (fix315k): a left click on a square a click turns, 150 ms later as the guard flow validator clicked or queued in
+     * the same turn, changes no direction, in memory or after Save, and a right-click then opens no menu.
+     *
+     * MUTATION: drop `pickReturning` from `tileClicked`'s first line, and this fails; from `tileRightClicked`'s, and its
+     * menu check fails.
+     */
+    @Test(timeOut = 240000)
+    public void testNoClickAsAPickEndsTurnsAnArrow() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey track = aSquareAClickTurns();
+        org.traincontrol.base.LayoutDiagramComponent part = Components.onTheEventThread(() -> session.getGraph().getTiles().get(track));
+        java.util.Map<String, Object> before = directions(session);
+
+        for (String pick : new String[] {"guard", "Unavailable while"})
+        {
+            String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
+
+            for (String when : new String[] {"150 ms later", "queued in the same turn"})
+            {
+                String at = pick + ", a click " + when;
+                StationSettingsWindow window = StationDoors.open(panel, station);
+                javax.swing.JPopupMenu menu = null;
+
+                awaitAClickFor(pick, title, window);
+
+                try
+                {
+                    if (when.startsWith("queued")) Components.onTheEventThread(() ->
+                    {
+                        panel.tileRightClicked(track, part, editor, 1, 1);
+                        panel.tileClicked(track, part, false);
+
+                        return null;
+                    });
+                    else
+                    {
+                        Component square = support.AskingWindows.awaitTileIn(frozen.ui, editor, track);
+
+                        support.Mouse.rightClick(square, 300);
+                        Thread.sleep(150);
+                        support.Mouse.click(square);
+                        menu = support.Mouse.rightClick(square, 1000);
+                    }
+
+                    Components.drain(8);
+                    assertTrue(showingTitled(title), at + ": precondition: the window came back");
+                }
+                finally
+                {
+                    support.AskingWindows.closeEveryDialog();
+                    Components.settle();
+                }
+
+                assertEquals(directions(session), before, at + ": a direction changed");
+                assertNull(menu, at + ": a right-click opened a menu");
+            }
+        }
+
+        assertEquals(directions(frozen.saveAndReadBack(editor)), before, "a direction changed in the saved setup");
+    }
+
+    /**
+     * A pick ended by a right-click brings no window back once Station Settings, back on screen for that moment, has
+     * closed by its close box or with the editor (fix315k); a click afterward edits as before.
+     *
+     * MUTATION: in `askAgainOnceDone`, reopen without asking `openOn` again, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testNoPickWindowComesBackOverAClosedStationSettings() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey track = aSquareAClickTurns();
+        org.traincontrol.base.LayoutDiagramComponent part = Components.onTheEventThread(() -> session.getGraph().getTiles().get(track));
+
+        for (String pick : new String[] {"guard", "Unavailable while"})
+        {
+            String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
+
+            for (String route : new String[] {"close box", "editor closed"})
+            {
+                String at = pick + ", " + route;
+
+                if (editor == null) openTheEditor();
+
+                StationSettingsWindow window = StationDoors.open(panel, station);
+
+                awaitAClickFor(pick, title, window);
+
+                // Closed in the same turn, as a click on its close box or the editor's Cancel queued before the window's return
+                boolean shown = Components.onTheEventThread(() ->
+                {
+                    panel.tileRightClicked(track, part, editor, 1, 1);
+                    boolean was = window.isShowing();
+
+                    if (route.equals("close box")) window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                    else editor.dispose();
+
+                    return was;
+                });
+
+                assertTrue(shown, at + ": precondition: Station Settings is on screen as the pick ends");
+
+                if (!route.equals("close box"))
+                {
+                    support.FrozenEditor.dispose(editor);
+                    editor = null;
+                }
+
+                Components.drain(8);
+
+                try
+                {
+                    assertFalse(showingTitled(title), at + ": the window came back");
+                }
+                finally
+                {
+                    support.AskingWindows.closeEveryDialog();
+                }
+
+                if (editor == null) continue;
+
+                java.util.Map<String, Object> was = directions(session);
+
+                Components.onTheEventThread(() -> { panel.tileClicked(track, part, false); return null; });
+
+                assertNotEquals(directions(session), was, at + ": a click afterward edits nothing");
+
+                frozen.putBack();
+            }
+        }
+    }
+
+    /** Every square's stored direction, in the setup's own words. */
+    private static java.util.Map<String, Object> directions(AutonomySession of)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            org.json.JSONObject shared = of.snapshotSetup().optJSONObject("shared");
+            org.json.JSONObject all = shared == null ? null : shared.optJSONObject("tileDirections");
+
+            return all == null ? new java.util.TreeMap<>() : new java.util.TreeMap<>(all.toMap());
+        });
+    }
+
+    /** A square on the page that a plain click turns. */
+    private TileKey aSquareAClickTurns()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (TileKey k : session.getGraph().getTiles().keySet())
+            {
+                if (PAGE.equals(k.getPage()) && panel.clickChangesDirections(k)) return k;
+            }
+
+            return null;
+        });
+    }
+
     /** Starts a guard or Unavailable while pick from Station Settings, as its window's Pick on the Diagram does. */
     private JDialog awaitAClickFor(String pick, String title, StationSettingsWindow window) throws Exception
     {
