@@ -4464,6 +4464,82 @@ public class AutonomySession
         setPointProperty(tile, Point.RUN_THROUGH, runsThrough ? null : Boolean.FALSE);
     }
 
+    /** Sets everything a preset names (FR-176); a square becoming a station must already have a name. */
+    public void applyPreset(TileKey tile, StationPreset preset)
+    {
+        setStopsAndRunsThrough(tile, preset.stops, preset.runsThrough);
+        if (preset.fullAutonomy != null) setAutoDestination(tile, preset.fullAutonomy);
+        setTurning(tile, preset.may, preset.must);
+    }
+
+    /** The turning answer, clearing both flags and writing only what is meant, so "may" and "must" agree. */
+    public void setTurning(TileKey tile, boolean may, boolean must)
+    {
+        setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, may && !must);
+        setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, must ? Boolean.TRUE : null);
+    }
+
+    /** Opens or shuts one side of a station to arriving trains, stored as barred sides so a new side arrives open. */
+    public void setArrivalAllowed(TileKey tile, Side side, boolean allowed)
+    {
+        Set<Side> barred = new LinkedHashSet<>(getBarredArrivals(tile));
+        if (allowed) barred.remove(side);
+        else barred.add(side);
+        setBarredArrivals(tile, barred);
+    }
+
+    /**
+     * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
+     * `Layout.fromJSON` invalidates the whole configuration on a negative one.
+     * @param key the point property being written
+     * @param value the number typed
+     * @return the sentence to show, already translated, or null when the number is fine
+     */
+    public static String whyNotThisNumber(String key, int value)
+    {
+        if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
+        return null;
+    }
+
+    /**
+     * Stores a whole-number point property, `unset` as nothing.
+     * @return why it was refused, with nothing written, or null
+     */
+    public String setPointNumber(TileKey tile, String key, int value, int unset)
+    {
+        String refused = whyNotThisNumber(key, value);
+        if (refused == null) setPointProperty(tile, key, value == unset ? null : value);
+        return refused;
+    }
+
+    /** The speed multiplier as a percentage; the model stores a factor in (0, 2] and refuses anything else. */
+    public int getSpeedPercent(TileKey tile)
+    {
+        Object stored = getPointProperty(tile, "speedMultiplier");
+        return stored instanceof Number ? (int) Math.round(((Number) stored).doubleValue() * 100) : 100;
+    }
+
+    /**
+     * Sets the speed multiplier as a percentage; 100% is the default, stored as nothing.
+     * @return why it was refused, with nothing written, or null
+     */
+    public String setSpeedPercent(TileKey tile, int percent)
+    {
+        if (percent <= 0 || percent > 200) return I18n.t("autolayout.ui.errorInvalidSpeedMultiplier");
+        setPointProperty(tile, "speedMultiplier", percent == 100 ? null : percent / 100.0);
+        return null;
+    }
+
+    /**
+     * Which locomotive calls this point home, or null.  One: Point.homeLoc is a single String, and an array would be
+     * read by parseAuto as the literal text ["BR 111"].
+     */
+    public String getHome(TileKey tile)
+    {
+        Object stored = getPointProperty(tile, "home");
+        return stored instanceof String && !((String) stored).trim().isEmpty() ? (String) stored : null;
+    }
+
     /** Which trains a square's list applies to (FR-111); the three share one list. */
     public enum WhichTrains
     {
@@ -5274,17 +5350,24 @@ public class AutonomySession
      */
     public boolean setGlobal(String key, Object value) throws IOException
     {
-        JSONObject configuration = activeConfiguration();
-
-        if (configuration == null) return false;
-
-        if (!configuration.has("globals")) configuration.put("globals", new JSONObject());
-
-        configuration.getJSONObject("globals").put(key, value);
-
+        if (!putGlobal(key, value)) return false;
         saveWithoutReconciling();
-
         return true;
+    }
+
+    /** `setGlobal` without the save, for a caller that saves later; false when no configuration is active. */
+    boolean putGlobal(String key, Object value)
+    {
+        JSONObject configuration = activeConfiguration();
+        if (configuration == null) return false;
+        storedGlobals(configuration).put(key, value);
+        return true;
+    }
+
+    /** The active configuration's stored globals, or null when none is active. */
+    JSONObject activeGlobals()
+    {
+        return activeSection("globals");
     }
 
     /**

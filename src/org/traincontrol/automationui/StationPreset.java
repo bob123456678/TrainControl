@@ -1,6 +1,5 @@
-package org.traincontrol.gui.autonomyeditor;
+package org.traincontrol.automationui;
 
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 
 /**
@@ -18,13 +17,20 @@ public enum StationPreset
         false),
     OFF("autosetup.ui.presetOff", "autosetup.ui.presetOffTip", false, true, null, false, false);
 
-    final String labelKey;
-    final String tipKey;
-    final boolean stops;
-    final boolean runsThrough;
-    final Boolean fullAutonomy;
-    final boolean may;
-    final boolean must;
+    /** The message keys of its button and tooltip. */
+    public final String labelKey;
+    /** The tooltip's key. */
+    public final String tipKey;
+    /** Trains stop here. */
+    public final boolean stops;
+    /** Trains run through. */
+    public final boolean runsThrough;
+    /** May choose this station, or null where the preset leaves it alone. */
+    public final Boolean fullAutonomy;
+    /** Trains may change direction here. */
+    public final boolean may;
+    /** Trains must change direction here. */
+    public final boolean must;
 
     StationPreset(String labelKey, String tipKey, boolean stops, boolean runsThrough, Boolean fullAutonomy, boolean may,
         boolean must)
@@ -39,7 +45,7 @@ public enum StationPreset
     }
 
     /** The preset this square's settings match, however they got there, or null. */
-    static StationPreset matching(AutonomySession session, TileKey tile)
+    public static StationPreset matching(AutonomySession session, TileKey tile)
     {
         StationBoxes boxes = StationBoxes.of(session, tile);
 
