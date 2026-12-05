@@ -468,6 +468,35 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         assertTrue(shared.isEmpty(), "the sample has two sensors on one address: " + shared);
     }
 
+    /**
+     * Each square answers the run it lies in, and a square in no run answers none: `runOf` and `runs` agree on every
+     * square of the sample.
+     *
+     * MUTATION: leave each run's last square out of `runOf`'s index, and this fails.
+     */
+    @Test
+    public void testEverySquareFindsTheRunItLiesIn() throws Exception
+    {
+        org.traincontrol.automationui.TileGraph graph = session.getGraph();
+        int inARun = 0;
+
+        for (TileKey square : graph.getTiles().keySet())
+        {
+            org.traincontrol.automationui.TileGraph.Run lies = null;
+
+            for (org.traincontrol.automationui.TileGraph.Run run : graph.runs().values())
+            {
+                if (lies == null && run.getTiles().contains(square)) lies = run;
+            }
+
+            if (lies != null) inARun++;
+
+            assertTrue(graph.runOf(square) == lies, square + " answers the run " + graph.runOf(square) + ", not " + lies);
+        }
+
+        assertTrue(inARun > 10, "only " + inARun + " squares lie in a run, so this checked almost nothing");
+    }
+
     /** A square of the sample's only page. */
     private static TileKey square(int x, int y)
     {

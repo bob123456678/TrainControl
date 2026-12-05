@@ -1581,6 +1581,9 @@ public class TileGraph
     /** This diagram's runs, found once: they are the diagram's alone, and a graph is one diagram. */
     private Map<TileKey, Run> runs;
 
+    /** Each run tile's run, found with `runs`. */
+    private Map<TileKey, Run> runByTile;
+
     /**
      * Every run of plain track, keyed by the tile that speaks for it: one tile in each run is set and the rest follow.
      * Computed from the diagram alone, never from the reduction (edges come and go as directions are set, and the
@@ -1592,6 +1595,7 @@ public class TileGraph
         if (runs != null) return runs;
 
         Map<TileKey, Run> out = new LinkedHashMap<>();
+        Map<TileKey, Run> byTile = new HashMap<>();
 
         Set<TileKey> seen = new LinkedHashSet<>();
 
@@ -1608,9 +1612,14 @@ public class TileGraph
             TileKey endA = walk(chain, tile, route.getA(), seen, false);
             TileKey endB = walk(chain, tile, route.getB(), seen, true);
 
-            out.put(chain.getFirst(), new Run(endA, endB, new ArrayList<>(chain)));
+            Run run = new Run(endA, endB, new ArrayList<>(chain));
+
+            out.put(chain.getFirst(), run);
+
+            for (TileKey each : chain) byTile.putIfAbsent(each, run);
         }
 
+        runByTile = byTile;
         runs = Collections.unmodifiableMap(out);
 
         return runs;
@@ -1619,12 +1628,9 @@ public class TileGraph
     /** The run a square belongs to, or null for a square that is no plain track. */
     public Run runOf(TileKey tile)
     {
-        for (Run run : runs().values())
-        {
-            if (run.getTiles().contains(tile)) return run;
-        }
+        runs();
 
-        return null;
+        return runByTile.get(tile);
     }
 
     /** Whether a square is a piece of plain track that can belong to a run. */
