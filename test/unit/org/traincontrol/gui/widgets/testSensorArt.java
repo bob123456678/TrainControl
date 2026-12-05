@@ -1,6 +1,8 @@
 package org.traincontrol.gui.widgets;
 
 import java.awt.image.BufferedImage;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 
@@ -21,13 +23,12 @@ public class testSensorArt
     /** Each pixel "x,y" in {@code spec} has the ARGB color in hex after it. */
     static void argb(BufferedImage image, String what, String spec)
     {
-        String[] words = spec.split(" ");
+        Matcher m = Pattern.compile("([0-9]+),([0-9]+) ([0-9a-f]+)").matcher(spec);
 
-        for (int i = 0; i < words.length; i += 2)
+        while (m.find())
         {
-            String[] xy = words[i].split(",");
-            int at = image.getRGB(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
-            assertEquals(Integer.toHexString(at), words[i + 1], what + " at (" + words[i] + ")");
+            int at = image.getRGB(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+            assertEquals(Integer.toHexString(at), m.group(3), what + ": " + m.group());
         }
     }
 

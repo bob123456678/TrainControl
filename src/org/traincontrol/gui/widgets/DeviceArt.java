@@ -26,9 +26,10 @@ final class DeviceArt implements TileArt.Family
     /** A head on a post beside the track, lit at its right end (green) or left (red), over a bar of that color. */
     private static void signal(TilePen p, Color aspect)
     {
+        int bar = (p.s - p.hin) / 2;
         p.rails("WE");
         p.g.setColor(aspect);
-        p.g.fill(new Rectangle2D.Double(p.u(15), (p.s - p.hin) / 2, p.u(30), p.hin));
+        p.g.fill(new Rectangle2D.Double(p.u(15), bar, p.u(30), p.hin));
         p.g.setColor(Color.BLACK);
         p.g.fill(new RoundRectangle2D.Double(p.u(12), p.u(2), p.u(36), p.u(18), p.u(18), p.u(18)));
         p.g.fill(new Rectangle2D.Double(p.u(56), p.u(2), p.u(4), p.u(18)));

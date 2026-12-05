@@ -7,7 +7,7 @@ final class SensorArt implements TileArt.Family
     @Override
     public boolean draws(String kind)
     {
-        return kind.equals("s88") || kind.equals("s88_curve") || kind.equals("s88_double_curve");
+        return kind.startsWith("s88"); // s88, s88_curve, s88_double_curve
     }
     @Override
     public void draw(TilePen p, String kind, int state)
@@ -39,10 +39,7 @@ final class SensorArt implements TileArt.Family
             arrow(p, 'W', 45, base);
         }
     }
-    /**
-     * An arrow in from edge {@code from} along {@code across}: a shaft from 2 units in to {@code base}, then its head.
-     * The shaft's sides and start sit on whole pixels; one centered on a pixel's middle stays soft, as the 30 art's.
-     */
+    /** An arrow in from edge {@code from} at {@code across}: a shaft on whole pixels (soft on a middle), a head. */
     private static void arrow(TilePen p, char from, double across, double base)
     {
         double c = p.u(across), w = Math.round(p.u(4)), top = Math.round(p.u(2)) * 60.0 / p.s;
