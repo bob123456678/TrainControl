@@ -1644,25 +1644,9 @@ public final class HomeStaging
      */
     private boolean canGetHome(Locomotive loc, Point from, Point home)
     {
-        if (home == null) return false;
-
-        if (home.getBlock() == null || home.getLayout() == null) return canRest(loc, home) && connected(from, home);
-
-        boolean sawACopy = false;
-
         // Every copy, or those facing the way a held home faces: a home reachable only turned round would pass and cost
         // budget.
-        for (Point copy : homeCopiesOf(home))
-        {
-            if (!home.getBlock().equals(copy.getBlock())) continue;
-
-            sawACopy = true;
-
-            if (canRest(loc, copy) && connected(from, copy)) return true;
-        }
-
-        // A block naming no copies cannot be answered by looking at them.
-        return sawACopy ? false : (canRest(loc, home) && connected(from, home));
+        return homeCopiesOf(home).stream().anyMatch(copy -> canRest(loc, copy) && connected(from, copy));
     }
 
     /**
@@ -1671,23 +1655,7 @@ public final class HomeStaging
      */
     private static boolean canRestOnSquare(Locomotive loc, Point at)
     {
-        if (at == null) return false;
-
-        if (at.getBlock() == null || at.getLayout() == null) return canRest(loc, at);
-
-        boolean sawACopy = false;
-
-        for (Point copy : at.getLayout().getPoints())
-        {
-            if (!at.getBlock().equals(copy.getBlock())) continue;
-
-            sawACopy = true;
-
-            if (canRest(loc, copy)) return true;
-        }
-
-        // A block naming no copies cannot be answered by looking at them.
-        return sawACopy ? false : canRest(loc, at);
+        return at != null && copiesOf(at).stream().anyMatch(copy -> canRest(loc, copy));
     }
 
     /**
@@ -1721,15 +1689,9 @@ public final class HomeStaging
     /** The other points the planner treats as one piece of track with this one: block copies and sensor siblings. */
     private List<Point> sameTrackAs(Point track)
     {
-        List<Point> out = new ArrayList<>();
+        List<Point> out = new ArrayList<>(copiesOf(track));
 
-        if (track.getBlock() != null && track.getLayout() != null)
-        {
-            for (Point copy : track.getLayout().getPoints())
-            {
-                if (!copy.equals(track) && track.getBlock().equals(copy.getBlock())) out.add(copy);
-            }
-        }
+        out.remove(track);
 
         if (track.getS88() != null)
         {

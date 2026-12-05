@@ -4792,6 +4792,20 @@ public class testHomeStaging
     }
 
     /**
+     * No square is no home: the editor's question about nothing answers with the refusal, not an exception.
+     *
+     * MUTATION: drop `at != null &&` from `HomeStaging.canRestOnSquare` and this throws.
+     */
+    @Test
+    public void testNoSquareIsNoHome() throws Exception
+    {
+        load(twoStationCopiesAndASiding());
+
+        assertEquals(HomeStaging.whyNotAHome(loc(LOC_A), null), "autolayout.errorHomeCannotRestHere",
+            "asked about no square, the home check threw or accepted it");
+    }
+
+    /**
      * A home is a SQUARE; the facing is no part of it (MT-165).  Adam: "so the home should just be the logical point,
      * and the direction is wherever the locomotive was facing when it started moving."
      *
