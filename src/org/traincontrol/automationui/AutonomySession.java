@@ -4311,6 +4311,12 @@ public class AutonomySession
         return Boolean.TRUE.equals(getPointProperty(tile, AutonomyBuilder.MUST_REVERSE));
     }
 
+    /** Whether `mayTurnTiles` holds this square, asked without building the set. */
+    public boolean isMayTurn(TileKey tile)
+    {
+        return reducer != null && reducer.getPoints().containsKey(tile) && isTurnAround(tile) && !isMustTurnAround(tile);
+    }
+
     /** Where a run may change direction: reversible minus compulsory; one source for the path test and reachability. */
     public Set<TileKey> mayTurnTiles()
     {
@@ -5410,7 +5416,7 @@ public class AutonomySession
         noTurn.remove(to);
         noTurn.addAll(shutTiles());
 
-        Set<TileKey> turnAtTheStart = mayTurnTiles().contains(from) ? Collections.singleton(from)
+        Set<TileKey> turnAtTheStart = isMayTurn(from) ? Collections.singleton(from)
             : Collections.<TileKey>emptySet();
 
         return reducer.findPath(from, to, turnAtTheStart, mandatoryTurnTiles(), barredArrivals(), noTurn,

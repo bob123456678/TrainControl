@@ -750,7 +750,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
      */
     private boolean mayTurnHere()
     {
-        return session != null && station != null && session.mayTurnTiles().contains(station);
+        return session != null && station != null && session.isMayTurn(station);
     }
 
     /**

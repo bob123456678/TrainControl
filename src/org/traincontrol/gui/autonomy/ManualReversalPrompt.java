@@ -189,7 +189,7 @@ public final class ManualReversalPrompt
                     session.getStationIndex() == null ? null
                         : session.getStationIndex().squareOf(at.getName());
 
-                return square != null && session.mayTurnTiles().contains(square);
+                return square != null && session.isMayTurn(square);
             }
         };
     }

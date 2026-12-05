@@ -370,7 +370,7 @@ public final class DiagramTrainKeys
     private boolean mayTurnHere(TileGraph.TileKey tile)
     {
         return ui.getAutonomySession() != null && tile != null
-            && ui.getAutonomySession().mayTurnTiles().contains(tile);
+            && ui.getAutonomySession().isMayTurn(tile);
     }
 
     /** The copy of a square a train facing this way stands on, preferring one that does not turn it; null if none. */
