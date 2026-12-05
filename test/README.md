@@ -4,7 +4,7 @@ The folders, by what a test is FOR rather than by what it happens to import.
 
 | Folder | What lives there | Files |
 |---|---|---|
-| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 200 |
+| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 201 |
 | `ui/` | Drives a window or a Swing component. Needs a display, or tests view logic. | 150 |
 | `regression/` | Written for one named defect, to stop it coming back. | 165 |
 | `unit/` | Unit tests: one class through its own API, with no window, station, port or railway. All run in one JVM. | 18 |

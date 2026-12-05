@@ -93,6 +93,14 @@ public class SegmentedControl extends JPanel
         return themeColor(new Color(0x26, 0x75, 0xBF), "Component.accentColor", "Button.default.background");
     }
 
+    /** The fill a segment wears out of the plain state: the accent when chosen, else pressed or hover, null when plain. */
+    public static Color stateFill(JToggleButton b)
+    {
+        if (b.isSelected()) return accent();
+        if (b.getModel().isPressed()) return themeColor(null, "Button.pressedBackground");
+        return b.getModel().isRollover() ? themeColor(null, "Button.hoverBackground") : null;
+    }
+
     @Override
     protected void paintChildren(Graphics g)
     {
@@ -157,11 +165,8 @@ public class SegmentedControl extends JPanel
             {
                 ImageUtil.antialias(g2);
 
-                Color fill = themeColor(Color.WHITE, "Button.background");
-
-                if (isSelected()) fill = chosenColor();
-                else if (getModel().isPressed()) fill = themeColor(fill, "Button.pressedBackground");
-                else if (getModel().isRollover()) fill = themeColor(fill, "Button.hoverBackground");
+                Color fill = stateFill(this);
+                if (fill == null) fill = themeColor(Color.WHITE, "Button.background");
 
                 // The control's oval, in this segment's own coordinates, keeps the end segments round
                 g2.clip(AffineTransform.getTranslateInstance(-getX(), -getY()).createTransformedShape(oval(0)));

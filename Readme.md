@@ -470,6 +470,7 @@ Tab icons provided by Freepik.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
+            - The address ranges at the top of the `Keyboard` tab now look like one bar, with the chosen range filled in blue, so they no longer look like the keys you press.
 * v3.1.5
     - New Features
         - Autonomy
