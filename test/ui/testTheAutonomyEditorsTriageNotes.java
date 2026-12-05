@@ -1248,7 +1248,7 @@ public class testTheAutonomyEditorsTriageNotes
     /**
      * No click between a guard or Unavailable while pick's end by a right-click and its window's return edits
      * (fix315k): a left click on a square a click turns, 150 ms later as the guard flow validator clicked or queued in
-     * the same turn, changes no direction, in memory or after Save, and a right-click then opens no menu.
+     * the same turn, changes no direction, in memory or saved, and a right-click then opens no menu.
      *
      * MUTATION: drop `pickReturning` from `tileClicked`'s first line, and this fails; from `tileRightClicked`'s, and its
      * menu check fails.
@@ -1306,7 +1306,13 @@ public class testTheAutonomyEditorsTriageNotes
             }
         }
 
-        assertEquals(directions(frozen.saveAndReadBack(editor)), before, "a direction changed in the saved setup");
+        // Saved as the editor's Save writes, then read back; not the button, which also stands every train on the railway
+        assertTrue(Components.onTheEventThread(panel::save), "precondition: the setup did not save");
+
+        AutonomySession saved = new AutonomySession(frozen.sandbox.getFolder());
+
+        saved.open(support.LayoutSandbox.wiredPages(frozen.model));
+        assertEquals(directions(saved), before, "a direction changed in the saved setup");
     }
 
     /**
@@ -1378,6 +1384,60 @@ public class testTheAutonomyEditorsTriageNotes
                 frozen.putBack();
             }
         }
+    }
+
+    /**
+     * A guard on another page, as one typed by address may be, names that page in its row; one on the station's own page
+     * reads as before (D364).
+     *
+     * MUTATION: in `EditorSignals.whereIs`, always answer the square alone, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAGuardOnAnotherPageNamesItsPage() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey here = aSignalOn(true);
+        TileKey there = aSignalOn(false);
+
+        assertNotNull(there, "precondition: no signal with an address on another page");
+        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
+
+        StationSettingsWindow window = StationDoors.open(panel, station);
+        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+        javax.swing.JList<?> list = Components.inside(guard, javax.swing.JList.class);
+        List<String> rows = Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+
+            for (int i = 0; i < list.getModel().getSize(); i++) out.add(String.valueOf(list.getModel().getElementAt(i)));
+
+            return out;
+        });
+
+        assertEquals(rows, java.util.Arrays.asList(row(here, session.describeTile(here)),
+            row(there, I18n.f("autosetup.ui.signalOnPage", session.describeTile(there), there.getPage()))), "the guard rows");
+    }
+
+    private static String row(TileKey signal, String where)
+    {
+        return I18n.f("autosetup.ui.signalListEntry", Components.onTheEventThread(() -> session.getGraph().getTiles().get(signal).getAddress()), where);
+    }
+
+    /** A signal with an address on the page, or on another page. */
+    private static TileKey aSignalOn(boolean thisPage)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.util.Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> each : session.getGraph().getTiles().entrySet())
+            {
+                boolean signal = each.getValue().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.SIGNAL
+                    && each.getValue().getAccessory() != null;
+
+                if (signal && PAGE.equals(each.getKey().getPage()) == thisPage) return each.getKey();
+            }
+
+            return null;
+        });
     }
 
     /** Every square's stored direction, in the setup's own words. */
