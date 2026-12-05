@@ -4,7 +4,6 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -15,16 +14,10 @@ import support.TileMatch;
  * The squares TileArt draws look as today's pictures did (FR-232, D305), held against the pictures kept in
  * test/fixtures/tiles: in every state and turn at 30, 46, 60 and 120 pixels, the ink masks overlap by IoU 0.90 at 60
  * and 120 and 0.85 at 30 and 46, and each color class, today's colors ruled (D303), covers within 15% of today's area
- * with its centroid within 1 pixel.  Writes every number and a contact sheet to TC_SCRATCH.
+ * with its centroid within 1 pixel, drawn in that color.  Writes every number and a contact sheet to TC_SCRATCH.
  */
 public class testTilesLookAsTheyDid
 {
-    /**
-     * At 46 today's picture is the 60 art smoothed down: around the tunnel's portal, the end's bar and the link's box
-     * the blends sort into other colors' classes, so there only the IoU is held; the colors are the 60 art's, held at 60.
-     */
-    private static final List<String> SMOOTHED = Arrays.asList("tunnel", "end", "link");
-
     private static final List<String> numbers = new ArrayList<>();
 
     private static final List<String[]> track = new ArrayList<>();
@@ -43,11 +36,7 @@ public class testTilesLookAsTheyDid
                 {
                     TileMatch.Match m = TileMatch.match(kind, state, turn, size);
                     numbers.add(m.line());
-
-                    for (String miss : m.misses)
-                    {
-                        if (size != 46 || !SMOOTHED.contains(kind) || miss.contains("IoU")) misses.add(miss);
-                    }
+                    misses.addAll(m.misses);
                 }
             }
         }
@@ -101,14 +90,14 @@ public class testTilesLookAsTheyDid
         looksAsItDid("overpass", 1);
     }
 
-    /** MUTATION: leave out the portal's light gray inside in `TrackArt.tunnel`. */
+    /** MUTATION: leave out the portal's light gray inside in `TrackArt.tunnel`, or make it #d4d4d4. */
     @Test
     public void testTheTunnelLooksAsItDid() throws Exception
     {
         looksAsItDid("tunnel", 1);
     }
 
-    /** MUTATION: make `TilePen.endBar` 2 px wider each side. */
+    /** MUTATION: make `TilePen.endBar` 2 px wider each side, or put a 6-unit #999999 square in its middle. */
     @Test
     public void testTheEndLooksAsItDid() throws Exception
     {
@@ -122,7 +111,7 @@ public class testTilesLookAsTheyDid
         looksAsItDid("decouple", 1);
     }
 
-    /** MUTATION: end the link's arrow at 44 units instead of 54 in `TrackArt.link`. */
+    /** MUTATION: end the link's arrow at 44 units instead of 54 in `TrackArt.link`, or make its box #8c8c8c. */
     @Test
     public void testTheLinkLooksAsItDid() throws Exception
     {

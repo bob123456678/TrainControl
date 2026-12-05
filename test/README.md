@@ -11,7 +11,7 @@ The folders, by what a test is FOR rather than by what it happens to import.
 | `support/` | Not tests. Fixtures the others use. | 80 |
 | `examples/` | Not tests. Sample programs for the Java API, which `core/testTheApiExamplesRun` runs and AutomationAPI.md points to. | 7 |
 | `layouts/` | Not tests either. Checked-in **railways**, one folder per shape (see below). | 8 |
-| `fixtures/` | Not tests. Long literal data a test reads, one folder per test class, through `support.Fixtures`. | 1 |
+| `fixtures/` | Not tests. Long literal data a test reads, one folder per test class, through `support.Fixtures`; `tiles/` holds today's tile pictures, which `support.TileMatch` reads. | 127 |
 
 ---
 

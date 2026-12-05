@@ -12,7 +12,10 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import org.traincontrol.gui.widgets.TileArt;
 
@@ -33,6 +36,9 @@ public final class TileMatch
     private static final int[][] RULED = {{0x333333, 0x666666}};
 
     private static final int WHITE = 0xffffff;
+
+    /** Today's 46 is the 60 art scaled smooth: these kinds' classes at 46 are held against TileArt's 60 scaled so. */
+    private static final List<String> SMOOTHED = Arrays.asList("tunnel", "end", "link");
 
     private TileMatch()
     {
@@ -70,6 +76,12 @@ public final class TileMatch
 
         if (read == null) throw new IOException("cannot read " + file.getAbsolutePath());
 
+        return asToday(read, set, orientation, size);
+    }
+
+    /** A picture of a set's size as getImage draws it at {@code size}: scaled smooth, turned, on white. */
+    private static BufferedImage asToday(BufferedImage read, int set, int orientation, int size)
+    {
         BufferedImage square = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = square.createGraphics();
         g.drawImage(size == set ? read : read.getScaledInstance(size, size, Image.SCALE_SMOOTH), 0, 0, null);
@@ -174,6 +186,22 @@ public final class TileMatch
         }
     }
 
+    /** Per class, the color most of its pixels have exactly, or -1 if it has none. */
+    private static int[] main(int[] rgb, int[] palette)
+    {
+        List<Map<Integer, Integer>> counts = new ArrayList<>();
+        for (int c = 0; c <= palette.length; c++) counts.add(new HashMap<>());
+        for (int each : rgb) counts.get(nearest(each, palette)).merge(each, 1, Integer::sum);
+        int[] out = new int[palette.length];
+
+        for (int c = 0; c < palette.length; c++)
+        {
+            out[c] = counts.get(c).entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(-1);
+        }
+
+        return out;
+    }
+
     /** Per class, white last: area and centroid x, y, each pixel in the class of the nearest color. */
     private static double[][] classes(int[] rgb, int size, int[] palette)
     {
@@ -193,14 +221,19 @@ public final class TileMatch
     }
 
     /**
-     * Compares one square: the ink masks' IoU at least {@code iouFloor}, and each class within 15% of today's area with
-     * its centroid within 1 px; a class under 5% of today's ink is an antialiased fringe or a detail the IoU holds.
+     * Compares one square: the ink masks' IoU at least {@code iouFloor}; each class within 15% of today's area with its
+     * centroid within 1 px, unless both sides have it under 5% of today's ink (a fringe or a detail the IoU holds); and
+     * a class whose pixels today are mostly its ruled color exactly (at 46, today's 60) drawn mostly in that color.
      */
     public static Match match(String kind, int state, int orientation, int size) throws IOException
     {
         Match m = new Match(kind, state, orientation, size);
         int[] was = colors(today(kind, state, orientation, size), true);
         int[] now = colors(drawn(kind, state, orientation, size), false);
+        int[] held = size == 46 && SMOOTHED.contains(kind)
+            ? colors(asToday(drawn(kind, state, 0, 60), 60, orientation, 46), false) : now;
+        int[] drawnColor = main(now, m.palette);
+        int[] solid = main(size == 46 ? colors(today(kind, state, orientation, 60), true) : was, m.palette);
         int both = 0, either = 0, white = m.palette.length;
 
         for (int i = 0; i < was.length; i++)
@@ -211,7 +244,7 @@ public final class TileMatch
         }
 
         m.iou = either == 0 ? 1 : (double) both / either;
-        double[][] then = classes(was, size, m.palette), art = classes(now, size, m.palette);
+        double[][] then = classes(was, size, m.palette), art = classes(held, size, m.palette);
         String where = picture(kind, state) + " turn " + orientation + " at " + size + ": ";
 
         if (m.iou < iouFloor(size)) m.misses.add(where + String.format("IoU %.3f", m.iou));
@@ -223,7 +256,12 @@ public final class TileMatch
             m.drawnArea[c] = b;
             m.shift[c] = a == 0 || b == 0 ? 0 : Math.hypot(then[c][1] - art[c][1], then[c][2] - art[c][2]);
 
-            if (a < 0.05 * (size * size - then[white][0])) continue;
+            if (solid[c] == m.palette[c] && drawnColor[c] != solid[c])
+            {
+                m.misses.add(where + String.format("#%06x drawn mostly as #%06x", m.palette[c], drawnColor[c]));
+            }
+
+            if (a > 0 && b > 0 && Math.max(a, b) < 0.05 * (size * size - then[white][0])) continue;
 
             if (Math.abs(b - a) > 0.15 * a)
             {

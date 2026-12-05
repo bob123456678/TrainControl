@@ -51,15 +51,16 @@ final class TrackArt implements TileArt.Family
         p.rails("WE");
         p.dashes("WE");
         p.g.setColor(Color.BLACK);
-        p.g.setStroke(new BasicStroke((float) p.u(3), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        boolean thin = p.u(3) < 2; // a crisp 1 px line on a pixel row, as the 30 art
+        p.g.setStroke(new BasicStroke(thin ? 1 : (float) p.u(3), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
         for (int side : new int[] {0, 60})
         {
-            double sign = side == 0 ? 1 : -1;
+            double sign = side == 0 ? 1 : -1, y = p.u(side + sign * 18.5), dy = thin ? Math.floor(y) + 0.5 - y : 0;
             Path2D.Double bracket = new Path2D.Double();
-            bracket.moveTo(p.u(12.25), p.u(side + sign * 13.25));
-            bracket.lineTo(p.u(17.5), p.u(side + sign * 18.5));
-            bracket.lineTo(p.u(42.5), p.u(side + sign * 18.5));
-            bracket.lineTo(p.u(47.75), p.u(side + sign * 13.25));
+            bracket.moveTo(p.u(12.25), p.u(side + sign * 13.25) + dy);
+            bracket.lineTo(p.u(17.5), y + dy);
+            bracket.lineTo(p.u(42.5), y + dy);
+            bracket.lineTo(p.u(47.75), p.u(side + sign * 13.25) + dy);
             p.g.draw(bracket);
         }
     }
