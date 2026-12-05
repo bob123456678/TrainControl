@@ -98,7 +98,6 @@ public class SegmentedControl extends JPanel
     {
         if (b.isSelected()) return accent();
         if (b.getModel().isPressed()) return themeColor(null, "Button.pressedBackground");
-
         return b.getModel().isRollover() ? themeColor(null, "Button.hoverBackground") : null;
     }
 
@@ -167,7 +166,6 @@ public class SegmentedControl extends JPanel
                 ImageUtil.antialias(g2);
 
                 Color fill = stateFill(this);
-
                 if (fill == null) fill = themeColor(Color.WHITE, "Button.background");
 
                 // The control's oval, in this segment's own coordinates, keeps the end segments round
