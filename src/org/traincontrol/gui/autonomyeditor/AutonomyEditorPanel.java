@@ -1052,21 +1052,37 @@ public class AutonomyEditorPanel extends JPanel
         for (JToggleButton other : toolButtons) other.setSelected(false);
 
         tool = Tool.NONE;
-
         clearGesture();
 
         backToEditing();
-
         refresh();
 
         return true;
     }
 
-    /** Reopens a guard or Unavailable while pick's window as a pick does, once the key or click is done (OB-562). */
+    /** From a pick ended by a right-click or Escape until its window, posted back, closes: clicks wait as in a pick. */
+    private volatile boolean pickReturning;
+
+    /** Reopens a pick's window once the key or click is done (OB-562), only over the Station Settings it left. */
     private void askAgainOnceDone(TileKey guarded, Guard guard, TileKey held)
     {
-        if (guarded != null) SwingUtilities.invokeLater(() -> pairGuardSignals(guard, guarded));
-        else if (held != null) SwingUtilities.invokeLater(() -> promptBlockingPoints(held));
+        TileKey station = guarded != null ? guarded : held;
+        if (station == null) return;
+        StationSettingsWindow settings = stationWindows.openOn(station);
+        pickReturning = true;
+        SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                if (settings == null || stationWindows.openOn(station) != settings) return;
+                if (guarded != null) pairGuardSignals(guard, guarded);
+                else promptBlockingPoints(held);
+            }
+            finally
+            {
+                pickReturning = false;
+            }
+        });
     }
 
     /**
@@ -1077,6 +1093,12 @@ public class AutonomyEditorPanel extends JPanel
     {
         return (tool == Tool.TEST || tool == Tool.WHY || tool == Tool.STATIONS) && tailFor == null && oneWayFrom == null
             && signalFor == null && blockingFor == null;
+    }
+
+    /** Whether a guard or Unavailable while pick waits for a click, or its window is on its way back (fix315k). */
+    public boolean pickOrReturnInProgress()
+    {
+        return signalFor != null || blockingFor != null || pickReturning;
     }
 
     /** Whether a tool is armed or a gesture half made: one definition for `putToolsDown` and `cancelPendingGesture`. */
@@ -1319,7 +1341,7 @@ public class AutonomyEditorPanel extends JPanel
         Component invoker, int x, int y)
     {
         // Only ends a guard or Unavailable while pick, whose window comes back with no menu over it (OB-562)
-        if ((signalFor != null || blockingFor != null) && putToolsDown()) return;
+        if (pickOrReturnInProgress() && (pickReturning || putToolsDown())) return;
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
@@ -4784,7 +4806,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public void tileClicked(TileKey tile, LayoutDiagramComponent component, boolean addToSelection)
     {
-        if (tile == null || session.getGraph() == null) return;
+        if (tile == null || session.getGraph() == null || pickReturning) return;
 
         if (!noticeOutline.isEmpty())
         {

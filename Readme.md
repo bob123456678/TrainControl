@@ -474,7 +474,7 @@ Tab icons provided by Freepik.
 * v3.1.5
     - New Features
         - Autonomy
-            - The guard signal and `Unavailable while` windows now open over `Station Settings`.  While you pick on the diagram, a click that is not a signal keeps you picking, and a right-click or Escape brings the window back.
+            - The guard signal and `Unavailable while` windows now open over `Station Settings` and come back after you pick a signal or station.  While you pick on the diagram, a click that is not a signal keeps you picking, and a right-click or Escape brings the window back.
         - Interface
             - On the `Functions` tab of `Locomotive Settings`, the `Save Active Functions as Preset` button is gone: tick `Preset` and press `Save`, or use the same item on the key menu.  The arrow that clears the preset now sits in the `Preset` heading and shows only while the preset has a function.
     - Bug Fixes
@@ -483,6 +483,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Station Settings` flickered and grew taller just after it appeared when you opened it for a station in the autonomy editor.
             - Fixed a bug where the `May arrive from` boxes stood far apart when you opened `Station Settings` for a station trains can enter from two sides.
             - Fixed a bug where the prompt disappeared after a refused square when you picked the squares for `Unavailable while` on the diagram.
+            - Fixed a bug where a click on the diagram could change a track's direction when you stopped picking a guard signal or an `Unavailable while` station and clicked again right away.
             - Fixed a bug where autonomy stayed busy, so no train could be started, sent home or moved, when you agreed to stop the trains to load a configuration that then could not be loaded.
             - Fixed a bug where `Return Home` or `Execute Timetable` ran anyway, or TrainControl said a stop was already requested, when you used `Gracefully Stop Autonomy` while `Return Home` was planning, while either one was starting, or while a train you sent by hand was running.
             - Fixed a bug where a train could set off over a switch the Central Station was still about to throw the other way when an earlier journey ended with its commands still queued, such as after a route gave up, a Stop, a power change, a reconnect or a reload in autonomy.
