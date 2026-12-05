@@ -1780,7 +1780,6 @@ public class Layout
         {
             final boolean doors = this.claimed;
             final boolean now = doors ? this.running : this.claimRun(false);
-
             this.claimed = false;
             if (doors || now) return now;
         }

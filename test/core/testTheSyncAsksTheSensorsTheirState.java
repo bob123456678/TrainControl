@@ -8,7 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -17,11 +21,14 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinSimpleComponent;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.udp.CS2Message;
+import org.traincontrol.marklin.udp.NetworkProxy;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.Reflect;
 import support.RouteMonitor;
 import support.StandInStation;
 import support.StationRig;
@@ -630,6 +637,121 @@ public class testTheSyncAsksTheSensorsTheirState
 
         connected(root, CS3, (rig, station) -> assertTrue(Components.waitFor(() -> asked(station).contains("3/" + contact),
             WAIT_MS), "the start-up did not ask the saved device: " + asked(station)));
+    }
+
+    /**
+     * What the station sent before the start-up's listener began is delivered inside the connect's confirmation, so it
+     * fires no route (D133): a saved route waiting for its sensor to be made does not fire on a backlog frame that makes
+     * it.  The frame is sent to the proxy's socket while the model is being built, as the station's would queue there.
+     * The start-up is held at its "connected over TCP" line until the frame is parsed, as a station across a network
+     * holds it: on loopback the connect beats the feedback thread, which then parses the frame inside the later pass.
+     *
+     * MUTATION: in `MarklinControlStation.init`, take out `proxy.beginTheConnectPass();`.
+     */
+    @Test(timeOut = 180000)
+    public void testTheStartUpBacklogFiresNoRoute() throws Exception
+    {
+        File root = Files.createTempDirectory("tc-sync-s88-backlog").toFile();
+        int[] contact = new int[1];
+
+        connected(root, CS3, (rig, station) ->
+        {
+            contact[0] = rig.model.knownSensors().get(0);
+            armedRoute(rig, station, contact[0], MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED);
+            rig.model.saveState(false);
+        });
+
+        String name = "Sync claim " + contact[0];
+        AtomicReference<MarklinControlStation> built = new AtomicReference<>();
+        BiFunction<String, Integer, byte[]> backlog = (path, n) ->
+        {
+            try (java.net.DatagramSocket out = new java.net.DatagramSocket())
+            {
+                MarklinControlStation model =
+                    (MarklinControlStation) Reflect.get(MarklinControlStation.class, null, "reporter");
+                MarklinRoute route = model == null ? null : model.getRoute(name);
+
+                // Once the restored route waits for its sensor to be made, past its arming's debounce
+                if (route != null && built.compareAndSet(null, model) && Components.waitFor(() -> waitsForTheMade(route),
+                    WAIT_MS))
+                {
+                    Object proxy = Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
+                    byte[] frame = TcpStation.event(0, contact[0], true);
+                    int port = ((java.net.DatagramSocket) Reflect.get(NetworkProxy.class, proxy, "socket"))
+                        .getLocalPort();
+                    out.send(new java.net.DatagramPacket(frame, frame.length, java.net.InetAddress.getLoopbackAddress(),
+                        port));
+                }
+            }
+            catch (java.io.IOException | ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+
+            return CS3.apply(path, n);
+        };
+
+        List<String> log = java.util.Collections.synchronizedList(new ArrayList<>());
+        Logger logger = Logger.getLogger(MarklinControlStation.class.getName());
+        Handler tap = new Handler()
+        {
+            @Override
+            public void publish(LogRecord r)
+            {
+                log.add(r.getMessage());
+
+                if (I18n.t("network.tcpConnected").equals(r.getMessage())) Components.waitFor(() ->
+                    built.get() != null && built.get().getFeedbackState(Integer.toString(contact[0])), WAIT_MS);
+            }
+
+            @Override
+            public void flush()
+            {
+            }
+
+            @Override
+            public void close()
+            {
+            }
+        };
+
+        logger.addHandler(tap);
+
+        try
+        {
+            connected(root, backlog, (rig, station) ->
+            {
+                MarklinRoute route = rig.model.getRoute(name);
+
+                assertTrue(built.get() == rig.model && route != null, "precondition: no backlog, or no route saved");
+                assertTrue(log.contains(I18n.t("network.tcpConnected")) && shows(rig, contact[0], true),
+                    "precondition: no TCP connect, or the backlog did not reach the model");
+                assertTrue(Components.waitFor(() -> RouteMonitor.waitingFor(route, false), WAIT_MS),
+                    "the route's monitor did not go back to waiting");
+                assertFalse(log.contains(I18n.f("route.s88Triggered", name)), "a frame from before the start-up's"
+                    + " confirmation fired a route: " + log);
+            });
+        }
+        finally
+        {
+            logger.removeHandler(tap);
+        }
+    }
+
+    /** Whether this route's own monitor, not an earlier model's of the same name, waits for its sensor to be made. */
+    private static boolean waitsForTheMade(MarklinRoute route)
+    {
+        try
+        {
+            Thread monitor = (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
+
+            return monitor.getState() == Thread.State.WAITING && Arrays.stream(monitor.getStackTrace())
+                .anyMatch(f -> "waitForOccupiedFeedback".equals(f.getMethodName()));
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
