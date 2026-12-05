@@ -189,13 +189,13 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(1).setCellRenderer(iconRenderer);
         table.getColumnModel().getColumn(1).setCellEditor(iconEditor);
         table.getColumnModel().getColumn(TEST).setCellRenderer(new TestCell());
-
         JComboBox<String> behaviorBox = new JComboBox<>(behaviorNames);
         behaviorBox.setName("functions.behaviorCombo");
 
         DefaultCellEditor behaviorEditor = new DefaultCellEditor(behaviorBox);
         behaviorEditor.setClickCountToStart(1);
         table.getColumnModel().getColumn(2).setCellEditor(behaviorEditor);
+        table.getColumnModel().getColumn(3).setCellEditor(presetEditor());
 
         fixTheFnColumn();
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
@@ -273,6 +273,21 @@ final class LocomotiveFunctionsTab extends JPanel
         b.setFocusable(false);
 
         return b;
+    }
+
+    /** The Preset box looks selected from the press: the table starts the editor before it selects the row (OB-561). */
+    private static DefaultCellEditor presetEditor()
+    {
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox();
+        box.setHorizontalAlignment(javax.swing.JCheckBox.CENTER);
+        return new DefaultCellEditor(box)
+        {
+            @Override
+            public Component getTableCellEditorComponent(JTable t, Object value, boolean selected, int r, int c)
+            {
+                return super.getTableCellEditorComponent(t, value, true, r, c);
+            }
+        };
     }
 
     /** Where the behavior list shows a function's stored trigger: its timing, momentary, or toggle. */
