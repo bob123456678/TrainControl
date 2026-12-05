@@ -879,6 +879,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         refreshAutonomyAnchor();
         this.SizeList.setModel(new DefaultComboBoxModel<String>() {{
             layoutSizes.keySet().forEach(this::addElement);
+            // The size last chosen, before the first diagram is drawn; any other stored value opens at Small (FR-232)
+            int stored = Preference.DIAGRAM_SQUARE_SIZE.number();
+            layoutSizes.forEach((name, tiles) -> { if (tiles == stored) setSelectedItem(name); });
         }});
 
         prepareTimetableColumns();
@@ -15367,6 +15370,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_layoutNewWindowActionPerformed
 
     private void SizeListActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_SizeListActionPerformed
+        prefs.putInt(Preference.DIAGRAM_SQUARE_SIZE.key, layoutSizes.get(String.valueOf(SizeList.getSelectedItem())));
         repaintLayoutFromCache();
     }//GEN-LAST:event_SizeListActionPerformed
 
