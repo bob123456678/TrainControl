@@ -1454,6 +1454,68 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     }
 
     /**
+     * Each per-square check says one finding on each square it is handed, with that square's words, and nothing for no
+     * map.  A reversal missing one square's length asks for a number, a run of them says how many, an unset count reads
+     * as one.
+     *
+     * MUTATION: give any of these findings no square, or the run's message to one square, and this fails.
+     */
+    @Test
+    public void testEachPerSquareCheckSaysOneFindingOnEachSquare() throws Exception
+    {
+        TileKey a = new TileKey("main", 1, 1);
+        TileKey b = new TileKey("main", 2, 2);
+        TileKey c = new TileKey("main", 3, 3);
+        java.util.Map<TileKey, Integer> counts = new java.util.LinkedHashMap<>();
+        java.util.Map<TileKey, String> texts = new java.util.LinkedHashMap<>();
+
+        counts.put(a, 1);
+        counts.put(b, 3);
+        counts.put(c, null);
+        texts.put(a, "x");
+        texts.put(b, "y");
+
+        Class<?> reducer = org.traincontrol.automationui.GraphReducer.class;
+        String w = "WARNING ";
+
+        assertEquals(findings("checkReversalsWithoutLength", new Class<?>[] {reducer, java.util.Map.class}, null,
+            counts), Arrays.asList(w + "autosetup.ui.checkReversalNeedsLength " + a + " " + a + " 1",
+            w + "autosetup.ui.checkReversalNeedsLengthRun " + b + " " + b + " 3",
+            w + "autosetup.ui.checkReversalNeedsLength " + c + " " + c + " 1"));
+        assertEquals(findings("checkTermini", new Class<?>[] {reducer, java.util.Map.class}, null,
+            java.util.Collections.singletonMap(b, 2)), Arrays.asList("ERROR autosetup.ui.checkTerminusTwoWaysIn " + b
+            + " " + b + " 2"));
+        assertEquals(findings("checkBadCopies", new Class<?>[] {java.util.Map.class, String.class}, texts, "k"),
+            Arrays.asList(w + "k x " + a + " 0", w + "k y " + b + " 0"));
+        assertEquals(findings("checkCoveredCaptions", new Class<?>[] {reducer, java.util.Map.class}, null,
+            java.util.Collections.singletonMap(a, c)),
+            Arrays.asList(w + "autosetup.ui.checkCaptionCovered " + c + " " + a + " 0"));
+        assertEquals(findings("checkRepeatedSensorPages", new Class<?>[] {java.util.Map.class}, texts),
+            Arrays.asList("ERROR autosetup.ui.checkDuplicateSensorPage x " + a + " 0",
+                "ERROR autosetup.ui.checkDuplicateSensorPage y " + b + " 0"));
+        assertEquals(findings("checkBadCopies", new Class<?>[] {java.util.Map.class, String.class}, null, "k"),
+            new ArrayList<String>(), "no map, no findings");
+    }
+
+    /** What a private check of `AutonomyChecks` finds, a line a finding: severity, key, subject, square, count. */
+    private static List<String> findings(String check, Class<?>[] types, Object... args) throws Exception
+    {
+        List<String> out = new ArrayList<>();
+
+        for (Object each : (List<?>) Reflect.method(org.traincontrol.automationui.AutonomyChecks.class, check, types)
+            .invoke(null, args))
+        {
+            org.traincontrol.automationui.AutonomyChecks.Finding finding =
+                (org.traincontrol.automationui.AutonomyChecks.Finding) each;
+
+            out.add(finding.getSeverity() + " " + finding.getMessageKey() + " " + finding.getSubject() + " "
+                + finding.getTile() + " " + finding.getCount());
+        }
+
+        return out;
+    }
+
+    /**
      * A station every train must turn around at may have only one way in (MT-361).  An ERROR is asserted, since
      * `errorCount() > 0` refuses to start autonomy.  The three remedies the message names all clear it: bar one way in,
      * change the square to "may turn around", or stop calling it a station.
