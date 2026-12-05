@@ -292,11 +292,13 @@ public class testTranslationsKeepTheirShape
         assertTrue(termProblems(properties("plant.words", "Fai clic per scegliere"), "it").isEmpty());
         assertFalse(termProblems(properties(ROUTES_TAB + "plant", "Route l\u00f6schen"), "de").isEmpty());
         assertTrue(termProblems(properties("autosetup.plant", "Route l\u00f6schen"), "de").isEmpty());
-        assertFalse(termProblems(properties("plant.words", "Haz clic para elegir"), "es").isEmpty());
-        assertFalse(termProblems(properties("plant.words", "Weet je het zeker?"), "nl").isEmpty());
-        assertFalse(termProblems(properties("plant.words", "Erreur: {0}"), "fr").isEmpty());
+        for (String[] plant : new String[][] {{"es", "Haz clic para elegir"}, {"nl", "Weet je het zeker?"},
+            {"fr", "Erreur: {0}"}, {"en", "Sensor S88"}})
+        {
+            assertFalse(termProblems(properties("plant.words", plant[1]), plant[0]).isEmpty(), plant[1] + " went unseen");
+        }
+
         assertTrue(termProblems(properties("plant.words", "Erreur : {0}, 10:30, http://x"), "fr").isEmpty());
-        assertFalse(termProblems(properties("plant.words", "Sensor S88"), "en").isEmpty());
     }
 
     private static List<String> shapeProblems(String shape, Properties english, Properties translated, String language)
