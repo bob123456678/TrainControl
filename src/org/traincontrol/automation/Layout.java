@@ -1523,18 +1523,14 @@ public class Layout
     /** Stops ordered by stopEveryTrainWhereItIs; each journey reads it at dispatch and around every speed it writes. */
     private final java.util.concurrent.atomic.AtomicInteger stopsOrdered = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** The stop count up to which a stopped journey is ended where it stood (`endTheStoppedJourneys`). */
+    /** Journeys dispatched before this stop count are ended (`endTheStoppedJourneys`). */
     private volatile int stopsEnded;
-    /** How a journey ended by `endTheStoppedJourneys` leaves: through executePath's cleanup, with nothing logged. */
+    /** Thrown to leave through executePath's cleanup. */
     private static final class JourneyEnded extends RuntimeException
     {
     }
 
-    /**
-     * Ends every journey stopped where it stood, as a retirement would, on a railway that stays in use: the Yes's run
-     * when the load that asked is refused (OB-564).  Each gives its track back and stands its train at its last
-     * milestone.
-     */
+    /** Ends the journeys a stop left waiting, as a retirement would, on a railway still in use (OB-564). */
     public void endTheStoppedJourneys()
     {
         this.stopsEnded = this.stopsOrdered.get();
@@ -6235,7 +6231,6 @@ public class Layout
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
                 updatePendingS88(loc, null);
 
-                // Ended, as a retired railway's journey returns
                 if (ended) return true;
                 this.control.log(e);
                 throw e;
@@ -6259,7 +6254,7 @@ public class Layout
         // The stops counted where this journey was chosen, or now: before the claim, which can wait seconds.
         final int stopsAtDispatch = stopsAtChoice < 0 ? this.stopsOrdered.get() : stopsAtChoice;
 
-        // What its sensor waits give up on: a retired railway, or a stop since dispatch that was then ended.
+        // What its sensor waits give up on
         final java.util.function.BooleanSupplier givenUp = () -> !this.isCurrentLayout()
             || stopsAtDispatch < this.stopsEnded;
         // The power's epoch before the route's first switch: odd means off now, a change later means a cut in between.
