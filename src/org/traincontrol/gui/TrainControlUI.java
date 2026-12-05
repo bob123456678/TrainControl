@@ -17139,7 +17139,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     // The other early returns re-enable the button; without this, declining the warning killed it for
                     // the session.
                     this.executeTimetable.setEnabled(true);
-
                     return;
                 }
 
@@ -17169,7 +17168,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 if (refusedForAnEditorOnItsWay())
                 {
                     this.executeTimetable.setEnabled(true);
-
                     return;
                 }
 
@@ -17183,13 +17181,22 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     this.model.log(gate);
 
                     this.executeTimetable.setEnabled(true);
-
                     return;
                 }
 
                 // Capture is left as the operator set it: forcing it off guarded against a run appending to the list
                 // being walked, which `addTimetableEntry` handles for both entrances.
 
+                // Claimed in one step with the railway's own check: another door may have claimed it since the one above.
+                // The railway is asked once: Unload during the run empties the model, and asking again built an empty
+                // one.
+                final Layout running = this.model.getAutoLayout();
+                if (!running.claimRun(false))
+                {
+                    JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+                    this.executeTimetable.setEnabled(true);
+                    return;
+                }
                 new Thread(() ->
                     {
                         javax.swing.SwingUtilities.invokeLater(() ->
@@ -17202,10 +17209,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             });
 
                             // Report the outcome: a timetable that gave up part way looked like one that finished. A
-                            // graceful stop is not a failure and is not reported. The railway is asked once: Unload
-                            // during the run empties the model, and asking again built an empty one.
-                            final Layout running = this.model.getAutoLayout();
-                            final boolean completed = running.executeTimetable();
+                            // graceful stop is not a failure and is not reported.
+                            final boolean completed = running.executeClaimedTimetable(running.stopsOrdered());
                             final int stoppedAt = running.getUnfinishedTimetablePathIndex();
 
                             if (!completed && !this.gracefulStopRequested)
@@ -17262,8 +17267,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // nothing.
 
         // Grayed here, on the EDT, before anything is dispatched: three doors press it (this button, the diagram strip,
-        // the station right-click item), and two quick presses would each spawn a worker, while runLocomotives has no
-        // reentrancy guard.
+        // the station right-click item), and two quick presses would each spawn a worker.
         this.startAutonomy.setEnabled(false);
 
         final java.util.concurrent.atomic.AtomicBoolean started =
@@ -17284,7 +17288,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         return;
                     }
 
-                    if (this.model.getAutoLayout().isValid() && !this.isAutonomyBusy())
+                    final Layout starting = this.model.getAutoLayout();
+                    if (starting.isValid() && !this.isAutonomyBusy())
                     {
                         // The atomic routes gate, after every refusal and on the event thread where the checkbox lives;
                         // a failing gate stops Start and the finally below gives the button back. Also no editor come
@@ -17303,15 +17308,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
                         {
                             this.model.log(gate);
-
                             return;
                         }
 
                         if (editorCame[0]) return;
 
+                        // Claimed in one step with the railway's own check: another door may have claimed it since.
+                        if (!starting.claimRun(false))
+                        {
+                            sayWhyStartIsRefused(asked, starting);
+                            return;
+                        }
                         started.set(true);
-
-                        final Layout starting = this.model.getAutoLayout();
 
                             // On the EDT, and posted BEFORE the run's thread starts, so its word that nothing started
                             // lands after them.
@@ -17328,7 +17336,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             {
                                 try
                                 {
-                                    starting.runLocomotives();
+                                    starting.runClaimedLocomotives();
                                 }
                                 finally
                                 {
@@ -17363,28 +17371,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 this.disableReturnHome(
                                     this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
                             }
-                            else if (this.model.getAutoLayout().isRunning())
-                            {
-                                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                    stillShowing(asked),
-                                    I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
-                                ));
-                            }
-                            else if (!this.model.getAutoLayout().isValid())
-                            {
-                                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                    stillShowing(asked),
-                                    I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")
-                                ));
-                            }
-                            else
-                            {
-                                // Busy but not running (the staging planning window): say why the press was refused.
-                                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                    stillShowing(asked),
-                                    this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null)
-                                ));
-                            }
+                            else sayWhyStartIsRefused(asked, starting);
                         }
                         finally
                         {
@@ -17398,6 +17385,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         }
                     }).start();
     }//GEN-LAST:event_startAutonomyActionPerformed
+
+    /** Says why Start was refused over `railway`: trains still moving, a setup with errors, or Return Home planning. */
+    private void sayWhyStartIsRefused(java.awt.Window asked, Layout railway)
+    {
+        final String why = railway.isRunning() ? I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
+            : !railway.isValid() ? I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")
+            : this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null);
+        javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), why));
+    }
 
     private void gracefulStopActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_gracefulStopActionPerformed
 

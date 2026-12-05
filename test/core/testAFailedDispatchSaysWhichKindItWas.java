@@ -12,6 +12,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
@@ -172,6 +173,74 @@ public class testAFailedDispatchSaysWhichKindItWas
         {
             layout.stopLocomotives();
         }
+    }
+
+    /**
+     * A run over a run is refused in the railway itself: a second Start, or a timetable, starts no second thread per
+     * train and says to wait.
+     *
+     * MUTATION: in `Layout.claimRun`, take out the `return false`.
+     */
+    @Test
+    public void testARunOverARunIsRefused() throws Exception
+    {
+        Layout layout = aRunGoingNowhere("RR", 1452);
+
+        try
+        {
+            String started = I18n.f("autolayout.infoAutonomousLocomotiveStarted",
+                layout.getLocomotivesToRun().iterator().next().getName());
+            String refused = I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+
+            LOGGED.clear();
+            layout.runLocomotives();
+
+            assertFalse(LOGGED.contains(started), "a second Start started the train again over the run: " + tail());
+            assertTrue(LOGGED.contains(refused), "a second Start was not told to wait: " + tail());
+            assertFalse(layout.executeTimetable(), "a timetable started over the run");
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
+     * A run claimed and then stopped, before its thread gets going, starts nothing: Graceful Stop is offered from the
+     * claim on, and a stop pressed then counts, for full autonomy and for a timetable alike.
+     *
+     * MUTATION: in `Layout.runClaimedLocomotives`, take out `if (!this.running) return;`.  And: in
+     * `Layout.executeTimetableInternal`, take out `!this.running ||`.  And: there, the `stopLocomotives()` for no entry.
+     */
+    @Test
+    public void testAStopAfterTheClaimStartsNothing() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("SC", 1456);
+        Locomotive train = layout.getLocomotivesToRun().iterator().next();
+        List<Edge> path = new ArrayList<>(Collections.singletonList(layout.createEdge("SC0", "SC1")));
+
+        layout.setTimetable(new ArrayList<>(Collections.singletonList(new TimetablePath(train, path, 0))));
+
+        assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed");
+        layout.stopLocomotives();
+        layout.runClaimedLocomotives();
+
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoAutonomousLocomotiveStarted", train.getName())),
+            "a run stopped after its claim started its trains: " + tail());
+
+        assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed again");
+        layout.stopLocomotives();
+        layout.executeClaimedTimetable(layout.stopsOrdered());
+
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 1)),
+            "a timetable stopped after its claim started: " + tail());
+        assertFalse(layout.isRunning(), "a run stopped after its claim is still running");
+
+        // And a timetable with no entry gives its claim back, as no entry's thread would
+        layout.setTimetable(new ArrayList<>());
+        layout.executeTimetable();
+
+        assertFalse(layout.isRunning(), "a timetable with no entry kept the railway claimed");
     }
 
     /**

@@ -72,7 +72,8 @@ final class ReturnHomeController extends SettledQuestion
 
         final Layout layout = this.ui.getModel().getAutoLayout();
 
-        if (this.ui.isAutonomyBusy())
+        // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
+        if (this.ui.isAutonomyBusy() || !layout.claimRun(true))
         {
             JOptionPane.showMessageDialog(asked,
                 describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
@@ -90,9 +91,6 @@ final class ReturnHomeController extends SettledQuestion
 
         // Disabled now, not at execution start; the flag makes it stick against repaints during planning.
         this.ui.stagingFlowActive = true;
-
-        // The same state on the Layout, for guards that ask the model (including the sync deferral)
-        layout.setStagingInProgress(true);
         this.ui.returnHomeButton().setEnabled(false);
 
         // A turning mark on the button while the plan is worked out (FR-077): the search can take seconds
@@ -157,6 +155,8 @@ final class ReturnHomeController extends SettledQuestion
 
                 if (editorCame[0]) return;
 
+                // The run claimed before Graceful Stop is offered, so a stop from then on counts
+                if (!layout.claimRun(true)) return;
                 tookTheButtons = true;
 
                 SwingUtilities.invokeLater(() ->
@@ -171,7 +171,7 @@ final class ReturnHomeController extends SettledQuestion
                 this.ui.timetableTab().repaintTimetable();
 
                 // Blocks until every train has arrived, not merely until the last one set off
-                final boolean completed = layout.executeTimetable(stopsAtPress);
+                final boolean completed = layout.executeClaimedTimetable(stopsAtPress);
 
                 // Asked outright rather than trusting the boolean: one occupancy read; a paused train is not short
                 // (FR-117)
@@ -198,6 +198,8 @@ final class ReturnHomeController extends SettledQuestion
                 // Released before the buttons come back, so no surface offers the action meanwhile
                 this.ui.stagingFlowActive = false;
 
+                // A run claimed but never started gives the claim back with the flow's
+                layout.stopLocomotives();
                 layout.setStagingInProgress(false);
 
                 // Hands the timetable back, in the finally so it survives every way out; setTimetable clears the

@@ -1756,17 +1756,39 @@ public class Layout
     }
     
     /**
-     * Starts locomotives as configured
+     * Claims the railway in one step, so a second run door is refused: false while a run or a train holds it, or a
+     * staging flow does and `staging` is false.  A run's claim sets `running`, so a graceful stop from then on counts.
+     * A staging flow claims with `staging` twice: first to plan, then its run.
+     */
+    public boolean claimRun(boolean staging)
+    {
+        synchronized (this.stopLock)
+        {
+            if (this.isRunning() || this.stagingInProgress && !staging) return false;
+            if (staging && !this.stagingInProgress) this.stagingInProgress = true;
+            else this.running = true;
+            return true;
+        }
+    }
+
+    /**
+     * Starts locomotives as configured, unless the railway is already claimed (claimRun)
      */
     public void runLocomotives()
+    {
+        if (this.claimRun(false)) this.runClaimedLocomotives();
+        else this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+    }
+
+    /**
+     * Starts the run claimRun claimed; a stop since the claim starts nothing.
+     */
+    public void runClaimedLocomotives()
     {
         // Every run holds to the configuration's route list, unless its Activate Routes box is off
         if (this.control != null) this.control.applyAutonomyRouteActivations();
 
-        synchronized (this.activeLocomotives)
-        {
-            this.running = true;
-        }
+        if (!this.running) return;
 
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
@@ -5124,7 +5146,8 @@ public class Layout
      *
      * @return false if a move was abandoned because its path would not clear.  Reachable in BOTH
      *         modes: sequential gives up after a few attempts, parallel after TIMETABLE_STUCK_MS of
-     *         being refused.  A graceful stop is not an abandonment and returns true.
+     *         being refused, or where the railway was already claimed (claimRun).  A graceful stop is not an
+     *         abandonment and returns true.
      */
     public boolean executeTimetable()
     {
@@ -5135,6 +5158,16 @@ public class Layout
      * The same, with the stops counted where the run was chosen (`stopsAtChoice`): a stop ordered since starts nothing.
      */
     public boolean executeTimetable(int stopsAtChoice)
+    {
+        if (this.claimRun(false)) return executeClaimedTimetable(stopsAtChoice);
+        this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        return false;
+    }
+
+    /**
+     * The same on a railway claimRun claimed: a stop since the claim starts nothing.
+     */
+    public boolean executeClaimedTimetable(int stopsAtChoice)
     {
         // As runLocomotives: the route list holds for the run
         if (this.control != null) this.control.applyAutonomyRouteActivations();
@@ -5155,22 +5188,21 @@ public class Layout
 
     private boolean executeTimetableInternal(int stopsAtChoice)
     {
-        // Before running is set: with no entry no thread would clear it.
+        // With no entry no thread would give the claim back.
         if (this.timetable.isEmpty())
         {
+            this.stopLocomotives();
             this.control.logf("autolayout.infoTimetableExecutionFinished");
             return true;
         }
 
         this.timetableStoppedBecause = null;
 
-        // Not after a stop ordered since the run was chosen: the count is asked under stopLock, so a Yes cannot fall
-        // between.
+        // Not after a stop since the claim, nor one ordered since the run was chosen: the count is asked under
+        // stopLock, so a Yes cannot fall between.
         synchronized (this.stopLock)
         {
-            this.running = true;
-
-            if (this.stopsOrdered.get() != stopsAtChoice)
+            if (!this.running || this.stopsOrdered.get() != stopsAtChoice)
             {
                 this.stopLocomotives();
 

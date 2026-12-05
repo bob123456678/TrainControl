@@ -1462,6 +1462,178 @@ public class testNoSetupEditDuringARun
         return (String) said[0];
     }
 
+    /**
+     * A Graceful Stop pressed as soon as it is offered, before the run's thread has gone far, is obeyed: the run is
+     * claimed before the stop is offered, so the stop counts.  The run's thread is slowed by holding the monitor its
+     * trains choose under, which widens the window and does not create it.
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, take out the `claimRun` before Graceful Stop is offered and call
+     * `runLocomotives()` in the run's thread.
+     */
+    @Test
+    public void testAGracefulStopPressedAsTheRunStartsIsObeyed() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        final boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+        onItsOwnWindow("live-snapshot", ui ->
+        {
+            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            ui.getModel().go();
+            assertTrue(Settle.until(() -> ui.getModel().getPowerState(), 5000), "precondition: the power is not on");
+
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Object monitor = Reflect.get(org.traincontrol.automation.Layout.class, railway, "activeLocomotives");
+            final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+
+            Thread holder = new Thread(() ->
+            {
+                synchronized (monitor)
+                {
+                    held.countDown();
+
+                    try
+                    {
+                        release.await(60, java.util.concurrent.TimeUnit.SECONDS);
+                    }
+                    catch (InterruptedException e)
+                    {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }, "holds the run's monitor");
+
+            holder.setDaemon(true);
+            holder.start();
+            assertTrue(held.await(5, java.util.concurrent.TimeUnit.SECONDS), "precondition: the monitor was not taken");
+
+            final java.lang.reflect.Method start =
+                Reflect.method(TrainControlUI.class, "startAutonomyActionPerformed", java.awt.event.ActionEvent.class);
+
+            answeringYes(() ->
+            {
+                try
+                {
+                    start.invoke(ui, new Object[] {null});
+                }
+                catch (Exception e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            final javax.swing.JComponent stop = control(ui, "gracefulStop");
+            final javax.swing.JComponent startButton = control(ui, "startAutonomy");
+
+            assertTrue(Settle.until(stop::isEnabled, 10000), "precondition: Graceful Stop was never offered");
+
+            final java.lang.reflect.Method graceful =
+                Reflect.method(TrainControlUI.class, "gracefulStopActionPerformed", java.awt.event.ActionEvent.class);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    graceful.invoke(ui, new Object[] {null});
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            // Its worker has had time to find nothing running and give Start back, where the stop was lost
+            Thread.sleep(1000);
+            release.countDown();
+
+            // Trains already under way may coast on to their next station; the run itself must not go on
+            Settle.until(railway::isAutoRunning, 3000);
+
+            assertFalse(railway.isAutoRunning(), "autonomy runs on after the operator pressed Graceful Stop as it was"
+                + " offered: gracefulStop.enabled=" + stop.isEnabled() + " start.enabled=" + startButton.isEnabled());
+        }, ui ->
+        {
+            release.countDown();
+
+            if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
+
+            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        });
+    }
+
+    /**
+     * Start is refused where another door claims the railway after Start's busy check: the check and the claim are one
+     * step, in the railway, so no second run starts over the first, and Start says why as before.  Start's worker is
+     * caught waiting for the event thread, between the two, and the other door claims there.
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimRun` answers.
+     */
+    @Test
+    public void testStartIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        final boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+        onItsOwnWindow("live-snapshot", ui ->
+        {
+            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            ui.getModel().go();
+            assertTrue(Settle.until(() -> ui.getModel().getPowerState(), 5000), "precondition: the power is not on");
+
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+            final java.lang.reflect.Method start =
+                Reflect.method(TrainControlUI.class, "startAutonomyActionPerformed", java.awt.event.ActionEvent.class);
+            final boolean[] claimed = new boolean[2];
+
+            // The conditional routes' warning counted as shown, so the gate's is the worker's only wait for this thread
+            Reflect.field(TrainControlUI.class, "conditionalRouteWarningShown").set(ui, true);
+            startAnsweringYes(asked, going);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    start.invoke(ui, new Object[] {null});
+
+                    // Start's worker has passed its busy check once it waits for this thread
+                    claimed[0] = Settle.until(() -> Thread.getAllStackTraces().values().stream().anyMatch(
+                        trace -> Arrays.stream(trace).anyMatch(f -> f.getMethodName().contains("startAutonomyActionPerformed"))
+                            && Arrays.stream(trace).anyMatch(f -> "invokeAndWait".equals(f.getMethodName()))), 5000);
+
+                    claimed[1] = railway.claimRun(false);
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            assertTrue(claimed[0] && claimed[1], "precondition: Start's worker was not caught between its check and its"
+                + " claim, or the other door could not claim: " + Arrays.toString(claimed));
+
+            final java.util.concurrent.atomic.AtomicInteger threads = (java.util.concurrent.atomic.AtomicInteger)
+                Reflect.get(org.traincontrol.automation.Layout.class, railway, "locomotiveThreads");
+            String wait = I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+
+            Settle.until(() -> threads.get() > 0 || asked.contains(wait), 10000);
+
+            assertEquals(threads.get(), 0, "Start ran its trains over a railway another door had claimed");
+            assertTrue(asked.contains(wait), "Start was refused without saying why: " + asked);
+        }, ui ->
+        {
+            going.set(false);
+
+            if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
+
+            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        });
+    }
+
     /** Holds the event thread for a while, as a slow refresh does, so what is queued behind it runs in one go. */
     private static void holdTheEventThread(final long millis)
     {
