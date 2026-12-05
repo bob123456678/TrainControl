@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -4147,24 +4148,31 @@ public class AutonomyEditorPanel extends JPanel
      */
     public void promptMaxTrainLengthFor(TileKey tile)
     {
-        if (heldByARun()) return;
-
-        // A gesture in progress is put down first.
-        cancelPendingGesture();
-
-        if (!offersAMaximumTrainLength(tile))
-        {
-            if (tile != null && session != null && session.getGraph() != null)
-            {
-                say(hint, isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNotAStationHere"));
-            }
-
-            return;
-        }
+        if (!keyActsOn(tile, this::offersAMaximumTrainLength, "autosetup.ui.infoNotAStationHere")) return;
 
         promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
             "autolayout.ui.promptEnterMaxTrainLength", 0);
+    }
+
+    /**
+     * The gate of a key that asks the menu's question (`offers`): not while a run holds the setup, and a gesture in
+     * progress is put down first, as the right-click menu does.  Where the menu offers nothing it says why, the ignored
+     * square's sentence or `nothingHere`, and answers false.
+     */
+    boolean keyActsOn(TileKey tile, Predicate<TileKey> offers, String nothingHere)
+    {
+        if (heldByARun()) return false;
+
+        cancelPendingGesture();
+
+        if (offers.test(tile)) return true;
+
+        if (tile != null && session != null && session.getGraph() != null)
+        {
+            say(hint, I18n.t(isIgnored(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
+        }
+
+        return false;
     }
 
     /**

@@ -384,22 +384,7 @@ final class EditorPrompts
      */
     void promptLengthFor(TileKey tile)
     {
-        // NOT WHILE A RUN HOLDS THE SETUP - see `heldByARun`
-        if (editor.heldByARun()) return;
-
-        // A GESTURE IN PROGRESS IS PUT DOWN FIRST, as the right-click menu and Control+N do.
-        editor.cancelPendingGesture();
-
-        if (!editor.offersALength(tile))
-        {
-            if (tile != null && editor.session != null && editor.session.getGraph() != null)
-            {
-                editor.say(editor.hint, editor.isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNothingToMeasureHere"));
-            }
-
-            return;
-        }
+        if (!editor.keyActsOn(tile, editor::offersALength, "autosetup.ui.infoNothingToMeasureHere")) return;
 
         editor.applyLength(editor.squareTheLengthWouldGoOn(tile));
     }
