@@ -2789,8 +2789,10 @@ public class testAutoLayout
     /**
      * Every Point's getBlockLocomotive is what a walk over every Point finds (D362): on the test files, on a built
      * 300- and 1000-point railway, after points are re-blocked, renamed, deleted and added, and after a JSON round trip.
+     * A rebuild right after the edits finds the same index the hooks kept.
      *
-     * MUTATION: a block index that setBlock, deletePoint or a new Point leaves stale fails this.
+     * MUTATION: a block index that setBlock, deletePoint or a new Point leaves stale fails this; so does a rebuild that
+     * misses or doubles a Point.
      */
     @Test
     public void testEveryBlockQuestionAnswersAsAWalkDoes() throws Exception
@@ -2832,10 +2834,68 @@ public class testAutoLayout
             }
 
             fromACopy += blocksAnswerAsAWalk(layout);
+
+            Map<String, List<Point>> kept = blockIndex(layout);
+
+            Reflect.method(Layout.class, "reindexBlocks").invoke(layout);
+            assertEquals(blockIndex(layout).keySet(), kept.keySet(), "the rebuild found other blocks");
+
+            for (Map.Entry<String, List<Point>> e : blockIndex(layout).entrySet())
+            {
+                List<Point> was = kept.get(e.getKey());
+
+                assertEquals(e.getValue().size(), was.size(), "block " + e.getKey());
+                assertTrue(e.getValue().stream().allMatch(p -> was.stream().anyMatch(q -> q == p)),
+                    "block " + e.getKey());
+            }
+
             fromACopy += blocksAnswerAsAWalk(Layout.fromJSON(layout.toJSON().toString(), model));
         }
 
         assertTrue(fromACopy > 20, "precondition: only " + fromACopy + " answers came from another copy");
+    }
+
+    /** A copy of the layout's block index, block by block. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, List<Point>> blockIndex(Layout layout) throws Exception
+    {
+        Map<String, List<Point>> copy = new HashMap<>();
+
+        ((Map<String, List<Point>>) Reflect.get(Layout.class, layout, "copiesByBlock"))
+            .forEach((block, copies) -> copy.put(block, new ArrayList<>(copies)));
+
+        return copy;
+    }
+
+    /**
+     * A run's start rebuilds the block index (D390), so an index a missed hook left stale is right again from then on.
+     *
+     * MUTATION: autonomy start without reindexBlocks fails this.
+     */
+    @Test
+    public void testAutonomyStartRebuildsTheBlockIndex() throws Exception
+    {
+        Layout layout = new Layout(model);
+        Point here = layout.createPoint("REINDEX_HERE", false, null).setBlock("REINDEX square");
+        Point there = layout.createPoint("REINDEX_THERE", false, null).setBlock("REINDEX square");
+        Locomotive loc = model.getLocByName("Test loc 1");
+
+        here.setLocomotive(loc);
+        Reflect.set(Layout.class, layout, "copiesByBlock", new java.util.concurrent.ConcurrentHashMap<>());
+        assertNull(there.getBlockLocomotive(), "precondition: the emptied index still answered");
+
+        try
+        {
+            layout.runLocomotives();
+
+            assertTrue(layout.isAutoRunning(), "precondition: the run did not start");
+            assertSame(there.getBlockLocomotive(), loc, "autonomy started on a stale block index");
+        }
+        finally
+        {
+            layout.stopLocomotives();
+            here.setLocomotive(null);
+        }
     }
 
     /** A railway of the given size, its squares in two copies and every tenth Point in none. */

@@ -1858,6 +1858,7 @@ public class Layout
         }
         if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
         if (!now) return false;
+        this.reindexBlocks();
         boolean applied = false;
         try
         {
@@ -7714,8 +7715,17 @@ public class Layout
         for (String accessory : seen) refreshOneSignal(accessory);
     }
 
-    /** Each block's copies, kept by Point.setBlock and deletePoint; by identity, since a rename changes a Point's hash. */
-    private final Map<String, List<Point>> copiesByBlock = new ConcurrentHashMap<>();
+    /** Each block's copies, kept by Point.setBlock and deletePoint, rebuilt by reindexBlocks; by identity (renames). */
+    private volatile Map<String, List<Point>> copiesByBlock = new ConcurrentHashMap<>();
+
+    /** Rebuilds the copies from the points in one pass and swaps them in whole, so a missed hook lasts until then. */
+    void reindexBlocks()
+    {
+        Map<String, List<Point>> copies = new ConcurrentHashMap<>();
+        for (Point p : this.points.values()) if (p.getBlock() != null) copies.computeIfAbsent(p.getBlock(),
+            b -> new CopyOnWriteArrayList<>()).add(p);
+        this.copiesByBlock = copies;
+    }
 
     /** Moves a Point of this layout from one block's copies to another's; either block may be null. */
     void reblock(Point p, String from, String to)
@@ -8496,6 +8506,7 @@ public class Layout
             file.readTimetable();
             file.resolve();
         }
+        layout.reindexBlocks();
 
         return layout;
     }
