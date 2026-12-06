@@ -126,7 +126,8 @@ public final class AutonomySetup
     /** One station, by name, trimmed, case ignored; refused where no square or two have it. */
     public Station station(String name)
     {
-        return new Station(find(name));
+        find(name);
+        return new Station(name);
     }
 
     private TileKey find(String name)
@@ -159,88 +160,101 @@ public final class AutonomySetup
     /** One station's Station Settings rows. */
     public final class Station
     {
-        private final TileKey tile;
+        private final String name;
 
-        private Station(TileKey tile)
+        private Station(String name)
         {
-            this.tile = tile;
+            this.name = name;
+        }
+
+        /** The square the open session gives this station's name now, found as `station` found it; refused where none or two have it. */
+        private TileKey tile()
+        {
+            try
+            {
+                return find(name);
+            }
+            catch (IllegalArgumentException e)
+            {
+                throw new IllegalStateException(e.getMessage(), e);
+            }
         }
 
         /** @return the name the editor shows */
         public String getName()
         {
-            return session().getStore().getPointName(tile);
+            return session().getStore().getPointName(tile());
         }
 
         /** @return whether trains may stop here */
         public boolean getStops()
         {
-            return StationBoxes.of(session(), tile).stops;
+            return StationBoxes.of(session(), tile()).stops;
         }
 
         /** @return whether trains may run through */
         public boolean getRunsThrough()
         {
-            return StationBoxes.of(session(), tile).runsThrough;
+            return StationBoxes.of(session(), tile()).runsThrough;
         }
 
         /** @return whether trains stop here and none runs through */
         public boolean isStopOnly()
         {
-            return session().isStopOnly(tile);
+            return session().isStopOnly(tile());
         }
 
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
         public void setStopsAndRunsThrough(boolean stops, boolean runsThrough)
         {
-            edit(s -> s.setStopsAndRunsThrough(tile, stops, runsThrough));
+            edit(s -> s.setStopsAndRunsThrough(tile(), stops, runsThrough));
         }
 
         /** @return the preset these settings match, or null */
         public StationPreset getPreset()
         {
-            return StationPreset.matching(session(), tile);
+            return StationPreset.matching(session(), tile());
         }
 
         /** @param preset as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
-            edit(s -> s.applyPreset(tile, preset));
+            edit(s -> s.applyPreset(tile(), preset));
         }
 
         /** @return whether full autonomy may choose this station */
         public boolean getMayChoose()
         {
-            return session().isAutoDestination(tile);
+            return session().isAutoDestination(tile());
         }
 
         /** @param on as the getter reads it */
         public void setMayChoose(boolean on)
         {
-            edit(s -> s.setAutoDestination(tile, on));
+            edit(s -> s.setAutoDestination(tile(), on));
         }
 
         /** @return whether trains may change direction here */
         public boolean getMayTurn()
         {
-            return session().isTurnAround(tile) && !session().isMustTurnAround(tile);
+            return session().isTurnAround(tile()) && !session().isMustTurnAround(tile());
         }
 
         /** @return whether trains must change direction here */
         public boolean getMustTurn()
         {
-            return session().isMustTurnAround(tile);
+            return session().isMustTurnAround(tile());
         }
 
         /** Sets whether trains may, and must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
-            edit(s -> s.setTurning(tile, may, must));
+            edit(s -> s.setTurning(tile(), may, must));
         }
 
         private int number(String key)
         {
-            Object value = session().getPointProperty(tile, key);
+            Object value = session().getPointProperty(tile(), key);
             return value instanceof Number ? ((Number) value).intValue() : 0;
         }
 
@@ -253,7 +267,7 @@ public final class AutonomySetup
         /** @param length the maximum train length, 0 for any; a negative one is refused */
         public void setMaxTrainLength(int length)
         {
-            refuse(answer(s -> s.setPointNumber(tile, "maxTrainLength", length, 0)));
+            refuse(answer(s -> s.setPointNumber(tile(), "maxTrainLength", length, 0)));
         }
 
         /** @return the importance, 0 when unset */
@@ -265,25 +279,25 @@ public final class AutonomySetup
         /** @param priority the importance, 0 for none */
         public void setPriority(int priority)
         {
-            refuse(answer(s -> s.setPointNumber(tile, "priority", priority, 0)));
+            refuse(answer(s -> s.setPointNumber(tile(), "priority", priority, 0)));
         }
 
         /** @return the speed into here, in percent of the train's own */
         public int getSpeedPercent()
         {
-            return session().getSpeedPercent(tile);
+            return session().getSpeedPercent(tile());
         }
 
         /** @param percent the speed into here, 1 to 200 percent */
         public void setSpeedPercent(int percent)
         {
-            refuse(answer(s -> s.setSpeedPercent(tile, percent)));
+            refuse(answer(s -> s.setSpeedPercent(tile(), percent)));
         }
 
         /** @return the home locomotive, or null */
         public String getHome()
         {
-            return session().getHome(tile);
+            return session().getHome(tile());
         }
 
         /** @param locomotive the home locomotive, null for none */
@@ -292,26 +306,26 @@ public final class AutonomySetup
             edit(s ->
             {
                 if (locomotive != null) knownLocomotives(Collections.singleton(locomotive));
-                s.setHome(tile, locomotive);
+                s.setHome(tile(), locomotive);
             });
         }
 
         /** @return which trains the whole station lets in */
         public WhichTrains getWhichTrains()
         {
-            return session().getWhichTrains(tile);
+            return session().getWhichTrains(tile());
         }
 
         /** @return the station's list of trains */
         public List<String> getTrainList()
         {
-            return session().getTrainList(tile);
+            return session().getTrainList(tile());
         }
 
         /** @return whether the allowed trains differ by side */
         public boolean hasTrainsBySide()
         {
-            return session().hasTrainsBySide(tile);
+            return session().hasTrainsBySide(tile());
         }
 
         /** Sets Allowed trains for the whole station, by locomotive name. */
@@ -320,20 +334,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile, which, names);
+                s.setWhichTrains(tile(), which, names);
             });
         }
 
         /** @return which trains this side lets in, stopping or (`through`) running through */
         public WhichTrains getWhichTrains(Side side, boolean through)
         {
-            return session().getWhichTrains(tile, side, through);
+            return session().getWhichTrains(tile(), side, through);
         }
 
         /** @return this side's list of trains, stopping or (`through`) running through */
         public List<String> getTrainList(Side side, boolean through)
         {
-            return session().getTrainList(tile, side, through);
+            return session().getTrainList(tile(), side, through);
         }
 
         /** Sets Allowed trains for one side, stopping or (`through`) running through. */
@@ -342,20 +356,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile, side, through, which, names);
+                s.setWhichTrains(tile(), side, through, which, names);
             });
         }
 
         /** @return the sides a train can arrive by */
         public List<Side> getArrivalSides()
         {
-            return session().arrivalSides(tile);
+            return session().arrivalSides(tile());
         }
 
         /** @return the sides trains may not arrive by */
         public Set<Side> getBarredArrivals()
         {
-            return session().getBarredArrivals(tile);
+            return session().getBarredArrivals(tile());
         }
 
         /** Sets May arrive from for one of a station's ways in; the last one cannot be shut. */
@@ -363,12 +377,12 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                refuse(!s.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
-                    : !s.arrivalSides(tile).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
-                    : allowed || s.getBarredArrivals(tile).contains(side)
-                        || s.arrivalsCanBeClosed(tile, Collections.singleton(side)) ? null
+                refuse(!s.getStore().isStation(tile()) ? I18n.t("autolayout.rules.notAStation")
+                    : !s.arrivalSides(tile()).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
+                    : allowed || s.getBarredArrivals(tile()).contains(side)
+                        || s.arrivalsCanBeClosed(tile(), Collections.singleton(side)) ? null
                     : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
-                s.setArrivalAllowed(tile, side, allowed);
+                s.setArrivalAllowed(tile(), side, allowed);
             });
         }
 
@@ -376,7 +390,7 @@ public final class AutonomySetup
         public List<String> getUnavailableWhileOccupied()
         {
             List<String> names = new ArrayList<>();
-            for (TileKey each : session().getStore().getBlockingPoints(tile))
+            for (TileKey each : session().getStore().getBlockingPoints(tile()))
             {
                 String name = session().getStore().getPointName(each);
                 if (name != null) names.add(name);
@@ -391,7 +405,7 @@ public final class AutonomySetup
             {
                 List<TileKey> blockers = new ArrayList<>();
                 for (String name : stations) blockers.add(find(name));
-                s.getStore().setBlockingPoints(tile, blockers);
+                s.getStore().setBlockingPoints(tile(), blockers);
             });
         }
 
@@ -440,7 +454,7 @@ public final class AutonomySetup
         /** @return whether an exit guard on this address and protocol was removed */
         public boolean removeExitGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile, false, s.typedGuard(address, protocol)));
+            return answer(s -> s.removeGuard(tile(), false, s.typedGuard(address, protocol)));
         }
 
         /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
@@ -452,33 +466,33 @@ public final class AutonomySetup
         /** @return whether an entry guard on this address and protocol was removed */
         public boolean removeEntryGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile, true, s.typedGuard(address, protocol)));
+            return answer(s -> s.removeGuard(tile(), true, s.typedGuard(address, protocol)));
         }
 
         public void clearExitGuards()
         {
-            edit(s -> s.setGuards(tile, false, null));
+            edit(s -> s.setGuards(tile(), false, null));
         }
 
         public void clearEntryGuards()
         {
-            edit(s -> s.setGuards(tile, true, null));
+            edit(s -> s.setGuards(tile(), true, null));
         }
 
         private boolean removeGuard(boolean entry, int address)
         {
             return answer(s ->
             {
-                List<GuardSignal> listed = s.getGuards(tile, entry);
+                List<GuardSignal> listed = s.getGuards(tile(), entry);
                 listed.removeIf(guard -> guard.address != address);
-                return s.removeGuard(tile, entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
+                return s.removeGuard(tile(), entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
             });
         }
 
         private List<String> guards(boolean entry)
         {
             List<String> labels = new ArrayList<>();
-            for (GuardSignal guard : session().getGuards(tile, entry)) labels.add(guard.label());
+            for (GuardSignal guard : session().getGuards(tile(), entry)) labels.add(guard.label());
             return labels;
         }
 
@@ -487,10 +501,10 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                refuse(!s.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
+                refuse(!s.getStore().isStation(tile()) ? I18n.t("autolayout.rules.notAStation")
                     : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
                 GuardSignal guard = s.typedGuard(address, protocol);
-                refuse(s.addGuard(tile, entry, guard));
+                refuse(s.addGuard(tile(), entry, guard));
                 if (host.model() != null && s.isSwitchAddress(guard, host.model()))
                 {
                     host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
