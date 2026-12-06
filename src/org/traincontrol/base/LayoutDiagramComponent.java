@@ -65,12 +65,12 @@ public class LayoutDiagramComponent
         {
             this.icon = icon;
             this.nameKey = nameKey;
-            this.fileWords = java.util.Collections.unmodifiableList(Arrays.asList(fileWords));
+            this.fileWords = Arrays.asList(fileWords);
         }
 
         public List<String> getFileWords()
         {
-            return fileWords;
+            return java.util.Collections.unmodifiableList(fileWords);
         }
     };
         
