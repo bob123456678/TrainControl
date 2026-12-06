@@ -882,23 +882,278 @@ public class testTheLocomotiveSettingsFunctions
 
     /**
      * Clear Preset says what every row holds, so its Save clears a tick saved from the key menu while the window was
-     * open, though that row still shows what it loaded.
+     * open, and the column, which the window then re-reads, does not take that tick back.
      *
-     * MUTATION: drop `wholePreset = true` from Clear Preset in `LocomotiveFunctionsTab.buttons`, and this fails.
+     * MUTATION: drop `wholePreset = true` from Clear Preset in `LocomotiveFunctionsTab.buttons`, or the `!wholePreset`
+     * in `LocomotiveFunctionsTab.followThePreset`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testClearPresetClearsATickSavedFromTheKeyMenuWhileOpen() throws Exception
     {
         presetFromTheKeyMenu(5);
 
-        // A tick in the table, as Clear Preset is gray with none
+        // A tick in the table, as Clear Preset is hidden with none
         tick(2);
 
         press("functions.clearPreset");
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table().getValueAt(5, 3)), Boolean.FALSE,
+            "the column took back the key menu's tick after Clear Preset");
 
         SettingsWindow.press(SettingsWindow.save());
 
         assertTrue(Components.waitFor(() -> !saved(5), WAIT), "Clear Preset and Save left the tick saved from the key menu");
+    }
+
+    /**
+     * A click on the Preset box of a row not selected selects the row and paints the box's cell in the selection color
+     * in the same event-thread turn as the press, with the tick, which changes once, at the release, and is kept at
+     * the next re-read (OB-561).
+     *
+     * MUTATION: leave the Preset column on JTable's own Boolean editor, which takes its look before the row is
+     * selected, and the box's cell stays unselected while the mouse is down.
+     */
+    @Test
+    public void testAClickedPresetBoxPaintsItsRowSelectedAtOnce() throws Exception
+    {
+        select(0);
+        clickThePresetBox(false);
+    }
+
+    /**
+     * In a window just opened, with the focus on the tab strip and no row selected, a click on a Preset box paints the
+     * box's cell in the row's selection color with the mouse still down, after the press gives the table the focus and
+     * the row its focused color (OB-561).
+     *
+     * MUTATION: drop the Preset box's own `getBackground` in `LocomotiveFunctionsTab.presetEditor`, and the box's cell
+     * keeps the unfocused gray in the blue row until the release.
+     */
+    @Test
+    public void testAClickedPresetBoxPaintsItsRowSelectedWithoutTheFocus() throws Exception
+    {
+        JTable table = table();
+        javax.swing.JTabbedPane tabs = SettingsWindow.showing().tabsForTest();
+
+        Components.onTheEventThread(() ->
+        {
+            table.clearSelection();
+
+            return tabs.requestFocusInWindow();
+        });
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(tabs::isFocusOwner), WAIT),
+            "precondition: the tab strip did not take the focus");
+        clickThePresetBox(true);
+    }
+
+    /**
+     * Clicks row F's Preset box and checks it is selected and its box's cell is in the row's color with the mouse down
+     * (once the table has the focus, if it gets it from the press) and after the click, and the tick changes once.
+     */
+    private static void clickThePresetBox(boolean focusFromThePress) throws Exception
+    {
+        JTable table = table();
+
+        Components.settle();
+
+        boolean before = Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3));
+        // Row selected, box cell's color, row's color, tick: after the press, then after the release and the click
+        Object[][] seen = {presetBoxGets(table, MouseEvent.MOUSE_PRESSED), null};
+
+        if (focusFromThePress)
+        {
+            Object pressTurn = seen[0][2];
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> table.isAncestorOf(
+                java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()) || table.isFocusOwner()), WAIT),
+                "the press did not give the table the focus");
+            Components.settle();
+            seen[0] = Components.onTheEventThread(() -> presetBoxLooks(table));
+
+            assertFalse(seen[0][2].equals(pressTurn), "precondition: the row did not change color when the table took the focus");
+        }
+        presetBoxGets(table, MouseEvent.MOUSE_RELEASED);
+        seen[1] = presetBoxGets(table, MouseEvent.MOUSE_CLICKED);
+
+        for (int i = 0; i < 2; i++)
+        {
+            String when = i == 0 ? "with the mouse down" : "after the click";
+
+            assertTrue((Boolean) seen[i][0], "the clicked row is not selected " + when);
+            assertEquals(seen[i][1], seen[i][2], "the Preset box's cell is not painted in the row's selection color " + when);
+        }
+        assertEquals(seen[0][3], before, "the tick changed at the press");
+        assertEquals(seen[1][3], !before, "the click did not change the tick once");
+
+        refreshed();
+
+        assertEquals((boolean) Components.onTheEventThread(() -> (Boolean) table.getValueAt(F, 3)), !before,
+            "the window's re-read undid the clicked tick");
+    }
+
+    /** Where a click on row F's Preset box lands: left of the box, in its cell. */
+    private static Point presetBoxPoint(JTable table)
+    {
+        Rectangle cell = table.getCellRect(F, 3, false);
+
+        return new Point(cell.x + cell.width / 6, cell.y + cell.height / 2);
+    }
+
+    /** Gives the table a left-button event of this id on row F's Preset box, and returns what it then paints. */
+    private static Object[] presetBoxGets(JTable table, int id)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Point at = presetBoxPoint(table);
+            Point onScreen = new Point(at);
+
+            SwingUtilities.convertPointToScreen(onScreen, table);
+            table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(),
+                id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
+                at.x, at.y, onScreen.x, onScreen.y, 1, false, MouseEvent.BUTTON1));
+
+            return presetBoxLooks(table);
+        });
+    }
+
+    /** Row F selected, its Preset box cell's painted color, its Fn cell's painted color, and its tick, as shown now. */
+    private static Object[] presetBoxLooks(JTable table)
+    {
+        Point at = presetBoxPoint(table);
+        BufferedImage shot = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = shot.createGraphics();
+
+        table.paint(g);
+        g.dispose();
+
+        return new Object[] {table.isRowSelected(F), new Color(shot.getRGB(at.x, at.y)),
+            new Color(shot.getRGB(table.getCellRect(F, 0, false).x + 2, at.y)),
+            table.isEditing() ? ((AbstractButton) table.getEditorComponent()).isSelected() : table.getValueAt(F, 3)};
+    }
+
+    /**
+     * With the window open, a preset saved from the main window (the door Alt+S and the key menu's Save Active
+     * Functions as Preset share) shows in the Preset column at once, without the window's once-a-second re-read, a box
+     * the operator then ticks is kept at the next re-read, and a Save right after another such preset stores what the
+     * column shows.
+     *
+     * MUTATION: in `LocomotiveFunctionsTab.refresh`, leave out `followThePreset`, or in `followThePreset` take the
+     * stored tick into a row the operator changed, or leave `tellLocomotiveSettings` out of
+     * `TrainControlUI.savePreferredFunctions`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testThePresetColumnFollowsAPresetSavedElsewhere() throws Exception
+    {
+        JTable table = table();
+
+        // With the watch stopped, the column can only follow an outside save by being told of it
+        ((javax.swing.Timer) support.Reflect.get(LocomotiveSettingsWindow.class, SettingsWindow.showing(), "watch")).stop();
+        loc.setF(1, true);
+        loc.setF(2, true);
+        assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2), WAIT), "precondition: F1 and F2 are not on");
+
+        Components.onTheEventThread(() ->
+        {
+            ui.savePreferredFunctions(loc);
+
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(1, 3))
+            && Boolean.TRUE.equals(table.getValueAt(2, 3))), WAIT), "the Preset column did not take F1 and F2 saved elsewhere");
+
+        tick(5);
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(5, 3)), Boolean.TRUE,
+            "the column dropped the operator's F5 tick");
+
+        loc.setF(3, true);
+        assertTrue(Components.waitFor(() -> loc.getF(3), WAIT), "precondition: F3 is not on");
+        Components.onTheEventThread(() ->
+        {
+            ui.savePreferredFunctions(loc);
+
+            return null;
+        });
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(3, 3))),
+            WAIT), "the Preset column did not take F3 saved elsewhere");
+
+        java.util.List<Integer> shown = Components.onTheEventThread(() ->
+        {
+            java.util.List<Integer> out = new java.util.ArrayList<>();
+
+            for (int r = 0; r < table.getRowCount(); r++) if (Boolean.TRUE.equals(table.getValueAt(r, 3))) out.add(r);
+
+            return out;
+        });
+
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> saved(5), WAIT), "Save did not write the F5 tick");
+        java.util.List<Integer> stored = new java.util.ArrayList<>();
+        for (int f = 0; f < loc.getNumF(); f++) if (saved(f)) stored.add(f);
+        assertEquals(shown, Arrays.asList(1, 2, 3, 5), "the column did not show F1, F2, F3 and F5");
+        assertEquals(stored, shown, "Save stored another preset than the column showed");
+    }
+
+    /**
+     * A preset stored before the window opens leaves it clean, and a row that followed one preset saved elsewhere
+     * follows the next: F2 saved elsewhere, then saved off elsewhere, is unticked, and Save stays gray throughout.
+     *
+     * MUTATION: in `LocomotiveFunctionsTab.followThePreset`, leave out `r.preset0 = stored`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testARowFollowsEveryPresetSavedElsewhereAndLeavesTheWindowClean() throws Exception
+    {
+        boolean[] preset = new boolean[loc.getNumF()];
+
+        preset[F] = true;
+        loc.setPreferredFunctions(preset);
+        open();
+
+        JTable table = table();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.TRUE,
+            "precondition: the stored preset is not shown");
+        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "the window opened dirty on a stored preset");
+
+        savedElsewhere(true);
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> Boolean.TRUE.equals(table.getValueAt(2, 3))),
+            WAIT), "the Preset column did not take F2 saved elsewhere");
+        savedElsewhere(false);
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(2, 3)), Boolean.FALSE,
+            "F2 did not follow the second preset saved elsewhere");
+        assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.TRUE, "F1 did not follow either");
+        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "presets saved elsewhere dirtied the window");
+    }
+
+    /**
+     * A Preset tick the operator made stands through presets saved elsewhere, one that agrees with it and then one
+     * without it, and Save stores it (FR-293).
+     *
+     * MUTATION: in `LocomotiveFunctionsTab.followThePreset`, follow every row whose tick equals `preset0`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATickTheOperatorMadeStandsThroughPresetsSavedElsewhere() throws Exception
+    {
+        assertFalse(saved(2), "precondition: F2 is in the preset");
+
+        tick(2);
+        savedElsewhere(true);
+        refreshed();
+        savedElsewhere(false);
+        refreshed();
+
+        assertEquals(Components.onTheEventThread(() -> table().getValueAt(2, 3)), Boolean.TRUE,
+            "a preset saved elsewhere took back the operator's F2 tick once another had agreed with it");
+
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> saved(2), WAIT), "Save did not store the operator's F2 tick");
     }
 
     /**
@@ -920,9 +1175,11 @@ public class testTheLocomotiveSettingsFunctions
      * Clear Preset is the small arrow in the Preset column's heading, right of its name, and the preset's (i) is right
      * of it, both within the heading's height, which stays the height of a heading with nothing in it, and the column
      * never drags too narrow for all three; the (i) is the tab's only one, so the button row's right is empty, and a
-     * click shows its sentence; a click on the arrow clears every tick, as before (FR-293, D279).
+     * click shows its sentence; a click on the arrow clears every tick, as before (FR-293, D279).  The arrow is hidden
+     * while no function is in the preset, and its showing moves neither the (i) nor the heading's height.
      *
-     * MUTATION: leave `clearPreset` or the (i) in the button row in `LocomotiveFunctionsTab.buttons`, give the arrow
+     * MUTATION: show the arrow with no preset in `LocomotiveFunctionsTab.refreshReverts`, or skip a hidden arrow in
+     * the heading's `doLayout`; leave `clearPreset` or the (i) in the button row in `LocomotiveFunctionsTab.buttons`, give the arrow
      * the 18 pixel icon, place it from the left of the column, or drop the (i) from the Preset column's `setMinWidth`,
      * and this fails.
      */
@@ -934,6 +1191,17 @@ public class testTheLocomotiveSettingsFunctions
         javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
 
         assertTrue(Components.onTheEventThread(() -> clear.getParent() == header), "Clear Preset is not in the table's heading");
+
+        // Hidden with no function in the preset, shown with one; the heading and its (i) stay put
+        JLabel info0 = Components.onTheEventThread(() -> Components.find(header, JLabel.class, l -> l.getIcon() == InfoMark.icon()));
+        String unset = Components.onTheEventThread(() -> info0.getX() + "," + header.getHeight());
+
+        assertFalse(Components.onTheEventThread(clear::isVisible), "Clear Preset shows with no function in the preset");
+        tick(1);
+        Components.settle();
+        assertTrue(Components.onTheEventThread(clear::isVisible), "a tick did not show Clear Preset");
+        assertEquals(Components.onTheEventThread(() -> info0.getX() + "," + header.getHeight()), unset,
+            "the (i)'s x or the heading's height changed when Clear Preset showed");
 
         int plain = Components.onTheEventThread(() ->
         {
@@ -985,17 +1253,16 @@ public class testTheLocomotiveSettingsFunctions
                 tip -> tip.isShowing() && tip.getComponent() == mark) != null)), 1000), "a click on the (i) showed no tooltip");
         Mouse.exit(mark);
 
-        tick(1);
         tick(F);
 
-        assertTrue(Components.onTheEventThread(clear::isEnabled), "a tick did not light Clear Preset");
+        assertTrue(Components.onTheEventThread(clear::isVisible), "a tick did not show Clear Preset");
 
         Mouse.click(clear);
         Components.settle();
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.FALSE, "the click left F1's tick");
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(F, 3)), Boolean.FALSE, "the click left F3's tick");
-        assertFalse(Components.onTheEventThread(clear::isEnabled), "Clear Preset stayed lit with no tick");
+        assertFalse(Components.onTheEventThread(clear::isVisible), "Clear Preset stayed with no tick");
     }
 
     /**
@@ -1576,6 +1843,31 @@ public class testTheLocomotiveSettingsFunctions
         loc.savePreferredFunctions();
 
         assertTrue(saved(f), "precondition: the key menu's preset took");
+    }
+
+    /** F1 on, and F2 when asked, and nothing else, saved as the preset from the main window. */
+    private static void savedElsewhere(boolean f2)
+    {
+        for (int f = 0; f < loc.getNumF(); f++) loc.setF(f, f == 1 || f == 2 && f2);
+
+        assertTrue(Components.waitFor(() -> loc.getF(1) && loc.getF(2) == f2, WAIT), "precondition: the functions did not switch");
+
+        Components.onTheEventThread(() ->
+        {
+            ui.savePreferredFunctions(loc);
+
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> saved(1) && saved(2) == f2, WAIT), "precondition: the preset was not saved");
+    }
+
+    /** Has the window re-read the locomotive now, as its once-a-second watch does. */
+    private static void refreshed() throws Exception
+    {
+        java.lang.reflect.Method refresh = support.Reflect.method(LocomotiveSettingsWindow.class, "refresh");
+
+        Components.onTheEventThread(() -> refresh.invoke(SettingsWindow.showing()));
     }
 
     private static boolean saved(int function)
