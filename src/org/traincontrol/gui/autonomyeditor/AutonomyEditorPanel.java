@@ -2964,9 +2964,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * On the track diagram a pick needs the editor's grid (OB-571): the editor opens on the station with its Station
-     * Settings and `then` runs there; this surface's Station Settings closes, unless it shows a refused typed value.
-     * @return whether this was handed over, and so must not be started here
+     * Hands a pick to the editor from the track diagram (OB-571), opened on the station with its Station Settings.
      */
     boolean handedToTheEditor(TileKey station, Consumer<AutonomyEditorPanel> then)
     {
@@ -2975,6 +2973,7 @@ public class AutonomyEditorPanel extends JPanel
         final StationSettingsWindow here = stationWindows.openOn(station);
         if (main == null) return true;
         if (here != null) here.handedOver = true;
+        // The track diagram's Station Settings closes, unless it shows a refused typed value that would be lost
         final boolean keep = here == null || here.refusesAValue();
         main.editorWindows().openAutonomyEditor(station, null, panel ->
         {
