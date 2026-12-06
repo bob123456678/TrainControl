@@ -62,7 +62,10 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         "configureAndLockPath", "getPathValidationFailureCount", "hasShownPathValidationAlert",
 
         // Reached through putTheTrainsBack and moveLocomotive, on the railway that is running
-        "standTheTrainsBack"
+        "standTheTrainsBack",
+
+        // Reads the railway with toJSON, for a fold
+        "settingsAtRest"
     };
 
     /** Classes whose constructor reaches the monitor, so `new X(` is a door too, kept by hand as the list above. */
@@ -222,6 +225,12 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         ALLOWED.put("RunningLayoutSync.java#rebuildRunningLayoutFromSetup",
             "ON THE EVENT THREAD: reading the railway's settings at rest, before the rebuild a setup gesture asked for -"
             + " refused while autonomy is busy, as the rebuild is (RSA20-B1)");
+
+        ALLOWED.put("TrainControlUI.java#settingsAtRest",
+            "OFF THE EVENT THREAD: a script's thread, reading the railway for AutonomySetup's fold before a global is"
+            + " read or written (FR-327); only the result goes to the event thread.  On it: the rebuild, listed at"
+            + " RunningLayoutSync.java#rebuildRunningLayoutFromSetup, and a script there only while autonomy is not"
+            + " busy, so the window can wait for one search, as at LayoutEditor.java#undoAutonomyEdits");
 
         ALLOWED.put("RunningLayoutSync.java#recordTheTrainsNotPutBack",
             "ON THE EVENT THREAD: the put-back's own step (RSA17-A1), over the layout the rebuild has just built and"
