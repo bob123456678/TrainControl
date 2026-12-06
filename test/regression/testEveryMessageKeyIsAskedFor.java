@@ -83,6 +83,9 @@ public class testEveryMessageKeyIsAskedFor
         // EditorWhy's Why not Moving? headline, "autosetup.ui.whyCanGo" + I18n.countForm (FR-221, D175)
         "autosetup.ui.whyCanGoOne",
         "autosetup.ui.whyCanGoFew",
+        // EditorSignals.describe's guard row, "autosetup.ui.signalListEntryMore" + I18n.countForm (FR-326, D376)
+        "autosetup.ui.signalListEntryMoreOne",
+        "autosetup.ui.signalListEntryMoreFew",
 
         // RouteEditorWindow.settingLabel -> route.ui.setting.<word>, the setting words a route stores (OB-367)
         "route.ui.setting.",
