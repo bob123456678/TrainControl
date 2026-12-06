@@ -2845,7 +2845,7 @@ public class testStationSettingsWindow
      * ticked under Other locomotives, and OK makes the table answer for it.
      *
      * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, list the layout's trains too, or lose the selection
-     * when Find changes, and this fails.
+     * when Find changes, or drop either picker's `applyWindowIcon`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
@@ -2861,6 +2861,8 @@ public class testStationSettingsWindow
         StationSettingsWindow window = StationDoors.open(panel, aStation());
         javax.swing.JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
         javax.swing.JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        assertFalse(Components.onTheEventThread(() -> popup.getIconImages().isEmpty()
+            || another.getIconImages().isEmpty()), "a locomotive picker opens with Java's icon, not the application's");
 
         List<String> offered = Components.onTheEventThread(() ->
         {

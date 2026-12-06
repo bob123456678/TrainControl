@@ -28,6 +28,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import org.traincontrol.gui.OnTextEdit;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
 
@@ -195,6 +196,7 @@ final class ChosenTrainsPicker extends JPanel
     List<String> ask(Window owner, Function<Dimension, Point> where)
     {
         JDialog dialog = new JDialog(owner, I18n.t("autosetup.ui.trainsForTitle"), JDialog.ModalityType.DOCUMENT_MODAL);
+        TrainControlUI.applyWindowIcon(dialog);
         boolean[] ok = {false};
         JButton another = button("trainsFor.another", I18n.t("autosetup.ui.trainsForAnother"));
         another.addActionListener(e -> addOthers(another(dialog)));
@@ -208,6 +210,7 @@ final class ChosenTrainsPicker extends JPanel
     {
         JDialog dialog = new JDialog(owner, I18n.t("autosetup.ui.trainsForAnotherTitle"),
             JDialog.ModalityType.DOCUMENT_MODAL);
+        TrainControlUI.applyWindowIcon(dialog);
         boolean[] ok = {false};
         DefaultListModel<String> model = new DefaultListModel<>();
         JList<String> names = new JList<>(model);
