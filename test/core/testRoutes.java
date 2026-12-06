@@ -1350,7 +1350,7 @@ public class testRoutes
      * `stringAccessorySettingToSetting`, and this fails.
      */
     @Test
-    public void testATypedAccessorySettingIsReadAsBefore()
+    public void testATypedAccessorySettingIsReadAsBefore() throws Exception
     {
         for (Accessory.accessorySetting a : Accessory.accessorySetting.values())
         {
@@ -1358,6 +1358,8 @@ public class testRoutes
             assertEquals(Accessory.stringToAccessorySetting(name), a);
             assertEquals(Accessory.stringToAccessorySetting(" " + name.toLowerCase(java.util.Locale.ROOT) + " "), a);
             assertEquals(Accessory.stringToAccessorySetting(name.charAt(0) + name.substring(1).toLowerCase(java.util.Locale.ROOT)), a);
+            assertEquals(Accessory.stringAccessorySettingToSetting(" " + name + " "), a == Accessory.accessorySetting.RED
+                || a == Accessory.accessorySetting.TURN, "red and turn are true, green and straight false");
         }
 
         assertNull(Accessory.stringToAccessorySetting(null));
