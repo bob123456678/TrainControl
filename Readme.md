@@ -471,7 +471,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
-* v3.1.5
+* v3.1.5 [12/05/2026]
     - New Features
         - Autonomy
             - The guard signal and `Unavailable while` windows now open over `Station Settings`.  While you pick on the diagram, a click that is not a signal keeps you picking, and a right-click or Escape brings the window back.
