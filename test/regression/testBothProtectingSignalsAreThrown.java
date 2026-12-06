@@ -870,6 +870,8 @@ public class testBothProtectingSignalsAreThrown
 
         assertTrue(layout.getPoint("TWO").getProtectingSignals().isEmpty(),
             "the entry guard was read into the protecting signals - two lists that are thrown at different moments");
+        assertFalse(layout.getPoint("TWO").toJSON().has("protectingSignal"),
+            "a point with no protecting signal wrote an empty list of them");
     }
 
     /** A line A - B - C, this class's own feedbacks 47461-47463, simulated and with no delays. */

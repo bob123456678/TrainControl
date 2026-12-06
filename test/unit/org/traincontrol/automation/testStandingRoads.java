@@ -79,8 +79,8 @@ public class testStandingRoads
      * A tail goes back along the edge that ENDED at its square, the later arrival where a road passes it twice, and
      * along an edge that STARTS there only where none ended there (a road the operator gave, laid the other way).
      *
-     * MUTATION: in `cameFromAlong`, make the second loop test `false` instead of `isSamePlaceAs(here)`, and a road laid
-     * the other way names no square to go back to.
+     * MUTATION: in `cameFromAlong`, loop over `{true}` instead of `{true, false}`, and a road laid the other way names no
+     * square to go back to.
      */
     @Test
     public void testATailGoesBackAlongTheRoad() throws Exception
