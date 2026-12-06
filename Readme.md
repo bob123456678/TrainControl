@@ -471,6 +471,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
+* v3.1.6
 * v3.1.5 [12/05/2026]
     - New Features
         - Autonomy
