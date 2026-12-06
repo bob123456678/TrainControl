@@ -1858,10 +1858,10 @@ public class Layout
         }
         if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
         if (!now) return false;
-        this.reindexBlocks();
         boolean applied = false;
         try
         {
+            this.reindexBlocks();
             // Every run holds to the configuration's route list, unless its Activate Routes box is off
             if (this.control != null) this.control.applyAutonomyRouteActivations();
             applied = true;

@@ -196,12 +196,6 @@ final class EditorSignals
         // itself once the click lands (see the click handler).
         byClick.addActionListener(e ->
         {
-            if (editor.needsTheGrid(station))
-            {
-                dialog.dispose();
-                return;
-            }
-
             // One-Way Run down first, or it would take the pick's clicks
             editor.putOneWayRunDown();
             editor.signalFor = station;
