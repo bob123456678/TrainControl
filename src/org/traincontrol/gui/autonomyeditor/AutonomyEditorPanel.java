@@ -72,6 +72,7 @@ import org.traincontrol.gui.Preference;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -2647,9 +2648,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (!setUsage(tile, preset.stops, preset.runsThrough)) return false;
 
-        if (preset.fullAutonomy != null) session.setAutoDestination(tile, preset.fullAutonomy);
-
-        setTurning(tile, preset.may, preset.must);
+        session.applyPreset(tile, preset);
 
         setupChanged();
 
@@ -2999,28 +2998,15 @@ public class AutonomyEditorPanel extends JPanel
     /** Applies the turning answer, clearing both flags and writing only what is meant, so "may" and "must" agree. */
     void setTurning(TileKey tile, boolean may, boolean must)
     {
-        session.setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, may && !must);
-        session.setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, must ? Boolean.TRUE : null);
+        session.setTurning(tile, may, must);
 
         setupChanged();
     }
 
-    /** Opens or shuts one side of a station to arriving trains, stored as barred sides so a new side arrives open. */
-    void setArrivalAllowed(TileKey tile, TilePorts.Side side,
-        boolean allowed)
+    /** Opens or shuts one side of a station to arriving trains (`AutonomySession.setArrivalAllowed`). */
+    void setArrivalAllowed(TileKey tile, TilePorts.Side side, boolean allowed)
     {
-        Set<TilePorts.Side> barred = new LinkedHashSet<>(session.getBarredArrivals(tile));
-
-        if (allowed)
-        {
-            barred.remove(side);
-        }
-        else
-        {
-            barred.add(side);
-        }
-
-        session.setBarredArrivals(tile, barred);
+        session.setArrivalAllowed(tile, side, allowed);
 
         setupChanged();
     }
@@ -3123,17 +3109,6 @@ public class AutonomyEditorPanel extends JPanel
         annotationsChanged();
     }
 
-    /**
-     * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
-     */
-    public static String whyNotThisNumber(String key, int value)
-    {
-        if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
-
-        return null;
-    }
-
     String applyNumber(TileKey tile, String key, String entered, int unset)
     {
         return prompts.applyNumber(tile, key, entered, unset);
@@ -3147,28 +3122,17 @@ public class AutonomyEditorPanel extends JPanel
         return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
-    /** The speed multiplier as a percentage; the model stores a factor in (0, 2] and refuses anything else. */
-    int percent(TileKey tile)
-    {
-        Object stored = session.getPointProperty(tile, "speedMultiplier");
-
-        return stored instanceof Number
-            ? (int) Math.round(((Number) stored).doubleValue() * 100) : 100;
-    }
-
     /**
-     * Sets the speed multiplier from what was typed; 100% is the default, stored as nothing.
+     * Sets the speed multiplier from what was typed (`AutonomySession.setSpeedPercent`).
      * @return why it was refused, with nothing written, or null
      */
     String applyPercent(TileKey tile, String entered)
     {
         try
         {
-            int value = Integer.parseInt(entered.trim());
+            String refused = session.setSpeedPercent(tile, Integer.parseInt(entered.trim()));
 
-            if (value <= 0 || value > 200) return I18n.t("autolayout.ui.errorInvalidSpeedMultiplier");
-
-            session.setPointProperty(tile, "speedMultiplier", value == 100 ? null : value / 100.0);
+            if (refused != null) return refused;
         }
         catch (NumberFormatException e)
         {
@@ -3180,16 +3144,10 @@ public class AutonomyEditorPanel extends JPanel
         return null;
     }
 
-    /**
-     * Which locomotive calls this point home, or null.  One: Point.homeLoc is a single String, and an array would be
-     * read by parseAuto as the literal text ["BR 111"].
-     */
+    /** Which locomotive calls this point home, or null (`AutonomySession.getHome`). */
     String homeOf(TileKey tile)
     {
-        Object stored = session.getPointProperty(tile, "home");
-
-        return stored instanceof String && !((String) stored).trim().isEmpty()
-            ? (String) stored : null;
+        return session.getHome(tile);
     }
 
     /**

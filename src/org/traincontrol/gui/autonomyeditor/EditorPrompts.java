@@ -62,11 +62,9 @@ final class EditorPrompts
             int value = Integer.parseInt(("maxTrainLength".equals(key) ? lengthTyped(entered) : entered).trim());
 
             // Refused before it is written, rather than by the layer that loads it.
-            String refused = AutonomyEditorPanel.whyNotThisNumber(key, value);
+            String refused = editor.session.setPointNumber(tile, key, value, unset);
 
             if (refused != null) return refused;
-
-            editor.session.setPointProperty(tile, key, value == unset ? null : value);
         }
         catch (NumberFormatException e)
         {

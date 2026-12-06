@@ -50,6 +50,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.StandingRules;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.StationBoxes;
+import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -699,7 +701,7 @@ public final class StationSettingsWindow extends StationWindowBase
         speedRow.add(new JLabel("%"));
 
         typedRow("autosetup.ui.stationSpeed", "speed", speed, speedRow, otherControls,
-            each -> String.valueOf(editor.percent(each)), (each, typed) -> editor.applyPercent(each, typed));
+            each -> String.valueOf(editor.session.getSpeedPercent(each)), (each, typed) -> editor.applyPercent(each, typed));
 
         whichAll.addActionListener(e -> pressWhich(WhichTrains.ALL));
         whichBlack.addActionListener(e -> pressWhich(WhichTrains.BLACKLIST));
@@ -1520,7 +1522,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         showTyped(speed);
 
-        Integer pace = agreed(editor::percent);
+        Integer pace = agreed(session::getSpeedPercent);
 
         fly("speed", pace == null ? mixedTip() : StationFlyovers.speed(pace));
 

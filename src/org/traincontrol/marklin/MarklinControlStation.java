@@ -51,6 +51,8 @@ import javax.swing.JTextField;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
@@ -88,7 +90,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.5";
+    public static final String RAW_VERSION = "3.1.6";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
@@ -4708,6 +4710,115 @@ public class MarklinControlStation implements ViewListener, ModelListener
         LayoutDiagram page = this.layoutDB.getByName(name);
 
         return page == null ? -1 : page.getPageIdNumber();
+    }
+
+    /**
+     * The autonomy editor's setup, to read and change from a program (FR-327).  With the window open it is the
+     * window's own setup, and a save rebuilds the running railway from it.  Without a window it is read from the local
+     * layout folder the pages came from, again on each call, and a save only writes it.
+     * @return the setup
+     * @throws IllegalStateException where the pages did not come from a local folder, or the setup cannot be read
+     */
+    public AutonomySetup getAutonomySetup()
+    {
+        if (view instanceof TrainControlUI)
+        {
+            TrainControlUI ui = (TrainControlUI) view;
+            AutonomySession session = ui.getAutonomySession();
+            if (session == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
+                ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
+            return AutonomySetup.over(session, new SetupHost(ui));
+        }
+
+        String folder;
+        synchronized (this.layoutRefreshLock)
+        {
+            folder = this.layoutFolderRead;
+        }
+        AutonomySession session = folder == null ? null : new AutonomySession(new File(folder));
+        if (session == null || !session.isUsable()) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
+
+        List<LayoutDiagram> pages = new ArrayList<>();
+        for (String name : getLayoutListByName()) pages.add(getLayout(name));
+        try
+        {
+            session.open(pages);
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+        session.setTrainLengthSource(name -> getLocByName(name) == null ? null : getLocByName(name).getTrainLength());
+        session.setLocomotiveSource(this::getLocByName);
+        return AutonomySetup.over(session, new SetupHost(null));
+    }
+
+    /** The setup's answers: the window's where there is one (`ui` not null), else this station's alone. */
+    private final class SetupHost implements AutonomySetup.Host
+    {
+        private final TrainControlUI ui;
+
+        SetupHost(TrainControlUI ui)
+        {
+            this.ui = ui;
+        }
+
+        @Override
+        public boolean editorOpen()
+        {
+            return ui != null && ui.anEditorIsOpenOrOnItsWay();
+        }
+
+        @Override
+        public boolean running()
+        {
+            return ui != null ? ui.aRunHoldsTheSetup() : TrainControlUI.somethingIsRunning(MarklinControlStation.this, false);
+        }
+
+        @Override
+        public String whyNonAtomicRoutesAreRefused()
+        {
+            return ui == null ? null : ui.whyNonAtomicRoutesAreRefused();
+        }
+
+        @Override
+        public boolean isLocomotive(String name)
+        {
+            return getLocByName(name) != null;
+        }
+
+        @Override
+        public boolean simulating()
+        {
+            Layout railway = getAutoLayoutIfLoaded();
+            return railway != null && railway.isSimulate();
+        }
+
+        @Override
+        public void foldTheRailway()
+        {
+            if (!editorOpen()) withTheWindow(TrainControlUI::foldTheRailwaysSettings);
+        }
+
+        @Override
+        public void saved()
+        {
+            withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
+        }
+
+        /** Runs `task` on the event thread with the window; nothing without one. */
+        private void withTheWindow(java.util.function.Consumer<TrainControlUI> task)
+        {
+            if (ui == null) return;
+            try
+            {
+                onTheEventThread(() -> { task.accept(ui); return null; });
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     /**

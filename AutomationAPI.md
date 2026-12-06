@@ -20,6 +20,24 @@
 > file is for reading, not one autonomy runs from.
 
 
+## Changing the editor's setup from a program
+
+*Since v3.1.6.*  `data.getAutonomySetup()` returns the setup the autonomy editor uses.  Its calls change what the editor shows, and what autonomy runs from once you save.  The `Layout` and `Point` calls on the rest of this page still work, but they build a separate railway in code, which the editor never sees.  Use the setup to change a layout drawn on the track diagram; use `Layout` to build one in code.
+
+```java
+AutonomySetup setup = data.getAutonomySetup();
+setup.station("Ashby").setMaxTrainLength(30);
+setup.station("Ashby").setPreset(StationPreset.TERMINUS);
+setup.setDefaultLocSpeed(40);
+setup.save();
+```
+
+* A station is named as the editor shows it.  Case and spaces around the name are ignored.
+* Reading always works.  A change, and `save`, throw an `IllegalStateException` while the editor is open or a run holds the setup.  A bad value, or an unknown station or locomotive, throws an `IllegalArgumentException`.  Both carry the editor's own message.
+* The setup does not ask the editor's follow-up questions, such as whether to move a home or a warning that trains are shut out.  Check with the getters first.
+* With the window open, the setup is the window's own, and `save` rebuilds the running railway from it.  Without a window, it is read from the local layout folder the station loaded its pages from, and `save` only writes it.
+* Nothing is written until `save`.  The sections below show the call for each setting.  [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java) is a complete program.
+
 Beyond its GUI, the TrainControl software can be used to programmatically control your Marklin layout, and even fully automate it.  This means that you can specify exactly how and when you want your trains, switches, signals, and accessories to behave.
 
 There are three types of automation described on this page:
@@ -40,7 +58,7 @@ For class and method details, read the Javadoc comments in the source: most publ
 
 ### More examples
 
-Besides the program above, the folder [`test/examples`](test/examples) holds six short ones, each for one job you may want to do.  They are compiled with the tests (they are not in the program's jar) and a test runs every one of them, so they keep working as the program changes.
+Besides the program above, the folder [`test/examples`](test/examples) holds seven short ones, each for one job you may want to do.  They are compiled with the tests (they are not in the program's jar) and a test runs every one of them, so they keep working as the program changes.
 
 * [`KnowYourStation`](test/examples/KnowYourStation.java): lists the locomotives, shows how fast the station answers, switches the track power and reads the stored routes.
 * [`DriveALocomotive`](test/examples/DriveALocomotive.java): sets direction, speed, lights and other functions of one locomotive, and keeps and restores its favorite settings.
@@ -48,6 +66,7 @@ Besides the program above, the folder [`test/examples`](test/examples) holds six
 * [`BuildAGraph`](test/examples/BuildAGraph.java): builds the two-station layout below in code, asks it questions, changes it, and saves and reloads it.
 * [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java): lets the layout drive a train, and shows where the train started, which sensors it passed and when it arrived.
 * [`ReactToEvents`](test/examples/ReactToEvents.java): switches something when a train trips a sensor, starts a stored route from a sensor, and counts the commands the program sends.
+* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back.
 
 Each program has a `run` method that takes the station as its only argument, so you can hand it your own.  Its `main` method uses a simulated station that sends nothing, so running one by itself is safe.  To use one on your railway, call `run` with the station you get from `MarklinControlStation.init("192.168.1.10", false, false, true, false)`, with your Central Station's address in place of the sample one.  Caution: the examples' graph, sensors, switch and signal addresses and the "Example train" are invented, so on a real railway replace them with your own track's first.  Run as they are, they drive whatever decoder answers to the address, throw those switch addresses and, in `KnowYourStation`, cut the track power.
 
@@ -445,6 +464,13 @@ Terminus stations must have a separate set of directed outgoing edges (without c
 
 If using the Java API, `Point.setTerminus` and `Locomotive.setReversible` correspond to the JSON settings above.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.station("Ashby").setPreset(StationPreset.TERMINUS);
+setup.save();
+```
+
 # Reversing stations and parking
 
 Stations can optionally be designated as "reversing" by setting `"reversing": true` on the corresponding `Point`. These will never be chosen in autonomous operation, rather only semi-autonomous operation where you pick the route for the locomotive to follow.
@@ -458,6 +484,15 @@ If you want to designate a parking space without reversing functionality, simply
 A reversing station restricts arrivals only.  A train standing on an active reversing station will still depart under autonomous operation, just like one standing anywhere else; what autonomy will never do is send a train to one, or route a train across one on its way somewhere else.  Both matter, because a train is stopped and reversed at every reversing point it reaches - so a berth left on the through-network would turn into an unwanted shunting move mid-journey.  If you want to hold a train in place instead, deactivate the point - that keeps it from departing, at the cost of putting the station out of reach of return home as well.
 
 This applies to reversing **stations** only.  A reversing point that is not a station - a reversing loop or headshunt - is still driven through by autonomous operation, since being driven through is exactly what it is for.  So mark a point "reversing" when trains should change direction there, and additionally mark it a station when trains should be able to park there.
+
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.station("Ashby").setPreset(StationPreset.REVERSING_POINT);
+setup.station("Shed").setPreset(StationPreset.PARKING);
+setup.station("Bray").setTurning(true, false);   // may change direction, need not
+setup.save();
+```
 
 # Advanced layouts and settings
 
@@ -479,6 +514,14 @@ To ensure that potential collisions are avoided, each edge must be configured wi
 Edges will only be unlocked once the cumulative traversed edge length exceeds the current train's length.  In the application, since v3.0.0, Atomic Routes stays on while any edge autonomy runs over, or any train, has no length, so an unmeasured edge cannot cause an instant unlock there.  A program driving `Layout` directly sets `atomicRoutes` itself, and with it off, a path on which no edge has a length, or a train with no length, still unlocks each edge as soon as the train has passed it; on a partly measured path an unmeasured edge counts nothing, so it is held until the measured track run since covers the train's length, or the path ends.
 Note that lock edges, which should be used for any overlapping/crossing tracks, will never be unlocked early.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):  With the window open, switching atomic routes off is refused while track is unmeasured or a train has no length, as on the Autonomy tab.
+
+```java
+setup.station("Ashby").setMaxTrainLength(30);   // 0 for a train of any length
+setup.setAtomicRoutes(false);
+setup.save();
+```
+
 ## Path selection logic
 
 Paths are selected at random from among the possible stations reachable by any given locomotive, with the following conditions:
@@ -490,12 +533,30 @@ Paths are selected at random from among the possible stations reachable by any g
 
 You can optionally mark any point as inactive (`"active" : false`).  Automatically chosen paths will never include inactive points.  Since v3.0.0 a path chosen by hand may not pass through or end at one either; a train standing on an inactive point can still be driven away from it.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.setPathPreference(Layout.PathPreference.BALANCED_PRIORITY);
+setup.station("Ashby").setPriority(2);
+setup.station("Shed").setMayChoose(false);   // never chosen by full autonomy
+setup.save();
+```
+
 ## Pace of operation
 
 `minDelay` and `maxDelay` specify the minimum and maximum delay, in seconds, between locomotive activations.  
 The actual value is randomly chosen in this range, and this replaces the need for manual definitions in callbacks. 
 
 Locomotives inactive longer than `maxLocInactiveSeconds` seconds will be prioritized until they get a chance to run. Set to 0 to disable.
+
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.setMinDelay(2);
+setup.setMaxDelay(10);
+setup.setDefaultLocSpeed(40);
+setup.save();
+```
 
 ## Functions (sounds / lighting)
 
@@ -508,6 +569,14 @@ However, if you want to avoid turning on the functions on departure, set `turnOn
 Unless the `speed` is specified within the `loc` object, each locomotive's preferred speed will be used (as set in the TrainControl UI).  If neither is set, the program will revert to `defaultLocSpeed`.
 The optional `arrivalFunc` and `departureFunc` function numbers will be toggled when the locomotive is about to reach its destination and about to depart, respectively.  All these settings can be changed
 by right-clicking a station's square in the autonomy editor.
+
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.setTurnOnFunctionsOnDeparture(true);
+setup.setTurnOffFunctionsOnArrival(true);
+setup.save();
+```
 
 ## Timetables  (v2.1.0+)
 
@@ -526,6 +595,16 @@ You can keep locomotives off a given point by adding them to the list within the
 
 *Since v3.0.0* the list can name the only locomotives allowed instead: add `"excludedLocsMode": "whitelist"` beside `excludedLocs` (in the autonomy editor, set `Allowed trains` to `Whitelist` in the station's `Station Settings`).  Every locomotive the list does not name is then excluded, including one added to the locomotive database later, by the same rules as above.  Without the key - or with `"blacklist"` - the list names the locomotives excluded.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+AutonomySetup.Station ashby = setup.station("Ashby");
+ashby.setAllowedTrains(WhichTrains.BLACKLIST, Arrays.asList("BR 111"));
+// Only these trains may stop here when arriving from the east
+ashby.setAllowedTrains(Side.E, false, WhichTrains.WHITELIST, Arrays.asList("ICE", "BR 103"));
+setup.save();
+```
+
 ## Ensuring network stability (v2.4.7+)
 
 The `maxLatency` setting can be used to configure a network latency threshold (in milliseconds). 
@@ -534,11 +613,26 @@ If set above 0, whenever the measured network latency between your computer and 
 
 The lowest allowed nonzero threshold is 100ms.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.setMaxLatency(500);   // below 100 turns the check off
+setup.save();
+```
+
 ## Speed adjustments (v2.4.8+)
 
 The `speedMultiplier` setting on any `Point` will adjust the speed of the incoming locomotive by the set value.
 
 The allowed range is above 0 up to 2.0 (1 to 200 percent in the autonomy editor), with 1.0 (no change to the speed) being the default.
+
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.station("Ashby").setSpeedPercent(80);
+setup.setPreArrivalSpeedReduction(50);   // percent, as the Autonomy tab shows it
+setup.save();
+```
 
 ## Displaying locomotive locations on track diagrams (v2.4.9+)
 
@@ -550,6 +644,14 @@ If you want locomotives to also show up on the track diagram (not just in the gr
 
 Use the `maxActiveTrains` preference to control the maximum number of trains that will run concurrently in full autonomy mode.  Set to 0 to allow unlimited trains.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.setMaxActiveTrains(3);
+setup.setPrioritizeAfterMinutes(10);
+setup.save();
+```
+
 ## Linking routes (v2.6.1+)
 
 If you want your autonomy configuration to require certain routes, set `activateRoutes` to true, then specify the numerical route IDs in `activateRouteIDs`.  These settings are also available in the UI autonomy options tab.  Listed routes will be activated, while others will be deactivated.  
@@ -557,6 +659,14 @@ If you want your autonomy configuration to require certain routes, set `activate
 The chosen routes are required to have a triggering S88, as otherwise they can't fire on their own.
 
 This feature can be used for emergency stop logic, playing sound effects when locomotives reach a certain location, switching safety signals, etc.
+
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.setActivateRoutes(true);
+setup.setActivateRouteIDs(Arrays.asList(4, 7));
+setup.save();
+```
 
 ## Returning locomotives home (v2.8.0+)
 
@@ -583,3 +693,10 @@ Your timetable is borrowed for the duration and put back afterwards - on success
 If no arrangement can be found, you are told so and nothing moves.  If a path turns out to be blocked once the run is under way - because the layout is no longer in the state the plan was built for - the run stops and says which locomotive was affected, so you can move it clear by hand and try again.
 
 The same functionality is available programmatically via `Layout.triageReturnToHome` (is there anything to do?), `Layout.planReturnToHome` (what would it take?), and `Layout.loadReturnToHomeTimetable`, which loads the plan into the timetable ready for `Layout.executeTimetable`.  Assignments are read and written with `Layout.setHomeLocomotive`, `Layout.clearHomeLocomotives` and `Layout.hasHomeLocomotives`, and are stored per point as `home` in the autonomy JSON.
+
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)):
+
+```java
+setup.station("Ashby").setHome("BR 111");   // null for none
+setup.save();
+```
