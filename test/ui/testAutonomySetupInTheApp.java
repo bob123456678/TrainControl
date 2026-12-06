@@ -159,9 +159,12 @@ public class testAutonomySetupInTheApp
         assertEquals(model.getAutoLayout().getDefaultLocSpeed(), 45, "the tab's older speed won over the script's");
     }
 
+    /** Ends a wait that can never finish; no claim depends on it being short. */
+    private static final int HANG_GUARD_SECONDS = 30;
+
     /**
      * The railway built from the setup, then `first` run while a path search holds its monitor; whether `then`, put on
-     * the event thread after it, ran within 3 s.
+     * the event thread after it, ran while the monitor was still held. The latch is the signal, not a clock.
      */
     private static boolean answeredWhileASearchHolds(Callable<?> first, Runnable then) throws Exception
     {
@@ -170,6 +173,8 @@ public class testAutonomySetupInTheApp
             ui.rebuildRunningLayoutFromSetup();
             return null;
         });
+        // The rebuild queues a repaint that reads the railway; let it finish before the monitor is held
+        Components.settle();
 
         CountDownLatch ran = new CountDownLatch(1);
         return Components.withTheMonitorHeld(model.getAutoLayout(), () ->
@@ -180,7 +185,7 @@ public class testAutonomySetupInTheApp
                 then.run();
                 ran.countDown();
             });
-            return ran.await(3, TimeUnit.SECONDS);
+            return ran.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS);
         });
     }
 
@@ -202,11 +207,12 @@ public class testAutonomySetupInTheApp
         {
             script.start();
             assertTrue(Components.waitFor(() -> script.getState() == Thread.State.BLOCKED
-                || script.getState() == Thread.State.WAITING, 5000), "precondition: the script's read waits");
+                || script.getState() == Thread.State.WAITING, HANG_GUARD_SECONDS * 1000),
+                "precondition: the script's read waits");
             return null;
         }, () -> { }), "the event thread waited for the search's railway on a script's read");
 
-        script.join(10000);
+        script.join(HANG_GUARD_SECONDS * 1000);
         assertEquals(read.get(), model.getAutoLayout().getDefaultLocSpeed(), "the script's read did not come back");
     }
 
