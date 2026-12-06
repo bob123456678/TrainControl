@@ -3016,7 +3016,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (accessory != null || name == null) return accessory;
 
-        String ascii = name.replace('ı', 'i').replace('İ', 'I');
+        String ascii = name.replace('\u0131', 'i').replace('\u0130', 'I');
         if (!ascii.equals(name) && (accessory = this.accDB.getByName(ascii)) != null) return accessory;
         name = ascii;
         String switchPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH);
