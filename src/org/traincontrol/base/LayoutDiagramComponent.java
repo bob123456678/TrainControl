@@ -470,7 +470,7 @@ public class LayoutDiagramComponent
      */
     public String getTypeName()
     {
-        return this.type.icon != null ? this.type.icon : this.type.toString().toLowerCase();
+        return this.type.icon != null ? this.type.icon : this.type.toString().toLowerCase(java.util.Locale.ROOT);
     }
     
     /**
