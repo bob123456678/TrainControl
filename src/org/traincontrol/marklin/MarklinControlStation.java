@@ -4812,7 +4812,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             if (ui == null) return;
             try
             {
-                onTheEventThread(() -> { task.accept(ui); return null; });
+                onTheEventThread(() ->
+                {
+                    task.accept(ui);
+                    return null;
+                });
             }
             catch (InterruptedException e)
             {
