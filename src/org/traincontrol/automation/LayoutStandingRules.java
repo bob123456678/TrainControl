@@ -449,7 +449,6 @@ final class LayoutStandingRules
     private static boolean leavesBy(Point copy, Edge out, String side)
     {
         String by = copy.getCopyFacing() != null ? side : sideLeftBy(copy, out);
-
         return by.equals(side) || by.equals(StandingRules.NO_SIDE);
     }
 
@@ -547,53 +546,40 @@ final class LayoutStandingRules
 
         Cell out = yes.getAnswer() == Answer.NO || limits.equals(yes.getLimits()) ? yes
             : new Cell(Answer.SOME, yes.getAnswer() == Answer.YES ? yes.getWhy() : yes.getReason(), limits);
-
         return trains.isEmpty() || out.getAnswer() != Answer.SOME ? out : settled(out, at, rule);
     }
 
-    /**
-     * Some trains for the trains chosen (FR-325): Yes where each meets every limit the cell names, No where none does,
-     * else Some trains, naming who may not and why.
-     */
+    /** Settles Some trains for the trains chosen (FR-325): Yes if all meet its limits, No if none, else who may not. */
     private Cell settled(Cell some, Point at, Point.Allowed rule)
     {
         List<String> met = new ArrayList<>();
         List<String> refused = new ArrayList<>();
-
         for (Locomotive train : trains)
         {
             List<String> why = new ArrayList<>();
-
             if (some.getLimits().containsKey(Limit.LENGTH) && !at.validateTrainLength(train))
             {
                 why.add(I18n.f("autolayout.rules.trainTooLong", train.getName(), train.getTrainLength(),
                     at.getMaxTrainLength()));
             }
-
             if (some.getLimits().containsKey(Limit.LIST) && rule.excludes(train))
             {
                 why.add(I18n.f(rule.isOnly() ? "autolayout.rules.trainNotListed" : "autolayout.rules.trainListed",
                     train.getName()));
             }
-
             if (some.getLimits().containsKey(Limit.REVERSING) && !train.isReversible())
             {
                 why.add(I18n.f("autolayout.rules.trainCannotReverse", train.getName()));
             }
-
             if (why.isEmpty()) met.add(train.getName());
             else refused.add(String.join("  ", why));
         }
-
         if (refused.isEmpty())
         {
             String all = I18n.f("autolayout.rules.trainsMeetEveryLimit", String.join(", ", met));
-
             return new Cell(Answer.YES, some.getReason() == null ? all : some.getReason() + "  " + all);
         }
-
         if (!met.isEmpty()) refused.add(I18n.f("autolayout.rules.othersMay", met.size()));
-
         return new Cell(met.isEmpty() ? Answer.NO : Answer.SOME, String.join("  ", refused));
     }
 

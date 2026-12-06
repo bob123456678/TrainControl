@@ -1676,10 +1676,9 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** The model's train of this name, or null (FR-126). */
-    private Locomotive modelTrain(String name)
+    Locomotive modelTrain(String name)
     {
         TrainControlUI window = parentWindow();
-
         return window == null || window.getModel() == null ? null : window.getModel().getLocByName(name);
     }
 
@@ -1687,7 +1686,6 @@ public class AutonomyEditorPanel extends JPanel
     boolean isPaused(String name, Set<String> listed)
     {
         Locomotive train = modelTrain(name);
-
         return train != null ? train.isAutonomyPaused() : listed.contains(name);
     }
 
@@ -1915,7 +1913,6 @@ public class AutonomyEditorPanel extends JPanel
     String pointTitle(TileKey tile)
     {
         String name = session.getStore().getPointName(tile);
-
         return name == null || name.trim().isEmpty() ? describeTile(tile) : name.trim();
     }
 
@@ -1928,7 +1925,6 @@ public class AutonomyEditorPanel extends JPanel
     String menuHeading(TileKey target, LayoutDiagramComponent component)
     {
         boolean isPoint = session.getReducer() != null && session.getReducer().getPoints().containsKey(target);
-
         return isPoint ? pointTitle(target) : component == null ? target.getX() + "," + target.getY()
             : component.getUserFriendlyTypeName();
     }
@@ -1970,7 +1966,6 @@ public class AutonomyEditorPanel extends JPanel
     boolean refusedWhileRunning()
     {
         TrainControlUI window = parentWindow();
-
         return window != null && window.refuseWhileARunHoldsTheSetup(owner());
     }
 
@@ -2023,7 +2018,6 @@ public class AutonomyEditorPanel extends JPanel
     public static String wrappedAt(String text, int width)
     {
         if (text == null || width <= 0) return text;
-
         return "<html><body style='width: " + width + "px'>"
             + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             + "</body></html>";
@@ -2068,7 +2062,6 @@ public class AutonomyEditorPanel extends JPanel
     public static String wrappedIfLong(String text)
     {
         if (text == null || text.trim().toLowerCase().startsWith("<html") || fitsOnOneLine(text)) return text;
-
         return wrapped(text);
     }
 
@@ -2104,7 +2097,6 @@ public class AutonomyEditorPanel extends JPanel
     private static int wrappingWidth()
     {
         int dpi = java.awt.GraphicsEnvironment.isHeadless() ? 96 : Toolkit.getDefaultToolkit().getScreenResolution();
-
         return dpi > 0 ? (int) Math.round(TOOLTIP_WIDTH * dpi / 96.0) : TOOLTIP_WIDTH;
     }
 
@@ -2229,7 +2221,6 @@ public class AutonomyEditorPanel extends JPanel
         if (refused != null)
         {
             if (!refused.isEmpty()) say(hint, refused);
-
             return false;
         }
 
@@ -2555,7 +2546,6 @@ public class AutonomyEditorPanel extends JPanel
         if (!offersStationSettings(tile))
         {
             if (tile != null && session.getGraph() != null) say(hint, I18n.t("autosetup.ui.infoNoStationSettings"));
-
             return null;
         }
 
@@ -2582,7 +2572,6 @@ public class AutonomyEditorPanel extends JPanel
     private static StationSettingsWindow showTab(StationSettingsWindow window, boolean train)
     {
         if (window != null) window.showTab(train);
-
         return window;
     }
 
@@ -3050,7 +3039,6 @@ public class AutonomyEditorPanel extends JPanel
     private boolean hasAName(TileKey tile)
     {
         String name = session.getStore().getPointName(tile);
-
         return name != null && !name.trim().isEmpty();
     }
 
@@ -3118,7 +3106,6 @@ public class AutonomyEditorPanel extends JPanel
     int number(TileKey tile, String key, int fallback)
     {
         Object value = session.getPointProperty(tile, key);
-
         return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
@@ -3892,7 +3879,6 @@ public class AutonomyEditorPanel extends JPanel
     public boolean setupIsHeldByARun()
     {
         TrainControlUI window = parentWindow();
-
         return window != null && window.aRunHoldsTheSetup();
     }
 
@@ -4012,7 +3998,6 @@ public class AutonomyEditorPanel extends JPanel
     public static String homeBrokenBy(String home, List<String> chosen, boolean allowOnly)
     {
         if (home == null || chosen == null) return null;
-
         return chosen.contains(home) != allowOnly ? home : null;
     }
 
@@ -4369,7 +4354,6 @@ public class AutonomyEditorPanel extends JPanel
         Rectangle screen)
     {
         boolean room = window.x + window.width + dialog.width <= screen.x + screen.width;
-
         return onScreen(new java.awt.Point(window.x + window.width - (room ? 0 : dialog.width), room ? window.y : top), dialog, screen);
     }
 
@@ -5027,7 +5011,6 @@ public class AutonomyEditorPanel extends JPanel
     private boolean isALink(TileKey target)
     {
         LayoutDiagramComponent here = session.getGraph() == null ? null : session.getGraph().getTiles().get(target);
-
         return here != null && TilePorts.hasPortal(here.getType());
     }
 
@@ -5229,7 +5212,6 @@ public class AutonomyEditorPanel extends JPanel
         TilePorts.Side two)
     {
         boolean oneIsNorthOrSouth = one == TilePorts.Side.N || one == TilePorts.Side.S;
-
         return oneIsNorthOrSouth ? one.toString() + two : two.toString() + one;
     }
 
@@ -5340,7 +5322,6 @@ public class AutonomyEditorPanel extends JPanel
         List<TilePorts.Side> sides)
     {
         TileGraph graph = session.getGraph();
-
         return graph == null ? 0 : graph.armMask(target, routes, sides);
     }
 

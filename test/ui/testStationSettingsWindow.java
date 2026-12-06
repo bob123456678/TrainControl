@@ -2414,6 +2414,268 @@ public class testStationSettingsWindow
         });
     }
 
+    // ------------------------------------------------------------------------------------------- information for (FR-325)
+
+    /** The lengths `openListing` changed, which `putBackLengths` puts back. */
+    private static final Map<org.traincontrol.base.Locomotive, Integer> lengthsWere = new LinkedHashMap<>();
+
+    /**
+     * Station Settings on a station up to 30 long that lists the first two trains on the layout, made 45 and 20 long, as
+     * a plain station.
+     */
+    private StationSettingsWindow openListing(TileKey square, List<org.traincontrol.base.Locomotive> two) throws Exception
+    {
+        for (org.traincontrol.base.Locomotive each : two) lengthsWere.put(each, each.getTrainLength());
+        two.get(0).setTrainLength(45);
+        two.get(1).setTrainLength(20);
+        Components.onTheEventThread(() ->
+        {
+            session.setPointProperty(square, "maxTrainLength", 30);
+            session.setWhichTrains(square, WhichTrains.WHITELIST, Arrays.asList(two.get(0).getName(), two.get(1).getName()));
+            return null;
+        });
+        StationSettingsWindow window = StationDoors.open(panel, square);
+        StationDoors.press(window, "station.preset." + StationPreset.STATION.name(), message -> Answering.pressAt(0));
+        StationDoors.current(window);
+        return window;
+    }
+
+    private static List<org.traincontrol.base.Locomotive> twoPlaced()
+    {
+        List<String> placed = new java.util.ArrayList<>(new LinkedHashSet<>(session.trainsWhereTheyStand().values()));
+        return Arrays.asList(model.getLocByName(placed.get(0)), model.getLocByName(placed.get(1)));
+    }
+
+    private static void putBackLengths()
+    {
+        for (Map.Entry<org.traincontrol.base.Locomotive, Integer> each : lengthsWere.entrySet())
+        {
+            each.getKey().setTrainLength(each.getValue());
+        }
+        lengthsWere.clear();
+    }
+
+    /** The window showing with this title (a bundle key), or null. */
+    private static javax.swing.JDialog dialogTitled(String key)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (each.isShowing() && each instanceof javax.swing.JDialog
+                    && I18n.t(key).equals(((javax.swing.JDialog) each).getTitle()))
+                {
+                    return (javax.swing.JDialog) each;
+                }
+            }
+            return null;
+        });
+    }
+
+    /** Presses a button of a window that opens another with this title, which comes back once showing. */
+    private static javax.swing.JDialog pressFor(java.awt.Window window, String button, String titleKey)
+    {
+        javax.swing.SwingUtilities.invokeLater(() -> Components.named(window, button, AbstractButton.class).doClick());
+        assertTrue(Components.waitFor(() -> dialogTitled(titleKey) != null, 10000), button + " opened no " + titleKey);
+        return dialogTitled(titleKey);
+    }
+
+    /** Presses the pencil, sets the ticks to these trains alone, presses OK and waits for the table; where it opened. */
+    private static java.awt.Rectangle pick(StationSettingsWindow window, String... trains)
+    {
+        javax.swing.JDialog dialog = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        java.awt.Rectangle shown = Components.onTheEventThread(() ->
+        {
+            java.awt.Rectangle at = dialog.getBounds();
+            Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+            for (String train : trains) Components.named(dialog, "trainsFor.train." + train, AbstractButton.class).doClick();
+            Components.named(dialog, "trainsFor.ok", AbstractButton.class).doClick();
+            return at;
+        });
+        String expected = trains.length == 1 ? trains[0] : I18n.f("autosetup.ui.stationInfoTrains", trains.length);
+        assertTrue(Components.waitFor(() -> expected.equals(StationDoors.text(window, "station.trainsFor")), 10000),
+            "the line does not read " + expected + ": " + StationDoors.text(window, "station.trainsFor"));
+        StationDoors.current(window);
+        return shown;
+    }
+
+    /** What Sent Here, Automatically, says on a side. */
+    private static StandingRules.Answer sentHere(StationSettingsWindow window, String side)
+    {
+        return Components.onTheEventThread(() -> window.drawnForTest(StandingRules.Row.SENT_HERE, "auto").get(side));
+    }
+
+    /** The side Sent Here, Automatically, says this on, or null. */
+    private static String sideSaying(StationSettingsWindow window, StandingRules.Answer answer)
+    {
+        Map<String, StandingRules.Answer> drawn = Components.onTheEventThread(() ->
+            window.drawnForTest(StandingRules.Row.SENT_HERE, "auto"));
+        for (Map.Entry<String, StandingRules.Answer> each : drawn.entrySet())
+        {
+            if (each.getValue() == answer) return each.getKey();
+        }
+        return null;
+    }
+
+    /**
+     * Information for (FR-325): the pencil opens a window left of the table, level with the line, and the trains ticked
+     * there settle Some trains: the short listed one alone says Yes; with the 45-long one too, Some trains, naming it and
+     * how many may.  The line names one train, or says how many, and never asks for width (D337: "Be sure to manage the
+     * width").
+     *
+     * MUTATION: have `askTheRailway` ask for no train, place the window at the line's right in `besideTheTable`, or make
+     * the line's choice a plain `JLabel`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testInformationForAnswersForTheTrainsPicked() throws Exception
+    {
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+
+        try
+        {
+            StationSettingsWindow window = openListing(aStation(), two);
+            String side = sideSaying(window, StandingRules.Answer.SOME);
+
+            assertNotNull(side, "Sent here says Some trains on no side for any train");
+            assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line at first");
+
+            int wide = Components.onTheEventThread(() -> window.getWidth());
+            java.awt.Rectangle shown = pick(window, two.get(1).getName());
+            java.awt.Rectangle[] parts = Components.onTheEventThread(() ->
+            {
+                JComponent table = Components.named(window, "station.matrix", JComponent.class);
+                JComponent line = (JComponent) Components.named(window, "station.trainsFor", JComponent.class).getParent();
+                return new java.awt.Rectangle[] {new java.awt.Rectangle(table.getLocationOnScreen(), table.getSize()),
+                    new java.awt.Rectangle(line.getLocationOnScreen(), line.getSize()),
+                    window.getGraphicsConfiguration().getBounds()};
+            });
+
+            assertTrue(shown.x + shown.width <= parts[0].x || shown.x == parts[2].x, "Information For covers the table: "
+                + shown + " over " + parts[0]);
+            assertEquals(shown.y, parts[1].y, "Information For is not level with the line");
+            assertEquals(sentHere(window, side), StandingRules.Answer.YES, "the short listed train alone");
+
+            pick(window, two.get(0).getName(), two.get(1).getName());
+
+            assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "one of the two too long");
+
+            String hover = String.join(" / ", someTrainsHovers(window));
+
+            assertTrue(hover.contains(I18n.f("autolayout.rules.trainTooLong", two.get(0).getName(), 45, 30))
+                && hover.contains(I18n.f("autolayout.rules.othersMay", 1)), "the hover: " + hover);
+            assertTrue(Components.onTheEventThread(() -> Components.named(window, "station.trainsFor", JComponent.class)
+                .getPreferredSize().width) <= 1, "the line asks for the width of its words");
+            assertEquals((int) Components.onTheEventThread(() -> window.getWidth()), wide, "the window's width");
+        }
+        finally
+        {
+            putBackLengths();
+        }
+    }
+
+    /**
+     * The station's picture always shows what any train may do (D339), the X puts the table back to General, and so
+     * does closing the window (D338).
+     *
+     * MUTATION: give the picture the table's answers in `askTheRailway`, have the X keep the trains, or keep the choice
+     * in a static field of `StationMatrixPanel`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testThePictureAndAReopenedWindowShowGeneral() throws Exception
+    {
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        TileKey square = aStation();
+
+        try
+        {
+            StationSettingsWindow window = openListing(square, two);
+            String side = sideSaying(window, StandingRules.Answer.SOME);
+            Set<String> ways = Components.onTheEventThread(() -> window.pictureWaysInForTest());
+
+            assertTrue(ways.contains(side), "the picture has no way in to stop where Sent here says Some trains");
+
+            pick(window, two.get(0).getName());
+
+            assertEquals(Components.onTheEventThread(() ->
+                window.drawnForTest(StandingRules.Row.SENT_HERE, "hand").get(side)), StandingRules.Answer.NO,
+                "the 45-long train sent here by hand");
+            assertEquals(Components.onTheEventThread(() -> window.pictureWaysInForTest()), ways,
+                "the picture follows the train chosen");
+            assertTrue(Components.onTheEventThread(() -> Components.named(window, "station.trainsForBack",
+                JComponent.class).isVisible()), "no X with a train chosen");
+
+            StationDoors.press(window, "station.trainsForBack");
+            StationDoors.current(window);
+
+            assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line after the X");
+            assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "the table after the X");
+            assertFalse(Components.onTheEventThread(() -> Components.named(window, "station.trainsForBack",
+                JComponent.class).isVisible()), "the X shows with General");
+
+            pick(window, two.get(0).getName());
+            StationDoors.close(window);
+
+            StationSettingsWindow again = StationDoors.open(panel, square);
+
+            assertEquals(StationDoors.text(again, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line once the window opens again");
+            assertEquals(sentHere(again, side), StandingRules.Answer.SOME, "the table once the window opens again");
+        }
+        finally
+        {
+            putBackLengths();
+        }
+    }
+
+    /**
+     * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
+     * ticked under Other locomotives, and OK makes the table answer for it.
+     *
+     * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, or list the layout's trains too, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
+    {
+        List<String> off = new java.util.ArrayList<>(model.getLocList());
+
+        off.removeAll(session.trainsWhereTheyStand().values());
+
+        String pick = off.get(off.size() - 1);
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        javax.swing.JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        javax.swing.JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+
+        List<String> offered = Components.onTheEventThread(() ->
+        {
+            @SuppressWarnings("unchecked")
+            JList<String> list = Components.named(another, "trainsFor.anotherList", JList.class);
+            List<String> all = new java.util.ArrayList<>();
+            for (int i = 0; i < list.getModel().getSize(); i++) all.add(list.getModel().getElementAt(i));
+            Components.named(another, "trainsFor.anotherFind", JTextField.class).setText(pick);
+            list.setSelectedValue(pick, false);
+            Components.named(another, "trainsFor.ok", AbstractButton.class).doClick();
+            return all;
+        });
+
+        assertEquals(offered, off, "Another Locomotive... offers other than the roster less the layout's trains");
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+        {
+            AbstractButton box = Components.named(popup, "trainsFor.train." + pick, AbstractButton.class);
+            return box != null && box.isSelected();
+        }), 10000), "the pick is not ticked in Information For");
+
+        Components.onTheEventThread(() ->
+        {
+            Components.named(popup, "trainsFor.ok", AbstractButton.class).doClick();
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> pick.equals(StationDoors.text(window, "station.trainsFor")), 10000),
+            "the line does not name the pick: " + StationDoors.text(window, "station.trainsFor"));
+    }
+
     /** What the lines under the picture show. */
     private static List<String> noticesShown(StationSettingsWindow window)
     {
