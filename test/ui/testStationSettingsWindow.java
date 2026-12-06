@@ -417,10 +417,10 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Two quick presses on the guard pencils (a double-click) from the track diagram open the editor once and leave no
-     * message behind it: no modal dialog but the guard window stands over the editor.
+     * Two quick presses on the guard pencils (a double-click) from the track diagram open the editor once and show no
+     * message: no modal dialog but the guard window opens, not even one closed with the track diagram's Station Settings.
      *
-     * MUTATION: drop the `handedOver` return at the top of `StationSettingsWindow.pressGuard`, and this fails.
+     * MUTATION: drop the `handedOver` test from `StationSettingsWindow.pressPencil`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testTwoQuickGuardPencilPressesLeaveNoMessage() throws Exception
@@ -429,20 +429,15 @@ public class testStationSettingsWindow
         TileKey square = aStation();
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
         StationSettingsWindow window = openedFromTheDiagramsMenu(square);
-        try
+        try (ModalsOpened modals = new ModalsOpened())
         {
             Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
             Components.press(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
             assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            Components.settle();
 
-            final StringBuilder wrong = new StringBuilder();
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window each : java.awt.Window.getWindows())
-                    if (each.isShowing() && each instanceof javax.swing.JDialog && each != StationDoors.guardWindow()
-                        && ((javax.swing.JDialog) each).isModal()) wrong.append("a modal dialog stands over the editor; ");
-            });
-            assertEquals(wrong.toString(), "", "the second press left a message behind the editor");
+            modals.titles.remove(I18n.t("autosetup.ui.menuPairSignal"));
+            assertEquals(modals.titles.toString(), "[]", "the second press showed a message");
         }
         finally
         {
@@ -505,6 +500,30 @@ public class testStationSettingsWindow
     }
 
     private static final String BLOCKERS = "autosetup.ui.menuBlockedByPointsTitle";
+
+    /** The titles of the modal dialogs opened while it is open, also one closed again with its owner. */
+    private static final class ModalsOpened implements AutoCloseable
+    {
+        final List<String> titles = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        private final java.awt.event.AWTEventListener seen = event ->
+        {
+            Object source = event.getSource();
+            if (event.getID() == java.awt.event.WindowEvent.WINDOW_OPENED && source instanceof javax.swing.JDialog
+                && ((javax.swing.JDialog) source).isModal()) titles.add(String.valueOf(((javax.swing.JDialog) source).getTitle()));
+        };
+
+        ModalsOpened()
+        {
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(seen, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+        }
+
+        @Override
+        public void close()
+        {
+            java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(seen);
+        }
+    }
 
     /** The editor a hand-over opened, once its panel has a pick waiting for a click on its grid; else null. */
     private static AutonomyEditorPanel awaitingAPick() throws Exception
@@ -645,24 +664,19 @@ public class testStationSettingsWindow
             assertTrue(Components.waitFor(() -> dialogTitled(BLOCKERS) != null, 10000), "the list did not open");
             javax.swing.JDialog list = dialogTitled(BLOCKERS);
 
-            // Pressed again before the editor's posted build runs: queued while the list's own press is still going
-            Components.onTheEventThread(() ->
+            try (ModalsOpened modals = new ModalsOpened())
             {
-                Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
-                javax.swing.SwingUtilities.invokeLater(pencil::doClick);
-                return null;
-            });
-            assertNotNull(awaitingAPick(), "the pick did not go on in the editor");
-            Components.settle();
-
-            final StringBuilder wrong = new StringBuilder();
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window each : java.awt.Window.getWindows())
-                    if (each.isShowing() && each instanceof javax.swing.JDialog && ((javax.swing.JDialog) each).isModal())
-                        wrong.append(((javax.swing.JDialog) each).getTitle()).append("; ");
-            });
-            assertEquals(wrong.toString(), "", "the second press left a dialog standing over the editor");
+                // Pressed again before the editor's posted build runs: queued while the list's own press is still going
+                Components.onTheEventThread(() ->
+                {
+                    Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
+                    javax.swing.SwingUtilities.invokeLater(pencil::doClick);
+                    return null;
+                });
+                assertNotNull(awaitingAPick(), "the pick did not go on in the editor");
+                Components.settle();
+                assertEquals(modals.titles.toString(), "[]", "the second press showed a message");
+            }
         }
         finally
         {
