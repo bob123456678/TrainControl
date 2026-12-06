@@ -121,11 +121,9 @@ final class EditorSignals
             editor.refresh();
 
             model.clear();
-
             for (TileKey one : paired)
             {
-                model.addElement(I18n.f("autosetup.ui.signalListEntry",
-                    editor.addressOf(one), editor.describeTile(one)));
+                model.addElement(I18n.f("autosetup.ui.signalListEntry", editor.addressOf(one), whereIs(one, station)));
             }
 
             if (paired.isEmpty()) model.addElement(I18n.t("autosetup.ui.signalListEmpty"));
@@ -199,6 +197,8 @@ final class EditorSignals
                 return;
             }
 
+            // One-Way Run down first, or it would take the pick's clicks
+            editor.putOneWayRunDown();
             editor.signalFor = station;
             editor.signalForGuard = guard;
 
@@ -491,7 +491,7 @@ final class EditorSignals
         else editor.session.setProtectingSignals(station, paired);
 
         editor.say(editor.hint, I18n.f(paired.size() == 1 ? guard.set : guard.added,
-            editor.describeTile(station), editor.describeTile(signal)));
+            editor.describeTile(station), whereIs(signal, station)));
 
         if (redraw) editor.refresh();
 
@@ -518,12 +518,20 @@ final class EditorSignals
 
         editor.say(editor.hint, paired.isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
-            : I18n.f(guard.removed, editor.describeTile(signal), editor.describeTile(station)));
+            : I18n.f(guard.removed, whereIs(signal, station), editor.describeTile(station)));
 
         editor.refresh();
 
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
+    }
+
+    /** A guard's square, with its page when that is not the station's own, as one typed by address may be (D364). */
+    private String whereIs(TileKey signal, TileKey station)
+    {
+        String square = editor.describeTile(signal);
+        return java.util.Objects.equals(signal.getPage(), station.getPage()) ? square
+            : I18n.f("autosetup.ui.signalOnPage", square, signal.getPage());
     }
 
     /**

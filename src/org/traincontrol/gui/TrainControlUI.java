@@ -386,6 +386,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // asked it to is not reported as a failure.  Volatile: written on the EDT, read on the run thread.
     volatile boolean gracefulStopRequested = false;
 
+    // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
+    private volatile boolean stopUnderWay = false;
+
     // True from the moment a return-home run is committed until its worker has finished. isRunning() is false while
     // planning, so it cannot stand in: a second press would start a second worker over the first one's staging plan.
     volatile boolean stagingFlowActive = false;
@@ -6016,7 +6019,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /**
-     * Save function presets
+     * Save function presets; an open Locomotive Settings shows them at once, so its Save stores only ticks it showed
      */
     public void savePreferredFunctions(Locomotive l)
     {
@@ -6025,6 +6028,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             new Thread(() ->
             {
                 this.model.getLocByName(l.getName()).savePreferredFunctions();
+                tellLocomotiveSettings();
             }).start();
         }
     }
@@ -7014,6 +7018,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         
     /** For tests only: runs on the renderer thread just BEFORE a render is posted, so a request finds one in flight. */
     public static volatile Runnable beforeARenderIsPosted;
+    /** For tests only: runs on Execute Timetable's thread just before its run, once the press has counted the stops. */
+    public static volatile Runnable beforeATimetableRuns;
 
     @Override
     synchronized public void repaintLoc(boolean force, List<Locomotive> updatedLocs)
@@ -16126,11 +16132,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             gracefulStopActionPerformed(null);
         }
+        else if (this.stagingFlowActive && !this.gracefulStopRequested)
+        {
+            // Return Home's planning: its run then starts nothing (OB-565)
+            this.gracefulStopRequested = true;
+        }
         else
         {
-            throw new Exception(
-                I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains")
-            );
+            // "Already issued" only for a stop that was; a hand send is not autonomy
+            throw new Exception(I18n.t(this.stopUnderWay || this.stagingFlowActive
+                ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
     
@@ -17182,6 +17193,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // Capture is left as the operator set it: forcing it off guarded against a run appending to the list
                 // being walked, which `addTimetableEntry` handles for both entrances.
 
+                // The railway, asked once (Unload during the run empties the model), and its stops counted before
+                // Graceful Stop is offered, so a stop since starts nothing (OB-565).
+                final Layout running = this.model.getAutoLayout();
+                final int stopsAtPress = running.stopsOrdered();
+                final int gracefulAtPress = running.gracefulStops();
                 new Thread(() ->
                     {
                         javax.swing.SwingUtilities.invokeLater(() ->
@@ -17194,10 +17210,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             });
 
                             // Report the outcome: a timetable that gave up part way looked like one that finished. A
-                            // graceful stop is not a failure and is not reported. The railway is asked once: Unload
-                            // during the run empties the model, and asking again built an empty one.
-                            final Layout running = this.model.getAutoLayout();
-                            final boolean completed = running.executeTimetable();
+                            // graceful stop is not a failure and is not reported.
+                            final Runnable hook = beforeATimetableRuns;
+                            if (hook != null) hook.run();
+                            final boolean completed = running.executeTimetable(stopsAtPress, gracefulAtPress);
                             final int stoppedAt = running.getUnfinishedTimetablePathIndex();
 
                             if (!completed && !this.gracefulStopRequested)
@@ -17394,6 +17410,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void gracefulStopActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_gracefulStopActionPerformed
 
         this.gracefulStopRequested = true;
+        this.stopUnderWay = true;
 
         this.gracefulStop.setEnabled(false);
         this.returnHomeController.refreshReturnHomeButton();
@@ -17406,6 +17423,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 if (stopping == null)
                 {
+                    this.stopUnderWay = false;
                     javax.swing.SwingUtilities.invokeLater(() ->
                     {
                         this.startAutonomy.setEnabled(true);
@@ -17416,11 +17434,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                stopping.stopLocomotives();
+                stopping.stopGracefully();
 
                 this.repaintAutoLocListLite();
 
-                // stopLocomotives() returns at once and the trains coast to their next station, so isRunning() (hence
+                // stopGracefully() returns at once and the trains coast to their next station, so isRunning() (hence
                 // isAutonomyBusy()) stays true that whole time; enabling Start synchronously would flip the diagram
                 // strip to "Start Autonomous Operation" with trains still moving. So wait here, unbounded, until its
                 // trains stop or the model has let the railway go (Unload, another configuration).
@@ -17433,9 +17451,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     catch (InterruptedException ex)
                     {
                         Thread.currentThread().interrupt();
+                        this.stopUnderWay = false;
                         return;
                     }
                 }
+                this.stopUnderWay = false;
 
                 javax.swing.SwingUtilities.invokeLater(() ->
                 {

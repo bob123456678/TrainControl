@@ -411,7 +411,7 @@ public class testTheTimetableAnswersItsMenu
      * MT-1001 step 3: with Toggle specified routes ticked and only R1 listed, R1 switched off and R2 on by hand, Execute
      * Timetable switches R1 on again and R2 off, as their right-click menus read once the run is over.
      *
-     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.executeTimetable(int)` and this fails.
+     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `executeTimetable(int, int)` and this fails.
      */
     @Test
     public void testExecuteTimetableHoldsToTheRouteListOverTheHandSwitches() throws Exception
@@ -504,6 +504,94 @@ public class testTheTimetableAnswersItsMenu
             + " stopping");
 
         assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after saying to wait");
+    }
+
+    /**
+     * Graceful Stop pressed once Execute Timetable has offered it, before its run starts, is seen by the run: no train
+     * is sent, Start comes back, Graceful Stop is grayed and nothing is said.  The hook holds the run's thread there
+     * until the stop's worker is done.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, call `running.executeTimetable()`, which counts the stops as the
+     * run starts, and the train goes.
+     */
+    @Test
+    public void testAStopJustAfterExecuteTimetableOffersItRunsNothing() throws Exception
+    {
+        timetableFromThePlatform();
+
+        final TimetablePath entry = railway().getTimetable().get(0);
+        final Point before = railway().getLocomotiveLocation(model.getLocByName(TRAIN));
+        final AbstractButton execute = executeButton();
+        final List<Object> stop = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        powerOn();
+
+        // On the run's thread: the stop as its door takes it, and its worker waited out
+        TrainControlUI.beforeATimetableRuns = () ->
+        {
+            try
+            {
+                stop.add(Components.onTheEventThread(() ->
+                {
+                    try
+                    {
+                        ui.requestStopAutonomy();
+                        return "taken";
+                    }
+                    catch (Exception refused)
+                    {
+                        return refused.getMessage();
+                    }
+                }));
+                stop.add(Components.waitFor(() -> !Boolean.TRUE.equals(field("stopUnderWay")), PATIENCE_MS));
+            }
+            catch (RuntimeException | AssertionError e)
+            {
+                stop.add(e);
+            }
+        };
+
+        final List<String> asked;
+
+        try (Answering answering = yesToTheArmedRoutes())
+        {
+            Components.select(execute);
+            Components.press(execute);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(execute::isEnabled), 60000),
+                "the timetable did not finish");
+
+            Components.settle();
+            asked = new ArrayList<>(answering.asked());
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+        }
+
+        asked.remove(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"));
+
+        assertEquals(stop, Arrays.asList("taken", true), "precondition: the stop was not taken, or its worker did not"
+            + " finish, while the run waited");
+        assertTrue(!entry.isExecuted() && railway().getActiveLocomotives().isEmpty()
+            && before.equals(railway().getLocomotiveLocation(model.getLocByName(TRAIN))),
+            "Graceful Stop was pressed once Execute Timetable offered it, and its run sent the train all the same");
+        assertTrue(Components.onTheEventThread(() -> ((AbstractButton) field("startAutonomy")).isEnabled()
+            && !((AbstractButton) field("gracefulStop")).isEnabled()), "the buttons did not come back after the stop");
+        assertTrue(asked.isEmpty(), "the timetable that stopped said " + asked);
+    }
+
+    /** A field of the window, by name. */
+    private static Object field(String name)
+    {
+        try
+        {
+            return Reflect.get(TrainControlUI.class, ui, name);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
