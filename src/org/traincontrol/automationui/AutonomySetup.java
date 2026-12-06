@@ -1,12 +1,16 @@
 package org.traincontrol.automationui;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
@@ -21,7 +25,8 @@ import org.traincontrol.util.I18n;
 /**
  * The settings Station Settings and the Autonomy tab show, for a program, through the editor's session (FR-327).
  * Reading never refuses; a write or `save` throws `IllegalStateException` while the editor is open or a run holds the
- * setup, and `IllegalArgumentException` for a bad value, each with the editor's sentence.  Only `save` writes the disk.
+ * setup, and `IllegalArgumentException` for a bad value, each with the editor's sentence.  Only `save` writes the disk,
+ * besides what opening the setup saves, as the editor's open does.
  */
 public final class AutonomySetup
 {
@@ -51,6 +56,12 @@ public final class AutonomySetup
 
         /** The control station, for its accessory list and its log; null where there is none. */
         ViewListener model();
+
+        /** Runs a write to the session and answers it: with a window, on its event thread (directly when already there). */
+        default <T> T write(Supplier<T> task)
+        {
+            return task.get();
+        }
     }
 
     private static final Layout DEFAULTS = Layout.forSettings();
@@ -76,6 +87,21 @@ public final class AutonomySetup
         if (host.editorOpen()) throw new IllegalStateException(I18n.t("autosetup.ui.menuEditorOpen"));
         if (host.running()) throw new IllegalStateException(I18n.t("ui.main.errorNoEditsWhileRunning"));
         return session;
+    }
+
+    /** Runs `write` on the session as `editable` allows it, through `Host.write`, so the check and the write are one step. */
+    private <T> T answer(Function<AutonomySession, T> write)
+    {
+        return host.write(() -> write.apply(editable()));
+    }
+
+    private void edit(Consumer<AutonomySession> write)
+    {
+        answer(editing ->
+        {
+            write.accept(editing);
+            return null;
+        });
     }
 
     /** Throws a refusal sentence, if any. */
@@ -162,7 +188,7 @@ public final class AutonomySetup
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
         public void setStopsAndRunsThrough(boolean stops, boolean runsThrough)
         {
-            editable().setStopsAndRunsThrough(tile, stops, runsThrough);
+            edit(s -> s.setStopsAndRunsThrough(tile, stops, runsThrough));
         }
 
         /** @return the preset these settings match, or null */
@@ -174,7 +200,7 @@ public final class AutonomySetup
         /** @param preset as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
-            editable().applyPreset(tile, preset);
+            edit(s -> s.applyPreset(tile, preset));
         }
 
         /** @return whether full autonomy may choose this station */
@@ -186,7 +212,7 @@ public final class AutonomySetup
         /** @param on as the getter reads it */
         public void setMayChoose(boolean on)
         {
-            editable().setAutoDestination(tile, on);
+            edit(s -> s.setAutoDestination(tile, on));
         }
 
         /** @return whether trains may change direction here */
@@ -204,7 +230,7 @@ public final class AutonomySetup
         /** Sets whether trains may, and must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
-            editable().setTurning(tile, may, must);
+            edit(s -> s.setTurning(tile, may, must));
         }
 
         private int number(String key)
@@ -222,7 +248,7 @@ public final class AutonomySetup
         /** @param length the maximum train length, 0 for any; a negative one is refused */
         public void setMaxTrainLength(int length)
         {
-            refuse(editable().setPointNumber(tile, "maxTrainLength", length, 0));
+            refuse(answer(s -> s.setPointNumber(tile, "maxTrainLength", length, 0)));
         }
 
         /** @return the importance, 0 when unset */
@@ -234,7 +260,7 @@ public final class AutonomySetup
         /** @param priority the importance, 0 for none */
         public void setPriority(int priority)
         {
-            refuse(editable().setPointNumber(tile, "priority", priority, 0));
+            refuse(answer(s -> s.setPointNumber(tile, "priority", priority, 0)));
         }
 
         /** @return the speed into here, in percent of the train's own */
@@ -246,7 +272,7 @@ public final class AutonomySetup
         /** @param percent the speed into here, 1 to 200 percent */
         public void setSpeedPercent(int percent)
         {
-            refuse(editable().setSpeedPercent(tile, percent));
+            refuse(answer(s -> s.setSpeedPercent(tile, percent)));
         }
 
         /** @return the home locomotive, or null */
@@ -258,9 +284,11 @@ public final class AutonomySetup
         /** @param locomotive the home locomotive, null for none */
         public void setHome(String locomotive)
         {
-            editable();
-            if (locomotive != null) knownLocomotives(Collections.singleton(locomotive));
-            session.setHome(tile, locomotive);
+            edit(s ->
+            {
+                if (locomotive != null) knownLocomotives(Collections.singleton(locomotive));
+                s.setHome(tile, locomotive);
+            });
         }
 
         /** @return which trains the whole station lets in */
@@ -284,9 +312,11 @@ public final class AutonomySetup
         /** Sets Allowed trains for the whole station, by locomotive name. */
         public void setAllowedTrains(WhichTrains which, Collection<String> names)
         {
-            editable();
-            knownLocomotives(names);
-            session.setWhichTrains(tile, which, names);
+            edit(s ->
+            {
+                knownLocomotives(names);
+                s.setWhichTrains(tile, which, names);
+            });
         }
 
         /** @return which trains this side lets in, stopping or (`through`) running through */
@@ -304,9 +334,11 @@ public final class AutonomySetup
         /** Sets Allowed trains for one side, stopping or (`through`) running through. */
         public void setAllowedTrains(Side side, boolean through, WhichTrains which, Collection<String> names)
         {
-            editable();
-            knownLocomotives(names);
-            session.setWhichTrains(tile, side, through, which, names);
+            edit(s ->
+            {
+                knownLocomotives(names);
+                s.setWhichTrains(tile, side, through, which, names);
+            });
         }
 
         /** @return the sides a train can arrive by */
@@ -324,13 +356,15 @@ public final class AutonomySetup
         /** Sets May arrive from for one of a station's ways in; the last one cannot be shut. */
         public void setArrivalAllowed(Side side, boolean allowed)
         {
-            editable();
-            refuse(!session.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
-                : !session.arrivalSides(tile).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
-                : allowed || session.getBarredArrivals(tile).contains(side)
-                    || session.arrivalsCanBeClosed(tile, Collections.singleton(side)) ? null
-                : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
-            session.setArrivalAllowed(tile, side, allowed);
+            edit(s ->
+            {
+                refuse(!s.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
+                    : !s.arrivalSides(tile).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
+                    : allowed || s.getBarredArrivals(tile).contains(side)
+                        || s.arrivalsCanBeClosed(tile, Collections.singleton(side)) ? null
+                    : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
+                s.setArrivalAllowed(tile, side, allowed);
+            });
         }
 
         /** @return the stations that make this one unavailable while occupied, by name; one with no name is left out */
@@ -348,10 +382,12 @@ public final class AutonomySetup
         /** @param stations the stations that make this one unavailable while occupied, by name */
         public void setUnavailableWhileOccupied(Collection<String> stations)
         {
-            editable();
-            List<TileKey> blockers = new ArrayList<>();
-            for (String name : stations) blockers.add(find(name));
-            session.getStore().setBlockingPoints(tile, blockers);
+            edit(s ->
+            {
+                List<TileKey> blockers = new ArrayList<>();
+                for (String name : stations) blockers.add(find(name));
+                s.getStore().setBlockingPoints(tile, blockers);
+            });
         }
 
         /** @return the exit guards, as the guard window takes them typed: "88", "88 DCC" */
@@ -399,7 +435,7 @@ public final class AutonomySetup
         /** @return whether an exit guard on this address and protocol was removed */
         public boolean removeExitGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return editable().removeGuard(tile, false, session.typedGuard(address, protocol));
+            return answer(s -> s.removeGuard(tile, false, s.typedGuard(address, protocol)));
         }
 
         /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
@@ -411,25 +447,27 @@ public final class AutonomySetup
         /** @return whether an entry guard on this address and protocol was removed */
         public boolean removeEntryGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return editable().removeGuard(tile, true, session.typedGuard(address, protocol));
+            return answer(s -> s.removeGuard(tile, true, s.typedGuard(address, protocol)));
         }
 
         public void clearExitGuards()
         {
-            editable().setGuards(tile, false, null);
+            edit(s -> s.setGuards(tile, false, null));
         }
 
         public void clearEntryGuards()
         {
-            editable().setGuards(tile, true, null);
+            edit(s -> s.setGuards(tile, true, null));
         }
 
         private boolean removeGuard(boolean entry, int address)
         {
-            AutonomySession editable = editable();
-            List<GuardSignal> listed = session.getGuards(tile, entry);
-            listed.removeIf(guard -> guard.address != address);
-            return editable.removeGuard(tile, entry, listed.size() == 1 ? listed.get(0) : session.typedGuard(address, null));
+            return answer(s ->
+            {
+                List<GuardSignal> listed = s.getGuards(tile, entry);
+                listed.removeIf(guard -> guard.address != address);
+                return s.removeGuard(tile, entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
+            });
         }
 
         private List<String> guards(boolean entry)
@@ -442,15 +480,17 @@ public final class AutonomySetup
         /** As the guard window's typed entry: a switch's address is kept, and its warning logged (D381). */
         private void addGuard(boolean entry, int address, Accessory.accessoryDecoderType protocol)
         {
-            editable();
-            refuse(!session.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
-                : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
-            GuardSignal guard = session.typedGuard(address, protocol);
-            refuse(session.addGuard(tile, entry, guard));
-            if (host.model() != null && session.isSwitchAddress(guard, host.model()))
+            edit(s ->
             {
-                host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
-            }
+                refuse(!s.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
+                    : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
+                GuardSignal guard = s.typedGuard(address, protocol);
+                refuse(s.addGuard(tile, entry, guard));
+                if (host.model() != null && s.isSwitchAddress(guard, host.model()))
+                {
+                    host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
+                }
+            });
         }
     }
 
@@ -479,23 +519,26 @@ public final class AutonomySetup
         Object on(Layout layout) throws E;
     }
 
-    private void putGlobal(String key, Check<?> check)
+    /** The value `check` answers; what its setter refuses is an `IllegalArgumentException`. */
+    private static Object checked(Check<?> check)
     {
-        editable();
-        host.foldTheRailway();
-        Object value;
-
         try
         {
-            value = check.on(Layout.forSettings());
+            return check.on(Layout.forSettings());
         }
         catch (Exception e)
         {
             throw e instanceof IllegalArgumentException ? (IllegalArgumentException) e
                 : new IllegalArgumentException(e.getMessage(), e);
         }
+    }
 
-        if (!session.putGlobal(key, value)) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
+    private void putGlobal(String key, Check<?> check)
+    {
+        editable();
+        host.foldTheRailway();
+        Object value = checked(check);
+        if (!answer(s -> s.putGlobal(key, value))) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
     }
 
     /** @return the least delay between journeys, in seconds */
@@ -631,7 +674,7 @@ public final class AutonomySetup
     public void setAtomicRoutes(boolean atomic)
     {
         editable();
-        if (!atomic) refuse(host.whyNonAtomicRoutesAreRefused());
+        if (!atomic) refuse(host.write(host::whyNonAtomicRoutesAreRefused));
         putGlobal("atomicRoutes", layout -> atomic);
     }
 
@@ -715,8 +758,25 @@ public final class AutonomySetup
     /** Writes the setup as the editor's Save does, returning what it tidied away. */
     public AutonomyCompanionStore.Reconciliation save() throws IOException
     {
-        AutonomyCompanionStore.Reconciliation tidied = editable().save();
-        host.saved();
-        return tidied;
+        try
+        {
+            AutonomyCompanionStore.Reconciliation tidied = answer(s ->
+            {
+                try
+                {
+                    return s.save();
+                }
+                catch (IOException e)
+                {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            host.saved();
+            return tidied;
+        }
+        catch (UncheckedIOException e)
+        {
+            throw e.getCause();
+        }
     }
 }

@@ -1825,9 +1825,25 @@ public class AutonomyCompanionStore
     /**
      * Brings in an exported file, bundled or the bare older configuration.  The shared half is merged, filling only
      * gaps, so a working setup's stations are not renamed.  Left out: pages this layout lacks
-     * (`getPagesLeftOutOfLastImport`) and fields a NEWER build wrote.  Returns the shared entries filled in.
+     * (`getPagesLeftOutOfLastImport`) and fields a NEWER build wrote.  Returns the shared entries filled in.  An import
+     * that fails anywhere leaves the setup, its configurations included, as it was.
      */
     public int importBundle(String name, JSONObject file) throws IOException
+    {
+        JSONObject was = snapshotSetup();
+
+        try
+        {
+            return mergeBundle(name, file);
+        }
+        catch (IOException | RuntimeException e)
+        {
+            readSnapshot(was);
+            throw e;
+        }
+    }
+
+    private int mergeBundle(String name, JSONObject file) throws IOException
     {
         pagesLeftOutOfLastImport.clear();
 
@@ -1839,12 +1855,6 @@ public class AutonomyCompanionStore
             importConfiguration(name, file);
             return 0;
         }
-
-        // Whether this name was already here, so the rollback knows if removing it takes away something of the user's.
-        boolean existed = configurations.containsKey(name);
-
-        // A COPY of what is replaced, for the rollback: importing over a name does not consent to an unreadable file.
-        JSONObject replaced = existed ? new JSONObject(configurations.get(name).toString()) : null;
 
         importConfiguration(name, configuration);
 
@@ -1996,27 +2006,9 @@ public class AutonomyCompanionStore
 
         if (filled > 0)
         {
-            // What the store holds now, in readShared's shape, so an unreadable import can be put back.
-            JSONObject wasThere = sharedFields();
-
-            try
-            {
-                // Through the same door load() uses, so the page-id translation happens once and here.
-                clearShared();
-                readShared(merged);
-            }
-            catch (RuntimeException e)
-            {
-                clearShared();
-                readShared(wasThere);
-
-                // The configuration, installed before any of this: removed if the import added it, restored if it
-                // replaced one.
-                if (existed) configurations.put(name, replaced);
-                else forgetConfiguration(name);
-
-                throw e;
-            }
+            // Through the same door load() uses, so the page-id translation happens once and here.
+            clearShared();
+            readShared(merged);
         }
 
         return filled;
@@ -2109,9 +2101,11 @@ public class AutonomyCompanionStore
         return keep;
     }
 
-    /** A stored square in their numbering, in mine; null when its page is not here; as it was when unknown. */
+    /** A stored square in their numbering, in mine; null for none or when its page is not here; as it was when unknown. */
     private static String squareIntoMine(String stored, Map<String, String> theirIdToMine)
     {
+        if (stored == null) return null;
+
         int colon = stored.lastIndexOf(':');
 
         if (colon < 0) return stored;
@@ -2292,22 +2286,6 @@ public class AutonomyCompanionStore
         configurations.put(name, imported);
 
         if (activeConfiguration == null) activeConfiguration = name;
-    }
-
-    /**
-     * Takes back a configuration just put in, touching no file, for the import rollback (deleteConfiguration deletes
-     * the FILE).
-     */
-    private void forgetConfiguration(String name)
-    {
-        configurations.remove(name);
-
-        // importConfiguration makes it active when nothing else was, so leave the pointer on something that exists.
-        if (name.equals(activeConfiguration))
-        {
-            activeConfiguration = configurations.isEmpty()
-                ? null : configurations.keySet().iterator().next();
-        }
     }
 
     public void renameConfiguration(String from, String to) throws IOException

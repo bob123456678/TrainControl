@@ -708,6 +708,24 @@ public class testBothProtectingSignalsAreThrown
         }
     }
 
+    /**
+     * A guard name the program cannot read, from a file written by hand, is logged and left out; the configuration
+     * stays valid and the readable guard is kept, as before D380.
+     *
+     * MUTATION: in `Layout`'s `guards`, rethrow instead of logging and the layout is invalid.
+     */
+    @Test
+    public void testAGuardNameThatDoesNotParseIsLeftOutAndTheLayoutStaysValid() throws Exception
+    {
+        Layout layout = Layout.fromJSON(twoSignalLayout().replace("\"" + far.getName() + "\"", "\"Semaphore North\"")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Semaphore South\""), model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+        assertEquals(layout.getPoint("PLATFORM").getProtectingSignals(), Arrays.asList(near.getName()),
+            "the readable guard was not kept, or the unreadable one was");
+        assertTrue(layout.getPoint("APPROACH").getEntrySignals().isEmpty(), "the unreadable entry guard was kept");
+    }
+
     // ------------------------------------------------------------------------------------ FR-096: the entry guard
 
     /**

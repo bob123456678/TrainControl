@@ -4817,6 +4817,22 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return MarklinControlStation.this;
         }
 
+        /** With the window, on the event thread, where the window reads the session. */
+        @Override
+        public <T> T write(Supplier<T> task)
+        {
+            if (ui == null) return task.get();
+            try
+            {
+                return onTheEventThread(task);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+
         /** Runs `task` on the event thread with the window; nothing without one. */
         private void withTheWindow(java.util.function.Consumer<TrainControlUI> task)
         {
