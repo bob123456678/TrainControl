@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import javax.swing.GroupLayout;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -124,11 +125,26 @@ final class AutonomySettingsTab
         }
     }
 
-    /** The trains-at-once slider, let go. */
-    void maxActiveTrainsMouseReleased(MouseEvent evt)
+    /** A setting written to the railway from its control's value, refused as a `Setting` is. */
+    private interface ValueSetting<T>
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setMaxActiveTrains(this.ui.maxActiveTrains().getValue()));
+        void write(Layout auto, T value) throws Exception;
     }
+
+    /** A slider, let go: `letGo` writing its value. */
+    private void letGo(MouseEvent evt, JSlider slider, ValueSetting<Integer> setting)
+    {
+        letGo(evt, () -> setting.write(this.ui.getModel().getAutoLayout(), slider.getValue()));
+    }
+
+    /** A box, let go: `letGo` writing whether it is ticked. */
+    private void letGo(MouseEvent evt, JCheckBox box, ValueSetting<Boolean> setting)
+    {
+        letGo(evt, () -> setting.write(this.ui.getModel().getAutoLayout(), box.isSelected()));
+    }
+
+    /** The trains-at-once slider, let go. */
+    void maxActiveTrainsMouseReleased(MouseEvent evt) { letGo(evt, ui.maxActiveTrains(), Layout::setMaxActiveTrains); }
 
     /** The maximum latency slider, let go. */
     void maximumLatencyMouseReleased(MouseEvent evt)
@@ -141,18 +157,10 @@ final class AutonomySettingsTab
     }
 
     /** The functions-on-departure box, let go. */
-    void turnOnFunctionsOnDepartureMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setTurnOnFunctionsOnDeparture(this.ui.turnOnFunctionsOnDeparture().isSelected()));
-    }
+    void turnOnFunctionsOnDepartureMouseReleased(MouseEvent evt) { letGo(evt, ui.turnOnFunctionsOnDeparture(), Layout::setTurnOnFunctionsOnDeparture); }
 
     /** The functions-off-on-arrival box, let go. */
-    void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setTurnOffFunctionsOnArrival(this.ui.turnOffFunctionsOnArrival().isSelected()));
-    }
+    void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt) { letGo(evt, ui.turnOffFunctionsOnArrival(), Layout::setTurnOffFunctionsOnArrival); }
 
     /**
      * The atomic routes box, let go: switching it off is refused while the railway lacks the lengths that needs.
@@ -183,36 +191,19 @@ final class AutonomySettingsTab
     }
 
     /** The pre-arrival speed reduction slider, let go. */
-    void preArrivalSpeedReductionMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setPreArrivalSpeedReduction(Double.valueOf(this.ui.preArrivalSpeedReduction().getValue()) / 100));
-    }
+    void preArrivalSpeedReductionMouseReleased(MouseEvent evt) { letGo(evt, ui.preArrivalSpeedReduction(), (auto, v) -> auto.setPreArrivalSpeedReduction(v / 100.0)); }
 
     /** The default speed slider, let go. */
-    void defaultLocSpeedMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setDefaultLocSpeed(this.ui.defaultLocSpeed().getValue()));
-    }
+    void defaultLocSpeedMouseReleased(MouseEvent evt) { letGo(evt, ui.defaultLocSpeed(), Layout::setDefaultLocSpeed); }
 
     /** The maximum delay slider, let go. */
-    void maxDelayMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setMaxDelay(this.ui.maxDelay().getValue()));
-    }
+    void maxDelayMouseReleased(MouseEvent evt) { letGo(evt, ui.maxDelay(), Layout::setMaxDelay); }
 
     /** The inactive-minutes slider, let go. */
-    void maxLocInactiveSecondsMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setMaxLocInactiveSeconds(this.ui.maxLocInactiveSeconds().getValue() * 60));
-    }
+    void maxLocInactiveSecondsMouseReleased(MouseEvent evt) { letGo(evt, ui.maxLocInactiveSeconds(), (auto, v) -> auto.setMaxLocInactiveSeconds(v * 60)); }
 
     /** The minimum delay slider, let go. */
-    void minDelayMouseReleased(MouseEvent evt)
-    {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setMinDelay(this.ui.minDelay().getValue()));
-    }
+    void minDelayMouseReleased(MouseEvent evt) { letGo(evt, ui.minDelay(), Layout::setMinDelay); }
 
     /**
      * Two columns at one x on every row, so a caption widens its column, never one slider; one readout width (OB-547).
