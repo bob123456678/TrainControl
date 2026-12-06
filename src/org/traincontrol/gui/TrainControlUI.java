@@ -3350,10 +3350,27 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.runningLayoutSync.rebuildRunningLayoutFromSetup();
     }
 
-    /** Folds the settings the railway changed since its build into the configuration, as a rebuild first does. */
-    public void foldTheRailwaysSettings()
+    /** Folds the settings `railway` changed since its build, read by settingsAtRest, as a rebuild first does. */
+    public void foldTheRailwaysSettings(Object railway, String settings)
     {
-        this.runningLayoutSync.foldTheRailwaysSettings(this.model == null ? null : this.model.getAutoLayoutIfLoaded());
+        this.runningLayoutSync.foldTheRailwaysSettings(railway, settings);
+    }
+
+    /** The railway's settings for a fold, or null unless it is valid, not running and built here; takes its monitor. */
+    public String settingsAtRest(Object railway)
+    {
+        if (!(railway instanceof Layout) || !((Layout) railway).isValid() || ((Layout) railway).isRunning()
+            || this.runningLayoutSync.settingsAsBuiltFor(railway) == null) return null;
+        try
+        {
+            return ((Layout) railway).toJSON();
+        }
+        catch (Exception cannotRead)
+        {
+            // the setup's settings stand
+            this.model.log(cannotRead);
+            return null;
+        }
     }
 
     /**

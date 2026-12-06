@@ -1,6 +1,11 @@
 package ui;
 
 import java.lang.reflect.Field;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -149,6 +154,87 @@ public class testAutonomySetupInTheApp
         Components.settle();
 
         assertEquals(model.getAutoLayout().getDefaultLocSpeed(), 45, "the tab's older speed won over the script's");
+    }
+
+    /**
+     * The railway built from the setup, then `first` run while a path search holds its monitor; whether `then`, put on
+     * the event thread after it, ran within 3 s.
+     */
+    private static boolean answeredWhileASearchHolds(Callable<?> first, Runnable then) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+
+        CountDownLatch ran = new CountDownLatch(1);
+        return Components.withTheMonitorHeld(model.getAutoLayout(), () ->
+        {
+            first.call();
+            SwingUtilities.invokeLater(() ->
+            {
+                then.run();
+                ran.countDown();
+            });
+            return ran.await(3, TimeUnit.SECONDS);
+        });
+    }
+
+    /**
+     * A script's read off the event thread, while a path search holds the railway, waits for it there: the window
+     * stays free, and the read comes back with the railway's speed once the search lets go (OB-192).
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, call `settingsAtRest` inside `withTheWindow`, on
+     * the event thread, and the window waits for the search.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsReadWaitsForASearchOffTheEventThread() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AtomicInteger read = new AtomicInteger(-1);
+        Thread script = new Thread(() -> read.set(setup.getDefaultLocSpeed()), "a script");
+
+        assertTrue(answeredWhileASearchHolds(() ->
+        {
+            script.start();
+            assertTrue(Components.waitFor(() -> script.getState() == Thread.State.BLOCKED
+                || script.getState() == Thread.State.WAITING, 5000), "precondition: the script's read waits");
+            return null;
+        }, () -> { }), "the event thread waited for the search's railway on a script's read");
+
+        script.join(10000);
+        assertEquals(read.get(), model.getAutoLayout().getDefaultLocSpeed(), "the script's read did not come back");
+    }
+
+    /**
+     * A script's read on the event thread while autonomy is busy does not wait for the railway: it reads the saved
+     * settings (OB-192).
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, drop the busy event thread from the early return
+     * and the read waits for the search.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsReadOnABusyEventThreadReadsTheSavedSettings() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        int saved = setup.getDefaultLocSpeed();
+        AtomicInteger read = new AtomicInteger(-1);
+
+        try
+        {
+            assertTrue(answeredWhileASearchHolds(() ->
+            {
+                flag("stagingFlowActive", true);
+                return null;
+            }, () -> read.set(setup.getDefaultLocSpeed())), "a script's read on the busy event thread waited");
+        }
+        finally
+        {
+            flag("stagingFlowActive", false);
+        }
+
+        assertEquals(read.get(), saved, "the read on the busy event thread is not the saved speed");
     }
 
     private static void flag(String name, boolean on) throws Exception

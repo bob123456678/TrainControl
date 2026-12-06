@@ -4123,7 +4123,7 @@ public class AutonomySession
     }
 
     /** The squares of all these guards, each once. */
-    public List<TileKey> squaresOf(List<GuardSignal> guards)
+    public List<TileKey> squaresOfAll(List<GuardSignal> guards)
     {
         return guards.stream().flatMap(guard -> squaresOf(guard).stream()).distinct().collect(Collectors.toList());
     }
