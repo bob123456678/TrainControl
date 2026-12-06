@@ -1102,9 +1102,7 @@ public class AutonomyBuilder
     }
 
     /**
-     * Every name this builder would emit, mapped back to its square.  uniqueNames() is not the whole answer once a tile
-     * is several Points; anything working backwards from a running configuration (the diagram monitor, the capture of
-     * where locomotives ended up) needs this or loses every split copy.
+     * Every name this builder would emit mapped back to its square, split copies included (uniqueNames() has none).
      */
     public Map<String, TileKey> tilesByName()
     {
@@ -1112,9 +1110,8 @@ public class AutonomyBuilder
     }
 
     /**
-     * Every emitted name mapped to the name the square has.  The track diagram registers a station label under the
-     * caption written on it (the base name) and the running configuration may know that place as several Points, so
-     * anything pairing a Point with a label goes through this.  An unsplit Point maps to itself.
+     * Every emitted name mapped to its square's name, which a station label is registered under; an unsplit Point
+     * maps to itself.
      */
     public Map<String, String> baseNames()
     {
@@ -1141,9 +1138,8 @@ public class AutonomyBuilder
     }
 
     /**
-     * Every emitted name mapped to the way a train standing on it is pointing, so a facing is learned rather than asked
-     * for: once autonomy has run, the Point a locomotive ended on says which way round it is.  Only split copies
-     * appear.
+     * Every emitted name mapped to the way a train standing on it points, so a facing is learned once autonomy has
+     * run.  Only split copies appear.
      */
     public Map<String, TilePorts.Side> facingByName()
     {
@@ -1189,13 +1185,13 @@ public class AutonomyBuilder
         void visit(String name, TileKey square, String base, Node node);
     }
 
-    /** What `byName` maps an emitted Point's name to, from its square, the square's name and its copy. */
+    /** A by-name value, from a square, its name and its copy. */
     private interface EmittedValue<V>
     {
         V of(TileKey square, String base, Node node);
     }
 
-    /** Every emitted name, or only those of copies with an arrival side, mapped to its value, in the build's order. */
+    /** Emitted names (arrival copies only, if asked) mapped to their value, in build order. */
     private <V> Map<String, V> byName(boolean arrivalsOnly, EmittedValue<V> value)
     {
         Map<String, V> out = new LinkedHashMap<>();
