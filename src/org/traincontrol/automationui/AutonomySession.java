@@ -6288,11 +6288,6 @@ public class AutonomySession
         return component == null || component.getAccessory() == null ? null : component.getAccessory().getName();
     }
 
-    private static <T> List<T> nonNull(List<T> list)
-    {
-        return list == null ? Collections.<T>emptyList() : list;
-    }
-
     /** A signal's name as the diagram knows it, or its square's */
     private String signalName(TileKey signal)
     {
