@@ -2,9 +2,7 @@ package support;
 
 import org.testng.ISuite;
 import org.testng.ISuiteListener;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.Conversion;
-import org.traincontrol.util.Util;
 
 /**
  * Turns off Always on Top in a test run's own preference node, before any test runs, so the windows a run opens stay
@@ -29,23 +27,7 @@ public class WindowsNotOnTop implements ISuiteListener
     @Override
     public void onStart(ISuite suite)
     {
-        String run = System.getProperty(Util.PREFERENCES_PROPERTY);
-
-        if (run == null || run.trim().isEmpty()) return;
-
-        // a class literal, which does not start the window class
-        java.util.prefs.Preferences node = Util.preferencesFor(TrainControlUI.class);
-
-        node.putBoolean(ON_TOP_KEY, false);
-
-        try
-        {
-            node.flush();
-        }
-        catch (java.util.prefs.BackingStoreException e)
-        {
-            throw new IllegalStateException("could not turn off Always on Top in " + node.absolutePath(), e);
-        }
+        if (!NoUpdateCheck.switchOff(ON_TOP_KEY, "Always on Top")) return;
 
         if (!java.awt.GraphicsEnvironment.isHeadless() && !aboutAlwaysOnTop(suite)) keepWindowsOffTop();
     }

@@ -77,6 +77,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
@@ -2275,8 +2276,7 @@ public class LayoutEditor extends PositionAwareJFrame
                 if (switching || changingPage) return;
 
                 popup = menuFor(label, lc);
-
-                popup.show(e.getComponent(), e.getX(), e.getY());      
+                MenuClosingClick.show(popup, e.getComponent(), e.getX(), e.getY());
             });
         }
         else if (e.getButton() == MouseEvent.BUTTON2)
@@ -4521,7 +4521,9 @@ public class LayoutEditor extends PositionAwareJFrame
      */
     private boolean letGoOfWhateverIsHeld()
     {
-        if (isAutonomyMode()) return this.trainDrag.cancel() || autonomyPanel.putToolsDown();
+        // A pick's window on its way back holds Escape too, or a second one queued would reach confirmExit
+        if (isAutonomyMode()) return this.trainDrag.cancel() || autonomyPanel.putToolsDown()
+            || autonomyPanel.pickOrReturnInProgress();
 
         // A tile being dragged on its own stays where it was, and the release that follows drops nothing (OB-478)
         if (this.dragWindow != null && !this.groupDragging)
@@ -5375,7 +5377,9 @@ public class LayoutEditor extends PositionAwareJFrame
     }// </editor-fold>//GEN-END:initComponents
 
     private void formKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_formKeyPressed
-        
+
+        // Escape lets go at once, so a click or release queued behind it finds nothing held; only closing waits.
+        if (evt.getKeyCode() == KeyEvent.VK_ESCAPE && letGoOfWhateverIsHeld()) return;
         // Handle key shortcuts
         javax.swing.SwingUtilities.invokeLater(() ->
         {

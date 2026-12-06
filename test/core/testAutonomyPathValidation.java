@@ -469,6 +469,242 @@ public class testAutonomyPathValidation
     }
 
     /**
+     * A path that gave up behind a busy station (OB-425) leaves its switch command queued there, and the station still
+     * carries it out later.  A path needing that switch the other way must not start on the switch's old echo, nor on
+     * the late one, but only on the echo of its own command (OB-567).
+     * MUTATION: drop `acc.forgetConfirmation()` in `Layout.handleMisconfiguredPath`; path B starts at once.
+     */
+    @Test
+    public void testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain() throws Exception
+    {
+        model.go();
+        waitForPower(true, 1000);
+
+        // Path A throws `shared`; path B, on another track, needs it straight.
+        TestPath tp = buildPath(190, "_late");
+        MarklinAccessory shared = tp.acc1;
+        MarklinFeedback fb = model.newFeedback(192, null);
+        model.setFeedbackState(fb.getName(), false);
+        tp.layout.createPoint("C_late", false, null);
+        tp.layout.createPoint("D_late", true, fb.getName());
+        Edge other = tp.layout.createEdge("C_late", "D_late");
+        other.addConfigCommand(shared.getName(), accessorySetting.STRAIGHT);
+
+        // An earlier run's echo: the station last reported `shared` straight.
+        model.receiveMessage(support.Packets.accessoryEcho(shared, false));
+        assertTrue(waitFor(() -> shared.isConfirmedAt(false), 2000), "precondition: the old straight echo must land");
+
+        // Busy with another accessory past A's cap and on through B's wait, and A's own commands queued behind it
+        MarklinAccessory busyOne = model.newSwitch(195, MM2, false);
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+        java.util.concurrent.ScheduledExecutorService station =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+
+        for (int i = 0; i < 2 * Layout.PATH_VALIDATION_BUSY_MAX + 50; i++)
+        {
+            boolean switched = i % 2 == 0;
+            station.schedule(() -> model.receiveMessage(support.Packets.accessoryEcho(busyOne, switched)), i * 50L,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+
+        try
+        {
+            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+                "precondition: path A must give up while the station is still busy");
+
+            boolean[] straightAtRelease = {false};
+            java.util.concurrent.CompletableFuture<Boolean> b = java.util.concurrent.CompletableFuture.supplyAsync(() ->
+            {
+                boolean started = tp.layout.configureAndLockPath(Arrays.asList(other), dummyLoc());
+                straightAtRelease[0] = !shared.isSwitched();
+                return started;
+            });
+
+            // B's own setting takes 2 x CONFIGURE_SLEEP (300 ms); then it must still be waiting.
+            assertFalse(waitFor(b::isDone, 600),
+                "Path B started on the switch's old straight echo, before the station had answered "
+                + "B's own command; A's queued command then threw the turnout under B's train");
+
+            // D63: the station executes every command it received, so A's throw arrives first, then B's own.
+            model.receiveMessage(support.Packets.accessoryEcho(shared, true));
+            assertTrue(waitFor(() -> shared.isConfirmedAt(true), 2000), "precondition: A's late echo must land");
+            assertFalse(b.isDone(), "Path B must not start on A's late echo, which is not the position it asked for");
+
+            model.receiveMessage(support.Packets.accessoryEcho(shared, false));
+            assertTrue(b.get(5, java.util.concurrent.TimeUnit.SECONDS), "Path B must start on its own command's echo");
+            assertTrue(straightAtRelease[0], "The turnout must be straight when B's train is released");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            station.shutdownNow();
+            station.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
+    }
+
+    /**
+     * A path whose own echo never comes still gives up at the cap, and its switches lose their confirmation too, even
+     * one an older echo had confirmed at the position it asked for (OB-567).
+     * MUTATION: drop `acc.forgetConfirmation()` in `Layout.handleMisconfiguredPath`; the old echo still counts.
+     */
+    @Test
+    public void testAPathThatGivesUpLeavesItsSwitchesUnconfirmed() throws Exception
+    {
+        TestPath tp = buildPath(200, "_forgot");
+        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+
+        long[] outcome = behindABusyStation(tp, 205, 200, () -> {});
+
+        assertEquals(outcome[0], 0L, "Switches never answered must fail the path");
+        assertTrue(outcome[1] < (Layout.PATH_VALIDATION_BUSY_MAX + 15) * (long) Layout.PATH_VALIDATION_MS,
+            "The wait must end at the cap, not when the station falls quiet: it took " + outcome[1] + " ms");
+        assertFalse(tp.acc1.isConfirmedAt(true),
+            "A switch of a path that gave up must not stay confirmed on an echo older than the command left queued");
+    }
+
+    /**
+     * Only the switches of a path that gave up lose their confirmation: a path over switches it never touched still
+     * starts at once on their last echo, with the station answering nothing (OB-567).
+     * MUTATION: in `MarklinAccessory.setSwitched`, clear `actuationConfirmed` before every command; this path fails.
+     */
+    @Test
+    public void testASwitchNoGivenUpPathTouchedStillPassesOnItsLastEcho() throws Exception
+    {
+        model.go();
+        waitForPower(true, 1000);
+
+        TestPath given = buildPath(210, "_givenUp");
+        TestPath kept = buildPath(212, "_untouched");
+        model.receiveMessage(support.Packets.accessoryEcho(kept.acc1, true));
+        model.receiveMessage(support.Packets.accessoryEcho(kept.acc2, true));
+        assertTrue(waitFor(() -> kept.acc1.isConfirmedAt(true) && kept.acc2.isConfirmedAt(true), 2000),
+            "precondition: the old echoes must land");
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            assertFalse(given.layout.configureAndLockPath(given.path, dummyLoc()),
+                "precondition: a path the station never answers must give up");
+            assertTrue(kept.layout.configureAndLockPath(kept.path, dummyLoc()),
+                "A path over switches no given-up path touched must still pass on their last echo");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        }
+    }
+
+    /**
+     * A path retried after giving up does not start on the late echoes of the commands it gave up on, only on its own
+     * commands' echoes: the given-up command cannot be treated as valid (OB-567).
+     * MUTATION: drop the `confirmAfterNextCommand` line in `MarklinAccessory.setSwitched`; the retry starts at once.
+     */
+    @Test
+    public void testARetryDoesNotStartOnTheLateEchoesOfTheCommandsItGaveUpOn() throws Exception
+    {
+        model.go();
+        waitForPower(true, 1000);
+
+        TestPath tp = buildPath(220, "_retried");
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+                "precondition: a path the station never answers must give up");
+
+            // The station carries out the given-up commands after all, before the retry sends its own.
+            model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+            model.receiveMessage(support.Packets.accessoryEcho(tp.acc2, true));
+            assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true) && tp.acc2.isConfirmedAt(true), 2000),
+                "precondition: the late echoes must land");
+
+            // A long first deadline, so the retry is still waiting when its own echoes come.
+            Layout.PATH_VALIDATION_MS = 1000;
+            java.util.concurrent.CompletableFuture<Boolean> retry = java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
+
+            // Its own setting takes 3 x CONFIGURE_SLEEP (450 ms); then it must still be waiting.
+            assertFalse(waitFor(retry::isDone, 750),
+                "The retry must not start on the late echoes of the commands it gave up on");
+
+            model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+            model.receiveMessage(support.Packets.accessoryEcho(tp.acc2, true));
+            assertTrue(retry.get(5, java.util.concurrent.TimeUnit.SECONDS), "The retry must start on its own echoes");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            Layout.PATH_VALIDATION_MS = 100;
+        }
+    }
+
+    /**
+     * A path given back by a stop during its wait may leave its commands queued as well: the next path needing its
+     * switch in the position an older echo confirmed does not start on that echo, only on its own command's (OB-567).
+     * MUTATION: drop `forgetConfirmations` from `Layout.giveBackUnrun`; the next path starts on the old echo.
+     */
+    @Test
+    public void testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed() throws Exception
+    {
+        TestPath tp = buildPath(230, "_givenBack");
+        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+
+        assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
+
+        // The next path: the same switch alone, the station answering nothing, then answering
+        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+                "The next path started on the switch's old echo while the given-back command could still be queued");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        }
+
+        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path must start on its own echo");
+    }
+
+    /**
+     * A failed path names only its switches really unconfirmed, not a confirmed one it commands on two edges (OB-567).
+     * MUTATION: in `Layout.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
+     * named for having been forgotten at its first edge.
+     */
+    @Test
+    public void testAFailedPathNamesOnlyItsUnconfirmedSwitches() throws Exception
+    {
+        TestPath tp = buildThreePointPath(240, "_named");
+        tp.path.get(1).addConfigCommand(tp.acc1.getName(), accessorySetting.TURN);
+        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the echo must land");
+
+        MarklinLocomotive loc = dummyLoc();
+        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            assertFalse(tp.layout.configureAndLockPath(tp.path, loc), "precondition: the path fails on its silent switch");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+        }
+
+        assertTrue(said.contains(org.traincontrol.util.I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
+            tp.acc2.getName() + " (turn)")), "The failure must name only the switch never confirmed: " + said);
+    }
+
+    /**
      * A Stop at the station ends the wait at once, rather than after the station's backlog, and the train goes back
      * unrun without counting against the accessories.
      * MUTATION: in `Layout.validatePathActuation`, take `this.control.getPowerEpoch() != power` out of the loop's test;
