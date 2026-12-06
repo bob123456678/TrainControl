@@ -161,7 +161,6 @@ public final class AutonomySetup
     public final class Station
     {
         private final String name;
-
         private Station(String name)
         {
             this.name = name;
