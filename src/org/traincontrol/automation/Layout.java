@@ -571,6 +571,17 @@ public class Layout
      */
     public Layout(ViewListener control)
     {
+        this(control, true);
+    }
+
+    /** A blank Layout to try settings on (`AutonomySetup`): it retires no other, and is never the current one. */
+    public static Layout forSettings()
+    {
+        return new Layout(null, false);
+    }
+
+    private Layout(ViewListener control, boolean current)
+    {
         this.control = control;
         this.edges = new HashMap<>();
         this.points = new HashMap<>();
@@ -592,17 +603,20 @@ public class Layout
         this.homeStations = new LinkedHashMap<>();
         this.locomotivePendingS88 = new ConcurrentHashMap<>();
         this.activateRouteIDs = new LinkedList<>();
-        
-        synchronized (VERSIONS)
+
+        if (!current) this.version = -1;
+        else
         {
-            Layout.layoutVersion += 1;
-            this.version = Layout.layoutVersion;
+            synchronized (VERSIONS)
+            {
+                Layout.layoutVersion += 1;
+                this.version = Layout.layoutVersion;
+            }
+
+            // Every journey of a railway this retires asks again whether to go on waiting, as `retireEveryLayout` says.
+            Locomotive.wakeEveryWait();
+            Layout.lastError = "";
         }
-
-        // Every journey of a railway this retires asks again whether to go on waiting, as `retireEveryLayout` says.
-        Locomotive.wakeEveryWait();
-
-        Layout.lastError = "";
     }
     
     /**

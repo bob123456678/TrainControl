@@ -190,6 +190,27 @@ final class RunningLayoutSync
     }
 
     /**
+     * Folds the settings and timetable the railway changed since its build into the active configuration (OB-343).
+     */
+    void foldTheRailwaysSettings(Object railway)
+    {
+        if (railway instanceof Layout && this.ui.autonomySession() != null && settingsAsBuiltFor(railway) != null
+            && ((Layout) railway).isValid() && !((Layout) railway).isRunning())
+        {
+            try
+            {
+                this.ui.autonomySession().captureTheRailwaysSettings(((Layout) railway).toJSON(),
+                    this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(railway));
+            }
+            catch (Exception cannotFold)
+            {
+                // a rebuild goes ahead on the setup's settings
+                this.ui.getModel().log(cannotFold);
+            }
+        }
+    }
+
+    /**
      * Rebuilds the running layout from what the setup now says (OB-034); the diagram's own menu asks for it too.  Not
      * while trains are moving: see prepareAutonomyReload.
      */
@@ -610,25 +631,7 @@ final class RunningLayoutSync
 
             try
             {
-                // The railway's settings and timetable first, as the Auto tab and a run write them to the railway; only
-                // what it changed since it was built, and only where this window knows how it was built.
-                if (runningBefore instanceof Layout && this.ui.autonomySession() != null
-                    && settingsAsBuiltFor(runningBefore) != null
-                    && ((Layout) runningBefore).isValid()
-                    && !((Layout) runningBefore).isRunning())
-                {
-                    try
-                    {
-                        this.ui.autonomySession().captureTheRailwaysSettings(
-                            ((Layout) runningBefore).toJSON(), this.ui.getActiveDiagramConfiguration(),
-                            settingsAsBuiltFor(runningBefore));
-                    }
-                    catch (Exception cannotFold)
-                    {
-                        // the rebuild goes ahead on the setup's settings
-                        this.ui.getModel().log(cannotFold);
-                    }
-                }
+                foldTheRailwaysSettings(runningBefore);
 
                 this.ui.getAutonomyViewerPanel().load(this.ui.getActiveDiagramConfiguration(), false, false);
 

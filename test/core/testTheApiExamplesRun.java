@@ -1,6 +1,7 @@
 package core;
 
 import examples.BuildAGraph;
+import examples.ConfigureAutonomy;
 import examples.DriveALocomotive;
 import examples.KnowYourStation;
 import examples.ReactToEvents;
@@ -42,7 +43,7 @@ public class testTheApiExamplesRun
     private static final String[] EXAMPLES =
     {
         "KnowYourStation", "DriveALocomotive", "SwitchesSignalsAndSensors", "BuildAGraph", "RunTrainsOnAGraph",
-        "ReactToEvents"
+        "ReactToEvents", "ConfigureAutonomy"
     };
 
     /**
@@ -217,6 +218,25 @@ public class testTheApiExamplesRun
             "after clearing them all: 0",
             "reloaded: valid true, points 4, edges 5",
             "locks on the way out of Station 1 after reloading: 1");
+    }
+
+    /**
+     * The autonomy setup takes a station's settings and two global ones, refuses a negative length with the editor's
+     * message, and a setup read again after the save has them (FR-327).
+     *
+     * MUTATION: in `AutonomySetup.save`, skip `session.save()` and the setup read again has the old values.
+     */
+    @Test
+    public void testConfigureAutonomy() throws Exception
+    {
+        List<String> found = ConfigureAutonomy.run(station);
+
+        assertHasLine(found, "stations: ");
+
+        assertSaysEach(found,
+            "refused: " + org.traincontrol.util.I18n.t("autosetup.ui.errorMaxTrainLengthNegative"),
+            "BottomMainC: TERMINUS, max length 30, speed 80%",
+            "default speed 40, prioritize after 5 minutes");
     }
 
     /**
