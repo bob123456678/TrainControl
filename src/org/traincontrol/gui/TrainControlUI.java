@@ -918,16 +918,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.rFunctionMapping.put(i, functions[i]);
         }
 
-        // Map keyboard buttons to buttons
+        // Each letter's key code, and its speed slider both ways
         this.letterKeys = new JButton[] {AButton, BButton, CButton, DButton, EButton, FButton, GButton, HButton,
             IButton, JButton, KButton, LButton, MButton, NButton, OButton, PButton, QButton, RButton, SButton, TButton,
             UButton, VButton, WButton, XButton, YButton, ZButton};
-        initButtonMapping();
-
-        // Each letter's speed slider, both ways
         JSlider[] sliders = {ASlider, BSlider, CSlider, DSlider, ESlider, FSlider, GSlider, HSlider, ISlider, JSlider,
             KSlider, LSlider, MSlider, NSlider, OSlider, PSlider, QSlider, RSlider, SSlider, TSlider, USlider, VSlider,
             WSlider, XSlider, YSlider, ZSlider};
+        initButtonMapping();
         for (int i = 0; i < sliders.length; i++)
         {
             this.sliderMapping.put(this.letterKeys[i], sliders[i]);
@@ -945,12 +943,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
         
         // Each letter's label, in the order the keys lie on the keyboard (`keyButtons`)
-        JTextField[] labels = {ALabel, BLabel, CLabel, DLabel, ELabel, FLabel, GLabel, HLabel, ILabel, JLabel, KLabel,
-            LLabel, MLabel, NLabel, OLabel, PLabel, QLabel, RLabel, SLabel, TLabel, ULabel, VLabel, WLabel, XLabel,
-            YLabel, ZLabel};
+        List<JTextField> labels = Arrays.asList(ALabel, BLabel, CLabel, DLabel, ELabel, FLabel, GLabel, HLabel, ILabel,
+            JLabel, KLabel, LLabel, MLabel, NLabel, OLabel, PLabel, QLabel, RLabel, SLabel, TLabel, ULabel, VLabel,
+            WLabel, XLabel, YLabel, ZLabel);
         for (char c : "QWERTYUIOPASDFGHJKLZXCVBNM".toCharArray())
         {
-            this.labelMapping.put(this.letterKeys[c - 'A'], labels[c - 'A']);
+            this.labelMapping.put(this.letterKeys[c - 'A'], labels.get(c - 'A'));
         }
         
         // The accessory keyboard: hand-written, replacing the generated 64 keys (FR-050)
