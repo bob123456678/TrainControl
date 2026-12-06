@@ -906,7 +906,8 @@ public class testTheEditorSaysWhatItsToolsDo
 
         assertTrue(owner instanceof javax.swing.JDialog && (window == null || owner == window) && owner.isShowing()
             && title.equals(((javax.swing.JDialog) owner).getTitle()), what + " does not hang off the guard window: " + owner);
-        assertEquals(((java.awt.Dialog) shown).getTitle(), title, what + " is not titled as the guard window");
+        assertEquals(((java.awt.Dialog) shown).getTitle(), title.replaceFirst("\\.\\.\\.$", ""), what
+            + " is not titled as the guard window, without its \"...\"");
     }
 
     /** The editor on `withTwoSignals` in a window, for a claim the guard window takes part in; skipped with no display. */

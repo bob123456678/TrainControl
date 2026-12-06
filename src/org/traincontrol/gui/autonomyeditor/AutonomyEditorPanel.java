@@ -1110,6 +1110,12 @@ public class AutonomyEditorPanel extends JPanel
         return signalFor != null || blockingFor != null || pickReturning;
     }
 
+    /** Whether a guard, Unavailable while or tail pick waits for a click on the diagram, Station Settings aside for it. */
+    public boolean awaitsAPick()
+    {
+        return signalFor != null || blockingFor != null || tailFor != null;
+    }
+
     /** Whether a tool is armed or a gesture half made: one definition for `putToolsDown` and `cancelPendingGesture`. */
     private boolean anythingIsArmed()
     {

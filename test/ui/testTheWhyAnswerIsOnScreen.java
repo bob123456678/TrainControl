@@ -163,7 +163,7 @@ public class testTheWhyAnswerIsOnScreen
 
             javax.swing.JPanel around = new javax.swing.JPanel(new java.awt.BorderLayout());
 
-            around.add(banner.floatOver(new javax.swing.JScrollPane(new javax.swing.JPanel())),
+            around.add(banner.floatOver(new javax.swing.JScrollPane(new javax.swing.JPanel()), () -> false),
                 java.awt.BorderLayout.CENTER);
 
             javax.swing.JFrame frame = new javax.swing.JFrame();

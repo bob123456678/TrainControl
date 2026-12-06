@@ -389,7 +389,7 @@ final class EditorSignals
      */
     private void pairSignalsByAddress(AutonomyEditorPanel.Guard guard, TileKey station, JDialog window)
     {
-        String typed = JOptionPane.showInputDialog(window, I18n.t("autosetup.ui.promptSignalAddress"), window.getTitle(),
+        String typed = JOptionPane.showInputDialog(window, I18n.t("autosetup.ui.promptSignalAddress"), titleOf(window),
             JOptionPane.PLAIN_MESSAGE);
 
         if (typed == null) return;
@@ -573,7 +573,13 @@ final class EditorSignals
     /** A message over the guard window, under its title. */
     private static void say(JDialog window, String message)
     {
-        JOptionPane.showMessageDialog(window, message, window.getTitle(), JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(window, message, titleOf(window), JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** The guard window's title for its popups, without its menu label's "...". */
+    private static String titleOf(JDialog window)
+    {
+        return window.getTitle().replaceFirst("\\.\\.\\.$", "");
     }
 
     /** A guard as messages name it, by number as its row does: "signal 81 (at 2,2)", else its row. */
