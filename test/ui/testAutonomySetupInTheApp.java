@@ -13,6 +13,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.Reflect;
 
 /**
  * `MarklinControlStation.getAutonomySetup()` with the window open (FR-327): the facade writes the window's own setup,
@@ -84,6 +85,70 @@ public class testAutonomySetupInTheApp
         }
 
         assertEquals(model.getAutonomySetup().station("BottomMainC").getMaxTrainLength(), 30);
+    }
+
+    /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */
+    private static void builtThenSlid(int percent) throws Exception
+    {
+        Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
+        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(TrainControlUI.class, ui, "defaultLocSpeed");
+        java.lang.reflect.Method release = Reflect.method(tab.getClass(), "defaultLocSpeedMouseReleased",
+            java.awt.event.MouseEvent.class);
+
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            slider.setValue(percent);
+            release.invoke(tab, (Object) null);
+            return null;
+        });
+
+        assertEquals(model.getAutoLayout().getDefaultLocSpeed(), percent, "precondition: the tab wrote the railway");
+    }
+
+    /**
+     * The user moves a global on the Autonomy tab; a script reads it, sets another from it and saves; the railway
+     * keeps both.
+     *
+     * MUTATION: in `AutonomySetup.global`, skip `host.foldTheRailway()` and the script reads the setup's old speed.
+     */
+    @Test(timeOut = 120000)
+    public void testATabChangeIsReadAndKeptThroughAScriptsSave() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        int moved = setup.getDefaultLocSpeed() == 55 ? 66 : 55;
+
+        builtThenSlid(moved);
+
+        int read = setup.getDefaultLocSpeed();
+        assertEquals(read, moved, "the script read the setup's old speed, not the tab's");
+
+        setup.setPrioritizeAfterMinutes(read / 11);
+        setup.save();
+        Components.settle();
+
+        assertEquals(model.getAutoLayout().getDefaultLocSpeed(), moved, "the tab's speed was lost");
+        assertEquals(model.getAutoLayout().getMaxLocInactiveSeconds(), moved / 11 * 60, "the script's minutes were lost");
+    }
+
+    /**
+     * A script's write made after the user moved the same slider wins on save.
+     *
+     * MUTATION: in `AutonomySetup.putGlobal`, skip `host.foldTheRailway()` and the save folds the tab's older speed over
+     * the script's.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsWriteOutlivesAnEarlierTabChange() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+
+        builtThenSlid(model.getAutoLayout().getDefaultLocSpeed() == 60 ? 61 : 60);
+
+        setup.setDefaultLocSpeed(45);
+        setup.save();
+        Components.settle();
+
+        assertEquals(model.getAutoLayout().getDefaultLocSpeed(), 45, "the tab's older speed won over the script's");
     }
 
     private static void flag(String name, boolean on) throws Exception

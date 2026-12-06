@@ -33,7 +33,8 @@ setup.save();
 ```
 
 * A station is named as the editor shows it.  Case and spaces around the name are ignored.
-* Reading always works.  A change, and `save`, are refused while the editor is open or a run holds the setup, with the editor's own message.  A bad value, or an unknown station or locomotive, is refused the same way.
+* Reading always works.  A change, and `save`, throw an `IllegalStateException` while the editor is open or a run holds the setup.  A bad value, or an unknown station or locomotive, throws an `IllegalArgumentException`.  Both carry the editor's own message.
+* The setup does not ask the editor's follow-up questions, such as whether to move a home or a warning that trains are shut out.  Check with the getters first.
 * With the window open, the setup is the window's own, and `save` rebuilds the running railway from it.  Without a window, it is read from the local layout folder the station loaded its pages from, and `save` only writes it.
 * Nothing is written until `save`.  The sections below show the call for each setting.  [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java) is a complete program.
 

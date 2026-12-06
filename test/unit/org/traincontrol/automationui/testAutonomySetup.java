@@ -10,6 +10,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 
@@ -26,6 +27,7 @@ public class testAutonomySetup
         boolean running;
         String atomicRefused;
         int saves;
+        int folds;
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
         @Override
@@ -56,6 +58,12 @@ public class testAutonomySetup
         public boolean simulating()
         {
             return true;
+        }
+
+        @Override
+        public void foldTheRailway()
+        {
+            folds++;
         }
 
         @Override
@@ -258,5 +266,57 @@ public class testAutonomySetup
 
         assertTrue(railway.isCurrentLayout(), "checking a setting retired the railway");
         assertFalse(Layout.forSettings().isCurrentLayout());
+    }
+
+    /**
+     * A global is read, and written, only after the host folds in what the running railway changed, so a slider the
+     * user moved is neither read stale nor lost on save.
+     *
+     * MUTATION: in `AutonomySetup.putGlobal`, skip `host.foldTheRailway()` and the write folds nothing.
+     */
+    @Test
+    public void testAGlobalFoldsTheRailwayFirst()
+    {
+        int was = host.folds;
+
+        setup.getDefaultLocSpeed();
+        assertEquals(host.folds, was + 1, "a read did not fold the railway first");
+
+        setup.setDefaultLocSpeed(45);
+        assertEquals(host.folds, was + 2, "a write did not fold the railway first");
+    }
+
+    /**
+     * May arrive from is set only on a station: a square that is not one is refused with the editor's sentence for
+     * it, not the last-way-in one.
+     *
+     * MUTATION: in `AutonomySetup.Station.setArrivalAllowed`, drop the not-a-station refusal and the square gets
+     * another sentence.
+     */
+    @Test
+    public void testMayArriveFromIsOnlyAStationsRow()
+    {
+        refused(() -> setup.station("Ashby").setArrivalAllowed(Side.E, false), IllegalArgumentException.class,
+            I18n.t("autolayout.rules.notAStation"));
+        assertTrue(session.getStore().getBarredArrivals(ashby).isEmpty(), "a bar was stored on a square, not a station");
+    }
+
+    /**
+     * Unavailable while occupied round-trips: a blocker with no name is left out of the list, so the list handed back
+     * is taken.
+     *
+     * MUTATION: in `AutonomySetup.Station.getUnavailableWhileOccupied`, add the null name and the list is refused.
+     */
+    @Test
+    public void testUnavailableWhileOccupiedRoundTrips()
+    {
+        TileKey belton = new TileKey("P", 2, 1);
+        session.getStore().setPointName(belton, "Belton");
+        session.getStore().setBlockingPoints(ashby, Arrays.asList(new TileKey("P", 3, 1), belton));
+
+        AutonomySetup.Station station = setup.station("Ashby");
+        station.setUnavailableWhileOccupied(station.getUnavailableWhileOccupied());
+
+        assertEquals(station.getUnavailableWhileOccupied(), Collections.singletonList("Belton"));
     }
 }

@@ -4824,12 +4824,24 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
+        public void foldTheRailway()
+        {
+            if (!editorOpen()) withTheWindow(TrainControlUI::foldTheRailwaysSettings);
+        }
+
+        @Override
         public void saved()
+        {
+            withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
+        }
+
+        /** Runs `task` on the event thread with the window; nothing without one. */
+        private void withTheWindow(java.util.function.Consumer<TrainControlUI> task)
         {
             if (ui == null) return;
             try
             {
-                onTheEventThread(() -> { ui.rebuildRunningLayoutFromSetup(); return null; });
+                onTheEventThread(() -> { task.accept(ui); return null; });
             }
             catch (InterruptedException e)
             {

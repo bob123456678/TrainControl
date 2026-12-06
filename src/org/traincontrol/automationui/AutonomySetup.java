@@ -40,6 +40,9 @@ public final class AutonomySetup
         /** Whether the railway is simulated. */
         boolean simulating();
 
+        /** Before a global is read or written: the window folds what the railway's settings changed since its build. */
+        void foldTheRailway();
+
         /** After a save: the window rebuilds the railway. */
         void saved();
     }
@@ -312,24 +315,27 @@ public final class AutonomySetup
             return session.getBarredArrivals(tile);
         }
 
-        /** Sets May arrive from for one side; the last way in cannot be shut. */
+        /** Sets May arrive from for one of a station's ways in; the last one cannot be shut. */
         public void setArrivalAllowed(Side side, boolean allowed)
         {
             editable();
-            if (!allowed && !session.getBarredArrivals(tile).contains(side)
-                && !session.arrivalsCanBeClosed(tile, Collections.singleton(side)))
-            {
-                throw new IllegalArgumentException(I18n.f("autosetup.ui.hintOneWayIn",
-                    I18n.t("autosetup.ui.side" + side.name())));
-            }
+            refuse(!session.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
+                : !session.arrivalSides(tile).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
+                : allowed || session.getBarredArrivals(tile).contains(side)
+                    || session.arrivalsCanBeClosed(tile, Collections.singleton(side)) ? null
+                : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
             session.setArrivalAllowed(tile, side, allowed);
         }
 
-        /** @return the stations that make this one unavailable while occupied, by name */
+        /** @return the stations that make this one unavailable while occupied, by name; one with no name is left out */
         public List<String> getUnavailableWhileOccupied()
         {
             List<String> names = new ArrayList<>();
-            for (TileKey each : session.getStore().getBlockingPoints(tile)) names.add(session.getStore().getPointName(each));
+            for (TileKey each : session.getStore().getBlockingPoints(tile))
+            {
+                String name = session.getStore().getPointName(each);
+                if (name != null) names.add(name);
+            }
             return names;
         }
 
@@ -345,6 +351,7 @@ public final class AutonomySetup
 
     private Object global(String key)
     {
+        host.foldTheRailway();
         JSONObject globals = session.activeGlobals();
         return globals == null ? null : globals.opt(key);
     }
@@ -370,6 +377,7 @@ public final class AutonomySetup
     private void putGlobal(String key, Check<?> check)
     {
         editable();
+        host.foldTheRailway();
         Object value;
 
         try

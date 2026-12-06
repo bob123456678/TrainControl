@@ -3476,6 +3476,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.runningLayoutSync.rebuildRunningLayoutFromSetup();
     }
 
+    /** Folds the settings the railway changed since its build into the configuration, as a rebuild first does. */
+    public void foldTheRailwaysSettings()
+    {
+        this.runningLayoutSync.foldTheRailwaysSettings(this.model == null ? null : this.model.getAutoLayoutIfLoaded());
+    }
+
     /**
      * Which locomotive stands on which point and the side it came in by (OB-183), read off the RUNNING layout, the only
      * place a position lives once anything has moved the train.  By POINT NAME: on a split square which copy a train is

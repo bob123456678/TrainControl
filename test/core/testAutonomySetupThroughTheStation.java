@@ -20,6 +20,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.StationPreset;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 
@@ -125,6 +126,34 @@ public class testAutonomySetupThroughTheStation
         catch (IllegalArgumentException e)
         {
             assertEquals(e.getMessage(), I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
+        }
+    }
+
+    /**
+     * A bar on a side that is not one of the station's ways in is refused, as the editor offers no box for it.
+     *
+     * MUTATION: in `AutonomySetup.Station.setArrivalAllowed`, drop the ways-in refusal and the bar is refused as the
+     * only way in.
+     */
+    @Test
+    public void testABarOnASideThatIsNoWayInIsRefused() throws Exception
+    {
+        AutonomySetup.Station c = station.getAutonomySetup().station("BottomMainC");
+        List<Side> ways = c.getArrivalSides();
+        Side outside = null;
+
+        for (Side side : Side.values()) if (!ways.contains(side)) outside = side;
+
+        assertNotNull(outside, "precondition: BottomMainC has a side that is no way in");
+
+        try
+        {
+            c.setArrivalAllowed(outside, false);
+            fail("a bar on " + outside + " was taken; the ways in are " + ways);
+        }
+        catch (IllegalArgumentException e)
+        {
+            assertEquals(e.getMessage(), I18n.t("autosetup.ui.stationPicCannot"));
         }
     }
 
