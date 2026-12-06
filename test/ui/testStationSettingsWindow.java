@@ -433,7 +433,6 @@ public class testStationSettingsWindow
             Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
             Components.press(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
             assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
-            Thread.sleep(1000);
 
             final StringBuilder wrong = new StringBuilder();
             javax.swing.SwingUtilities.invokeAndWait(() ->

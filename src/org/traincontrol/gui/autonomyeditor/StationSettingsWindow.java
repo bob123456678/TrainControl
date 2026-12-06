@@ -1920,7 +1920,6 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         final TileKey at = tile;
         final TrainControlUI main = editor.parentWindow();
-
         // A second press while this hand-over has the editor opening or open does nothing, not a message behind it
         if (handedOver && main != null && main.anEditorIsOpenOrOnItsWay()) return;
 
