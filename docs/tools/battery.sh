@@ -400,6 +400,7 @@ JAVA_FLAGS="$JAVA_FLAGS -XX:+ExitOnOutOfMemoryError"
 LANE_FLAGS="$LANE_FLAGS ${TC_JAVA_HEAP:--Xmx768m} -XX:+ExitOnOutOfMemoryError"
 
 . "$(dirname "$0")/java21.sh"
+. "$(dirname "$0")/threaddump.sh"
 
 # ------------------------------------------------------------------------------------------------
 # THIS RUN'S OWN STATE: copies of the locomotive database and the UI state, and a preference node of
@@ -629,7 +630,7 @@ reap_run()
 # lane's reap server, whose life is the lane's.
 watch_class()
 {
-    local stop="" started=$SECONDS summarised="" now
+    local stop="" started=$SECONDS summarised="" now why
 
     trap 'stop=1' TERM
 
@@ -649,13 +650,16 @@ watch_class()
 
         if [ -n "$summarised" ] && [ $((now - summarised)) -ge "${TC_HANG_GRACE:-120}" ]
         then
-            echo "its JVM did not exit ${TC_HANG_GRACE:-120} s after its summary" > "$3"
+            why="its JVM did not exit ${TC_HANG_GRACE:-120} s after its summary"
         elif [ $((now - started)) -ge "${TC_CLASS_CAP:-3600}" ]
         then
-            echo "its JVM was still running after ${TC_CLASS_CAP:-3600} s" > "$3"
+            why="its JVM was still running after ${TC_CLASS_CAP:-3600} s"
         else
             continue
         fi
+
+        # ITS THREADS FIRST, so the HUNG line names the dump that shows where it stuck (docs/tools/threaddump.sh).
+        echo "$why; $(dump_threads "$1" "${2%.out}.jstack.txt")" > "$3"
 
         reap_once "$4"
 

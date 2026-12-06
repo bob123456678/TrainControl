@@ -277,7 +277,18 @@ public class testASetupMovesToAOnePageLayout
 
         SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
 
-        made[0].setViewListener(model, new CountDownLatch(1));
+        // On the event thread, as the application does: off it, its Swing work races the event thread's repaints.
+        SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                made[0].setViewListener(model, new CountDownLatch(1));
+            }
+            catch (java.io.IOException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
 
         final CountDownLatch settled = new CountDownLatch(1);
 
