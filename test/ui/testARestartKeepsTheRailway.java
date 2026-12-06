@@ -20,11 +20,14 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
+import org.traincontrol.gui.Preference;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.MarklinSimpleComponent;
+import org.traincontrol.util.I18n;
 import support.Components;
 import support.Packets;
 import support.Restart;
@@ -103,14 +106,28 @@ public class testARestartKeepsTheRailway
     private static String facing;
     private static TreeSet<String> covered;
 
+    /** The size list's choice in the first window, opened over a stored size that is none of the three. */
+    private static Object firstSize;
+
+    /** Whether the stored size is this class's to put back, and what it was. */
+    private static boolean sizeTaken;
+    private static String sizeWas;
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
+        sizeWas = TrainControlUI.getPrefs().get(Preference.DIAGRAM_SQUARE_SIZE.key, null);
+        sizeTaken = true;
+
+        TrainControlUI.getPrefs().putInt(Preference.DIAGRAM_SQUARE_SIZE.key, 45);
+
         restart = Restart.open(support.Scenario.folderFor("live-snapshot"));
 
         first = restart.getModel();
+
+        firstSize = sizeList(first).getSelectedItem();
 
         assertNotNull(first.getAutoLayout(), "precondition: the frozen railway's setup did not load");
 
@@ -191,6 +208,9 @@ public class testARestartKeepsTheRailway
             SAVED_BEFORE.put(loc.getName(), new MarklinSimpleComponent(loc));
         }
 
+        // The operator picks Large in the size list
+        javax.swing.SwingUtilities.invokeAndWait(() -> sizeList(first).setSelectedItem(I18n.t("layout.ui.large")));
+
         // And the program closes and starts again
         second = restart.again();
 
@@ -209,7 +229,15 @@ public class testARestartKeepsTheRailway
         }
         finally
         {
-            if (restart != null) restart.close();
+            try
+            {
+                if (restart != null) restart.close();
+            }
+            finally
+            {
+                if (sizeTaken && sizeWas == null) TrainControlUI.getPrefs().remove(Preference.DIAGRAM_SQUARE_SIZE.key);
+                else if (sizeTaken) TrainControlUI.getPrefs().put(Preference.DIAGRAM_SQUARE_SIZE.key, sizeWas);
+            }
         }
     }
 
@@ -371,6 +399,74 @@ public class testARestartKeepsTheRailway
 
         assertTrue(declared.containsAll(CHECKED_ELSEWHERE.keySet()), "CHECKED_ELSEWHERE names a field that is no longer"
             + " declared: " + CHECKED_ELSEWHERE.keySet());
+    }
+
+    /**
+     * The main window opens at the size last chosen in its size list (FR-232).
+     *
+     * MUTATION: in `TrainControlUI.SizeListActionPerformed`, remove the `prefs.putInt`.
+     */
+    @Test
+    public void testTheSizeChosenBeforeTheCloseIsShownAfterTheStart()
+    {
+        assertEquals(sizeList(second).getSelectedItem(), I18n.t("layout.ui.large"), "the diagram was set to Large"
+            + " before the close and the size list shows another size after the start");
+    }
+
+    /**
+     * A stored size that is none of Small, Medium and Large opens the main window at Small.
+     *
+     * MUTATION: in the `TrainControlUI` constructor, select the stored size by `tiles >= stored` instead of `==`.
+     */
+    @Test
+    public void testAStoredSizeThatIsNoneOfTheThreeOpensAtSmall()
+    {
+        assertEquals(firstSize, I18n.t("layout.ui.small"), "45 pixels was stored, which is none of the three sizes, and"
+            + " the window did not open at Small");
+    }
+
+    /**
+     * The first diagram after the start is drawn at the stored size only, not at Small first and again at Large: the
+     * debug log names every diagram the window draws.
+     *
+     * MUTATION: select the stored size not in the size list's model but after the first build, from a
+     * `LayoutGridRenderer.submit` that `setViewListener` posts after `repaintLayout()`.
+     */
+    @Test
+    public void testTheFirstDiagramIsDrawnOnceAtTheStoredSize() throws Exception
+    {
+        TrainControlUI ui = (TrainControlUI) second.getGUI();
+
+        support.Settle.theDiagram(ui);
+
+        String built = I18n.f("layout.ui.infoRepaintedLayoutKey", "");
+        List<String> drawn = new ArrayList<>();
+
+        for (String line : Components.onTheEventThread(() -> ((org.traincontrol.gui.app.LogPanel) support.Reflect.get(
+            TrainControlUI.class, ui, "logView")).text()).split("\n"))
+        {
+            if (line.contains(built)) drawn.add(line.substring(line.indexOf(built) + built.length()).trim());
+        }
+
+        assertFalse(drawn.isEmpty(), "precondition: the log names no diagram drawn after the start");
+
+        for (String page : drawn)
+        {
+            assertTrue(page.endsWith(" " + I18n.t("layout.ui.large")), "a diagram was drawn at another size than the"
+                + " stored Large after the start: " + drawn);
+        }
+    }
+
+    private static javax.swing.JComboBox<?> sizeList(MarklinControlStation model)
+    {
+        try
+        {
+            return (javax.swing.JComboBox<?>) support.Reflect.get(TrainControlUI.class, model.getGUI(), "SizeList");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String describe(Object value)

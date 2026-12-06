@@ -78,6 +78,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TailCrossedPrompt;
@@ -905,6 +906,12 @@ public class AutonomyEditorPanel extends JPanel
         return holder;
     }
 
+    /** Puts One-Way Run down, half-made run included, and leaves every other tool as it is. */
+    void putOneWayRunDown()
+    {
+        if (tool == Tool.ONE_WAY || oneWayFrom != null) cancelPendingGesture();
+    }
+
     /** Drops any half-made multi-click gesture and un-presses its tool, silently (the right-click menu follows). */
     void cancelPendingGesture()
     {
@@ -1346,8 +1353,7 @@ public class AutonomyEditorPanel extends JPanel
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
-
-        if (menu != null) menu.show(invoker, x, y);
+        if (menu != null) MenuClosingClick.show(menu, invoker, x, y);
     }
 
     /** A right-click on another square moves a window already open there (FR-111). */
@@ -2885,7 +2891,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The sensors that click may land on, with the road each means. */
     private final Map<TileKey, List<TailCrossedPrompt.Choice>> tailPicks = new LinkedHashMap<>();
 
-    /** For tests: the square whose tail a click is awaited for, or null. */
+    /** The square whose tail a click is awaited for, or null. */
     public TileKey tailPickFor()
     {
         return tailFor;
@@ -3382,8 +3388,9 @@ public class AutonomyEditorPanel extends JPanel
         // In the deep menu, needsTheGrid jumps to the page instead.
         if (needsTheGrid(station)) return;
 
+        // One-Way Run down first, or it would take the pick's clicks
+        putOneWayRunDown();
         blockingFor = station;
-
         waitFor(I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)));
 
         refresh();
@@ -3927,7 +3934,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Whether a tool or a half-made gesture is waiting for a click, which a press on a train then belongs to. */
     public boolean isAToolArmed()
     {
-        return anythingIsArmed();
+        return anythingIsArmed() || pickReturning;
     }
 
     /** Whether a run holds the setup, asked without saying anything: a drag is simply not offered then (FR-160). */

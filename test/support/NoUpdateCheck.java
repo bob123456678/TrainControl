@@ -20,14 +20,20 @@ public class NoUpdateCheck implements ISuiteListener
     @Override
     public void onStart(ISuite suite)
     {
+        switchOff(TrainControlUI.CHECK_FOR_UPDATES, "the update check");
+    }
+
+    /** Sets `key` false in the run's own node of the window's preferences; false, doing nothing, when there is none. */
+    static boolean switchOff(String key, String what)
+    {
         String run = System.getProperty(Util.PREFERENCES_PROPERTY);
 
-        if (run == null || run.trim().isEmpty()) return;
+        if (run == null || run.trim().isEmpty()) return false;
 
         // a class literal, which does not start the window class
         java.util.prefs.Preferences node = Util.preferencesFor(TrainControlUI.class);
 
-        node.putBoolean(TrainControlUI.CHECK_FOR_UPDATES, false);
+        node.putBoolean(key, false);
 
         try
         {
@@ -35,8 +41,10 @@ public class NoUpdateCheck implements ISuiteListener
         }
         catch (java.util.prefs.BackingStoreException e)
         {
-            throw new IllegalStateException("could not turn off the update check in " + node.absolutePath(), e);
+            throw new IllegalStateException("could not turn off " + what + " in " + node.absolutePath(), e);
         }
+
+        return true;
     }
 
     @Override

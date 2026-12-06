@@ -199,6 +199,8 @@ final class EditorSignals
                 return;
             }
 
+            // One-Way Run down first, or it would take the pick's clicks
+            editor.putOneWayRunDown();
             editor.signalFor = station;
             editor.signalForGuard = guard;
 

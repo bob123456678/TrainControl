@@ -5172,6 +5172,12 @@ public class Layout
         return executeTimetable(this.stopsOrdered.get(), this.gracefulStops.get());
     }
 
+    /** The same, with the stops counted where the run was chosen (the 3.1.4 form, kept for callers built against it). */
+    public boolean executeTimetable(int stopsAtChoice)
+    {
+        return executeTimetable(stopsAtChoice, this.gracefulStops.get());
+    }
+
     /**
      * The same, with the stops and Graceful Stops counted where the run was chosen: either since starts nothing.
      */

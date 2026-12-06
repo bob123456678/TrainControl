@@ -882,6 +882,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         refreshAutonomyAnchor();
         this.SizeList.setModel(new DefaultComboBoxModel<String>() {{
             layoutSizes.keySet().forEach(this::addElement);
+            // The size last chosen, before the first diagram is drawn; any other stored value opens at Small (FR-232)
+            int stored = Preference.DIAGRAM_SQUARE_SIZE.number();
+            layoutSizes.forEach((name, tiles) -> { if (tiles == stored) setSelectedItem(name); });
         }});
 
         prepareTimetableColumns();
@@ -4679,11 +4682,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.insets = new Insets(0, left, 0, 6);
         this.KeyboardPanel.add(this.keyboardKeys, at);
 
+        // The glue takes the spare height, so the bottom row stays at the panel's bottom, as far from it as the heading
+        // is from the top (OB-560)
         at.gridy = 2;
-        at.insets = new Insets(6, left, 0, 6);
+        at.weighty = 1;
+        this.KeyboardPanel.add(Box.createGlue(), at);
+        at.weighty = 0;
+
+        at.gridy = 3;
+        at.insets = new Insets(6, left, style.getContainerGap(this.KeyboardLabel, SwingConstants.NORTH, this.KeyboardPanel), 6);
         JPanel protocol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         protocol.setOpaque(false);
         protocol.add(this.MM2);
+        protocol.add(Box.createHorizontalStrut(6));
         protocol.add(this.DCC);
         this.showCountsBox = new JCheckBox(I18n.t("acc.ui.showCounts"), Preference.KEYBOARD_COUNTS.flag());
         this.showCountsBox.setFont(this.MM2.getFont());
@@ -4715,10 +4726,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.fill = GridBagConstraints.HORIZONTAL;
         this.KeyboardPanel.add(row, at);
         at.fill = GridBagConstraints.NONE;
-
-        at.gridy = 3;
-        at.weighty = 1;
-        this.KeyboardPanel.add(Box.createGlue(), at);
     }
 
     /** A button of the keyboard tab's counts row, in Bold 12. */
@@ -7018,6 +7025,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         
     /** For tests only: runs on the renderer thread just BEFORE a render is posted, so a request finds one in flight. */
     public static volatile Runnable beforeARenderIsPosted;
+    /** For tests only: runs on Execute Timetable's thread just before its run, once the press has counted the stops. */
+    public static volatile Runnable beforeATimetableRuns;
 
     @Override
     synchronized public void repaintLoc(boolean force, List<Locomotive> updatedLocs)
@@ -15371,6 +15380,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_layoutNewWindowActionPerformed
 
     private void SizeListActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_SizeListActionPerformed
+        prefs.putInt(Preference.DIAGRAM_SQUARE_SIZE.key, layoutSizes.get(String.valueOf(SizeList.getSelectedItem())));
         repaintLayoutFromCache();
     }//GEN-LAST:event_SizeListActionPerformed
 
@@ -17191,6 +17201,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // Capture is left as the operator set it: forcing it off guarded against a run appending to the list
                 // being walked, which `addTimetableEntry` handles for both entrances.
 
+                // The railway, asked once (Unload during the run empties the model), and its stops counted before
+                // Graceful Stop is offered, so a stop since starts nothing (OB-565).
+                final Layout running = this.model.getAutoLayout();
+                final int stopsAtPress = running.stopsOrdered();
+                final int gracefulAtPress = running.gracefulStops();
                 new Thread(() ->
                     {
                         javax.swing.SwingUtilities.invokeLater(() ->
@@ -17203,10 +17218,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             });
 
                             // Report the outcome: a timetable that gave up part way looked like one that finished. A
-                            // graceful stop is not a failure and is not reported. The railway is asked once: Unload
-                            // during the run empties the model, and asking again built an empty one.
-                            final Layout running = this.model.getAutoLayout();
-                            final boolean completed = running.executeTimetable();
+                            // graceful stop is not a failure and is not reported.
+                            final Runnable hook = beforeATimetableRuns;
+                            if (hook != null) hook.run();
+                            final boolean completed = running.executeTimetable(stopsAtPress, gracefulAtPress);
                             final int stoppedAt = running.getUnfinishedTimetablePathIndex();
 
                             if (!completed && !this.gracefulStopRequested)
