@@ -390,10 +390,7 @@ public final class AutonomySetup
             addGuard(true, address, protocol);
         }
 
-        /**
-         * @return whether the exit guard on this address was removed: the one listed, whatever its protocol; with both
-         *     protocols listed, the one `addExitGuard` would read (the drawn signal's, else MM2)
-         */
+        /** @return whether the exit guard on this address was removed, whatever its protocol; both listed: as an add reads it */
         public boolean removeExitGuard(int address)
         {
             return removeGuard(false, address);
@@ -405,10 +402,7 @@ public final class AutonomySetup
             return editable().removeGuard(tile, false, session.typedGuard(address, protocol));
         }
 
-        /**
-         * @return whether the entry guard on this address was removed: the one listed, whatever its protocol; with both
-         *     protocols listed, the one `addEntryGuard` would read (the drawn signal's, else MM2)
-         */
+        /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
         public boolean removeEntryGuard(int address)
         {
             return removeGuard(true, address);
