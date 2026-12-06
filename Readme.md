@@ -479,7 +479,7 @@ Tab icons provided by Freepik.
             - The address ranges at the top of the `Keyboard` tab now look like one bar, with the chosen range filled in blue, so they no longer look like the keys you press.
     - Bug Fixes
         - Autonomy
-            - Fixed a bug where the trains did not stop when you pressed `Graceful Stop` right after pressing `Start Autonomous Operation`, `Execute Timetable` or `Return Home`.
+            - Fixed a bug where the trains did not stop when you pressed `Graceful Stop` right after pressing `Start Autonomous Operation`.
             - Fixed a bug where autonomy and the timetable could both run at once when you pressed `Start Autonomous Operation` and `Execute Timetable` at almost the same moment.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
