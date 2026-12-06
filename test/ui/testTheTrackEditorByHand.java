@@ -1087,6 +1087,42 @@ public class testTheTrackEditorByHand
     }
 
     /**
+     * The left or the middle click that closes a square's right-click menu only closes it (OB-568): it picks nothing up
+     * and turns nothing, and the next click picks the square up as before.
+     *
+     * MUTATION: drop the `MenuClosingClick.drops` line from `LayoutLabel`'s mouseClicked and the closing click picks
+     * the square up.
+     */
+    @Test
+    public void testTheClickThatClosesAMenuOnlyClosesIt() throws Exception
+    {
+        final int x = 6, y = 3;
+
+        LayoutEditor editor = open();
+
+        int was = editor.getMarklinLayout().getComponent(x, y).getOrientation();
+
+        assertNotNull(Mouse.rightClick(square(editor, 8, 3), 10000), "a right-click on 8,3 opened no menu");
+
+        Mouse.click(square(editor, x, y));
+
+        assertFalse(editor.hasToolFlag(), "the left click that closed the menu picked the square up");
+
+        assertNotNull(Mouse.rightClick(square(editor, 8, 3), 10000), "a right-click on 8,3 opened no menu");
+
+        Mouse.click(square(editor, x, y), MouseEvent.BUTTON2, 1, 0);
+
+        assertEquals(editor.getMarklinLayout().getComponent(x, y).getOrientation(), was,
+            "the middle click that closed the menu turned the square");
+
+        Mouse.click(square(editor, x, y));
+
+        assertTrue(editor.hasToolFlag(), "the click after it picked nothing up");
+
+        discard(editor);
+    }
+
+    /**
      * The address popup on a sensor asks for its s88 contact, and the number typed is written to the file.
      *
      * MUTATION: drop the popup's feedback branch and its help text is not the s88 one.

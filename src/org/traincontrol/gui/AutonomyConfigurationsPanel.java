@@ -652,6 +652,21 @@ public class AutonomyConfigurationsPanel extends JPanel
             return;
         }
 
+        // A load refused after the Yes ends the journeys it stopped, on the railway it leaves in use (OB-564)
+        final Layout found = ui.getModel().getAutoLayoutIfLoaded();
+        try
+        {
+            loadAsked(name, interactive, captureRunningState);
+        }
+        finally
+        {
+            if (found != null && found == ui.getModel().getAutoLayoutIfLoaded()) found.endTheStoppedJourneys();
+        }
+    }
+
+    /** The load once `prepareAutonomyReload` has let it go ahead. */
+    private void loadAsked(String name, boolean interactive, boolean captureRunningState)
+    {
         // While a setup edit a run declined waits for its rebuild, the trains are carried across rather than folded:
         // the running layout is the older of the two, so folding would take the edit away (OB-183;
         // `carryTheTrainsAcross`).  A layout that holds a path is folded as any other (`loadPrepared`).

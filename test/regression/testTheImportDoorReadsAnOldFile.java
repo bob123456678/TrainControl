@@ -20,6 +20,7 @@ import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
@@ -1660,6 +1661,138 @@ public class testTheImportDoorReadsAnOldFile
             assertFalse(logged().substring(logFrom).contains(I18n.f("autosetup.ui.infoResumeFailed", inUse)), "the log"
                 + " says " + inUse + " could not be loaded at startup, about a load nobody made at start-up (RLV7-C4)");
         });
+    }
+
+    /** The three ways `load` refuses after the Yes: {door, whether a declined edit waits, whether another is chosen}. */
+    @DataProvider
+    public Object[][] loadsRefusedAfterTheYes()
+    {
+        return new Object[][] {
+            {"the chosen configuration cannot be built", false, false},
+            {"the one running cannot be carried before another", true, true},
+            {"the one running cannot be carried into itself", true, false}};
+    }
+
+    /**
+     * A load refused after the Yes that stopped every train ends the run it stopped (OB-564): nothing reads running,
+     * no track stays held, and Start is accepted once the setup is put right, on the railway the refusal left in use.
+     * Asked straight after the refusal: his railway is not simulated here, so no sensor ends the stopped journey.
+     *
+     * MUTATION: drop `endTheStoppedJourneys` from `AutonomyConfigurationsPanel.load`, and every door fails; or drop
+     * `if (!ended)` or `if (ended) return true;` in `Layout.executePath`, and the stop is logged as a failure.
+     */
+    @Test(dataProvider = "loadsRefusedAfterTheYes")
+    public void testALoadRefusedAfterTheYesEndsTheRunItStopped(String door, boolean editWaits, boolean another)
+        throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        final Thread[] driving = new Thread[1];
+        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+
+        onItsOwnWindow("live-snapshot", ui ->
+        {
+            AutonomySession session = ui.getAutonomySession();
+
+            final String inUse = theConfigurationRunning(ui, session);
+
+            if (another) session = importASecondConfiguration(ui, inUse);
+
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final String heldBefore = heldOn(railway);
+
+            final Object[] sent = dispatchATrain(ui, null);
+            driving[0] = (Thread) sent[3];
+
+            // LEFT OUT, a page a link points at: the blocking problem the build refuses on
+            final Object leftOut = pageTwo(ui);
+            final AutonomySession editing = session;
+
+            SwingUtilities.invokeAndWait(() -> editing.setPageExcluded(String.valueOf(leftOut), true));
+
+            assertTrue(session.hasBlockingProblems(), "precondition: leaving " + leftOut + " out leaves " + inUse
+                + " buildable");
+
+            declined.set(ui, editWaits);
+
+            final int logFrom = logged().length();
+            List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(another ? "MT-491 other" : inUse,
+                true));
+
+            assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition:"
+                + " the load did not ask to stop the trains (" + door + "): " + asked);
+
+            assertTrue(ui.getModel().getAutoLayout() == railway, "precondition: the load was not refused (" + door
+                + "): " + asked);
+
+            assertTrue(support.Settle.until(() -> !railway.isRunning(), 10000), "the run the Yes stopped still reads"
+                + " running after the load was refused (" + door + "), so Start, Return Home and moving a train stay"
+                + " refused: journey alive=" + driving[0].isAlive());
+
+            assertEquals(heldOn(railway), heldBefore, "track the stopped journey held is still held after the load was"
+                + " refused (" + door + ")");
+
+            // The stop the user asked for is no failure: neither logged as one nor thrown on to the journey's caller
+            driving[0].join(10000);
+            for (String failure : new String[] {I18n.f("autolayout.errorRunStoppedByFailure", sent[0]),
+                I18n.f("autolayout.errorHandDispatchFailed", sent[0]), "JourneyEnded"})
+            {
+                assertFalse(logged().substring(logFrom).contains(failure), "the stopped journey logged " + failure + " ("
+                    + door + ")");
+            }
+
+            // PUT RIGHT: the page back in and no edit waiting, so only the run could refuse Start
+            SwingUtilities.invokeAndWait(() -> ui.getAutonomySession().setPageExcluded(String.valueOf(leftOut), false));
+
+            declined.set(ui, false);
+
+            final javax.swing.JButton start = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui,
+                "startAutonomy");
+
+            List<String> said = answeringYes(() -> start.doClick());
+
+            assertTrue(support.Settle.until(railway::isAutoRunning, 15000), "Start was not accepted after the refused"
+                + " load (" + door + ") and the setup put right: " + said);
+        }, ui ->
+        {
+            // Its run and the dispatched journey, which wait on sensors nothing sets here
+            org.traincontrol.automation.Layout.retireEveryLayout();
+
+            if (driving[0] != null) driving[0].interrupt();
+            if (ui != null) declined.set(ui, false);
+        });
+    }
+
+    /** The edges and points a railway holds, by name, for a comparison before and after. */
+    private static String heldOn(org.traincontrol.automation.Layout railway)
+    {
+        StringBuilder held = new StringBuilder();
+
+        for (org.traincontrol.automation.Edge edge : railway.getEdges())
+        {
+            if (edge.isOccupied(null)) held.append(edge.getName()).append(' ');
+        }
+
+        for (org.traincontrol.automation.Point point : railway.getPoints())
+        {
+            if (point.isOccupied()) held.append(point.getName()).append(' ');
+        }
+
+        return held.toString();
+    }
+
+    /** The window's page "2 - ...", which a link on his railway points at. */
+    private static Object pageTwo(TrainControlUI ui) throws Exception
+    {
+        final javax.swing.JComboBox<?> pages = (javax.swing.JComboBox<?>) Reflect.get(TrainControlUI.class, ui,
+            "LayoutList");
+
+        for (int i = 0; i < pages.getItemCount(); i++)
+        {
+            if (String.valueOf(pages.getItemAt(i)).startsWith("2 - ")) return pages.getItemAt(i);
+        }
+
+        throw new AssertionError("precondition: his railway has no page 2 to leave out");
     }
 
     /** A station square no train stands on, in the running layout or where the moved train set off. */
