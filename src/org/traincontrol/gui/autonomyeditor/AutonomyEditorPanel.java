@@ -3381,8 +3381,9 @@ public class AutonomyEditorPanel extends JPanel
         // In the deep menu, needsTheGrid jumps to the page instead.
         if (needsTheGrid(station)) return;
 
+        // Tools down first, or One-Way Run would take the pick's clicks
+        cancelPendingGesture();
         blockingFor = station;
-
         waitFor(I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)));
 
         refresh();

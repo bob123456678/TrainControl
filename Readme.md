@@ -489,6 +489,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a train could set off over a switch the Central Station was still about to throw the other way when an earlier journey ended with its commands still queued, such as after a route gave up, a Stop, a power change, a reconnect or a reload in autonomy.
             - Fixed a bug where the list of renamed locomotives cut off its last line and put each name at the end of a long file path when you closed TrainControl while autonomy files could not be saved.
             - Fixed a bug where a train could be moved, removed or placed, or a guard signal added, when you pressed Delete, Control+V or Escape while picking on the diagram or dragging a train in the autonomy editor.
+            - Fixed a bug where a click on a guard signal could start a `One-Way Run`, a station name could be dragged away, or a second quick Escape could close the editor, when you picked a guard signal or an `Unavailable while` station on the diagram in the autonomy editor.
         - Interface
             - Fixed a bug where the `Preset` column did not show a preset saved with Alt+S or the key menu, and `Save` then stored ticks it had not shown, when `Locomotive Settings` was open on the `Functions` tab.
             - Fixed a bug where the `Preset` box stayed white while the rest of its row turned blue when you clicked it on an unselected row in the `Functions` tab of `Locomotive Settings`.
