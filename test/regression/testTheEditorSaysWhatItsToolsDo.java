@@ -873,6 +873,81 @@ public class testTheEditorSaysWhatItsToolsDo
         }
     }
 
+    /**
+     * The address question and its answer, and the popup of a refused click, hang off the guard window under its
+     * title, not off the editor titled "Message".
+     *
+     * MUTATION: show the answer to Enter Its Address... over `editor.owner()` again in `pairSignalsByAddress`.
+     */
+    @Test
+    public void testTheGuardWindowsMessagesHangOffIt() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+
+        try
+        {
+            final String title = I18n.t("autosetup.ui.menuPairSignal");
+            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+            final javax.swing.AbstractButton byAddress = buttonIn(window, I18n.t("autosetup.ui.optionSignalAddress"));
+
+            javax.swing.SwingUtilities.invokeLater(byAddress::doClick);
+
+            // THE QUESTION, and its answer to text that is no address
+            final javax.swing.JOptionPane asked = awaitAnOptionPane(null, 10000);
+
+            assertNotNull(asked, "Enter Its Address... asked for no address");
+            assertHangsOff(asked, window, title, "the address question");
+
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                textFieldIn(asked).setText("abc");
+                buttonIn(asked, javax.swing.UIManager.getString("OptionPane.okButtonText")).doClick();
+            });
+
+            javax.swing.JOptionPane answer = awaitAnOptionPane(asked, 5000);
+
+            assertNotNull(answer, "text that is no address raised no popup");
+            assertHangsOff(answer, window, title, "the answer to a typed address");
+            dismiss(answer);
+            javax.swing.SwingUtilities.invokeAndWait(buttonIn(window, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
+            awaitNoWindowTitled(title);
+
+            // A REFUSED CLICK: a signal already on the list
+            pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, new java.util.ArrayList<>());
+            window = openTheGuardWindow(panel, SIGNALLED, title);
+            clickOnTheDiagram(window, title);
+
+            final org.traincontrol.base.LayoutDiagramComponent signal = his.getGraph().getTiles().get(SIGNAL_86);
+
+            javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(SIGNAL_86, signal, false));
+
+            javax.swing.JOptionPane refused = awaitAnOptionPane(null, 10000);
+
+            assertNotNull(refused, "a signal already on the list was not refused in a popup");
+            assertHangsOff(refused, null, title, "the refusal of a signal already on the list");
+            dismiss(refused);
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
+    /** A popup titled as the guard window and owned by it, that window or any guard window showing when null. */
+    private static void assertHangsOff(javax.swing.JOptionPane pane, javax.swing.JDialog window, String title, String what)
+        throws Exception
+    {
+        java.awt.Window shown = support.Components.onTheEventThread(() -> javax.swing.SwingUtilities.getWindowAncestor(pane));
+        java.awt.Window owner = shown.getOwner();
+
+        assertTrue(owner instanceof javax.swing.JDialog && (window == null || owner == window) && owner.isShowing()
+            && title.equals(((javax.swing.JDialog) owner).getTitle()), what + " does not hang off the guard window: " + owner);
+        assertEquals(((java.awt.Dialog) shown).getTitle(), title, what + " is not titled as the guard window");
+    }
+
     /** Enter Its Address... in the guard window, `typed` given and OK pressed: the popup that follows, or null. */
     private static javax.swing.JOptionPane typeTheAddress(javax.swing.JDialog window, final String typed) throws Exception
     {
@@ -979,12 +1054,19 @@ public class testTheEditorSaysWhatItsToolsDo
                 continue;
             }
 
+            javax.swing.JDialog found = null;
+
             for (java.awt.Window window : java.awt.Window.getWindows())
             {
                 if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
                     && title.equals(((javax.swing.JDialog) window).getTitle())
-                    && optionPaneIn((javax.swing.JDialog) window) == null) return (javax.swing.JDialog) window;
+                    && optionPaneIn((javax.swing.JDialog) window) == null) found = (javax.swing.JDialog) window;
             }
+
+            // A refusal is said over the window once it is back, posted as it opens: in after one pass of the queue
+            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
+            if (found != null && awaitAnOptionPane(null, 0) == null) return found;
 
             Thread.sleep(50);
         }

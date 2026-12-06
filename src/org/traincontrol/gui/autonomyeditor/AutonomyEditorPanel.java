@@ -4323,7 +4323,7 @@ public class AutonomyEditorPanel extends JPanel
 
     void pairGuardSignals(Guard guard, TileKey station)
     {
-        signalPairing.pairGuardSignals(guard, station);
+        signalPairing.pairGuardSignals(guard, station, null);
     }
 
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
@@ -4408,18 +4408,6 @@ public class AutonomyEditorPanel extends JPanel
 
         return bounds.x + bounds.width + size.width <= screen.x + screen.width
             ? besideTheWindow(bounds, bounds.y, size, screen) : besideOwner(bounds, size);
-    }
-
-    /**
-     * A guard signal refused, said in a popup too (MT-505; Adam: *"any rejection errors should trigger a popup."*): the
-     * guard window covers the gray line.
-     * @param why the sentence
-     */
-    private void refuseGuard(String why)
-    {
-        say(hint, why);
-
-        JOptionPane.showMessageDialog(owner(), why);
     }
 
     String signalAddresses(List<AutonomyCompanionStore.GuardSignal> signals)
@@ -4893,13 +4881,13 @@ public class AutonomyEditorPanel extends JPanel
             // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
             String refused = signalPairing.addGuardSignal(guard, station, tile, true);
 
-            // Said before the list comes back over it (MT-505).
-            if (refused != null) refuseGuard(refused);
+            // On the line, and in a popup over the list once it is back: *"any rejection errors should trigger a popup."*
+            if (refused != null) say(hint, refused);
 
             signalFor = null;
 
             // And back to the list, where the signal now appears.
-            pairGuardSignals(guard, station);
+            signalPairing.pairGuardSignals(guard, station, refused);
             return;
         }
 

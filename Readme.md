@@ -477,6 +477,7 @@ Tab icons provided by Freepik.
             - Guard signals are now kept by their signal's address, so a guard stays when you delete or move its square on the diagram, and each guard's row shows where that signal is on the track diagram pages.
             - When you add a guard signal that already guards another station, the message now says which station it also guards.
             - The messages when you add or remove a guard signal now name the signal by its number and square, as its row does.
+            - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.

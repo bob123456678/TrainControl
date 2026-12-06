@@ -41,6 +41,8 @@ final class EditorSignals
     /** The guard window up, and its station. */
     private JDialog guardWindow;
     private TileKey guardStation;
+    /** A refused pick, said in a popup over the guard window once it is back. */
+    private String refusal;
 
     EditorSignals(AutonomyEditorPanel editor)
     {
@@ -63,10 +65,12 @@ final class EditorSignals
      *
      * @param guard which list
      * @param station the station's square
+     * @param refused why the pick that brings it back was refused, or null
      */
-    void pairGuardSignals(AutonomyEditorPanel.Guard guard, TileKey station)
+    void pairGuardSignals(AutonomyEditorPanel.Guard guard, TileKey station, String refused)
     {
         editor.signalWindowOpen = true;
+        refusal = refused;
 
         try
         {
@@ -185,7 +189,7 @@ final class EditorSignals
 
         byAddress.addActionListener(e ->
         {
-            pairSignalsByAddress(guard, station);
+            pairSignalsByAddress(guard, station, dialog);
 
             show.run();
         });
@@ -231,7 +235,10 @@ final class EditorSignals
         dialog.setMinimumSize(dialog.getSize());
 
         place(dialog, settings);
-
+        // Over the list, which covers the gray line that says it (MT-505)
+        final String why = refusal;
+        refusal = null;
+        if (why != null) SwingUtilities.invokeLater(() -> say(dialog, why));
         guardWindow = dialog;
         guardStation = station;
         dialog.setVisible(true);
@@ -374,11 +381,11 @@ final class EditorSignals
      * ("88 DCC").  Any address is taken, on the diagram or not; a switch's with a warning, as it will be thrown.
      *
      * @param station the station's square
+     * @param window the guard window, which its question and answer hang off
      */
-    private void pairSignalsByAddress(AutonomyEditorPanel.Guard guard, TileKey station)
+    private void pairSignalsByAddress(AutonomyEditorPanel.Guard guard, TileKey station, JDialog window)
     {
-        String typed = JOptionPane.showInputDialog(editor.owner(),
-            I18n.t("autosetup.ui.promptSignalAddress"), I18n.t(guard.title),
+        String typed = JOptionPane.showInputDialog(window, I18n.t("autosetup.ui.promptSignalAddress"), window.getTitle(),
             JOptionPane.PLAIN_MESSAGE);
 
         if (typed == null) return;
@@ -425,7 +432,7 @@ final class EditorSignals
             if (also != null) trouble.add(also);
         }
         if (any) editor.refresh();
-        if (!trouble.isEmpty()) JOptionPane.showMessageDialog(editor.owner(), String.join("\n", trouble));
+        if (!trouble.isEmpty()) say(window, String.join("\n", trouble));
     }
 
     /**
@@ -559,6 +566,12 @@ final class EditorSignals
         }
         if (list != null) list.more.add(hover);
         return row;
+    }
+
+    /** A message over the guard window, under its title. */
+    private static void say(JDialog window, String message)
+    {
+        JOptionPane.showMessageDialog(window, message, window.getTitle(), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** A guard as messages name it, by number as its row does: "signal 81 (at 2,2)", else its row. */
