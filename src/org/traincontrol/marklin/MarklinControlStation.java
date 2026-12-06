@@ -5690,16 +5690,16 @@ public class MarklinControlStation implements ViewListener, ModelListener
                         
         // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
         // exactly as before
-        if (model.isCS3() && model.getNetworkCommState())
-        {
-            proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
-        }
+        final boolean confirms = model.isCS3() && model.getNetworkCommState();
+        if (confirms) proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
+
+        // The start-up sync ran before the proxy had its model: its sensors are asked once it has (OB-418), and that
+        // pass holds routes from before setModel delivers the socket's backlog (D133)
+        if (confirms) proxy.beginTheConnectPass();
 
         // Start execution
         proxy.setModel(model);
-
-        // The start-up sync ran before the proxy had its model: its sensors are asked now (OB-418)
-        if (model.isCS3() && model.getNetworkCommState()) proxy.syncSensors();
+        if (confirms) proxy.syncSensors();
         
         // Connection failed - ask for IP on next run
         if (forgetsTheAddress(simulate, model.getNetworkCommState()))

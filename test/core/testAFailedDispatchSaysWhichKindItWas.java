@@ -12,9 +12,11 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 
 /**
@@ -117,6 +119,229 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         assertFalse(LOGGED.contains(handDispatch),
             "a run that stopped itself was described as a hand dispatch with nothing to restart");
+    }
+
+    /**
+     * A run whose railway is made invalid can dispatch nothing, so it ends, saying why once, rather than choosing and
+     * being refused for good (with a Minimum Delay of 0, in a tight loop).
+     *
+     * MUTATION: in `Layout.runLocomotive`, take out the invalid-or-retired check at the top of the loop.  And: in
+     * `Layout.endTheRun`, take out the `if (!this.running) return;` (two lines then, timing allowing).
+     */
+    @Test
+    public void testARunOnARailwayMadeInvalidEndsAndSaysWhy() throws Exception
+    {
+        Layout layout = aRunGoingNowhere("IV", 1444);
+
+        try
+        {
+            layout.invalidate("deliberately invalid");
+
+            String why = I18n.t("autolayout.infoRunEndedInvalid");
+
+            assertTrue(support.Settle.until(() -> !layout.isRunning(), 5000), "a run on a railway made invalid did not"
+                + " end, so it goes on choosing and being refused until the operator stops it: " + tail());
+            assertTrue(support.Settle.until(() -> LOGGED.contains(why), 2000), "the run ended without saying why: "
+                + tail());
+            assertTrue(Collections.frequency(LOGGED, why) == 1, "the end was said more than once: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
+     * The same for a railway retired under its run (a configuration loaded without stopping it), with its own reason.
+     *
+     * MUTATION: in `Layout.runLocomotive`, pass the invalid reason for both cases.
+     */
+    @Test
+    public void testARunOnARetiredRailwayEndsAndSaysWhy() throws Exception
+    {
+        Layout layout = aRunGoingNowhere("RT", 1448);
+
+        try
+        {
+            Layout.retireEveryLayout();
+
+            assertTrue(support.Settle.until(() -> !layout.isRunning(), 5000), "a run on a retired railway did not end: "
+                + tail());
+            assertTrue(support.Settle.until(() -> LOGGED.contains(I18n.t("autolayout.infoRunEndedRetired")), 2000),
+                "the run on a retired railway did not say why it ended: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
+     * A run over a run is refused in the railway itself: a second Start, or a timetable, starts no second thread per
+     * train and says to wait.
+     *
+     * MUTATION: in `Layout.claimRun`, take out the `return false`.
+     */
+    @Test
+    public void testARunOverARunIsRefused() throws Exception
+    {
+        Layout layout = aRunGoingNowhere("RR", 1452);
+
+        try
+        {
+            String started = I18n.f("autolayout.infoAutonomousLocomotiveStarted",
+                layout.getLocomotivesToRun().iterator().next().getName());
+            String refused = I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+
+            LOGGED.clear();
+            layout.runLocomotives();
+
+            assertFalse(LOGGED.contains(started), "a second Start started the train again over the run: " + tail());
+            assertTrue(LOGGED.contains(refused), "a second Start was not told to wait: " + tail());
+            assertFalse(layout.executeTimetable(), "a timetable started over the run");
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
+     * A run claimed and then stopped, before its thread gets going, starts nothing: Graceful Stop is offered from the
+     * claim on, and a stop pressed then counts, for full autonomy and for a timetable alike.
+     *
+     * MUTATION: in `Layout.takeTheClaim`, `return this.running;` to `return true;`.  And: in
+     * `Layout.executeTimetableInternal`, take out the `stopLocomotives()` for no entry.
+     */
+    @Test
+    public void testAStopAfterTheClaimStartsNothing() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("SC", 1456);
+        Locomotive train = layout.getLocomotivesToRun().iterator().next();
+        List<Edge> path = new ArrayList<>(Collections.singletonList(layout.createEdge("SC0", "SC1")));
+
+        layout.setTimetable(new ArrayList<>(Collections.singletonList(new TimetablePath(train, path, 0))));
+
+        assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed");
+        layout.stopLocomotives();
+        layout.runLocomotives();
+
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoAutonomousLocomotiveStarted", train.getName())),
+            "a run stopped after its claim started its trains: " + tail());
+
+        assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed again");
+        layout.stopLocomotives();
+        layout.executeTimetable();
+
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 1)),
+            "a timetable stopped after its claim started: " + tail());
+        assertFalse(layout.isRunning(), "a run stopped after its claim is still running");
+
+        // And a timetable with no entry gives its claim back, as no entry's thread would
+        layout.setTimetable(new ArrayList<>());
+        layout.executeTimetable();
+
+        assertFalse(layout.isRunning(), "a timetable with no entry kept the railway claimed");
+    }
+
+    /**
+     * No run starts while Return Home plans: its claim holds the railway from the press, so a Start, or a timetable
+     * with no door, that passed the window's busy check meanwhile is refused.
+     *
+     * MUTATION: in `Layout.claimRun`, take out `|| this.stagingInProgress && !staging`.
+     */
+    @Test
+    public void testNoRunStartsWhileReturnHomePlans() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("RP", 1460);
+
+        try
+        {
+            assertTrue(layout.claimRun(true), "precondition: Return Home could not claim the railway");
+            assertFalse(layout.claimRun(false), "Start claimed the railway while Return Home planned");
+            layout.runLocomotives();
+            assertFalse(layout.isAutoRunning(), "a run started while Return Home planned: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+            layout.setStagingInProgress(false);
+        }
+    }
+
+    /**
+     * A run whose route list throws gives its claim back, for full autonomy and a timetable alike: the railway is not
+     * left claimed with nothing running, which only Graceful Stop would clear.
+     *
+     * MUTATION: in `Layout.takeTheClaim`, take out the finally's `stopLocomotives()`.
+     */
+    @Test
+    public void testARunWhoseRoutesThrowGivesItsClaimBack() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("RW", 1462);
+
+        support.Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if ("applyAutonomyRouteActivations".equals(method.getName())) throw new IllegalStateException("routes");
+                return method.invoke(model, args);
+            }));
+
+        for (boolean timetable : new boolean[] {false, true})
+        {
+            try
+            {
+                if (timetable) layout.executeTimetable(); else layout.runLocomotives();
+                fail("precondition: the route list did not throw");
+            }
+            catch (IllegalStateException expected)
+            {
+                assertFalse(layout.isRunning(), "a run whose route list threw kept the railway claim (timetable: "
+                    + timetable + ")");
+            }
+        }
+    }
+
+    /**
+     * A run started with two trains on a railway of two points each and no edges, so each train looks for a path and
+     * finds none, with no delays; `name` prefixes the points, from feedback `sensor`.
+     */
+    private static Layout aRunGoingNowhere(String name, int sensor) throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere(name, sensor);
+
+        layout.runLocomotives();
+
+        assertTrue(layout.isAutoRunning(), "precondition: the run did not start: " + tail());
+
+        return layout;
+    }
+
+    /** That railway, its trains set to run and not started. */
+    private static Layout aRailwayGoingNowhere(String name, int sensor) throws Exception
+    {
+        LOGGED.clear();
+
+        Layout layout = new Layout(model);
+        List<Locomotive> trains = new ArrayList<>();
+
+        layout.setMinDelay(0);
+        layout.setMaxDelay(0);
+
+        for (int i = 0; i < 2; i++)
+        {
+            MarklinFeedback at = model.newFeedback(sensor + i, null);
+
+            model.setFeedbackState(at.getName(), true);
+            layout.createPoint(name + i, true, at.getName());
+
+            trains.add(model.getLocByName(model.getLocList().get(i)));
+            layout.getPoint(name + i).setLocomotive(trains.get(i));
+        }
+
+        layout.setLocomotivesToRun(trains);
+
+        return layout;
     }
 
     /**

@@ -490,8 +490,8 @@ public class testAPageWindowsMenuAsksOverIt
      * train is sent and the buttons come back.  The test takes the railway's monitor in the gate's own turn, so the
      * worker waits in its repaint before the run, and lets go once the stop's worker is done.
      *
-     * MUTATION: call `stopLocomotives()` for `stopGracefully()` in `gracefulStopActionPerformed`, and his train goes
-     * home.
+     * MUTATION: in `requestReturnToHome`, move `claimRun(true)` out of the gate's turn to just before `executeTimetable`,
+     * and drop the `gracefulStops` comparison in `executeTimetableInternal`: his train goes home.
      */
     @Test
     public void testAStopJustAfterReturnHomeOffersItRunsNothing() throws Exception
