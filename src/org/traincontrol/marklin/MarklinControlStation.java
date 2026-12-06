@@ -4757,7 +4757,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             AutonomySession session = ui.getAutonomySession();
             if (session == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
                 ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
-            return new AutonomySetup(session, new SetupHost(ui));
+            return AutonomySetup.over(session, new SetupHost(ui));
         }
 
         String folder;
@@ -4780,7 +4780,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         session.setTrainLengthSource(name -> getLocByName(name) == null ? null : getLocByName(name).getTrainLength());
         session.setLocomotiveSource(this::getLocByName);
-        return new AutonomySetup(session, new SetupHost(null));
+        return AutonomySetup.over(session, new SetupHost(null));
     }
 
     /** The setup's answers: the window's where there is one (`ui` not null), else this station's alone. */

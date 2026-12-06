@@ -537,7 +537,7 @@ You can optionally mark any point as inactive (`"active" : false`).  Automatical
 ```java
 setup.setPathPreference(Layout.PathPreference.BALANCED_PRIORITY);
 setup.station("Ashby").setPriority(2);
-setup.station("Shed").setAutoDestination(false);   // never chosen by full autonomy
+setup.station("Shed").setMayChoose(false);   // never chosen by full autonomy
 setup.save();
 ```
 

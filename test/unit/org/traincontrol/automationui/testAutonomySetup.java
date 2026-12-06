@@ -80,7 +80,7 @@ public class testAutonomySetup
         session.initialize("Main");
         session.getStore().setPointName(ashby, "Ashby");
         host = new Stub();
-        setup = new AutonomySetup(session, host);
+        setup = AutonomySetup.over(session, host);
     }
 
     private static void refused(Runnable write, Class<? extends RuntimeException> type, String message)

@@ -78,7 +78,7 @@ public class testAutonomySetupThroughTheStation
         c.setPriority(3);
         c.setSpeedPercent(80);
         c.setHome(TRAIN);
-        c.setAutoDestination(false);
+        c.setMayChoose(false);
         setup.station("BottomMainB").setPreset(StationPreset.TERMINUS);
         setup.setDefaultLocSpeed(40);
         setup.setPrioritizeAfterMinutes(2);
@@ -91,7 +91,7 @@ public class testAutonomySetupThroughTheStation
         assertEquals(read.getPriority(), 3);
         assertEquals(read.getSpeedPercent(), 80);
         assertEquals(read.getHome(), TRAIN);
-        assertFalse(read.isAutoDestination());
+        assertFalse(read.getMayChoose());
         assertEquals(again.station("BottomMainB").getPreset(), StationPreset.TERMINUS);
         assertEquals(again.getDefaultLocSpeed(), 40);
         assertEquals(again.getPrioritizeAfterMinutes(), 2);
@@ -133,7 +133,7 @@ public class testAutonomySetupThroughTheStation
         "autosetup.ui.stationTurning getMayTurn setTurning",
         "stops getStops setStopsAndRunsThrough",
         "runsThrough getRunsThrough setStopsAndRunsThrough",
-        "autosetup.ui.menuAutoDestination isAutoDestination setAutoDestination",
+        "autosetup.ui.menuAutoDestination getMayChoose setMayChoose",
         "autosetup.ui.stationMaxLength getMaxTrainLength setMaxTrainLength",
         "autosetup.ui.menuArrivalsGroup getBarredArrivals setArrivalAllowed",
         "autosetup.ui.stationHome getHome setHome",

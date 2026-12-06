@@ -50,7 +50,12 @@ public final class AutonomySetup
     private final Host host;
 
     /** A setup over an open session. */
-    public AutonomySetup(AutonomySession session, Host host)
+    public static AutonomySetup over(AutonomySession session, Host host)
+    {
+        return new AutonomySetup(session, host);
+    }
+
+    private AutonomySetup(AutonomySession session, Host host)
     {
         this.session = session;
         this.host = host;
@@ -164,13 +169,13 @@ public final class AutonomySetup
         }
 
         /** @return whether full autonomy may choose this station */
-        public boolean isAutoDestination()
+        public boolean getMayChoose()
         {
             return session.isAutoDestination(tile);
         }
 
         /** @param on as the getter reads it */
-        public void setAutoDestination(boolean on)
+        public void setMayChoose(boolean on)
         {
             editable().setAutoDestination(tile, on);
         }
@@ -357,12 +362,12 @@ public final class AutonomySetup
     }
 
     /** A setting checked by its Layout setter on a scratch Layout. */
-    private interface Check
+    private interface Check<E extends Exception>
     {
-        Object on(Layout layout) throws Exception;
+        Object on(Layout layout) throws E;
     }
 
-    private void putGlobal(String key, Check check)
+    private void putGlobal(String key, Check<?> check)
     {
         editable();
         Object value;
