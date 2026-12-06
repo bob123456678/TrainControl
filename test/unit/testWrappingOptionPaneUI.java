@@ -251,6 +251,33 @@ public class testWrappingOptionPaneUI
     }
 
     /**
+     * A Details list too long for its box shows whole lines under the box's top inset, so none is cut at its bottom.
+     *
+     * MUTATION: in `DetailsArea.scrolling`, leave `INSET` out of the viewport's height, and this fails.
+     */
+    @Test
+    public void testADetailsBoxShowsWholeLines()
+    {
+        int[] box = onTheEventThread(() ->
+        {
+            List<String> lines = new ArrayList<>();
+
+            for (int i = 0; i < 20; i++) lines.add("Entry " + i);
+
+            javax.swing.JScrollPane scroll = support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Sentence", lines), javax.swing.JScrollPane.class, s -> true).get(0);
+            java.awt.Component area = scroll.getViewport().getView();
+
+            return new int[] { scroll.getViewport().getPreferredSize().height, area.getPreferredSize().height,
+                ((javax.swing.JComponent) area).getInsets().top, area.getFontMetrics(area.getFont()).getHeight() };
+        });
+
+        assertTrue(box[0] < box[1], "precondition: the list fits its box, so nothing scrolls");
+        assertEquals((box[0] - box[2]) % box[3], 0, "the box at " + box[0] + " px is not whole " + box[3]
+            + " px lines under its " + box[2] + " px inset");
+    }
+
+    /**
      * A scrolling box looks like a text field: white inside, in a thin dark line, the text still off the line (MT-1094).
      *
      * MUTATION: in `DetailsArea.scrolling`, leave out the `setBorder` on the scroll pane or the white background, and

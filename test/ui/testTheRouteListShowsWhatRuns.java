@@ -1262,7 +1262,7 @@ public class testTheRouteListShowsWhatRuns
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.type("abc")))
         {
-            SwingUtilities.invokeLater(() -> ui.changeRouteId(route));
+            SwingUtilities.invokeLater(() -> ui.routeListPanel().changeRouteId(route));
 
             assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to text did not say so: " + answering.asked());
 
@@ -1452,7 +1452,7 @@ public class testTheRouteListShowsWhatRuns
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
         {
-            ui.enableOrDisableRoute(route, true);
+            ui.routeListPanel().enableOrDisableRoute(route, true);
 
             assertTrue(answering.awaitAsked(1, 10000), "Enable Auto Execution on a route with no sensor said nothing");
 
@@ -1678,6 +1678,88 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
+     * The route's own settings each count as a change: typed into the editor (name, sensor, trigger, Automatically
+     * Fire), the editor holds unsaved work until it is put back; saved elsewhere (sensor, trigger, Automatically Fire),
+     * the editor sees the route changed until it is put back.
+     *
+     * MUTATION: in `RouteEditorWindow.head`, leave out `.append(enabled)`, and this fails.
+     */
+    @Test
+    public void testEachOfTheRoutesOwnSettingsIsAChange() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "own settings", 246);
+
+        try
+        {
+            final org.traincontrol.gui.RouteEditorWindow editor = (org.traincontrol.gui.RouteEditorWindow)
+                openTheEditor(route);
+
+            assertFalse(Components.onTheEventThread(editor::hasUnsavedWork), "precondition: the route opens unsaved");
+
+            final javax.swing.JTextField name = (javax.swing.JTextField) editorField(editor, "nameField");
+            final javax.swing.JTextField s88 = (javax.swing.JTextField) editorField(editor, "s88Field");
+            final javax.swing.JComboBox<?> trigger = (javax.swing.JComboBox<?>) editorField(editor, "triggerBox");
+            final javax.swing.JCheckBox enabled = (javax.swing.JCheckBox) editorField(editor, "enabledBox");
+
+            final String[] was = Components.onTheEventThread(() -> new String[] {name.getText(), s88.getText()});
+            final int triggerWas = Components.onTheEventThread(trigger::getSelectedIndex);
+
+            String[] fields = {"name", "sensor", "trigger", "Automatically Fire"};
+
+            for (int i = 0; i < fields.length; i++)
+            {
+                final int which = i;
+
+                for (boolean typed : new boolean[] {true, false})
+                {
+                    SwingUtilities.invokeAndWait(() ->
+                    {
+                        if (which == 0) name.setText(typed ? was[0] + " typed" : was[0]);
+                        if (which == 1) s88.setText(typed ? "7" : was[1]);
+                        if (which == 2) trigger.setSelectedIndex(typed ? (triggerWas + 1) % trigger.getItemCount()
+                            : triggerWas);
+                        if (which == 3) enabled.setSelected(!enabled.isSelected());
+                    });
+
+                    assertEquals((boolean) Components.onTheEventThread(editor::hasUnsavedWork), typed, "the "
+                        + fields[i] + (typed ? " changed" : " put back") + " in the editor");
+                }
+            }
+
+            MarklinRoute r = model.getRoute(route);
+            Object[][] elsewhere = {{5, r.getTriggerType(), r.isEnabled()},
+                {r.getS88(), MarklinRoute.s88Triggers.values()[(r.getTriggerType().ordinal() + 1)
+                    % MarklinRoute.s88Triggers.values().length], r.isEnabled()},
+                {r.getS88(), r.getTriggerType(), !r.isEnabled()}};
+
+            for (int i = 0; i < elsewhere.length; i++)
+            {
+                assertTrue(model.editRoute(route, route, r.getRoute(), (Integer) elsewhere[i][0],
+                    (MarklinRoute.s88Triggers) elsewhere[i][1], (Boolean) elsewhere[i][2], r.getConditions()),
+                    "precondition: the route could not be changed elsewhere");
+
+                assertEquals(Components.onTheEventThread(editor::howTheRouteMoved), "changed", "the "
+                    + fields[i + 1] + " changed elsewhere");
+
+                assertTrue(model.editRoute(route, route, r.getRoute(), r.getS88(), r.getTriggerType(), r.isEnabled(),
+                    r.getConditions()), "precondition: the route could not be put back elsewhere");
+
+                assertNull(Components.onTheEventThread(editor::howTheRouteMoved), "the " + fields[i + 1]
+                    + " put back elsewhere");
+            }
+        }
+        finally
+        {
+            closeTheEditors();
+        }
+    }
+
+    private static Object editorField(org.traincontrol.gui.RouteEditorWindow editor, String name) throws Exception
+    {
+        return Reflect.get(org.traincontrol.gui.RouteEditorWindow.class, editor, name);
+    }
+
+    /**
      * A route changed elsewhere while its editor is open: Save asks, starting on No, and No keeps the other change and
      * the editor.
      *
@@ -1879,8 +1961,8 @@ public class testTheRouteListShowsWhatRuns
 
     private static Object pointerOver(final int x, final int y)
     {
-        return Components.onTheEventThread(() -> ui.getRouteAtCursor(new java.awt.event.MouseEvent(routeTable(),
-            java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
+        return Components.onTheEventThread(() -> ui.routeListPanel().getRouteAtCursor(new java.awt.event.MouseEvent(
+            routeTable(), java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
     }
 
     /**

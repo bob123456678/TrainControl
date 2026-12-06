@@ -67,7 +67,8 @@ final class LocomotiveFunctionsTab extends JPanel
     /** Toggle, Momentary, then 1s to 30s. */
     private static final int BEHAVIORS = 32;
 
-    /** One function as the table holds it, and as it was when the tab was built. */
+    /** One function as the table holds it, and as the locomotive held it when the tab was built (its preset: when
+     * last read). */
     static final class Row
     {
         final int function;
@@ -79,20 +80,27 @@ final class LocomotiveFunctionsTab extends JPanel
         final int icon0;
         final int behavior0;
         final String custom0;
-        final boolean preset0;
+        boolean preset0;
+        /** The operator's own tick, which a preset saved elsewhere does not take back. */
+        boolean presetChosen;
 
-        Row(int function, int icon, int behavior, String custom, boolean preset)
+        Row(int function, int icon, int behavior, String custom)
         {
             this.function = function;
             this.icon = this.icon0 = icon;
             this.behavior = this.behavior0 = behavior;
             this.custom = this.custom0 = custom;
-            this.preset = this.preset0 = preset;
         }
 
         boolean differs()
         {
             return icon != icon0 || behavior != behavior0 || !Objects.equals(custom, custom0) || preset != preset0;
+        }
+
+        void choosePreset(boolean on)
+        {
+            preset = on;
+            presetChosen = on != preset0;
         }
     }
 
@@ -153,13 +161,12 @@ final class LocomotiveFunctionsTab extends JPanel
 
         this.standardIcons = new ImageIcon[loc.getNumFnIcons() + 1];
 
-        boolean[] preset = loc.getPreferredFunctions();
-
         for (int f = 0; f < loc.getNumF(); f++)
         {
             rows.add(new Row(f, loc.sanitizeFIconIndex(loc.getFunctionType(f)), behaviorShownFor(loc, f),
-                loc.getLocalFunctionImageURL(f), preset != null && f < preset.length && preset[f]));
+                loc.getLocalFunctionImageURL(f)));
         }
+        followThePreset();
 
         this.iconRenderer = new IconCell(false);
         this.iconEditor = new IconCell(true);
@@ -190,13 +197,13 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(1).setCellRenderer(iconRenderer);
         table.getColumnModel().getColumn(1).setCellEditor(iconEditor);
         table.getColumnModel().getColumn(TEST).setCellRenderer(new TestCell());
-
         JComboBox<String> behaviorBox = new JComboBox<>(behaviorNames);
         behaviorBox.setName("functions.behaviorCombo");
 
         DefaultCellEditor behaviorEditor = new DefaultCellEditor(behaviorBox);
         behaviorEditor.setClickCountToStart(1);
         table.getColumnModel().getColumn(2).setCellEditor(behaviorEditor);
+        table.getColumnModel().getColumn(3).setCellEditor(presetEditor());
 
         fixTheFnColumn();
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
@@ -206,6 +213,9 @@ final class LocomotiveFunctionsTab extends JPanel
         table.getColumnModel().getColumn(3).setMinWidth(presetHeadingWidth()
             + 2 * (clearPreset.getPreferredSize().width + presetMark.getPreferredSize().width + 2 * gap));
         table.getColumnModel().getColumn(TEST).setPreferredWidth(70);
+        // A drag stops the Test column where its heading still fits
+        table.getColumnModel().getColumn(TEST).setMinWidth(table.getFontMetrics(table.getTableHeader().getFont())
+            .stringWidth(model.getColumnName(TEST)) + com.formdev.flatlaf.util.UIScale.scale(20));
 
         // The Test column's cell is the target: a press anywhere in it switches the function
         table.addMouseListener(OnMouse.released(e ->
@@ -274,6 +284,29 @@ final class LocomotiveFunctionsTab extends JPanel
         b.setFocusable(false);
 
         return b;
+    }
+
+    /** The Preset box shows its row's selection color, which the press sets after it starts the editor (OB-561). */
+    private static DefaultCellEditor presetEditor()
+    {
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox()
+        {
+            @Override
+            public java.awt.Color getBackground()
+            {
+                Component table = getParent();
+                return table instanceof JTable ? ((JTable) table).getSelectionBackground() : super.getBackground();
+            }
+        };
+        box.setHorizontalAlignment(javax.swing.JCheckBox.CENTER);
+        return new DefaultCellEditor(box)
+        {
+            @Override
+            public Component getTableCellEditorComponent(JTable t, Object value, boolean selected, int r, int c)
+            {
+                return super.getTableCellEditorComponent(t, value, true, r, c);
+            }
+        };
     }
 
     /** Where the behavior list shows a function's stored trigger: its timing, momentary, or toggle. */
@@ -520,7 +553,7 @@ final class LocomotiveFunctionsTab extends JPanel
             // A stored image outlives a smaller decoder and comes back with a bigger one, unless Reset All or Copy
             // Icons has since said what the rows are to hold
             Row added = new Row(rows.size(), loc.sanitizeFIconIndex(0), 0,
-                reset ? null : loc.getLocalFunctionImageURLs().get(rows.size()), false);
+                reset ? null : loc.getLocalFunctionImageURLs().get(rows.size()));
 
             if (copiedFrom != null) takeTheCopy(added);
 
@@ -556,20 +589,34 @@ final class LocomotiveFunctionsTab extends JPanel
     /** Redraws the table and the revert icons from the locomotive. */
     void refresh()
     {
+        followThePreset();
         table.repaint();
         refreshReverts();
         fitCopyIcons();
         keepTurning();
     }
 
-    /** An icon is lit when there is something to put back: a preset, or a customization. */
+    /** Takes a preset saved elsewhere (Alt+S, the key menu) into every tick the user has not changed here, which after
+     * Clear Preset is none. */
+    private void followThePreset()
+    {
+        boolean[] held = loc.getPreferredFunctions();
+        for (Row r : everyRow())
+        {
+            boolean stored = held != null && r.function < held.length && held[r.function];
+            if (!r.presetChosen && !wholePreset) r.preset = stored;
+            r.preset0 = stored;
+        }
+    }
+
+    /** Clear Preset shows only while a function is in the preset; Reset All is lit when there is a customization. */
     private void refreshReverts()
     {
         boolean preset = false;
 
         for (Row r : everyRow()) preset |= r.preset;
 
-        clearPreset.setEnabled(preset);
+        clearPreset.setVisible(preset);
         resetAll.setEnabled(loc.isCustomFunctions() || reset);
     }
 
@@ -982,7 +1029,7 @@ final class LocomotiveFunctionsTab extends JPanel
         inPreset.setName("functions.menuPreset");
         inPreset.addActionListener(e ->
         {
-            r.preset = inPreset.isSelected();
+            r.choosePreset(inPreset.isSelected());
 
             changed();
         });
@@ -1157,7 +1204,7 @@ final class LocomotiveFunctionsTab extends JPanel
             }
             else if (c == 3)
             {
-                row.preset = Boolean.TRUE.equals(value);
+                row.choosePreset(Boolean.TRUE.equals(value));
                 refreshReverts();
             }
 

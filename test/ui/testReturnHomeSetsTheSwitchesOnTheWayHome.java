@@ -136,7 +136,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
      * MT-1001 step 4: with Toggle specified routes ticked and only R1 listed, R1 switched off and R2 on by hand, Return
      * Home switches R1 on again and R2 off, as their right-click menus read once the train is home.
      *
-     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.executeTimetable(int)` and this fails.
+     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.takeTheClaim` and this fails.
      */
     @Test
     public void testReturnHomeHoldsToTheRouteListOverTheHandSwitches() throws Exception

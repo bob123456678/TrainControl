@@ -72,7 +72,8 @@ final class ReturnHomeController extends SettledQuestion
 
         final Layout layout = this.ui.getModel().getAutoLayout();
 
-        if (this.ui.isAutonomyBusy())
+        // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
+        if (this.ui.isAutonomyBusy() || !layout.claimRun(true))
         {
             JOptionPane.showMessageDialog(asked,
                 describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
@@ -90,9 +91,6 @@ final class ReturnHomeController extends SettledQuestion
 
         // Disabled now, not at execution start; the flag makes it stick against repaints during planning.
         this.ui.stagingFlowActive = true;
-
-        // The same state on the Layout, for guards that ask the model (including the sync deferral)
-        layout.setStagingInProgress(true);
         this.ui.returnHomeButton().setEnabled(false);
 
         // A turning mark on the button while the plan is worked out (FR-077): the search can take seconds
@@ -105,13 +103,14 @@ final class ReturnHomeController extends SettledQuestion
         // and the settings, which wait for the trains as these do
         this.ui.refreshWhatWaitsForTheTrains();
 
-        // The stops counted at the press: the plan runs with them, so a reload's Yes during planning starts nothing
+        // The stops counted at the press: the plan runs with them, so a Yes or Graceful Stop since starts nothing
         final int stopsAtPress = layout.stopsOrdered();
+        final int gracefulAtPress = layout.gracefulStops();
 
         new Thread(() ->
         {
-            // Whether this flow disabled those two buttons, so the finally restores exactly that
-            boolean tookTheButtons = false;
+            // Whether this flow disabled those two buttons, so the finally restores exactly that; set on the event thread
+            final boolean[] tookTheButtons = {false};
 
             try
             {
@@ -136,16 +135,20 @@ final class ReturnHomeController extends SettledQuestion
 
                 // The question the other run doors ask: a train with no length hands back the track under itself.  On
                 // the event thread, where the setting's checkbox lives; a failing gate stops the run and the finally
-                // hands the timetable back.  And no editor since the press, asked at the same moment.
-                final boolean[] editorCame = {false};
-
+                // hands the timetable back.  And no editor, nor a Graceful Stop (OB-565), since the press, asked in
+                // the same turn that claims the run and offers Graceful Stop, so no stop falls between.
                 try
                 {
                     SwingUtilities.invokeAndWait(() ->
                     {
-                        editorCame[0] = this.ui.refusedForAnEditorOnItsWay(asked);
+                        if (this.ui.gracefulStopRequested || this.ui.refusedForAnEditorOnItsWay(asked)) return;
 
-                        if (!editorCame[0]) this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                        this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                        if (!layout.claimRun(true)) return;
+                        tookTheButtons[0] = true;
+                        this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
+                        this.ui.startAutonomyButton().setEnabled(false);
+                        this.ui.gracefulStopButton().setEnabled(true);
                     });
                 }
                 catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
@@ -155,23 +158,14 @@ final class ReturnHomeController extends SettledQuestion
                     return;
                 }
 
-                if (editorCame[0]) return;
-
-                tookTheButtons = true;
-
-                SwingUtilities.invokeLater(() ->
-                {
-                    this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
-                    this.ui.startAutonomyButton().setEnabled(false);
-                    this.ui.gracefulStopButton().setEnabled(true);
-                });
+                if (!tookTheButtons[0]) return;
 
                 // So the operator sees what is about to run; from this thread, as repaintTimetable waits on the Layout
                 // monitor
                 this.ui.timetableTab().repaintTimetable();
 
                 // Blocks until every train has arrived, not merely until the last one set off
-                final boolean completed = layout.executeTimetable(stopsAtPress);
+                final boolean completed = layout.executeTimetable(stopsAtPress, gracefulAtPress);
 
                 // Asked outright rather than trusting the boolean: one occupancy read; a paused train is not short
                 // (FR-117)
@@ -198,18 +192,19 @@ final class ReturnHomeController extends SettledQuestion
                 // Released before the buttons come back, so no surface offers the action meanwhile
                 this.ui.stagingFlowActive = false;
 
+                // A run this flow claimed but never started gives the claim back with the flow's
+                if (tookTheButtons[0]) layout.stopLocomotives();
                 layout.setStagingInProgress(false);
 
                 // Hands the timetable back, in the finally so it survives every way out; setTimetable clears the
                 // sequential flag
                 layout.setTimetable(borrowedTimetable);
 
-                // Re-enabled in a finally, or an exception would leave Start Autonomy dead
-                final boolean restoreButtons = tookTheButtons;
-
+                // Re-enabled in a finally, or an exception would leave Start Autonomy dead; read in the posted turn, after
+                // the gate's
                 SwingUtilities.invokeLater(() ->
                 {
-                    if (restoreButtons)
+                    if (tookTheButtons[0])
                     {
                         this.ui.startAutonomyButton().setEnabled(true);
                         this.ui.gracefulStopButton().setEnabled(false);

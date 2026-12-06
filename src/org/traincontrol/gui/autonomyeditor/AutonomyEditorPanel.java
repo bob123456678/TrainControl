@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -77,6 +78,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TailCrossedPrompt;
@@ -578,6 +580,13 @@ public class AutonomyEditorPanel extends JPanel
             + text.replace("&", "&amp;").replace("<", "&lt;") + "</body></html>");
     }
 
+    /** A refusal that leaves a pick on: once it fades, the pick's prompt comes back while `prompt` gives one (FR-283). */
+    private void refuseAndAskAgain(String refusal, java.util.function.Supplier<String> prompt)
+    {
+        if (messageBanner == null) say(hint, refusal);
+        else messageBanner.showThen(refusal, prompt);
+    }
+
     /** Says something that must stay until the user acts, such as a prompt for a second click. */
     void waitFor(String text)
     {
@@ -897,6 +906,12 @@ public class AutonomyEditorPanel extends JPanel
         return holder;
     }
 
+    /** Puts One-Way Run down, half-made run included, and leaves every other tool as it is. */
+    void putOneWayRunDown()
+    {
+        if (tool == Tool.ONE_WAY || oneWayFrom != null) cancelPendingGesture();
+    }
+
     /** Drops any half-made multi-click gesture and un-presses its tool, silently (the right-click menu follows). */
     void cancelPendingGesture()
     {
@@ -1041,17 +1056,41 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (!anythingIsArmed()) return false;
 
+        askAgainOnceDone(signalFor, signalForGuard, blockingFor);
         for (JToggleButton other : toolButtons) other.setSelected(false);
 
         tool = Tool.NONE;
-
         clearGesture();
 
         backToEditing();
-
         refresh();
 
         return true;
+    }
+
+    /** From a pick ended by a right-click or Escape until its window, posted back, closes: clicks wait as in a pick. */
+    private volatile boolean pickReturning;
+
+    /** Reopens a pick's window once the key or click is done (OB-562), only over the Station Settings it left. */
+    private void askAgainOnceDone(TileKey guarded, Guard guard, TileKey held)
+    {
+        TileKey station = guarded != null ? guarded : held;
+        if (station == null) return;
+        StationSettingsWindow settings = stationWindows.openOn(station);
+        pickReturning = true;
+        SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                if (settings == null || stationWindows.openOn(station) != settings) return;
+                if (guarded != null) pairGuardSignals(guard, guarded);
+                else promptBlockingPoints(held);
+            }
+            finally
+            {
+                pickReturning = false;
+            }
+        });
     }
 
     /**
@@ -1062,6 +1101,12 @@ public class AutonomyEditorPanel extends JPanel
     {
         return (tool == Tool.TEST || tool == Tool.WHY || tool == Tool.STATIONS) && tailFor == null && oneWayFrom == null
             && signalFor == null && blockingFor == null;
+    }
+
+    /** Whether a guard or Unavailable while pick waits for a click, or its window is on its way back (fix315k). */
+    public boolean pickOrReturnInProgress()
+    {
+        return signalFor != null || blockingFor != null || pickReturning;
     }
 
     /** Whether a tool is armed or a gesture half made: one definition for `putToolsDown` and `cancelPendingGesture`. */
@@ -1303,11 +1348,12 @@ public class AutonomyEditorPanel extends JPanel
     public void tileRightClicked(TileKey tile, LayoutDiagramComponent component,
         Component invoker, int x, int y)
     {
+        // Only ends a guard or Unavailable while pick, whose window comes back with no menu over it (OB-562)
+        if (pickOrReturnInProgress() && (pickReturning || putToolsDown())) return;
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
-
-        if (menu != null) menu.show(invoker, x, y);
+        if (menu != null) MenuClosingClick.show(menu, invoker, x, y);
     }
 
     /** A right-click on another square moves a window already open there (FR-111). */
@@ -1457,7 +1503,7 @@ public class AutonomyEditorPanel extends JPanel
 
             boolean leftOut = session != null && session.getStore().getExcludedPages().contains(page);
 
-            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignLengths());
+            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignment.massAssignLengths());
 
             massAssign.setEnabled(piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0);
 
@@ -1473,7 +1519,8 @@ public class AutonomyEditorPanel extends JPanel
             int stationsToLimit = session == null ? 0 : session.stationsWithoutAMaximumOn(page).size();
 
             massAssignMaximum =
-                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"), () -> massAssignMaxTrainLengths());
+                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"),
+                    () -> massAssignment.massAssignMaxTrainLengths());
 
             massAssignMaximum.setEnabled(stationsToLimit > 0);
 
@@ -1489,7 +1536,8 @@ public class AutonomyEditorPanel extends JPanel
             // Never grayed, the count in its label (MT-533: *"This option should never be greyed out completely (show
             // the number of missing trains in parens)"*).
             massAssignTrains = item(
-                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure), () -> massAssignTrainLengths());
+                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure),
+                () -> massAssignment.massAssignTrainLengths());
 
             massAssignTrains.setName("massAssignTrainLengths");
 
@@ -2845,7 +2893,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The sensors that click may land on, with the road each means. */
     private final Map<TileKey, List<TailCrossedPrompt.Choice>> tailPicks = new LinkedHashMap<>();
 
-    /** For tests: the square whose tail a click is awaited for, or null. */
+    /** The square whose tail a click is awaited for, or null. */
     public TileKey tailPickFor()
     {
         return tailFor;
@@ -3077,22 +3125,13 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  Public and static so it can be tested
-     * without the modal prompt.
-     * @param key the point property being written
-     * @param value the number typed
-     * @return the sentence to show, already translated, or null when the number is fine
+     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
      */
     public static String whyNotThisNumber(String key, int value)
     {
         if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
 
         return null;
-    }
-
-    void promptNumber(TileKey tile, String key, String promptKey, int unset)
-    {
-        prompts.promptNumber(tile, key, promptKey, unset);
     }
 
     String applyNumber(TileKey tile, String key, String entered, int unset)
@@ -3342,8 +3381,9 @@ public class AutonomyEditorPanel extends JPanel
         // In the deep menu, needsTheGrid jumps to the page instead.
         if (needsTheGrid(station)) return;
 
+        // One-Way Run down first, or it would take the pick's clicks
+        putOneWayRunDown();
         blockingFor = station;
-
         waitFor(I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)));
 
         refresh();
@@ -3887,7 +3927,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Whether a tool or a half-made gesture is waiting for a click, which a press on a train then belongs to. */
     public boolean isAToolArmed()
     {
-        return anythingIsArmed();
+        return anythingIsArmed() || pickReturning;
     }
 
     /** Whether a run holds the setup, asked without saying anything: a drag is simply not offered then (FR-160). */
@@ -4002,9 +4042,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * The home this exclusion list would break, or null: allowed, but shown rather than found at the end of a run
      * (MT-112).
-     * @param home the locomotive homed at this station, or null
-     * @param excluded the locomotives being shut out of it
-     * @return the home that would be broken, or null
      */
     public static String homeBrokenBy(String home, List<String> excluded)
     {
@@ -4013,10 +4050,6 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * The same, read in the list's mode (FR-121): a named home where it shuts out, an unnamed one where it allows only.
-     * @param home the station's home locomotive, or null
-     * @param chosen the locomotives the list names
-     * @param allowOnly whether the list names the only locomotives allowed
-     * @return the home that would be contradicted, or null
      */
     public static String homeBrokenBy(String home, List<String> chosen, boolean allowOnly)
     {
@@ -4028,10 +4061,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * What the home list offers (MT-112): "None", the station's current home if autonomy no longer runs it (or OK would
      * clear it unasked, a combo cannot preselect what it lacks), then the locomotives autonomy runs.
-     * @param none the label for "no home"
-     * @param placed the locomotives autonomy runs
-     * @param current the home this station has, or null
-     * @return what the list should offer, in order
      */
     public static List<String> homeChoices(String none, List<String> placed, String current)
     {
@@ -4147,24 +4176,27 @@ public class AutonomyEditorPanel extends JPanel
      */
     public void promptMaxTrainLengthFor(TileKey tile)
     {
-        if (heldByARun()) return;
+        if (!keyActsOn(tile, this::offersAMaximumTrainLength, "autosetup.ui.infoNotAStationHere")) return;
 
-        // A gesture in progress is put down first.
+        prompts.promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
+            "autolayout.ui.promptEnterMaxTrainLength", 0);
+    }
+
+    /** Whether a key may ask the menu's question `offers`; where it may not, it says why (else `nothingHere`). */
+    boolean keyActsOn(TileKey tile, Predicate<TileKey> offers, String nothingHere)
+    {
+        if (heldByARun()) return false;
+
         cancelPendingGesture();
 
-        if (!offersAMaximumTrainLength(tile))
-        {
-            if (tile != null && session != null && session.getGraph() != null)
-            {
-                say(hint, isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNotAStationHere"));
-            }
+        if (offers.test(tile)) return true;
 
-            return;
+        if (tile != null && session != null && session.getGraph() != null)
+        {
+            say(hint, I18n.t(isIgnored(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
         }
 
-        promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
-            "autolayout.ui.promptEnterMaxTrainLength", 0);
+        return false;
     }
 
     /**
@@ -4247,11 +4279,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
 
         return null;
-    }
-
-    void promptLinkName(TileKey tile)
-    {
-        prompts.promptLinkName(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
@@ -4341,14 +4368,13 @@ public class AutonomyEditorPanel extends JPanel
         signalPairing.pairGuardSignals(guard, station);
     }
 
-    /**
-     * Station Settings closed: a guard pick waiting for a click on its square ends as if canceled (MT-948).
-     */
+    /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
+     * canceled, and Escape afterward brings no window back (MT-948). */
     void endGuardPick(TileKey station)
     {
-        if (!station.equals(signalFor)) return;
-
-        signalFor = null;
+        if (station.equals(blockingFor)) blockingFor = null;
+        else if (station.equals(signalFor)) signalFor = null;
+        else return;
 
         highlightedSignals.clear();
 
@@ -4436,11 +4462,6 @@ public class AutonomyEditorPanel extends JPanel
         say(hint, why);
 
         JOptionPane.showMessageDialog(owner(), why);
-    }
-
-    private String addGuardSignal(Guard guard, TileKey station, TileKey signal, boolean redraw)
-    {
-        return signalPairing.addGuardSignal(guard, station, signal, redraw);
     }
 
     String signalAddresses(List<TileKey> signals)
@@ -4768,7 +4789,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public void tileClicked(TileKey tile, LayoutDiagramComponent component, boolean addToSelection)
     {
-        if (tile == null || session.getGraph() == null) return;
+        if (tile == null || session.getGraph() == null || pickReturning) return;
 
         if (!noticeOutline.isEmpty())
         {
@@ -4904,20 +4925,15 @@ public class AutonomyEditorPanel extends JPanel
             // Stays armed for another click, as the blocker pick does (FR-283)
             if (!isPairableSignal(component))
             {
-                String notASignal = I18n.t("autosetup.ui.errorNotASignal");
-
-                // The prompt comes back once this fades, while the pick is still on
-                if (messageBanner == null) say(hint, notASignal);
-                else messageBanner.showThen(notASignal, () -> signalFor == station
+                refuseAndAskAgain(I18n.t("autosetup.ui.errorNotASignal"), () -> signalFor == station
                     ? I18n.f(signalForGuard.click, describeTile(station)) : null);
-
                 return;
             }
 
             Guard guard = signalForGuard;
 
             // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
-            String refused = addGuardSignal(guard, station, tile, true);
+            String refused = signalPairing.addGuardSignal(guard, station, tile, true);
 
             // Said before the list comes back over it (MT-505).
             if (refused != null) refuseGuard(refused);
@@ -4940,8 +4956,9 @@ public class AutonomyEditorPanel extends JPanel
 
             if (refusal != null)
             {
-                // Stays armed on a refusal, unlike the signal pick: missing a small square is the ordinary mistake.
-                say(hint, refusal);
+                // Stays armed on a refusal: missing a small square is the ordinary mistake.
+                refuseAndAskAgain(refusal, () -> blockingFor == station
+                    ? I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)) : null);
                 return;
             }
 
@@ -6698,24 +6715,9 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    private void massAssignLengths()
-    {
-        massAssignment.massAssignLengths();
-    }
-
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";
     static final String MAXIMA_TITLE = "autosetup.ui.menuMassAssignMaxTrainLengths";
     static final String TRAINS_TITLE = "autosetup.ui.menuMassAssignTrainLengths";
-
-    private void massAssignMaxTrainLengths()
-    {
-        massAssignment.massAssignMaxTrainLengths();
-    }
-
-    private void massAssignTrainLengths()
-    {
-        massAssignment.massAssignTrainLengths();
-    }
 
     /** Whether a typed train length is one the railway takes: 1 to the locomotive menu's maximum. */
     public static boolean acceptsATrainLength(int units)

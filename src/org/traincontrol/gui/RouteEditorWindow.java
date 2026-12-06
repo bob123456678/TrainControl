@@ -608,17 +608,20 @@ public class RouteEditorWindow extends JFrame
         return content;
     }
 
+    /** The head both signatures start with: name, sensor, trigger and Automatically Fire. */
+    private static StringBuilder head(String name, Object s88, String trigger, boolean enabled)
+    {
+        return new StringBuilder().append(name).append('\u0001').append(s88).append('\u0001').append(trigger)
+            .append('\u0001').append(enabled).append('\u0002');
+    }
+
     /** Everything a route says about itself, as one string, tolerant like `stateSignature`. */
     private static String signatureOf(Route route)
     {
         if (route == null) return null;
 
-        StringBuilder out = new StringBuilder();
-
-        out.append(route.getName()).append('\u0001')
-           .append(route.getS88()).append('\u0001')
-           .append(String.valueOf(route.getTriggerType())).append('\u0001')
-           .append(route.isEnabled()).append('\u0002');
+        StringBuilder out = head(route.getName(), route.getS88(), String.valueOf(route.getTriggerType()),
+            route.isEnabled());
 
         for (RouteCommand command : route.getRoute())
         {
@@ -761,12 +764,8 @@ public class RouteEditorWindow extends JFrame
      */
     private String stateSignature()
     {
-        StringBuilder out = new StringBuilder();
-
-        out.append(nameField.getText()).append('\u0001')
-           .append(s88Field.getText()).append('\u0001')
-           .append(String.valueOf(triggerBox.getSelectedItem())).append('\u0001')
-           .append(enabledBox.isSelected()).append('\u0002');
+        StringBuilder out = head(nameField.getText(), s88Field.getText(), String.valueOf(triggerBox.getSelectedItem()),
+            enabledBox.isSelected());
 
         for (Entry entry : commands.rows)
         {

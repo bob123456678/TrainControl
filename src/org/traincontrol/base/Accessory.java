@@ -35,12 +35,11 @@ abstract public class Accessory
     // while parseMessage writes it, so the reader sees updates without taking this accessory's lock.
     protected volatile boolean stateAtLastActuation;
 
-    // Whether the Central Station has ever echoed this accessory - that is, acknowledged a command for
-    // it.  stateAtLastActuation cannot express this on its own: it is seeded from the ASSUMED startup
-    // state, so until an echo arrives it happens to match any command that agrees with that assumption,
-    // and isConfirmedAt would pass without the CS having acknowledged anything at all.
-    // volatile for the same reason as the field above.
+    // Whether the station has echoed this accessory at all: stateAtLastActuation starts from the ASSUMED state, so an
+    // unacknowledged command agreeing with it would otherwise pass isConfirmedAt.  volatile as above.
     protected volatile boolean actuationConfirmed = false;
+    // A path gave up on this accessory: no echo before its next command confirms it (OB-567)
+    protected volatile boolean confirmAfterNextCommand;
 
     // Notified whenever a CS echo advances stateAtLastActuation (see MarklinAccessory.parseMessage), so
     // autonomy path validation can wait for confirmed actuations.  Deliberately separate from Locomotive's
@@ -217,6 +216,13 @@ abstract public class Accessory
     public boolean isConfirmedAt(boolean desired)
     {
         return this.actuationConfirmed && this.stateAtLastActuation == desired;
+    }
+
+    /** For a path that gave up: its command may still be queued, so the last echo no longer counts. */
+    public void forgetConfirmation()
+    {
+        this.confirmAfterNextCommand = true;
+        this.actuationConfirmed = false;
     }
 
     /**

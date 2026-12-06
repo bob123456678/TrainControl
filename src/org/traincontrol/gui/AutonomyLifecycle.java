@@ -24,6 +24,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** The autonomy session's life, and the menu, strip and Auto tabs mounted around it. */
 public final class AutonomyLifecycle
@@ -777,12 +779,12 @@ public final class AutonomyLifecycle
                     ui.getModel().log(e);
                 }
             }
-            List<String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
+            Map<File, String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
             if (left.isEmpty()) return;
             // Gone only when every folder lacking is gone: a held file among them keeps the held-file advice
             boolean gone = AutonomyCompanionStore.layoutsLacking(lacking).stream().noneMatch(File::isDirectory);
             if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t(gone ? "ui.exitRenamesFolderGone"
-                : "ui.exitRenamesNotWritten"), left),
+                : "ui.exitRenamesNotWritten"), byFolder(left)),
                 I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[0]) == 1)
             {
@@ -791,10 +793,27 @@ public final class AutonomyLifecycle
             }
         }
     }
+    /** The renames as the exit lists them: each folder once, then a line per file in it, the new names first. */
+    static List<String> byFolder(Map<File, String> renames)
+    {
+        Map<File, List<String>> folders = new LinkedHashMap<>();
+        renames.forEach((file, names) -> folders.computeIfAbsent(file.getParentFile(), k -> new ArrayList<>())
+            .add(names + ": " + WrappingOptionPaneUI.unbroken(file.getName())));
+        List<String> out = new ArrayList<>();
+        folders.forEach((folder, lines) ->
+        {
+            if (!out.isEmpty()) out.add("");
+            out.add(folder.getPath() + File.separator);
+            out.addAll(lines);
+        });
+        return out;
+    }
     /** Logs the renames still unwritten, with plain spaces so Log Search finds the names. */
     private void logDroppedAtExit()
     {
-        List<String> left = AutonomyCompanionStore.renamesLacking(lacking, names -> String.join(", ", names));
+        List<String> left = new ArrayList<>();
+        AutonomyCompanionStore.renamesLacking(lacking, names -> String.join(", ", names))
+            .forEach((file, names) -> left.add(file.getPath() + ": " + names));
         if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
             String.join("; ", left));
     }

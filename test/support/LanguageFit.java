@@ -522,7 +522,11 @@ public final class LanguageFit
 
             for (Component c : parts.get(i))
             {
-                Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), content);
+                // In the picture's pixels: shoot paints at the screen's scale
+                double k = screenScale();
+                Rectangle u = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), content);
+                Rectangle r = new Rectangle((int) (u.x * k), (int) (u.y * k), (int) Math.ceil(u.width * k),
+                    (int) Math.ceil(u.height * k));
 
                 line.append('\t').append(r.x).append(',').append(r.y).append(',').append(r.width).append(',').append(r.height);
             }
@@ -1168,6 +1172,13 @@ public final class LanguageFit
         }
     }
 
+    /** The default screen's scale: 1 on Java 8, the display scale (1.25 at 125 percent) on Java 9 and later. */
+    static double screenScale()
+    {
+        return java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+            .getDefaultConfiguration().getDefaultTransform().getScaleX();
+    }
+
     /**
      * Paints a component into a file under {@link #OUT} and returns the file's name.  The CONTENT PANE is printed, not
      * the Window painted: a JFrame never shown paints an empty rectangle, while JComponent.printAll works offscreen.
@@ -1176,12 +1187,16 @@ public final class LanguageFit
     {
         OUT.mkdirs();
 
-        BufferedImage shot = new BufferedImage(Math.max(1, pane.getWidth()), Math.max(1, pane.getHeight()),
-            BufferedImage.TYPE_INT_RGB);
+        // At the screen's own transform (1.25 on Java 21 at 125 percent), so the text is as wide as the user sees it
+        double scale = pane.getGraphicsConfiguration() != null
+            ? pane.getGraphicsConfiguration().getDefaultTransform().getScaleX() : screenScale();
+        BufferedImage shot = new BufferedImage((int) Math.ceil(Math.max(1, pane.getWidth()) * scale),
+            (int) Math.ceil(Math.max(1, pane.getHeight()) * scale), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = shot.createGraphics();
 
         try
         {
+            g.scale(scale, scale);
             pane.printAll(g);
         }
         finally
@@ -1586,11 +1601,17 @@ public final class LanguageFit
 
             if (picture == null || one.at == null) return null;
 
+            // The picture was painted at the screen's scale (shoot); one.at is in component coordinates
+            double k = screenScale();
+            java.awt.Rectangle at = new java.awt.Rectangle((int) (one.at.x * k), (int) (one.at.y * k),
+                (int) Math.ceil(one.at.width * k), (int) Math.ceil(one.at.height * k));
+            wants = (int) Math.ceil(wants * k);
+
             // Wide enough to show its neighbors to the window's edge, where a grown component would push them.
-            int x = Math.max(0, one.at.x - 200);
-            int y = Math.max(0, one.at.y - 8);
-            int right = Math.min(picture.getWidth(), one.at.x + Math.max(one.at.width, wants) + 260);
-            int bottom = Math.min(picture.getHeight(), one.at.y + one.at.height + 8);
+            int x = Math.max(0, at.x - 200);
+            int y = Math.max(0, at.y - 8);
+            int right = Math.min(picture.getWidth(), at.x + Math.max(at.width, wants) + 260);
+            int bottom = Math.min(picture.getHeight(), at.y + at.height + 8);
 
             if (right <= x || bottom <= y) return null;
 

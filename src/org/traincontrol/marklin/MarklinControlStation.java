@@ -5603,9 +5603,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
             final CountDownLatch latch = new CountDownLatch(1);
 
-            // Whether the window was actually built: invokeLater only enqueues, so the try/catch around it never sees
-            // what the posted lambda throws.  A failed build would leave a live process with no window and display()
-            // throwing.
+            // Whether the window was built: invokeLater keeps what the posted lambda throws from the code around it.
             final java.util.concurrent.atomic.AtomicBoolean built =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
 
@@ -5613,10 +5611,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 try
                 {
-                    // NULL, not the latch: setViewListener's LAST statement counts the latch down, which would release
-                    // the waiter one statement before `built` was set and could exit an application whose window was
-                    // fully built.  So there is exactly one release, in the finally below, and it fires after this flag
-                    // either way.
+                    // null, not the latch: the one release is the finally's, after `built` is set.
                     theUI.setViewListener(model, null);
 
                     built.set(true);
@@ -5636,46 +5631,35 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 }
                 finally
                 {
-                    // Counted down whatever happened (OB-077): anything that stops setViewListener before its last
-                    // statement would leave the latch at one, and the wait below has no timeout, so the application
-                    // would hang with no window.  Throwable for the same reason.  Counting down after a FAILED build is
-                    // deliberate: it hands control back to a caller that logs and exits (see `built` and the check
-                    // after await()).
+                    // Counted down whatever happened, a failed build too, or the untimed wait below hangs (OB-077).
                     latch.countDown();
 
-                    // Nothing here takes the notice down: it is ON the window, and hiding it only to show it again from
-                    // `display()` made the window close and reopen.  A FAILED build takes the window with it.
+                    // The notice stays: it is on the window, and hiding it here made the window close and reopen.
                 }
             });
 
-            // await() itself can throw InterruptedException, so the catch below takes the notice down on
-            // that path too.
+            // await() can throw too, so its catch takes the notice down.
             try
             {
                 latch.await();
             }
             catch (InterruptedException interrupted)
             {
-                // The notice goes only on the way OUT, not on every path: on the ordinary path `display()` replaces
-                // it with the application.
+                // Only on the way out: on the ordinary path `display()` replaces the notice.
                 if (theUI != null) theUI.connectingFailed();
 
                 throw interrupted;
             }
 
-            // A start-up that never reaches the window build must not leave the notice on screen either; closing it is
-            // safe to repeat.  NOT ON THE SUCCESS PATH: there, `display()` replaces the notice with the application.
+            // A start-up that never built the window takes the notice down; on success `display()` replaces it.
             if (!built.get() && theUI != null) theUI.connectingFailed();
 
-            // A failed build stops here: display() would throw again on the event thread and leave a process with
-            // nothing on screen.  Whatever went wrong was already logged where it was caught.
+            // A failed build stops here, already logged: display() would throw again and leave nothing on screen.
             if (!built.get())
             {
                 model.logf("ui.fatalErrorInitializing");
 
-                // 1, not 0: whatever launched this should be told the start-up failed.  The log line reaches the window
-                // through invokeLater, which this exit usually beats; the log file is the reason the message is seen at
-                // all.
+                // 1: whatever launched this is told the start-up failed; the log file carries the message.
                 System.exit(1);
             }
 
@@ -5706,16 +5690,16 @@ public class MarklinControlStation implements ViewListener, ModelListener
                         
         // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
         // exactly as before
-        if (model.isCS3() && model.getNetworkCommState())
-        {
-            proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
-        }
+        final boolean confirms = model.isCS3() && model.getNetworkCommState();
+        if (confirms) proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
+
+        // The start-up sync ran before the proxy had its model: its sensors are asked once it has (OB-418), and that
+        // pass holds routes from before setModel delivers the socket's backlog (D133)
+        if (confirms) proxy.beginTheConnectPass();
 
         // Start execution
         proxy.setModel(model);
-
-        // The start-up sync ran before the proxy had its model: its sensors are asked now (OB-418)
-        if (model.isCS3() && model.getNetworkCommState()) proxy.syncSensors();
+        if (confirms) proxy.syncSensors();
         
         // Connection failed - ask for IP on next run
         if (forgetsTheAddress(simulate, model.getNetworkCommState()))
