@@ -222,4 +222,24 @@ public class testCS2Message
 
         assertEquals(tooShort.getSubCommand(), -1, "four bytes cannot carry a sub command");
     }
+
+    /**
+     * The log prints a message's bytes as two-digit hex and as eight-bit binary, "|" between bytes and none after the
+     * last; `support.WireRecorder` reads the hex back.
+     *
+     * MUTATION: put "|" after every byte in `Conversion`'s shared join, or print hex without its leading zero, and this
+     * fails.
+     */
+    @Test
+    public void testBytesPrintAsHexAndBinaryAsBefore()
+    {
+        byte[] bytes = {0, 0x0A, (byte) 0xFF, (byte) 0x80};
+
+        assertEquals(org.traincontrol.util.Conversion.bytesToHex(bytes), "0x00|0x0a|0xff|0x80");
+        assertEquals(org.traincontrol.util.Conversion.bytesToBin(bytes), "00000000|00001010|11111111|10000000");
+        assertEquals(org.traincontrol.util.Conversion.bytesToHex(new byte[] {7}), "0x07", "one byte, no separator");
+        assertEquals(org.traincontrol.util.Conversion.bytesToBin(new byte[] {7}), "00000111", "one byte, no separator");
+        assertEquals(org.traincontrol.util.Conversion.bytesToHex(new byte[0]), "", "no bytes print nothing");
+        assertEquals(org.traincontrol.util.Conversion.bytesToBin(new byte[0]), "", "no bytes print nothing");
+    }
 }

@@ -31,7 +31,7 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 39;
+    private static final int GROUPS_ALLOWED = 38;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
@@ -56,7 +56,6 @@ public class testNoNewCopies
         "AutonomySettingsTab:2 (119)",
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
         "CS2Message:2 (242)",
-        "Conversion:2 (79)",
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
         "Layout:1,TrainControlUI:1 (94)",
