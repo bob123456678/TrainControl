@@ -304,8 +304,8 @@ public class testAutonomySetupInTheApp
      * Adding and removing a guard wait while the editor is on its way and while a run holds the setup, with the same
      * sentences.
      *
-     * MUTATION: in `AutonomySetup.Station.addGuard`, drop `editable()` and the guard is added while the editor is on
-     * its way.
+     * MUTATION: in `AutonomySetup.answer`, apply `write` to `session` instead of `editable()` and the guard is added
+     * while the editor is on its way.
      */
     @Test(timeOut = 120000)
     public void testAGuardWaitsForTheEditorAndForARun() throws Exception
@@ -325,6 +325,55 @@ public class testAutonomySetupInTheApp
         {
             c.removeExitGuard(1998);
         }
+    }
+
+    /**
+     * A script's write from its own thread is made on the event thread, where the window reads the session: while the
+     * event thread is busy the script waits and the session is unchanged; once it is free the write is there.  The
+     * latch holds the event thread, not a clock.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.write`, run `task.get()` with the window too and the write lands
+     * while the event thread is busy.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsWriteIsMadeOnTheEventThread() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch letGo = new CountDownLatch(1);
+        Thread script = new Thread(() -> c.setPriority(was + 7), "a script");
+
+        SwingUtilities.invokeLater(() ->
+        {
+            held.countDown();
+            try
+            {
+                letGo.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        try
+        {
+            assertTrue(held.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS), "precondition: the event thread is held");
+            script.start();
+            assertTrue(Components.waitFor(() -> script.getState() == Thread.State.WAITING
+                || script.getState() == Thread.State.TERMINATED, HANG_GUARD_SECONDS * 1000),
+                "precondition: the script's write waits or is done");
+            assertEquals(c.getPriority(), was, "the script wrote the session off the event thread while it was busy");
+        }
+        finally
+        {
+            letGo.countDown();
+        }
+
+        script.join(HANG_GUARD_SECONDS * 1000);
+        assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
+        c.setPriority(was);
     }
 
     /**
