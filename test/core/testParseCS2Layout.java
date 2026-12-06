@@ -1306,4 +1306,84 @@ public class testParseCS2Layout
     {
         assertTrue(LayoutDiagram.readLayoutIndexExtras(null).isEmpty(), "a null layout path found index extras");
     }
+
+    /**
+     * Every component type keeps its icon file, its display name and its file word, and every word a CS2 or CS3 file
+     * uses reads back as the same type: the turnouts as their permanent kind when they have no address.
+     *
+     * MUTATION: give CURVE the icon "bogen", drop "lampe_gn" from the lamp's words, or skip the permanent fallback for
+     * SWITCH_Y, and this fails.
+     */
+    @Test
+    public void testEveryComponentTypeKeepsItsNamesAndFileWords() throws Exception
+    {
+        // type, icon file ("-" for none), display key, file word
+        String names = "STRAIGHT straight layout.straightTrack gerade, CURVE curve layout.curvedTrack bogen, "
+            + "DOUBLE_CURVE curve_parallel layout.parallelTrack doppelbogen, SIGNAL signal layout.signal signal, "
+            + "END end layout.bumper prellbock, SWITCH_Y switch_y layout.ySwitch yweiche, "
+            + "SWITCH_LEFT switch_left layout.leftSwitch linksweiche, SWITCH_RIGHT switch_right layout.rightSwitch rechtsweiche, "
+            + "SWITCH_THREE threeway layout.threeWaySwitch dreiwegweiche, "
+            + "SWITCH_CROSSING crossswitch layout.doubleSlipSwitch dkweiche, OVERPASS overpass layout.overpass unterfuehrung, "
+            + "CROSSING cross layout.crossing kreuzung, FEEDBACK s88 layout.s88Feedback s88kontakt, "
+            + "FEEDBACK_CURVE s88_curve layout.s88FeedbackCurved s88bogen, "
+            + "FEEDBACK_DOUBLE_CURVE s88_double_curve layout.s88FeedbackParallel s88doppelbogen, "
+            + "UNCOUPLER decouple layout.uncoupler entkuppler, TUNNEL tunnel layout.tunnel tunnel, "
+            + "TURNTABLE turntable layout.turntable drehscheibe, LAMP lamp layout.lampAccessory lampe, "
+            + "ROUTE route layout.routeShortcut fahrstrasse, LINK link layout.pageLink pfeil, "
+            + "CUSTOM_PERM_LEFT custom_perm_left layout.leftSwitchStatic custom_perm_left, "
+            + "CUSTOM_PERM_RIGHT custom_perm_right layout.rightSwitchStatic custom_perm_right, "
+            + "CUSTOM_PERM_Y custom_perm_y layout.ySwitchStatic custom_perm_y, "
+            + "CUSTOM_PERM_THREEWAY custom_perm_threeway layout.threeWaySwitchStatic custom_perm_threeway, "
+            + "CUSTOM_PERM_SCISSORS custom_perm_scissors layout.scissorSwitchStatic custom_perm_scissors, "
+            + "CUSTOM_SCISSORS custom_scissors layout.scissorSwitch hosentraeger, TEXT - layout.textLabel text";
+
+        assertEquals(names.split(", ").length, LayoutDiagramComponent.componentType.values().length, "a type is missing here");
+
+        for (String row : names.split(", "))
+        {
+            String[] f = row.split(" ");
+            LayoutDiagramComponent.componentType type = LayoutDiagramComponent.componentType.valueOf(f[0]);
+            LayoutDiagramComponent tile = new LayoutDiagramComponent(type, 0, 0, 0, 0, 0, 0, MM2);
+
+            assertEquals(tile.getTypeName(), f[1].equals("-") ? "" : f[1], f[0] + "'s icon file");
+            assertEquals(tile.getUserFriendlyTypeName(), org.traincontrol.util.I18n.t(f[2]), f[0] + "'s display name");
+            assertEquals(LayoutDiagramComponent.getTypeString(type), f[3], f[0] + "'s file word");
+        }
+
+        // words / type with an address / type without one
+        String words = "entkuppler entkuppler_1/UNCOUPLER/UNCOUPLER; prellbock/END/END; s88kontakt/FEEDBACK/FEEDBACK; "
+            + "s88bogen/FEEDBACK_CURVE/FEEDBACK_CURVE; s88doppelbogen/FEEDBACK_DOUBLE_CURVE/FEEDBACK_DOUBLE_CURVE; "
+            + "gerade/STRAIGHT/STRAIGHT; signal signal_sh01 signal_hp02 signal_hp012 signal_hp012s signal_p_hp012 "
+            + "signal_f_hp01 signal_f_hp012 signal_f_hp02 signal_f_hp012s std_rot_gruen_0 std_rot_gruen_1 std_rot "
+            + "k84_einfach sonstige_gbs standard/SIGNAL/SIGNAL; doppelbogen/DOUBLE_CURVE/DOUBLE_CURVE; bogen/CURVE/CURVE; "
+            + "tunnel/TUNNEL/TUNNEL; kreuzung/CROSSING/CROSSING; unterfuehrung/OVERPASS/OVERPASS; "
+            + "dkweiche dkweiche_2 andreaskreuz/SWITCH_CROSSING/SWITCH_CROSSING; drehscheibe/TURNTABLE/TURNTABLE; "
+            + "lampe lampe_rt lampe_bl lampe_gn lampe_ge bahnschranke/LAMP/LAMP; fahrstrasse/ROUTE/ROUTE; text/TEXT/TEXT; "
+            + "pfeil/LINK/LINK; linksweiche dkw3_li dkw3_li_2/SWITCH_LEFT/CUSTOM_PERM_LEFT; "
+            + "custom_perm_left/CUSTOM_PERM_LEFT/CUSTOM_PERM_LEFT; rechtsweiche dkw3_re dkw3_re_2/SWITCH_RIGHT/CUSTOM_PERM_RIGHT; "
+            + "custom_perm_right/CUSTOM_PERM_RIGHT/CUSTOM_PERM_RIGHT; yweiche/SWITCH_Y/CUSTOM_PERM_Y; "
+            + "custom_perm_y/CUSTOM_PERM_Y/CUSTOM_PERM_Y; dreiwegweiche/SWITCH_THREE/CUSTOM_PERM_THREEWAY; "
+            + "custom_perm_threeway/CUSTOM_PERM_THREEWAY/CUSTOM_PERM_THREEWAY; "
+            + "hosentraeger custom_scissors/CUSTOM_SCISSORS/CUSTOM_PERM_SCISSORS; "
+            + "custom_perm_scissors/CUSTOM_PERM_SCISSORS/CUSTOM_PERM_SCISSORS";
+
+        java.lang.reflect.Method read = Reflect.method(CS2File.class, "getComponentType", String.class, int.class);
+
+        for (String row : words.split("; "))
+        {
+            String[] f = row.split("/");
+
+            for (String word : f[0].split(" "))
+            {
+                assertEquals(read.invoke(parser, word, 1), LayoutDiagramComponent.componentType.valueOf(f[1]), word);
+                assertEquals(read.invoke(parser, word, 0), LayoutDiagramComponent.componentType.valueOf(f[2]), word);
+                assertEquals(read.invoke(parser, word, -1), LayoutDiagramComponent.componentType.valueOf(f[2]), word);
+            }
+        }
+
+        for (String unknown : new String[] {"Gerade", "weiche", "", "custom_perm_text"})
+        {
+            assertNull(read.invoke(parser, unknown, 1), "an unknown word is no type: " + unknown);
+        }
+    }
 }

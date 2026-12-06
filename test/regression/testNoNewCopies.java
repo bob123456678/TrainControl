@@ -31,7 +31,7 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 42;
+    private static final int GROUPS_ALLOWED = 40;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
@@ -60,8 +60,6 @@ public class testNoNewCopies
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
         "Layout:1,TrainControlUI:1 (94)",
-        "LayoutDiagramComponent:2 (189)",
-        "LayoutDiagramComponent:2 (171)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",
         "LocomotiveIconCropDialog:2 (66)",
         "LocomotiveButtonSlot:1,MarklinAccessory:1,TimetablePath:1 (105)",
