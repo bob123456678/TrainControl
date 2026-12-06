@@ -2207,9 +2207,9 @@ public class Layout
      * Records why a path was refused, and optionally says so in the log.
      *
      * lastError is set either way; the flag silences the log line for callers enumerating candidate paths, where a
-     * refusal is the ordinary answer.  Always false, for `return refuse(...)`.
+     * refusal is the ordinary answer.
      */
-    private boolean refuse(Locomotive loc, List<Edge> path, boolean log, String message)
+    private void logPathError(Locomotive loc, List<Edge> path, boolean log, String message)
     {
         lastError = message;
 
@@ -2217,7 +2217,12 @@ public class Layout
         {
             this.control.logf("autolayout.errorLocomotivePathInvalid", loc.getName(), message, this.pathToString(path));
         }
+    }
 
+    /** logPathError, then false: each refusal in isPathClear is one `return refuse(...)`. */
+    private boolean refuse(Locomotive loc, List<Edge> path, boolean log, String message)
+    {
+        logPathError(loc, path, log, message);
         return false;
     }
 
