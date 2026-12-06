@@ -2,4 +2,3 @@
 size	loc-settings-de	#window	# B the window's content is 1020x425 on Linux, 894x477 on Windows
 size	loc-settings-en	#window	# B the window's content is 804x425 on Linux, 719x477 on Windows
 size	popup-about-de	#window	# B the window's content is 609x202 on Linux, 553x233 on Windows
-fit	6 cards-de	6 cards: autolayout.ui.doubleClickExecute needs 239 px, has 235 px in a 243 px card: "Pfad zum Ausführen doppelklicken"	# A 6 cards: autolayout.ui.doubleClickExecute needs 239 px, has 235 px in a 243 px card: "Pfad zum Ausführen doppelklicken" (locomotive-cards-6-clipped.txt)
