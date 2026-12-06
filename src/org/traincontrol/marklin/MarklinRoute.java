@@ -1143,7 +1143,8 @@ public class MarklinRoute extends Route
     @Override
     public boolean equals(Object o)
     {
-        return this == o || sameBase(o) && this.getRoute().equals(((MarklinRoute) o).getRoute());
+        MarklinRoute other = sameBase(o);
+        return this == o || other != null && this.getRoute().equals(other.getRoute());
     }
     
     /**
@@ -1151,17 +1152,18 @@ public class MarklinRoute extends Route
      */
     public boolean equalsUnordered(Object o)
     {
-        return this == o || sameBase(o) && new HashSet(this.getRoute()).equals(new HashSet(((MarklinRoute) o).getRoute()));
+        MarklinRoute other = sameBase(o);
+        return this == o || other != null && new HashSet(this.getRoute()).equals(new HashSet(other.getRoute()));
     }
 
-    /** Whether `o` is a route with this one's id, sensor, enabled flag, trigger and conditions. */
-    private boolean sameBase(Object o)
+    /** `o` as a route when it has this one's id, sensor, enabled flag, trigger and conditions, else null. */
+    private MarklinRoute sameBase(Object o)
     {
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || getClass() != o.getClass()) return null;
         
         MarklinRoute other = (MarklinRoute) o;
         return id == other.id && s88 == other.s88 && enabled == other.enabled && triggerType == other.triggerType
-            && Objects.equals(this.getConditions(), other.getConditions());
+            && Objects.equals(this.getConditions(), other.getConditions()) ? other : null;
     }
 
     @Override
