@@ -11,7 +11,7 @@ import support.Components;
 
 /**
  * `ChosenTrainsPicker` on its own (FR-325), with no window: General and the ticks, Find, and what Another Locomotive...
- * offers and adds.  Its integration test is `ui.testStationSettingsWindow.testInformationForAnswersForTheTrainsPicked`.
+ * offers and adds.  Its integration tests are in `ui.testStationSettingsWindow`, which also opens the long list.
  */
 public class testChosenTrainsPicker
 {
@@ -147,49 +147,5 @@ public class testChosenTrainsPicker
             new java.awt.Point(160, 80), "the taskbar at the top or left is left out too");
         assertEquals(ChosenTrainsPicker.within(screen, taskbar, new java.awt.Point(900, 100), size),
             new java.awt.Point(800, 100), "a window past the right edge comes in");
-    }
-
-    /**
-     * With 45 trains on the layout the window's list scrolls, and OK and Cancel stay inside the usable screen (FR-325).
-     *
-     * MUTATION: size the list pane to the whole list in `fill`, as before the cap, and this fails.
-     */
-    @Test
-    public void testALongListScrollsAndKeepsOkOnTheScreen() throws Exception
-    {
-        final List<String> many = new java.util.ArrayList<>();
-        for (int i = 1; i <= 45; i++) many.add("Locomotive " + i);
-        final javax.swing.JFrame owner = Components.onTheEventThread(() ->
-        {
-            javax.swing.JFrame f = new javax.swing.JFrame("owner");
-            f.setBounds(600, 100, 300, 200);
-            f.setVisible(true);
-            return f;
-        });
-        final java.awt.GraphicsConfiguration gc = owner.getGraphicsConfiguration();
-        final java.awt.Insets insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
-        javax.swing.SwingUtilities.invokeLater(() -> new ChosenTrainsPicker(many, many, Collections.<String>emptyList())
-            .ask(owner, size -> ChosenTrainsPicker.within(gc.getBounds(), insets, new java.awt.Point(100, 100), size)));
-        final javax.swing.JDialog[] shown = new javax.swing.JDialog[1];
-        assertTrue(Components.waitFor(() ->
-        {
-            for (java.awt.Window w : java.awt.Window.getWindows())
-            {
-                if (w instanceof javax.swing.JDialog && w.isShowing() && w != owner) shown[0] = (javax.swing.JDialog) w;
-            }
-            return shown[0] != null;
-        }, 15000), "the picker did not open");
-        Components.drain(3);
-        String said = Components.onTheEventThread(() ->
-        {
-            javax.swing.JButton ok = Components.named(shown[0], "trainsFor.ok", javax.swing.JButton.class);
-            int okBottom = ok.getLocationOnScreen().y + ok.getHeight();
-            int usableBottom = gc.getBounds().y + gc.getBounds().height - insets.bottom;
-            String out = "dialog=" + shown[0].getBounds() + " okBottom=" + okBottom + " usableBottom=" + usableBottom;
-            shown[0].dispose();
-            owner.dispose();
-            return (okBottom <= usableBottom ? "FITS " : "CUT ") + out;
-        });
-        assertTrue(said.startsWith("FITS"), said);
     }
 }
