@@ -178,11 +178,15 @@ public final class HomeStaging
 
         // Launch pads: stations with zero incoming edges, where trains are staged by hand; the search never moves one
         // off.
+        Set<Point> entered = new HashSet<>();
+
+        for (Edge e : layout.getEdges()) entered.add(e.getEnd());
+
         Set<String> launchPads = new HashSet<>();
 
         for (Point p : layout.getPoints())
         {
-            if (layout.getIncomingEdges(p).isEmpty()) launchPads.add(p.getName());
+            if (!entered.contains(p)) launchPads.add(p.getName());
         }
 
         // A POSITIONAL home on a launch pad stops being a home once the locomotive has LEFT (nothing can re-enter, and

@@ -4428,6 +4428,23 @@ public class testHomeStaging
     }
 
     /**
+     * The launch pads are the points no edge enters: an exit-only station is one, and a dead end that is entered but
+     * never left is not.
+     *
+     * MUTATION: collecting the edges' starts instead of their ends, or flipping the test, fails this.
+     */
+    @Test
+    public void testALaunchPadIsAPointNoEdgeEnters() throws Exception
+    {
+        Layout layout = load(json("{'points': [" + station("HS A", 0, null) + "," + station("HS B", 1, null) + ","
+            + station("Launch", 4, null) + "],'edges': [" + edge("Launch", "HS A") + "," + edge("HS A", "HS B")
+            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+
+        assertEquals((java.util.Set<?>) Reflect.get(HomeStaging.class, HomeStaging.snapshot(layout), "launchPads"),
+            java.util.Collections.singleton("Launch"), "only the exit-only station is a launch pad");
+    }
+
+    /**
      * "Return home" may still stage a locomotive onto a reversing station.
      *
      * This is the half of the rule that gives it its purpose.  Parking tracks are flagged reversing so
