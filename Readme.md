@@ -478,7 +478,6 @@ Tab icons provided by Freepik.
             - When you add a guard signal that already guards another station, the message now says which station it also guards.
             - The messages when you add or remove a guard signal now name the signal by its number and square, as its row does.
             - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
-            - When the autonomy editor asks you to click something on the diagram, such as a guard signal, the prompt now shows just under the diagram instead of at the bottom of a large window.
             - `Station Settings` can now show what's allowed for the locomotives you pick: click the pencil beside `Information for`, over the table, to tick one or more.
             - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
         - Interface

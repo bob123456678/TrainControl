@@ -205,14 +205,13 @@ public class AutonomyBanner extends JPanel
      * next notice (OB-366), on a higher layer of a JLayeredPane so the diagram never moves for a notice.
      *
      * @param diagram the diagram's scroll pane
-     * @param underTheDrawing while true, the strip sits just under the drawing where that ends higher up
      * @return what to mount where the scroll pane was
      */
-    public JLayeredPane floatOver(final JScrollPane diagram, java.util.function.BooleanSupplier underTheDrawing)
+    public JLayeredPane floatOver(final JScrollPane diagram)
     {
         final JLayeredPane deck = new JLayeredPane();
 
-        deck.setLayout(new OverTheDiagram(diagram, this, underTheDrawing));
+        deck.setLayout(new OverTheDiagram(diagram, this));
 
         deck.add(diagram, JLayeredPane.DEFAULT_LAYER);
         deck.add(this, JLayeredPane.PALETTE_LAYER);
@@ -559,20 +558,17 @@ public class AutonomyBanner extends JPanel
 
     /**
      * Lays the diagram over the whole of its layered pane, as if nothing floated over it, and the strip over the
-     * bottom of the diagram's viewport, or while asked just under the drawing where that ends higher up (its preferred
-     * height holds the strip's room): the viewport's width, the strip's own height up to the viewport's.
+     * bottom of the diagram's viewport: the viewport's width, the strip's own height up to the viewport's.
      */
     private static final class OverTheDiagram implements LayoutManager
     {
         private final JScrollPane diagram;
         private final AutonomyBanner band;
-        private final java.util.function.BooleanSupplier underTheDrawing;
 
-        OverTheDiagram(JScrollPane diagram, AutonomyBanner band, java.util.function.BooleanSupplier underTheDrawing)
+        OverTheDiagram(JScrollPane diagram, AutonomyBanner band)
         {
             this.diagram = diagram;
             this.band = band;
-            this.underTheDrawing = underTheDrawing;
         }
 
         @Override
@@ -589,10 +585,7 @@ public class AutonomyBanner extends JPanel
             band.setBounds(view.x, band.getY(), view.width, Math.max(1, band.getHeight()));
             band.validate();
             int high = Math.min(band.getPreferredSize().height, view.height);
-            Component drawing = diagram.getViewport().getView();
-            int under = !underTheDrawing.getAsBoolean() ? view.y + view.height
-                : SwingUtilities.convertPoint(drawing, 0, drawing.getPreferredSize().height, deck).y;
-            band.setBounds(view.x, Math.max(view.y, Math.min(view.y + view.height, under) - high), view.width, high);
+            band.setBounds(view.x, view.y + view.height - high, view.width, high);
         }
 
         @Override
