@@ -486,7 +486,7 @@ Tab icons provided by Freepik.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
         - Interface
-            - Fixed a bug where some track pieces showed no picture in the track diagram when the computer language was set to Turkish.
+            - Fixed a bug where some track pieces showed no picture in the track diagram, and some route commands typed in capital letters were refused, when the computer language was set to Turkish.
 * v3.1.5 [12/05/2026]
     - New Features
         - Autonomy
