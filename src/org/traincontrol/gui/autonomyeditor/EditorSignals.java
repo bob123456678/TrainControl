@@ -65,12 +65,10 @@ final class EditorSignals
      *
      * @param guard which list
      * @param station the station's square
-     * @param refused why the pick that brings it back was refused, or null
      */
-    void pairGuardSignals(AutonomyEditorPanel.Guard guard, TileKey station, String refused)
+    void pairGuardSignals(AutonomyEditorPanel.Guard guard, TileKey station)
     {
         editor.signalWindowOpen = true;
-        refusal = refused;
 
         try
         {
@@ -243,6 +241,12 @@ final class EditorSignals
         guardStation = station;
         dialog.setVisible(true);
         guardWindow = null;
+    }
+
+    /** Why the pick about to bring the guard window back was refused, said over it; null for nothing. */
+    void refuseOverTheList(String refused)
+    {
+        refusal = refused;
     }
 
     /** Station Settings on this square closed: its guard window goes too. */

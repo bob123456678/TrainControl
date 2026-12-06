@@ -4323,7 +4323,7 @@ public class AutonomyEditorPanel extends JPanel
 
     void pairGuardSignals(Guard guard, TileKey station)
     {
-        signalPairing.pairGuardSignals(guard, station, null);
+        signalPairing.pairGuardSignals(guard, station);
     }
 
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
@@ -4887,7 +4887,8 @@ public class AutonomyEditorPanel extends JPanel
             signalFor = null;
 
             // And back to the list, where the signal now appears.
-            signalPairing.pairGuardSignals(guard, station, refused);
+            signalPairing.refuseOverTheList(refused);
+            pairGuardSignals(guard, station);
             return;
         }
 
