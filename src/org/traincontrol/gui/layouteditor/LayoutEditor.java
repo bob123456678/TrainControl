@@ -1887,8 +1887,9 @@ public class LayoutEditor extends PositionAwareJFrame
                     ((GroupLayout) formPane.getLayout()).replace(this.jScrollPane1, stack);
                 }
 
-                // The notices float over the diagram, which keeps its size (OB-366)
-                stack.add(autonomyBanner.floatOver(this.jScrollPane1), BorderLayout.CENTER);
+                // The notices float over the diagram, which keeps its size (OB-366); a pick's prompt just under the
+                // drawing, the rest at the bottom where the windows back after a pick do not hide them (D388 B)
+                stack.add(autonomyBanner.floatOver(this.jScrollPane1, autonomyPanel::awaitsAPick), BorderLayout.CENTER);
 
                 // Its height below the diagram, for as long as it shows
                 autonomyBanner.addComponentListener(new ComponentAdapter()
@@ -3702,6 +3703,8 @@ public class LayoutEditor extends PositionAwareJFrame
             grid.maxHeight + size + 2 * DIAGRAM_GAP + notice));
 
         this.ExtLayoutPanel.revalidate();
+        // The notice sits just under the drawing, so it moves with the drawing's height
+        if (autonomyBanner != null && autonomyBanner.getParent() != null) autonomyBanner.getParent().revalidate();
     }
 
     /** `drawGrid` for a window's arrival: a page it grows to the floor is drawn by that call, not again by the growing. */

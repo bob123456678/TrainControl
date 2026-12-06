@@ -98,6 +98,143 @@ public class testSignalsAreGrayInTheAutonomyEditor
     }
 
     /**
+     * While a guard signal is being picked, its prompt shows just under the diagram's last row in an editor much taller
+     * than the diagram, not at the bottom far below, and covers none of the squares.
+     *
+     * MUTATION: lay the strip at the viewport's bottom again in `AutonomyBanner.OverTheDiagram.layoutContainer`.
+     */
+    @Test(timeOut = 120000)
+    public void testThePickPromptShowsJustUnderTheDiagram() throws Exception
+    {
+        LayoutEditor editor = frozen.editorOn(PAGE);
+        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+
+        try
+        {
+            TileKey station = aStation();
+
+            // Taller than the page's 16 rows at 30 px with the findings below them
+            Components.onTheEventThread(() ->
+            {
+                editor.setBounds(0, 0, 1900, 1050);
+                editor.validate();
+                return null;
+            });
+            picking(panel, station);
+            Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "waitFor", String.class).invoke(panel,
+                org.traincontrol.util.I18n.f("autosetup.ui.promptClickSignal", station.toString())));
+            Components.settle();
+
+            int[] at = Components.onTheEventThread(() ->
+            {
+                javax.swing.JComponent band = (javax.swing.JComponent) Reflect.get(LayoutEditor.class, editor, "autonomyBanner");
+                int rows = 0;
+
+                for (LayoutLabel square : Components.all(editor, LayoutLabel.class, l -> l.isShowing()))
+                {
+                    rows = Math.max(rows, javax.swing.SwingUtilities.convertPoint(square, 0, square.getHeight(), editor).y);
+                }
+
+                return new int[] {band.isShowing() ? javax.swing.SwingUtilities.convertPoint(band, 0, 0, editor).y : -1, rows};
+            });
+
+            assertTrue(at[0] >= 0, "the pick's prompt is not on show");
+            assertTrue(at[0] >= at[1], "the pick's prompt covers the diagram's last row: its top " + at[0] + ", the row's"
+                + " bottom " + at[1]);
+            assertTrue(at[0] - at[1] <= 3 * 30, "the pick's prompt is not just under the diagram: its top " + at[0]
+                + ", the last row's bottom " + at[1]);
+        }
+        finally
+        {
+            picking(panel, null);
+
+            support.FrozenEditor.dispose(editor);
+        }
+    }
+
+    /**
+     * Once a guard is picked, its notice (here with "also guards") stays at the bottom of a maximized editor, where
+     * Station Settings and the guard window, back after the pick, cover none of it.
+     *
+     * MUTATION: lay every notice just under the drawing (`() -> true` for `floatOver` in `LayoutEditor`).
+     */
+    @Test(timeOut = 120000)
+    public void testANoticeAfterAPickIsNotHiddenByTheWindows() throws Exception
+    {
+        LayoutEditor editor = frozen.editorOn(PAGE);
+        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+
+        try
+        {
+            java.awt.Rectangle screen = Components.onTheEventThread(() -> editor.getGraphicsConfiguration().getBounds());
+
+            Components.onTheEventThread(() ->
+            {
+                editor.setBounds(screen);
+                editor.validate();
+                return null;
+            });
+            TileKey station = Components.onTheEventThread(() -> frozen.session.getStore().getNamedTiles().stream()
+                .filter(k -> frozen.session.getStore().isStation(k) && "TopMainR1Inter".equals(frozen.session.describeTile(k)))
+                .findFirst().get());
+            java.util.Map.Entry<TileKey, LayoutDiagramComponent> signal = Components.onTheEventThread(() -> frozen.session
+                .getGraph().getTiles().entrySet().stream().filter(e -> e.getKey().getPage().equals(station.getPage())
+                && e.getValue() != null && e.getValue().getType() == SIGNAL && e.getValue().getAddress() == 63).findFirst().get());
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, station);
+
+            Components.press(support.StationDoors.part(settings, "station.entryGuardChange", javax.swing.AbstractButton.class));
+            assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 8000), "no guard window");
+            Components.onTheEventThread(() ->
+            {
+                Components.withText(support.StationDoors.guardWindow(), org.traincontrol.util.I18n.t("autosetup.ui.optionClickSignal")).doClick();
+                return null;
+            });
+            Components.settle();
+            javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(signal.getKey(), signal.getValue(), false));
+            assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 8000), "the guard window is not back");
+            Components.drain(4);
+
+            String hidden = Components.onTheEventThread(() ->
+            {
+                javax.swing.JComponent band = (javax.swing.JComponent) Reflect.get(LayoutEditor.class, editor, "autonomyBanner");
+
+                if (!band.isShowing()) return "the notice is not on show";
+
+                java.awt.Rectangle at = new java.awt.Rectangle(band.getLocationOnScreen(), band.getSize());
+                java.awt.Component view = ((javax.swing.JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
+                int bottom = view.getLocationOnScreen().y + view.getHeight();
+
+                if (Math.abs(at.y + at.height - bottom) > 1) return "the notice at " + at + " is not at the diagram's bottom " + bottom;
+
+                // A window as tall as the screen covers the bottom too (Java 21 at 125%): only one that ends above it
+                for (java.awt.Window over : new java.awt.Window[] {settings, support.StationDoors.guardWindow()})
+                {
+                    if (over.getBounds().intersects(at) && over.getY() + over.getHeight() < bottom)
+                    {
+                        return "the notice at " + at + " is under " + over.getBounds();
+                    }
+                }
+
+                return screen.contains(at) ? null : "the notice at " + at + " is off the screen " + screen;
+            });
+
+            assertNull(hidden, hidden);
+        }
+        finally
+        {
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                if (window instanceof javax.swing.JDialog && window.isShowing()) javax.swing.SwingUtilities.invokeLater(window::dispose);
+            }
+            Components.drain(4);
+            picking(panel, null);
+            frozen.putBack();
+
+            support.FrozenEditor.dispose(editor);
+        }
+    }
+
+    /**
      * While a guard signal is being picked, a signal that can be picked is drawn in color, gray before and after.
      *
      * MUTATION: gray every signal in `annotationFor` whether or not it can be picked, and this fails.

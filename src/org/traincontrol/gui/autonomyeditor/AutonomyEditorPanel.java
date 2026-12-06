@@ -1110,6 +1110,12 @@ public class AutonomyEditorPanel extends JPanel
         return signalFor != null || blockingFor != null || pickReturning;
     }
 
+    /** Whether a guard, Unavailable while or tail pick waits for a click on the diagram, Station Settings aside for it. */
+    public boolean awaitsAPick()
+    {
+        return signalFor != null || blockingFor != null || tailFor != null;
+    }
+
     /** Whether a tool is armed or a gesture half made: one definition for `putToolsDown` and `cancelPendingGesture`. */
     private boolean anythingIsArmed()
     {
@@ -4400,18 +4406,6 @@ public class AutonomyEditorPanel extends JPanel
             ? besideTheWindow(bounds, bounds.y, size, screen) : besideOwner(bounds, size);
     }
 
-    /**
-     * A guard signal refused, said in a popup too (MT-505; Adam: *"any rejection errors should trigger a popup."*): the
-     * guard window covers the gray line.
-     * @param why the sentence
-     */
-    private void refuseGuard(String why)
-    {
-        say(hint, why);
-
-        JOptionPane.showMessageDialog(owner(), why);
-    }
-
     String signalAddresses(List<AutonomyCompanionStore.GuardSignal> signals)
     {
         return signalPairing.signalAddresses(signals);
@@ -4883,12 +4877,13 @@ public class AutonomyEditorPanel extends JPanel
             // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
             String refused = signalPairing.addGuardSignal(guard, station, tile, true);
 
-            // Said before the list comes back over it (MT-505).
-            if (refused != null) refuseGuard(refused);
+            // On the line, and in a popup over the list once it is back: *"any rejection errors should trigger a popup."*
+            if (refused != null) say(hint, refused);
 
             signalFor = null;
 
             // And back to the list, where the signal now appears.
+            signalPairing.refuseOverTheList(refused);
             pairGuardSignals(guard, station);
             return;
         }

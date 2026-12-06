@@ -5782,6 +5782,17 @@ public class AutonomySession
         }
     }
 
+    /** The stations whose exit or entry guards hold this guard's address. */
+    public Set<TileKey> stationsGuardedBy(GuardSignal signal)
+    {
+        Set<TileKey> out = new LinkedHashSet<>();
+        eachStationGuard((station, guard) ->
+        {
+            if (guard.sameDecoder(signal)) out.add(station);
+        });
+        return out;
+    }
+
     /**
      * Whether every train arriving here must turn around (OB-123), so "may change direction here" offers no choice.
      * Departures as `departureSides` gathers them, as the trapped-arrival check does.

@@ -66,7 +66,7 @@ final class StationWindows
      */
     void followTheGuardPick()
     {
-        if (station != null) station.stepAside(editor.signalFor != null || editor.blockingFor != null || editor.tailPickFor() != null);
+        if (station != null) station.stepAside(editor.awaitsAPick());
     }
 
     /** Station Settings open on this square, which its pencils' windows hang off and open over (FR-283); else null. */

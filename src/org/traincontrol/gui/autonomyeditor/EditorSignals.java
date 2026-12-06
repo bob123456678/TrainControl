@@ -41,6 +41,8 @@ final class EditorSignals
     /** The guard window up, and its station. */
     private JDialog guardWindow;
     private TileKey guardStation;
+    /** A refused pick, said in a popup over the guard window once it is back. */
+    private String refusal;
 
     EditorSignals(AutonomyEditorPanel editor)
     {
@@ -185,7 +187,7 @@ final class EditorSignals
 
         byAddress.addActionListener(e ->
         {
-            pairSignalsByAddress(guard, station);
+            pairSignalsByAddress(guard, station, dialog);
 
             show.run();
         });
@@ -231,11 +233,20 @@ final class EditorSignals
         dialog.setMinimumSize(dialog.getSize());
 
         place(dialog, settings);
-
+        // Over the list, which covers the gray line that says it (MT-505)
+        final String why = refusal;
+        refusal = null;
+        if (why != null) SwingUtilities.invokeLater(() -> say(dialog, why));
         guardWindow = dialog;
         guardStation = station;
         dialog.setVisible(true);
         guardWindow = null;
+    }
+
+    /** Why the pick about to bring the guard window back was refused, said over it; null for nothing. */
+    void refuseOverTheList(String refused)
+    {
+        refusal = refused;
     }
 
     /** Station Settings on this square closed: its guard window goes too. */
@@ -374,11 +385,11 @@ final class EditorSignals
      * ("88 DCC").  Any address is taken, on the diagram or not; a switch's with a warning, as it will be thrown.
      *
      * @param station the station's square
+     * @param window the guard window, which its question and answer hang off
      */
-    private void pairSignalsByAddress(AutonomyEditorPanel.Guard guard, TileKey station)
+    private void pairSignalsByAddress(AutonomyEditorPanel.Guard guard, TileKey station, JDialog window)
     {
-        String typed = JOptionPane.showInputDialog(editor.owner(),
-            I18n.t("autosetup.ui.promptSignalAddress"), I18n.t(guard.title),
+        String typed = JOptionPane.showInputDialog(window, I18n.t("autosetup.ui.promptSignalAddress"), titleOf(window),
             JOptionPane.PLAIN_MESSAGE);
 
         if (typed == null) return;
@@ -423,7 +434,7 @@ final class EditorSignals
                 : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
         if (any) editor.refresh();
-        if (!trouble.isEmpty()) JOptionPane.showMessageDialog(editor.owner(), String.join("\n", trouble));
+        if (!trouble.isEmpty()) say(window, String.join("\n", trouble));
     }
 
     /**
@@ -446,8 +457,10 @@ final class EditorSignals
     {
         String refused = editor.session.addGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal);
         if (refused != null) return refused;
-        editor.say(editor.hint, I18n.f(signalsOf(guard, station).size() == 1 ? guard.set : guard.added,
-            editor.describeTile(station), named(signal, station)));
+        String also = alsoGuards(signal, station);
+        String name = named(signal, station);
+        editor.say(editor.hint, opening(I18n.f(signalsOf(guard, station).size() == 1 ? guard.set : guard.added,
+            editor.describeTile(station), name), name) + (also == null ? "" : "  " + also));
         if (redraw) editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
@@ -465,10 +478,21 @@ final class EditorSignals
         if (!editor.session.removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
         editor.say(editor.hint, signalsOf(guard, station).isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
-            : I18n.f(guard.removed, named(signal, station), editor.describeTile(station)));
+            : opening(I18n.f(guard.removed, named(signal, station), editor.describeTile(station)), named(signal, station)));
         editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
+    }
+
+    /** Which other stations a guard also guards, which it may (red while any of them is claimed); null for none. */
+    private String alsoGuards(GuardSignal signal, TileKey station)
+    {
+        List<String> others = new ArrayList<>();
+        for (TileKey other : editor.session.stationsGuardedBy(signal))
+        {
+            if (!other.equals(station)) others.add(editor.describeTile(other));
+        }
+        return others.isEmpty() ? null : I18n.f("autosetup.ui.signalAlsoGuards", signal.label(), I18n.andJoined(others));
     }
 
     /** A square, with its page when that is not the station's own (D364). */
@@ -513,10 +537,29 @@ final class EditorSignals
         return row;
     }
 
-    /** A guard as messages name it: its square when it has one, else its row. */
+    /** A message over the guard window, under its title. */
+    private static void say(JDialog window, String message)
+    {
+        JOptionPane.showMessageDialog(window, message, titleOf(window), JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** The guard window's title for its popups, without its menu label's "...". */
+    private static String titleOf(JDialog window)
+    {
+        return window.getTitle().replaceFirst("\\.\\.\\.$", "");
+    }
+
+    /** A guard as messages name it, by number as its row does: "signal 81 (at 2,2)", else its row. */
     private String named(GuardSignal signal, TileKey station)
     {
-        return signal.square != null ? whereIs(signal.square, station) : describe(signal, station);
+        return signal.square != null ? I18n.f("autosetup.ui.signalNamed", signal.label(), whereIs(signal.square, station))
+            : describe(signal, station);
+    }
+
+    /** A notice that opens with a guard's name, its first letter a capital. */
+    private static String opening(String notice, String name)
+    {
+        return notice.startsWith(name) ? Character.toUpperCase(name.charAt(0)) + notice.substring(1) : notice;
     }
 
     /**
