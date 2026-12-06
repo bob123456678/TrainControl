@@ -1815,33 +1815,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public LinkedHashSet<LocomotiveButtonSlot> getAllLocButtonMappingsMap(String s)
     {
         LinkedHashSet<LocomotiveButtonSlot> out = new LinkedHashSet<>();
-        
-        if (s != null)
+
+        if (s == null) return out;
+
+        String needle = s.trim().toLowerCase();
+        List<LocomotiveButtonSlot> partial = new ArrayList<>();
+
+        for (int i = 0; i < this.locMapping.size(); i++)
         {
-            // Exact matches come first
-            for (Integer i = 0; i < this.locMapping.size(); i++)
+            for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
             {
-                for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
-                {
-                    if (entry.getValue() != null && entry.getValue().getName().trim().toLowerCase().equals(s.trim().toLowerCase()))
-                    {
-                        out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
-                    }
-                }
-            }
-            
-            for (Integer i = 0; i < this.locMapping.size(); i++)
-            {
-                for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
-                {
-                    if (entry.getValue() != null && entry.getValue().getName().trim().toLowerCase().contains(s.trim().toLowerCase()))
-                    {
-                        out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
-                    }
-                }
+                if (entry.getValue() == null) continue;
+
+                String name = entry.getValue().getName().trim().toLowerCase();
+
+                if (name.equals(needle)) out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
+                else if (name.contains(needle)) partial.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
             }
         }
-        
+
+        out.addAll(partial);
         return out;
     }
     
