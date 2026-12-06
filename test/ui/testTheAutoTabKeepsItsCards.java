@@ -159,15 +159,12 @@ public class testTheAutoTabKeepsItsCards
      * A kept card reads the timetable's start afresh: its train's entry taken out, the card waiting for its search no
      * longer marks the station as where the timetable starts, as a new card does not.
      *
-     * MUTATION: in `AutonomyLocomotiveStatus.showOn`, leave out `haveGatheredTimetableStart = false`, and this fails.
+     * MUTATION: in `AutonomyLocomotiveStatus`, keep the start read by the card's last search, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAKeptCardReadsTheTimetableAfresh() throws Exception
     {
-        List<Edge> route = railway().getPossiblePaths(alpha, true).get(0);
-
-        railway().setTimetable(new ArrayList<>(java.util.Arrays.asList(
-            new org.traincontrol.automation.TimetablePath(alpha, route, 0))));
+        timetableFrom(alpha);
         SwingUtilities.invokeAndWait(() -> ui.repaintAutoLocList(false));
         quiesce();
 
@@ -177,6 +174,36 @@ public class testTheAutoTabKeepsItsCards
         railway().emptyTimetable();
 
         assertWaitingCardIsAsNew(card(alpha), card -> { });
+    }
+
+    /**
+     * A card reads the timetable's start without the railway's monitor (OB-570): shown on the running layout while a
+     * search holds the monitor, it comes back, marking the start as at rest.  A bounded wait, so a hang fails.
+     *
+     * MUTATION: make `Layout.getTimetableStartingPoint` synchronized again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testACardReadsTheTimetableWhileASearchHolds() throws Exception
+    {
+        timetableFrom(alpha);
+
+        AutonomyLocomotiveStatus card = card(alpha);
+        java.util.concurrent.CountDownLatch shown = new java.util.concurrent.CountDownLatch(1);
+        String[] line = new String[1];
+
+        assertTrue(Components.withTheMonitorHeld(railway(), () ->
+        {
+            SwingUtilities.invokeLater(() ->
+            {
+                card.showOn(railway());
+                line[0] = text(card, "locStation");
+                shown.countDown();
+            });
+
+            return shown.await(30, java.util.concurrent.TimeUnit.SECONDS);
+        }), "the card waited for the railway's monitor to read the timetable's start");
+
+        assertTrue(line[0].contains(" *"), "the card does not mark the timetable's start: " + line[0]);
     }
 
     /**
@@ -400,6 +427,15 @@ public class testTheAutoTabKeepsItsCards
     private Layout railway()
     {
         return model.getAutoLayout();
+    }
+
+    /** A timetable of one entry, the train's first route, so its card marks where it stands as the start. */
+    private void timetableFrom(Locomotive train)
+    {
+        List<Edge> route = railway().getPossiblePaths(train, true).get(0);
+
+        railway().setTimetable(new ArrayList<>(java.util.Arrays.asList(
+            new org.traincontrol.automation.TimetablePath(train, route, 0))));
     }
 
     private int nextAddress = 3501;

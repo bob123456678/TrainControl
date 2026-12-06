@@ -599,7 +599,6 @@ SE_BAD_FIELD	org.traincontrol.gui.LocomotiveFunctionsTab		copiedFrom	1
 SE_BAD_FIELD	org.traincontrol.gui.LocomotiveFunctionsTab		rows	1
 SE_BAD_FIELD	org.traincontrol.gui.LocomotiveFunctionsTab		setAside	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyBanner		followingViewport	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		gatheredTimetableStart	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		layout	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		paths	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		WhyRenderer	1

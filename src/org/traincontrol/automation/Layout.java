@@ -5106,9 +5106,11 @@ public class Layout
     }
 
     /**
-     * Fetches the starting station for a given locomotive
+     * Fetches the starting station for a given locomotive.  Not synchronized: the timetable is a copy-on-write list of
+     * entries whose train and start never change, so the event thread reads this while a search holds the monitor
+     * (OB-570).
      */
-    synchronized public Point getTimetableStartingPoint(Locomotive l)
+    public Point getTimetableStartingPoint(Locomotive l)
     {
         if (l != null)
         {

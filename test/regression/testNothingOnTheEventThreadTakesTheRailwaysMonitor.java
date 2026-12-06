@@ -110,7 +110,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         ALLOWED.put("AutonomyLocomotiveStatus.java#findPaths",
             "OFF THE EVENT THREAD: AutonomyRenderer, submitted by repaintAutoLocList; its own javadoc"
-            + " says why the search and the legend reads both happen there");
+            + " says why the search happens there");
 
         ALLOWED.put("DestinationTable.java#DestinationTable",
             "OFF THE EVENT THREAD: the constructor asks both tiers, so each `new DestinationTable` is a door of its own,"
@@ -181,10 +181,6 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " first.  Every caller that ships passes haveFound, because repaintAutoLocList runs"
             + " findPaths on AutonomyRenderer - so this is the branch for a caller that has no worker,"
             + " and there is none today");
-
-        ALLOWED.put("AutonomyLocomotiveStatus.java#timetableStart",
-            "ON THE EVENT THREAD: the same fallback, for the same reason - findPaths gathers this on"
-            + " the worker and stamps it, and this reads the Layout only when nothing gathered");
 
         ALLOWED.put("AutonomyConfigurationsPanel.java#loadPrepared",
             "ON THE EVENT THREAD: loading a configuration captures the outgoing one first, and"
