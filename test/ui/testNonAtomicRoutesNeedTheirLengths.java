@@ -414,7 +414,7 @@ public class testNonAtomicRoutesNeedTheirLengths
         String[][] doors =
         {
             {"TrainControlUI", "private void startAutonomyActionPerformed(", "runLocomotives();"},
-            {"TrainControlUI", "private void executeTimetableActionPerformed(", "executeTimetable();"},
+            {"TrainControlUI", "private void executeTimetableActionPerformed(", "executeTimetable("},
             {"ReturnHomeController", "    void requestReturnToHome()", "executeTimetable("},
             // THE TWO HAND DOORS ARE ONE: both send through `sendATrainByHand`, which dispatches through
             // `executePathByHand`
