@@ -8723,6 +8723,14 @@ public class Layout
                 Point.ALLOW_ONLY_LISTED.equals(cell.optString(Point.EXCLUDED_LOCS_MODE, null)));
         }
 
+        /** A point's guards, each accessory created where the program has none yet, as a route command's is (D380). */
+        private List<String> guards(JSONObject point, String key) throws Exception
+        {
+            List<String> names = oneOrMany(point, key);
+            for (String name : names) Edge.validateConfigCommand(name, Accessory.accessorySetting.GREEN.toString(), control);
+            return names;
+        }
+
         private void readPoint(JSONObject point)
         {
             String s88 = null;
@@ -8770,13 +8778,13 @@ public class Layout
                 // Signals thrown to red while this platform is claimed.
                 if (point.has("protectingSignal"))
                 {
-                    layout.getPoint(point.getString("name")).setProtectingSignals(oneOrMany(point, "protectingSignal"));
+                    layout.getPoint(point.getString("name")).setProtectingSignals(guards(point, "protectingSignal"));
                 }
 
                 // The entry guard (FR-096), read in the same two shapes.
                 if (point.has("entrySignal"))
                 {
-                    layout.getPoint(point.getString("name")).setEntrySignals(oneOrMany(point, "entrySignal"));
+                    layout.getPoint(point.getString("name")).setEntrySignals(guards(point, "entrySignal"));
                 }
 
                 // Where the tail is, applied after the trains are placed.

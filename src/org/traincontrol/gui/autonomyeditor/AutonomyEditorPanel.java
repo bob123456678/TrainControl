@@ -4422,7 +4422,7 @@ public class AutonomyEditorPanel extends JPanel
         JOptionPane.showMessageDialog(owner(), why);
     }
 
-    String signalAddresses(List<TileKey> signals)
+    String signalAddresses(List<AutonomyCompanionStore.GuardSignal> signals)
     {
         return signalPairing.signalAddresses(signals);
     }

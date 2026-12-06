@@ -258,6 +258,9 @@ public class AutonomyChecks
 
     public static final String NO_SIGNAL_PAIRED = "autosetup.ui.checkNoProtectingSignal";
 
+    /** A guard on no page (FR-326), kept by address and still thrown.  INFO. */
+    public static final String GUARD_NOT_ON_THE_DIAGRAM = "autosetup.ui.checkGuardNotOnTheDiagram";
+
     /**
      * One signal as both guards of one station, which the setters refuse and a loaded file can still carry.  A WARNING.
      */

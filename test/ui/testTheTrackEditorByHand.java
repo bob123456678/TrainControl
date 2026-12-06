@@ -19,6 +19,9 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -730,24 +733,77 @@ public class testTheTrackEditorByHand
     {
         LayoutEditor editor = open();
 
-        LayoutDiagramComponent turnout = editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y);
-
-        String item = I18n.f("layout.ui.menuEditAddressLabel", I18n.t("layout.ui.address"),
-            turnout.getLogicalAddress(), turnout.getProtocol() == null ? ""
-                : org.traincontrol.base.Accessory.getProtocolStringForName(turnout.getProtocol().toString()));
-
-        try (Answering answering = Answering.start(message -> Answering.type("51")))
-        {
-            choose(editor, SWITCH_X, SWITCH_Y, item);
-
-            assertTrue(answering.awaitAsked(1, 10000), "the address item asked nothing");
-        }
-
-        Components.settle();
+        editAddress(editor, SWITCH_X, SWITCH_Y, "51", null);
 
         save(editor);
 
         assertEquals(saved().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), 51);
+    }
+
+    /**
+     * A guard picked on a square follows the address Edit Address gives that square (FR-326), and as that is a switch's
+     * (the turnout's own), says so and keeps it (D381).  Canceled, so the file keeps its address.
+     *
+     * MUTATION: `editAddress` not telling the autonomy session (`signalReaddressed`), or not warning.
+     */
+    @Test
+    public void testAGuardFollowsItsAddressEdit() throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+
+        assertNotNull(session, "precondition: the window has no autonomy setup");
+
+        TileKey station = new TileKey(PAGE, 1, 3);
+        List<AutonomyCompanionStore.GuardSignal> before = session.getGuards(station, false);
+        LayoutEditor editor = open();
+
+        try
+        {
+            session.setProtectingSignals(station, Arrays.asList(new TileKey(PAGE, SWITCH_X, SWITCH_Y)));
+
+            assertNotNull(session.protectingSignalNames().get(station), "precondition: the turnout's square is no guard");
+
+            String warning = I18n.f("autosetup.ui.warnGuardFollowsASwitch", "52");
+
+            assertTrue(editAddress(editor, SWITCH_X, SWITCH_Y, "52", warning).contains(warning), "no warning that the"
+                + " guard follows a switch's address");
+            assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 52"),
+                "the guard did not follow the address the track editor gave its square");
+        }
+        finally
+        {
+            try
+            {
+                discard(editor);
+            }
+            finally
+            {
+                session.setGuards(station, false, before);
+            }
+        }
+    }
+
+    /** Edit Address on the square's menu, answered with this address, and a message after it, if one, with OK. */
+    private static List<String> editAddress(LayoutEditor editor, int x, int y, String address, String message)
+        throws Exception
+    {
+        LayoutDiagramComponent tile = editor.getMarklinLayout().getComponent(x, y);
+
+        String item = I18n.f("layout.ui.menuEditAddressLabel", I18n.t("layout.ui.address"), tile.getLogicalAddress(),
+            tile.getProtocol() == null ? ""
+                : org.traincontrol.base.Accessory.getProtocolStringForName(tile.getProtocol().toString()));
+
+        try (Answering answering = Answering.start(asked -> message != null && message.equals(asked) ? Answering.pressAt(0)
+            : Answering.type(address)))
+        {
+            choose(editor, x, y, item);
+
+            assertTrue(answering.awaitAsked(message == null ? 1 : 2, 10000), "the address item asked " + answering.asked());
+
+            Components.settle();
+
+            return answering.asked();
+        }
     }
 
     /**

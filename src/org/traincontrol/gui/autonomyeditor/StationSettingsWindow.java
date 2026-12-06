@@ -60,6 +60,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.InfoMark;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
@@ -1498,8 +1499,8 @@ public final class StationSettingsWindow extends StationWindowBase
         {
             fillArrivals(boxes.stops && !readOnly);
 
-            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getProtectingSignals(tile), true);
-            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getEntrySignals(tile), false);
+            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getGuards(tile, false), true);
+            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getGuards(tile, true), false);
 
             fillHome();
 
@@ -1739,11 +1740,15 @@ public final class StationSettingsWindow extends StationWindowBase
         return allow;
     }
 
-    private void fillGuard(JLabel shown, JButton reset, String markName, List<TileKey> signals, boolean exit)
+    private void fillGuard(JLabel shown, JButton reset, String markName, List<AutonomyCompanionStore.GuardSignal> signals,
+        boolean exit)
     {
         String addresses = signals.isEmpty() ? null : editor.signalAddresses(signals);
-
+        List<String> rows = new ArrayList<>();
+        for (AutonomyCompanionStore.GuardSignal one : signals) rows.add(editor.signalPairing.describe(one, tile));
         shown.setText(addresses == null ? noneShown : addresses);
+        // Where each is, on every page or none (FR-326)
+        shown.setToolTipText(rows.isEmpty() ? null : String.join("; ", rows));
         reset.setVisible(addresses != null);
         fly(markName, exit ? StationFlyovers.exitGuard(addresses) : StationFlyovers.entryGuard(addresses));
     }

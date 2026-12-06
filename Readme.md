@@ -473,6 +473,8 @@ Tab icons provided by Freepik.
 
 * v3.1.6
     - New Features
+        - Autonomy
+            - Guard signals are now kept by their signal's address, so a guard stays when you delete or move its square on the diagram, and each guard's row shows where that signal is on the track diagram pages.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
