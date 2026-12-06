@@ -886,6 +886,7 @@ public class Point
      */
     public Point setBlock(String block)
     {
+        if (this.layout != null) this.layout.reblock(this, this.block, block);
         this.block = block;
 
         return this;
@@ -904,7 +905,7 @@ public class Point
 
         if (this.block == null || this.layout == null) return null;
 
-        return this.layout.locomotiveInBlock(this.block, this);
+        return this.layout.locomotiveInBlock(this.block);
     }
 
     /** The layout this Point belongs to, set as the layout takes it; null on a Point built and not added. */

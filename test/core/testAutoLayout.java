@@ -2785,4 +2785,114 @@ public class testAutoLayout
             layout.moveLocomotive(null, "RC_S", true);
         }
     }
+
+    /**
+     * Every Point's getBlockLocomotive is what a walk over every Point finds (D362): on the test files, on a built
+     * 300- and 1000-point railway, after points are re-blocked, renamed, deleted and added, and after a JSON round trip.
+     *
+     * MUTATION: a block index that setBlock, deletePoint or a new Point leaves stale fails this.
+     */
+    @Test
+    public void testEveryBlockQuestionAnswersAsAWalkDoes() throws Exception
+    {
+        List<Layout> layouts = new ArrayList<>();
+
+        for (String file : new String[] {"test/baseline/configuration.json", SAMPLE_AUTONOMY, "test/autonomy.json"})
+        {
+            layouts.add(Layout.fromJSON(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)),
+                java.nio.charset.StandardCharsets.UTF_8), model));
+        }
+
+        for (int size : new int[] {300, 1000}) layouts.add(blockRing(size));
+
+        int fromACopy = 0;
+
+        for (Layout layout : layouts)
+        {
+            fromACopy += blocksAnswerAsAWalk(layout);
+
+            List<Point> all = new ArrayList<>(layout.getPoints());
+
+            all.sort((a, b) -> a.getName().compareTo(b.getName()));
+
+            for (int i = 0; i < all.size(); i++)
+            {
+                Point p = all.get(i);
+
+                if (i % 7 == 1) p.setBlock("moved " + (i % 3));
+                else if (i % 11 == 2) p.setBlock(null);
+                else if (i % 13 == 3) layout.renamePoint(p.getName(), p.getName() + " renamed");
+                else if (i % 17 == 4 && layout.getEdges().stream().noneMatch(e -> e.getStart() == p || e.getEnd() == p))
+                {
+                    // A train on a deleted Point is on no square of the layout.
+                    layout.deletePoint(p.getName());
+                    p.setLocomotive(model.getLocByName("Test loc 1"));
+                }
+                else if (i % 19 == 5) layout.createPoint(p.getName() + " added", false, null).setBlock(p.getBlock());
+            }
+
+            fromACopy += blocksAnswerAsAWalk(layout);
+            fromACopy += blocksAnswerAsAWalk(Layout.fromJSON(layout.toJSON().toString(), model));
+        }
+
+        assertTrue(fromACopy > 20, "precondition: only " + fromACopy + " answers came from another copy");
+    }
+
+    /** A railway of the given size, its squares in two copies and every tenth Point in none. */
+    private static Layout blockRing(int size) throws Exception
+    {
+        Layout layout = new Layout(model);
+
+        for (int i = 0; i < size; i++)
+        {
+            layout.createPoint("BR " + i, false, null).setBlock(i % 10 == 9 ? null : "square " + (i / 2));
+        }
+
+        return layout;
+    }
+
+    /**
+     * Puts the test trains on Points of distinct squares, one in three of them, then compares every Point's answer with
+     * the walk.
+     *
+     * @return how many answers came from another copy of the square
+     */
+    private static int blocksAnswerAsAWalk(Layout layout)
+    {
+        List<Point> all = new ArrayList<>(layout.getPoints());
+
+        all.sort((a, b) -> a.getName().compareTo(b.getName()));
+
+        for (Point p : all) p.setLocomotive(null);
+
+        List<Locomotive> trains = model.getLocomotives().stream()
+            .filter(l -> l.getName().startsWith("Test loc")).collect(Collectors.toList());
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        int placed = 0, fromACopy = 0;
+
+        for (int i = 0; i < all.size() && placed < trains.size(); i += 3)
+        {
+            String block = all.get(i).getBlock();
+
+            if (block == null || taken.add(block)) all.get(i).setLocomotive(trains.get(placed++));
+        }
+
+        for (Point p : all)
+        {
+            Locomotive walked = p.getCurrentLocomotive();
+
+            for (Point other : layout.getPoints())
+            {
+                if (walked != null || p.getBlock() == null) break;
+
+                if (other != p && p.getBlock().equals(other.getBlock())) walked = other.getCurrentLocomotive();
+            }
+
+            assertSame(p.getBlockLocomotive(), walked, p.getName() + " in " + p.getBlock());
+
+            if (walked != null && p.getCurrentLocomotive() == null) fromACopy++;
+        }
+
+        return fromACopy;
+    }
 }

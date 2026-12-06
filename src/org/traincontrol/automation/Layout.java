@@ -2821,7 +2821,7 @@ public class Layout
 
         if (p.getCurrentLocomotive() != null) p.setLocomotive(null);
 
-        // Remove from db
+        this.reblock(p, p.getBlock(), null);
         this.points.remove(name);
     }
     
@@ -7699,25 +7699,28 @@ public class Layout
         for (String accessory : seen) refreshOneSignal(accessory);
     }
 
-    /**
-     * Whoever is standing on another copy of this block, or null.  Walked, not indexed: an index would have to follow
-     * renames and rebuilds.
-     */
-    Locomotive locomotiveInBlock(String block, Point except)
+    /** Each block's copies, kept by Point.setBlock and deletePoint; by identity, since a rename changes a Point's hash. */
+    private final Map<String, List<Point>> copiesByBlock = new ConcurrentHashMap<>();
+
+    /** Moves a Point of this layout from one block's copies to another's; either block may be null. */
+    void reblock(Point p, String from, String to)
+    {
+        if (from != null) this.copiesByBlock.computeIfPresent(from, (b, copies) ->
+            copies.removeIf(c -> c == p) && copies.isEmpty() ? null : copies);
+        if (to != null) this.copiesByBlock.computeIfAbsent(to, b -> new CopyOnWriteArrayList<>()).add(p);
+    }
+
+    /** Whoever is standing on a copy of this block, or null. */
+    Locomotive locomotiveInBlock(String block)
     {
         if (block == null) return null;
 
-        for (Point other : this.points.values())
+        for (Point other : this.copiesByBlock.getOrDefault(block, Collections.emptyList()))
         {
-            if (other == except) continue;
-
-            if (!block.equals(other.getBlock())) continue;
-
             Locomotive there = other.getCurrentLocomotive();
 
             if (there != null) return there;
         }
-
         return null;
     }
 
