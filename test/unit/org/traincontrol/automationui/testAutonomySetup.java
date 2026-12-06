@@ -29,6 +29,7 @@ public class testAutonomySetup
         int saves;
         int folds;
         int writes;
+        boolean insideWrite;
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
         @Override
@@ -83,7 +84,15 @@ public class testAutonomySetup
         public <T> T write(java.util.function.Supplier<T> task)
         {
             writes++;
-            return task.get();
+            insideWrite = true;
+            try
+            {
+                return task.get();
+            }
+            finally
+            {
+                insideWrite = false;
+            }
         }
     }
 
@@ -362,7 +371,8 @@ public class testAutonomySetup
      * A read fetches the session once and is made through the host, where writes are made: a window that changes its
      * session during the read cannot give it one session's squares and another's names (FR-327).
      *
-     * MUTATION: in `AutonomySetup.getStationNames`, fetch the session again for each square and the read fails.
+     * MUTATION: in `AutonomySetup.getStationNames`, fetch the session again for each square and the read fails; in
+     * `AutonomySetup.read`, fetch the session before `host.write` and the read fails.
      */
     @Test
     public void testAReadSeesOneSessionWhereTheWritesAreMade() throws Exception
@@ -370,11 +380,17 @@ public class testAutonomySetup
         AutonomySession first = session;
         switchLayoutTo(null, ashby);
         int[] fetches = {0};
-        AutonomySetup switching = AutonomySetup.over(() -> fetches[0]++ == 0 ? first : session, host);
+        boolean[] fetchedOutside = {false};
+        AutonomySetup switching = AutonomySetup.over(() ->
+        {
+            fetchedOutside[0] |= !host.insideWrite;
+            return fetches[0]++ == 0 ? first : session;
+        }, host);
 
         assertEquals(switching.getStationNames(), Collections.singletonList("Ashby"), "the read mixed two sessions");
         assertEquals(fetches[0], 1, "the read fetched the session more than once");
         assertEquals(host.writes, 1, "the read was not made through the host");
+        assertFalse(fetchedOutside[0], "the read fetched its session outside the host's write");
 
         AutonomySetup.Station ashbyNow = AutonomySetup.over(() -> first, host).station("Ashby");
         ashbyNow.getPriority();
