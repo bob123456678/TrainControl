@@ -728,6 +728,7 @@ public class RouteCommand implements java.io.Serializable
     private static RouteCommand parseLine(String line, boolean extractAccessoryType) throws Exception
     {
         line = line.trim();
+        String lower = line.toLowerCase(java.util.Locale.ROOT);
 
         // Case does not decide whether a command is a command.  Forgiving cannot break a file this program wrote, since
         // the exporter emits the canonical casing.
@@ -796,7 +797,7 @@ public class RouteCommand implements java.io.Serializable
 
             return rc;
         }
-        else if (line.startsWith(LOC_SPEED_PREFIX + ","))
+        else if (lower.startsWith(LOC_SPEED_PREFIX + ","))
         {
             String name = line.split(",")[1].trim();
             int speed = Integer.parseInt(line.split(",")[2].trim());
@@ -814,7 +815,7 @@ public class RouteCommand implements java.io.Serializable
 
             return rc;
         }
-        else if (line.startsWith(LOC_FUNC_PREFIX + ","))
+        else if (lower.startsWith(LOC_FUNC_PREFIX + ","))
         {
             String name = line.split(",")[1].trim();
             int fno = Math.abs(Integer.parseInt(line.split(",")[2].trim()));
@@ -829,7 +830,7 @@ public class RouteCommand implements java.io.Serializable
 
             return rc;
         }
-        else if (line.startsWith(LOC_AUTO_PREFIX + ","))
+        else if (lower.startsWith(LOC_AUTO_PREFIX + ","))
         {
             String[] parts = line.split(",");
 

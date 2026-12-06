@@ -1533,6 +1533,33 @@ public class testRoutes
     }
 
     /**
+     * The speed, function and auto locomotive lines are read in capitals and mixed case, in any language (D387).
+     *
+     * MUTATION: match `locspeed,`, `locfunc,` or `autoloc,` without lowercasing in `RouteCommand.parseLine`, and this
+     * fails.
+     */
+    @Test
+    public void testSpeedFunctionAndAutoLinesAreReadInAnyCase() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (String line : new String[] {"locspeed,Big Boy,40,2", "locfunc,Big Boy,3,1", "autoloc,Big Boy,5,0"})
+            {
+                String word = line.substring(0, line.indexOf(','));
+
+                for (String typed : new String[] {word.toUpperCase(java.util.Locale.ROOT),
+                    word.substring(0, 3).toUpperCase(java.util.Locale.ROOT) + word.substring(3)})
+                {
+                    assertEquals(RouteCommand.fromLine(typed + line.substring(word.length()), false),
+                        RouteCommand.fromLine(line, false), typed);
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /**
      * A second copy's port clash is still recognized by its message under a Turkish language setting (D384).
      *
      * MUTATION: lowercase with the default locale in `TrainControl.isPortInUse`, and this fails.
