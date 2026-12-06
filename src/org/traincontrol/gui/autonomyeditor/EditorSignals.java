@@ -197,8 +197,8 @@ final class EditorSignals
                 return;
             }
 
-            // Tools down first, or One-Way Run would take the pick's clicks
-            editor.cancelPendingGesture();
+            // One-Way Run down first, or it would take the pick's clicks
+            editor.putOneWayRunDown();
             editor.signalFor = station;
             editor.signalForGuard = guard;
 
