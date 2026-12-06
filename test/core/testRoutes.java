@@ -1404,6 +1404,36 @@ public class testRoutes
     }
 
     /**
+     * A typed accessory type is read the same under a Turkish locale, where "I" lowercases to a dotless "i".
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessoryType`, and this fails.
+     */
+    @Test
+    public void testATypedAccessoryTypeIsReadUnderATurkishLocale() throws Exception
+    {
+        java.util.Locale before = java.util.Locale.getDefault();
+
+        try
+        {
+            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
+
+            for (String typed : new String[] {"switch", "SWITCH", " Switch "})
+            {
+                assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SWITCH, typed);
+            }
+
+            for (String typed : new String[] {"signal", "SIGNAL", " Signal "})
+            {
+                assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SIGNAL, typed);
+            }
+        }
+        finally
+        {
+            java.util.Locale.setDefault(before);
+        }
+    }
+
+    /**
      * Exporting route to JSON
      * @throws IllegalArgumentException
      * @throws IllegalAccessException

@@ -348,7 +348,7 @@ abstract public class Accessory
         {
             for (Accessory.accessoryType a : Accessory.accessoryType.values())
             {
-                if (type.trim().toLowerCase().equals(a.toString().toLowerCase()))
+                if (type.trim().toLowerCase(Locale.ROOT).equals(a.toString().toLowerCase(Locale.ROOT)))
                 {
                     return a;
                 }
