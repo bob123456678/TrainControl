@@ -991,23 +991,23 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0AND 0:23 0AND 0:22", "precondition: 23 moved up");
             assertEquals(selectedLine(table), 2, "23 is selected after its move");
-            assertEquals(bold(frame), "[S88 #23]", "after the move, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #23]", "after the move, Reads as: " + frame.readsAsForTest());
 
             selectLines(table, 2, 4);
             press(frame, "route.ui.menuGroupSelected");
 
             assertEquals(levels(frame), " 0:21 0AND 1:23 1AND 1:22", "precondition: 23 and 22 grouped");
-            assertEquals(bold(frame), "[S88 #23, S88 #22]", "after Group Selected, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #23, s88 #22]", "after Group Selected, Reads as: " + frame.readsAsForTest());
 
             press(frame, "route.ui.menuUngroup");
 
             assertEquals(levels(frame), " 0:21 0AND 0:23 0AND 0:22", "precondition: the group taken apart");
-            assertEquals(bold(frame), "[S88 #23, S88 #22]", "after Ungroup, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #23, s88 #22]", "after Ungroup, Reads as: " + frame.readsAsForTest());
 
             press(frame, "route.ui.menuAddCondition");
 
             assertEquals(selectedLine(table), 6, "the condition Add Condition made is selected");
-            assertEquals(bold(frame), "[S88 #1]", "after Add Condition, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #1]", "after Add Condition, Reads as: " + frame.readsAsForTest());
         });
     }
 
@@ -1215,7 +1215,7 @@ public class testRouteEditorValidation
 
                 assertEquals(levels(frame), c[3], did);
                 assertEquals(selectedLine(table), c[4], did + ": the new condition is not the selected line");
-                assertEquals(bold(frame), "[S88 #1]", did + ": Reads as " + frame.readsAsForTest());
+                assertEquals(bold(frame), "[s88 #1]", did + ": Reads as " + frame.readsAsForTest());
                 assertEquals(readsLike(frame), c[5], did + ": Reads as " + plainReading(frame));
                 assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                     did + " left a red word: " + levels(frame));
@@ -1273,7 +1273,7 @@ public class testRouteEditorValidation
                 support.Mouse.choose(item(menu, "route.ui.menuAddCondition"));
 
                 assertEquals(levels(frame), c[1], "Add Condition from caption " + c[0] + " of" + twoGroups);
-                assertEquals(bold(frame), "[S88 #1]", "the new condition is not the selected one");
+                assertEquals(bold(frame), "[s88 #1]", "the new condition is not the selected one");
                 assertTrue(org.traincontrol.base.ConditionOutline.problems(frame.conditionRowsForTest()).isEmpty(),
                     "Add Condition from caption " + c[0] + " left a red word: " + levels(frame));
             }
@@ -1391,7 +1391,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0AND 0:22 0AND 0:7 0AND 0:23",
                 "7 typed on the new condition did not make it sensor 7");
-            assertEquals(bold(frame), "[S88 #7]", "Reads as " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #7]", "Reads as " + frame.readsAsForTest());
 
             clickCondition(table, 0, ADDRESS, 0, 2);
 
@@ -1699,7 +1699,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 1:21 1AND 1:7 1AND 1:22 0OR 0:23",
                 "a double-click on the new condition's address and typing 7 did not make it sensor 7");
-            assertEquals(bold(frame), "[S88 #7]", "Reads as " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #7]", "Reads as " + frame.readsAsForTest());
 
             final javax.swing.JButton cancel = support.Components.find(frame, javax.swing.JButton.class,
                 b -> I18n.t("route.ui.frameCancel").equals(b.getText()));
@@ -1733,8 +1733,8 @@ public class testRouteEditorValidation
         String or = I18n.t("route.ui.joinOr");
         String reading = plainReading(frame);
 
-        reading = reading.substring(reading.indexOf("S88 #") < 0 ? reading.length()
-            : Math.max(0, reading.lastIndexOf(':', reading.indexOf("S88 #")) + 1));
+        reading = reading.substring(reading.indexOf("s88 #") < 0 ? reading.length()
+            : Math.max(0, reading.lastIndexOf(':', reading.indexOf("s88 #")) + 1));
 
         java.util.regex.Matcher part = java.util.regex.Pattern.compile("\\(|\\)|#\\d+|(?<![\\w#])("
             + java.util.regex.Pattern.quote(and) + "|" + java.util.regex.Pattern.quote(or) + ")(?!\\w)")
@@ -1850,7 +1850,7 @@ public class testRouteEditorValidation
         return support.RouteEditing.item(menu, key);
     }
 
-    /** The bold parts of "Reads as" other than the joining words, each cut to its sensor: "[S88 #23]". */
+    /** The bold parts of "Reads as" other than the joining words, each cut to its sensor: "[s88 #23]". */
     private static String bold(org.traincontrol.gui.RouteEditorWindow frame)
     {
         java.util.List<String> out = new java.util.ArrayList<>();
@@ -1863,7 +1863,7 @@ public class testRouteEditorValidation
 
             if (text.equals(I18n.t("route.ui.joinAnd")) || text.equals(I18n.t("route.ui.joinOr"))) continue;
 
-            java.util.regex.Matcher sensor = java.util.regex.Pattern.compile("S88 #\\d+").matcher(text);
+            java.util.regex.Matcher sensor = java.util.regex.Pattern.compile("s88 #\\d+").matcher(text);
 
             out.add(sensor.find() ? sensor.group() : text);
         }
@@ -2417,7 +2417,7 @@ public class testRouteEditorValidation
         assertEquals(english.getProperty("route.kind." + CommandRow.Kind.AUTO_LOCOMOTIVE_NOT_AT.name()),
             "Autonomy: Train Not At A Sensor", "the not-at kind does not say it is autonomy's, or not which way round");
 
-        assertEquals(english.getProperty("route.reads.trainNotAt"), "{0} not at S88 #{1}",
+        assertEquals(english.getProperty("route.reads.trainNotAt"), "{0} not at s88 #{1}",
             "the reading of a not-at line does not say not");
 
         needsADisplay();
@@ -3892,7 +3892,7 @@ public class testRouteEditorValidation
 
             assertTrue(support.Components.onTheEventThread(reads::isVisible), "one condition hides the reading");
 
-            assertTrue(frame.readsAsForTest().contains("S88 #5"), "one condition does not read as itself: "
+            assertTrue(frame.readsAsForTest().contains("s88 #5"), "one condition does not read as itself: "
                 + frame.readsAsForTest());
 
             javax.swing.SwingUtilities.invokeAndWait(() ->

@@ -53,7 +53,7 @@ final class LayoutEditorSelection
 
     /**
      * Copies lastComponent on the clipboard to the location designated by destLabel.  Under the editor's monitor:
-     * `LayoutEditor.execCopy` is `synchronized`, and any other caller must take it first.
+     * `LayoutEditor.executeTool` is `synchronized`, and any other caller must take it first.
      */
     void execCopy(LayoutLabel destLabel, boolean move)
     {        

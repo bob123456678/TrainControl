@@ -26,10 +26,8 @@ final class StandingTrains
     }
 
     /**
-     * Where a standing train's road says its tail goes from here: the road's edge ENDING at this square first (a road a
-     * train drove runs towards it; when a road passes a square twice the later arrival wins), else the edge STARTING
-     * here (a road the operator gave, on a one-way rail laid the other way).  Both by place, so a train turned onto the
-     * other lane's copy still follows its road.
+     * Where a standing train's road says its tail goes from here: the last edge ENDING at this square, else the last
+     * STARTING here (a road given on a one-way rail laid the other way).  By place, so another copy still counts.
      *
      * @return the Point the tail goes back to, or null when the road says nothing here
      */
@@ -37,31 +35,24 @@ final class StandingTrains
     {
         if (road == null) return null;
 
-        Point cameFrom = null;
-
-        for (Edge driven : road)
+        for (boolean ending : new boolean[] {true, false})
         {
-            if (driven.getStart() == null || driven.getEnd() == null) continue;
+            Point cameFrom = null;
 
-            if (driven.getEnd().isSamePlaceAs(here) && !walkedAPlaceLike(driven.getStart(), walked))
+            for (Edge driven : road)
             {
-                cameFrom = driven.getStart();
+                Point near = ending ? driven.getEnd() : driven.getStart();
+                Point far = ending ? driven.getStart() : driven.getEnd();
+
+                if (near == null || far == null) continue;
+
+                if (near.isSamePlaceAs(here) && !walkedAPlaceLike(far, walked)) cameFrom = far;
             }
+
+            if (cameFrom != null) return cameFrom;
         }
 
-        if (cameFrom != null) return cameFrom;
-
-        for (Edge driven : road)
-        {
-            if (driven.getStart() == null || driven.getEnd() == null) continue;
-
-            if (driven.getStart().isSamePlaceAs(here) && !walkedAPlaceLike(driven.getEnd(), walked))
-            {
-                cameFrom = driven.getEnd();
-            }
-        }
-
-        return cameFrom;
+        return null;
     }
 
     /**

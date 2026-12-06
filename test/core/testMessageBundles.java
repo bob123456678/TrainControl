@@ -492,6 +492,9 @@ public class testMessageBundles
 
                 if (Character.isUpperCase(first)) continue;
 
+                // s88 is the bus's own name, lower case as Maerklin writes it (every bundle)
+                if (word.equals("s88")) continue;
+
                 wrong.append("\n  ").append(key).append(" = \"").append(value)
                      .append("\"  (the word \"").append(word).append("\" is lower case)");
             }

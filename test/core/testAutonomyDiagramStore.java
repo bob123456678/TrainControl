@@ -1136,6 +1136,49 @@ public class testAutonomyDiagramStore
             "a load that failed must leave the setup exactly as it was");
     }
 
+    /**
+     * A square-keyed entry whose value will not read is dropped whole, and a list keeps the members that read: a pair
+     * pointing nowhere goes, a list loses only its bad member, and a list with nothing left goes too.  A bad key whose
+     * value is no string still fails the pair reader, as it always did, and the list reader skips it.
+     *
+     * MUTATION: store a list whose members all failed, or a pair whose value failed, or read a pair's value only where
+     * its key parses, and this fails.
+     */
+    @Test
+    public void testAnEntryThatWillNotReadIsDroppedAndAListKeepsWhatReads() throws Exception
+    {
+        org.json.JSONObject root = new org.json.JSONObject()
+            .put("pairs", new org.json.JSONObject().put("main:1,1", "nowhere").put("main:2,2", "main:3,3"))
+            .put("lists", new org.json.JSONObject().put("main:1,1", new org.json.JSONArray().put("nowhere").put("main:3,3"))
+                .put("main:2,2", new org.json.JSONArray().put("nowhere")).put("main:4,4", "main:5,5"));
+        org.json.JSONObject corrupt = new org.json.JSONObject().put("pairs", new org.json.JSONObject().put("nowhere", 7))
+            .put("lists", new org.json.JSONObject().put("nowhere", 7));
+
+        java.util.Map<TileKey, TileKey> pairs = new java.util.LinkedHashMap<>();
+        java.util.Map<TileKey, java.util.List<TileKey>> lists = new java.util.LinkedHashMap<>();
+        java.lang.reflect.Method pairReader = support.Reflect.method(AutonomyCompanionStore.class, "readSquarePairMap",
+            org.json.JSONObject.class, String.class, java.util.Map.class);
+        java.lang.reflect.Method listReader = support.Reflect.method(AutonomyCompanionStore.class, "readSquareListMap",
+            org.json.JSONObject.class, String.class, java.util.Map.class);
+
+        pairReader.invoke(store, root, "pairs", pairs);
+        listReader.invoke(store, root, "lists", lists);
+        listReader.invoke(store, corrupt, "lists", lists);
+
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+            () -> pairReader.invoke(store, corrupt, "pairs", new java.util.HashMap<>()));
+
+        assertEquals(pairs, java.util.Collections.singletonMap(new TileKey("main", 2, 2), new TileKey("main", 3, 3)),
+            "a pair whose value is no square must go, and the good one stay");
+
+        java.util.Map<TileKey, java.util.List<TileKey>> expected = new java.util.LinkedHashMap<>();
+        expected.put(new TileKey("main", 1, 1), java.util.Collections.singletonList(new TileKey("main", 3, 3)));
+        expected.put(new TileKey("main", 4, 4), java.util.Collections.singletonList(new TileKey("main", 5, 5)));
+
+        assertEquals(lists, expected, "a list keeps its readable members, a single square reads as a list of one, and a"
+            + " list with none left goes");
+    }
+
     // captions
 
     /**

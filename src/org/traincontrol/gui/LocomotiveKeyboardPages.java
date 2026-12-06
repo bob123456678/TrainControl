@@ -98,7 +98,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Whether the page showing could be deleted: only an EMPTY one (later pages shift up), above the minimum. */
-    boolean canDeleteCurrentPage()
+    public boolean canDeleteCurrentPage()
     {
         if (ui.getNumLocMappings() <= MIN_LOC_MAPPINGS) return false;
         // Empty means no locomotive on it: clearing a page nulls the values but keeps the keys, so isEmpty() is false.
@@ -178,19 +178,19 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Puts the page showing on the page clipboard. */
-    void copyCurrentPage()
+    public void copyCurrentPage()
     {
         this.pageToCopy = ui.getLocMappingNumber();
     }
 
     /** Whether anything is on the page clipboard. */
-    boolean pageCopied()
+    public boolean pageCopied()
     {
         return this.pageToCopy != null;
     }
 
     /** Replaces the page showing with the copied one once the user says Yes over `over`; not on the copied page. */
-    void pasteCopiedPage(Component over)
+    public void pasteCopiedPage(Component over)
     {
         if (pageCopied() && ui.getLocMappingNumber() != this.pageToCopy)
         {
@@ -221,7 +221,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Fills the free keys of the page showing with the locomotives mapped nowhere, A to Z; event thread, later. */
-    void mapUnassignedLocomotives()
+    public void mapUnassignedLocomotives()
     {
         SwingUtilities.invokeLater(() ->
         {
@@ -384,7 +384,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Asks over `over` for the current page's name. */
-    void renameCurrentPage(Component over)
+    public void renameCurrentPage(Component over)
     {
         int page = ui.getLocMappingNumber();
         String input = JOptionPane.showInputDialog(over, I18n.f("page.ui.promptEnterPageName", page),
@@ -405,7 +405,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Empties the current page once the user says Yes over `over`. */
-    void clearCurrentPage(Component over)
+    public void clearCurrentPage(Component over)
     {
         javax.swing.SwingUtilities.invokeLater(() ->
         {

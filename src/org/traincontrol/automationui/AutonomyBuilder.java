@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.base.Accessory.accessorySetting;
@@ -539,19 +540,10 @@ public class AutonomyBuilder
 
         if (wanted != null)
         {
-            for (int copy = 0; copy < nodes.size(); copy++)
-            {
-                Node node = nodes.get(copy);
+            int copy = firstCopy(nodes, node -> facingOf(node) == wanted && !node.reverse && arrivalAllowed(node),
+                node -> facingOf(node) == wanted && arrivalAllowed(node));
 
-                if (facingOf(node) == wanted && !node.reverse && arrivalAllowed(node)) return copy;
-            }
-
-            for (int copy = 0; copy < nodes.size(); copy++)
-            {
-                Node node = nodes.get(copy);
-
-                if (facingOf(node) == wanted && arrivalAllowed(node)) return copy;
-            }
+            if (copy >= 0) return copy;
         }
 
         return startableCopy(nodes);
@@ -586,35 +578,19 @@ public class AutonomyBuilder
         // Matched on the facing each copy stands for, not its arrival side: those differ on a turning copy, so a facing
         // learned from a train that had just turned around would match no copy and put the locomotive on the copy
         // pointing the opposite way.  Among the copies facing that way, one trains may arrive at first, as `homeCopy`
-        // asks.
-        for (int copy = 0; copy < nodes.size(); copy++)
-        {
-            // The plain copy in preference to the turning one: a train standing where it MAY turn around has not turned
-            // yet
-            if (facingOf(nodes.get(copy)) == facing && !nodes.get(copy).reverse && arrivalAllowed(nodes.get(copy)))
-            {
-                return copy;
-            }
-        }
+        // asks.  The plain copy in preference to the turning one: a train standing where it MAY turn around has not
+        // turned yet.
+        int copy = firstCopy(nodes, node -> facingOf(node) == facing && !node.reverse && arrivalAllowed(node),
+            node -> facingOf(node) == facing && arrivalAllowed(node),
+            // And where none of those faces that way, a copy that faces it anyway: the copy is the direction, so a
+            // train stood on a copy facing the other way is dispatched along a route locked one way while its decoder
+            // drives it the other, and the next capture writes the wrong facing over the operator's.  A barred arrival
+            // bars stopping there, not standing there.  A copy autonomy cannot start from is refused with a sentence
+            // that says why.
+            node -> facingOf(node) == facing && !node.reverse,
+            node -> facingOf(node) == facing);
 
-        for (int copy = 0; copy < nodes.size(); copy++)
-        {
-            if (facingOf(nodes.get(copy)) == facing && arrivalAllowed(nodes.get(copy))) return copy;
-        }
-
-        // And where none of those faces that way, a copy that faces it anyway: the copy is the direction, so a train
-        // stood on a copy facing the other way is dispatched along a route locked one way while its decoder drives it
-        // the other, and the next capture writes the wrong facing over the operator's.  A barred arrival bars stopping
-        // there, not standing there.  A copy autonomy cannot start from is refused with a sentence that says why.
-        for (int copy = 0; copy < nodes.size(); copy++)
-        {
-            if (facingOf(nodes.get(copy)) == facing && !nodes.get(copy).reverse) return copy;
-        }
-
-        for (int copy = 0; copy < nodes.size(); copy++)
-        {
-            if (facingOf(nodes.get(copy)) == facing) return copy;
-        }
+        if (copy >= 0) return copy;
 
         // A square of one copy that records no facing is one place and holds a train facing either way
         // (`AutonomySession.pointNamedNow`).
@@ -633,17 +609,24 @@ public class AutonomyBuilder
      */
     private int startableCopy(List<Node> nodes)
     {
-        for (int copy = 0; copy < nodes.size(); copy++)
+        int copy = firstCopy(nodes, node -> !node.reverse && arrivalAllowed(node), this::arrivalAllowed);
+
+        return copy >= 0 ? copy : 0;
+    }
+
+    /** The first copy the first rule that accepts any copy accepts, the rules tried in order; -1 when none does. */
+    @SafeVarargs
+    private static int firstCopy(List<Node> nodes, Predicate<Node>... rules)
+    {
+        for (Predicate<Node> rule : rules)
         {
-            if (!nodes.get(copy).reverse && arrivalAllowed(nodes.get(copy))) return copy;
+            for (int copy = 0; copy < nodes.size(); copy++)
+            {
+                if (rule.test(nodes.get(copy))) return copy;
+            }
         }
 
-        for (int copy = 0; copy < nodes.size(); copy++)
-        {
-            if (arrivalAllowed(nodes.get(copy))) return copy;
-        }
-
-        return 0;
+        return -1;
     }
 
     /**
@@ -1119,31 +1102,20 @@ public class AutonomyBuilder
     }
 
     /**
-     * Every name this builder would emit, mapped back to its square.  uniqueNames() is not the whole answer once a tile
-     * is several Points; anything working backwards from a running configuration (the diagram monitor, the capture of
-     * where locomotives ended up) needs this or loses every split copy.
+     * Every name this builder would emit mapped back to its square, split copies included (uniqueNames() has none).
      */
     public Map<String, TileKey> tilesByName()
     {
-        Map<String, TileKey> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) -> out.put(name, square));
-
-        return out;
+        return byName(false, (square, base, node) -> square);
     }
 
     /**
-     * Every emitted name mapped to the name the square has.  The track diagram registers a station label under the
-     * caption written on it (the base name) and the running configuration may know that place as several Points, so
-     * anything pairing a Point with a label goes through this.  An unsplit Point maps to itself.
+     * Every emitted name mapped to its square's name, which a station label is registered under; an unsplit Point
+     * maps to itself.
      */
     public Map<String, String> baseNames()
     {
-        Map<String, String> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) -> out.put(name, base));
-
-        return out;
+        return byName(false, (square, base, node) -> base);
     }
 
     /**
@@ -1166,20 +1138,12 @@ public class AutonomyBuilder
     }
 
     /**
-     * Every emitted name mapped to the way a train standing on it is pointing, so a facing is learned rather than asked
-     * for: once autonomy has run, the Point a locomotive ended on says which way round it is.  Only split copies
-     * appear.
+     * Every emitted name mapped to the way a train standing on it points, so a facing is learned once autonomy has
+     * run.  Only split copies appear.
      */
     public Map<String, TilePorts.Side> facingByName()
     {
-        Map<String, TilePorts.Side> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) ->
-        {
-            if (node.arrival != null) out.put(name, facingOf(node));
-        });
-
-        return out;
+        return byName(true, (square, base, node) -> facingOf(node));
     }
 
     /**
@@ -1188,14 +1152,7 @@ public class AutonomyBuilder
      */
     public Map<String, TilePorts.Side> arrivalByName()
     {
-        Map<String, TilePorts.Side> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) ->
-        {
-            if (node.arrival != null) out.put(name, node.arrival);
-        });
-
-        return out;
+        return byName(true, (square, base, node) -> node.arrival);
     }
 
     /**
@@ -1226,6 +1183,25 @@ public class AutonomyBuilder
     private interface EmittedName
     {
         void visit(String name, TileKey square, String base, Node node);
+    }
+
+    /** A by-name value, from a square, its name and its copy. */
+    private interface EmittedValue<V>
+    {
+        V of(TileKey square, String base, Node node);
+    }
+
+    /** Emitted names (arrival copies only, if asked) mapped to their value, in build order. */
+    private <V> Map<String, V> byName(boolean arrivalsOnly, EmittedValue<V> value)
+    {
+        Map<String, V> out = new LinkedHashMap<>();
+
+        forEachEmittedName((name, square, base, node) ->
+        {
+            if (!arrivalsOnly || node.arrival != null) out.put(name, value.of(square, base, node));
+        });
+
+        return out;
     }
 
     /** Every Point this builder would emit, in the build's order, split copies included. */

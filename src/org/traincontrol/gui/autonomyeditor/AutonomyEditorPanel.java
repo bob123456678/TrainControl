@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -1503,7 +1504,7 @@ public class AutonomyEditorPanel extends JPanel
 
             boolean leftOut = session != null && session.getStore().getExcludedPages().contains(page);
 
-            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignLengths());
+            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignment.massAssignLengths());
 
             massAssign.setEnabled(piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0);
 
@@ -1519,7 +1520,8 @@ public class AutonomyEditorPanel extends JPanel
             int stationsToLimit = session == null ? 0 : session.stationsWithoutAMaximumOn(page).size();
 
             massAssignMaximum =
-                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"), () -> massAssignMaxTrainLengths());
+                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"),
+                    () -> massAssignment.massAssignMaxTrainLengths());
 
             massAssignMaximum.setEnabled(stationsToLimit > 0);
 
@@ -1535,7 +1537,8 @@ public class AutonomyEditorPanel extends JPanel
             // Never grayed, the count in its label (MT-533: *"This option should never be greyed out completely (show
             // the number of missing trains in parens)"*).
             massAssignTrains = item(
-                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure), () -> massAssignTrainLengths());
+                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure),
+                () -> massAssignment.massAssignTrainLengths());
 
             massAssignTrains.setName("massAssignTrainLengths");
 
@@ -3123,22 +3126,13 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  Public and static so it can be tested
-     * without the modal prompt.
-     * @param key the point property being written
-     * @param value the number typed
-     * @return the sentence to show, already translated, or null when the number is fine
+     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
      */
     public static String whyNotThisNumber(String key, int value)
     {
         if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
 
         return null;
-    }
-
-    void promptNumber(TileKey tile, String key, String promptKey, int unset)
-    {
-        prompts.promptNumber(tile, key, promptKey, unset);
     }
 
     String applyNumber(TileKey tile, String key, String entered, int unset)
@@ -4049,9 +4043,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * The home this exclusion list would break, or null: allowed, but shown rather than found at the end of a run
      * (MT-112).
-     * @param home the locomotive homed at this station, or null
-     * @param excluded the locomotives being shut out of it
-     * @return the home that would be broken, or null
      */
     public static String homeBrokenBy(String home, List<String> excluded)
     {
@@ -4060,10 +4051,6 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * The same, read in the list's mode (FR-121): a named home where it shuts out, an unnamed one where it allows only.
-     * @param home the station's home locomotive, or null
-     * @param chosen the locomotives the list names
-     * @param allowOnly whether the list names the only locomotives allowed
-     * @return the home that would be contradicted, or null
      */
     public static String homeBrokenBy(String home, List<String> chosen, boolean allowOnly)
     {
@@ -4075,10 +4062,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * What the home list offers (MT-112): "None", the station's current home if autonomy no longer runs it (or OK would
      * clear it unasked, a combo cannot preselect what it lacks), then the locomotives autonomy runs.
-     * @param none the label for "no home"
-     * @param placed the locomotives autonomy runs
-     * @param current the home this station has, or null
-     * @return what the list should offer, in order
      */
     public static List<String> homeChoices(String none, List<String> placed, String current)
     {
@@ -4194,24 +4177,27 @@ public class AutonomyEditorPanel extends JPanel
      */
     public void promptMaxTrainLengthFor(TileKey tile)
     {
-        if (heldByARun()) return;
+        if (!keyActsOn(tile, this::offersAMaximumTrainLength, "autosetup.ui.infoNotAStationHere")) return;
 
-        // A gesture in progress is put down first.
+        prompts.promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
+            "autolayout.ui.promptEnterMaxTrainLength", 0);
+    }
+
+    /** Whether a key may ask the menu's question `offers`; where it may not, it says why (else `nothingHere`). */
+    boolean keyActsOn(TileKey tile, Predicate<TileKey> offers, String nothingHere)
+    {
+        if (heldByARun()) return false;
+
         cancelPendingGesture();
 
-        if (!offersAMaximumTrainLength(tile))
-        {
-            if (tile != null && session != null && session.getGraph() != null)
-            {
-                say(hint, isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNotAStationHere"));
-            }
+        if (offers.test(tile)) return true;
 
-            return;
+        if (tile != null && session != null && session.getGraph() != null)
+        {
+            say(hint, I18n.t(isIgnored(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
         }
 
-        promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
-            "autolayout.ui.promptEnterMaxTrainLength", 0);
+        return false;
     }
 
     /**
@@ -4294,11 +4280,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
 
         return null;
-    }
-
-    void promptLinkName(TileKey tile)
-    {
-        prompts.promptLinkName(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
@@ -4482,11 +4463,6 @@ public class AutonomyEditorPanel extends JPanel
         say(hint, why);
 
         JOptionPane.showMessageDialog(owner(), why);
-    }
-
-    private String addGuardSignal(Guard guard, TileKey station, TileKey signal, boolean redraw)
-    {
-        return signalPairing.addGuardSignal(guard, station, signal, redraw);
     }
 
     String signalAddresses(List<AutonomyCompanionStore.GuardSignal> signals)
@@ -4973,7 +4949,7 @@ public class AutonomyEditorPanel extends JPanel
             Guard guard = signalForGuard;
 
             // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
-            String refused = addGuardSignal(guard, station, tile, true);
+            String refused = signalPairing.addGuardSignal(guard, station, tile, true);
 
             // Said before the list comes back over it (MT-505).
             if (refused != null) refuseGuard(refused);
@@ -6755,24 +6731,9 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    private void massAssignLengths()
-    {
-        massAssignment.massAssignLengths();
-    }
-
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";
     static final String MAXIMA_TITLE = "autosetup.ui.menuMassAssignMaxTrainLengths";
     static final String TRAINS_TITLE = "autosetup.ui.menuMassAssignTrainLengths";
-
-    private void massAssignMaxTrainLengths()
-    {
-        massAssignment.massAssignMaxTrainLengths();
-    }
-
-    private void massAssignTrainLengths()
-    {
-        massAssignment.massAssignTrainLengths();
-    }
 
     /** Whether a typed train length is one the railway takes: 1 to the locomotive menu's maximum. */
     public static boolean acceptsATrainLength(int units)
