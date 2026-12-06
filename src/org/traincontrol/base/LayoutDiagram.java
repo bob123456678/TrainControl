@@ -8,6 +8,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.traincontrol.util.Util;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -1060,7 +1061,7 @@ public class LayoutDiagram
                         idText = null;
                     }
                 }
-                else if (inPage && trimmed.toLowerCase(java.util.Locale.ROOT).startsWith(".id="))
+                else if (inPage && Util.foldCase(trimmed).startsWith(".id="))
                 {
                     idText = trimmed.substring(4);
                 }
@@ -1130,7 +1131,7 @@ public class LayoutDiagram
                 String key = trimmed.substring(1);
 
                 // The name keys this map and the id is reissued each write, so neither is put back.
-                if (key.toLowerCase(java.util.Locale.ROOT).startsWith("id=")) continue;
+                if (Util.foldCase(key).startsWith("id=")) continue;
 
                 if (key.toLowerCase().startsWith("name="))
                 {
@@ -1191,7 +1192,7 @@ public class LayoutDiagram
 
                 if (!trimmed.startsWith("."))
                 {
-                    if (modelled.contains(trimmed.toLowerCase(java.util.Locale.ROOT)))
+                    if (modelled.contains(Util.foldCase(trimmed)))
                     {
                         current = null;
                     }

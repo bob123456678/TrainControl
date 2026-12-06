@@ -1,6 +1,7 @@
 package org.traincontrol.marklin;
 
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import org.traincontrol.base.Accessory;
@@ -199,7 +200,7 @@ public class MarklinAccessory extends Accessory
                 this.network.logf(
                     "acc.setting",
                     this.getName(),
-                    switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase()
+                    switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase(Locale.ROOT)
                 );
             }
         }

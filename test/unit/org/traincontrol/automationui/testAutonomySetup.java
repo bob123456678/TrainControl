@@ -28,6 +28,8 @@ public class testAutonomySetup
         String atomicRefused;
         int saves;
         int folds;
+        int writes;
+        boolean insideWrite;
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
         @Override
@@ -77,6 +79,21 @@ public class testAutonomySetup
         {
             return null;
         }
+
+        @Override
+        public <T> T write(java.util.function.Supplier<T> task)
+        {
+            writes++;
+            insideWrite = true;
+            try
+            {
+                return task.get();
+            }
+            finally
+            {
+                insideWrite = false;
+            }
+        }
     }
 
     private AutonomySession session;
@@ -94,7 +111,7 @@ public class testAutonomySetup
         session.initialize("Main");
         session.getStore().setPointName(ashby, "Ashby");
         host = new Stub();
-        setup = AutonomySetup.over(session, host);
+        setup = AutonomySetup.over(() -> session, host);
     }
 
     private static void refused(Runnable write, Class<? extends RuntimeException> type, String message)
@@ -348,5 +365,77 @@ public class testAutonomySetup
 
         assertEquals(a.getExitGuards(), Collections.singletonList("88"));
         assertTrue(a.getEntryGuards().isEmpty(), "a refused entry guard was kept");
+    }
+
+    /**
+     * A read fetches the session once and is made through the host, where writes are made: a window that changes its
+     * session during the read cannot give it one session's squares and another's names (FR-327).
+     *
+     * MUTATION: in `AutonomySetup.getStationNames`, fetch the session again for each square and the read fails; in
+     * `AutonomySetup.read`, fetch the session before `host.write` and the read fails.
+     */
+    @Test
+    public void testAReadSeesOneSessionWhereTheWritesAreMade() throws Exception
+    {
+        AutonomySession first = session;
+        switchLayoutTo(null, ashby);
+        int[] fetches = {0};
+        boolean[] fetchedOutside = {false};
+        AutonomySetup switching = AutonomySetup.over(() ->
+        {
+            fetchedOutside[0] |= !host.insideWrite;
+            return fetches[0]++ == 0 ? first : session;
+        }, host);
+
+        assertEquals(switching.getStationNames(), Collections.singletonList("Ashby"), "the read mixed two sessions");
+        assertEquals(fetches[0], 1, "the read fetched the session more than once");
+        assertEquals(host.writes, 1, "the read was not made through the host");
+        assertFalse(fetchedOutside[0], "the read fetched its session outside the host's write");
+
+        AutonomySetup.Station ashbyNow = AutonomySetup.over(() -> first, host).station("Ashby");
+        ashbyNow.getPriority();
+        AutonomySetup.over(() -> first, host).getMinDelay();
+        assertEquals(host.writes, 4, "a station's read or a setting's read was not made through the host");
+    }
+
+    private void switchLayoutTo(String name, TileKey square) throws Exception
+    {
+        File folder = Files.createTempDirectory("fr327b").toFile();
+        folder.deleteOnExit();
+        session = new AutonomySession(folder);
+        session.open(Collections.emptyList());
+        session.initialize("Main");
+        if (name != null) session.getStore().setPointName(square, name);
+    }
+
+    /**
+     * A Station kept across a layout switch never writes to the square it first named: it follows its name to the new
+     * layout's square, and is refused where the name is gone or two squares have it.
+     *
+     * MUTATION: in `AutonomySetup.Station.tile`, keep the first square found and the write lands on the other station.
+     */
+    @Test
+    public void testAKeptStationFollowsItsNameAfterALayoutSwitch() throws Exception
+    {
+        AutonomySetup.Station kept = setup.station("Ashby");
+        TileKey moved = new TileKey("Q", 2, 3);
+
+        switchLayoutTo("Brook", ashby);
+        session.getStore().setPointName(moved, "Ashby");
+        kept.setPriority(4);
+        assertEquals(kept.getPriority(), 4);
+        assertEquals(AutonomySetup.over(() -> session, host).station("Brook").getPriority(), 0);
+
+        switchLayoutTo("Brook", ashby);
+        refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
+        assertEquals(AutonomySetup.over(() -> session, host).station("Brook").getPriority(), 0);
+
+        switchLayoutTo(null, ashby);
+        refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
+
+        switchLayoutTo("Ashby", ashby);
+        session.getStore().setPointName(moved, "ashby");
+        refused(() -> kept.setPriority(5), IllegalStateException.class,
+            I18n.f("autosetup.api.errorTwoStationsOneName", "Ashby", "P 1,1", "Q 2,3"));
     }
 }

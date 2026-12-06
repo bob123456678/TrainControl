@@ -480,6 +480,7 @@ Tab icons provided by Freepik.
             - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
             - When the autonomy editor asks you to click something on the diagram, such as a guard signal, the prompt now shows just under the diagram instead of at the bottom of a large window.
             - `Station Settings` can now show what's allowed for the locomotives you pick: click the pencil beside `Information for`, over the table, to tick one or more.
+            - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
@@ -488,10 +489,11 @@ Tab icons provided by Freepik.
         - Autonomy
             - Fixed a bug where the trains did not stop when you pressed `Graceful Stop` right after pressing `Start Autonomous Operation`.
             - Fixed a bug where autonomy and the timetable could both run at once when you pressed `Start Autonomous Operation` and `Execute Timetable` at almost the same moment.
+            - Fixed a bug where `Station Settings` could still grow one line taller after it appeared when a table cell answered differently for the two sides.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
         - Interface
-            - Fixed a bug where some track pieces showed no picture in the track diagram, and some route commands typed in capital letters were refused, when the computer language was set to Turkish.
+            - Fixed a bug where some track pieces showed no picture in the track diagram, some route commands typed in capital letters were refused, and a three-way switch's straight and right settings were not translated in the route editor, when the computer language was set to Turkish.
             - Fixed a bug where route commands for locomotive speed, functions and automatic running were refused when you typed them in capital letters in the route editor.
 * v3.1.5 [12/05/2026]
     - New Features

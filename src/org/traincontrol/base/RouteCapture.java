@@ -76,7 +76,7 @@ public final class RouteCapture
 
         if (comma < 0) return 1;
 
-        String prefix = line.substring(0, comma).trim().toLowerCase(java.util.Locale.ROOT);
+        String prefix = org.traincontrol.util.Util.foldCase(line.substring(0, comma).trim());
 
         if (RouteCommand.LOC_FUNC_PREFIX.equals(prefix)) return 3;
 

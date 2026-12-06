@@ -4451,14 +4451,29 @@ public class Layout
      */
     public StandingRules standingRulesAt(java.util.Collection<String> copies, java.util.Collection<Locomotive> trains)
     {
-        List<Point> found = new ArrayList<>();
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations, trains).at(found);
+    }
 
-        for (String name : copies)
+    /**
+     * How many lines each row of `standingRulesAt` may draw, for any trains chosen, read from these copies' settings
+     * without a route search (D367); none where no copy is on this railway.
+     */
+    public Map<StandingRules.Row, Integer> standingLinesAt(java.util.Collection<String> copies)
+    {
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? new HashMap<>()
+            : new LayoutStandingRules(this, layoutExplanations, java.util.Collections.<Locomotive>emptyList()).lines(found);
+    }
+
+    private List<Point> pointsNamed(java.util.Collection<String> names)
+    {
+        List<Point> found = new ArrayList<>();
+        for (String name : names)
         {
             if (this.getPoint(name) != null) found.add(this.getPoint(name));
         }
-
-        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations, trains).at(found);
+        return found;
     }
 
     /** The standing bar on this square, for no train in particular, or null. */
@@ -8735,11 +8750,22 @@ public class Layout
                 Point.ALLOW_ONLY_LISTED.equals(cell.optString(Point.EXCLUDED_LOCS_MODE, null)));
         }
 
-        /** A point's guards, each accessory created where the program has none yet, as a route command's is (D380). */
+        /** A point's guards, each accessory created where the program has none yet (D380); one it cannot read is logged and left out. */
         private List<String> guards(JSONObject point, String key) throws Exception
         {
-            List<String> names = oneOrMany(point, key);
-            for (String name : names) Edge.validateConfigCommand(name, Accessory.accessorySetting.GREEN.toString(), control);
+            List<String> names = new ArrayList<>();
+            for (String name : oneOrMany(point, key))
+            {
+                try
+                {
+                    Edge.validateConfigCommand(name, Accessory.accessorySetting.GREEN.toString(), control);
+                    names.add(name);
+                }
+                catch (Exception e)
+                {
+                    control.logf("autolayout.errorEdgeAccessoryCouldNotBeAdded", name, e.getMessage());
+                }
+            }
             return names;
         }
 

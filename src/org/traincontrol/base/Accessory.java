@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
 
 /**
  * Abstract switch/signal class
@@ -314,7 +315,7 @@ abstract public class Accessory
         {
             for (Accessory.accessorySetting a : Accessory.accessorySetting.values())
             {
-                if (setting.trim().toLowerCase(Locale.ROOT).equals(a.toString().toLowerCase(Locale.ROOT))) return a;
+                if (Util.foldCase(setting.trim()).equals(a.toString().toLowerCase(Locale.ROOT))) return a;
             }
         }
         
@@ -330,9 +331,8 @@ abstract public class Accessory
         accessorySetting read = stringToAccessorySetting(setting);
 
         if (read == accessorySetting.RED || read == accessorySetting.TURN) return true;
-
         if (read == accessorySetting.GREEN || read == accessorySetting.STRAIGHT) return false;
-        
+
         throw new Exception(
             I18n.f("acc.invalidAccessorySetting", setting == null ? null : setting.trim().toLowerCase(Locale.ROOT))
         );
@@ -348,7 +348,7 @@ abstract public class Accessory
         {
             for (Accessory.accessoryType a : Accessory.accessoryType.values())
             {
-                if (type.trim().toLowerCase(Locale.ROOT).equals(a.toString().toLowerCase(Locale.ROOT)))
+                if (Util.foldCase(type.trim()).equals(a.toString().toLowerCase(Locale.ROOT)))
                 {
                     return a;
                 }
@@ -383,7 +383,7 @@ abstract public class Accessory
     public static String accessoryTypeToPrettyString(accessoryType type)
     {
         String str = type.toString();
-        return str.substring(0, 1).toUpperCase() + str.substring(1).toLowerCase();
+        return str.substring(0, 1).toUpperCase() + str.substring(1).toLowerCase(Locale.ROOT);
     } 
         
     /**
@@ -445,7 +445,7 @@ abstract public class Accessory
     {                       
         return accessoryTypeToPrettyString(type) + " " + address + 
                 getProtocolStringForName(protocol)  
-                + "," + switchedToAccessorySetting(setting, type).toString().toLowerCase();
+                + "," + switchedToAccessorySetting(setting, type).toString().toLowerCase(Locale.ROOT);
     }
     
     @Override
@@ -453,7 +453,7 @@ abstract public class Accessory
     {
         return 
             "Accessory \"" + this.name + "\" (" + accessoryTypeToPrettyString(this.getType()) + ")\n" + 
-            "State: " + switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase();
+            "State: " + switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase(Locale.ROOT);
     }
     
     public static boolean isValidAddress(int addr, accessoryDecoderType protocol)

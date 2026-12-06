@@ -677,6 +677,39 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * An import refused for its name keeps a page renumber reported, so a save still declines to tidy (MT-135).
+     *
+     * MUTATION: in `AutonomyCompanionStore.importBundle`, drop the `putAll` that puts `pageIdConflicts` back and the
+     * renumber is forgotten.
+     */
+    @Test
+    public void testARefusedImportKeepsThePageRenumberReported() throws IOException
+    {
+        store.setPageIds(pageIds("Yard", "2"));
+        store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
+        store.createConfiguration("Default", null);
+        store.save();
+        AutonomyCompanionStore reloaded = reloadedUnder(pageIds("Main Line", "2", "Yard", "3"));
+        reloaded.createConfiguration("Night: Yard", null);
+        assertTrue(reloaded.isPageNumberingSuspect(), "precondition: the renumber was read");
+
+        org.json.JSONObject file = new org.json.JSONObject().put("configuration", new org.json.JSONObject())
+            .put("shared", new org.json.JSONObject().put("names", new org.json.JSONObject()));
+        try
+        {
+            reloaded.importBundle("Night_ Yard", file);
+            fail("precondition: the import was not refused");
+        }
+        catch (AutonomyCompanionStore.NameSharesAFile refused)
+        {
+            // The refusal under test
+        }
+
+        assertTrue(reloaded.isPageNumberingSuspect(),
+            "a refused import forgot the page renumber: the warning goes and the next save prunes");
+    }
+
+    /**
      * A renumbered page's settings follow the PAGE, not the number.  The test above pins that a renumber is REPORTED;
      * this pins where the settings go: `fromStored` must not resolve every stored id through the current index, or a
      * page of settings is handed to whatever track holds that number now (MT-135).
@@ -1916,6 +1949,50 @@ public class testAutonomyDiagramStore
             "the failed import left its configuration behind. Its placements, homes and exclusions "
             + "refer to points the rollback has just taken away, and it is offered in the list like "
             + "any other (UR-10)");
+    }
+
+    /**
+     * An import that fails anywhere, here at the shared half's page record after the configuration went in, leaves the
+     * setup as it was: a new name is not left behind, and a configuration it would replace keeps what it held.
+     *
+     * MUTATION: in `AutonomyCompanionStore.importBundle`, return `mergeBundle` without the rollback and the
+     * configuration is left half imported.
+     */
+    @Test
+    public void testAnImportThatFailsAnywhereLeavesTheConfigurationsAsTheyWere() throws IOException
+    {
+        store.setPointName(new TileKey("Main", 1, 1), "Mine");
+        store.createConfiguration("Kept", null);
+        store.createConfiguration("Theirs", null);
+
+        for (String name : new String[] {"Theirs", "Broken"})
+        {
+            org.json.JSONObject before = store.snapshotSetup();
+            org.json.JSONObject bundle = new org.json.JSONObject();
+            bundle.put(AutonomyCompanionStore.EXPORT_CONFIGURATION,
+                new org.json.JSONObject().put("name", "Incoming").put("note", "the file's"));
+            bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new org.json.JSONObject()
+            {
+                @Override
+                public org.json.JSONObject optJSONObject(String key)
+                {
+                    throw new IllegalStateException("a failure forced inside the import");
+                }
+            });
+
+            try
+            {
+                store.importBundle(name, bundle);
+                fail("the forced failure did not happen, so nothing below tests anything");
+            }
+            catch (IllegalStateException expected)
+            {
+                // the panel reports this as "import unreadable"
+            }
+
+            assertTrue(before.similar(store.snapshotSetup()), "the failed import as " + name + " changed the setup: "
+                + before + " became " + store.snapshotSetup());
+        }
     }
 
     /**

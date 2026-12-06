@@ -11,7 +11,7 @@ import support.Components;
 
 /**
  * `ChosenTrainsPicker` on its own (FR-325), with no window: General and the ticks, Find, and what Another Locomotive...
- * offers and adds.  Its integration test is `ui.testStationSettingsWindow.testInformationForAnswersForTheTrainsPicked`.
+ * offers and adds.  Its integration tests are in `ui.testStationSettingsWindow`, which also opens the long list.
  */
 public class testChosenTrainsPicker
 {
@@ -125,6 +125,20 @@ public class testChosenTrainsPicker
         assertTrue(ticked(picker, "trainsFor.train.EN57-203"), "the pick is not ticked");
         assertFalse(ticked(picker, "trainsFor.general"), "General stays ticked after a pick");
         assertEquals(picker.chosen(), Arrays.asList("ICE 3", "BN Lights", "EN57-203"), "the trains chosen, in order");
+    }
+
+    /**
+     * The list scrolls 16 pixels a step, as the program's other lists do, so the mouse wheel moves it normally
+     * (final316 C3).
+     *
+     * MUTATION: drop the unit increment in the `ChosenTrainsPicker` constructor, and this fails.
+     */
+    @Test
+    public void testTheListScrollsAsTheOtherListsDo() throws Exception
+    {
+        javax.swing.JScrollPane scroll = Components.inside(picker(Collections.emptyList()), javax.swing.JScrollPane.class);
+
+        assertEquals(scroll.getVerticalScrollBar().getUnitIncrement(), 16);
     }
 
     /**

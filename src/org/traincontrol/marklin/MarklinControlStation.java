@@ -3006,7 +3006,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
      *
      * A signal and a switch are one physical decoder, but only the name the accessory was created as is registered;
      * without the fallback a route or autonomy edge naming the other one never commands it.  Only the type prefix is
-     * swapped.  Never creates anything.
+     * swapped.  A name with a Turkish dotless or dotted i, as a Turkish setting writes them, is read as its ASCII
+     * spelling first.  Never creates anything.
      */
     @Override
     public final MarklinAccessory getAccessoryByName(String name)
@@ -3015,6 +3016,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (accessory != null || name == null) return accessory;
 
+        String ascii = name.replace('\u0131', 'i').replace('\u0130', 'I');
+        if (!ascii.equals(name) && (accessory = this.accDB.getByName(ascii)) != null) return accessory;
+        name = ascii;
         String switchPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH);
         String signalPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL);
 
@@ -4723,11 +4727,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     {
         if (view instanceof TrainControlUI)
         {
-            TrainControlUI ui = (TrainControlUI) view;
-            AutonomySession session = ui.getAutonomySession();
-            if (session == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
-                ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
-            return AutonomySetup.over(session, new SetupHost(ui));
+            SetupHost host = new SetupHost((TrainControlUI) view);
+            host.session();
+            return AutonomySetup.over(host::session, host);
         }
 
         String folder;
@@ -4750,7 +4752,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         session.setTrainLengthSource(name -> getLocByName(name) == null ? null : getLocByName(name).getTrainLength());
         session.setLocomotiveSource(this::getLocByName);
-        return AutonomySetup.over(session, new SetupHost(null));
+        return AutonomySetup.over(() -> session, new SetupHost(null));
     }
 
     /** The setup's answers: the window's where there is one (`ui` not null), else this station's alone. */
@@ -4815,6 +4817,35 @@ public class MarklinControlStation implements ViewListener, ModelListener
         public ViewListener model()
         {
             return MarklinControlStation.this;
+        }
+
+        /** With the window, on the event thread, where the window reads the session. */
+        @Override
+        public <T> T write(Supplier<T> task)
+        {
+            if (ui == null) return task.get();
+            try
+            {
+                return onTheEventThread(task);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+
+        /** The window's session as it is now, built on the event thread where it has none yet; refused where it has none. */
+        AutonomySession session()
+        {
+            AutonomySession now = ui.autonomySession();
+            return now != null ? now : write(() ->
+            {
+                AutonomySession built = ui.getAutonomySession();
+                if (built == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
+                    ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
+                return built;
+            });
         }
 
         /** Runs `task` on the event thread with the window; nothing without one. */

@@ -204,6 +204,19 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
+    /** Room for the lines each row may draw (`Layout.standingLinesAt`), so no answer grows the window (D367). */
+    void keepRoomFor(Map<Row, Integer> lines)
+    {
+        int[] heights = new int[1 + Row.values().length];
+        for (Map.Entry<Row, Integer> each : lines.entrySet())
+        {
+            heights[1 + each.getKey().ordinal()] = each.getValue() < 2 ? 0
+                : each.getValue() * line(Answer.YES, "X").getPreferredSize().height + cellGap().top + cellGap().bottom;
+        }
+        ((GridBagLayout) table.getLayout()).rowHeights = heights;
+        table.revalidate();
+    }
+
     private static Insets cellGap()
     {
         return new Insets(5, 8, 5, 8);
@@ -313,7 +326,6 @@ final class StationMatrixPanel extends JPanel
 
         Map<String, Cell> auto = rules == null ? null : rules.cells(row, false);
         Map<String, Cell> hand = rules == null ? null : rules.cells(row, true);
-
         String name = I18n.t(labelKey);
 
         c.gridx = 1;

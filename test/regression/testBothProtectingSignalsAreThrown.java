@@ -17,6 +17,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
+import static support.Fixtures.underTurkish;
 
 /**
  * A platform with two protecting signals throws BOTH of them (MT-023): they are commanded together and show the same
@@ -657,6 +658,71 @@ public class testBothProtectingSignalsAreThrown
     }
 
     /**
+     * A railway written under a Turkish language setting keeps the word "straight" and reads back valid (final316 B2).
+     *
+     * MUTATION: lowercase with the default locale in `Edge.toJSON`, and this fails.
+     */
+    @Test
+    public void testARailwayWrittenUnderATurkishSettingReadsBack() throws Exception
+    {
+        Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "straight"), model);
+
+        assertTrue(layout.isValid(), "precondition: the layout is invalid: " + Layout.getLastError());
+
+        underTurkish(() ->
+        {
+            String written = layout.toJSON();
+            assertTrue(written.contains("\"straight\""), "the switch's setting is not written as straight: " + written);
+            assertTrue(Layout.fromJSON(written, model).isValid(), "invalid under tr-TR: " + Layout.getLastError());
+            return null;
+        });
+    }
+
+    /**
+     * A railway 3.1.5 wrote under a Turkish language setting, a switch set "stra\u0131ght", is read as before in any
+     * language (final316 C4).  Its accessory names are found by name, as before.
+     *
+     * MUTATION: drop the Turkish I from `Util.foldCase`, and this fails.
+     */
+    @Test
+    public void testARailwayAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
+    {
+        java.util.concurrent.Callable<Object> check = () ->
+        {
+            Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "stra\u0131ght"), model);
+            assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /**
+     * The same railway with the accessory named as 3.1.5 wrote it under a Turkish setting, "Sw\u0131tch 5": it reads,
+     * and the switch at that address is the one the program already had.
+     *
+     * MUTATION: drop the ASCII retry from `MarklinControlStation.getAccessoryByName`, and this fails.
+     */
+    @Test
+    public void testAnAccessoryNameAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
+    {
+        Accessory before = model.getAccessoryByName("Switch 5");
+
+        Layout layout = Layout.fromJSON(withASwitchCommand("Sw\u0131tch 5", "stra\u0131ght"), model);
+
+        assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
+        assertSame(model.getAccessoryByName("Switch 5"), before, "the accessory at 5 was replaced");
+    }
+
+    /** The layout below with the edge setting one accessory. */
+    private String withASwitchCommand(String accessory, String state)
+    {
+        return twoSignalLayout().replace("\"length\": 1}",
+            "\"length\": 1, \"commands\": [{\"acc\": \"" + accessory + "\", \"state\": \"" + state + "\"}]}");
+    }
+
+    /**
      * A layout with one platform guarded at each end.  The s88 numbers and the run-wide delays are here because
      * `fromJSON` invalidates the WHOLE layout over a missing one, which reads like the signals having been dropped.
      */
@@ -706,6 +772,24 @@ public class testBothProtectingSignalsAreThrown
         {
             layout.getPoint("PLATFORM").setLocomotive(null);
         }
+    }
+
+    /**
+     * A guard name the program cannot read, from a file written by hand, is logged and left out; the configuration
+     * stays valid and the readable guard is kept, as before D380.
+     *
+     * MUTATION: in `Layout`'s `guards`, rethrow instead of logging and the layout is invalid.
+     */
+    @Test
+    public void testAGuardNameThatDoesNotParseIsLeftOutAndTheLayoutStaysValid() throws Exception
+    {
+        Layout layout = Layout.fromJSON(twoSignalLayout().replace("\"" + far.getName() + "\"", "\"Semaphore North\"")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Semaphore South\""), model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+        assertEquals(layout.getPoint("PLATFORM").getProtectingSignals(), Arrays.asList(near.getName()),
+            "the readable guard was not kept, or the unreadable one was");
+        assertTrue(layout.getPoint("APPROACH").getEntrySignals().isEmpty(), "the unreadable entry guard was kept");
     }
 
     // ------------------------------------------------------------------------------------ FR-096: the entry guard

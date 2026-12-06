@@ -39,6 +39,15 @@ public class Conversion
         return String.format("%d:%02d", h,m);
     }
     
+    public static String convertSecondsToDate(long timestamp)
+    {
+        if (timestamp == 0) return I18n.f("ui.never");
+        
+        LocalDateTime i = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime();
+         
+        return i.toString().split("T")[0];
+    }
+    
     public static String convertSecondsToDatetime(long timestamp)
     {
         if (timestamp == 0) return I18n.f("ui.never");

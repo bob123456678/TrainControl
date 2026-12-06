@@ -728,7 +728,7 @@ public class RouteCommand implements java.io.Serializable
     private static RouteCommand parseLine(String line, boolean extractAccessoryType) throws Exception
     {
         line = line.trim();
-        String lower = line.toLowerCase(java.util.Locale.ROOT);
+        String lower = Util.foldCase(line);
 
         // Case does not decide whether a command is a command.  Forgiving cannot break a file this program wrote, since
         // the exporter emits the canonical casing.
@@ -750,7 +750,7 @@ public class RouteCommand implements java.io.Serializable
         }
         else if (line.toLowerCase().startsWith((COMMAND_ROUTE_PREFIX).toLowerCase()))
         {
-            String routeName = line.replaceFirst(COMMAND_ROUTE_PREFIX, "").trim();
+            String routeName = line.substring(COMMAND_ROUTE_PREFIX.length()).trim();
             
             if ("".equals(routeName))
             {
@@ -761,7 +761,7 @@ public class RouteCommand implements java.io.Serializable
             
             return RouteCommand.RouteCommandRoute(routeName);
         }
-        else if (line.toLowerCase(java.util.Locale.ROOT).startsWith((LOC_DIRECTION_PREFIX + ",").toLowerCase())) 
+        else if (lower.startsWith(LOC_DIRECTION_PREFIX + ","))
         {
             String[] parts = line.split(",");
 
@@ -900,7 +900,7 @@ public class RouteCommand implements java.io.Serializable
             // Switch 1
             // 1 dcc
             // 1
-            String regex = "^([A-Za-z]*)\\s*([0-9]+)\\s*([A-Za-z0-9]*)$";
+            String regex = "^([A-Za-z\u0130\u0131]*)\\s*([0-9]+)\\s*([A-Za-z0-9]*)$";
 
             // Compile the pattern
             Pattern pattern = Pattern.compile(regex);
