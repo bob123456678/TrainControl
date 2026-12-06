@@ -4820,7 +4820,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
         @Override
         public boolean simulating()
         {
-            return hasAutoLayout() && getAutoLayout().isSimulate();
+            Layout railway = getAutoLayoutIfLoaded();
+            return railway != null && railway.isSimulate();
         }
 
         @Override
