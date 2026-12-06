@@ -2432,7 +2432,6 @@ public class Layout
                 return refuse(loc, path, logFailures, I18n.f("autolayout.errorEdgeOccupied", placeNameOf(e)));
             }
 
-            // The same edge going in the opposite direction
             Edge back = this.getEdge(e.getOppositeName());
 
             if (back != null && back.isOccupied(loc))
@@ -2447,19 +2446,16 @@ public class Layout
                     placeNameOf(e.getStart())));
             }
 
-            // Terminus stations may only be at the end of a path
             if (e.getStart().isTerminus() && !e.getStart().equals(path.get(0).getStart()))
             {
                 return refuse(loc, path, logFailures, I18n.f("autolayout.errorIntermediateTerminusStation"));
             }
 
-            // Inactive points not allowed in auto running
             if (this.isAutoRunning() && (!e.getStart().isActive() || !e.getEnd().isActive()))
             {
                 return refuse(loc, path, logFailures, I18n.f("autolayout.errorInactivePointInAutoRun"));
             }
 
-            // Starting point is not a station - do not pick it in fully autonomous mode
             if (this.isAutoRunning() && !e.getStart().isDestination() && e.getStart().equals(path.get(0).getStart()))
             {
                 return refuse(loc, path, logFailures, I18n.f("autolayout.errorStartWithNonStation"));
@@ -2599,8 +2595,7 @@ public class Layout
 
         EdgeConfigurationState validity = previewConfiguration(path);
 
-        // Invalid state means the commands conflicted, or referenced an accessory we do not have -
-        // either way this path would not work as intended, so it must not be offered
+        // Conflicting commands, or an accessory we lack: the path would not work, so it is not offered.
         if (!validity.configIsValid)
         {
             return refuse(loc, path, logFailures, validity.errorMessage != null ? validity.errorMessage
@@ -4117,10 +4112,7 @@ public class Layout
         return milestones.get(milestones.size() - 1);
     }
        
-    /**
-     * Picks a random (valid and unoccupied) path for a given locomotive
-     * and returns the path
-     */
+    /** A clear path for the locomotive by the path preference, or null. */
     public List<Edge> pickPath(Locomotive loc)
     {
         if (loc.isAutonomyPaused()) return null;
@@ -4134,20 +4126,18 @@ public class Layout
             // Equal, always, for the rule that ignores priority (OB-156), so the shuffle survives untouched.
             if (this.pathPreference == PathPreference.RANDOM_ANY_STATION) return 0;
 
-            // Random order if equivalent
             if (p1.getPriority() == p2.getPriority())
             {
                 return 0;
             }
 
-            // Points with higher priority will come first
             return p2.getPriority() < p1.getPriority() ? -1 : 1;
         });
 
         for (Point standing : this.points.values())
         {
             if (loc.equals(standing.getCurrentLocomotive()) 
-                    && standing.isActive() && standing.isDestination() // not needed from a validation perspective, but will speed things up
+                    && standing.isActive() && standing.isDestination()
             )
             {
                 Point start = setsOffFrom(standing, loc);
@@ -4179,7 +4169,6 @@ public class Layout
                     {
                         try 
                         {
-                            // If the first shortest path is invalid, check all alternatives                            
                             List<Edge> path;
                             List<List<Edge>> seenPaths = new LinkedList<>();
 
@@ -5000,13 +4989,11 @@ public class Layout
                 List<Edge> path;
                 List<List<Edge>> seenPaths = new LinkedList<>();
 
-                // If the first shortest path is invalid, check all alternatives
                 do
                 {
                     path = this.bfs(start, end, seenPaths, false, goingHome);
 
                     if (path != null && clear.test(path) && take.test(path)) return true;
-                    // Get another path other than the one we just saw
                     if (path != null) seenPaths.add(path);
                 } while (path != null);
             }
