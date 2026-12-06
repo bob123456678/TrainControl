@@ -761,9 +761,9 @@ public class testTheEditorSaysWhatItsToolsDo
 
     /**
      * A guard that already guards another station is taken, as shared guards are by design, and the notice names the
-     * station it also guards: picked on the diagram, on the line; typed by address, in the popup.
+     * station it also guards, picked on the diagram or typed by address; a typed one raises no popup for it.
      *
-     * MUTATION: drop the `alsoGuards` sentence from `EditorSignals.addGuardSignal` and `pairSignalsByAddress`.
+     * MUTATION: drop the `alsoGuards` sentence from `EditorSignals.addGuardSignal`.
      */
     @Test
     public void testAGuardOfAnotherStationIsSaidToBeShared() throws Exception
@@ -798,9 +798,10 @@ public class testTheEditorSaysWhatItsToolsDo
             javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, I18n.t("autosetup.ui.menuPairSignal"));
             javax.swing.JOptionPane popup = typeTheAddress(window, privately(panel, "addressOf", SIGNAL_87));
 
-            assertNotNull(popup, "a typed guard of another station raised no popup saying so");
-            assertEquals(dismiss(popup), plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_87),
-                name)), "the popup does not say the typed guard also guards " + name + ", and only that");
+            assertNull(popup, "a typed guard nothing refuses raised a popup");
+            said = plain(support.Components.onTheEventThread(() -> hintOf(panel)));
+            assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_87),
+                name))), "the notice does not end saying the typed guard also guards " + name + ", and only it: " + said);
             assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
         }
         finally
@@ -965,7 +966,7 @@ public class testTheEditorSaysWhatItsToolsDo
             buttonIn(asked, javax.swing.UIManager.getString("OptionPane.okButtonText")).doClick();
         });
 
-        return awaitAnOptionPane(asked, 5000);
+        return awaitAnOptionPane(asked, 2000);
     }
 
     private static final TileKey SIGNALLED = new TileKey("main", 1, 1);

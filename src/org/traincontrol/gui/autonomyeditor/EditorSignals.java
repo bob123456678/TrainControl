@@ -428,8 +428,6 @@ final class EditorSignals
             if (why != null) trouble.add(why);
             else if (editor.session.isSwitchAddress(signal, editor.parentWindow() == null ? null
                 : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", label(signal)));
-            String also = why == null ? alsoGuards(signal, station) : null;
-            if (also != null) trouble.add(also);
         }
         if (any) editor.refresh();
         if (!trouble.isEmpty()) say(window, String.join("\n", trouble));
