@@ -285,15 +285,8 @@ public class AutonomyOverlayToggle extends JPanel
         // White, with the strip behind it carrying the color (MT-173).
         run.setBackground(fixing ? Color.WHITE : source.getBackground());
 
-        // Held to the checkbox's height, or the strip's tallest child pushes it down.  Cleared first: a preferred size
-        // read after setting one is just what was set.
-        run.setPreferredSize(null);
-
-        Dimension wanted = run.getPreferredSize();
-
-        // The page's own button height (OB-313): the checkbox's font follows display scaling, the page's buttons do
-        // not.
-        run.setPreferredSize(new Dimension(wanted.width, BUTTON_HEIGHT));
+        // The page's own button height (OB-313), not the checkbox's: its font follows display scaling.
+        holdToButtonHeight(run);
 
         // Grayed, not gone, while the stop it carries is being carried out (OB-143): requestStopAutonomy throws "stop
         // already issued" at this moment, so refusing the click says it without a dialog.
@@ -337,20 +330,28 @@ public class AutonomyOverlayToggle extends JPanel
 
         button.setFont(start != null ? start.getFont() : AutonomyConfigurationsPanel.FONT_BOLD);
         button.setMargin(BUTTON_MARGIN);
-
-        // Cleared first: asking a component its preferred size after setting one reads back what was set
-        button.setPreferredSize(null);
-
-        Dimension wanted = button.getPreferredSize();
-
-        button.setPreferredSize(new Dimension(wanted.width, BUTTON_HEIGHT));
+        holdToButtonHeight(button);
     }
 
-    /**
-     * The height of the buttons on this page (OB-313); the main window's Edit, Small and Large are held to 24 by the
-     * form.
-     */
+    /** The height of the app's buttons (OB-313): the strip's, the Layout tab's Edit to All, the keyboard's counts. */
     static final int BUTTON_HEIGHT = 24;
+
+    /** Holds a button at {@link #BUTTON_HEIGHT}, as wide as its text asks, held again whenever its text or font change. */
+    static <T extends AbstractButton> T holdToButtonHeight(T button)
+    {
+        // Cleared first: a preferred size read after setting one is just what was set
+        button.setPreferredSize(null);
+        button.setPreferredSize(new Dimension(button.getPreferredSize().width, BUTTON_HEIGHT));
+        // Removed first, so a button held twice listens once; a language or font swap later must not keep this width
+        for (String change : new String[] {"text", "font"})
+        {
+            button.removePropertyChangeListener(change, REHOLD);
+            button.addPropertyChangeListener(change, REHOLD);
+        }
+        return button;
+    }
+
+    private static final java.beans.PropertyChangeListener REHOLD = e -> holdToButtonHeight((AbstractButton) e.getSource());
 
     /** The padding round a strip button's text: two above and below, ten at the sides (OB-313). */
     private static final Insets BUTTON_MARGIN = new Insets(2, 10, 2, 10);

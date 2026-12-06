@@ -571,7 +571,7 @@ public class testControlStationFaults
 
             String why;
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(live))
+            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(live, "r"))
             {
                 why = model.saveState(false);
             }
@@ -599,54 +599,23 @@ public class testControlStationFaults
      * reports itself complete.
      */
     @Test
-    @SuppressWarnings("unchecked")
     public void testABackupAfterAFailedSaveSaysItHoldsTheFileAsLastSaved() throws Exception
     {
-        java.io.File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
-        java.io.File windowState = runsOwnFile("UIState.data");
-
-        // The UI state's save writes the diagram windows' titles into the preferences: a run's own node only
-        if (System.getProperty(org.traincontrol.util.Util.PREFERENCES_PROPERTY) == null)
+        backingUp(model, true, (ui, menu) ->
         {
-            throw new org.testng.SkipException("Not run here: saving the UI state can write the preferences, so this runs"
-                + " only where the run has its own (one.sh, battery.sh)");
-        }
-
-        org.traincontrol.gui.TrainControlUI ui = windowless();
-
-        set(ui, "model", model);
-        set(ui, "buttonMapping", new java.util.HashMap<Integer, javax.swing.JButton>());
-        set(ui, "pageNames", new java.util.HashMap<Integer, String>());
-        set(ui, "locMapping", new java.util.ArrayList<>(java.util.Collections.singletonList(
-            new java.util.HashMap<javax.swing.JButton, org.traincontrol.base.Locomotive>())));
-        set(ui, "popups", new java.util.ArrayList<>());
-        set(ui, "backupDataMenuItem", new javax.swing.JMenuItem());
-
-        byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
-        byte[] windowStateWas = windowState.exists() ? java.nio.file.Files.readAllBytes(windowState.toPath()) : null;
-
-        java.io.File backups = new java.io.File(org.traincontrol.util.Util.dataPath(org.traincontrol.util.Util.BACKUP_FOLDER));
-        boolean hadBackups = backups.isDirectory();
-        java.util.Set<String> before = names(backups);
-
-        try
-        {
-            if (was == null) java.nio.file.Files.write(live.toPath(), new byte[]{ 1 });
-
             Object outcome;
 
-            try (java.io.FileInputStream holding = new java.io.FileInputStream(live))
+            try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(runsOwnFile(
+                MarklinControlStation.DATA_FILE_NAME), "r"))
             {
-                outcome = new org.traincontrol.gui.widgets.BackupAction(ui).writeTheBackup(false);
+                outcome = outcomeOf(ui);
             }
 
-            Class<?> outcomes = org.traincontrol.gui.widgets.BackupAction.BackupOutcome.class;
+            java.util.List<String> unsaved = unsavedOf(outcome);
 
-            java.util.List<String> unsaved = (java.util.List<String>) Reflect.get(outcomes, outcome, "unsaved");
-
-            assertFalse((Boolean) Reflect.method(outcomes, "isComplete").invoke(outcome), "a backup taken while the"
-                + " locomotive database could not be saved called itself complete, and holds the database from the last"
-                + " exit: " + unsaved);
+            assertFalse((Boolean) Reflect.method(outcome.getClass(), "isComplete").invoke(outcome), "a backup taken while"
+                + " the locomotive database could not be saved called itself complete, and holds the database from the"
+                + " last exit: " + unsaved);
 
             String said = org.traincontrol.util.I18n.f("ui.backupHasItAsLastSaved", MarklinControlStation.DATA_FILE_NAME,
                 "\n");
@@ -655,14 +624,7 @@ public class testControlStationFaults
 
             assertTrue(unsaved.stream().anyMatch(part -> part.startsWith(lead)), "the backup does not say it holds the"
                 + " locomotive database as last saved: " + unsaved);
-        }
-        finally
-        {
-            putBack(live, was);
-            putBack(windowState, windowStateWas);
-
-            forgetNew(backups, before, hadBackups);
-        }
+        });
     }
 
     /**
@@ -1435,6 +1397,235 @@ public class testControlStationFaults
         }
 
         if (!hadBackups) java.nio.file.Files.deleteIfExists(backups.toPath());
+    }
+
+    /** What a claim does with a window allocated without its constructor, backing up in the run's own data folder. */
+    private interface Backing
+    {
+        void run(org.traincontrol.gui.TrainControlUI ui, javax.swing.JMenuItem menu) throws Exception;
+    }
+
+    /**
+     * A station that answers a backup's questions: saves fine, exports `routes` (or throws when it is null), says
+     * whether it is in debug, and records every log line.
+     */
+    private static Object backupStation(String routes, boolean debug, java.util.List<String> logged)
+    {
+        return java.lang.reflect.Proxy.newProxyInstance(org.traincontrol.model.ViewListener.class.getClassLoader(),
+            new Class<?>[]{ org.traincontrol.model.ViewListener.class }, (proxy, method, args) ->
+            {
+                switch (method.getName())
+                {
+                    case "exportRoutes":
+                        if (routes == null) throw new Exception("routes are locked");
+
+                        return routes;
+                    case "isDebug":
+                        return debug;
+                    case "log":
+                        logged.add(String.valueOf(args[0]));
+
+                        return null;
+                    default:
+                        return doesNothing(method);
+                }
+            });
+    }
+
+    /**
+     * Runs `body` on a window with just what a backup reads (`pages` false leaves the page names out, so the window's
+     * own save throws), the run's database present, and puts the run's files and backup folder back after.
+     */
+    private static void backingUp(Object station, boolean pages, Backing body) throws Exception
+    {
+        java.io.File live = runsOwnFile(MarklinControlStation.DATA_FILE_NAME);
+        java.io.File windowState = runsOwnFile("UIState.data");
+
+        if (System.getProperty(org.traincontrol.util.Util.PREFERENCES_PROPERTY) == null)
+        {
+            throw new org.testng.SkipException("Not run here: saving the UI state can write the preferences, so this runs"
+                + " only where the run has its own (one.sh, battery.sh)");
+        }
+
+        org.traincontrol.gui.TrainControlUI ui = windowless();
+
+        set(ui, "model", station);
+        set(ui, "buttonMapping", new java.util.HashMap<Integer, javax.swing.JButton>());
+        if (pages) set(ui, "pageNames", new java.util.HashMap<Integer, String>());
+        set(ui, "locMapping", new java.util.ArrayList<>(java.util.Collections.singletonList(
+            new java.util.HashMap<javax.swing.JButton, org.traincontrol.base.Locomotive>())));
+        set(ui, "popups", new java.util.ArrayList<>());
+
+        javax.swing.JMenuItem menu = new javax.swing.JMenuItem();
+
+        set(ui, "backupDataMenuItem", menu);
+
+        byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
+        byte[] windowStateWas = windowState.exists() ? java.nio.file.Files.readAllBytes(windowState.toPath()) : null;
+
+        java.io.File backups = new java.io.File(org.traincontrol.util.Util.dataPath(org.traincontrol.util.Util.BACKUP_FOLDER));
+        boolean hadBackups = backups.isDirectory();
+        java.util.Set<String> before = names(backups);
+
+        try
+        {
+            if (was == null) java.nio.file.Files.write(live.toPath(), new byte[]{ 1 });
+
+            body.run(ui, menu);
+        }
+        finally
+        {
+            putBack(live, was);
+            putBack(windowState, windowStateWas);
+
+            forgetNew(backups, before, hadBackups);
+        }
+    }
+
+    private static Object outcomeOf(org.traincontrol.gui.TrainControlUI ui)
+    {
+        return new org.traincontrol.gui.widgets.BackupAction(ui).writeTheBackup(false);
+    }
+
+    /** What a backup could not save. */
+    @SuppressWarnings("unchecked")
+    private static java.util.List<String> unsavedOf(Object outcome) throws Exception
+    {
+        return (java.util.List<String>) Reflect.get(outcome.getClass(), outcome, "unsaved");
+    }
+
+    /** The archive a backup wrote, or null. */
+    private static java.io.File archiveOf(Object outcome) throws Exception
+    {
+        return (java.io.File) Reflect.get(outcome.getClass(), outcome, "archive");
+    }
+
+    /**
+     * A backup whose routes cannot be exported still writes the rest of the archive, and says so: `routes.json` is
+     * named among what could not be saved, the archive has the database and no routes, and no temporary copy of the
+     * routes is left in the temporary folder.
+     *
+     * MUTATION: in `BackupAction.writeTheBackup`, leave `unsaved.add("routes.json: " + routes)` out of the catch, and the
+     * backup says nothing about the routes.
+     */
+    @Test
+    public void testABackupWhoseRoutesCannotBeExportedStillWritesTheRestAndSaysSo() throws Exception
+    {
+        java.io.File temp = new java.io.File(System.getProperty("java.io.tmpdir"));
+
+        java.util.Set<String> tempBefore = names(temp);
+
+        backingUp(backupStation(null, false, new java.util.ArrayList<>()), true, (ui, menu) ->
+        {
+            Object outcome = outcomeOf(ui);
+
+            java.io.File archive = archiveOf(outcome);
+
+            assertNotNull(archive, "the rest of the archive was not written");
+
+            java.util.List<String> unsaved = unsavedOf(outcome);
+
+            assertTrue(unsaved.stream().anyMatch(part -> part.startsWith("routes.json: ")), "the backup does not name the"
+                + " routes as not saved: " + unsaved);
+
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive))
+            {
+                assertNotNull(zip.getEntry(MarklinControlStation.DATA_FILE_NAME), "the archive lacks the database");
+                assertNull(zip.getEntry("routes.json"), "the archive holds routes that were never exported");
+            }
+        });
+
+        for (String name : names(temp))
+        {
+            assertFalse(!tempBefore.contains(name) && name.startsWith("tc-routes"), "a temporary copy of the routes was"
+                + " left behind: " + name);
+        }
+    }
+
+    /**
+     * A backup that throws part way (here the window's own save, with no page names) is not lost: the failure is listed
+     * as not saved, no archive is reported, and File &gt; Backup is given back to the user.
+     *
+     * MUTATION: in `BackupAction.writeTheBackup`, catch only `IllegalStateException` instead of `RuntimeException`, and
+     * the failure escapes the backup.
+     */
+    @Test
+    public void testABackupThatThrowsIsListedAsUnsavedAndGivesTheMenuBack() throws Exception
+    {
+        backingUp(backupStation("{}", false, new java.util.ArrayList<>()), false, (ui, menu) ->
+        {
+            Object outcome = outcomeOf(ui);
+
+            assertNull(archiveOf(outcome), "an archive was reported for a backup that threw");
+
+            assertEquals(unsavedOf(outcome).size(), 1, "the failure is not listed once: " + unsavedOf(outcome));
+            assertTrue(unsavedOf(outcome).toString().contains("NullPointerException"), "the failure is not named: "
+                + unsavedOf(outcome));
+
+            assertTrue(menu.isEnabled(), "File > Backup stayed grayed after the failed backup");
+        });
+    }
+
+    /**
+     * In debug the same failure is also written to the log, for whoever is looking into it.
+     *
+     * MUTATION: in `BackupAction.writeTheBackup`, drop the `isDebug()` log call, and nothing is logged.
+     */
+    @Test
+    public void testABackupThatThrowsIsLoggedInDebug() throws Exception
+    {
+        java.util.List<String> logged = new java.util.ArrayList<>();
+
+        backingUp(backupStation("{}", true, logged), false, (ui, menu) -> outcomeOf(ui));
+
+        assertTrue(logged.stream().anyMatch(line -> line.contains("NullPointerException")), "the failure is not in the"
+            + " debug log: " + logged);
+    }
+
+    /**
+     * A fold of the stopped run that throws is named for the backup to list as not saved, and logged, rather than
+     * stopping the backup.
+     *
+     * MUTATION: in `BackupAction.foldTheStoppedRun`, leave out the `catch (RuntimeException e)`, and the throw
+     * reaches the menu.
+     */
+    @Test
+    public void testAFoldThatThrowsIsNamedForTheBackupAndLogged() throws Exception
+    {
+        java.util.List<String> logged = new java.util.ArrayList<>();
+
+        org.traincontrol.gui.TrainControlUI ui = windowless();
+
+        set(ui, "model", backupStation("{}", false, logged));
+
+        String said = org.traincontrol.gui.widgets.BackupAction.foldTheStoppedRun(ui);
+
+        assertNotNull(said, "a fold that could not run was not named");
+        assertEquals(logged.size(), 1, "the failed fold was not logged once: " + logged);
+    }
+
+    /**
+     * A question a backup cannot put on screen (here the dialog cannot open) is answered no: the Central Station's
+     * layout, a network fetch of every page, is never fetched unasked, and the reason is logged.
+     *
+     * MUTATION: in `BackupAction.askOnEventThread`, set the answer to yes in the `InvocationTargetException` catch, and
+     * the unasked question counts as yes.
+     */
+    @Test(timeOut = 60000)
+    public void testAQuestionThatCannotBeAskedIsNo() throws Exception
+    {
+        java.util.List<String> logged = new java.util.ArrayList<>();
+
+        org.traincontrol.gui.TrainControlUI ui = windowless();
+
+        set(ui, "model", backupStation("{}", false, logged));
+
+        java.lang.reflect.Method ask = Reflect.method(org.traincontrol.gui.widgets.BackupAction.class,
+            "askOnEventThread", String.class);
+
+        assertEquals(ask.invoke(new org.traincontrol.gui.widgets.BackupAction(ui), "Fetch the layout?"), false,
+            "a question that could not be asked was taken as yes");
+        assertEquals(logged.size(), 1, "why it could not be asked was not logged: " + logged);
     }
 
     /** A main window with no constructor run, for a test of a method that reads only the fields it is given. */

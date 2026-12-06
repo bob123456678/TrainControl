@@ -397,13 +397,13 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * A click on a square that is not a signal, while a guard is being chosen, is refused in a popup, and the guard
-     * window comes back with its list as it was (MT-505, MT-588).
+     * A click on a square that is not a signal, while a guard is being picked, says why on the hint line, with no popup,
+     * and the pick stays on, so the next click on a signal pairs it and brings the guard window back (FR-283).
      *
-     * MUTATION: say it on the gray line alone, or leave the window closed after it.
+     * MUTATION: end the pick at a non-signal click in `AutonomyEditorPanel.tileClicked`, or refuse it in a popup again.
      */
     @Test
-    public void testANonSignalClickedAsAGuardIsAPopup() throws Exception
+    public void testANonSignalClickedAsAGuardKeepsThePickOn() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
 
@@ -414,42 +414,287 @@ public class testTheEditorSaysWhatItsToolsDo
         {
             final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
 
-            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
-
-            clickOnTheDiagram(window, title);
+            clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
             // THE STATION ITSELF, which is no signal
             final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
 
             javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(SIGNALLED, station, false));
 
-            String said = awaitAPopup(null, 5000);
-
-            assertEquals(said, plain(I18n.t("autosetup.ui.errorNotASignal")), "a square that is not a signal, clicked as"
-                + " the entry guard, is not refused in a popup (MT-505)");
-
-            // THE WINDOW BACK, its list as it was (MT-588)
-            javax.swing.JDialog back = awaitWindowTitled(title, window);
-
+            assertNull(awaitAPopup(null, 1500), "a square that is not a signal is refused in a popup");
+            assertEquals(plain(support.Components.onTheEventThread(() -> hintOf(panel))), plain(I18n.t("autosetup.ui.errorNotASignal")),
+                "the hint line does not say why the square is no signal");
+            assertTrue(support.Components.onTheEventThread(panel::isFocusedOnSignals), "the pick ended at a non-signal click");
             assertTrue(his.getEntrySignals(SIGNALLED).isEmpty(), "the refusal paired something");
 
-            // AND FROM IT, ANOTHER SQUARE: a signal, which pairs
-            clickOnTheDiagram(back, title);
-
+            // THE NEXT CLICK, on a signal, pairs it and brings the window back
             final org.traincontrol.base.LayoutDiagramComponent signal = his.getGraph().getTiles().get(SIGNAL_87);
 
             javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(SIGNAL_87, signal, false));
 
-            javax.swing.JDialog again = awaitWindowTitled(title, back);
+            javax.swing.JDialog back = awaitWindowTitled(title, null);
 
-            assertEquals(his.getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "from the window that came back, a"
-                + " click on a signal does not pair it");
+            assertEquals(his.getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "the pick kept on does not pair a signal");
 
-            javax.swing.SwingUtilities.invokeAndWait(buttonIn(again, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
+            javax.swing.SwingUtilities.invokeAndWait(buttonIn(back, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
         }
         finally
         {
             closeEveryDialog();
+        }
+    }
+
+    /**
+     * The editor's banner shows the guard pick's prompt again once the not-a-signal notice fades, since the pick is
+     * still on (FR-283), and does not when the pick has ended.
+     *
+     * MUTATION: drop the `showThen` call in `AutonomyEditorPanel.tileClicked` (say it with `show` alone), and this fails.
+     */
+    @Test
+    public void testTheGuardPickPromptComesBackAfterTheNoticeFades() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+
+        try
+        {
+            final String title = I18n.t("autosetup.ui.menuPairEntrySignal");
+            final String prompt = plain(I18n.t("autosetup.ui.promptClickEntrySignal").split("\\{0\\}")[0]);
+
+            clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
+
+            promptComesBackWhilePicking(his, panel, banner, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt, "signalFor");
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
+    /**
+     * The same for the Unavailable while pick (D295): its prompt comes back once a refused square's notice fades, and
+     * not once the pick has ended.
+     *
+     * MUTATION: say the refusal with `say` alone in the blocker branch of `AutonomyEditorPanel.tileClicked`, and this fails.
+     */
+    @Test
+    public void testTheBlockerPickPromptComesBackAfterTheNoticeFades() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the editor needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+
+        try
+        {
+            final String prompt = plain(I18n.f("autosetup.ui.promptClickBlocker", privately(panel, "describeTile", SIGNALLED)));
+            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
+
+            assertTrue(bannerSays(banner).contains(prompt), "precondition: the pick's prompt is not on the banner: " + bannerSays(banner));
+
+            // THE STATION ITSELF, which cannot hold itself back
+            promptComesBackWhilePicking(his, panel, banner, plain(I18n.f("autosetup.ui.errorBlockerIsTheStation",
+                privately(panel, "describeTile", SIGNALLED))), prompt, "blockingFor");
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
+    /**
+     * The picks' prompts in English, as the banner shows them (D341): the guard pick says only what to click and how to
+     * stop, and the Unavailable while pick names the stations that must stay clear.
+     *
+     * MUTATION: put "Everything that is not a signal is grayed out." back into `autosetup.ui.promptClickSignal`.
+     */
+    @Test
+    public void testThePicksPromptsSayWhatToClickAndHowToStop() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
+
+        final java.util.Locale was = I18n.getLocale();
+        I18n.setLocale(java.util.Locale.ENGLISH);
+
+        try
+        {
+            final AutonomySession his = withTwoSignals();
+            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+            final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+            final String station = privately(panel, "describeTile", SIGNALLED);
+            final String title = I18n.t("autosetup.ui.menuPairSignal");
+
+            clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
+
+            assertEquals(bannerSays(banner), "Click the signal that protects " + station + ". Right-click anywhere to stop.",
+                "the guard pick's prompt");
+
+            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
+            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
+
+            assertEquals(bannerSays(banner), "Click the stations that must never be occupied when sending trains to "
+                + station + ". Right-click anywhere to stop.", "the Unavailable while pick's prompt");
+        }
+        finally
+        {
+            I18n.setLocale(was);
+            closeEveryDialog();
+        }
+    }
+
+    /**
+     * The notice that refuses a click during a pick fades sooner than a plain notice of the same words (D341): the
+     * pick's prompt, back after it, is what to read next.  The editor says a pick's refusals with `showThen`, as the
+     * two claims above prove.
+     *
+     * MUTATION: drop the shorter `setInitialDelay` from `AutonomyBanner.showThen`.
+     */
+    @Test
+    public void testAPickRefusalFadesSoonerThanANotice() throws Exception
+    {
+        final String refusal = I18n.t("autosetup.ui.errorNotASignal");
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = support.Components.onTheEventThread(
+            org.traincontrol.gui.autonomy.AutonomyBanner::new);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> banner.showThen(refusal, () -> null));
+        final int refused = lingerOf(banner);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> banner.show(refusal));
+        final int plain = lingerOf(banner);
+
+        assertTrue(refused == plain / 2 && refused >= 3000, "the refusal \"" + refusal + "\" stays " + refused
+            + " ms, not half of the same words as a notice (" + plain + " ms) and at least 3 s");
+    }
+
+    /** How long the banner leaves what it says now before it fades. */
+    private static int lingerOf(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
+    {
+        return support.Components.onTheEventThread(() ->
+            ((javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear")).getInitialDelay());
+    }
+
+    /**
+     * A click on the station refused with `refusal` on the banner, then `prompt` once the notice fades; a second refusal
+     * after the pick has ended (its field `pick` cleared) fades to no prompt.
+     */
+    private static void promptComesBackWhilePicking(AutonomySession his, AutonomyEditorPanel panel,
+        org.traincontrol.gui.autonomy.AutonomyBanner banner, String refusal, String prompt, String pick) throws Exception
+    {
+        final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+
+        assertTrue(bannerSays(banner).contains(refusal), "the refusal is not on the banner: " + bannerSays(banner));
+
+        // THE NOTICE FADES: its timer fires
+        fadeTheNotice(banner);
+
+        assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
+
+        // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
+        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+        Reflect.set(AutonomyEditorPanel.class, panel, pick, null);
+
+        fadeTheNotice(banner);
+
+        assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
+    }
+
+    /** A banner for the editor, as its window gives it one. */
+    private static org.traincontrol.gui.autonomy.AutonomyBanner aBannerOn(AutonomyEditorPanel panel) throws Exception
+    {
+        return support.Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.autonomy.AutonomyBanner strip = new org.traincontrol.gui.autonomy.AutonomyBanner();
+            panel.setBanner(strip);
+            return strip;
+        });
+    }
+
+    private static String bannerSays(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
+    {
+        return support.Components.onTheEventThread(() ->
+        {
+            try
+            {
+                return plain(((javax.swing.JEditorPane) Reflect.get(banner.getClass(), banner, "message")).getText());
+            }
+            catch (ReflectiveOperationException cannot)
+            {
+                throw new AssertionError(cannot);
+            }
+        });
+    }
+
+    /** Fires the banner's fade timer as its linger would. */
+    private static void fadeTheNotice(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
+    {
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                javax.swing.Timer clear = (javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear");
+
+                clear.getActionListeners()[0].actionPerformed(null);
+            }
+            catch (ReflectiveOperationException cannot)
+            {
+                throw new AssertionError(cannot);
+            }
+        });
+    }
+
+    /**
+     * Station Settings opened from the track diagram, which has no grid to click (FR-283): a guard's pencil opens the
+     * editor on the station, arms no pick and opens no guard window, and Station Settings stays up.
+     *
+     * MUTATION: drop the `needsTheGrid` test from `StationSettingsWindow.pressGuard`, and this fails.
+     */
+    @Test
+    public void testTheTrackDiagramsGuardPickOpensTheEditor() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final java.util.List<TileKey> jumps = new java.util.ArrayList<>();
+        final javax.swing.JFrame frame = support.Components.onTheEventThread(() ->
+        {
+            javax.swing.JFrame main = new javax.swing.JFrame();
+            main.setBounds(100, 100, 600, 400);
+            main.setVisible(true);
+            return main;
+        });
+
+        // Set up as AutonomyLifecycle sets up the track diagram's menus
+        final AutonomyEditorPanel panel = support.Components.onTheEventThread(() ->
+        {
+            AutonomyEditorPanel menus = new AutonomyEditorPanel(his, null, () -> { });
+            menus.setMenuOnly(true);
+            menus.setDialogOwner(frame);
+            menus.setOnJumpToPage(jumps::add);
+            return menus;
+        });
+
+        try
+        {
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, SIGNALLED);
+
+            support.Components.press(support.StationDoors.part(window, "station.exitGuardChange", javax.swing.AbstractButton.class));
+            support.Components.settle();
+
+            assertEquals(jumps, Arrays.asList(SIGNALLED), "the guard pencil did not open the editor on the station");
+            assertFalse(support.Components.onTheEventThread(panel::isFocusedOnSignals), "a pick was armed with no grid to click");
+            assertNull(support.StationDoors.guardWindow(), "a guard window opened with no grid to click");
+            assertTrue(support.Components.onTheEventThread(window::isShowing), "Station Settings stepped aside for no pick");
+        }
+        finally
+        {
+            closeEveryDialog();
+            javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
         }
     }
 

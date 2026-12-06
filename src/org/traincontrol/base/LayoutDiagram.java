@@ -1032,6 +1032,7 @@ public class LayoutDiagram
 
         Map<String, Integer> out = new java.util.LinkedHashMap<>();
 
+        if (path == null) return out;
         File index = new File(Paths.get(path, "config", "gleisbild.cs2").toString());
 
         if (!index.isFile()) return out;
@@ -1090,6 +1091,7 @@ public class LayoutDiagram
     {
         Map<String, List<String>> out = new LinkedHashMap<>();
 
+        if (path == null) return out;
         File index = new File(Paths.get(path, "config", "gleisbild.cs2").toString());
 
         if (!index.exists()) return out;
@@ -1166,6 +1168,7 @@ public class LayoutDiagram
     {
         List<List<String>> out = new ArrayList<>();
 
+        if (path == null) return out;
         File index = new File(Paths.get(path, "config", "gleisbild.cs2").toString());
 
         if (!index.exists()) return out;
@@ -1541,6 +1544,9 @@ public class LayoutDiagram
         Map<String, String> renamedFromTo, int floor,
         java.util.Collection<String> keepAbsent) throws IOException
     {
+        // A null path names no layout: nothing to write (Java 8 would make a folder called "null")
+        if (path == null) return;
+
         // Ensure the directory exists
         File directory = new File(Paths.get(path, "config").toString());
         if (!directory.exists())

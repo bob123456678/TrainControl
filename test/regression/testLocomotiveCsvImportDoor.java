@@ -138,7 +138,7 @@ public class testLocomotiveCsvImportDoor
      * The duplicates popup is no wider than the main window, and the table scrolls sideways only past it (MT-1097).
      *
      * MUTATION: in `LocomotiveCsvDoor`, leave out the `limitWidth` call, and the popup is wider than a 700 px window;
-     * reserve 140 instead of 72 scaled + 18, and a window just wide enough for the popup still scrolls the table.
+     * reserve 140 instead of 72 scaled and the window's frame, and a window just wide enough for the popup still scrolls the table.
      */
     @Test
     public void testTheDuplicatesPopupIsNoWiderThanTheMainWindow() throws Exception

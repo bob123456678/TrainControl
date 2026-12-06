@@ -48,11 +48,40 @@ public final class Reflect
         return method;
     }
 
+    /**
+     * Sets the static field `owner` declares, final or not, through Unsafe: Java 12 and later refuse every reflective
+     * way to write a static final.  Code that read a final as a constant at compile time keeps the old value.
+     */
+    public static void setStatic(Class<?> owner, String name, Object value) throws ReflectiveOperationException
+    {
+        Field field = field(owner, name);
+        Object unsafe = unsafe();
+        Class<?> type = unsafe.getClass();
+
+        field.get(null);
+
+        Object base = type.getMethod("staticFieldBase", Field.class).invoke(unsafe, field);
+        Object offset = type.getMethod("staticFieldOffset", Field.class).invoke(unsafe, field);
+
+        if (field.getType().isPrimitive())
+        {
+            throw new IllegalArgumentException("setStatic writes only reference fields, not " + field);
+        }
+
+        type.getMethod("putObjectVolatile", Object.class, long.class, Object.class).invoke(unsafe, base, offset, value);
+    }
+
     /** An instance of `type` allocated without running a constructor: a window that is never built or shown. */
     public static <T> T unconstructed(Class<T> type) throws ReflectiveOperationException
     {
-        Object unsafe = field(Class.forName("sun.misc.Unsafe"), "theUnsafe").get(null);
+        Object unsafe = unsafe();
 
         return type.cast(unsafe.getClass().getMethod("allocateInstance", Class.class).invoke(unsafe, type));
+    }
+
+    /** sun.misc.Unsafe, reached reflectively so the compiler does not warn about it. */
+    private static Object unsafe() throws ReflectiveOperationException
+    {
+        return field(Class.forName("sun.misc.Unsafe"), "theUnsafe").get(null);
     }
 }

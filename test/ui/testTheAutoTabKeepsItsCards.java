@@ -1,5 +1,7 @@
 package ui;
 
+import com.formdev.flatlaf.ui.FlatLineBorder;
+import java.awt.Color;
 import java.awt.Component;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -209,6 +211,42 @@ public class testTheAutoTabKeepsItsCards
 
         assertNotNull(seen[0], "precondition: the card did not search");
         assertNull(seen[1], "the card's search built a setup off the event thread");
+    }
+
+    /**
+     * A refresh that changes nothing sets no new border on the station badge, as each one repaints the badge; a train
+     * whose station goes out of service and back still gets the gray border and then the blue one (FR-315).
+     *
+     * MUTATION: in `AutonomyLocomotiveStatus.colorBadge`, set the border every time, or never once set, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testOnlyAChangeSetsTheBadgesBorder() throws Exception
+    {
+        AutonomyLocomotiveStatus card = card(alpha);
+        JLabel badge = (JLabel) field(card, "locStation");
+        Object blue = Components.onTheEventThread(badge::getBorder);
+        Color tab = Components.onTheEventThread(badge::getBackground);
+        org.traincontrol.automation.Point at = railway().getLocomotiveLocation(alpha);
+
+        SwingUtilities.invokeAndWait(() -> card.updateState(alpha));
+
+        assertSame(Components.onTheEventThread(badge::getBorder), blue, "an unchanged refresh set a new border");
+
+        for (boolean active : new boolean[] {false, true})
+        {
+            at.setActive(active);
+            SwingUtilities.invokeAndWait(() -> card.updateState(alpha));
+
+            String border = Components.onTheEventThread(() -> ((FlatLineBorder) badge.getBorder()).getLineColor() + " on "
+                + badge.getBackground());
+
+            Color want = active ? tab : Color.LIGHT_GRAY;
+
+            assertEquals(border, want + " on " + want, "the badge's border with its station "
+                + (active ? "back in service" : "out of service"));
+        }
+
+        assertNotSame(Components.onTheEventThread(badge::getBorder), blue, "precondition: the border was never set anew");
     }
 
     // ---------------------------------------------------------------- the railway

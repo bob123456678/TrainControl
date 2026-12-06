@@ -24,11 +24,11 @@ public class testWrappingOptionPaneUI
 {
     private static final FontMetrics MONO = new JLabel().getFontMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
-    /** The width of this many letters. */
+    /** The width of this many letters, measured whole: Java 21 rounds a string's width, not each letter's. */
     private static int letters(int n)
     {
-        assertEquals(MONO.stringWidth("abcdefghij"), 10 * MONO.charWidth('m'), "precondition: the font is not monospaced");
-        return n * MONO.charWidth('m');
+        assertEquals(MONO.stringWidth("abcdefghij"), MONO.stringWidth("mmmmmmmmmm"), "precondition: the font is not monospaced");
+        return MONO.stringWidth(new String(new char[n]).replace('\0', 'm'));
     }
 
     /**
@@ -248,6 +248,33 @@ public class testWrappingOptionPaneUI
         java.awt.Insets inset = area.getInsets();
 
         assertTrue(inset.left >= 6 && inset.right >= 6, "the text touches the box: " + inset);
+    }
+
+    /**
+     * A Details list too long for its box shows whole lines under the box's top inset, so none is cut at its bottom.
+     *
+     * MUTATION: in `DetailsArea.scrolling`, leave `INSET` out of the viewport's height, and this fails.
+     */
+    @Test
+    public void testADetailsBoxShowsWholeLines()
+    {
+        int[] box = onTheEventThread(() ->
+        {
+            List<String> lines = new ArrayList<>();
+
+            for (int i = 0; i < 20; i++) lines.add("Entry " + i);
+
+            javax.swing.JScrollPane scroll = support.Components.all(org.traincontrol.gui.widgets.DetailsArea.message(
+                "Sentence", lines), javax.swing.JScrollPane.class, s -> true).get(0);
+            java.awt.Component area = scroll.getViewport().getView();
+
+            return new int[] { scroll.getViewport().getPreferredSize().height, area.getPreferredSize().height,
+                ((javax.swing.JComponent) area).getInsets().top, area.getFontMetrics(area.getFont()).getHeight() };
+        });
+
+        assertTrue(box[0] < box[1], "precondition: the list fits its box, so nothing scrolls");
+        assertEquals((box[0] - box[2]) % box[3], 0, "the box at " + box[0] + " px is not whole " + box[3]
+            + " px lines under its " + box[2] + " px inset");
     }
 
     /**

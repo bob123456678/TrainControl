@@ -47,6 +47,17 @@ public class testSwitchingToACentralStationLayout
     }
 
     /**
+     * A null layout path names no index, so it has no page extras: on Java 9 and later `Paths.get` refuses the null.
+     *
+     * MUTATION: leave out `readLayoutIndexPageExtras`' null check, and this throws on Java 9 and later.
+     */
+    @Test
+    public void testANullLayoutPathHasNoPageExtras()
+    {
+        assertTrue(LayoutDiagram.readLayoutIndexPageExtras(null).isEmpty(), "a null layout path found page extras");
+    }
+
+    /**
      * The two readers of the layout-path preference agree about the empty string: `isLocalLayout` was right, and
      * `getLocalLayoutPath` must mean the same, because eight callers use it.
      *

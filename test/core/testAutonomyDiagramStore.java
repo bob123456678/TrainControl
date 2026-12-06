@@ -2282,7 +2282,7 @@ public class testAutonomyDiagramStore
         byte[] before = Files.readAllBytes(night.toPath());
         java.util.List<String> left = null;
 
-        try (java.io.FileInputStream held = new java.io.FileInputStream(night))
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(night, "r"))
         {
             AutonomyCompanionStore.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null);
         }

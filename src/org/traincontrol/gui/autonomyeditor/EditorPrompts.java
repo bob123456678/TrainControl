@@ -167,12 +167,7 @@ final class EditorPrompts
 
             close.addActionListener(e -> pane.setValue(close));
 
-            javax.swing.JDialog dialog =
-                pane.createDialog(editor.owner(), I18n.t("autosetup.ui.menuBlockedByPointsTitle"));
-
-            dialog.setVisible(true);
-            dialog.dispose();
-
+            askOver(pane, station);
             return;
         }
 
@@ -248,9 +243,11 @@ final class EditorPrompts
 
         Object[] answers = { ok, pick, cancel };
 
-        int chose = JOptionPane.showOptionDialog(editor.owner(), scroll,
-            I18n.t("autosetup.ui.menuBlockedByPointsTitle"),
-            JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, answers, ok);
+        JOptionPane pane = new JOptionPane(scroll, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, answers, ok);
+
+        askOver(pane, station);
+
+        int chose = java.util.Arrays.asList(answers).indexOf(pane.getValue());
 
         // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing.
         if (chose != 0 && chose != 1) return;
@@ -272,6 +269,18 @@ final class EditorPrompts
         // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
         // applying would quietly undo the operator's work in this dialog.
         if (chose == 1) editor.armBlockerPick(station);
+    }
+
+    /** The Unavailable while window, centered over Station Settings on this station where it is open (FR-283). */
+    private void askOver(JOptionPane pane, TileKey station)
+    {
+        StationSettingsWindow settings = editor.stationWindows.openOn(station);
+        javax.swing.JDialog dialog = pane.createDialog(settings != null ? settings : editor.owner(),
+            I18n.t("autosetup.ui.menuBlockedByPointsTitle"));
+
+        pane.selectInitialValue();
+        dialog.setVisible(true);
+        dialog.dispose();
     }
 
     /**

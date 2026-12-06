@@ -312,6 +312,7 @@
         <test-one-class class="testAPastedTrainFacesTheWayTheOperatorChose"/>
         <test-one-class class="testACutTrainArrivesTheWayItWouldDrive"/>
         <test-one-class class="testThePlaceDoorsKeepTheHeading"/>
+        <test-one-class class="testTheLatencyLimitCutsThePower"/>
         <test-one-class class="testWhereHisTrainsMayBeSent"/>
         <test-one-class class="testARouteOverATrainAtItsDoors"/>
         <test-one-class class="testAnImportKeepsOnlyThisLayoutsPages"/>
@@ -602,6 +603,7 @@
         <test-one-class class="testRestoreFromBackup"/>
         <test-one-class class="testRecentLayouts"/>
         <test-one-class class="testTheLayoutEditorManagesPages"/>
+        <test-one-class class="testLeavingWithUnsavedWork"/>
         <test-one-class class="testMessagesStayShort"/>
         <test-one-class class="testTheRouteEditorListsWhatStopsASave"/>
         <test-one-class class="testTheToolsSitUnderTheHeading"/>

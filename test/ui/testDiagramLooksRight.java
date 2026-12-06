@@ -3238,7 +3238,8 @@ public class testDiagramLooksRight
                     {
                         int rgb = s.getRGB(x, y), r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
 
-                        if (r > 180 && g < 80 && b < 80) red++;
+                        // Red leads green and blue, not pure red: Java 9+ antialiases a thin "1" to pink at every pixel
+                        if (r > 180 && r - g > 60 && r - b > 60) red++;
                         if (r > 200 && g > 200 && b > 200) white++;
                     }
                 }
@@ -3256,7 +3257,8 @@ public class testDiagramLooksRight
                         + " behind the text, where Adam asked for a halo round the letters");
                 }
 
-                assertTrue(red > 0, what + " draws nothing red");
+                assertTrue(red > 0, what + " draws nothing red (red: a pixel whose red leads its green and blue by 60, as"
+                    + " Java 9+ antialiases thin letters to pink)");
 
                 assertTrue(white > 0, what + " has no white round its letters");
 
@@ -3292,6 +3294,8 @@ public class testDiagramLooksRight
 
         try
         {
+            java.util.List<Integer> noneWide = new java.util.ArrayList<>();
+
             for (int size : new int[] {45, 60})
             {
                 final java.awt.Container box = laidOut(page, size);
@@ -3310,8 +3314,12 @@ public class testDiagramLooksRight
                         + ((javax.swing.JLabel) one).getText() + "\" is cut short at size " + size);
                 }
 
-                assertTrue(wide > 0, "precondition: no address on " + page.getName() + " is wider than a square at size "
-                    + size + ", so nothing here could widen a column");
+                // Java 9+ at 125% measures text a little narrower, and at 60 the widest address (2048g) then fits a square
+                if (wide == 0)
+                {
+                    noneWide.add(size);
+                    continue;
+                }
 
                 StringBuilder moved = new StringBuilder();
 
@@ -3335,6 +3343,10 @@ public class testDiagramLooksRight
                 assertEquals(moved.toString(), "", "at size " + size + " with addresses shown, a square does not"
                     + " start where the one before it ends, so the diagram has a blank gap in it:" + moved);
             }
+
+            assertTrue(noneWide.size() < 2, "precondition: no address on " + page.getName() + " is wider than a square"
+                + " at sizes " + noneWide + ", so nothing here could widen a column (one size may be spared: on Java 9+ at"
+                + " 125% text measures narrower, and 2048g fits a square at 60)");
         }
         finally
         {

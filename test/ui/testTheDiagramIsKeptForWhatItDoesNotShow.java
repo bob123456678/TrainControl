@@ -1356,8 +1356,8 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 + " stopped the others asked for with it; open: " + openedSince(before));
 
             Components.settle();
-            // The gone page's NullPointerException, which carries no message
-            support.FaultWatch.takeExpected("threw java.lang.NullPointerException" + System.lineSeparator());
+            // The gone page's NullPointerException, as its grid is built; Java 14+ words it, so only the type is matched
+            support.FaultWatch.takeExpected("threw java.lang.NullPointerException");
 
             SwingUtilities.invokeAndWait(() ->
             {

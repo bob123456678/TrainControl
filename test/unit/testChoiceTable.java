@@ -306,6 +306,27 @@ public class testChoiceTable
             + " px high inside the limit, " + sizes[1].height + " past it");
     }
 
+    /**
+     * Before it is in a window, a limited table asks for the whole limit: there is no window frame yet to take off it.
+     *
+     * MUTATION: in `getPreferredSize`, read the window's insets without asking whether there is a window, and this throws.
+     */
+    @Test
+    public void testALimitBeforeAWindowIsTheWholeWidth()
+    {
+        int asked = onTheEventThread(() ->
+        {
+            ChoiceTable table = new ChoiceTable(new JLabel("Name"));
+            JLabel row = new JLabel("Row");
+            row.setPreferredSize(new Dimension(400, 20));
+            table.addRow(row);
+            table.limitWidth(200);
+            return table.getPreferredSize().width;
+        });
+
+        assertEquals(asked, 200, "with no window yet, a table limited to 200 px asks for " + asked);
+    }
+
     /** A table with this many rows, laid out and painted, read down its right edge, clear of every cell. */
     private static final class Striped
     {

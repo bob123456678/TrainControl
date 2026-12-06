@@ -9,6 +9,8 @@
 #
 #     TC_SCRATCH=/path/to/scratch bash docs/tools/battery.sh
 #
+# TC_JAVA=21 runs the classes on Java 21 (docs/tools/java21.sh).
+#
 # LANES (FR-136 Phase 1a): TC_LANES=auto, or a number, runs the classes in that many JVMs at once, each with a data
 # folder, a preference node and a temp folder of its own; auto is one lane per three processors, fewer when memory is
 # short (HOW MANY LANES, below).  Each lane holds one slot, and at least one stays free for a
@@ -396,6 +398,8 @@ JAVA_FLAGS="$JAVA_FLAGS ${TC_JAVA_HEAP:--Xmx768m}"
 JAVA_FLAGS="$JAVA_FLAGS -XX:+ExitOnOutOfMemoryError"
 
 LANE_FLAGS="$LANE_FLAGS ${TC_JAVA_HEAP:--Xmx768m} -XX:+ExitOnOutOfMemoryError"
+
+. "$(dirname "$0")/java21.sh"
 
 # ------------------------------------------------------------------------------------------------
 # THIS RUN'S OWN STATE: copies of the locomotive database and the UI state, and a preference node of

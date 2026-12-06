@@ -1,7 +1,5 @@
 package core;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -10,11 +8,9 @@ import org.traincontrol.marklin.udp.CSDetect;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.file.CS2File;
-import support.Reflect;
 
 /**
  *
@@ -29,12 +25,6 @@ public class testAutoDetect
     
     // How many times to repeat each test
     public static int numAttempts = 1;
-    
-    // Configuration for the detection class
-    public static int TEST_NET_TIMEOUT_MS = 200;
-    public static int TEST_CONCURRENCY = 10;
-    public static int TEST_WEB_TIMEOUT_MS = 500;
-    public static int TEST_PING_RETRY = 2;
     
     public testAutoDetect()
     {
@@ -92,34 +82,6 @@ public class testAutoDetect
         // One or the other, but not both
         assertTrue(is260_plus || isOld);
         assertFalse(is260_plus && isOld);
-    }
-
-    @BeforeClass
-    public static void setUpClass() throws Exception
-    {
-        // Once tests reliably pass, input these values into the class
-        // Modify NET_TIMEOUT_MS
-        Field netTimeoutField = Reflect.field(CSDetect.class, "NET_TIMEOUT_MS");
-        Field netTimeoutModifiersField = Reflect.field(Field.class, "modifiers");
-        netTimeoutModifiersField.setInt(netTimeoutField, netTimeoutField.getModifiers() & ~Modifier.FINAL);
-        netTimeoutField.set(null, TEST_NET_TIMEOUT_MS);
-
-        // Modify THREAD_POOL_SIZE
-        Field threadPoolSizeField = Reflect.field(CSDetect.class, "THREAD_POOL_SIZE");
-        Field threadPoolSizeModifiersField = Reflect.field(Field.class, "modifiers");
-        threadPoolSizeModifiersField.setInt(threadPoolSizeField, threadPoolSizeField.getModifiers() & ~Modifier.FINAL);
-        threadPoolSizeField.set(null, TEST_CONCURRENCY);
-
-        // Modify WEB_TIMEOUT_MS
-        Field webTimeoutField = Reflect.field(CSDetect.class, "WEB_TIMEOUT_MS");
-        Field webTimeoutModifiersField = Reflect.field(Field.class, "modifiers");
-        webTimeoutModifiersField.setInt(webTimeoutField, webTimeoutField.getModifiers() & ~Modifier.FINAL);
-        webTimeoutField.set(null, TEST_WEB_TIMEOUT_MS);
-        
-        Field pingRetryField = Reflect.field(CSDetect.class, "PING_RETRY");
-        Field pingRetryMofidiersField = Reflect.field(Field.class, "modifiers");
-        pingRetryMofidiersField.setInt(pingRetryField, pingRetryField.getModifiers() & ~Modifier.FINAL);
-        pingRetryField.set(null, TEST_PING_RETRY);
     }
 
     @AfterClass(alwaysRun = true)

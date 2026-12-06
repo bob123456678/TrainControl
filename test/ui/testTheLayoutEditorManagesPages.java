@@ -1,18 +1,15 @@
 package ui;
 
-import java.awt.Frame;
 import java.awt.Window;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
@@ -22,16 +19,11 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
-import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -58,70 +50,21 @@ import support.Reflect;
  * taken-name claim); the combined page left in autonomy (the combine claim); the no-links refusal dropped (the no-links
  * claim).
  */
-public class testTheLayoutEditorManagesPages
+public class testTheLayoutEditorManagesPages extends support.EditedPages
 {
     private static final String PROBE = "FR-109 probe route";
 
-    private support.LayoutSandbox sandbox;
-    private MarklinControlStation model;
-    private TrainControlUI ui;
-
-    @BeforeMethod
-    public void openTheWindow() throws Exception
+    @Override
+    protected void stopTheWindow() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
-
-        sandbox = support.LayoutSandbox.open();
-
-        model = support.TestStation.simulatedWithWindow();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "the model has no window");
-
-        assertTrue(Components.waitFor(() -> model.getLayoutList().size() == 5, 10000), "precondition: the test layout"
-            + " does not have its five pages: " + model.getLayoutList());
-
-        Components.settle();
-    }
-
-    @AfterMethod(alwaysRun = true)
-    public void closeTheWindow() throws Exception
-    {
-        try
+        if (model != null && model.getRoute(PROBE) != null)
         {
-            if (model != null && model.getRoute(PROBE) != null)
-            {
-                model.getRoute(PROBE).stopExecuting();
+            model.getRoute(PROBE).stopExecuting();
 
-                model.deleteRoute(PROBE);
-            }
-
-            for (LayoutEditor editor : editors())
-            {
-                final LayoutEditor closing = editor;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
-            if (model != null) model.stop();
+            model.deleteRoute(PROBE);
         }
-        finally
-        {
-            ui = null;
-            model = null;
 
-            if (sandbox != null) sandbox.close();
-
-            sandbox = null;
-        }
+        super.stopTheWindow();
     }
 
     /**
@@ -301,7 +244,7 @@ public class testTheLayoutEditorManagesPages
 
         Watched editor = editPage(page, false);
 
-        try (java.io.FileInputStream held = new java.io.FileInputStream(pageFile(page));
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(pageFile(page), "r");
             Answering answering = Answering.start(message ->
                 Answering.press(I18n.t(message.startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage")
                     .replace("{0}", "")) ? "ui.ok" : "ui.yes"))))
@@ -824,7 +767,10 @@ public class testTheLayoutEditorManagesPages
 
         assertTrue(pageFile(combined).isFile(), "the combined page has no file: " + pageFile(combined));
 
-        assertTrue(tilesIn(pageFile(combined)).size() > tilesIn(pageFile(page)).size(), "the combined page holds no"
+        final int alone = tilesIn(pageFile(page)).size();
+
+        // Filled after it is written and indexed, so waited for
+        assertTrue(Components.waitFor(() -> grew(pageFile(combined), alone), 10000), "the combined page holds no"
             + " more than the page it was combined from");
 
         assertTrue(Components.waitFor(() -> idInTheSetup(combined) != null && setup().optJSONArray("excludedPages")
@@ -1606,7 +1552,10 @@ public class testTheLayoutEditorManagesPages
 
         assertTrue(pageFile(combined).isFile(), "the combined page has no file: " + pageFile(combined));
 
-        assertTrue(tilesIn(pageFile(combined)).size() > tilesIn(pageFile(page)).size(), "the combined page holds no"
+        final int alone = tilesIn(pageFile(page)).size();
+
+        // Filled after it is written and indexed, so waited for
+        assertTrue(Components.waitFor(() -> grew(pageFile(combined), alone), 10000), "the combined page holds no"
             + " more than the page it was combined from");
 
         assertTrue(Components.waitFor(() -> idInTheSetup(combined) != null
@@ -1641,79 +1590,6 @@ public class testTheLayoutEditorManagesPages
     }
 
     // ------------------------------------------------------------------------------------------------ the window
-
-    /** An editor window, with what has been done to the window itself. */
-    private final class Watched
-    {
-        final LayoutEditor window;
-        final AtomicInteger closedOrHidden = new AtomicInteger();
-
-        Watched(LayoutEditor window)
-        {
-            this.window = window;
-
-            window.addWindowListener(new java.awt.event.WindowAdapter()
-            {
-                @Override
-                public void windowClosing(java.awt.event.WindowEvent e)
-                {
-                    closedOrHidden.incrementAndGet();
-                }
-
-                @Override
-                public void windowClosed(java.awt.event.WindowEvent e)
-                {
-                    closedOrHidden.incrementAndGet();
-                }
-            });
-
-            window.addComponentListener(new java.awt.event.ComponentAdapter()
-            {
-                @Override
-                public void componentHidden(java.awt.event.ComponentEvent e)
-                {
-                    closedOrHidden.incrementAndGet();
-                }
-            });
-        }
-
-        /** The page this window shows, from its title, or null when it is not showing. */
-        String page()
-        {
-            for (String page : model.getLayoutList())
-            {
-                if (shows(page)) return page;
-            }
-
-            return null;
-        }
-
-        boolean shows(String page)
-        {
-            return window.isShowing() && (window.getTitle().startsWith(I18n.f("app.ui.windowLayoutEditorTitle", page))
-                || window.getTitle().startsWith(I18n.f("autosetup.ui.windowTitle", page)));
-        }
-
-        /** The window was never closed, hidden or replaced. */
-        void wasNeverClosed()
-        {
-            assertEquals(closedOrHidden.get(), 0, "the editor window was closed or hidden: " + titles());
-
-            assertTrue(window.isShowing(), "the editor window is gone: " + titles());
-
-            assertEquals(editors().size(), 1, "more than one editor is open: " + titles());
-        }
-
-        /** The same window, on the same page, with its unsaved turn still there. */
-        void isAsItWas(String page) throws Exception
-        {
-            wasNeverClosed();
-
-            assertTrue(shows(page), "the editor is not on " + page + ": " + titles());
-
-            assertTrue(Components.onTheEventThread(window::canUndo), "the editor's unsaved work is gone");
-        }
-    }
 
     /** The windows the questions hang off, one per question opened while it watches. */
     private static final class Owners implements AutoCloseable
@@ -1758,53 +1634,6 @@ public class testTheLayoutEditorManagesPages
                 }
             }
         }
-    }
-
-    /** Opens the editor on this page in the mode wanted, without remembering the mode, and waits for it. */
-    private Watched editPage(final String page, final boolean autonomy) throws Exception
-    {
-        showInTheMainWindow(page);
-
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
-
-        assertTrue(Components.waitFor(() -> editorOn(page) != null, 15000), "the editor did not open on " + page + ": "
-            + titles());
-
-        Components.settle();
-
-        return new Watched(editorOn(page));
-    }
-
-    private void showInTheMainWindow(final String page)
-    {
-        javax.swing.JComboBox<?> box = pageList();
-
-        Components.select(box, page);
-
-        assertTrue(Components.waitFor(() -> page.equals(String.valueOf(box.getSelectedItem())), 5000),
-            "precondition: the page list would not show " + page);
-
-        Components.settle();
-    }
-
-    /** The main window's page list. */
-    private javax.swing.JComboBox<?> pageList()
-    {
-        final String first = model.getLayoutList().get(0);
-
-        javax.swing.JComboBox<?> box = Components.find(ui, javax.swing.JComboBox.class, b ->
-        {
-            for (int i = 0; i < b.getItemCount(); i++)
-            {
-                if (first.equals(String.valueOf(b.getItemAt(i)))) return true;
-            }
-
-            return false;
-        });
-
-        assertNotNull(box, "the window has no page list");
-
-        return box;
     }
 
     /** Picks a page in the page list, as the user does. */
@@ -1914,29 +1743,6 @@ public class testTheLayoutEditorManagesPages
         }
     }
 
-    /** Turns a track square, so the editor has unsaved work; returns its x, y and new orientation. */
-    private static int[] turnASquare(Watched editor) throws Exception
-    {
-        LayoutLabel square = Components.find(editor.window, LayoutLabel.class,
-            l -> l.getComponent() != null && !l.getComponent().isText());
-
-        assertNotNull(square, "precondition: the page has no track square to turn");
-
-        final org.traincontrol.base.LayoutDiagramComponent tile = square.getComponent();
-
-        final int was = tile.getOrientation();
-
-        SwingUtilities.invokeAndWait(() -> editor.window.rotate(square));
-
-        assertTrue(Components.onTheEventThread(editor.window::canUndo), "precondition: the turn left nothing unsaved");
-
-        final int now = Components.onTheEventThread(() -> square.getComponent().getOrientation());
-
-        assertTrue(now != was, "precondition: the turn did not change the square's orientation");
-
-        return new int[] {tile.getX(), tile.getY(), now};
-    }
-
     /** Marks a probe route running, as `MarklinRoute.execRoute` does. */
     private void aRouteRuns()
     {
@@ -1950,31 +1756,23 @@ public class testTheLayoutEditorManagesPages
         assertTrue(model.getRoute(PROBE).setExecuting(), "precondition: the probe route would not run");
     }
 
-    private static List<LayoutEditor> editors()
-    {
-        return support.EditorsOpen.editors();
-    }
-
-    private static List<String> titles()
-    {
-        return support.EditorsOpen.titles();
-    }
-
-    /** The editor that is showing this page, or null. */
-    private static LayoutEditor editorOn(String page)
-    {
-        return support.EditorsOpen.editorOn(page);
-    }
-
-    private File pageFile(String page)
-    {
-        return new File(sandbox.getFolder(), "config/gleisbilder/" + page + ".cs2");
-    }
-
     private String index() throws Exception
     {
         return new String(Files.readAllBytes(new File(sandbox.getFolder(), "config/gleisbild.cs2").toPath()),
             StandardCharsets.UTF_8).replace("\r", "");
+    }
+
+    /** Whether a page file holds more than `than` squares; a half-written file counts as not yet. */
+    private static boolean grew(File page, int than)
+    {
+        try
+        {
+            return tilesIn(page).size() > than;
+        }
+        catch (Exception halfWritten)
+        {
+            return false;
+        }
     }
 
     /** A page file's squares, each as its kind and turn, sorted. */
@@ -2052,27 +1850,4 @@ public class testTheLayoutEditorManagesPages
     }
 
     /** Every file in the layout's folder, by its path there, with a digest of its bytes. */
-    private Map<String, String> fingerprint() throws Exception
-    {
-        Map<String, String> files = new TreeMap<>();
-
-        Path root = sandbox.getFolder().toPath();
-
-        List<Path> found = new ArrayList<>();
-
-        try (java.util.stream.Stream<Path> walk = Files.walk(root))
-        {
-            walk.filter(Files::isRegularFile).forEach(found::add);
-        }
-
-        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
-
-        for (Path file : found)
-        {
-            files.put(root.relativize(file).toString(),
-                java.util.Base64.getEncoder().encodeToString(digest.digest(Files.readAllBytes(file))));
-        }
-
-        return files;
-    }
 }

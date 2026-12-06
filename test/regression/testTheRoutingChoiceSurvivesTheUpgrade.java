@@ -28,29 +28,24 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     /**
      * Gives this class its own preference node, so nothing it writes can reach the operator: a TrainControl started
      * DURING a battery run read the key from TrainControlUI's node and stored it into the operator's live
-     * configuration.  So the field is swapped, not the value: `prefs` is private static final, reassignable on JDK 8 by
-     * clearing the final bit; from JDK 12 this asserts rather than falling back (a guard that silently stops guarding
-     * is worse).
+     * configuration.  So the field is swapped, not the value: `prefs` is private static final, so it is written through
+     * Reflect.setStatic; if that stops working this asserts rather than falling back (a guard that silently stops
+     * guarding is worse).
      */
     @BeforeClass
     public void useOurOwnPreferences() throws Exception
     {
-        java.lang.reflect.Field field = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "prefs");
-
-        java.lang.reflect.Field modifiers = Reflect.field(java.lang.reflect.Field.class, "modifiers");
-        modifiers.setInt(field, field.getModifiers() & ~java.lang.reflect.Modifier.FINAL);
-
-        realPrefs = (java.util.prefs.Preferences) field.get(null);
+        realPrefs = (java.util.prefs.Preferences) Reflect.get(org.traincontrol.gui.TrainControlUI.class, null, "prefs");
 
         ourPrefs = java.util.prefs.Preferences.userRoot()
             .node("org/traincontrol/test/routingChoice");
 
-        field.set(null, ourPrefs);
+        Reflect.setStatic(org.traincontrol.gui.TrainControlUI.class, "prefs", ourPrefs);
 
         assertSame(org.traincontrol.gui.TrainControlUI.getPrefs(), ourPrefs,
             "the preference node could not be swapped, so this class would write the operator's own "
             + "settings - which is how a battery once changed his routing rule underneath him "
-            + "(RC-A12).  On JDK 12 and later the Field.modifiers trick is refused and this needs "
+            + "(RC-A12).  Reflect.setStatic no longer reaches a static final and this needs "
             + "another way in");
     }
 
@@ -58,7 +53,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @AfterClass(alwaysRun = true)
     public void giveThePreferencesBack() throws Exception
     {
-        if (realPrefs != null) Reflect.set(org.traincontrol.gui.TrainControlUI.class, null, "prefs", realPrefs);
+        if (realPrefs != null) Reflect.setStatic(org.traincontrol.gui.TrainControlUI.class, "prefs", realPrefs);
 
         // Emptied, not removed: compiled code may still read the swapped-in node as a constant (the field is final) and
         // a window's queued events read it after this method, so removing it made them throw "Node has been removed" on

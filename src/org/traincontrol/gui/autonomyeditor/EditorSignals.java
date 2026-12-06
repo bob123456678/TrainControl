@@ -89,10 +89,11 @@ final class EditorSignals
      */
     void askAboutSignals(final AutonomyEditorPanel.Guard guard, TileKey station)
     {
-        // Station Settings aside first, so this hangs off a window that stays up (MT-956)
+        // Station Settings back first, so this hangs off it (MT-956)
         editor.stationWindows.followTheGuardPick();
+        StationSettingsWindow settings = editor.stationWindows.openOn(station);
         final JDialog dialog = new JDialog(
-            editor.ownerWindow(),
+            settings != null ? settings : editor.ownerWindow(),
             I18n.t(guard.title),
             java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
@@ -120,11 +121,9 @@ final class EditorSignals
             editor.refresh();
 
             model.clear();
-
             for (TileKey one : paired)
             {
-                model.addElement(I18n.f("autosetup.ui.signalListEntry",
-                    editor.addressOf(one), editor.describeTile(one)));
+                model.addElement(I18n.f("autosetup.ui.signalListEntry", editor.addressOf(one), whereIs(one, station)));
             }
 
             if (paired.isEmpty()) model.addElement(I18n.t("autosetup.ui.signalListEmpty"));
@@ -198,6 +197,8 @@ final class EditorSignals
                 return;
             }
 
+            // One-Way Run down first, or it would take the pick's clicks
+            editor.putOneWayRunDown();
             editor.signalFor = station;
             editor.signalForGuard = guard;
 
@@ -226,7 +227,7 @@ final class EditorSignals
         // Not smaller than it packed to (OB-107): dragging the edge up would hide the buttons that finish the pairing.
         dialog.setMinimumSize(dialog.getSize());
 
-        place(dialog, station);
+        place(dialog, settings);
 
         guardWindow = dialog;
         guardStation = station;
@@ -244,18 +245,14 @@ final class EditorSignals
     static final int GUARD_WIDTH = 420;
 
     /**
-     * Under Station Settings on this station, hidden meanwhile (MT-956), where it opened before (MT-948); without one,
-     * beside the diagram rather than over the middle of it, as its text says the signals are outlined behind it (OB-107).
+     * Centered over Station Settings on this station (FR-283); without one, beside the diagram rather than over its
+     * middle, as its text says the signals are outlined behind it (OB-107).
      */
-    private void place(Window dialog, TileKey station)
+    private void place(Window dialog, StationSettingsWindow settings)
     {
-        StationSettingsWindow settings = editor.stationWindows.stationWindow();
         Window parent = editor.ownerWindow();
 
-        if (settings != null && settings.isDisplayable() && station.equals(settings.tile))
-        {
-            dialog.setLocation(AutonomyEditorPanel.under(settings.getBounds(), dialog.getSize(), AutonomyEditorPanel.screenOf(settings)));
-        }
+        if (settings != null) dialog.setLocationRelativeTo(settings);
         else if (parent == null) dialog.setLocationRelativeTo(editor.owner());
         else dialog.setLocation(AutonomyEditorPanel.besideOwner(parent.getBounds(), dialog.getSize()));
     }
@@ -494,7 +491,7 @@ final class EditorSignals
         else editor.session.setProtectingSignals(station, paired);
 
         editor.say(editor.hint, I18n.f(paired.size() == 1 ? guard.set : guard.added,
-            editor.describeTile(station), editor.describeTile(signal)));
+            editor.describeTile(station), whereIs(signal, station)));
 
         if (redraw) editor.refresh();
 
@@ -521,12 +518,20 @@ final class EditorSignals
 
         editor.say(editor.hint, paired.isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
-            : I18n.f(guard.removed, editor.describeTile(signal), editor.describeTile(station)));
+            : I18n.f(guard.removed, whereIs(signal, station), editor.describeTile(station)));
 
         editor.refresh();
 
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
+    }
+
+    /** A guard's square, with its page when that is not the station's own, as one typed by address may be (D364). */
+    private String whereIs(TileKey signal, TileKey station)
+    {
+        String square = editor.describeTile(signal);
+        return java.util.Objects.equals(signal.getPage(), station.getPage()) ? square
+            : I18n.f("autosetup.ui.signalOnPage", square, signal.getPage());
     }
 
     /**

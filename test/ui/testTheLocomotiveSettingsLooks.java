@@ -220,7 +220,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
-        for (JLabel l : Components.all(copy.getParent().getParent(), JLabel.class, null))
+        for (JLabel l : Components.all(copy.getParent(), JLabel.class, null))
         {
             assertTrue(l.getIcon() != null && l.getIcon() == InfoMark.icon(), "a label \"" + l.getText()
                 + "\" stands in the button row");
@@ -235,16 +235,14 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * The Functions tab has one row of buttons: Copy Icons and its revert on the left, Save Current Functions as Preset
-     * and its revert on the right, the row ending where the table does; and the table starts where the Notes tab's
-     * labels do.
+     * The Functions tab has one row of buttons, Copy Icons and its revert, on the left; and the table starts where the
+     * Notes tab's labels do.
      *
-     * MUTATION: put the preset buttons back on a row of their own above the copy ones in
-     * `LocomotiveFunctionsTab.buttons`, or take the extra inset off `functionsTab` in `LocomotiveSettingsWindow.build`,
-     * and this fails.
+     * MUTATION: put Reset All on a row of its own above Copy Icons in `LocomotiveFunctionsTab.buttons`, or take the
+     * extra inset off `functionsTab` in `LocomotiveSettingsWindow.build`, and this fails.
      */
     @Test
-    public void testTheFunctionsButtonsAreOneRowWithThePresetOnTheRight() throws Exception
+    public void testTheFunctionsButtonsAreOneRowOnTheLeft() throws Exception
     {
         opened();
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
@@ -253,30 +251,14 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         java.awt.Container pane = SettingsWindow.showing().getContentPane();
         javax.swing.JButton copy = SettingsWindow.part("functions.copyIcons", javax.swing.JButton.class);
         javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
-        javax.swing.JButton preset = SettingsWindow.part("functions.useCurrent", javax.swing.JButton.class);
-        javax.swing.JButton clear = SettingsWindow.part("functions.clearPreset", javax.swing.JButton.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
         java.awt.Rectangle c = Components.onTheEventThread(() -> bounds(copy, pane));
         java.awt.Rectangle r = Components.onTheEventThread(() -> bounds(reset, pane));
-        java.awt.Rectangle p = Components.onTheEventThread(() -> bounds(preset, pane));
-        java.awt.Rectangle k = Components.onTheEventThread(() -> bounds(clear, pane));
         java.awt.Rectangle t = Components.onTheEventThread(() -> bounds(javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, table), pane));
 
-        for (java.awt.Rectangle each : new java.awt.Rectangle[] {r, p, k})
-        {
-            assertTrue(Math.abs(c.getCenterY() - each.getCenterY()) <= 2, "the buttons are not in one row: " + c + " " + each);
-        }
-
-        assertTrue(c.x + c.width <= r.x, "Copy Icons is not left of its revert");
-        assertTrue(r.x + r.width < p.x, "the preset buttons are not right of the copy ones");
-        assertTrue(p.x + p.width <= k.x, "Clear Preset is not right of Save Current Functions");
-
-        java.awt.Container presetRow = preset.getParent();
-        java.awt.Rectangle presetGroup = Components.onTheEventThread(() -> bounds(presetRow, pane));
-
-        assertTrue(Math.abs(presetGroup.x + presetGroup.width - (t.x + t.width)) <= 1, "the preset buttons end at "
-            + (presetGroup.x + presetGroup.width) + " and the table at " + (t.x + t.width));
+        assertTrue(Math.abs(c.getCenterY() - r.getCenterY()) <= 2, "the buttons are not in one row: " + c + " " + r);
+        assertTrue(c.x + c.width <= r.x && r.x + r.width < t.getCenterX(), "Copy Icons and its revert are not one row on the left");
 
         SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.NOTES.ordinal());
         Components.settle();
@@ -343,36 +325,8 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * The (i) on the Functions tab's preset buttons sits to the left of Save Current Functions as Preset, a Save-button
-     * distance from it, as the Save button's own (i) does.
-     *
-     * MUTATION: put the mark last in the `presetGroup` in `LocomotiveFunctionsTab.buttons`, and this fails.
-     */
-    @Test
-    public void testThePresetMarkIsLeftOfItsButton() throws Exception
-    {
-        opened();
-        SettingsWindow.selectTab(LocomotiveSettingsWindow.Tab.FUNCTIONS.ordinal());
-        Components.settle();
-
-        java.awt.Container pane = SettingsWindow.showing().getContentPane();
-        javax.swing.JButton preset = SettingsWindow.part("functions.useCurrent", javax.swing.JButton.class);
-        javax.swing.JButton save = SettingsWindow.save();
-        JLabel mark = Components.find(preset.getParent(), JLabel.class, l -> l.getIcon() == InfoMark.icon());
-        JLabel saveMark = Components.find(save.getParent(), JLabel.class, l -> l.getIcon() == InfoMark.icon());
-
-        assertNotNull(mark, "precondition: no (i) beside the preset buttons");
-
-        int gap = Components.onTheEventThread(() -> bounds(preset, pane).x - (bounds(mark, pane).x + mark.getWidth()));
-        int saveGap = Components.onTheEventThread(() -> bounds(save, pane).x - (bounds(saveMark, pane).x + saveMark.getWidth()));
-
-        assertTrue(Components.onTheEventThread(() -> bounds(mark, pane).x < bounds(preset, pane).x), "the (i) is not left of Save Current Functions");
-        assertEquals(gap, saveGap, "the (i) is not the Save button's distance from its control");
-    }
-
-    /**
-     * Dragged as narrow as the window lets it go, the Functions tab's two button groups still do not overlap, in each
-     * language.
+     * Dragged as narrow as the window lets it go, the Functions tab's buttons and the Preset heading's (i) stay inside
+     * the window, in each language.
      *
      * MUTATION: drop `keepTheRowsWhole` from `LocomotiveSettingsWindow.fit`, and this fails.
      */
@@ -404,12 +358,12 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                 java.awt.Container pane = window.getContentPane();
                 java.awt.Rectangle copy = Components.onTheEventThread(
                     () -> bounds(SettingsWindow.part("functions.copyGroup", javax.swing.JPanel.class), pane));
-                java.awt.Rectangle preset = Components.onTheEventThread(
-                    () -> bounds(SettingsWindow.part("functions.presetGroup", javax.swing.JPanel.class), pane));
+                java.awt.Rectangle mark = Components.onTheEventThread(() -> bounds(Components.find(
+                    SettingsWindow.part("functions.table", javax.swing.JTable.class).getTableHeader(), JLabel.class, null), pane));
 
-                assertTrue(copy.x + copy.width <= preset.x, lang + ": at " + pane.getWidth() + " wide the preset buttons start at " + preset.x
-                    + " and the copy ones end at " + (copy.x + copy.width));
-                assertTrue(preset.x + preset.width <= pane.getWidth(), lang + ": the preset buttons run past the window");
+                assertTrue(copy.x + copy.width <= pane.getWidth(), lang + ": at " + pane.getWidth() + " wide the copy buttons end at "
+                    + (copy.x + copy.width));
+                assertTrue(mark.x + mark.width <= pane.getWidth(), lang + ": the Preset heading's (i) runs past the window");
             }
         }
         finally
@@ -689,6 +643,63 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                     assertTrue(right <= visible, lang + ": at " + pane.getWidth() + " wide the Reverse column ends at " + right
                         + ", under the scroll bar from " + visible);
                 }
+            }
+        }
+        finally
+        {
+            I18n.setLocale(java.util.Locale.ENGLISH);
+        }
+    }
+
+    /**
+     * At the narrowest window, in every language, the Behavior column dragged as wide as it goes stops the Preset column
+     * at its least width and leaves the Test heading's text uncut, every column inside the list (MT-1147).
+     *
+     * MUTATION: drop the Test column's `setMinWidth` in `LocomotiveFunctionsTab`, and this fails.
+     */
+    @Test
+    public void testTheTestHeadingIsWholeAtTheNarrowestPresetColumn() throws Exception
+    {
+        try
+        {
+            for (String lang : LANGUAGES)
+            {
+                narrowest(lang, LocomotiveSettingsWindow.Tab.FUNCTIONS);
+
+                javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
+                javax.swing.table.JTableHeader header = Components.onTheEventThread(table::getTableHeader);
+
+                // The Behavior|Preset edge dragged to the heading's right end, through the heading's own mouse handling; the
+                // table lays its columns out before the release, as between a real drag's moves
+                java.awt.Rectangle behavior = Components.onTheEventThread(() -> header.getHeaderRect(2));
+
+                for (int[] e : new int[][] {{java.awt.event.MouseEvent.MOUSE_PRESSED, behavior.x + behavior.width - 1},
+                    {java.awt.event.MouseEvent.MOUSE_DRAGGED, header.getWidth()}, {java.awt.event.MouseEvent.MOUSE_RELEASED, header.getWidth()}})
+                {
+                    Components.onTheEventThread(() ->
+                    {
+                        header.dispatchEvent(new java.awt.event.MouseEvent(header, e[0], System.currentTimeMillis(),
+                            e[0] == java.awt.event.MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+                            e[1], behavior.height / 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
+
+                        return null;
+                    });
+                    Components.settle();
+                }
+
+                // Preset's width and least width, Test's width and its heading's need, all columns' width, the list's
+                int[] w = Components.onTheEventThread(() ->
+                {
+                    javax.swing.table.TableColumnModel columns = table.getColumnModel();
+
+                    return new int[] {columns.getColumn(3).getWidth(), columns.getColumn(3).getMinWidth(), columns.getColumn(4).getWidth(),
+                        header.getDefaultRenderer().getTableCellRendererComponent(table, columns.getColumn(4).getHeaderValue(), false,
+                        false, -1, 4).getPreferredSize().width, columns.getTotalColumnWidth(), table.getParent().getWidth()};
+                });
+
+                assertEquals(w[0], w[1], lang + ": precondition: the drag did not take the Preset column to its least width");
+                assertTrue(w[3] <= w[2], lang + ": the Test heading needs " + w[3] + " pixels and has " + w[2]);
+                assertTrue(w[4] <= w[5], lang + ": the columns take " + w[4] + " pixels of the list's " + w[5]);
             }
         }
         finally
@@ -1223,10 +1234,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
     }
 
     /**
-     * The revert icons beside Preset and Icons are dim when there is nothing to put back, lit when there is a preset or
-     * a customization, and the Preset one clears the preset on a click and dims again.
+     * The revert icons beside Preset and Icons are dim (Preset's hidden) when there is nothing to put back, lit when
+     * there is a preset or a customization, and the Preset one clears the preset on a click and hides again.
      *
-     * MUTATION: leave `refreshReverts` out of `changed`, or enable the icon always, and this fails.
+     * MUTATION: leave `refreshReverts` out of `changed`, or show the Preset arrow always, and this fails.
      */
     @Test
     public void testTheRevertIconsLightWhenThereIsSomethingToReset() throws Exception
@@ -1236,7 +1247,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         javax.swing.JButton reset = SettingsWindow.part("functions.resetAll", javax.swing.JButton.class);
         javax.swing.JTable table = SettingsWindow.part("functions.table", javax.swing.JTable.class);
 
-        assertTrue(!Components.onTheEventThread(clear::isEnabled), "Clear Preset is lit with no preset");
+        assertTrue(!Components.onTheEventThread(clear::isVisible), "Clear Preset shows with no preset");
         assertTrue(!Components.onTheEventThread(reset::isEnabled), "Reset All is lit with nothing customized");
 
         Components.onTheEventThread(() ->
@@ -1246,12 +1257,12 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
             return null;
         });
 
-        assertTrue(Components.onTheEventThread(clear::isEnabled), "a ticked preset did not light Clear Preset");
+        assertTrue(Components.onTheEventThread(clear::isVisible), "a ticked preset did not show Clear Preset");
 
         SettingsWindow.press(clear);
 
         assertEquals(Components.onTheEventThread(() -> table.getValueAt(1, 3)), Boolean.FALSE, "the click left the tick");
-        assertTrue(!Components.onTheEventThread(clear::isEnabled), "Clear Preset stayed lit after it cleared");
+        assertTrue(!Components.onTheEventThread(clear::isVisible), "Clear Preset stayed after it cleared");
 
         loc.setCustomFunctions(true);
         // The window asks again every second

@@ -460,11 +460,12 @@ public final class TcpStation implements AutoCloseable
         }
     }
 
-    /** A loopback port nothing listens on, for a connect that fails. */
-    public static int closedPort() throws IOException
+    /** A port nothing listens on at this address, for a connect that fails; bound, never listened on. */
+    public static int closedPort(String address) throws IOException
     {
-        try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")))
+        try (Socket probe = new Socket())
         {
+            probe.bind(new java.net.InetSocketAddress(address, 0));
             return probe.getLocalPort();
         }
     }

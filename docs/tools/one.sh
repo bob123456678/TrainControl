@@ -6,6 +6,8 @@
 #
 #     TC_SCRATCH=/path/to/scratch sh docs/tools/one.sh core.testSomething [more...]
 #
+# TC_JAVA=21 runs them on Java 21 (docs/tools/java21.sh).
+#
 # IT LIVES IN THE REPOSITORY NOW, and that is the point of this commit (TV2-A1, 2026-09-01).
 #
 # It lived in an agent's scratch directory, so `find . -name one.sh` over the project found nothing and
@@ -327,6 +329,8 @@ JAVA_FLAGS="$JAVA_FLAGS ${TC_JAVA_HEAP:--Xmx768m}"
 # printed; the JVM then sat on its pool threads until the class cap, an hour.  Exiting on the error ends it at once, and
 # the branch that reads a missing summary says it ran out.
 JAVA_FLAGS="$JAVA_FLAGS -XX:+ExitOnOutOfMemoryError"
+
+. "$(dirname "$0")/java21.sh"
 
 # ------------------------------------------------------------------------------------------------
 # THIS RUN'S OWN STATE: copies of the locomotive database and the UI state, and a preference node of

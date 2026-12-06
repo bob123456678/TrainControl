@@ -69,11 +69,8 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         
         this.locName.setText(locomotive.getName());
         
-        // Style labels
-        locStation.setBorder(new FlatLineBorder(new Insets(0,2,0,2), TAB_BLUE, 1, 999));
-        locStation.setBackground(TAB_BLUE);
-        locStation.setForeground(new Color(255,255,255));
-        
+        colorBadge(TAB_BLUE);
+
         explainOnHover();
 
         // With the search deferred, the panel is drawn from what is known without walking the graph -
@@ -211,6 +208,19 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
     private boolean haveGatheredTimetableStart;
 
+    /** The station badge in white on the color; the border only when its color changes, as each set repaints it. */
+    private void colorBadge(Color color)
+    {
+        locStation.setBackground(color);
+        locStation.setForeground(Color.WHITE);
+
+        if (!(locStation.getBorder() instanceof FlatLineBorder)
+            || !color.equals(((FlatLineBorder) locStation.getBorder()).getLineColor()))
+        {
+            locStation.setBorder(new FlatLineBorder(new Insets(0,2,0,2), color, 1, 999));
+        }
+    }
+
     /** Refreshes the available routes shown in the UI */
     public void updateState(Locomotive someLoc)
     {
@@ -251,11 +261,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             {
                 this.locName.setForeground(Color.LIGHT_GRAY);
                 this.pauseButton.setVisible(false);
-                
-                // Gray out label
-                locStation.setBackground(Color.LIGHT_GRAY);
-                locStation.setForeground(Color.WHITE);
-                locStation.setBorder(new FlatLineBorder(new Insets(0,2,0,2), Color.LIGHT_GRAY, 1, 999));
+                colorBadge(Color.LIGHT_GRAY);
             }
             // STANDING ON ITS HOME STATION IS A HOUSE BESIDE THE SECOND LINE, NOT A TEAL BADGE (MT-709): the badge is
             // the tab's blue as for any other station, and `markFor` below draws the house.
@@ -263,11 +269,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             {
                 this.locName.setForeground(Color.BLACK);
                 this.pauseButton.setVisible(true);
-                
-                // Restore label color
-                locStation.setBackground(TAB_BLUE);
-                locStation.setForeground(Color.WHITE);
-                locStation.setBorder(new FlatLineBorder(new Insets(0,2,0,2), TAB_BLUE, 1, 999 ));
+                colorBadge(TAB_BLUE);
             }
             
             this.locStation.setToolTipText("");

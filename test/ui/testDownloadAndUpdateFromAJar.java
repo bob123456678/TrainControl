@@ -62,7 +62,8 @@ import support.Reflect;
  * MUTATIONS, each seen red: `downloadTheUpdate` not asking `whyThisUpdateMustWait` (the refused-while-running claim);
  * `closeNowForTheUpdate` not asking it again (the run-started-meanwhile claim); `installTheDownload` not stopping on
  * `whyNotAWholeJar` (the not-a-jar claim); `installTheDownload` taking an incomplete backup as complete (the backup
- * claim); `downloadTheUpdate` going on when `updateHandOver.begin()` refuses (the already-under-way claim).
+ * claim); `downloadTheUpdate` going on when `updateHandOver.begin()` refuses (the already-under-way claim).  FR-303: the
+ * damaged-download check skipped, the worker's catch narrowed to Error, and the backup's catch not setting a reason.
  */
 public class testDownloadAndUpdateFromAJar
 {
@@ -825,8 +826,150 @@ public class testDownloadAndUpdateFromAJar
             + train + " back on " + where[1] + ", which the editor's Save took off");
     }
 
+    /**
+     * An earlier download of this version that is not the whole release (cut short, or a page saved in its place) is
+     * fetched again, not installed: the new version is requested once, and what lies beside the jar is the whole jar.
+     */
+    @Test
+    public void testADamagedEarlierDownloadIsFetchedAgain() throws Exception
+    {
+        Files.write(download().toPath(), "cut sho".getBytes(StandardCharsets.UTF_8));
+
+        final int before = requests.get();
+
+        // Stopped at its exit, as a run started meanwhile does, so the claim ends with the download
+        final List<String> said = clickHoldingTheDownload(() -> model.getAutoLayout().setStagingInProgress(true));
+
+        assertEquals(said.get(1), I18n.t("ui.update.refusedWhileRunning"), said.toString());
+        assertEquals(requests.get(), before + 1, "the new version was not fetched exactly once");
+        assertTrue(Arrays.equals(Files.readAllBytes(download().toPath()), WHOLE), "the damaged file is still beside the jar");
+
+        assertTheJarAndTheProgramAreAsTheyWere();
+    }
+
+    /**
+     * An update whose worker fails outside the download itself (no version name to download) says so, and ends: the
+     * menu item is itself again and a later update is not refused as under way.
+     */
+    @Test
+    public void testAnUpdateThatFailsUnexpectedlySaysSo() throws Exception
+    {
+        final int before = requests.get();
+
+        TrainControlUI.updateQuestionForTests((choices, initial) ->
+        {
+            TrainControlUI.LATEST_VERSION = null;
+
+            return 1;
+        });
+
+        List<String> said;
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+
+            assertTrue(answering.awaitAsked(1, 90000), "a failed update said nothing: " + answering.asked());
+
+            Components.settle();
+
+            said = answering.asked();
+        }
+        finally
+        {
+            TrainControlUI.updateQuestionForTests(null);
+
+            TrainControlUI.LATEST_VERSION = VERSION;
+        }
+
+        // Java 14 and later word the exception after its name ("...NullPointerException: Cannot invoke ..."); the
+        // program's message is as it was, so on Java 9+ the worded one passes too
+        String[] around = I18n.f("ui.update.errorFailed", "java.lang.NullPointerException\u0001").split("\u0001");
+        boolean worded = !System.getProperty("java.specification.version").startsWith("1.") && said.size() == 1
+            && said.get(0).startsWith(around[0] + ": ") && said.get(0).endsWith(around[1]);
+
+        if (!worded) assertEquals(said, Collections.singletonList(around[0] + around[1]));
+        assertEquals(requests.get(), before, "something was downloaded");
+
+        assertTheJarAndTheProgramAreAsTheyWere();
+
+        assertTrue(ui.updateHandOver.begin(), "the failed update is still under way, which refuses the next one");
+
+        ui.updateHandOver.end();
+    }
+
+    /**
+     * A backup interrupted while the update waits for the event thread counts as failed: the reason is said and
+     * nothing is started or replaced.
+     */
+    @Test
+    public void testABackupThatIsInterruptedStopsTheUpdate() throws Exception
+    {
+        final boolean[] interrupted = new boolean[1];
+
+        // One event: while it holds the event thread the worker waits there for its fold, and is interrupted
+        final List<String> said = clickHoldingTheDownload(() -> SwingUtilities.invokeLater(() ->
+        {
+            for (long end = System.currentTimeMillis() + 60000; !interrupted[0] && System.currentTimeMillis() < end; )
+            {
+                Thread worker = theWaitingUpdateThread();
+
+                if (worker != null)
+                {
+                    worker.interrupt();
+
+                    interrupted[0] = true;
+                }
+                else sleep(50);
+            }
+        }));
+
+        assertTrue(interrupted[0], "precondition: the update never waited on the event thread");
+
+        assertEquals(said.get(1), I18n.f("ui.update.errorBackup", "java.lang.InterruptedException"), said.toString());
+        assertEquals(archives(), archivesBefore, "a backup was taken for an update that was interrupted");
+
+        assertTheJarAndTheProgramAreAsTheyWere();
+    }
+
+    /**
+     * Clicks Download Update with the server holding the download; `meanwhile` runs once it has been asked for, then
+     * the download is let go and what the update says is returned, up to two things.
+     */
+    private List<String> clickHoldingTheDownload(Runnable meanwhile)
+    {
+        final int before = requests.get();
+
+        gate = new CountDownLatch(1);
+
+        try (Answering answering = Answering.start(rule()))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+
+            assertTrue(Components.waitFor(() -> requests.get() > before, 30000), "the download never started: "
+                + answering.asked());
+
+            meanwhile.run();
+
+            gate.countDown();
+
+            assertTrue(answering.awaitAsked(2, 90000), "the update said too little after the download: "
+                + answering.asked());
+
+            Components.settle();
+
+            return answering.asked();
+        }
+    }
+
     /** Whether the update's worker is waiting in `installTheDownload` for the event thread to run its fold. */
     private static boolean theUpdateWaitsForTheEventThread()
+    {
+        return theWaitingUpdateThread() != null;
+    }
+
+    /** The update's worker, when it is waiting in `installTheDownload` for the event thread; else null. */
+    private static Thread theWaitingUpdateThread()
     {
         for (Map.Entry<Thread, StackTraceElement[]> thread : Thread.getAllStackTraces().entrySet())
         {
@@ -836,12 +979,14 @@ public class testDownloadAndUpdateFromAJar
             {
                 if (frame.getMethodName().equals("invokeAndWait")) waits = true;
 
-                if (waits && frame.getMethodName().equals("installTheDownload")) return thread.getKey().getState()
-                    == Thread.State.WAITING;
+                if (waits && frame.getMethodName().equals("installTheDownload"))
+                {
+                    return thread.getKey().getState() == Thread.State.WAITING ? thread.getKey() : null;
+                }
             }
         }
 
-        return false;
+        return null;
     }
 
     private static void sleep(long millis)

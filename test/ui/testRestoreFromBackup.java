@@ -958,21 +958,143 @@ public class testRestoreFromBackup
     @Test
     public void testAnOrdinaryBackupStillAsksAboutTheStationsLayout() throws Exception
     {
+        assertTrue(backUpOnAStation(false).get(0).contains(stationQuestion()), "the backup did not ask about the Central"
+            + " Station's layout");
+    }
+
+    /** Backs up on a station layout, answering the question about it no or yes; gives what was asked, the question first. */
+    private List<String> backUpOnAStation(boolean includeTheLayout) throws Exception
+    {
+        List<String> asked = new ArrayList<>();
+
         onACentralStation(() ->
         {
             try (Answering answering = Answering.start(message ->
-                message.contains(stationQuestion()) ? Answering.pressAt(1) : Answering.pressAt(0)))
+                message.contains(stationQuestion()) && !includeTheLayout ? Answering.pressAt(1) : Answering.pressAt(0)))
             {
                 Components.press(Components.withText(ui, I18n.t("ui.main.toolbar.backupData")));
 
-                assertTrue(answering.awaitAsked(2, 120000), "the backup did not finish: " + answering.asked());
+                assertTrue(answering.awaitAsked(2, 150000), "the backup did not finish: " + answering.asked());
 
-                assertTrue(answering.asked().get(0).contains(stationQuestion()), "the backup did not ask about the "
-                    + "Central Station's layout: " + answering.asked());
+                asked.addAll(answering.asked());
             }
 
             return null;
         });
+
+        return asked;
+    }
+
+    /**
+     * A backup whose Central Station layout cannot be fetched (the user said yes, nothing answers) still writes the
+     * archive and says the layout is not in it.
+     *
+     * MUTATION: in `BackupAction.writeTheBackup`, leave the failed fetch out of `unsaved`, and the backup calls itself
+     * complete.
+     */
+    @Test(timeOut = 180000)
+    public void testABackupWhoseStationLayoutCannotBeFetchedSaysSo() throws Exception
+    {
+        List<String> asked = backUpOnAStation(true);
+
+        assertTrue(asked.get(0).contains(stationQuestion()), "the backup did not ask about the Central Station's layout: "
+            + asked);
+
+        assertTrue(asked.get(1).contains(I18n.t("ui.main.toolbar.headingCentralStationLayout") + ": "), "the backup does"
+            + " not say the Central Station's layout is not in it: " + asked);
+
+        assertFalse(entriesOf(theNewArchive()).keySet().stream().anyMatch(name -> name.startsWith("central-station-layout")),
+            "the archive holds a Central Station layout that was never fetched");
+    }
+
+    /**
+     * A restore whose current data cannot be backed up first (the database is locked) writes nothing and says why,
+     * naming what could not be saved: no backup is named as taken before a restore, the data stays as it is, and
+     * TrainControl does not close.
+     *
+     * MUTATION: in `RestoreAction.restoreFromBackup`, go on when the backup taken first is incomplete, and the restore
+     * runs and closes TrainControl.
+     */
+    @Test(timeOut = 180000)
+    public void testARestoreWithoutACompleteBackupOfWhatItReplacesWritesNothing() throws Exception
+    {
+        File archive = backUp();
+
+        noteTypedInTheSettingsWindow();
+
+        byte[] windowState = Files.readAllBytes(new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)).toPath());
+
+        List<String> said;
+
+        try (java.io.Closeable held = lockTheDatabase())
+        {
+            said = restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
+        }
+
+        String lead = I18n.f("ui.errorRestoreNoShadowBackup", "\u0001");
+
+        assertTrue(said.get(1).startsWith(lead.substring(0, lead.indexOf('\u0001'))) && said.get(1).contains(
+            MarklinControlStation.DATA_FILE_NAME), "the restore does not say its own backup failed and what was not"
+            + " saved: " + said.get(1));
+
+        assertTrue(newBackups().stream().noneMatch(name -> name.endsWith(RestoreAction.BEFORE_RESTORE_SUFFIX)), "a backup"
+            + " is named as taken before a restore that took none: " + newBackups());
+
+        assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)).toPath()),
+            windowState), "the restore changed the window state");
+
+        assertTrue(guard.exits().isEmpty() && Components.onTheEventThread(ui::isDisplayable), "TrainControl closed after"
+            + " a restore that wrote nothing");
+    }
+
+    /**
+     * A restore that stops part way (an icon cannot be written: the icon folder's name is taken by a file) says so,
+     * names the backup of the data from before it, and closes TrainControl, as the data is already part replaced.
+     *
+     * MUTATION: in `RestoreAction.restoreFromBackup`, report `ui.infoRestoreComplete` from the catch, and the failure
+     * is called a success.
+     */
+    @Test(timeOut = 180000)
+    public void testARestoreThatStopsHalfwayNamesTheBackupItKept() throws Exception
+    {
+        File archive = backUp();
+
+        Map<String, byte[]> entries = entriesOf(archive);
+
+        entries.put(Util.LOC_ICON_FOLDER + "/sub/crop.png", new byte[] {1});
+
+        Path folder = Files.createTempDirectory("tc-restore-halfway");
+
+        File blocker = Util.locIconFolder().getAbsoluteFile();
+
+        try
+        {
+            File zip = new File(folder.toFile(), "halfway.zip");
+
+            writeZip(zip, entries);
+
+            assertFalse(blocker.exists(), "precondition: the run's data folder has an icon folder");
+
+            Files.write(blocker.toPath(), new byte[] {1});
+
+            List<String> said = restore(zip, I18n.t("ui.restoreButton"), 2, 1000);
+
+            assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after the restore stopped");
+
+            String lead = I18n.f("ui.errorRestoreStopped", "\u0001", "\u0002");
+
+            assertTrue(said.get(1).startsWith(lead.substring(0, lead.indexOf('\u0001'))), "the restore did not say it"
+                + " stopped partway: " + said.get(1));
+
+            assertTrue(said.get(1).contains(newBeforeRestore().getName()), "the restore does not name the backup of the"
+                + " data from before it: " + said.get(1));
+        }
+        finally
+        {
+            Files.deleteIfExists(blocker.toPath());
+
+            Util.deleteTree(folder.toFile(), 0);
+        }
     }
 
     /** Waits for the restore's exit, which `NoExit` refuses by a throw on the event thread: this fixture's, so taken. */
@@ -1173,7 +1295,8 @@ public class testRestoreFromBackup
     @Test(timeOut = 180000)
     public void testABackupWithTheDatabaseHeldSaysItHasItAsLastSaved() throws Exception
     {
-        String said = backUpHolding(() -> new java.io.FileInputStream(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)));
+        String said = backUpHolding(() ->
+            new java.io.RandomAccessFile(Util.dataPath(MarklinControlStation.DATA_FILE_NAME), "r"));
 
         assertTrue(said.contains(lastSavedLead()) && !said.contains(I18n.f("ui.backupNotSavedOrCopied",
             MarklinControlStation.DATA_FILE_NAME, I18n.t("ui.reasonInUse"))), "the backup does not say it has "
@@ -1388,7 +1511,8 @@ public class testRestoreFromBackup
      */
     private List<Answering.Question> closeWithTheDatabaseHeld(String first) throws Exception
     {
-        java.io.FileInputStream holding = new java.io.FileInputStream(Util.dataPath(MarklinControlStation.DATA_FILE_NAME));
+        java.io.RandomAccessFile holding =
+            new java.io.RandomAccessFile(Util.dataPath(MarklinControlStation.DATA_FILE_NAME), "r");
 
         int[] answered = {0};
 

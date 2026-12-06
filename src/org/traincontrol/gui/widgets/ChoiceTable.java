@@ -237,7 +237,10 @@ public final class ChoiceTable extends JScrollPane
         for (JComponent l : lines) p.add(l);
         return p;
     }
-    /** Narrows the table to `width` pixels, the rest scrolling sideways; given, it replaces the screen's three quarters. */
+    /**
+     * Narrows the table to `width` pixels less its window's frame, measured once it has one (its width differs by Java
+     * and scale), the rest scrolling sideways; given, it replaces the screen's three quarters.
+     */
     public void limitWidth(int width)
     {
         this.widest = width;
@@ -250,7 +253,9 @@ public final class ChoiceTable extends JScrollPane
         Dimension d = super.getPreferredSize(), screen = Toolkit.getDefaultToolkit().getScreenSize();
         int most = screen.height / 2;
         if (d.height > most) d = new Dimension(d.width + getVerticalScrollBar().getPreferredSize().width, most);
-        int wide = widest < Integer.MAX_VALUE ? widest : screen.width * 3 / 4;
+        java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
+        Insets frame = window == null ? new Insets(0, 0, 0, 0) : window.getInsets();
+        int wide = widest < Integer.MAX_VALUE ? widest - frame.left - frame.right : screen.width * 3 / 4;
         if (d.width > wide)
             d = new Dimension(wide, d.height + getHorizontalScrollBar().getPreferredSize().height);
         return d;

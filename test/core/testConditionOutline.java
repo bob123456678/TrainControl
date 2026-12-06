@@ -1034,4 +1034,46 @@ public class testConditionOutline
         assertEquals(levels(dropped), " 0:3 0OR 2:4 2OR 2:1 2OR 2:2",
             "4 dropped before 1 should join the (1 or 2) group by its 'or', leaving the 'and' group around it");
     }
+
+    /**
+     * A condition added at a joining word lands at the word's own level and is joined by that word, whichever way is
+     * asked (FR-150); at a condition it goes above or below, joined by its level's word.
+     *
+     * MUTATION: in `ConditionOutline.inserted`, drop the `isJoiner()` branch and the new condition lands beside the
+     * word with a second word of the level's choosing, so the nested word is read wrong.
+     */
+    @Test
+    public void testAConditionAddedAtAWordJoinsByThatWord()
+    {
+        List<ConditionOutline.Row> rows = fromLevels(" 0:1 0AND 1:2 1OR 1:3");
+        RouteCommand added = RouteCommand.RouteCommandFeedback(9, true);
+
+        for (int by : new int[] {-1, 1})
+        {
+            assertEquals(levels(ConditionOutline.inserted(rows, 3, by, added)), " 0:1 0AND 1:2 1OR 1:9 1OR 1:3",
+                "added at the nested word (" + by + "): at its level, joined by it");
+        }
+
+        assertEquals(levels(ConditionOutline.inserted(rows, 0, -1, added)), " 0:9 0AND 0:1 0AND 1:2 1OR 1:3", "above a condition");
+        assertEquals(levels(ConditionOutline.inserted(rows, 9, 1, added)), levels(rows), "a line that is not there changes nothing");
+    }
+
+    /**
+     * A bracket round one condition draws as that condition, not as a level deeper: the bracket says nothing, so the
+     * outline shows no nesting the route does not have.
+     *
+     * MUTATION: in `ConditionOutline.write`, drop the one-condition shortcut for a NodeGroup and the condition is drawn
+     * a level deeper.
+     */
+    @Test
+    public void testABracketRoundOneConditionDrawsFlat()
+    {
+        List<NodeExpression> inside = new ArrayList<>();
+
+        inside.add(sensor(1));
+
+        NodeExpression bracketed = new NodeAnd(new NodeGroup(inside), sensor(2));
+
+        assertEquals(levels(ConditionOutline.of(bracketed)), " 0:1 0AND 0:2", "the bracket drew as a nesting");
+    }
 }

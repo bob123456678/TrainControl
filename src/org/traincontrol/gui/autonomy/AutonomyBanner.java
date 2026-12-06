@@ -91,6 +91,9 @@ public class AutonomyBanner extends JPanel
 
     private final Timer clear;
 
+    /** What to say when the notice fades, or null for nothing (see showThen). */
+    private java.util.function.Supplier<String> after;
+
     /** The message as it was handed in, so isSaying is not left reading HTML scaffolding. */
     private String saying;
 
@@ -183,7 +186,14 @@ public class AutonomyBanner extends JPanel
 
         add(east, BorderLayout.EAST);
 
-        clear = new Timer(LINGER_MS, e -> hold(" ", false));
+        clear = new Timer(LINGER_MS, e ->
+        {
+            String again = after == null ? null : after.get();
+
+            after = null;
+
+            hold(again == null ? " " : again, false);
+        });
         clear.setRepeats(false);
 
         // Nothing to say yet
@@ -345,6 +355,8 @@ public class AutonomyBanner extends JPanel
     {
         hold(text, warning);
 
+        after = null;
+
         // Long enough to read what is actually there: an answer taken away before it has been read is a question that
         // has to be asked again, which is worse than a stale sentence on screen at the next click.
         clear.setInitialDelay(lingerFor(text));
@@ -374,6 +386,17 @@ public class AutonomyBanner extends JPanel
         }
 
         return Math.max(LINGER_MS, Math.min(LINGER_MAX_MS, readable * MS_PER_CHARACTER));
+    }
+
+    /** Says something for a few seconds, then what `then` returns when it fades, unless that is null (a pick's prompt). */
+    public void showThen(String text, java.util.function.Supplier<String> then)
+    {
+        show(text);
+
+        // Half the linger for its length (3 s at least): the pick's prompt, back after it, is what to read next
+        after = then;
+        clear.setInitialDelay(lingerFor(text) / 2);
+        clear.restart();
     }
 
     /**

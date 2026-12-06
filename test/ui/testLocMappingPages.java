@@ -817,14 +817,39 @@ public class testLocMappingPages
         return false;
     }
 
+    /** The pixels of a row unlike its first, as " x=rrggbb", for a claim's message. */
+    private static String offColour(java.awt.image.BufferedImage image, int x0, int x1, int y)
+    {
+        StringBuilder out = new StringBuilder();
+
+        for (int x = x0 + 1; x <= x1; x++)
+        {
+            if (rgb(image, x, y) != rgb(image, x0, y)) out.append(' ').append(x).append('=')
+                .append(Integer.toHexString(rgb(image, x, y) & 0xffffff));
+        }
+
+        return out.toString();
+    }
+
     /** Whether every pixel along this row, in these columns, is the one color - nothing is drawn into it. */
     private static boolean rowIsOneColour(java.awt.image.BufferedImage image, int x0, int x1, int y)
+    {
+        return rowIsOneColour(image, x0, x1, y, 0);
+    }
+
+    /** Whether every pixel of a row is within `slack` of its first in each of red, green and blue. */
+    private static boolean rowIsOneColour(java.awt.image.BufferedImage image, int x0, int x1, int y, int slack)
     {
         int ref = rgb(image, x0, y);
 
         for (int x = x0 + 1; x <= x1; x++)
         {
-            if (rgb(image, x, y) != ref) return false;
+            int c = rgb(image, x, y);
+
+            for (int shift = 0; shift <= 16; shift += 8)
+            {
+                if (Math.abs((c >> shift & 255) - (ref >> shift & 255)) > slack) return false;
+            }
         }
 
         return true;
@@ -1389,8 +1414,10 @@ public class testLocMappingPages
             assertTrue(words[1] <= bottomRim - 1, "the page's descenders reach the bottom row of the slot: ink to row " + words[1]);
 
             assertTrue(rowIsOneColour(image, page.x - 2, page.x + page.width + 2, 0), "something is drawn along the top row");
-            assertTrue(rowIsOneColour(image, page.x - 2, page.x + page.width + 2, bottomRim),
-                "something is drawn along the bottom row");
+            // Within 12 of the row's color: Java 9+ leaves the descenders' antialiased tails there, at most 8 off white
+            assertTrue(rowIsOneColour(image, page.x - 2, page.x + page.width + 2, bottomRim, 12),
+                "something is drawn along the bottom row (more than 12 off its color; Java 9+ leaves invisible antialiasing"
+                + " at 8):" + offColour(image, page.x - 2, page.x + page.width + 2, bottomRim));
 
             // THE KEYCAP'S LETTER, tail and all, in the face: above the heavier bottom edge, below the top one
             int[] key = inkRows(image, keycap.x + 4, keycap.x + keycap.width - 5, 1, bottomRim - 2, false);

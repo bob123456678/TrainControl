@@ -183,4 +183,73 @@ public class testAFailedDispatchSaysWhichKindItWas
             return new ArrayList<>(LOGGED.subList(Math.max(0, LOGGED.size() - 6), LOGGED.size()));
         }
     }
+
+    /**
+     * A dispatch with no path, or with no train, is refused and says which (FR-298): nothing is sent and the log names
+     * the missing thing.
+     *
+     * MUTATION: in `Layout.executePathInternal`, drop the `path.isEmpty()` or the `loc == null` return (one at a time)
+     * and this fails.
+     */
+    @Test
+    public void testADispatchWithNoPathOrNoTrainIsRefused() throws Exception
+    {
+        LOGGED.clear();
+
+        Layout layout = new Layout(model);
+        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+
+        layout.createPoint("REFUSE_FROM", false, null);
+        layout.createPoint("REFUSE_TO", false, null);
+        layout.createEdge("REFUSE_FROM", "REFUSE_TO");
+
+        assertFalse(layout.executePath(new ArrayList<Edge>(), loc, 20, null), "an empty path was dispatched");
+        assertTrue(LOGGED.contains(I18n.f("autolayout.errorPathEmpty")), "no word that the path was empty: " + tail());
+
+        LOGGED.clear();
+
+        List<Edge> path = new ArrayList<>();
+
+        path.add(layout.getEdge("REFUSE_FROM", "REFUSE_TO"));
+
+        assertFalse(layout.executePath(path, null, 20, null), "a path with no train was dispatched");
+        assertTrue(LOGGED.contains(I18n.f("autolayout.errorLocomotiveIsNull")), "no word that there was no train: " + tail());
+    }
+
+    /**
+     * A train that did not turn on a may-turn square and has no plain copy to stand on is told so, since it will have
+     * to turn round to leave; on a square that turns every train there is nothing to say, the turn was no choice.
+     *
+     * MUTATION: in `Layout.standOnTheCopyItDidNotTurnOn`, drop the `!` of `!mustTurnAt(arrived)` and this fails.
+     */
+    @Test
+    public void testATrainWithNoCopyToStandOnIsToldOnlyWhereTurningWasAChoice() throws Exception
+    {
+        LOGGED.clear();
+
+        Layout layout = new Layout(model);
+        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+
+        layout.createPoint("STAND_FROM", true, model.newFeedback(1461, null).getName());
+        layout.createPoint("STAND_MAY", true, model.newFeedback(1462, null).getName());
+        layout.createPoint("STAND_PLAIN", true, model.newFeedback(1463, null).getName());
+        layout.createPoint("STAND_END", true, model.newFeedback(1464, null).getName());
+        layout.createEdge("STAND_FROM", "STAND_MAY");
+        layout.createEdge("STAND_FROM", "STAND_END");
+        layout.getPoint("STAND_MAY").setReversing(true).setBlock("may-square");
+        layout.getPoint("STAND_PLAIN").setBlock("may-square");
+        layout.getPoint("STAND_END").setTerminus(true);
+
+        java.lang.reflect.Method stand = support.Reflect.method(Layout.class, "standOnTheCopyItDidNotTurnOn",
+            org.traincontrol.automation.Point.class, Locomotive.class, List.class);
+
+        stand.invoke(layout, layout.getPoint("STAND_END"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_END")));
+
+        assertTrue(LOGGED.isEmpty(), "a real terminus, where turning is no choice, said something: " + tail());
+
+        stand.invoke(layout, layout.getPoint("STAND_MAY"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_MAY")));
+
+        assertTrue(LOGGED.contains(I18n.f("autolayout.log.noPlainCopyToStandOn", "STAND_MAY")),
+            "a may-turn square with no plain copy to reach said nothing: " + tail());
+    }
 }

@@ -1132,6 +1132,41 @@ public class testTheAutoTabWaitsForTheTrains
     }
 
     /**
+     * A button held to the app's button height keeps that height, and takes the width its text asks, after its text and
+     * its font change: a later language or font swap does not leave it at the width it was held at (OB-313).
+     *
+     * MUTATION: in `holdToButtonHeight`, leave out the listener, and the button keeps its first width.
+     */
+    @Test
+    public void testAHeldButtonFollowsItsTextAndFont() throws Exception
+    {
+        final java.lang.reflect.Method hold = Reflect.method(org.traincontrol.gui.AutonomyOverlayToggle.class,
+            "holdToButtonHeight", javax.swing.AbstractButton.class);
+        final int tall = Reflect.field(org.traincontrol.gui.AutonomyOverlayToggle.class, "BUTTON_HEIGHT").getInt(null);
+
+        java.awt.Dimension[] sizes = support.Components.onTheEventThread(() ->
+        {
+            javax.swing.JButton held = new javax.swing.JButton("Edit");
+            hold.invoke(null, held);
+            java.awt.Dimension first = held.getPreferredSize();
+            held.setText("Edit the whole layout");
+            held.setFont(held.getFont().deriveFont(held.getFont().getSize2D() * 2));
+            // The same button never held: what its new text and font ask for
+            javax.swing.JButton free = new javax.swing.JButton(held.getText());
+            free.setFont(held.getFont());
+            return new java.awt.Dimension[] {first, held.getPreferredSize(), free.getPreferredSize()};
+        });
+
+        assertTrue(sizes[2].height > tall, "precondition: the bigger font asks for " + sizes[2].height + " px, no more than "
+            + tall);
+        assertEquals(sizes[0].height, tall, "the held button is " + sizes[0].height + " px tall");
+        assertEquals(sizes[1].width, sizes[2].width, "after its text and font changed the held button is " + sizes[1].width
+            + " px wide, its text asks " + sizes[2].width + " (held at " + sizes[0].width + ")");
+        assertEquals(sizes[1].height, tall, "after its text and font changed the held button is " + sizes[1].height
+            + " px tall");
+    }
+
+    /**
      * The banner's Load is in Start's bold, like the strip's Fix it, even when it is styled before Start is bound
      * (OB-391).  A strip with no window, its Start in the window's own font.
      *

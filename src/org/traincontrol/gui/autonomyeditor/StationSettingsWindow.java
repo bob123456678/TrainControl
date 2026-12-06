@@ -8,7 +8,6 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Shape;
 import java.awt.Toolkit;
@@ -148,7 +147,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private final JCheckBox stops = sectionBox("station.stops", "autosetup.ui.stationSectionStop");
     private final JCheckBox fullAutonomy = box("station.fullAutonomy", "autosetup.ui.stationMayChoose");
     private final JTextField maxLength = field("station.maxLength", 5);
-    private final JPanel arrivals = new RoomyPanel(new GridLayout(0, 2));
+    private final JPanel arrivals = new RoomyPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JLabel exitGuard = setting("station.exitGuard");
     private final JLabel entryGuard = setting("station.entryGuard");
 
@@ -2214,13 +2213,9 @@ public final class StationSettingsWindow extends StationWindowBase
     private void askTheRailway()
     {
         final long asked = matrixAsked.incrementAndGet();
-
         final Layout railway = editor.builtRailway();
-
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
-
         final String error = editor.whyTheSetupStopsThisSquare(tile);
-
         final String stuck = editor.whyTrainsCannotLeave(tile);
 
         editor.offTheEventThread(() ->

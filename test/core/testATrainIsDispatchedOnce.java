@@ -135,12 +135,7 @@ public class testATrainIsDispatchedOnce
             }
         };
 
-        java.lang.reflect.Field claimsField = Reflect.field(Layout.class, "takingPath");
-
-        java.lang.reflect.Field modifiers = Reflect.field(java.lang.reflect.Field.class, "modifiers");
-        modifiers.setInt(claimsField, claimsField.getModifiers() & ~java.lang.reflect.Modifier.FINAL);
-
-        claimsField.set(layout, claims);
+        Reflect.set(Layout.class, layout, "takingPath", claims);
 
         java.lang.reflect.Method lock = Reflect.method(Layout.class,
             "configureAndLockPath", List.class, Locomotive.class, Layout.ReversalPolicy.class,
@@ -2013,13 +2008,13 @@ public class testATrainIsDispatchedOnce
             theYes(rail);
 
             // AND THE PLAN RUN AFTER IT, as the worker runs it when the load is refused
-            final java.lang.reflect.Method execute = Layout.class.getMethod("executeTimetable", int.class);
+            final java.lang.reflect.Method execute = Layout.class.getMethod("executeTimetable", int.class, int.class);
 
             running = new Thread(() ->
             {
                 try
                 {
-                    completed[0] = (Boolean) execute.invoke(rail, atThePress);
+                    completed[0] = (Boolean) execute.invoke(rail, atThePress, 0);
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -3817,8 +3812,8 @@ public class testATrainIsDispatchedOnce
 
             theYes(rail);
 
-            assertTrue(rail.executeTimetable(chosen), "precondition: the refused start did not answer as having started"
-                + " nothing");
+            assertTrue(rail.executeTimetable(chosen, 0), "precondition: the refused start did not answer as having"
+                + " started nothing");
 
             assertFalse(rail.isAutoRunning(), "a timetable the stop count refused left the railway running (RSA3-C4)");
             assertFalse(rail.isRunning(), "a timetable the stop count refused left the railway busy (RSA3-C4)");
@@ -4486,7 +4481,7 @@ public class testATrainIsDispatchedOnce
             assertEquals(rail.stopsOrdered(), chosen, "precondition: the Yes counted before it was held");
 
             // THE START, meanwhile
-            starting = new Thread(() -> refused[0] = rail.executeTimetable(chosen), "a timetable start");
+            starting = new Thread(() -> refused[0] = rail.executeTimetable(chosen, 0), "a timetable start");
             starting.setDaemon(true);
             starting.start();
 

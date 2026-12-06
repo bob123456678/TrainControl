@@ -512,14 +512,14 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String line = refused(configuration);
         final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.List<byte[]> whileHeld = new java.util.concurrent.CopyOnWriteArrayList<>();
-        java.io.FileInputStream held = null;
+        java.io.RandomAccessFile held = null;
 
         try
         {
             excludedHere(new org.json.JSONArray().put(was), true);
 
             final byte[] before = java.nio.file.Files.readAllBytes(file.toPath());
-            final java.io.FileInputStream holding = held = new java.io.FileInputStream(file);
+            final java.io.RandomAccessFile holding = held = new java.io.RandomAccessFile(file, "r");
 
             assertTrue(text(file).contains(was), "precondition: the configuration does not name the train");
             fixture.quiet();
@@ -606,7 +606,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             for (boolean retry : new boolean[] {false, true})
             {
-                try (java.io.FileInputStream held = new java.io.FileInputStream(file); Answering answering =
+                try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"); Answering answering =
                     Answering.start(m ->
                     {
                         if (!m.contains(line)) return m.contains(doomed) ? Answering.press(yes) : null;
@@ -858,7 +858,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "forgetUnrepaired")
                 .invoke(ui.autonomyLifecycle());
             excludedHere(new org.json.JSONArray().put(doomed).put(was), true);
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 Components.onTheEventThread(() ->
                 {
@@ -920,7 +920,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             "config/autonomy/setup.json");
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
         final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
-        java.io.FileInputStream held = null;
+        java.io.RandomAccessFile held = null;
         model.newMFXLocomotive(doomed, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
 
@@ -933,7 +933,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             copy.put("name", "Zzz");
             java.nio.file.Files.write(second.toPath(), copy.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-            held = new java.io.FileInputStream(second);
+            held = new java.io.RandomAccessFile(second, "r");
             setupBuilt(null);
             Components.onTheEventThread(() ->
             {
@@ -1005,7 +1005,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             fixture.quiet();
             excludedHere(new org.json.JSONArray().put(was), true);
 
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 Components.onTheEventThread(() ->
                 {
@@ -1371,8 +1371,8 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 final int at = k;
                 I18n.setLocale(k == 0 ? java.util.Locale.ENGLISH : java.util.Locale.GERMAN);
-                try (java.io.FileInputStream one = new java.io.FileInputStream(file);
-                    java.io.FileInputStream two = new java.io.FileInputStream(second))
+                try (java.io.RandomAccessFile one = new java.io.RandomAccessFile(file, "r");
+                    java.io.RandomAccessFile two = new java.io.RandomAccessFile(second, "r"))
                 {
                     renamedByTheModel(names[at], names[at + 1]);
                 }
@@ -1624,7 +1624,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 file);
 
             java.util.List<Answering.Question> asked;
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 asked = atExit(m ->
                 {
@@ -1635,8 +1635,9 @@ public class testTheLocomotiveSettingsAutonomyTab
             }
 
             assertEquals(asked.size(), 2, "not asked while held and again at the Retry that met it still held");
-            assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getPath() + ": "
-                + unbroken(name)), "the question does not name the file and the new name: " + asked.get(0).message);
+            assertTrue(asked.get(0).message.contains(question) && asked.get(0).message.contains(file.getParent()
+                + java.io.File.separator) && asked.get(0).message.contains(unbroken(name) + ": " + unbroken(file.getName())),
+                "the question does not name the folder, then the new name and the file: " + asked.get(0).message);
             assertEquals(asked.get(0).buttons, java.util.Arrays.asList(retry, I18n.t("ui.exitAnyway")), "the buttons");
             assertEquals(asked.get(0).startsOn, retry, "Retry is not the default");
             assertTrue(text(file).contains(name) && !text(file).contains(was), "Retry did not write the rename");
@@ -1644,7 +1645,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             leftAtTheDoor(other, dropped, I18n.f("loc.ui.renameSetupNotUpdated", named(configuration),
                 unbroken(dropped)), file);
             log.addHandler(tap);
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 asked = atExit(m -> Answering.press(I18n.t("ui.exitAnyway")));
             }
@@ -1732,6 +1733,56 @@ public class testTheLocomotiveSettingsAutonomyTab
             names))), "the log does not name the renames with plain spaces: " + logged);
     }
 
+    /**
+     * The exit question's Details list names each folder once, over a line per file in it that reads the renamed
+     * locomotive first and then the file's name; renames left in two folders list each folder over its own files.  The
+     * box shows whole lines under its top inset, so none is cut at its bottom.
+     *
+     * MUTATION: in `AutonomyLifecycle.byFolder`, put the file's name before the names or leave out the folder line; or
+     * in `DetailsArea.scrolling` leave `INSET` out of the viewport's height; and this fails.
+     */
+    @Test
+    public void testTheExitQuestionNamesEachFolderOnceAndTheLocomotiveFirst() throws Exception
+    {
+        final java.io.File base = new java.io.File(ui.localLayoutPath()).getParentFile();
+        final java.io.File one = new java.io.File(base, "AU reach one"), two = new java.io.File(base, "AU reach two");
+        final java.util.List<String> days = java.util.Arrays.asList("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun");
+        final String[] shown = new String[1];
+        final int[] box = new int[3];
+
+        forgetLacking();
+        new org.traincontrol.automationui.AutonomyCompanionStore(one).lacks(lacking(), days, "AU one was", "AU one");
+        new org.traincontrol.automationui.AutonomyCompanionStore(two).lacks(lacking(), java.util.Arrays.asList("Main"),
+            "AU two was", "AU two");
+        try
+        {
+            atExit(m -> Answering.pressAt(1), true, dialog ->
+            {
+                javax.swing.JTextArea area = Components.all(dialog, javax.swing.JTextArea.class,
+                    a -> a.getText().contains(one.getPath())).get(0);
+
+                shown[0] = area.getText().replace('\u00A0', ' ');
+                box[0] = area.getParent().getHeight();
+                box[1] = area.getInsets().top;
+                box[2] = area.getFontMetrics(area.getFont()).getHeight();
+            });
+        }
+        finally
+        {
+            forgetLacking();
+        }
+
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add(new java.io.File(one, "config/autonomy").getPath() + java.io.File.separator);
+        for (String day : days) lines.add("AU one: configuration-" + day + ".json");
+        lines.add("");
+        lines.add(new java.io.File(two, "config/autonomy").getPath() + java.io.File.separator);
+        lines.add("AU two: configuration-Main.json");
+        assertEquals(shown[0], String.join("\n", lines), "the Details list");
+        assertTrue(box[0] > box[1] && (box[0] - box[1]) % box[2] == 0, "the box at " + box[0] + " px is not whole "
+            + box[2] + " px lines under its " + box[1] + " px inset");
+    }
+
     /** The row `offset` of `area` is laid out on, by its top. */
     private static int row(javax.swing.JTextArea area, int offset) throws javax.swing.text.BadLocationException
     {
@@ -1801,7 +1852,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         withARenameLeftUnwritten(was, name, 0xCF9, file ->
         {
             java.util.List<Answering.Question> asked;
-            try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
             {
                 asked = atExit(m -> Answering.press(I18n.t("ui.exitSaveRetry")), true, dialog ->
                 {
@@ -1937,7 +1988,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class).invoke(ui.autonomyLifecycle(), ui,
             false)), Boolean.TRUE, "precondition: the check refused");
 
-        try (java.io.FileInputStream held = new java.io.FileInputStream(file);
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r");
             Answering answering = Answering.start(m -> m.contains(renameWarning()) ? Answering.press(I18n.t("ui.ok"))
                 : null))
         {
@@ -2157,7 +2208,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Renames through the model alone, as no door does, while `file` is held: a record that no door has said. */
     private static void leftUnsaid(String from, String to, java.io.File file) throws Exception
     {
-        try (java.io.FileInputStream held = new java.io.FileInputStream(file))
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
         {
             Components.onTheEventThread(() ->
             {

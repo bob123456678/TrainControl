@@ -315,7 +315,9 @@ public class testTheLoaderReadsEveryFileAsBefore
                 load(model, said, out, o.toString(), false, false);
             }
 
-            return String.join("\n", out) + "\n";
+            // Java 9+ words a failed cast at length; the golden holds Java 8's words
+            return (String.join("\n", out) + "\n").replaceAll(
+                "class (\\S+) cannot be cast to class (\\S+) \\([^)]*\\)", "$1 cannot be cast to $2");
         }
         finally
         {

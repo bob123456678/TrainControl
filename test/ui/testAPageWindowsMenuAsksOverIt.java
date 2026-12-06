@@ -158,6 +158,7 @@ public class testAPageWindowsMenuAsksOverIt
         AskingWindows.minimize(ui, false);
 
         takenUp(false);
+        stopAsked(false);
 
         Components.onTheEventThread(() ->
         {
@@ -193,6 +194,43 @@ public class testAPageWindowsMenuAsksOverIt
         flow.setBoolean(ui, taken);
 
         railway().setStagingInProgress(taken);
+    }
+
+    /** A Graceful Stop asked, as its press records it. */
+    private static void stopAsked(boolean asked) throws Exception
+    {
+        Reflect.set(TrainControlUI.class, ui, "gracefulStopRequested", asked);
+    }
+
+    /** Whether the window counts a Graceful Stop as being carried out. */
+    private static boolean stopUnderWay()
+    {
+        try
+        {
+            return (Boolean) Reflect.get(TrainControlUI.class, ui, "stopUnderWay");
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What `requestStopAutonomy` answers on the event thread: its refusal, or null for a stop taken. */
+    private static String stopRefusal() throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            try
+            {
+                ui.requestStopAutonomy();
+
+                return null;
+            }
+            catch (Exception refused)
+            {
+                return refused.getMessage();
+            }
+        });
     }
 
     /** His train away from its home, so that Return to Home is on offer. */
@@ -325,6 +363,7 @@ public class testAPageWindowsMenuAsksOverIt
     public void testAStopAlreadyAskedForIsSaidOverTheWindow() throws Exception
     {
         takenUp(true);
+        stopAsked(true);
 
         Components.onTheEventThread(() ->
         {
@@ -339,6 +378,177 @@ public class testAPageWindowsMenuAsksOverIt
                 I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null, 1).get(0), window,
                 I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains"));
         }
+    }
+
+    /**
+     * Graceful Stop with no stop asked says autonomy is not running, not that a stop was issued (OB-565): during a hand
+     * send, and again after a stop of its own has ended; while that stop is carried out it is said to be issued.
+     *
+     * MUTATION: answer "already issued" at every refusal in `requestStopAutonomy`, and the first half fails; ask
+     * `gracefulStopRequested` there for `stopUnderWay`, and the last does; drop the worker's `stopUnderWay = false`, and
+     * the wait for it does.
+     */
+    @Test
+    public void testAStopNobodyAskedForIsNotSaidToBeIssued() throws Exception
+    {
+        String none = I18n.t("autolayout.ui.errorNoAutonomyToStop");
+        String issued = I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains");
+
+        // A journey under way, as a train sent by hand counts one: the railway busy, and no stop asked
+        java.util.concurrent.atomic.AtomicInteger journeys = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
+            Layout.class, railway(), "locomotiveThreads");
+
+        journeys.incrementAndGet();
+
+        try
+        {
+            for (Window window : bothWindows())
+            {
+                AskingWindows.assertSaid(choose(AskingWindows.itemOf(menuOn(window, mainB),
+                    I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null, 1).get(0), window, none);
+            }
+
+            Components.onTheEventThread(() ->
+            {
+                button("gracefulStop").setEnabled(true);
+
+                return null;
+            });
+
+            assertNull(stopRefusal(), "precondition: Graceful Stop on offer did not take the stop");
+            assertEquals(stopRefusal(), issued, "a stop is being carried out and a second press does not say so");
+        }
+        finally
+        {
+            journeys.decrementAndGet();
+        }
+
+        assertTrue(Components.waitFor(() -> !stopUnderWay(), PATIENCE_MS),
+            "precondition: the stop's worker did not see the railway at rest");
+
+        journeys.incrementAndGet();
+
+        try
+        {
+            assertEquals(stopRefusal(), none, "a hand send after a stop that has ended is told the stop was issued");
+        }
+        finally
+        {
+            journeys.decrementAndGet();
+        }
+    }
+
+    /**
+     * Graceful Stop while Return to Home works out its plan is taken, and the plan then runs nothing (OB-565).  The test
+     * holds the railway's monitor, which the plan needs, so the stop lands in the planning.
+     *
+     * MUTATION: drop `gracefulStopRequested ||` from the gate in `requestReturnToHome`, and his train goes home.
+     */
+    @Test
+    public void testAStopWhileReturnHomePlansRunsNothing() throws Exception
+    {
+        offerReturnHome();
+
+        final Point before = railway().getLocomotiveLocation(train);
+
+        String refused;
+
+        synchronized (railway())
+        {
+            SwingUtilities.invokeLater(() -> ui.requestReturnToHome());
+
+            assertTrue(Components.waitFor(() -> ui.isReturnHomeShowingWork(), PATIENCE_MS),
+                "precondition: Return to Home is not working out its plan");
+
+            // Not on the event thread, which may wait for this monitor; the planning branch only records the stop
+            try
+            {
+                ui.requestStopAutonomy();
+
+                refused = null;
+            }
+            catch (Exception e)
+            {
+                refused = e.getMessage();
+            }
+        }
+
+        assertTrue(Components.waitFor(() -> !ui.isReturnHomeShowingWork(), PATIENCE_MS),
+            "precondition: the plan was not worked out");
+
+        Components.waitFor(() -> button("gracefulStop").isEnabled() || !busy(), PATIENCE_MS);
+
+        assertFalse(button("gracefulStop").isEnabled() || !railway().getActiveLocomotives().isEmpty()
+            || railway().getLocomotiveLocation(train) != before,
+            "Graceful Stop was asked while Return to Home planned, and its run started all the same");
+
+        assertNull(refused, "the stop asked during the planning was refused");
+    }
+
+    /**
+     * Graceful Stop pressed once Return to Home's gate has offered it, before its run starts, is seen by the run: no
+     * train is sent and the buttons come back.  The test takes the railway's monitor in the gate's own turn, so the
+     * worker waits in its repaint before the run, and lets go once the stop's worker is done.
+     *
+     * MUTATION: call `stopLocomotives()` for `stopGracefully()` in `gracefulStopActionPerformed`, and his train goes
+     * home.
+     */
+    @Test
+    public void testAStopJustAfterReturnHomeOffersItRunsNothing() throws Exception
+    {
+        offerReturnHome();
+
+        final Point before = railway().getLocomotiveLocation(train);
+        final Layout rail = railway();
+        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+
+        java.beans.PropertyChangeListener lit = lighting ->
+        {
+            if (!Boolean.TRUE.equals(lighting.getNewValue()) || held.getCount() == 0) return;
+
+            new Thread(() ->
+            {
+                synchronized (rail)
+                {
+                    held.countDown();
+                    Components.waitFor(() -> letGo.getCount() == 0, 3 * PATIENCE_MS);
+                }
+            }, "holds the railway").start();
+
+            Components.waitFor(() -> held.getCount() == 0, PATIENCE_MS);
+        };
+
+        button("gracefulStop").addPropertyChangeListener("enabled", lit);
+
+        String refused;
+
+        try
+        {
+            SwingUtilities.invokeLater(() -> ui.requestReturnToHome());
+
+            assertTrue(Components.waitFor(() -> held.getCount() == 0, PATIENCE_MS),
+                "precondition: Return to Home did not offer Graceful Stop");
+
+            refused = stopRefusal();
+
+            assertTrue(Components.waitFor(() -> !stopUnderWay(), PATIENCE_MS),
+                "precondition: the stop's worker did not finish while the run waited");
+        }
+        finally
+        {
+            letGo.countDown();
+            button("gracefulStop").removePropertyChangeListener("enabled", lit);
+        }
+
+        Components.waitFor(() -> !busy(), 3 * PATIENCE_MS);
+        Components.settle();
+
+        assertNull(refused, "the Graceful Stop Return to Home offered was refused");
+        assertTrue(railway().getActiveLocomotives().isEmpty() && railway().getLocomotiveLocation(train) == before,
+            "Graceful Stop was pressed once Return to Home offered it, and its run sent " + HIS_TRAIN + " all the same");
+        assertTrue(button("startAutonomy").isEnabled() && !button("gracefulStop").isEnabled(),
+            "the buttons did not come back after Return to Home ended on the stop");
     }
 
     /**
@@ -1337,6 +1547,7 @@ public class testAPageWindowsMenuAsksOverIt
             JDialog pick = placeOnTunnel(there, tunnel);
 
             takenUp(true);
+            stopAsked(true);
 
             Components.onTheEventThread(() ->
             {

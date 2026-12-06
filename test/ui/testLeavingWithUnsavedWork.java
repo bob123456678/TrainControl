@@ -1,0 +1,546 @@
+package ui;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import javax.swing.SwingUtilities;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
+import org.testng.annotations.Test;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.util.I18n;
+import support.Answering;
+import support.Components;
+import support.Reflect;
+
+/**
+ * FR-295: leaving or closing with unsaved work.  A Discard or Save that cannot be written, Cancel on the exit question,
+ * the editor's Cancel button, a switch to a setup that went away, Edit with an editor open or a gray button, an update
+ * that cannot start, and the application's close with an editor open (Discard, clean, Cancel): each refused exit keeps
+ * the editor and its work, each allowed one closes the editor and leaves no note for the next start.
+ *
+ * Each claim has a window of its own over a fresh sandboxed copy of the five-page test layout.
+ */
+public class testLeavingWithUnsavedWork extends support.EditedPages
+{
+    private static final String MAIN = "1 - Main";
+
+    /** The saved data as found: the exits these claims make save the window and the locomotives. */
+    private static final support.SavedData FOUND = support.SavedData.take();
+
+    @org.testng.annotations.AfterClass(alwaysRun = true)
+    public static void putTheDataBack() throws Exception
+    {
+        FOUND.putBack();
+    }
+
+    /** The answer to the switch question (Save, Discard or Cancel); every other dialog is read and closed. */
+    private static java.util.function.Function<String, Answering.Answer> pressing(String question, String button)
+    {
+        return message -> message.contains(question) ? Answering.press(button) : null;
+    }
+
+    /** Changes a station's longest train in the setup, so the editor holds unsaved work; returns that square. */
+    private org.traincontrol.automationui.TileGraph.TileKey editTheSetup() throws Exception
+    {
+        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+
+        final org.traincontrol.automationui.TileGraph.TileKey edited = session.getReducer().getPoints().keySet().stream()
+            .filter(tile -> session.getStore().isStation(tile)).findFirst().orElse(null);
+
+        assertNotNull(edited, "precondition: no station in the setup");
+
+        longestTrainFound = longestTrainAt(edited);
+
+        final int length = longestTrainFound == 7 ? 6 : 7;
+
+        // And the running layout rebuilt, as a gesture does, or the exit's fold of the railway would undo the edit itself
+        SwingUtilities.invokeAndWait(() ->
+        {
+            session.setPointProperty(edited, "maxTrainLength", length);
+
+            ui.rebuildRunningLayoutFromSetup();
+        });
+
+        Components.settle();
+
+        assertEquals(longestTrainAt(edited), length, "precondition: the setup edit did not take");
+
+        return edited;
+    }
+
+    /** The station's longest train as the setup held it before `editTheSetup`. */
+    private int longestTrainFound;
+
+    private int longestTrainAt(org.traincontrol.automationui.TileGraph.TileKey station)
+    {
+        Object value = ui.getAutonomySession().getPointProperty(station, "maxTrainLength");
+
+        return value instanceof Number ? ((Number) value).intValue() : -1;
+    }
+
+    /** The setup's configuration file made read-only, as a locked disk refuses it; the caller frees it again. */
+    private File refuseTheSetupFile()
+    {
+        File file = new File(sandbox.getFolder(), "config/autonomy/configuration-"
+            + ui.getAutonomySession().getStore().getActiveConfiguration() + ".json");
+
+        assertTrue(file.isFile() && file.setReadOnly(), "precondition: " + file + " could not be made read-only");
+
+        return file;
+    }
+
+    /** What the editor says when the setup could not be put back by a Discard. */
+    private static String theFailedDiscardSaid()
+    {
+        return I18n.f("autosetup.ui.errorDiscardFailed", I18n.t("autosetup.log.restoreFailedAfterCancel"));
+    }
+
+    /**
+     * The exit's question answered with `button` for an editor whose `file` cannot be written: the exit must be
+     * refused.  Frees the file again and returns what was asked, the question first.
+     */
+    private List<String> theExitIsRefusedAfter(Watched editor, File file, String button) throws Exception
+    {
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"), button)))
+        {
+            assertFalse(maySettle(editor), "the exit went ahead although " + file.getName() + " could not be written");
+
+            return new ArrayList<>(answering.asked());
+        }
+        finally
+        {
+            file.setWritable(true);
+        }
+    }
+
+    private static boolean maySettle(Watched editor) throws Exception
+    {
+        return Components.onTheEventThread(editor.window::maySettleBeforeExit);
+    }
+
+    private static void callOnTheEditor(Watched editor, String method, Class<?>[] types, Object... args) throws Exception
+    {
+        final java.lang.reflect.Method call = Reflect.method(LayoutEditor.class, method, types);
+
+        Components.onTheEventThread(() -> call.invoke(editor.window, args));
+    }
+
+    /** The close box, on the event thread; the exit it ends in is refused by `guard`. */
+    private void closeTheMainWindow() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                ui.dispatchEvent(new java.awt.event.WindowEvent(ui, java.awt.event.WindowEvent.WINDOW_CLOSING));
+            }
+            catch (RuntimeException refused)
+            {
+                // the exit, refused by the guard
+            }
+        });
+
+        Components.settle();
+    }
+
+    private File preEditNote()
+    {
+        return new File(sandbox.getFolder(), "config/autonomy/setup-before-edit.json");
+    }
+
+    /**
+     * Discard in the setup editor that cannot write the setup back says so and keeps the editor, with the exit
+     * canceled, so the user can try again.
+     *
+     * MUTATION: in `settleUnsavedWork`, leave out the `return false` after the failed discard's message.
+     */
+    @Test
+    public void testADiscardThatCannotBeWrittenKeepsTheSetupEditorOpen() throws Exception
+    {
+        Watched editor = editPage(MAIN, true);
+
+        editTheSetup();
+
+        List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), I18n.t("layout.ui.switchDiscard"));
+
+        assertEquals(asked.size(), 2, "the failed discard did not say so: " + asked);
+
+        assertEquals(asked.get(1), theFailedDiscardSaid(), "the failed discard says something else");
+
+        editor.wasNeverClosed();
+    }
+
+    /**
+     * Save in the setup editor that cannot be written says why and keeps the editor and the edit: the exit does not
+     * go ahead on a save that did not happen.
+     *
+     * MUTATION: in `settleUnsavedWork`, drop the `saveBeforeLeaving` test after a Save.
+     */
+    @Test
+    public void testASaveThatCannotBeWrittenKeepsTheSetupEditorAndItsEdit() throws Exception
+    {
+        Watched editor = editPage(MAIN, true);
+
+        org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+
+        int edited = longestTrainAt(station);
+
+        List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), I18n.t("layout.ui.switchSave"));
+
+        assertEquals(asked.size(), 2, "the failed save did not say so: " + asked);
+
+        editor.wasNeverClosed();
+
+        assertEquals(longestTrainAt(station), edited, "the failed save lost the edit");
+    }
+
+    /**
+     * Cancel at the exit's question stays: the exit is refused and the edit is neither saved nor thrown away.
+     *
+     * MUTATION: in `settleUnsavedWork`, read Cancel as an answer that goes on (`answer != 0 && answer != 1` removed).
+     */
+    @Test
+    public void testCancelOnTheExitQuestionKeepsTheEditorAndItsEdit() throws Exception
+    {
+        Watched editor = editPage(MAIN, true);
+
+        org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+
+        int edited = longestTrainAt(station);
+
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+            I18n.t("layout.ui.switchCancel"))))
+        {
+            assertFalse(maySettle(editor), "Cancel did not cancel the exit");
+
+            assertEquals(answering.asked().size(), 1, "Cancel was asked again or followed by a message: "
+                + answering.asked());
+        }
+
+        editor.wasNeverClosed();
+
+        assertEquals(longestTrainAt(station), edited, "Cancel changed the setup");
+    }
+
+    /**
+     * The editor's own Cancel button, answered Yes to throwing the setup edits away, says so when the setup cannot be
+     * written back, and the editor stays.
+     *
+     * MUTATION: in `mayLeave`, return true after the failed discard's message.
+     */
+    @Test
+    public void testLeavingThroughCancelWithADiscardThatFailsKeepsTheEditor() throws Exception
+    {
+        Watched editor = editPage(MAIN, true);
+
+        editTheSetup();
+
+        File refused = refuseTheSetupFile();
+
+        try (Answering answering = Answering.start(pressing(I18n.t("autosetup.ui.confirmExitWithoutSaving"),
+            String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+        {
+            callOnTheEditor(editor, "confirmExit", new Class<?>[0]);
+
+            assertEquals(answering.asked().size(), 2, "the failed discard did not say so: " + answering.asked());
+
+            assertEquals(answering.asked().get(1), theFailedDiscardSaid(), "the failed discard says something else");
+        }
+        finally
+        {
+            refused.setWritable(true);
+        }
+
+        editor.wasNeverClosed();
+    }
+
+    /**
+     * Save in the track editor that cannot write the page says so and keeps the editor and its unsaved turn.
+     *
+     * MUTATION: in `saveBeforeLeaving`, return true from the catch.
+     */
+    @Test
+    public void testASaveThatCannotWriteThePageKeepsTheTrackEditorAndItsTurn() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        turnASquare(editor);
+
+        assertTrue(pageFile(MAIN).setReadOnly(), "precondition: the page could not be made read-only");
+
+        List<String> asked = theExitIsRefusedAfter(editor, pageFile(MAIN), I18n.t("layout.ui.switchSave"));
+
+        assertEquals(asked.size(), 2, "the failed save did not say so: " + asked);
+
+        editor.wasNeverClosed();
+
+        assertTrue(Components.onTheEventThread(editor.window::canUndo), "the failed save dropped the unsaved turn");
+    }
+
+    /**
+     * A switch to the setup that finds no setup to edit by the time it arrives says so and stays on the track page in
+     * the same window.
+     *
+     * MUTATION: in `arriveAt`, leave out the message and the fall back to the track.
+     */
+    @Test
+    public void testASwitchToASetupThatWentAwayStaysOnTheTrack() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+
+        String active = session.getStore().getActiveConfiguration();
+
+        assertNotNull(active, "precondition: the setup has no active configuration");
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            // The setup chosen away while the switch was on its way
+            session.getStore().setActiveConfiguration(null);
+
+            callOnTheEditor(editor, "arriveAt", new Class<?>[] {String.class, boolean.class}, MAIN, true);
+
+            assertTrue(answering.awaitAsked(1, 10000), "the switch to a missing setup said nothing");
+
+            assertEquals(answering.asked().get(0), I18n.t("autosetup.ui.errorNoSetupToEdit"), "it said something else");
+
+            Components.settle();
+        }
+        finally
+        {
+            session.getStore().setActiveConfiguration(active);
+        }
+
+        assertTrue(Components.waitFor(() -> editor.shows(MAIN), 10000), "the window left the page: " + titles());
+
+        assertFalse(Components.onTheEventThread(editor.window::isAutonomyMode), "the window shows a setup that is not there");
+    }
+
+    /**
+     * Edit pressed with an editor already open brings that editor forward and asks nothing.
+     *
+     * MUTATION: in `openLayoutEditor`, skip the open editor's case (`if (isLayoutEditorOpen())` to `if (false)`).
+     */
+    @Test
+    public void testEditWithAnEditorOpenBringsItForwardAndAsksNothing() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(MAIN, false, null));
+
+            Components.settle();
+
+            assertEquals(answering.asked(), Collections.emptyList(), "Edit with an editor open asked something");
+        }
+
+        editor.wasNeverClosed();
+    }
+
+    /**
+     * Edit pressed while its button is gray with no editor open gives exactly one message and opens nothing (the text is
+     * not pinned).
+     *
+     * MUTATION: in `openLayoutEditor`, leave out the message of a gray button.
+     */
+    @Test
+    public void testEditWithItsButtonGrayGivesOneMessageAndOpensNothing() throws Exception
+    {
+        final javax.swing.JButton edit = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton");
+
+        SwingUtilities.invokeAndWait(() -> edit.setEnabled(false));
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(MAIN, false, null));
+
+            Components.settle();
+
+            assertEquals(answering.asked().size(), 1, "Edit with a gray button did not give exactly one message: "
+                + answering.asked());
+        }
+
+        assertEquals(editors().size(), 0, "an editor opened from a gray button: " + titles());
+    }
+
+    /** Runs `exit` under a guard that refuses and records System.exit; returns the guard. */
+    private support.NoExit exitingWith(java.util.concurrent.Callable<Void> exit) throws Exception
+    {
+        support.NoExit guard = new support.NoExit();
+
+        System.setSecurityManager(guard);
+
+        try
+        {
+            exit.call();
+        }
+        finally
+        {
+            System.setSecurityManager(null);
+        }
+
+        return guard;
+    }
+
+    /**
+     * An update that cannot start is told to the user at the exit, and TrainControl and its open editor stay: the
+     * editor is closed only once nothing can refuse the exit.
+     *
+     * MUTATION: in `WindowClosed`, leave out the `return` after the updater's message.
+     */
+    @Test
+    public void testAnUpdateThatCannotStartKeepsTheWindowAndItsEditorOpen() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        final File download = new File(sandbox.getFolder(), "TrainControl-9.9.9.jar");
+
+        final File jar = new File(sandbox.getFolder(), "TrainControl.jar");
+
+        support.NoExit guard;
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            guard = exitingWith(() ->
+            {
+                ui.updateHandOver.exitWith(new org.traincontrol.util.SelfUpdate.Pending(jar, download, "9.9.9"),
+                    () ->
+                    {
+                        try
+                        {
+                            closeTheMainWindow();
+                        }
+                        catch (Exception e)
+                        {
+                            throw new IllegalStateException(e);
+                        }
+                    });
+
+                return null;
+            });
+
+            assertEquals(answering.asked().size(), 1, "the refused update did not say so once: " + answering.asked());
+
+            assertTrue(answering.asked().get(0).startsWith(I18n.t("ui.update.errorCannotStart").split("[{]0[}]")[0])
+                && answering.asked().get(0).contains(download.getName()), "it said something else: "
+                + answering.asked());
+        }
+        finally
+        {
+            org.traincontrol.util.SelfUpdate.releaseTheExitLockForTests();
+        }
+
+        assertEquals(guard.exits(), Collections.emptyList(), "TrainControl closed although the updater did not start");
+
+        editor.wasNeverClosed();
+
+        assertTrue(ui.isDisplayable(), "the main window closed");
+    }
+
+    /**
+     * Closing TrainControl with the track editor holding unsaved work, answered Discard, closes the editor first,
+     * puts the setup back as the editor found it and leaves no pre-edit note for the next start to apply.
+     *
+     * MUTATION: in `WindowClosed`, leave out `openEditor.completeExitDiscard()`.
+     */
+    @Test
+    public void testDiscardOnTheWayOutPutsTheSetupBackAndClosesTheEditor() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+
+        turnASquare(editor);
+
+        assertTrue(preEditNote().isFile(), "precondition: the open editor left no pre-edit note");
+
+        support.NoExit guard;
+
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+            I18n.t("layout.ui.switchDiscard"))))
+        {
+            guard = exitingWith(() ->
+            {
+                closeTheMainWindow();
+
+                return null;
+            });
+        }
+
+        assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
+
+        assertFalse(editor.window.isDisplayable(), "the editor was left open by the exit");
+
+        assertEquals(longestTrainAt(station), longestTrainFound, "Discard on the way out did not put the setup back");
+
+        assertFalse(preEditNote().isFile(), "the exit left the pre-edit note, which the next start would apply");
+    }
+
+    /**
+     * Closing TrainControl with an editor open and nothing to settle closes the editor too, so its pre-edit note is
+     * removed and the next start does not take the setup back to before the edit.
+     *
+     * MUTATION: in `WindowClosed`, leave out `openEditor.dispose()`.
+     */
+    @Test
+    public void testClosingTheApplicationClosesTheEditorAndItsNote() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        assertTrue(preEditNote().isFile(), "precondition: the open editor left no pre-edit note");
+
+        support.NoExit guard = exitingWith(() ->
+        {
+            closeTheMainWindow();
+
+            return null;
+        });
+
+        assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
+
+        assertFalse(editor.window.isDisplayable(), "the editor was left open by the exit");
+
+        assertFalse(preEditNote().isFile(), "the exit left the pre-edit note, which the next start would apply");
+    }
+
+    /**
+     * Cancel at the exit's question keeps TrainControl open with the editor and its unsaved turn.
+     *
+     * MUTATION: in `WindowClosed`, leave out the `return` after the open windows' question.
+     */
+    @Test
+    public void testCancelOnTheWayOutKeepsTheApplicationAndTheEditorsWork() throws Exception
+    {
+        Watched editor = editPage(MAIN, false);
+
+        turnASquare(editor);
+
+        support.NoExit guard;
+
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+            I18n.t("layout.ui.switchCancel"))))
+        {
+            guard = exitingWith(() ->
+            {
+                closeTheMainWindow();
+
+                return null;
+            });
+        }
+
+        assertEquals(guard.exits(), Collections.emptyList(), "TrainControl closed although the user canceled");
+
+        editor.wasNeverClosed();
+
+        assertTrue(Components.onTheEventThread(editor.window::canUndo), "Cancel lost the editor's unsaved turn");
+
+        assertTrue(ui.isDisplayable(), "the main window closed");
+    }
+}

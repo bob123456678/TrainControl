@@ -368,4 +368,41 @@ public class testRouteRoundTrip
             "the pair's delay sits on its first line, which is what holds the second motor off "
             + "until the first has finished: " + route);
     }
+
+    /**
+     * A train-at-a-sensor line says "at" without its last field (every route saved before FR-141) or with 1, "not at"
+     * with 0, and anything else is refused with the invalid-line message rather than guessed, since a guess turns a
+     * condition into its opposite.
+     *
+     * MUTATION: in `RouteCommand.parseLine`, drop the `throw` for a field that is neither 0 nor 1 and "autoloc,T,5,2"
+     * reads as a condition.
+     */
+    @Test
+    public void testATrainAtASensorLineReadsAtOrNotAt() throws Exception
+    {
+        RouteCommand plain = RouteCommand.fromLine("autoloc,T 1,12", false);
+
+        assertTrue(plain.isAtSensor(), "a line with no last field is an 'at'");
+        assertEquals(plain.getAddress(), 12);
+        assertEquals(plain.getName(), "T 1");
+        assertTrue(RouteCommand.fromLine("autoloc,T 1,12, 1 ", false).isAtSensor(), "1 is 'at'");
+        assertFalse(RouteCommand.fromLine("autoloc,T 1,-12,0", false).isAtSensor(), "0 is 'not at'");
+        assertEquals(RouteCommand.fromLine("autoloc,T 1,-12,0", false).getAddress(), 12, "the address is its size");
+
+        for (String bad : new String[] {"autoloc,T 1,12,2", "autoloc,T 1,12,yes"})
+        {
+            try
+            {
+                RouteCommand.fromLine(bad, false);
+
+                fail("'" + bad + "' read as a condition: a guess would turn it into its opposite");
+            }
+            catch (Exception refused)
+            {
+                assertEquals(refused.getMessage(), org.traincontrol.util.I18n.f("error.invalidLine", bad), "the message");
+            }
+        }
+
+        assertEquals(RouteCommand.fromLine("autoloc,T 1,12,0", false).toLine(null), "autoloc,T 1,12,0\n", "and it writes back as read");
+    }
 }

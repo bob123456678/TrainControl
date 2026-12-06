@@ -1210,7 +1210,10 @@ public class testTheKeyboardPages
 
             Class<?> contextPeer = Class.forName("java.awt.dnd.peer.DropTargetContextPeer");
 
-            Method notify = Reflect.method(DropTargetContext.class, "addNotify", contextPeer);
+            // Java 9 renamed it
+            Method notify = Reflect.method(DropTargetContext.class,
+                System.getProperty("java.specification.version").startsWith("1.") ? "addNotify" : "setDropTargetContextPeer",
+                contextPeer);
             notify.invoke(context, Proxy.newProxyInstance(contextPeer.getClassLoader(), new Class<?>[] {contextPeer},
                 peer));
 
