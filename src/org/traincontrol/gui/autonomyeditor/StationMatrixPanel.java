@@ -204,10 +204,7 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
-    /**
-     * Every row two lines tall where the sides can answer differently, a line each, which takes a copy per side: so no
-     * answer grows the window (D367).  One line where they cannot.
-     */
+    /** Each row two lines tall where the sides can differ (a copy per side), so no answer grows the window (D367). */
     void twoSides(boolean canDiffer)
     {
         int two = 2 * line(Answer.YES, "X").getPreferredSize().height + cellGap().top + cellGap().bottom;
