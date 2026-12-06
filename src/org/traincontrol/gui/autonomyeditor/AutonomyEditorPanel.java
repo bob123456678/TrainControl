@@ -2958,9 +2958,30 @@ public class AutonomyEditorPanel extends JPanel
     boolean needsTheGrid(TileKey tile)
     {
         if (!menuOnly) return false;
-
         if (onJumpToPage != null) onJumpToPage.accept(tile);
 
+        return true;
+    }
+
+    /**
+     * On the track diagram a pick needs the editor's grid (OB-571): the editor opens on the station with its Station
+     * Settings and `then` runs there; this surface's Station Settings closes, unless it shows a refused typed value.
+     * @return whether this was handed over, and so must not be started here
+     */
+    boolean handedToTheEditor(TileKey station, Consumer<AutonomyEditorPanel> then)
+    {
+        if (!menuOnly) return false;
+        final TrainControlUI main = parentWindow();
+        final StationSettingsWindow here = stationWindows.openOn(station);
+        if (main == null) return true;
+        if (here != null) here.handedOver = true;
+        final boolean keep = here == null || here.refusesAValue();
+        main.editorWindows().openAutonomyEditor(station, null, panel ->
+        {
+            if (!keep) here.goAway();
+            panel.openStationSettings(station);
+            then.accept(panel);
+        });
         return true;
     }
 
@@ -3384,9 +3405,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Hands the next click to this station's blocking list (FR-025): one method for both doors into the gesture. */
     void armBlockerPick(TileKey station)
     {
-        // In the deep menu, needsTheGrid jumps to the page instead.
-        if (needsTheGrid(station)) return;
-
+        if (handedToTheEditor(station, panel -> panel.armBlockerPick(station))) return;
         // One-Way Run down first, or it would take the pick's clicks
         putOneWayRunDown();
         blockingFor = station;
