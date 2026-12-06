@@ -71,6 +71,12 @@ public class testAutonomySetup
         {
             saves++;
         }
+
+        @Override
+        public org.traincontrol.model.ViewListener model()
+        {
+            return null;
+        }
     }
 
     private AutonomySession session;
@@ -318,5 +324,29 @@ public class testAutonomySetup
         station.setUnavailableWhileOccupied(station.getUnavailableWhileOccupied());
 
         assertEquals(station.getUnavailableWhileOccupied(), Collections.singletonList("Belton"));
+    }
+
+    /**
+     * A guard is refused with the guard window's sentence on a square that is no station, on no address, twice, and as
+     * the station's other guard; nothing refused is kept.
+     *
+     * MUTATION: in `AutonomySetup.Station.addGuard`, drop the address check and address 0 is kept as "?".
+     */
+    @Test
+    public void testAGuardIsRefusedWithTheEditorsSentence()
+    {
+        AutonomySetup.Station a = setup.station("Ashby");
+
+        refused(() -> a.addExitGuard(88), IllegalArgumentException.class, I18n.t("autolayout.rules.notAStation"));
+        session.getStore().setStation(ashby, true);
+        refused(() -> a.addExitGuard(0), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorSignalAddressNotANumber", 0));
+        a.addExitGuard(88);
+        refused(() -> a.addExitGuard(88), IllegalArgumentException.class, I18n.f("autosetup.ui.signalAlreadyPaired", "88"));
+        refused(() -> a.addEntryGuard(88), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.signalIsTheExitGuard", "88", session.describeTile(ashby)));
+
+        assertEquals(a.getExitGuards(), Collections.singletonList("88"));
+        assertTrue(a.getEntryGuards().isEmpty(), "a refused entry guard was kept");
     }
 }

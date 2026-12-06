@@ -502,6 +502,19 @@ Since v3.0.0 most of what is described below is set in the autonomy editor on th
 
 *Since v3.0.0* a point may also carry `autoDestination` (`false` keeps full autonomy from choosing it - `May choose this station` in `Station Settings`), `protectingSignal` and `entrySignal` (its exit and entry guard signals: one name, or a list), and `blockedBy` (the stations that make it Unavailable While Occupied: one name, or a list).  At the top level, `pausedLocomotives` lists the names of the paused locomotives.
 
+*Since v3.1.6, in the autonomy editor's setup* (see [Changing the editor's setup from a program](#changing-the-editors-setup-from-a-program)), a station's guards are set by their signal's address, as you would type it in the guard window:
+
+```java
+AutonomySetup.Station ashby = setup.station("Ashby");
+ashby.addExitGuard(88);                                       // MM2, unless the signals drawn with address 88 are DCC
+ashby.addEntryGuard(89, Accessory.accessoryDecoderType.DCC);  // org.traincontrol.base.Accessory
+boolean removed = ashby.removeExitGuard(87);                  // false if no exit guard was on 87
+List<String> exits = ashby.getExitGuards();                   // as typed: "88", or "88 DCC" for a DCC one
+setup.save();
+```
+
+From Jython the calls are the same, for example `setup.station("Ashby").addExitGuard(88)`.  `clearExitGuards()` and `clearEntryGuards()` empty a list.  A guard already on the list, or one that is already the station's other guard, is refused with the guard window's message.  A guard on a switch's address is kept, and the guard window's warning goes to the log.
+
 ## Train lengths and non-atomic routes
 
 You can specify the train length for any locomotive (via the optional `trainLength` integer JSON key), and the maximum allowed train length for a station (via the `maxTrainLength` integer JSON key), for any entry within the `points` list. 

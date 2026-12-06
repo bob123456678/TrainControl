@@ -18,9 +18,12 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 
@@ -157,7 +160,85 @@ public class testAutonomySetupThroughTheStation
         }
     }
 
-    /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter. */
+    /**
+     * Guards added by address survive a save and a reload, the bare address as MM2 and the DCC one as DCC.
+     *
+     * MUTATION: in `AutonomySession.addGuard`, skip `setGuards` and the reload has neither guard.
+     */
+    @Test
+    public void testAGuardSurvivesASaveAndAReload() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+
+        setup.station("BottomMainB").addExitGuard(1888);
+        setup.station("BottomMainB").addEntryGuard(1889, Accessory.accessoryDecoderType.DCC);
+        setup.save();
+
+        AutonomySetup.Station read = station.getAutonomySetup().station("BottomMainB");
+
+        assertTrue(read.getExitGuards().contains("1888"), "the exit guard after a reload: " + read.getExitGuards());
+        assertTrue(read.getEntryGuards().contains("1889 DCC"), "the entry guard after a reload: " + read.getEntryGuards());
+    }
+
+    /**
+     * A guard comes off by its address, once; Clear empties the other list.
+     *
+     * MUTATION: in `AutonomySession.removeGuard`, match the very guard (`g -> g == guard`) and the address finds none.
+     */
+    @Test
+    public void testAGuardComesOffByItsAddress() throws Exception
+    {
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+
+        b.addExitGuard(1777);
+        b.addEntryGuard(1778);
+
+        assertTrue(b.removeExitGuard(1777), "the guard on 1777 was not removed");
+        assertFalse(b.removeExitGuard(1777), "a second removal found a guard");
+        assertFalse(b.getExitGuards().contains("1777"), "the guard is still listed: " + b.getExitGuards());
+        b.clearEntryGuards();
+        assertTrue(b.getEntryGuards().isEmpty(), "Clear left " + b.getEntryGuards());
+    }
+
+    /**
+     * A guard on a switch's address is kept, and the guard window's warning is logged, as a script has no dialog (D381).
+     *
+     * MUTATION: in `AutonomySetup.Station.addGuard`, drop the log and no warning is logged.
+     */
+    @Test
+    public void testAGuardOnASwitchsAddressIsKeptWithAWarning() throws Exception
+    {
+        LayoutDiagramComponent turnout = null;
+
+        for (String page : station.getLayoutListByName())
+        {
+            for (LayoutDiagramComponent each : station.getLayout(page).getAll())
+            {
+                if (turnout == null && each.isSwitch() && each.getAddress() > 0) turnout = each;
+            }
+        }
+
+        assertNotNull(turnout, "precondition: test_layout draws a switch");
+        String label = new GuardSignal(turnout.getAddress(), turnout.getProtocol(), null).label();
+        List<String> logged = new ArrayList<>();
+        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+
+        try
+        {
+            AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+            b.addExitGuard(turnout.getAddress(), turnout.getProtocol());
+
+            assertTrue(b.getExitGuards().contains(label), "the guard on the switch was not kept: " + b.getExitGuards());
+            assertTrue(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "no warning in " + logged);
+        }
+        finally
+        {
+            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+        }
+    }
+
+    /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter, and others. */
     private static final String[] ROWS = {
         "autosetup.ui.stationTurning getMayTurn setTurning",
         "stops getStops setStopsAndRunsThrough",
@@ -171,11 +252,12 @@ public class testAutonomySetupThroughTheStation
         "autosetup.ui.stationWhich getWhichTrains setAllowedTrains",
         "autosetup.ui.stationUnavailable getUnavailableWhileOccupied setUnavailableWhileOccupied",
         "presets getPreset setPreset",
+        "exitGuard getExitGuards addExitGuard removeExitGuard clearExitGuards",
+        "entryGuard getEntryGuards addEntryGuard removeEntryGuard clearEntryGuards",
     };
 
-    /** Rows that wait: guards for FR-326 (fr326), the rest for FR-327 step 2 in 3.1.7. */
+    /** Rows that wait for FR-327 step 2 in 3.1.7. */
     private static final Set<String> LATER = new LinkedHashSet<>(Arrays.asList(
-        "exitGuard", "entryGuard",
         "autosetup.ui.stationName", "autosetup.ui.stationDepart"));
 
     /** The Autonomy tab's settings that wait, by Layout setter. */
@@ -227,7 +309,7 @@ public class testAutonomySetupThroughTheStation
         {
             if (LATER.contains(row)) continue;
             String[] pair = pairs.get(row);
-            if (pair == null || !station.contains(pair[1]) || !station.contains(pair[2])) missing.add(row);
+            if (pair == null || !station.containsAll(Arrays.asList(pair).subList(1, pair.length))) missing.add(row);
         }
 
         String tab = source("src/org/traincontrol/gui/AutonomySettingsTab.java");
