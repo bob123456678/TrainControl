@@ -1170,7 +1170,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         
         for (int i = 0; i < this.numLocMappings; i++)
         {
-            locKeyTabs.add(getLocMappingPageTabTitle(i + 1), new JPanel());
+            locKeyTabs.add(this.locMappingPages.getLocMappingPageTabTitle(i + 1), new JPanel());
         }
         
         this.locKeyTabs.addChangeListener(e -> this.switchLocMapping(locKeyTabs.getSelectedIndex() + 1));
@@ -1391,11 +1391,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.locMappingPages;
     }
 
-    public boolean canDeleteCurrentPage()
-    {
-        return this.locMappingPages.canDeleteCurrentPage();
-    }
-
     /** Whether another page may be added; the menu offering the action grays it, with the reason on it, when not. */
     public boolean canAddLocMappingPage()
     {
@@ -1422,11 +1417,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.numLocMappings--;
 
         prefs.putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
-    }
-
-    private String getLocMappingPageTabTitle(int tabNumber)
-    {
-        return this.locMappingPages.getLocMappingPageTabTitle(tabNumber);
     }
 
     public javax.swing.JTabbedPane locKeyTabs()
@@ -4507,7 +4497,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.LocMappingNumberLabel.setText(this.locMappingPages.getPageLabelText(this.locMappingNumber));
             
             this.locKeyTabs.setSelectedIndex(this.locMappingNumber - 1);
-            this.locKeyTabs.setTitleAt(this.locMappingNumber - 1, getLocMappingPageTabTitle(this.locMappingNumber));
+            this.locKeyTabs.setTitleAt(this.locMappingNumber - 1,
+                this.locMappingPages.getLocMappingPageTabTitle(this.locMappingNumber));
             
             // Display current mapping number in the tab label
             this.KeyboardTab.setToolTipTextAt(
@@ -4619,11 +4610,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
     }
-    public void renameCurrentPage()
-    {
-        this.locMappingPages.renameCurrentPage(this);
-    }
-
     private void switchKeyboard(int keyboardNum)
     {
         SwingUtilities.invokeLater(() ->
@@ -4838,7 +4824,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             // The tab as well as the page: the tab strip is built in the constructor from the preference's count, and
             // switchLocMapping would throw out of the tab pane for a page with no tab.
-            this.locKeyTabs.add(getLocMappingPageTabTitle(this.numLocMappings), new JPanel());
+            this.locKeyTabs.add(this.locMappingPages.getLocMappingPageTabTitle(this.numLocMappings), new JPanel());
 
             grew = true;
         }
@@ -6205,7 +6191,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {            
                 for (int i = 0; i < locKeyTabs.getTabCount(); i++)
                 {
-                    locKeyTabs.setTitleAt(i, getLocMappingPageTabTitle(i + 1));
+                    locKeyTabs.setTitleAt(i, this.locMappingPages.getLocMappingPageTabTitle(i + 1));
                     locKeyTabs.setToolTipTextAt(i, I18n.f("page.ui.pageNo", i + 1));
                 }
                 
@@ -6347,11 +6333,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
     
-    public void mapUnassignedLocomotives()
-    {
-        this.locMappingPages.mapUnassignedLocomotives();
-    }
-
     /**
      * Maps a specific list of locomotives to a page
      */
@@ -13934,11 +13915,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardTab.setSelectedIndex(index);
     }
 
-    public void deleteRoute(String routeName)
-    {
-        this.routeListPanel.deleteRoute(routeName);
-    }
-    
     /**
      * Goes to the page a link tile leads to, found by the page ID it carries (FR-175).  A link to nothing clicks to
      * nothing, its tooltip says so; one to a page that is gone, or a number past the page list, says so in the log.
@@ -14125,30 +14101,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
 
-    /**
-     * Puts the current keyboard mappings on the keyboard
-     */
-    public void copyCurrentPage()
-    {
-        this.locMappingPages.copyCurrentPage();
-    }
-    
-    /**
-     * Pastes copied mappings to the current page
-     */
-    public void pasteCopiedPage()
-    {
-        this.locMappingPages.pasteCopiedPage(this);
-    }
-    
-    /**
-     * Is there anything on the page clipboard?
-     */
-    public boolean pageCopied()
-    {
-        return this.locMappingPages.pageCopied();
-    }
-
     /** Makes page `to` a copy of page `from`. */
     @Override
     public void replacePage(int to, int from)
@@ -14161,16 +14113,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void redisplayCurrentKey()
     {
         if (currentButtonlocMappingNumber == this.locMappingNumber) this.displayCurrentButtonLoc(this.currentButton);
-    }
-    
-    public void clearCurrentPage()
-    {
-        this.locMappingPages.clearCurrentPage(this);
-    }
-
-    public void changeRouteId(String routeName)
-    {
-        this.routeListPanel.changeRouteId(routeName);
     }
     
     public void deleteLoc(String value)
@@ -14324,11 +14266,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         };
     }
          
-    public Route getRouteAtCursor(MouseEvent evt)
-    {
-        return this.routeListPanel.getRouteAtCursor(evt);
-    }
-    
     public int getTimetableIndexAtCursor(MouseEvent evt)
     {
         try
@@ -14355,11 +14292,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }  
     }
     
-    public void enableOrDisableRoute(String routeName, boolean enable)
-    {
-        this.routeListPanel.enableOrDisableRoute(routeName, enable);
-    }
-
     public void resetFocus()
     {
         this.KeyboardTab.requestFocus();
@@ -16605,7 +16537,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // A hand over the play button (OB-147); it asks the same method as the click, so the cursor and the guard
         // agree.
-        Route under = getRouteAtCursor(evt);
+        Route under = this.routeListPanel.getRouteAtCursor(evt);
 
         // The pointer arriving on the Find Route highlight dismisses it (MT-218).
         if (under != null && under.getName().equals(foundRoute)) this.routeListPanel.clearFoundRoute();
@@ -18231,42 +18163,54 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
-            AutonomyRenderer.submit(() ->
-            {
-                final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found =
-                    new java.util.LinkedHashMap<>();
-                final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
-                for (AutonomyLocomotiveStatus panel : panels)
-                {
-                    try
-                    {
-                        searchCard(panel, found, searchedOn);
-                    }
-                    catch (RuntimeException e)
-                    {
-                        // The layout is being replaced underneath us; the next refresh catches up
-                        this.model.log(e);
+            searchThenDraw(panels, false);
+        });
+    }
 
+    /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */
+    private void searchThenDraw(java.util.List<AutonomyLocomotiveStatus> panels, boolean full)
+    {
+        AutonomyRenderer.submit(() ->
+        {
+            final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found =
+                new java.util.LinkedHashMap<>();
+            final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
+            for (AutonomyLocomotiveStatus panel : panels)
+            {
+                try
+                {
+                    searchCard(panel, found, searchedOn);
+                }
+                catch (RuntimeException e)
+                {
+                    if (!full)
+                    {
+                        // The layout is being replaced underneath us; the next refresh catches up.
+                        this.model.log(e);
                         return;
                     }
+
+                    // Entered as "did not search", or the card sat blank until something else repainted the list.
+                    found.put(panel, null);
+                    if (this.model.isDebug()) this.model.log(e);
                 }
+            }
 
-                javax.swing.SwingUtilities.invokeLater(() ->
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                // null is "did not search", not "searched and found nothing": findPaths bails while the layout runs,
+                // and the run can have ended by now, so the card would print "no available paths" with nothing to
+                // correct it.
+                for (java.util.Map.Entry<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> entry
+                    : found.entrySet())
                 {
-                    for (AutonomyLocomotiveStatus panel : panels)
-                    {
-                        // null is "did not search", not "searched and found nothing": findPaths bails while the layout
-                        // runs, and the run can have ended by now, so the panel would print "no available paths" with
-                        // nothing to correct it.
-                        java.util.List<java.util.List<Edge>> answer = found.get(panel);
-
-                        panel.updateState(null, answer, answer != null, searchedOn.get(panel));
-                    }
-                });
+                    entry.getKey().updateState(full ? entry.getKey().getLocomotive() : null, entry.getValue(),
+                        entry.getValue() != null, searchedOn.get(entry.getKey()));
+                }
             });
         });
     }
-    
+
     /** A card's search, noting the running layout it searched on so a later landing can drop a stale answer. */
     private static void searchCard(AutonomyLocomotiveStatus panel, java.util.Map<AutonomyLocomotiveStatus,
         java.util.List<java.util.List<Edge>>> found, java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn)
@@ -18334,39 +18278,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
             }
 
-            AutonomyRenderer.submit(() ->
-            {
-                final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found
-                    = new java.util.LinkedHashMap<>();
-                final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
-                for (AutonomyLocomotiveStatus panel : panels)
-                {
-                    try
-                    {
-                        searchCard(panel, found, searchedOn);
-                    }
-                    catch (Exception e)
-                    {
-                        // Still entered, as "did not search".  A panel left out of the map was never
-                        // updated at all, so one locomotive whose search threw sat blank until
-                        // something else repainted the whole list.
-                        found.put(panel, null);
+            searchThenDraw(panels, true);
 
-                        if (this.model.isDebug()) this.model.log(e);
-                    }
-                }
-
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    for (java.util.Map.Entry<AutonomyLocomotiveStatus,
-                        java.util.List<java.util.List<Edge>>> entry : found.entrySet())
-                    {
-                        entry.getKey().updateState(entry.getKey().getLocomotive(),
-                            entry.getValue(), entry.getValue() != null, searchedOn.get(entry.getKey()));
-                    }
-                });
-            });
-            
             // Speed up scrolling
             autoLocScroll.getVerticalScrollBar().setUnitIncrement(16);
 
