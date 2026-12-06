@@ -10,6 +10,7 @@ import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
@@ -1162,5 +1163,105 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         {
             delete(other);
         }
+    }
+
+    /**
+     * An import fills only gaps: a station guarded here by an address on no square keeps exactly its guards, and does
+     * not gain the file's guard on a square beside them (FR-326).
+     *
+     * MUTATION: in `AutonomyCompanionStore.mergeBundle`, drop the `guardedHere` test and the file's square is added.
+     */
+    @Test
+    public void testAnImportKeepsAStationsGuardsAsTheyWere() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+        session.open(Arrays.asList(page));
+        File other = Files.createTempDirectory("tc-guard-export2").toFile();
+
+        try
+        {
+            TileKey station = onMain(1, 1);
+            session.getStore().setStation(station, true);
+            session.setPointName(station, "Ashby");
+            assertNull(session.addGuard(station, false, session.typedGuard(99, null)), "precondition");
+            String mineBefore = guardsOf(session, station);
+
+            AutonomySession source = new AutonomySession(other);
+            source.open(Arrays.asList(page));
+            source.getStore().setStation(station, true);
+            source.setPointName(station, "Ashby");
+            assertNull(source.addGuard(station, false, source.guardAt(onMain(2, 1))), "precondition");
+            source.getStore().createConfiguration("Adam 1", null);
+            source.save();
+            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+
+            session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+
+            String mineAfter = guardsOf(session, station);
+            assertEquals(mineAfter, mineBefore, "the import changed a working station's guards; names now "
+                + session.protectingSignalNames().get(station) + "; bundle " + bundle);
+        }
+        finally
+        {
+            delete(other);
+        }
+    }
+
+    /**
+     * An import that fills a station's entry guards drops one whose decoder is already its exit guard here, typed on
+     * no square: one decoder never guards a station both ways (FR-326).
+     *
+     * MUTATION: in `AutonomyCompanionStore.mergeBundle`, skip the `setGuards` loop after `readShared` and the signal is
+     * on both lists.
+     */
+    @Test
+    public void testAnImportNeverPutsOneDecoderOnBothLists() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+        session.open(Arrays.asList(page));
+        File other = Files.createTempDirectory("tc-guard-export3").toFile();
+
+        try
+        {
+            TileKey station = onMain(1, 1);
+            GuardSignal there = session.guardAt(onMain(2, 1));
+            assertNotNull(there, "precondition: 2,1 holds a signal");
+            session.getStore().setStation(station, true);
+            session.setPointName(station, "Ashby");
+            assertNull(session.addGuard(station, false, there.at(null)), "precondition");
+
+            AutonomySession source = new AutonomySession(other);
+            source.open(Arrays.asList(page));
+            source.getStore().setStation(station, true);
+            source.setPointName(station, "Ashby");
+            assertNull(source.addGuard(station, true, source.guardAt(onMain(2, 1))), "precondition");
+            source.getStore().createConfiguration("Adam 1", null);
+            source.save();
+
+            session.importBundle("Adam 1", new org.json.JSONObject(source.getStore().exportBundle("Adam 1").toString()));
+
+            assertEquals(session.getGuards(station, false).size(), 1,
+                "the exit guard here was not kept: " + guardsOf(session, station));
+            assertTrue(session.getGuards(station, true).stream().noneMatch(there::sameDecoder),
+                "the import put the exit guard's decoder on the entry list too: " + guardsOf(session, station));
+        }
+        finally
+        {
+            delete(other);
+        }
+    }
+
+    /** A station's exit and entry guards, each as its label and square. */
+    private static String guardsOf(AutonomySession session, TileKey station)
+    {
+        List<String> out = new ArrayList<>();
+        for (boolean entry : new boolean[] {false, true})
+        {
+            for (GuardSignal guard : session.getGuards(station, entry))
+            {
+                out.add((entry ? "entry " : "exit ") + guard.label() + "@" + guard.square);
+            }
+        }
+        return out.toString();
     }
 }

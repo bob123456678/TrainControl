@@ -1902,6 +1902,19 @@ public class AutonomyCompanionStore
 
         JSONObject merged = sharedFields();
 
+        // A station guarded here keeps its guards each way, those typed by address too, as 3.1.5 kept its square guards
+        Map<String, Set<String>> guardedHere = new java.util.HashMap<>();
+        Set<String> exitFilled = new LinkedHashSet<>();
+        Set<String> entryFilled = new LinkedHashSet<>();
+
+        for (String field : new String[] {"stationSignal", "entrySignal"})
+        {
+            JSONObject mine = merged.optJSONObject(field + "Addresses");
+            Set<String> stations = mine == null ? Collections.<String>emptySet() : new LinkedHashSet<>(mine.keySet());
+            guardedHere.put(field + "s", stations);
+            guardedHere.put(field + "Addresses", stations);
+        }
+
         int filled = 0;
 
         for (String key : incoming.keySet())
@@ -1961,7 +1974,10 @@ public class AutonomyCompanionStore
                 for (String inner : inners)
                 {
                     // Kept, not replaced: this is a merge.
-                    if (mine.has(inner)) continue;
+                    if (mine.has(inner) || guardedHere.getOrDefault(key, Collections.<String>emptySet()).contains(inner))
+                    {
+                        continue;
+                    }
 
                     if (captioned != null && !captioned.add(captionedOnItsPage(inner, ((JSONObject) value).get(inner))))
                     {
@@ -1970,6 +1986,7 @@ public class AutonomyCompanionStore
 
                     mine.put(inner, ((JSONObject) value).get(inner));
                     filled++;
+                    if (guardedHere.containsKey(key)) (key.startsWith("entry") ? entryFilled : exitFilled).add(inner);
                 }
             }
             else if (value instanceof JSONArray)
@@ -2009,6 +2026,16 @@ public class AutonomyCompanionStore
             // Through the same door load() uses, so the page-id translation happens once and here.
             clearShared();
             readShared(merged);
+
+            // One decoder never guards a station both ways: a list filled from the file gives way to the other list
+            for (boolean entry : new boolean[] {false, true})
+            {
+                for (String stored : entry ? entryFilled : exitFilled)
+                {
+                    TileKey station = parseTileKey(fromStored(stored));
+                    setGuards(station, entry, getGuards(station, entry));
+                }
+            }
         }
 
         return filled;
