@@ -1832,7 +1832,6 @@ public class AutonomyCompanionStore
     {
         JSONObject was = snapshotSetup();
         Map<String, String> conflicts = new LinkedHashMap<>(pageIdConflicts);
-
         try
         {
             return mergeBundle(name, file);
@@ -1905,12 +1904,10 @@ public class AutonomyCompanionStore
         }
 
         JSONObject merged = sharedFields();
-
         // A station guarded here keeps its guards each way, those typed by address too, as 3.1.5 kept its square guards
         Map<String, Set<String>> guardedHere = new java.util.HashMap<>();
         Set<String> exitFilled = new LinkedHashSet<>();
         Set<String> entryFilled = new LinkedHashSet<>();
-
         for (String field : new String[] {"stationSignal", "entrySignal"})
         {
             JSONObject mine = merged.optJSONObject(field + "Addresses");
@@ -1918,7 +1915,6 @@ public class AutonomyCompanionStore
             guardedHere.put(field + "s", stations);
             guardedHere.put(field + "Addresses", stations);
         }
-
         int filled = 0;
 
         for (String key : incoming.keySet())
@@ -2030,7 +2026,6 @@ public class AutonomyCompanionStore
             // Through the same door load() uses, so the page-id translation happens once and here.
             clearShared();
             readShared(merged);
-
             // One decoder never guards a station both ways: a list filled from the file gives way to the other list
             for (boolean entry : new boolean[] {false, true})
             {

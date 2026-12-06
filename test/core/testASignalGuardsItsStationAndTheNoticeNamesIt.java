@@ -1176,35 +1176,16 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     {
         LayoutDiagram page = pageWithTwoSignals();
         session.open(Arrays.asList(page));
-        File other = Files.createTempDirectory("tc-guard-export2").toFile();
+        TileKey station = ashby(session);
+        assertNull(session.addGuard(station, false, session.typedGuard(99, null)), "precondition");
+        String mineBefore = guardsOf(session, station);
+        org.json.JSONObject bundle = exportedWithAGuard(page, false, source -> source.guardAt(onMain(2, 1)));
 
-        try
-        {
-            TileKey station = onMain(1, 1);
-            session.getStore().setStation(station, true);
-            session.setPointName(station, "Ashby");
-            assertNull(session.addGuard(station, false, session.typedGuard(99, null)), "precondition");
-            String mineBefore = guardsOf(session, station);
+        session.importBundle("Adam 1", bundle);
 
-            AutonomySession source = new AutonomySession(other);
-            source.open(Arrays.asList(page));
-            source.getStore().setStation(station, true);
-            source.setPointName(station, "Ashby");
-            assertNull(source.addGuard(station, false, source.guardAt(onMain(2, 1))), "precondition");
-            source.getStore().createConfiguration("Adam 1", null);
-            source.save();
-            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
-
-            session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
-
-            String mineAfter = guardsOf(session, station);
-            assertEquals(mineAfter, mineBefore, "the import changed a working station's guards; names now "
-                + session.protectingSignalNames().get(station) + "; bundle " + bundle);
-        }
-        finally
-        {
-            delete(other);
-        }
+        String mineAfter = guardsOf(session, station);
+        assertEquals(mineAfter, mineBefore, "the import changed a working station's guards; names now "
+            + session.protectingSignalNames().get(station) + "; bundle " + bundle);
     }
 
     /**
@@ -1219,36 +1200,46 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     {
         LayoutDiagram page = pageWithTwoSignals();
         session.open(Arrays.asList(page));
-        File other = Files.createTempDirectory("tc-guard-export3").toFile();
+        GuardSignal there = session.guardAt(onMain(2, 1));
+        assertNotNull(there, "precondition: 2,1 holds a signal");
+        TileKey station = ashby(session);
+        assertNull(session.addGuard(station, false, there.at(null)), "precondition");
 
+        session.importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guardAt(onMain(2, 1))));
+
+        assertEquals(session.getGuards(station, false).size(), 1,
+            "the exit guard here was not kept: " + guardsOf(session, station));
+        assertTrue(session.getGuards(station, true).stream().noneMatch(there::sameDecoder),
+            "the import put the exit guard's decoder on the entry list too: " + guardsOf(session, station));
+    }
+
+    /** Ashby, the station at 1,1, guarded one way by `guard` in a setup of its own, exported as "Adam 1". */
+    private org.json.JSONObject exportedWithAGuard(LayoutDiagram page, boolean entry,
+        java.util.function.Function<AutonomySession, GuardSignal> guard) throws IOException
+    {
+        File folder = Files.createTempDirectory("tc-guard-export").toFile();
         try
         {
-            TileKey station = onMain(1, 1);
-            GuardSignal there = session.guardAt(onMain(2, 1));
-            assertNotNull(there, "precondition: 2,1 holds a signal");
-            session.getStore().setStation(station, true);
-            session.setPointName(station, "Ashby");
-            assertNull(session.addGuard(station, false, there.at(null)), "precondition");
-
-            AutonomySession source = new AutonomySession(other);
+            AutonomySession source = new AutonomySession(folder);
             source.open(Arrays.asList(page));
-            source.getStore().setStation(station, true);
-            source.setPointName(station, "Ashby");
-            assertNull(source.addGuard(station, true, source.guardAt(onMain(2, 1))), "precondition");
+            assertNull(source.addGuard(ashby(source), entry, guard.apply(source)), "precondition: the file's guard");
             source.getStore().createConfiguration("Adam 1", null);
             source.save();
-
-            session.importBundle("Adam 1", new org.json.JSONObject(source.getStore().exportBundle("Adam 1").toString()));
-
-            assertEquals(session.getGuards(station, false).size(), 1,
-                "the exit guard here was not kept: " + guardsOf(session, station));
-            assertTrue(session.getGuards(station, true).stream().noneMatch(there::sameDecoder),
-                "the import put the exit guard's decoder on the entry list too: " + guardsOf(session, station));
+            return new org.json.JSONObject(source.getStore().exportBundle("Adam 1").toString());
         }
         finally
         {
-            delete(other);
+            delete(folder);
         }
+    }
+
+    /** The square at 1,1, made station Ashby. */
+    private static TileKey ashby(AutonomySession on)
+    {
+        TileKey station = onMain(1, 1);
+        on.getStore().setStation(station, true);
+        on.setPointName(station, "Ashby");
+        return station;
     }
 
     /** A station's exit and entry guards, each as its label and square. */
