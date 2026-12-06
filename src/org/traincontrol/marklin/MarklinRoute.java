@@ -275,8 +275,7 @@ public class MarklinRoute extends Route
     @Override
     /**
      * Walks a copy of the command list: deleteLoc removes commands through Iterator.remove() on the event thread while
-     * this runs on its own thread, and both list kinds are fail-fast.  The copy is not atomic, only a microsecond
-     * window.
+     * this runs on its own thread, and both list kinds are fail-fast.
      */
     public void execRoute(boolean auto)
     {

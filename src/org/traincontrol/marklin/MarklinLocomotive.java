@@ -636,11 +636,7 @@ public class MarklinLocomotive extends Locomotive
     }
     
     /**
-     * Says, once, that this locomotive has been waiting a long time for a sensor; otherwise such a wait is silent by
-     * design.
-     *
-     * @param feedbackName the sensor being waited for
-     * @param waitedMs how long the wait has gone on
+     * Says once that this locomotive has waited long for a sensor; such a wait is otherwise silent.
      */
     @Override
     protected void waitedTooLongFor(String feedbackName, long waitedMs)
@@ -923,8 +919,6 @@ public class MarklinLocomotive extends Locomotive
      * Every locomotive this one commands when it is driven - itself excluded.  A consist is either linked in
      * TrainControl (`linkedLocomotives`) or held by the Central Station as a multi-unit (`modelMultiUnitLocomotives`),
      * and the two are exclusive.  Asked in one place so callers cannot disagree.
-     *
-     * @return the locomotives this one drives, empty when it drives only itself
      */
     public Collection<Locomotive> commandedLocomotives()
     {
@@ -1008,9 +1002,6 @@ public class MarklinLocomotive extends Locomotive
      * Locomotive Settings window's Multi-Unit tab both rebuild consists.  The two-call form remains for
      * `restoreState`, which stages each consist before every member exists and applies them all afterwards, before the
      * window is built.
-     *
-     * @param locList member name to speed adjustment, as `preSetLinkedLocomotives` takes it
-     * @return the number of members linked, or -1 where a Central Station multi-unit refuses linking
      */
     public int setLinkedLocomotives(Map<String, Double> locList)
     {
@@ -1100,8 +1091,6 @@ public class MarklinLocomotive extends Locomotive
     /**
      * How many functions this locomotive can drive, counting the consist it heads: the highest of its members', so two
      * MM2 locomotives give five and one MM2 with one MFX gives thirty-two.
-     *
-     * @return the largest function count in this consist, including the head's own
      */
     @Override
     public int drivableFunctionCount()
@@ -1120,9 +1109,6 @@ public class MarklinLocomotive extends Locomotive
      * Whether a function is on, asking the members for the ones the head's own decoder does not have.  Not by widening
      * `validF`: `Locomotive.getF` indexes `functionState`, which is sized to this decoder's own count, so a widened
      * range would read past its end.
-     *
-     * @param fNumber the function
-     * @return whether it is on
      */
     @Override
     public boolean getF(int fNumber)
@@ -1142,8 +1128,6 @@ public class MarklinLocomotive extends Locomotive
     /**
      * Turns off every function this consist can turn on: the base walks only the head's own `getNumF()`, so whatever
      * range `setF` accepts, this has to clear.
-     *
-     * @return this
      */
     @Override
     public Locomotive functionsOff()

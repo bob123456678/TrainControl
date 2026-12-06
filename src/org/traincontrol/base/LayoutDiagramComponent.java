@@ -22,8 +22,8 @@ import org.traincontrol.util.I18n;
 public class LayoutDiagramComponent
 {
     /**
-     * A tile's kind: its icon file (null for its own name in lower case), the key of its display name, and the words a
-     * layout file names it by, the first being the one written.  Several CS3 words can name one kind.
+     * A tile's kind: its icon file (null for its lowercased name), display name key, and the file words naming it, the
+     * first being the one written.
      */
     public static enum componentType {
         STRAIGHT("straight", "layout.straightTrack", "gerade"),
@@ -497,8 +497,6 @@ public class LayoutDiagramComponent
      * `LayoutDiagram.repointPageLinks` to rewrite the numbers; `setLogicalAddress` is the operator's door and refuses
      * what this must write.  -1 is a link to nothing (an arrow whose page is deleted): clicking it does nothing, and
      * `.artikel=-1` is the file's own "no address".
-     *
-     * @param index the page's place in the name-sorted list, or -1 for no page
      */
     public void setLinkedPageIndex(int index)
     {
@@ -543,10 +541,6 @@ public class LayoutDiagramComponent
     /**
      * Points a link at a page by ID.  `number` is the page's place in the name-sorted list, which 3.0.8 reads from
      * `.artikel`, or -1 when no page has the ID.
-     *
-     * @param id the page's ID, or null for no page
-     * @param name the page's name, or null when no page has the ID
-     * @param number what is written to `.artikel` beside the ID
      */
     public void setLinkTarget(Integer id, String name, int number)
     {
@@ -562,9 +556,6 @@ public class LayoutDiagramComponent
      * Sets the ID from what the file said (`.zielseite`), leaving it null for a key that is not a number.  When the
      * number saved beside it (`.zielartikel`) is not this link's `.artikel`, 3.0.8 or a hand edit re-aimed the link
      * since, so the ID is dropped and the number decides (FR-175).
-     *
-     * @param text the `.zielseite` value, or null
-     * @param savedNumber the `.zielartikel` value, or null when the file has none
      */
     public void setLinkPageIdFromFile(String text, String savedNumber)
     {
@@ -609,10 +600,6 @@ public class LayoutDiagramComponent
     /**
      * The page a link on a station's own layout goes to: the ID it carries, else its number, which on a station is a
      * page ID; a negative number is no page.
-     *
-     * @param carried the ID the link carries, or null
-     * @param number its `.artikel`
-     * @return the page ID, or null for none
      */
     public static Integer stationLinkPageId(Integer carried, int number)
     {
@@ -810,9 +797,6 @@ public class LayoutDiagramComponent
     /**
      * Which icon set a square of this size is drawn from: the size's own where there is one (30, 60 and 120), otherwise
      * the next larger, scaled down (FR-122).
-     *
-     * @param size the square's edge in pixels
-     * @return the icon set's size
      */
     public static int artSize(int size)
     {
@@ -836,17 +820,13 @@ public class LayoutDiagramComponent
      */
     private String originalTyp;
 
-    /**
-     * @param typ the file's own type word
-     */
     public void setOriginalTyp(String typ)
     {
         this.originalTyp = typ;
     }
 
     /**
-     * Whether the given file word still maps to this component's type.  Set by the parser via
-     * setOriginalFileForm; null when nothing was read, in which case the canonical word is used.
+     * The type the parser reads `typ` as, or null when no parser has said.
      */
     private componentType getComponentTypeOf(String typ)
     {
@@ -858,17 +838,11 @@ public class LayoutDiagramComponent
      */
     private static java.util.function.Function<String, componentType> typeOfFileWord;
 
-    /**
-     * @param mapping the parser's own typ-to-type function, so this class need not duplicate it
-     */
     public static void setFileWordMapping(java.util.function.Function<String, componentType> mapping)
     {
         typeOfFileWord = mapping;
     }
 
-    /**
-     * @param keys the file's keys for this element, from which the ones this class models are dropped
-     */
     public void setUnmodelledKeys(Map<String, String> keys)
     {
         if (keys == null || keys.isEmpty())
@@ -929,10 +903,8 @@ public class LayoutDiagramComponent
             builder.append(" .id=0x").append(String.format("%x", this.x + (this.y << 8))).append("\n");
         }
         
-        // .typ: the file's own word wherever this component still IS what was read.  getComponentType is many-to-one,
-        // so the canonical name would collapse every variant (fifteen signal types to "signal").  Only while the
-        // type is unchanged (a redrawn square is a different component), and decided before the rotation is written,
-        // because a rotation number only means something beside its word.
+        // .typ: the file's own word while the type is unchanged (several words name one type), decided before the
+        // rotation, which only means something beside its word.
         String writtenTyp = originalTyp != null && getComponentTypeOf(originalTyp) == this.type
             ? originalTyp : getTypeString(this.type);
 
@@ -1004,10 +976,6 @@ public class LayoutDiagramComponent
      * (a key line followed by " ..sub=value" lines) into one map entry holding "{a=b,c=d}|{e=f}"; written back as one "
      * .key=..." line it would read as a scalar containing braces, and a later firmware's file must survive a round
      * trip.  Unfolded into the same shape; the order within a group is already lost (the parser used a HashMap).
-     *
-     * @param builder where the lines go
-     * @param key the key name, without its leading dot
-     * @param value the value as the parser left it
      */
     static void appendPreservedKey(StringBuilder builder, String key, String value)
     {
@@ -1066,9 +1034,6 @@ public class LayoutDiagramComponent
     /**
      * The same, for a type with no instance to hand: static because the port map needs the answer while it is building
      * its table, before any component exists, and one rule must not be spelled twice.
-     *
-     * @param type the tile type
-     * @return how many distinct orientations it has
      */
     public static int getNumOrientations(componentType type)
     {
@@ -1192,10 +1157,6 @@ public class LayoutDiagramComponent
      * logical address.  An address is one per protocol (an MM2 turnout 5 and a DCC turnout 5 are two decoders); a null
      * protocol, on either side, is the implicit one.  The address half only: whether this tile is an accessory at all
      * is the caller's question (`DiagramHighlights.answersTo`).
-     *
-     * @param address the logical address the command names
-     * @param protocol the protocol it is sent in
-     * @return whether it reaches this tile
      */
     public boolean answersToAccessoryAddress(int address, accessoryDecoderType protocol)
     {

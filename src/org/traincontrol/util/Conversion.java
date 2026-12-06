@@ -17,9 +17,6 @@ public class Conversion
 {
     /**
      * Formats a duration in MILLISECONDS as h:mm:ss, as every caller passes; the public name stays.
-     *
-     * @param ms the duration in milliseconds
-     * @return h:mm:ss
      */
     public static String convertSecondsToHMmSs(long ms)
     {
