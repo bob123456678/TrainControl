@@ -77,6 +77,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
@@ -1286,7 +1287,7 @@ public class LayoutEditor extends PositionAwareJFrame
         if (label != null && label.getComponent() != null)
         {
             // Placing is not dragging (OB-169): with a palette tile held a press starts nothing, and the click places.
-            if (placingFromPalette() && (getX(label) != -1 || getY(label) != -1)) return;
+            if (selectionOps.placingFromPalette() && (getX(label) != -1 || getY(label) != -1)) return;
 
             this.dragSource = label;
 
@@ -1721,44 +1722,23 @@ public class LayoutEditor extends PositionAwareJFrame
                 }
             });
 
-            // A finding on another page: close and reopen on that page, as the editor is built around one diagram.
-            // Nothing is lost, as every edit is already in the shared session.
+            // A finding on another page: close and reopen there; every edit is already in the shared session.
             autonomyPanel.setOnJumpToPage(new Consumer<
                 TileGraph.TileKey>()
             {
                 @Override
                 public void accept(TileGraph.TileKey tile)
                 {
-                    layout.setEdit(false);
-
-                    // Carried before the window goes: the user closed nothing
-                    final boolean clicked = squareClicked;
-
-                    final String typed = currentFindingFilter();
-
-                    parent.editorWindows().autonomyEditorClosedFromTheEditor(() -> parent.editorWindows()
-                        .openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(tile)));
-
-                    dispose();
+                    reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
                 }
             });
 
-            // And the finding's other squares, outlined there as here; a finding or Find a Point asks first, as a link does
+            // And the finding's other squares, outlined there as here; it asks first, as a link does
             autonomyPanel.setOnJumpToNotice((at, named) ->
             {
                 if (!settleUnsavedWork()) return;
 
-                layout.setEdit(false);
-
-                // Carried before the window goes: the user closed nothing
-                final boolean clicked = squareClicked;
-
-                final String typed = currentFindingFilter();
-
-                parent.editorWindows().autonomyEditorClosedFromTheEditor(() -> parent.editorWindows()
-                    .openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(at, named)));
-
-                dispose();
+                reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(at, named));
             });
 
             // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
@@ -2275,8 +2255,7 @@ public class LayoutEditor extends PositionAwareJFrame
                 if (switching || changingPage) return;
 
                 popup = menuFor(label, lc);
-
-                popup.show(e.getComponent(), e.getX(), e.getY());      
+                MenuClosingClick.show(popup, e.getComponent(), e.getX(), e.getY());
             });
         }
         else if (e.getButton() == MouseEvent.BUTTON2)
@@ -2319,7 +2298,7 @@ public class LayoutEditor extends PositionAwareJFrame
     {
         this.snapshotLayout();
 
-        execCopy(label, toolFlag == tool.MOVE);
+        this.selectionOps.execCopy(label, toolFlag == tool.MOVE);
         
         // Tile is on the main diagram- update borders
         if (lastX != -1 || lastY != -1)
@@ -2331,11 +2310,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * Which way round a track tile put down should lie to join the track beside it (OB-292), by the port table the
      * autonomy graph uses.
-     * @param layout the page
-     * @param placing the tile about to be put down
-     * @param x its column
-     * @param y its row
-     * @return the orientation to put it down in
      */
     static int orientationThatJoins(LayoutDiagram layout, LayoutDiagramComponent placing, int x,
         int y)
@@ -2424,11 +2398,6 @@ public class LayoutEditor extends PositionAwareJFrame
         return false;
     }
 
-    synchronized private void execCopy(LayoutLabel destLabel, boolean move)
-    {
-        this.selectionOps.execCopy(destLabel, move);
-    }
-    
     public LayoutDiagram getMarklinLayout()
     {
         return layout;
@@ -2439,11 +2408,6 @@ public class LayoutEditor extends PositionAwareJFrame
         this.selectionOps.resetClipboard();
     }
 
-    private boolean placingFromPalette()
-    {
-        return this.selectionOps.placingFromPalette();
-    }
-    
     /**
      * Adds this label's location to the clipboard
      *
@@ -2904,9 +2868,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * A tile's resting border (OB-028): none in autonomy mode, so tiles sit flush; the palette keeps its border in both
      * modes.
-     * @param palette whether this is the palette of new components rather than the diagram
-     * @param autonomy whether the editor is in autonomy mode
-     * @return the border to leave the tile with
      */
     public static Border restingBorder(boolean palette, boolean autonomy)
     {
@@ -2938,9 +2899,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * A line drawn ON a component, reserving no space, so the hover outline on a borderless square moves nothing
      * (FR-006); a border may paint outside what it reserves.
-     * @param color the outline color
-     * @param width how thick to draw it
-     * @return a border that paints a line and reports no insets
      */
     private static Border overlayLine(final Color color, final int width)
     {
@@ -4037,17 +3995,19 @@ public class LayoutEditor extends PositionAwareJFrame
         if (tile == null) return;
 
         // The sidebar's question and three answers (OB-046).
-        if (!settleUnsavedWork()) return;
+        if (settleUnsavedWork()) reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
+    }
 
+    /** Closes this window and reopens the autonomy editor by `open`, carrying the clicked square and the filter. */
+    private void reopenInAutonomyEditor(Runnable open)
+    {
         layout.setEdit(false);
 
-        // Carried before the window goes: the user closed nothing
         final boolean clicked = squareClicked;
-
         final String typed = currentFindingFilter();
 
         parent.editorWindows().autonomyEditorClosedFromTheEditor(
-            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(tile)));
+            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, open));
 
         dispose();
     }
@@ -4521,7 +4481,9 @@ public class LayoutEditor extends PositionAwareJFrame
      */
     private boolean letGoOfWhateverIsHeld()
     {
-        if (isAutonomyMode()) return this.trainDrag.cancel() || autonomyPanel.putToolsDown();
+        // A pick's window on its way back holds Escape too, or a second one queued would reach confirmExit
+        if (isAutonomyMode()) return this.trainDrag.cancel() || autonomyPanel.putToolsDown()
+            || autonomyPanel.pickOrReturnInProgress();
 
         // A tile being dragged on its own stays where it was, and the release that follows drops nothing (OB-478)
         if (this.dragWindow != null && !this.groupDragging)
@@ -5375,7 +5337,9 @@ public class LayoutEditor extends PositionAwareJFrame
     }// </editor-fold>//GEN-END:initComponents
 
     private void formKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_formKeyPressed
-        
+
+        // Escape lets go at once, so a click or release queued behind it finds nothing held; only closing waits.
+        if (evt.getKeyCode() == KeyEvent.VK_ESCAPE && letGoOfWhateverIsHeld()) return;
         // Handle key shortcuts
         javax.swing.SwingUtilities.invokeLater(() ->
         {

@@ -2,3 +2,8 @@
 size	loc-settings-de	#window	# B the window's content is 1020x425 on Linux, 894x477 on Windows
 size	loc-settings-en	#window	# B the window's content is 804x425 on Linux, 719x477 on Windows
 size	popup-about-de	#window	# B the window's content is 609x202 on Linux, 553x233 on Windows
+fit	popup-csv-duplicates-exact-en	popup-csv-duplicates-exact: the popup is 753 px over a main window of 754 px, its width over the screen	# A popup-csv-duplicates-exact: the popup is 753 px over a main window of 754 px, its width over the screen (csv duplicates-clipped.txt)
+fit	popup-csv-duplicates-exact-en	popup-csv-duplicates-exact: the table scrolls sideways, 678 of its 679 px show, in a main window of 754 px	# A popup-csv-duplicates-exact: the table scrolls sideways, 678 of its 679 px show, in a main window of 754 px (csv duplicates-clipped.txt)
+fit	popup-csv-duplicates-exact-de	popup-csv-duplicates-exact: the popup is 930 px over a main window of 931 px, its width over the screen	# A popup-csv-duplicates-exact: the popup is 930 px over a main window of 931 px, its width over the screen (csv duplicates-clipped.txt)
+fit	popup-csv-duplicates-exact-de	popup-csv-duplicates-exact: the table scrolls sideways, 855 of its 856 px show, in a main window of 931 px	# A popup-csv-duplicates-exact: the table scrolls sideways, 855 of its 856 px show, in a main window of 931 px (csv duplicates-clipped.txt)
+fit	6 cards-de	6 cards: autolayout.ui.doubleClickExecute needs 239 px, has 235 px in a 243 px card: "Pfad zum Ausführen doppelklicken"	# A 6 cards: autolayout.ui.doubleClickExecute needs 239 px, has 235 px in a 243 px card: "Pfad zum Ausführen doppelklicken" (locomotive-cards-6-clipped.txt)

@@ -34,9 +34,9 @@ Each runs from its standing brief in `release/`, with the placeholders filled in
 |---|---|---|---|
 | Cross-feature | `release/cross-feature.md` | one Opus and one Fable, independently | follow one piece of data, and one window, across features |
 | Data safety | `release/data-safety.md` | Opus | every door that writes the user's data; after the first use, the doors changed or new since the last tag |
-| Concurrency | `release/concurrency.md` | Opus | locks, threads, timers and gates added or changed since the last tag |
+| Concurrency | `release/concurrency.md` | Opus | locks, threads, timers and gates added or changed since the last tag; liveness on a slow station over the whole tree, 2 or 3 areas a release |
 | Upgrade path | `release/upgrade-path.md` | Sonnet | first run, self-update, old files in the new version and new files in the old |
-| Translation wording | `release/translations.md` | Sonnet | strings added or changed since the last tag |
+| Translation wording | `release/translations.md` | Sonnet | the meaning of strings added or changed since the last tag; the mechanical checks are `core.testTranslationsKeepTheirShape` in the battery |
 | Visual | `release/visual.md` | Opus | every window and tab in English and German, changed windows also at minimum size (Adam, 2026-12-01) |
 
 Findings are catalogued (`docs/tools/catalog-findings.py`) and fixed as usual. Rulings in `docs/reference/behaviour.md` are not defects.
@@ -66,7 +66,7 @@ Before the release is reported: `py -3 docs/tools/efficiency.py {RELEASE} --appe
 ## Is the structure enough?
 
 - **Escape log** (`release/escapes.tsv`): every bug found after the freeze, by Adam, a user or anyone outside these steps, gets a row naming the step that should have caught it and what changed in that step's brief.
-- **Yield record** (`release/yield.tsv`): each review's A and B count per release. A review that finds no A or B two releases running gets lighter, except upgrade path and concurrency, where a miss costs too much.
+- **Yield record** (`release/yield.tsv`): each review's A and B count per release. A review that finds no A or B two releases running gets lighter, except upgrade path and concurrency, where a miss costs too much, and the translation review, which the battery now makes clean and which is judged by the fixes its readers led to.
 - **Rework:** per release, the share of fix lines that rework the release's own code, and the share of bugs Adam found rather than the steps above. Both should fall.
 - **3.1.0 baseline** (measured 2026-11-14 by blaming each fix's changed src lines): 51% of fix lines reworked code written in the release, a median of 3 hours after it was written, so mostly the validator loop on fresh branches. Of the 32 bugs filed during the cycle that could be classified, 18 were regressions in 3.1.0 code; Adam found 9 of those, reviews, validators and builders 8.
 - **After each release**, read the three and change this file.

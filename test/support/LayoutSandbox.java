@@ -257,6 +257,43 @@ public final class LayoutSandbox
     }
 
     /**
+     * The session's railway built into the model with no train standing on it, so whatever a test draws is its own
+     * train; an AssertionError when the setup does not build.
+     */
+    public static org.traincontrol.automation.Layout builtWithNoTrains(
+        org.traincontrol.marklin.MarklinControlStation model, org.traincontrol.automationui.AutonomySession session)
+        throws Exception
+    {
+        model.parseAuto(session.buildConfiguration());
+
+        org.traincontrol.automation.Layout built = model.getAutoLayout();
+
+        if (built == null) throw new AssertionError("the snapshot did not build");
+
+        for (org.traincontrol.automation.Point point : built.getPoints())
+        {
+            if (point.getCurrentLocomotive() != null) built.moveLocomotive(null, point.getName(), true);
+        }
+
+        return built;
+    }
+
+    /** The places the runtime says this locomotive's tail lies over. */
+    public static java.util.Set<String> claimedBy(org.traincontrol.automation.Layout railway,
+        org.traincontrol.base.Locomotive train)
+    {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+
+        for (java.util.Map.Entry<String, org.traincontrol.base.Locomotive> claim
+            : railway.placesCoveredByStandingTrains().entrySet())
+        {
+            if (claim.getValue() == train) out.add(claim.getKey());
+        }
+
+        return out;
+    }
+
+    /**
      * Where the copy lives, for a test that wants to look at what was written.
      */
     public File getFolder()

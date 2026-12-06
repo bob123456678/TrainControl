@@ -102,8 +102,8 @@ public final class Pixels
     }
 
     /**
-     * Paints one tile on its own, on white, sized `size` square, as the diagram paints it: `paint`, because `printAll`
-     * does nothing for a component that is not on screen.  Runs on the event thread and waits.
+     * Paints one tile on its own, on white, sized `size` square, as the diagram paints it (`Rendered.onWhite`).  Runs
+     * on the event thread and waits.
      */
     public static BufferedImage paint(final Component tile, final int size) throws Exception
     {
@@ -112,22 +112,7 @@ public final class Pixels
         SwingUtilities.invokeAndWait(() ->
         {
             tile.setSize(size, size);
-
-            shot[0] = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
-
-            Graphics2D g = shot[0].createGraphics();
-
-            try
-            {
-                g.setColor(Color.WHITE);
-                g.fillRect(0, 0, size, size);
-
-                tile.paint(g);
-            }
-            finally
-            {
-                g.dispose();
-            }
+            shot[0] = Rendered.onWhite(tile, size, size);
         });
 
         return shot[0];

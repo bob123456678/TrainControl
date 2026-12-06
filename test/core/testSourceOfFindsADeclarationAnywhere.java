@@ -140,6 +140,20 @@ public class testSourceOfFindsADeclarationAnywhere
     }
 
     /**
+     * A body ends at the brace that closes it, past the blocks nested inside.
+     *
+     * MUTATION: count parentheses instead of braces in `SourceOf.endOf`, and the cut ends at the inner block's brace.
+     */
+    @Test
+    public void testANestedBlockDoesNotEndTheBody()
+    {
+        String declaration = SourceOf.declarationIn("    void go()\n    {\n        if (on) { run(); }\n        stop();\n    }\n",
+            "void go(");
+
+        assertTrue(declaration.endsWith("stop();\n    }"), "the cut ended in the wrong place: " + declaration);
+    }
+
+    /**
      * Line endings are not part of a rule: a declaration written with CRLF is found by a signature written with `\n`,
      * and a field ends at its `;`.
      */

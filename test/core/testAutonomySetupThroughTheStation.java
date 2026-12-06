@@ -59,14 +59,8 @@ public class testAutonomySetupThroughTheStation
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        try
-        {
-            if (station != null) station.deleteLoc(TRAIN);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (station != null) station.deleteLoc(TRAIN);
+        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -134,8 +128,21 @@ public class testAutonomySetupThroughTheStation
         }
     }
 
-    /** Each Station Settings row, by its label key or section mark, to the facade's getter and setter. */
-    private static final Map<String, String[]> ROWS = new HashMap<>();
+    /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter. */
+    private static final String[] ROWS = {
+        "autosetup.ui.stationTurning getMayTurn setTurning",
+        "stops getStops setStopsAndRunsThrough",
+        "runsThrough getRunsThrough setStopsAndRunsThrough",
+        "autosetup.ui.menuAutoDestination isAutoDestination setAutoDestination",
+        "autosetup.ui.stationMaxLength getMaxTrainLength setMaxTrainLength",
+        "autosetup.ui.menuArrivalsGroup getBarredArrivals setArrivalAllowed",
+        "autosetup.ui.stationHome getHome setHome",
+        "autosetup.ui.stationPriority getPriority setPriority",
+        "autosetup.ui.stationSpeed getSpeedPercent setSpeedPercent",
+        "autosetup.ui.stationWhich getWhichTrains setAllowedTrains",
+        "autosetup.ui.stationUnavailable getUnavailableWhileOccupied setUnavailableWhileOccupied",
+        "presets getPreset setPreset",
+    };
 
     /** Rows that wait: guards for FR-326 (fr326), the rest for FR-327 step 2 in 3.1.7. */
     private static final Set<String> LATER = new LinkedHashSet<>(Arrays.asList(
@@ -149,23 +156,6 @@ public class testAutonomySetupThroughTheStation
     static final List<String> FOR_3_1_7 = Arrays.asList("configurations (create, rename, delete, import, export, active)",
         "Mass Assign and the bulk tools", "link names, portals and pairing", "captions", "page enable", "One-Way Run",
         "allow every path", "timetable editing", "pausing locomotives", "renaming a station", "run direction (Depart)");
-
-    static
-    {
-        ROWS.put("autosetup.ui.stationTurning", new String[] {"getMayTurn", "setTurning"});
-        ROWS.put("stops", new String[] {"getStops", "setStopsAndRunsThrough"});
-        ROWS.put("runsThrough", new String[] {"getRunsThrough", "setStopsAndRunsThrough"});
-        ROWS.put("autosetup.ui.menuAutoDestination", new String[] {"isAutoDestination", "setAutoDestination"});
-        ROWS.put("autosetup.ui.stationMaxLength", new String[] {"getMaxTrainLength", "setMaxTrainLength"});
-        ROWS.put("autosetup.ui.menuArrivalsGroup", new String[] {"getBarredArrivals", "setArrivalAllowed"});
-        ROWS.put("autosetup.ui.stationHome", new String[] {"getHome", "setHome"});
-        ROWS.put("autosetup.ui.stationPriority", new String[] {"getPriority", "setPriority"});
-        ROWS.put("autosetup.ui.stationSpeed", new String[] {"getSpeedPercent", "setSpeedPercent"});
-        ROWS.put("autosetup.ui.stationWhich", new String[] {"getWhichTrains", "setAllowedTrains"});
-        ROWS.put("autosetup.ui.stationUnavailable", new String[] {"getUnavailableWhileOccupied",
-            "setUnavailableWhileOccupied"});
-        ROWS.put("presets", new String[] {"getPreset", "setPreset"});
-    }
 
     private static Set<String> named(Class<?> type)
     {
@@ -197,16 +187,18 @@ public class testAutonomySetupThroughTheStation
         while (marks.find()) rows.add(marks.group(1));
         if (window.contains("StationPreset.values()")) rows.add("presets");
 
-        assertTrue(rows.size() >= ROWS.size(), "the walk found too few rows: " + rows);
+        assertTrue(rows.size() >= ROWS.length, "the walk found too few rows: " + rows);
 
+        Map<String, String[]> pairs = new HashMap<>();
+        for (String row : ROWS) pairs.put(row.split(" ")[0], row.split(" "));
         Set<String> station = named(AutonomySetup.Station.class);
         List<String> missing = new ArrayList<>();
 
         for (String row : rows)
         {
             if (LATER.contains(row)) continue;
-            String[] pair = ROWS.get(row);
-            if (pair == null || !station.contains(pair[0]) || !station.contains(pair[1])) missing.add(row);
+            String[] pair = pairs.get(row);
+            if (pair == null || !station.contains(pair[1]) || !station.contains(pair[2])) missing.add(row);
         }
 
         String tab = source("src/org/traincontrol/gui/AutonomySettingsTab.java");

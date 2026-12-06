@@ -65,17 +65,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
         session.open(support.LayoutSandbox.wiredPages(model));
 
-        model.parseAuto(session.buildConfiguration());
-
-        layout = model.getAutoLayout();
-
-        if (layout == null) throw new AssertionError("the snapshot did not build");
-
-        // Nothing of his standing about, so everything drawn is this class's train.
-        for (Point point : layout.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null) layout.moveLocomotive(null, point.getName(), true);
-        }
+        layout = support.LayoutSandbox.builtWithNoTrains(model, session);
 
         platform = theCopyWhereTheRailsFromTheWestPart();
 
@@ -405,14 +395,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
     /** The places the runtime says this class's train lies over. */
     private static Set<String> claimedByOurTrain()
     {
-        Set<String> out = new LinkedHashSet<>();
-
-        for (Map.Entry<String, Locomotive> claim : layout.placesCoveredByStandingTrains().entrySet())
-        {
-            if (claim.getValue() == train) out.add(claim.getKey());
-        }
-
-        return out;
+        return support.LayoutSandbox.claimedBy(layout, train);
     }
 
     /** A place id's square: the id up to a road suffix, when it names one. */

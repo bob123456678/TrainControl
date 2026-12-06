@@ -811,10 +811,8 @@ public class MarklinRoute extends Route
 
                             try
                             {
-                                // One expression for both branches, so a delay below DEFAULT_SLEEP_MS is never accepted
-                                // and then silently discarded.  The floor is kept (it is the gap this program leaves
-                                // between two route commands, and THREEWAY_ROUTE_DELAY_MS sits above it); `delayOf`
-                                // raises a smaller number as it is typed.
+                                // Floored at DEFAULT_SLEEP_MS, the gap between two route commands, in one expression
+                                // for both branches; `delayOf` raises a smaller delay as it is typed.
                                 long pause = Math.max(rc.getDelay(), MarklinRoute.DEFAULT_SLEEP_MS);
 
                                 if (rc.getDelay() > 0)

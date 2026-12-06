@@ -72,7 +72,8 @@ final class ReturnHomeController extends SettledQuestion
 
         final Layout layout = this.ui.getModel().getAutoLayout();
 
-        if (this.ui.isAutonomyBusy())
+        // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
+        if (this.ui.isAutonomyBusy() || !layout.claimRun(true))
         {
             JOptionPane.showMessageDialog(asked,
                 describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
@@ -90,9 +91,6 @@ final class ReturnHomeController extends SettledQuestion
 
         // Disabled now, not at execution start; the flag makes it stick against repaints during planning.
         this.ui.stagingFlowActive = true;
-
-        // The same state on the Layout, for guards that ask the model (including the sync deferral)
-        layout.setStagingInProgress(true);
         this.ui.returnHomeButton().setEnabled(false);
 
         // A turning mark on the button while the plan is worked out (FR-077): the search can take seconds
@@ -138,7 +136,7 @@ final class ReturnHomeController extends SettledQuestion
                 // The question the other run doors ask: a train with no length hands back the track under itself.  On
                 // the event thread, where the setting's checkbox lives; a failing gate stops the run and the finally
                 // hands the timetable back.  And no editor, nor a Graceful Stop (OB-565), since the press, asked in
-                // the same turn that offers Graceful Stop, so no stop falls between.
+                // the same turn that claims the run and offers Graceful Stop, so no stop falls between.
                 try
                 {
                     SwingUtilities.invokeAndWait(() ->
@@ -146,10 +144,11 @@ final class ReturnHomeController extends SettledQuestion
                         if (this.ui.gracefulStopRequested || this.ui.refusedForAnEditorOnItsWay(asked)) return;
 
                         this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+                        if (!layout.claimRun(true)) return;
+                        tookTheButtons[0] = true;
                         this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
                         this.ui.startAutonomyButton().setEnabled(false);
                         this.ui.gracefulStopButton().setEnabled(true);
-                        tookTheButtons[0] = true;
                     });
                 }
                 catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
@@ -193,6 +192,8 @@ final class ReturnHomeController extends SettledQuestion
                 // Released before the buttons come back, so no surface offers the action meanwhile
                 this.ui.stagingFlowActive = false;
 
+                // A run this flow claimed but never started gives the claim back with the flow's
+                if (tookTheButtons[0]) layout.stopLocomotives();
                 layout.setStagingInProgress(false);
 
                 // Hands the timetable back, in the finally so it survives every way out; setTimetable clears the

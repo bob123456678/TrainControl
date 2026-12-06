@@ -375,7 +375,7 @@ final class EditorTileMenus
         if (component != null && (component.isLink()
             || component.getType() == LayoutDiagramComponent.componentType.TUNNEL))
         {
-            menu.add(editor.item(I18n.t("autosetup.ui.menuSetName"), () -> editor.promptLinkName(target)));
+            menu.add(editor.item(I18n.t("autosetup.ui.menuSetName"), () -> editor.prompts.promptLinkName(target)));
         }
 
         // On the square's own menu (OB-013): a length belongs to any square, not only a station.  Offered where
@@ -477,13 +477,16 @@ final class EditorTileMenus
 
     /**
      * Control+V or Delete over a square (FR-200): a click on the Place {selected} or Remove item its menu offers, so the
-     * key acts only where the item would; while a run holds the setup it says so on the strip instead.
+     * key acts only where the item would, and not while a pick waits for a click, as a drag; while a run holds the
+     * setup it says so on the strip instead.
      */
     void clickByKey(TileKey tile, boolean place)
     {
         final TileKey target = editor.leaderOf(tile);
 
-        if (editor.menuOnly || editor.isIgnored(tile) || editor.heldByARun() || !isPoint(target)) return;
+        if (editor.menuOnly || editor.isIgnored(tile) || editor.heldByARun() || editor.pickOrReturnInProgress()
+            || editor.tailPickFor() != null
+            || !isPoint(target)) return;
 
         String standing = editor.locomotiveAt(target);
 

@@ -178,11 +178,15 @@ public final class HomeStaging
 
         // Launch pads: stations with zero incoming edges, where trains are staged by hand; the search never moves one
         // off.
+        Set<Point> entered = new HashSet<>();
+
+        for (Edge e : layout.getEdges()) entered.add(e.getEnd());
+
         Set<String> launchPads = new HashSet<>();
 
         for (Point p : layout.getPoints())
         {
-            if (layout.getIncomingEdges(p).isEmpty()) launchPads.add(p.getName());
+            if (!entered.contains(p)) launchPads.add(p.getName());
         }
 
         // A POSITIONAL home on a launch pad stops being a home once the locomotive has LEFT (nothing can re-enter, and
@@ -1179,22 +1183,28 @@ public final class HomeStaging
 
             if (train.equals(mover) || road == null || road.isEmpty()) continue;
 
-            Point end = road.get(road.size() - 1).getEnd();
+            Map<Edge, Locomotive> covered = tailOfAMove(train, road, state);
 
-            // Still standing where this route left it.
-            if (end == null || !train.equals(state.get(end))) continue;
-
-            Map<Edge, Locomotive> covered = this.coveredByAMove.computeIfAbsent(road,
-                r -> this.layout.edgesATailWouldCover(end, train, r));
+            if (covered == null) continue;
 
             Map<String, Locomotive> places = this.placesByAMove.computeIfAbsent(road,
-                r -> this.layout.placesATailWouldCover(end, train, r));
+                r -> this.layout.placesATailWouldCover(r.get(r.size() - 1).getEnd(), train, r));
 
             // The same question as for a train that has not moved, asked of the tail this move left
             if (liesAcross(edge, train, covered, places)) return false;
         }
 
         return true;
+    }
+
+    /** The track a moved train's tail lies across, or null once it no longer stands where its road ends. */
+    private Map<Edge, Locomotive> tailOfAMove(Locomotive train, List<Edge> road, Map<Point, Locomotive> state)
+    {
+        Point end = road.get(road.size() - 1).getEnd();
+
+        if (end == null || !train.equals(state.get(end))) return null;
+
+        return this.coveredByAMove.computeIfAbsent(road, r -> this.layout.edgesATailWouldCover(end, train, r));
     }
 
     /**
@@ -1638,56 +1648,16 @@ public final class HomeStaging
         if (!list.contains(sentence)) list.add(sentence);
     }
 
-    /**
-     * Whether this locomotive could get home at all, over any copy of the home square.  One method, so resting and
-     * reaching cannot accept different copies.  Blind to occupancy, like `connected`.
-     */
+    /** Whether this locomotive could get home over any copy of the home square, blind to occupancy. */
     private boolean canGetHome(Locomotive loc, Point from, Point home)
     {
-        if (home == null) return false;
-
-        if (home.getBlock() == null || home.getLayout() == null) return canRest(loc, home) && connected(from, home);
-
-        boolean sawACopy = false;
-
-        // Every copy, or those facing the way a held home faces: a home reachable only turned round would pass and cost
-        // budget.
-        for (Point copy : homeCopiesOf(home))
-        {
-            if (!home.getBlock().equals(copy.getBlock())) continue;
-
-            sawACopy = true;
-
-            if (canRest(loc, copy) && connected(from, copy)) return true;
-        }
-
-        // A block naming no copies cannot be answered by looking at them.
-        return sawACopy ? false : (canRest(loc, home) && connected(from, home));
+        return homeCopiesOf(home).stream().anyMatch(copy -> canRest(loc, copy) && connected(from, copy));
     }
 
-    /**
-     * Whether a locomotive could stand anywhere on this square: `canRest` answers for one graph Point, the wrong
-     * question about a HOME, which is a square.
-     */
+    /** Whether a locomotive could stand on any copy of this square: a HOME is a square, not one Point. */
     private static boolean canRestOnSquare(Locomotive loc, Point at)
     {
-        if (at == null) return false;
-
-        if (at.getBlock() == null || at.getLayout() == null) return canRest(loc, at);
-
-        boolean sawACopy = false;
-
-        for (Point copy : at.getLayout().getPoints())
-        {
-            if (!at.getBlock().equals(copy.getBlock())) continue;
-
-            sawACopy = true;
-
-            if (canRest(loc, copy)) return true;
-        }
-
-        // A block naming no copies cannot be answered by looking at them.
-        return sawACopy ? false : canRest(loc, at);
+        return at != null && copiesOf(at).stream().anyMatch(copy -> canRest(loc, copy));
     }
 
     /**
@@ -1721,15 +1691,9 @@ public final class HomeStaging
     /** The other points the planner treats as one piece of track with this one: block copies and sensor siblings. */
     private List<Point> sameTrackAs(Point track)
     {
-        List<Point> out = new ArrayList<>();
+        List<Point> out = new ArrayList<>(copiesOf(track));
 
-        if (track.getBlock() != null && track.getLayout() != null)
-        {
-            for (Point copy : track.getLayout().getPoints())
-            {
-                if (!copy.equals(track) && track.getBlock().equals(copy.getBlock())) out.add(copy);
-            }
-        }
+        out.remove(track);
 
         if (track.getS88() != null)
         {
@@ -1987,15 +1951,9 @@ public final class HomeStaging
 
             turned.add(train.getName() + (turnedOnTheWay(road) ? "/turned" : "/straight"));
 
-            Point end = road.get(road.size() - 1).getEnd();
+            Map<Edge, Locomotive> covered = tailOfAMove(train, road, state);
 
-            // Only a train still standing where that route left it lies along it.
-            if (end == null || !train.equals(state.get(end))) continue;
-
-            Map<Edge, Locomotive> covered = this.coveredByAMove.computeIfAbsent(road,
-                r -> this.layout.edgesATailWouldCover(end, train, r));
-
-            if (covered.isEmpty()) continue;
+            if (covered == null || covered.isEmpty()) continue;
 
             List<String> legs = new ArrayList<>();
 

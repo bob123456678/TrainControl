@@ -471,10 +471,22 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
+* v3.1.6
+    - New Features
+        - Interface
+            - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
+            - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
+            - The address ranges at the top of the `Keyboard` tab now look like one bar, with the chosen range filled in blue, so they no longer look like the keys you press.
+    - Bug Fixes
+        - Autonomy
+            - Fixed a bug where the trains did not stop when you pressed `Graceful Stop` right after pressing `Start Autonomous Operation`.
+            - Fixed a bug where autonomy and the timetable could both run at once when you pressed `Start Autonomous Operation` and `Execute Timetable` at almost the same moment.
+        - Central Station
+            - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
 * v3.1.5
     - New Features
         - Autonomy
-            - The guard signal and `Unavailable while` windows now open over `Station Settings` and come back after you pick a signal or station.  While you pick on the diagram, a click that is not a signal keeps you picking, and a right-click or Escape brings the window back.
+            - The guard signal and `Unavailable while` windows now open over `Station Settings`.  While you pick on the diagram, a click that is not a signal keeps you picking, and a right-click or Escape brings the window back.
         - Interface
             - On the `Functions` tab of `Locomotive Settings`, the `Save Active Functions as Preset` button is gone: tick `Preset` and press `Save`, or use the same item on the key menu.  The arrow that clears the preset now sits in the `Preset` heading and shows only while the preset has a function.
     - Bug Fixes
@@ -485,13 +497,17 @@ Tab icons provided by Freepik.
             - Fixed a bug where the prompt disappeared after a refused square when you picked the squares for `Unavailable while` on the diagram.
             - Fixed a bug where a click on the diagram could change a track's direction when you stopped picking a guard signal or an `Unavailable while` station and clicked again right away.
             - Fixed a bug where autonomy stayed busy, so no train could be started, sent home or moved, when you agreed to stop the trains to load a configuration that then could not be loaded.
-            - Fixed a bug where TrainControl said a stop was already requested, and `Return Home` then ran anyway, when you used `Gracefully Stop Autonomy` while `Return Home` was planning or a train you sent by hand was running.
+            - Fixed a bug where `Return Home` or `Execute Timetable` ran anyway, or TrainControl said a stop was already requested, when you used `Gracefully Stop Autonomy` while `Return Home` was planning, while either one was starting, or while a train you sent by hand was running.
             - Fixed a bug where a train could set off over a switch the Central Station was still about to throw the other way when an earlier journey ended with its commands still queued, such as after a route gave up, a Stop, a power change, a reconnect or a reload in autonomy.
             - Fixed a bug where the list of renamed locomotives cut off its last line and put each name at the end of a long file path when you closed TrainControl while autonomy files could not be saved.
+            - Fixed a bug where a train could be moved, removed or placed, or a guard signal added, when you pressed Delete, Control+V or Escape while picking on the diagram or dragging a train in the autonomy editor.
+            - Fixed a bug where a click on a guard signal could start a `One-Way Run`, a station name could be dragged away, or a second quick Escape could close the editor, when you picked a guard signal or an `Unavailable while` station on the diagram in the autonomy editor.
         - Interface
             - Fixed a bug where the `Preset` column did not show a preset saved with Alt+S or the key menu, and `Save` then stored ticks it had not shown, when `Locomotive Settings` was open on the `Functions` tab.
             - Fixed a bug where the `Preset` box stayed white while the rest of its row turned blue when you clicked it on an unselected row in the `Functions` tab of `Locomotive Settings`.
             - Fixed a bug where some buttons were a little shorter than the others on the `Layout` tab and the keyboard tab when you ran TrainControl on a newer Java version.
+        - Track Diagram
+            - Fixed a bug where a click that closed a right-click menu also changed the square under it or started dragging a train or a square, when you clicked the diagram in the track diagram editor or the autonomy editor.
 * v3.1.4 [12/03/2026]
     - New Features
         - Autonomy

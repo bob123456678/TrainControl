@@ -649,10 +649,10 @@ public class testTheRefusalsAreAskedAtTheDoors
 
     /**
      * The doors that choose a journey carry the stops counted where it was chosen: Return Home runs its plan with the
-     * count read at the press and refreshes the Auto tab as it starts, a hand send carries the count read at the click,
-     * and autonomy reads it before it chooses.
+     * count read at the press and refreshes the Auto tab as it starts, Execute Timetable runs with the counts read at
+     * the press, a hand send carries the count read at the click, and autonomy reads it before it chooses.
      *
-     * MUTATION: let any of the three read the count later, or Return Home leave the Auto tab as it was, and this fails.
+     * MUTATION: let any of the four read a count later, or Return Home leave the Auto tab as it was, and this fails.
      */
     @Test
     public void testTheDoorsCarryTheStopsCountedWhereTheyChose() throws Exception
@@ -665,6 +665,18 @@ public class testTheRefusalsAreAskedAtTheDoors
 
         assertTrue(home.indexOf("stopsOrdered()") >= 0 && home.indexOf("stopsOrdered()") < home.indexOf("new Thread("),
             "Return Home does not count the stops at the press, before its worker (RSA2-C1)");
+
+        assertTrue(home.indexOf("gracefulStops()") >= 0 && home.indexOf("gracefulStops()") < home.indexOf("new Thread("),
+            "Return Home does not count the Graceful Stops at the press, before its worker (OB-565)");
+
+        String timetable = code("void executeTimetableActionPerformed(");
+        int thread = timetable.indexOf("new Thread(");
+
+        assertTrue(timetable.contains(".executeTimetable(stopsAtPress, gracefulAtPress)")
+            && timetable.indexOf("stopsOrdered()") >= 0 && timetable.indexOf("stopsOrdered()") < thread
+            && timetable.indexOf("gracefulStops()") >= 0 && timetable.indexOf("gracefulStops()") < thread,
+            "Execute Timetable does not run with the stops and Graceful Stops counted at the press, before its thread"
+            + " (OB-565)");
 
         assertTrue(home.indexOf("repaintAutoLocList(true)") >= 0
             && home.indexOf("repaintAutoLocList(true)") < home.indexOf("loadReturnToHomeTimetable()"),

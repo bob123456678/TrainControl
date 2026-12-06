@@ -283,8 +283,7 @@ final class EditorPrompts
 
     /**
      * Asks which locomotives are on a square's one list (FR-111), or on one cell of its grid per side (FR-260), as a
-     * multi-select list rather than typed names: a name that does not match the roster exactly would silently do
-     * nothing.  OK puts the list in force under `which`.
+     * multi-select list, as a typed name off the roster would do nothing.  OK puts the list in force under `which`.
      *
      * @param tile the square
      * @param side the cell's side, or null for the one list
@@ -373,31 +372,14 @@ final class EditorPrompts
     }
 
     /**
-     * Sets the length of the square under the pointer, from outside this panel (FR-066): Control+E, the key handler
-     * living in `LayoutEditor`.  It asks `offersALength`, the menu's own question, and writes where the menu writes
-     * (`leaderOf(tile)`), so a key cannot measure a run through both doors and count it twice; where the menu offers
-     * nothing it says a sentence (MT-313).
+     * Sets the length of the square under the pointer (FR-066): Control+E, from `LayoutEditor`.  It asks the menu's
+     * question (`offersALength`) and writes where the menu writes, so a run is never measured twice (MT-313).
      *
      * @param tile the square to measure, ignored when null
      */
     void promptLengthFor(TileKey tile)
     {
-        // NOT WHILE A RUN HOLDS THE SETUP - see `heldByARun`
-        if (editor.heldByARun()) return;
-
-        // A GESTURE IN PROGRESS IS PUT DOWN FIRST, as the right-click menu and Control+N do.
-        editor.cancelPendingGesture();
-
-        if (!editor.offersALength(tile))
-        {
-            if (tile != null && editor.session != null && editor.session.getGraph() != null)
-            {
-                editor.say(editor.hint, editor.isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNothingToMeasureHere"));
-            }
-
-            return;
-        }
+        if (!editor.keyActsOn(tile, editor::offersALength, "autosetup.ui.infoNothingToMeasureHere")) return;
 
         editor.applyLength(editor.squareTheLengthWouldGoOn(tile));
     }

@@ -363,35 +363,18 @@ public final class SourceOf
 
         if (open < 0)
         {
-            int semicolon = firstAtDepthZero(code, at, ';');
+            int semicolon = firstAtDepthZero(code, at, '(', ')', ';');
 
             if (semicolon < 0) throw new AssertionError("the declaration at offset " + at + " never ends");
 
             return semicolon + 1;
         }
 
-        char[] chars = code.toCharArray();
+        int close = firstAtDepthZero(code, open, '{', '}', '}');
 
-        int depth = 0;
+        if (close < 0) throw new AssertionError("the body of the declaration at offset " + at + " does not close");
 
-        for (int i = open; i < chars.length; )
-        {
-            char c = chars[i];
-
-            if (c == '"' || c == '\'')
-            {
-                i = pastLiteral(chars, i);
-
-                continue;
-            }
-
-            if (c == '{') depth++;
-            else if (c == '}' && --depth == 0) return i + 1;
-
-            i++;
-        }
-
-        throw new AssertionError("the body of the declaration at offset " + at + " does not close");
+        return close + 1;
     }
 
     /** Whether the line at `at` declares a method without calling anything: a type and a name before its `(`. */
@@ -411,21 +394,21 @@ public final class SourceOf
     /** The declaration's opening brace, or -1 when a `;` ends it first. */
     private static int openingOf(String code, int at)
     {
-        int brace = firstAtDepthZero(code, at, '{');
+        int brace = firstAtDepthZero(code, at, '(', ')', '{');
 
-        int semicolon = firstAtDepthZero(code, at, ';');
+        int semicolon = firstAtDepthZero(code, at, '(', ')', ';');
 
         if (brace < 0) return -1;
 
         return semicolon >= 0 && semicolon < brace ? -1 : brace;
     }
 
-    /** The first `wanted` outside parentheses and literals, from `at`. */
-    private static int firstAtDepthZero(String code, int at, char wanted)
+    /** The first `wanted` from `at`, outside literals, where the `open`..`close` nesting is at zero or below. */
+    private static int firstAtDepthZero(String code, int at, char open, char close, char wanted)
     {
         char[] chars = code.toCharArray();
 
-        int parens = 0;
+        int depth = 0;
 
         for (int i = at; i < chars.length; )
         {
@@ -438,9 +421,9 @@ public final class SourceOf
                 continue;
             }
 
-            if (c == '(') parens++;
-            else if (c == ')') parens--;
-            else if (c == wanted && parens <= 0) return i;
+            if (c == open) depth++;
+            else if (c == close) depth--;
+            if (c == wanted && depth <= 0) return i;
 
             i++;
         }
