@@ -477,13 +477,16 @@ final class EditorTileMenus
 
     /**
      * Control+V or Delete over a square (FR-200): a click on the Place {selected} or Remove item its menu offers, so the
-     * key acts only where the item would; while a run holds the setup it says so on the strip instead.
+     * key acts only where the item would, and not while a pick waits for a click, as a drag; while a run holds the
+     * setup it says so on the strip instead.
      */
     void clickByKey(TileKey tile, boolean place)
     {
         final TileKey target = editor.leaderOf(tile);
 
-        if (editor.menuOnly || editor.isIgnored(tile) || editor.heldByARun() || !isPoint(target)) return;
+        if (editor.menuOnly || editor.isIgnored(tile) || editor.heldByARun() || editor.pickOrReturnInProgress()
+            || editor.tailPickFor() != null
+            || !isPoint(target)) return;
 
         String standing = editor.locomotiveAt(target);
 

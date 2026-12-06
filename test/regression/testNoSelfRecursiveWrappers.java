@@ -50,10 +50,7 @@ public class testNoSelfRecursiveWrappers
         for (int i = 0; i < lines.size(); i++)
         {
             String declaration = lines.get(i).trim();
-
-            if (!declaration.startsWith("public ") || !declaration.contains("(")) continue;
-
-            String name = nameOf(declaration);
+            String name = publicNameOf(declaration);
 
             if (name == null || !forwardsToTheModel(lines, name)) continue;
 
@@ -382,11 +379,7 @@ public class testNoSelfRecursiveWrappers
 
         for (int i = 0; i < lines.size(); i++)
         {
-            String declaration = lines.get(i).trim();
-
-            if (!declaration.startsWith("public ") || !declaration.contains("(")) continue;
-
-            String name = nameOf(declaration);
+            String name = publicNameOf(lines.get(i).trim());
 
             if (name == null) continue;
 
@@ -787,6 +780,12 @@ public class testNoSelfRecursiveWrappers
         }
 
         return body;
+    }
+
+    /** The method name from a public declaration line, or null when the line is not one. */
+    private static String publicNameOf(String declaration)
+    {
+        return declaration.startsWith("public ") && declaration.contains("(") ? nameOf(declaration) : null;
     }
 
     /**

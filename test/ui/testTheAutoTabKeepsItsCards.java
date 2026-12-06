@@ -251,6 +251,95 @@ public class testTheAutoTabKeepsItsCards
 
     // ---------------------------------------------------------------- the railway
 
+    /**
+     * A card whose search throws ends an arrival's refresh: the cards after it are left for the next refresh.
+     *
+     * MUTATION: in `searchThenDraw`'s catch, take out the `return`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testASearchThatThrowsEndsAnArrivalsRefresh() throws Exception
+    {
+        assertEquals(afterAThrowingSearch(() -> ui.repaintAutoLocListLite(), 1), "stale", "the arrival's refresh drew"
+            + " the card after the one whose search threw");
+    }
+
+    /**
+     * A card whose search throws in a full repaint is drawn as "did not search", and the cards after it are drawn.
+     *
+     * MUTATION: in `searchThenDraw`'s catch, `if (true)` for `if (!full)`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testASearchThatThrowsLeavesAFullRepaintDrawingTheRest() throws Exception
+    {
+        assertNotEquals(afterAThrowingSearch(() -> ui.repaintAutoLocListFull(), 1), "stale", "the full repaint left"
+            + " the card after the one whose search threw undrawn");
+    }
+
+    /**
+     * A card whose search throws after it noted its running layout is still drawn by a full repaint, as "did not
+     * search".
+     *
+     * MUTATION: in `searchThenDraw`'s catch, take out `found.put(panel, null)`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAThrowingCardIsStillDrawnByAFullRepaint() throws Exception
+    {
+        assertNotEquals(afterAThrowingSearch(() -> ui.repaintAutoLocListFull(), 0), "stale", "the full repaint left"
+            + " the card whose search threw undrawn");
+    }
+
+    /**
+     * Runs `pass` with the cards' search thread held, then makes the first card's search throw (through a running
+     * layout that throws off the event thread) and marks both cards stale; returns the station tooltip of card `shown`
+     * once the search is let go, which every drawing of the card clears.
+     */
+    private String afterAThrowingSearch(Runnable pass, int shown) throws Exception
+    {
+        List<AutonomyLocomotiveStatus> both = cards();
+        Layout throwing = new Layout(model)
+        {
+            @Override
+            public boolean isAutoRunning()
+            {
+                if (!SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("the claim's search");
+                return super.isAutoRunning();
+            }
+        };
+
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Future<?> held = ui.autonomyRenderer().submit(() -> { hold.await(); return null; });
+        try
+        {
+            pass.run();
+            Components.drain(2);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    Reflect.set(AutonomyLocomotiveStatus.class, both.get(0), "layout", throwing);
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+                ((JLabel) field(both.get(0), "locStation")).setToolTipText("stale");
+                ((JLabel) field(both.get(1), "locStation")).setToolTipText("stale");
+            });
+        }
+        finally
+        {
+            hold.countDown();
+        }
+
+        held.get();
+        quiesce();
+
+        assertTrue(cards().equals(both), "precondition: the pass built the cards anew");
+
+        return Components.onTheEventThread(() -> ((JLabel) field(both.get(shown), "locStation")).getToolTipText());
+    }
+
     @BeforeMethod
     public void open() throws Exception
     {

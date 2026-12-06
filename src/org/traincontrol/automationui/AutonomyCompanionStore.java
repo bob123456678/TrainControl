@@ -794,9 +794,8 @@ public class AutonomyCompanionStore
         }
         return out;
     }
-    /** Per file (or folder) whose setup `record` says lacks a rename, a line naming it and the new names (FR-261),
-     * as `joined` lists them. */
-    public static List<String> renamesLacking(Lacking record, Function<List<String>, String> joined)
+    /** Per file (or folder) whose setup `record` says lacks a rename, the new names (FR-261), as `joined` lists them. */
+    public static Map<File, String> renamesLacking(Lacking record, Function<List<String>, String> joined)
     {
         Map<File, List<String[]>> all = new LinkedHashMap<>();
         synchronized (record.files)
@@ -807,12 +806,12 @@ public class AutonomyCompanionStore
         {
             all.putAll(record.folders);
         }
-        List<String> out = new ArrayList<>();
+        Map<File, String> out = new LinkedHashMap<>();
         for (Map.Entry<File, List<String[]>> e : all.entrySet())
         {
             String names = joined.apply(e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull)
                 .distinct().collect(Collectors.toList()));
-            if (!names.isEmpty()) out.add(e.getKey().getPath() + ": " + names);
+            if (!names.isEmpty()) out.put(e.getKey(), names);
         }
         return out;
     }

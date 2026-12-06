@@ -457,12 +457,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
         final AutonomySession his = withTwoSignals();
         final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
-        final org.traincontrol.gui.autonomy.AutonomyBanner banner = support.Components.onTheEventThread(() ->
-        {
-            org.traincontrol.gui.autonomy.AutonomyBanner strip = new org.traincontrol.gui.autonomy.AutonomyBanner();
-            panel.setBanner(strip);
-            return strip;
-        });
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
 
         try
         {
@@ -471,29 +466,153 @@ public class testTheEditorSaysWhatItsToolsDo
 
             clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
 
-            final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-
-            assertTrue(bannerSays(banner).contains(plain(I18n.t("autosetup.ui.errorNotASignal"))), "the refusal is not on the banner");
-
-            // THE NOTICE FADES: its timer fires
-            fadeTheNotice(banner);
-
-            assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
-
-            // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
-            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
-
-            fadeTheNotice(banner);
-
-            assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
+            promptComesBackWhilePicking(his, panel, banner, plain(I18n.t("autosetup.ui.errorNotASignal")), prompt, "signalFor");
         }
         finally
         {
             closeEveryDialog();
         }
+    }
+
+    /**
+     * The same for the Unavailable while pick (D295): its prompt comes back once a refused square's notice fades, and
+     * not once the pick has ended.
+     *
+     * MUTATION: say the refusal with `say` alone in the blocker branch of `AutonomyEditorPanel.tileClicked`, and this fails.
+     */
+    @Test
+    public void testTheBlockerPickPromptComesBackAfterTheNoticeFades() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the editor needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+
+        try
+        {
+            final String prompt = plain(I18n.f("autosetup.ui.promptClickBlocker", privately(panel, "describeTile", SIGNALLED)));
+            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
+
+            assertTrue(bannerSays(banner).contains(prompt), "precondition: the pick's prompt is not on the banner: " + bannerSays(banner));
+
+            // THE STATION ITSELF, which cannot hold itself back
+            promptComesBackWhilePicking(his, panel, banner, plain(I18n.f("autosetup.ui.errorBlockerIsTheStation",
+                privately(panel, "describeTile", SIGNALLED))), prompt, "blockingFor");
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
+    /**
+     * The picks' prompts in English, as the banner shows them (D341): the guard pick says only what to click and how to
+     * stop, and the Unavailable while pick names the stations that must stay clear.
+     *
+     * MUTATION: put "Everything that is not a signal is grayed out." back into `autosetup.ui.promptClickSignal`.
+     */
+    @Test
+    public void testThePicksPromptsSayWhatToClickAndHowToStop() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
+
+        final java.util.Locale was = I18n.getLocale();
+        I18n.setLocale(java.util.Locale.ENGLISH);
+
+        try
+        {
+            final AutonomySession his = withTwoSignals();
+            final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+            final org.traincontrol.gui.autonomy.AutonomyBanner banner = aBannerOn(panel);
+            final String station = privately(panel, "describeTile", SIGNALLED);
+            final String title = I18n.t("autosetup.ui.menuPairSignal");
+
+            clickOnTheDiagram(openTheGuardWindow(panel, SIGNALLED, title), title);
+
+            assertEquals(bannerSays(banner), "Click the signal that protects " + station + ". Right-click anywhere to stop.",
+                "the guard pick's prompt");
+
+            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
+            javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
+
+            assertEquals(bannerSays(banner), "Click the stations that must never be occupied when sending trains to "
+                + station + ". Right-click anywhere to stop.", "the Unavailable while pick's prompt");
+        }
+        finally
+        {
+            I18n.setLocale(was);
+            closeEveryDialog();
+        }
+    }
+
+    /**
+     * The notice that refuses a click during a pick fades sooner than a plain notice of the same words (D341): the
+     * pick's prompt, back after it, is what to read next.  The editor says a pick's refusals with `showThen`, as the
+     * two claims above prove.
+     *
+     * MUTATION: drop the shorter `setInitialDelay` from `AutonomyBanner.showThen`.
+     */
+    @Test
+    public void testAPickRefusalFadesSoonerThanANotice() throws Exception
+    {
+        final String refusal = I18n.t("autosetup.ui.errorNotASignal");
+        final org.traincontrol.gui.autonomy.AutonomyBanner banner = support.Components.onTheEventThread(
+            org.traincontrol.gui.autonomy.AutonomyBanner::new);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> banner.showThen(refusal, () -> null));
+        final int refused = lingerOf(banner);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> banner.show(refusal));
+        final int plain = lingerOf(banner);
+
+        assertTrue(refused == plain / 2 && refused >= 3000, "the refusal \"" + refusal + "\" stays " + refused
+            + " ms, not half of the same words as a notice (" + plain + " ms) and at least 3 s");
+    }
+
+    /** How long the banner leaves what it says now before it fades. */
+    private static int lingerOf(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
+    {
+        return support.Components.onTheEventThread(() ->
+            ((javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear")).getInitialDelay());
+    }
+
+    /**
+     * A click on the station refused with `refusal` on the banner, then `prompt` once the notice fades; a second refusal
+     * after the pick has ended (its field `pick` cleared) fades to no prompt.
+     */
+    private static void promptComesBackWhilePicking(AutonomySession his, AutonomyEditorPanel panel,
+        org.traincontrol.gui.autonomy.AutonomyBanner banner, String refusal, String prompt, String pick) throws Exception
+    {
+        final org.traincontrol.base.LayoutDiagramComponent station = his.getGraph().getTiles().get(SIGNALLED);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+
+        assertTrue(bannerSays(banner).contains(refusal), "the refusal is not on the banner: " + bannerSays(banner));
+
+        // THE NOTICE FADES: its timer fires
+        fadeTheNotice(banner);
+
+        assertTrue(bannerSays(banner).contains(prompt), "the prompt did not come back to the banner: " + bannerSays(banner));
+
+        // A PICK THAT HAS ENDED LEAVES THE BANNER BLANK
+        javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(SIGNALLED, station, false));
+        Reflect.set(AutonomyEditorPanel.class, panel, pick, null);
+
+        fadeTheNotice(banner);
+
+        assertFalse(bannerSays(banner).contains(prompt), "the prompt came back after the pick ended");
+    }
+
+    /** A banner for the editor, as its window gives it one. */
+    private static org.traincontrol.gui.autonomy.AutonomyBanner aBannerOn(AutonomyEditorPanel panel) throws Exception
+    {
+        return support.Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.autonomy.AutonomyBanner strip = new org.traincontrol.gui.autonomy.AutonomyBanner();
+            panel.setBanner(strip);
+            return strip;
+        });
     }
 
     private static String bannerSays(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception

@@ -1921,11 +1921,12 @@ public class testMassAssignLengths
     {
         final Object assign = Reflect.get(AutonomyEditorPanel.class, panel, "massAssignment");
         final java.lang.reflect.Method walk = Reflect.method(assign.getClass(), name);
-
-        javax.swing.SwingUtilities.invokeLater(() ->
+        final Runnable item = () ->
         {
             try { walk.invoke(assign); } catch (Exception e) { throw new RuntimeException(e); }
-        });
+        };
+
+        javax.swing.SwingUtilities.invokeLater(item);
     }
 
     private static void invokeTheTrainWalk(final AutonomyEditorPanel panel) throws Exception

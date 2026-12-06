@@ -1619,21 +1619,10 @@ public class testStationSettingsWindow
 
         final java.util.concurrent.ThreadPoolExecutor worker = (java.util.concurrent.ThreadPoolExecutor)
             Reflect.get(AutonomyEditorPanel.class, panel, "WhyRenderer");
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
         final StationSettingsWindow[] window = new StationSettingsWindow[1];
 
-        // The one worker the question goes to, held so the window closes before the answer comes
-        worker.execute(() ->
-        {
-            try
-            {
-                held.await(60, java.util.concurrent.TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-        });
+        // Held so the window closes before the answer comes
+        final java.util.concurrent.CountDownLatch held = holdTheMatrixWorker();
 
         try
         {
@@ -1660,6 +1649,66 @@ public class testStationSettingsWindow
 
         assertFalse(Components.onTheEventThread(() -> window[0].isDisplayable()), "the matrix answer arriving after"
             + " the window closed made it displayable again");
+    }
+
+    /** Holds the one worker the matrix question goes to until the latch is counted down. */
+    private java.util.concurrent.CountDownLatch holdTheMatrixWorker() throws Exception
+    {
+        java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+
+        ((java.util.concurrent.ExecutorService) Reflect.get(AutonomyEditorPanel.class, panel, "WhyRenderer")).execute(() ->
+        {
+            try
+            {
+                held.await(60, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        return held;
+    }
+
+    /**
+     * Station Settings is up at its final height before its matrix answers, and does not grow when the answer lands:
+     * the matrix's rows stand blank until then, and nothing on the event thread waits for the answer (OB-563).
+     *
+     * MUTATION: drop the blank `show` from the `StationMatrixPanel` constructor, and the window grows as the answer
+     * lands; or wait for the answer in `StationSettingsWindow.askTheRailway`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheWindowOpensAtItsFinalHeightBeforeItsMatrixAnswers() throws Exception
+    {
+        assertFalse(support.SourceOf.withoutComments(support.SourceOf.body("private void askTheRailway()"))
+            .matches("(?s).*(TimeUnit|wait[(]|sleep[(]|join[(]).*"),
+            "the event thread still waits for the matrix's answer");
+
+        TileKey square = aStation();
+        final StationSettingsWindow[] window = new StationSettingsWindow[1];
+        final java.util.concurrent.CountDownLatch held = holdTheMatrixWorker();
+        int before;
+
+        try
+        {
+            window[0] = Components.onTheEventThread(() -> panel.openStationSettings(square));
+            Components.settle();
+
+            assertTrue(Components.onTheEventThread(() -> window[0].isShowing() && !window[0].matrixIsCurrent()),
+                "precondition: the window is not up with its matrix question held");
+            before = Components.onTheEventThread(window[0]::getHeight);
+        }
+        finally
+        {
+            held.countDown();
+        }
+
+        assertTrue(Components.waitFor(() -> window[0].matrixIsCurrent(), 30000), "precondition: the matrix never answered");
+        Components.settle();
+
+        assertEquals((int) Components.onTheEventThread(window[0]::getHeight), before,
+            "Station Settings grew when its matrix answered");
     }
 
     /**
@@ -2477,6 +2526,38 @@ public class testStationSettingsWindow
             I18n.t("autosetup.ui.stationMatrixMustTwoSides").substring(0, 10)), "the matrix says something else");
 
         assertEveryCellSaysNo(window);
+    }
+
+    /**
+     * May arrive from's boxes stand side by side, as close as the Never / May / Must radio row's (D294): the second
+     * starts within that row's gap of the first's end, not halfway across the column.
+     *
+     * MUTATION: give `StationSettingsWindow.arrivals` a `GridLayout(0, 2)` again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testMayArriveFromBoxesStandClose() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStationWithTwoWaysIn());
+
+        StationDoors.current(window);
+
+        javax.swing.JPanel arrivals = StationDoors.part(window, "station.arrivals", javax.swing.JPanel.class);
+        AbstractButton never = StationDoors.part(window, "station.turnNever", AbstractButton.class);
+        AbstractButton may = StationDoors.part(window, "station.turnMay", AbstractButton.class);
+
+        int[] gaps = Components.onTheEventThread(() ->
+        {
+            java.awt.Component first = arrivals.getComponent(0), second = arrivals.getComponent(1);
+
+            // Where each box's own text ends, not its cell: a grid stretches a box across its half of the column
+            return new int[] {second.getX() - first.getX() - first.getPreferredSize().width,
+                may.getX() - never.getX() - never.getPreferredSize().width};
+        });
+
+        assertTrue(gaps[0] >= 0 && gaps[0] <= gaps[1], "the second box is " + gaps[0] + " px after the first; the radio"
+            + " row's gap is " + gaps[1]);
+
+        StationDoors.close(window);
     }
 
     /**

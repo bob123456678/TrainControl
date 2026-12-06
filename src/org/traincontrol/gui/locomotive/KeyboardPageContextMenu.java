@@ -52,7 +52,7 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem = new JMenuItem(
                 I18n.f("page.ui.menuRenamePage", ui.getLocMappingNumber())
             );
-            menuItem.addActionListener(event -> ui.renameCurrentPage());
+            menuItem.addActionListener(event -> ui.locMappingPages().renameCurrentPage(ui));
             add(menuItem);
 
             addSeparator();
@@ -60,16 +60,16 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem = new JMenuItem(
                 I18n.t("page.ui.menuCopyMappings")
             );
-            menuItem.addActionListener(event -> ui.copyCurrentPage());
+            menuItem.addActionListener(event -> ui.locMappingPages().copyCurrentPage());
             add(menuItem);
 
             menuItem = new JMenuItem(
                 I18n.t("page.ui.menuPasteMappings")
             );
 
-            if (ui.pageCopied())
+            if (ui.locMappingPages().pageCopied())
             {
-                menuItem.addActionListener(event -> ui.pasteCopiedPage());
+                menuItem.addActionListener(event -> ui.locMappingPages().pasteCopiedPage(ui));
             }
             else
             {
@@ -83,7 +83,7 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem = new JMenuItem(
                 I18n.t("page.ui.menuMapUnassignedLocomotives")
             );
-            menuItem.addActionListener(event -> ui.mapUnassignedLocomotives());
+            menuItem.addActionListener(event -> ui.locMappingPages().mapUnassignedLocomotives());
             menuItem.setToolTipText(I18n.t("page.ui.tooltip.fillHint"));
             add(menuItem);
 
@@ -92,7 +92,7 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem = new JMenuItem(
                 I18n.t("page.ui.menuResetCurrentMappings")
             );
-            menuItem.addActionListener(event -> ui.clearCurrentPage());
+            menuItem.addActionListener(event -> ui.locMappingPages().clearCurrentPage(ui));
             add(menuItem);
 
             addSeparator();
@@ -124,7 +124,7 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
                 I18n.f("page.ui.menuDeletePage", ui.getLocMappingNumber())
             );
 
-            if (ui.canDeleteCurrentPage())
+            if (ui.locMappingPages().canDeleteCurrentPage())
             {
                 menuItem.addActionListener(event -> ui.locMappingPages().deleteCurrentLocMappingPage(ui));
             }
