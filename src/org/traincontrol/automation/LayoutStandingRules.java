@@ -83,11 +83,7 @@ final class LayoutStandingRules
         return rules;
     }
 
-    /**
-     * How many lines each row's cells may draw, for any trains chosen and whatever the routes say (D367): the rows'
-     * clauses below without their route searches, which only turn an answer to No.  A line per side where two sides
-     * may say different limits; else a side's No beside sides that agree.
-     */
+    /** How many lines each row's cells may draw for any trains (D367): the clauses below less the route searches. */
     Map<Row, Integer> lines(List<Point> copies)
     {
         List<Map<String, Set<Map<Limit, String>>>> may = new ArrayList<>();
