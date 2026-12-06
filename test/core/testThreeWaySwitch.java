@@ -179,6 +179,26 @@ public class testThreeWaySwitch
             "and so is a word this class does not know");
     }
 
+    /**
+     * Under a Turkish language setting the words are still the English ones the route editor translates and colors.
+     *
+     * MUTATION: lowercase with the default locale in `ThreeWaySwitch.wordFor`, and the editor shows "str\u0131ght".
+     */
+    @Test
+    public void testTheWordsStayEnglishUnderATurkishSetting() throws Exception
+    {
+        java.lang.reflect.Method label = support.Reflect.method(org.traincontrol.gui.RouteEditorWindow.class, "settingLabel", String.class);
+
+        support.Fixtures.underTurkish(() ->
+        {
+            assertEquals(ThreeWaySwitch.wordFor(ThreeWaySwitch.Position.STRAIGHT), "straight");
+            assertEquals(ThreeWaySwitch.wordFor(ThreeWaySwitch.Position.RIGHT), "right");
+            assertEquals(label.invoke(null, ThreeWaySwitch.wordFor(ThreeWaySwitch.Position.RIGHT)),
+                org.traincontrol.util.I18n.t("route.ui.setting.right"), "the editor does not translate the word");
+            return null;
+        });
+    }
+
     private static String lines(ThreeWaySwitch.Position position)
     {
         return describe(ThreeWaySwitch.expand(1, Accessory.accessoryDecoderType.MM2, position,

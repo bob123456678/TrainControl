@@ -2,6 +2,7 @@ package org.traincontrol.base;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * A three-way point, as the pair of ordinary switch commands a route actually holds.
@@ -174,7 +175,7 @@ public final class ThreeWaySwitch
      */
     public static String wordFor(Position position)
     {
-        return position == null ? "straight" : position.name().toLowerCase();
+        return position == null ? "straight" : position.name().toLowerCase(Locale.ROOT);
     }
 
     /** The position a word names, defaulting to straight. */

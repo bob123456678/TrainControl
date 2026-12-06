@@ -12,7 +12,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.json.JSONArray;
-import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.model.ViewListener;
@@ -57,7 +56,7 @@ public final class AutonomySetup
         /** The control station, for its accessory list and its log; null where there is none. */
         ViewListener model();
 
-        /** Runs a write to the session and answers it: with a window, on its event thread (directly when already there). */
+        /** Runs a read or write of the session and answers it: with a window, on its event thread (directly when already there). */
         default <T> T write(Supplier<T> task)
         {
             return task.get();
@@ -86,12 +85,13 @@ public final class AutonomySetup
     {
         if (host.editorOpen()) throw new IllegalStateException(I18n.t("autosetup.ui.menuEditorOpen"));
         if (host.running()) throw new IllegalStateException(I18n.t("ui.main.errorNoEditsWhileRunning"));
-        return session();
+        return sessions.get();
     }
 
-    private AutonomySession session()
+    /** Runs `read` on the session fetched once, where writes run, so an edit made meanwhile cannot change what it walks. */
+    private <T> T read(Function<AutonomySession, T> read)
     {
-        return sessions.get();
+        return host.write(() -> read.apply(sessions.get()));
     }
 
     /** Runs `write` on the session as `editable` allows it, through `Host.write`, so the check and the write are one step. */
@@ -118,26 +118,33 @@ public final class AutonomySetup
     /** @return the names of every named square, sorted, as the editor shows them */
     public List<String> getStationNames()
     {
-        Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (TileKey tile : session().getStore().getNamedTiles()) names.add(session().getStore().getPointName(tile).trim());
-        return new ArrayList<>(names);
+        return read(s ->
+        {
+            Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (TileKey tile : s.getStore().getNamedTiles())
+            {
+                String name = s.getStore().getPointName(tile);
+                if (name != null) names.add(name.trim());
+            }
+            return new ArrayList<>(names);
+        });
     }
 
     /** One station, by name, trimmed, case ignored; refused where no square or two have it. */
     public Station station(String name)
     {
-        find(name);
+        read(s -> find(s, name));
         return new Station(name);
     }
 
-    private TileKey find(String name)
+    private static TileKey find(AutonomySession s, String name)
     {
         String wanted = name == null ? "" : name.trim();
         TileKey found = null;
 
-        for (TileKey tile : session().getStore().getNamedTiles())
+        for (TileKey tile : s.getStore().getNamedTiles())
         {
-            String named = session().getStore().getPointName(tile);
+            String named = s.getStore().getPointName(tile);
             if (named == null || !named.trim().equalsIgnoreCase(wanted)) continue;
             if (found != null) throw new IllegalArgumentException(I18n.f("autosetup.api.errorTwoStationsOneName", wanted,
                 found.getPage() + " " + found.getX() + "," + found.getY(),
@@ -167,11 +174,11 @@ public final class AutonomySetup
         }
 
         /** The square the open session gives this station's name now, found as `station` found it; refused where none or two have it. */
-        private TileKey tile()
+        private TileKey tile(AutonomySession s)
         {
             try
             {
-                return find(name);
+                return find(s, name);
             }
             catch (IllegalArgumentException e)
             {
@@ -182,78 +189,78 @@ public final class AutonomySetup
         /** @return the name the editor shows */
         public String getName()
         {
-            return session().getStore().getPointName(tile());
+            return read(s -> s.getStore().getPointName(tile(s)));
         }
 
         /** @return whether trains may stop here */
         public boolean getStops()
         {
-            return StationBoxes.of(session(), tile()).stops;
+            return read(s -> StationBoxes.of(s, tile(s)).stops);
         }
 
         /** @return whether trains may run through */
         public boolean getRunsThrough()
         {
-            return StationBoxes.of(session(), tile()).runsThrough;
+            return read(s -> StationBoxes.of(s, tile(s)).runsThrough);
         }
 
         /** @return whether trains stop here and none runs through */
         public boolean isStopOnly()
         {
-            return session().isStopOnly(tile());
+            return read(s -> s.isStopOnly(tile(s)));
         }
 
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
         public void setStopsAndRunsThrough(boolean stops, boolean runsThrough)
         {
-            edit(s -> s.setStopsAndRunsThrough(tile(), stops, runsThrough));
+            edit(s -> s.setStopsAndRunsThrough(tile(s), stops, runsThrough));
         }
 
         /** @return the preset these settings match, or null */
         public StationPreset getPreset()
         {
-            return StationPreset.matching(session(), tile());
+            return read(s -> StationPreset.matching(s, tile(s)));
         }
 
         /** @param preset as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
-            edit(s -> s.applyPreset(tile(), preset));
+            edit(s -> s.applyPreset(tile(s), preset));
         }
 
         /** @return whether full autonomy may choose this station */
         public boolean getMayChoose()
         {
-            return session().isAutoDestination(tile());
+            return read(s -> s.isAutoDestination(tile(s)));
         }
 
         /** @param on as the getter reads it */
         public void setMayChoose(boolean on)
         {
-            edit(s -> s.setAutoDestination(tile(), on));
+            edit(s -> s.setAutoDestination(tile(s), on));
         }
 
         /** @return whether trains may change direction here */
         public boolean getMayTurn()
         {
-            return session().isTurnAround(tile()) && !session().isMustTurnAround(tile());
+            return read(s -> s.isTurnAround(tile(s)) && !s.isMustTurnAround(tile(s)));
         }
 
         /** @return whether trains must change direction here */
         public boolean getMustTurn()
         {
-            return session().isMustTurnAround(tile());
+            return read(s -> s.isMustTurnAround(tile(s)));
         }
 
         /** Sets whether trains may, and must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
-            edit(s -> s.setTurning(tile(), may, must));
+            edit(s -> s.setTurning(tile(s), may, must));
         }
 
         private int number(String key)
         {
-            Object value = session().getPointProperty(tile(), key);
+            Object value = read(s -> s.getPointProperty(tile(s), key));
             return value instanceof Number ? ((Number) value).intValue() : 0;
         }
 
@@ -266,7 +273,7 @@ public final class AutonomySetup
         /** @param length the maximum train length, 0 for any; a negative one is refused */
         public void setMaxTrainLength(int length)
         {
-            refuse(answer(s -> s.setPointNumber(tile(), "maxTrainLength", length, 0)));
+            refuse(answer(s -> s.setPointNumber(tile(s), "maxTrainLength", length, 0)));
         }
 
         /** @return the importance, 0 when unset */
@@ -278,25 +285,25 @@ public final class AutonomySetup
         /** @param priority the importance, 0 for none */
         public void setPriority(int priority)
         {
-            refuse(answer(s -> s.setPointNumber(tile(), "priority", priority, 0)));
+            refuse(answer(s -> s.setPointNumber(tile(s), "priority", priority, 0)));
         }
 
         /** @return the speed into here, in percent of the train's own */
         public int getSpeedPercent()
         {
-            return session().getSpeedPercent(tile());
+            return read(s -> s.getSpeedPercent(tile(s)));
         }
 
         /** @param percent the speed into here, 1 to 200 percent */
         public void setSpeedPercent(int percent)
         {
-            refuse(answer(s -> s.setSpeedPercent(tile(), percent)));
+            refuse(answer(s -> s.setSpeedPercent(tile(s), percent)));
         }
 
         /** @return the home locomotive, or null */
         public String getHome()
         {
-            return session().getHome(tile());
+            return read(s -> s.getHome(tile(s)));
         }
 
         /** @param locomotive the home locomotive, null for none */
@@ -305,26 +312,26 @@ public final class AutonomySetup
             edit(s ->
             {
                 if (locomotive != null) knownLocomotives(Collections.singleton(locomotive));
-                s.setHome(tile(), locomotive);
+                s.setHome(tile(s), locomotive);
             });
         }
 
         /** @return which trains the whole station lets in */
         public WhichTrains getWhichTrains()
         {
-            return session().getWhichTrains(tile());
+            return read(s -> s.getWhichTrains(tile(s)));
         }
 
         /** @return the station's list of trains */
         public List<String> getTrainList()
         {
-            return session().getTrainList(tile());
+            return read(s -> s.getTrainList(tile(s)));
         }
 
         /** @return whether the allowed trains differ by side */
         public boolean hasTrainsBySide()
         {
-            return session().hasTrainsBySide(tile());
+            return read(s -> s.hasTrainsBySide(tile(s)));
         }
 
         /** Sets Allowed trains for the whole station, by locomotive name. */
@@ -333,20 +340,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile(), which, names);
+                s.setWhichTrains(tile(s), which, names);
             });
         }
 
         /** @return which trains this side lets in, stopping or (`through`) running through */
         public WhichTrains getWhichTrains(Side side, boolean through)
         {
-            return session().getWhichTrains(tile(), side, through);
+            return read(s -> s.getWhichTrains(tile(s), side, through));
         }
 
         /** @return this side's list of trains, stopping or (`through`) running through */
         public List<String> getTrainList(Side side, boolean through)
         {
-            return session().getTrainList(tile(), side, through);
+            return read(s -> s.getTrainList(tile(s), side, through));
         }
 
         /** Sets Allowed trains for one side, stopping or (`through`) running through. */
@@ -355,20 +362,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile(), side, through, which, names);
+                s.setWhichTrains(tile(s), side, through, which, names);
             });
         }
 
         /** @return the sides a train can arrive by */
         public List<Side> getArrivalSides()
         {
-            return session().arrivalSides(tile());
+            return read(s -> s.arrivalSides(tile(s)));
         }
 
         /** @return the sides trains may not arrive by */
         public Set<Side> getBarredArrivals()
         {
-            return session().getBarredArrivals(tile());
+            return read(s -> s.getBarredArrivals(tile(s)));
         }
 
         /** Sets May arrive from for one of a station's ways in; the last one cannot be shut. */
@@ -376,25 +383,28 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                refuse(!s.getStore().isStation(tile()) ? I18n.t("autolayout.rules.notAStation")
-                    : !s.arrivalSides(tile()).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
-                    : allowed || s.getBarredArrivals(tile()).contains(side)
-                        || s.arrivalsCanBeClosed(tile(), Collections.singleton(side)) ? null
+                refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
+                    : !s.arrivalSides(tile(s)).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
+                    : allowed || s.getBarredArrivals(tile(s)).contains(side)
+                        || s.arrivalsCanBeClosed(tile(s), Collections.singleton(side)) ? null
                     : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
-                s.setArrivalAllowed(tile(), side, allowed);
+                s.setArrivalAllowed(tile(s), side, allowed);
             });
         }
 
         /** @return the stations that make this one unavailable while occupied, by name; one with no name is left out */
         public List<String> getUnavailableWhileOccupied()
         {
-            List<String> names = new ArrayList<>();
-            for (TileKey each : session().getStore().getBlockingPoints(tile()))
+            return read(s ->
             {
-                String name = session().getStore().getPointName(each);
-                if (name != null) names.add(name);
-            }
-            return names;
+                List<String> names = new ArrayList<>();
+                for (TileKey each : s.getStore().getBlockingPoints(tile(s)))
+                {
+                    String name = s.getStore().getPointName(each);
+                    if (name != null) names.add(name);
+                }
+                return names;
+            });
         }
 
         /** @param stations the stations that make this one unavailable while occupied, by name */
@@ -403,8 +413,8 @@ public final class AutonomySetup
             edit(s ->
             {
                 List<TileKey> blockers = new ArrayList<>();
-                for (String name : stations) blockers.add(find(name));
-                s.getStore().setBlockingPoints(tile(), blockers);
+                for (String name : stations) blockers.add(find(s, name));
+                s.getStore().setBlockingPoints(tile(s), blockers);
             });
         }
 
@@ -453,7 +463,7 @@ public final class AutonomySetup
         /** @return whether an exit guard on this address and protocol was removed */
         public boolean removeExitGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile(), false, s.typedGuard(address, protocol)));
+            return answer(s -> s.removeGuard(tile(s), false, s.typedGuard(address, protocol)));
         }
 
         /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
@@ -465,34 +475,37 @@ public final class AutonomySetup
         /** @return whether an entry guard on this address and protocol was removed */
         public boolean removeEntryGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile(), true, s.typedGuard(address, protocol)));
+            return answer(s -> s.removeGuard(tile(s), true, s.typedGuard(address, protocol)));
         }
 
         public void clearExitGuards()
         {
-            edit(s -> s.setGuards(tile(), false, null));
+            edit(s -> s.setGuards(tile(s), false, null));
         }
 
         public void clearEntryGuards()
         {
-            edit(s -> s.setGuards(tile(), true, null));
+            edit(s -> s.setGuards(tile(s), true, null));
         }
 
         private boolean removeGuard(boolean entry, int address)
         {
             return answer(s ->
             {
-                List<GuardSignal> listed = s.getGuards(tile(), entry);
+                List<GuardSignal> listed = s.getGuards(tile(s), entry);
                 listed.removeIf(guard -> guard.address != address);
-                return s.removeGuard(tile(), entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
+                return s.removeGuard(tile(s), entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
             });
         }
 
         private List<String> guards(boolean entry)
         {
-            List<String> labels = new ArrayList<>();
-            for (GuardSignal guard : session().getGuards(tile(), entry)) labels.add(guard.label());
-            return labels;
+            return read(s ->
+            {
+                List<String> labels = new ArrayList<>();
+                for (GuardSignal guard : s.getGuards(tile(s), entry)) labels.add(guard.label());
+                return labels;
+            });
         }
 
         /** As the guard window's typed entry: a switch's address is kept, and its warning logged (D381). */
@@ -500,10 +513,10 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                refuse(!s.getStore().isStation(tile()) ? I18n.t("autolayout.rules.notAStation")
+                refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
                     : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
                 GuardSignal guard = s.typedGuard(address, protocol);
-                refuse(s.addGuard(tile(), entry, guard));
+                refuse(s.addGuard(tile(s), entry, guard));
                 if (host.model() != null && s.isSwitchAddress(guard, host.model()))
                 {
                     host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
@@ -515,8 +528,7 @@ public final class AutonomySetup
     private Object global(String key)
     {
         host.foldTheRailway();
-        JSONObject globals = session().activeGlobals();
-        return globals == null ? null : globals.opt(key);
+        return read(s -> s.activeGlobals() == null ? null : s.activeGlobals().opt(key));
     }
 
     private int globalInt(String key, int fallback)

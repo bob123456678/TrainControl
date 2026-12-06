@@ -28,6 +28,7 @@ public class testAutonomySetup
         String atomicRefused;
         int saves;
         int folds;
+        int writes;
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
         @Override
@@ -76,6 +77,13 @@ public class testAutonomySetup
         public org.traincontrol.model.ViewListener model()
         {
             return null;
+        }
+
+        @Override
+        public <T> T write(java.util.function.Supplier<T> task)
+        {
+            writes++;
+            return task.get();
         }
     }
 
@@ -348,6 +356,30 @@ public class testAutonomySetup
 
         assertEquals(a.getExitGuards(), Collections.singletonList("88"));
         assertTrue(a.getEntryGuards().isEmpty(), "a refused entry guard was kept");
+    }
+
+    /**
+     * A read fetches the session once and is made through the host, where writes are made: a window that changes its
+     * session during the read cannot give it one session's squares and another's names (FR-327).
+     *
+     * MUTATION: in `AutonomySetup.getStationNames`, fetch the session again for each square and the read fails.
+     */
+    @Test
+    public void testAReadSeesOneSessionWhereTheWritesAreMade() throws Exception
+    {
+        AutonomySession first = session;
+        switchLayoutTo(null, ashby);
+        int[] fetches = {0};
+        AutonomySetup switching = AutonomySetup.over(() -> fetches[0]++ == 0 ? first : session, host);
+
+        assertEquals(switching.getStationNames(), Collections.singletonList("Ashby"), "the read mixed two sessions");
+        assertEquals(fetches[0], 1, "the read fetched the session more than once");
+        assertEquals(host.writes, 1, "the read was not made through the host");
+
+        AutonomySetup.Station ashbyNow = AutonomySetup.over(() -> first, host).station("Ashby");
+        ashbyNow.getPriority();
+        AutonomySetup.over(() -> first, host).getMinDelay();
+        assertEquals(host.writes, 4, "a station's read or a setting's read was not made through the host");
     }
 
     private void switchLayoutTo(String name, TileKey square) throws Exception
