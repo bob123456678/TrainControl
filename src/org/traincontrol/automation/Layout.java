@@ -4187,33 +4187,30 @@ public class Layout
                             {
                                 path = this.bfs(start, end, seenPaths);
 
-                                if (path != null && !this.reversesAlongTheWay(path)
+                                if (path != null)
+                                {
+                                    if (!this.reversesAlongTheWay(path)
                                         && this.isPathClear(path, loc, false, false, false, pass))
-                                {
-                                    // Random rules take whatever works, at once; ranked rules enumerate alternatives.
-                                    if (this.pathPreference == PathPreference.RANDOM
-                                        || this.pathPreference == PathPreference.RANDOM_ANY_STATION)
                                     {
-                                        return path;
+                                        // Random rules take whatever works at once; ranked rules weigh every one.
+                                        if (this.pathPreference == PathPreference.RANDOM
+                                            || this.pathPreference == PathPreference.RANDOM_ANY_STATION)
+                                        {
+                                            return path;
+                                        }
+
+                                        int cost = this.costOf(path);
+
+                                        if (cost < bestCost)
+                                        {
+                                            bestCost = cost;
+                                            best = path;
+                                        }
                                     }
 
-                                    int cost = this.costOf(path);
-
-                                    if (cost < bestCost)
-                                    {
-                                        bestCost = cost;
-                                        best = path;
-                                    }
-
-                                    // Recorded even when accepted, or bfs hands back the same route for ever.
+                                    // Recorded taken or refused, or bfs hands back the same route for ever.
                                     seenPaths.add(path);
                                 }
-                                else if (path != null)
-                                {
-                                    // Get another path other than the one we just saw
-                                    seenPaths.add(path);
-                                }
-
                             } while (path != null);
                         }
                         catch (Exception e)

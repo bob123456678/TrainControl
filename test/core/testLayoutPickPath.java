@@ -931,4 +931,49 @@ public class testLayoutPickPath
         assertFalse(layout.isPathClear(wholeRun(layout), loc, false), "the run should be refused: " + why);
         assertEquals(Layout.getLastError(), why, "the reason left for the refusal");
     }
+
+    /**
+     * A route refused on the way gives way to the next route bfs finds, under a random and a ranked rule alike, and a
+     * ranked rule still takes the cheaper route when both are clear.
+     *
+     * MUTATION: take the path bfs gives without asking isPathClear and this fails, picking the blocked short route.
+     */
+    @Test(timeOut = 60000)
+    public void testARefusedRouteGivesWayToTheNextOne() throws Exception
+    {
+        for (Layout.PathPreference rule : new Layout.PathPreference[]
+            {Layout.PathPreference.RANDOM, Layout.PathPreference.FEWEST_STATIONS})
+        {
+            Locomotive loc = dummyLoc();
+            Layout layout = new Layout(model);
+
+            layout.createPoint("RG_START", true, destinationS88);
+            layout.createPoint("RG_END", true, destinationS88);
+            layout.createPoint("RG_SHORT", false, null);
+            layout.createPoint("RG_L1", false, null);
+            layout.createPoint("RG_L2", false, null);
+            layout.createEdge("RG_START", "RG_SHORT");
+            layout.createEdge("RG_SHORT", "RG_END");
+            layout.createEdge("RG_START", "RG_L1");
+            layout.createEdge("RG_L1", "RG_L2");
+            layout.createEdge("RG_L2", "RG_END");
+            layout.getPoint("RG_START").setLocomotive(loc);
+            layout.setPathPreference(rule);
+
+            if (rule != Layout.PathPreference.RANDOM)
+            {
+                assertEquals(layout.pickPath(loc).get(0).getEnd().getName(), "RG_SHORT",
+                    "control: with both routes clear the ranked rule takes the shorter one");
+            }
+
+            layout.getEdge("RG_SHORT -> RG_END").setOccupied();
+
+            List<Edge> path = layout.pickPath(loc);
+
+            assertNotNull(path, rule + ": the long route is clear and should be taken");
+            assertEquals(path.size(), 3, rule + ": the long route, not the blocked short one");
+            assertEquals(path.get(0).getEnd().getName(), "RG_L1", rule + ": by way of the long route");
+            assertEquals(destinationOf(path), "RG_END", rule + ": to the destination");
+        }
+    }
 }
