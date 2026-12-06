@@ -9,7 +9,7 @@ comment rule"*).  The full plan, its measurements and phases are in git: `git sh
   list under Dead code): *"these seem useful to an API user, and we should add examples later"*.
 - **Keep anything Adam wrote, and ask before removing it.**  Code first written before 2.7.0 (tag `v2_7_0`, or before
   2026-05-01) may move with only its receivers requalified, but is not changed, removed or widened without his word.
-- **Keep `Conversion.convertSecondsToDate` and `ImageUtil.generateImageWithRect`.**
+- **Keep `ImageUtil.generateImageWithRect`.**
 - **Comments:** CLAUDE.md "Comments stay lean" is the rule (it amends the 2026-09-07 "self-contained" ruling; see
   `docs/reviews/README.md`).
 

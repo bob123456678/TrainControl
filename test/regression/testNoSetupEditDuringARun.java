@@ -1478,8 +1478,8 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Execute Timetable: its run is claimed on the event thread before the stop is offered.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal: `executeTimetable` then
-     * claims on the timetable's thread.
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal, and drop the
+     * `gracefulStops` comparison in `executeTimetableInternal`: `executeTimetable` then claims on the timetable's thread.
      */
     @Test
     public void testAGracefulStopPressedAsTheTimetableStartsIsObeyed() throws Exception
@@ -1488,10 +1488,10 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * The same for Return Home: its run is claimed on its worker before the stop is offered, after the plan.
+     * The same for Return Home: its run is claimed in the gate's turn that offers the stop, after the plan.
      *
      * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimRun(true)` to just before
-     * `executeTimetable`.
+     * `executeTimetable`, and drop the `gracefulStops` comparison in `executeTimetableInternal`.
      */
     @Test
     public void testAGracefulStopPressedAsReturnHomeStartsIsObeyed() throws Exception

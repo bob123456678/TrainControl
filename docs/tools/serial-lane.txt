@@ -19,3 +19,4 @@ ui.testTheEditorsFindingsCanBeFiltered       # reads and sets the system clipboa
 ui.testTheLengthBoxAndTheKeyboard           # brings Station Settings to the front and asks which field has the keyboard
 regression.testTheAutonomyAndRoutesMenusKeepTheirWiring  # sets and reads back the system clipboard (Export Routes must not copy)
 ui.testBuildingARouteByHand                  # asks whether a capture left the keyboard in the route's name field
+ui.testTheLocomotiveSettingsFunctions          # gives the tab strip the keyboard focus and waits for a press to give it to the table (OB-561)

@@ -18,7 +18,8 @@ public final class TileArt
         boolean draws(String kind);
         void draw(TilePen pen, String kind, int state);
     }
-    private static final Family[] FAMILIES = {new TrackArt(), new SwitchArt(), new LampArt()};
+    private static final Family[] FAMILIES = {new TrackArt(), new SwitchArt(), new SensorArt(), new DeviceArt(),
+        new LampArt()};
     private static final String[] STATES = {"", "_active", "_active2"};
     private TileArt()
     {
@@ -99,5 +100,15 @@ public final class TileArt
         paint(g, kind, state, orientation, 0, 0, px);
         g.dispose();
         return image;
+    }
+    /** An active sensor's red arrows alone, turned as its square, for LayoutLabel to draw unfaded. */
+    public static BufferedImage arrows(String kind, int orientation, int px)
+    {
+        BufferedImage art = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D a = art.createGraphics();
+        a.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        SensorArt.arrows(new TilePen(a, px), kind);
+        a.dispose();
+        return turned(art, orientation);
     }
 }
