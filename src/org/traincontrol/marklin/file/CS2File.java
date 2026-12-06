@@ -759,7 +759,7 @@ public final class CS2File
                     item = new HashMap<>();
 
                     // Lower-cased, so the readers of "_type" work whatever the file's casing.
-                    item.put("_type", s.toLowerCase());
+                    item.put("_type", s.toLowerCase(java.util.Locale.ROOT));
 
                     // The file's own spelling is kept: `exportToCS2TextFormat` writes `_type` back as the block name
                     // for blocks this program does not model.  Two keys rather than case-insensitive comparisons at

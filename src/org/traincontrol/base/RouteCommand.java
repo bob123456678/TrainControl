@@ -760,7 +760,7 @@ public class RouteCommand implements java.io.Serializable
             
             return RouteCommand.RouteCommandRoute(routeName);
         }
-        else if (line.toLowerCase().startsWith((LOC_DIRECTION_PREFIX + ",").toLowerCase())) 
+        else if (line.toLowerCase(java.util.Locale.ROOT).startsWith((LOC_DIRECTION_PREFIX + ",").toLowerCase())) 
         {
             String[] parts = line.split(",");
 
