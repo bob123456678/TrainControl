@@ -4451,14 +4451,29 @@ public class Layout
      */
     public StandingRules standingRulesAt(java.util.Collection<String> copies, java.util.Collection<Locomotive> trains)
     {
-        List<Point> found = new ArrayList<>();
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations, trains).at(found);
+    }
 
-        for (String name : copies)
+    /**
+     * How many lines each row of `standingRulesAt` may draw, for any trains chosen, read from these copies' settings
+     * without a route search (D367); none where no copy is on this railway.
+     */
+    public Map<StandingRules.Row, Integer> standingLinesAt(java.util.Collection<String> copies)
+    {
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? new HashMap<>()
+            : new LayoutStandingRules(this, layoutExplanations, java.util.Collections.<Locomotive>emptyList()).lines(found);
+    }
+
+    private List<Point> pointsNamed(java.util.Collection<String> names)
+    {
+        List<Point> found = new ArrayList<>();
+        for (String name : names)
         {
             if (this.getPoint(name) != null) found.add(this.getPoint(name));
         }
-
-        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations, trains).at(found);
+        return found;
     }
 
     /** The standing bar on this square, for no train in particular, or null. */

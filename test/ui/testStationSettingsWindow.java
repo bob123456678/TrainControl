@@ -1712,6 +1712,181 @@ public class testStationSettingsWindow
     }
 
     /**
+     * Station Settings keeps its height as its table's answers change (D367): a row whose two sides may answer
+     * differently keeps room for a line per side from the blank table on, so Yes on one side and Some trains on the
+     * other, for any train or for the trains chosen, moves neither the table nor the window; a station of one copy,
+     * whose sides always agree, keeps no such room.
+     *
+     * MUTATION: drop the `keepRoomFor` call from `askTheRailway`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheTableKeepsItsHeightWhenTheSidesAnswerDifferently() throws Exception
+    {
+        TileKey square = aStationWithTwoWaysIn();
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        final StationSettingsWindow[] window = new StationSettingsWindow[1];
+        List<Integer> blank;
+
+        // Only the first train may stop arriving by one side, and the other side has no limit
+        StationSettingsWindow listing = StationDoors.open(panel, noLimits(square));
+        listToStop(listing, square, 1, two.get(0).getName());
+        StationDoors.close(listing);
+
+        final java.util.concurrent.CountDownLatch held = holdTheMatrixWorker();
+
+        try
+        {
+            window[0] = Components.onTheEventThread(() -> panel.openStationSettings(square));
+            Components.settle();
+            blank = heights(window[0]);
+        }
+        finally
+        {
+            held.countDown();
+        }
+
+        StationDoors.current(window[0]);
+        assertTrue(splitCells(window[0]) > 0, "precondition: no cell answers differently by side for any train");
+        assertEquals(heights(window[0]), blank, "table and window, blank and then answered for any train");
+
+        pick(window[0], two.get(1).getName());
+
+        assertEquals(splitCells(window[0]), 0, "precondition: a cell answers differently by side for the train not listed");
+        assertEquals(heights(window[0]), blank, "table and window, for the train not listed");
+
+        pick(window[0], two.get(0).getName(), two.get(1).getName());
+
+        assertTrue(splitCells(window[0]) > 0, "precondition: no cell answers differently by side for both trains");
+        assertEquals(heights(window[0]), blank, "table and window, for both trains");
+
+        StationDoors.close(window[0]);
+
+        TileKey one = Components.onTheEventThread(() ->
+        {
+            for (TileKey each : session.getReducer().getPoints().keySet())
+            {
+                if (PAGE.equals(each.getPage()) && session.getStore().isStation(each) && copiesOf(each) == 1) return each;
+            }
+            throw new AssertionError("precondition: no station of one copy on " + PAGE);
+        });
+        StationSettingsWindow single = StationDoors.open(panel, one);
+
+        assertEquals(keptRoom(single).get(1), java.util.Collections.emptyList(),
+            "rows kept two lines tall on a station whose sides always agree");
+
+        StationDoors.close(single);
+    }
+
+    /**
+     * Station Settings keeps room for a second line only in a row whose two sides may answer differently, read from the
+     * copies' settings (D367): a stop list on one side of a station with a copy per side keeps it in Sent Here alone, the
+     * one row that list can split, so the table is one line taller, not four; the same list on both sides keeps none.
+     *
+     * MUTATION: in `LayoutStandingRules.lines`, keep a line per side wherever two sides may say other than No; or note
+     * each cell rather than its limits in `may`; and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARowKeepsRoomOnlyWhereItsSidesCanDiffer() throws Exception
+    {
+        TileKey square = aStationWithTwoWaysIn();
+        String first = twoPlaced().get(0).getName();
+        StationSettingsWindow window = StationDoors.open(panel, noLimits(square));
+        List<Object> none = keptRoom(window);
+
+        assertEquals(none.get(1), java.util.Collections.emptyList(), "precondition: rows kept tall with no list");
+
+        listToStop(window, square, 1, first);
+        List<Object> one = keptRoom(window);
+
+        assertEquals(one.get(1), Arrays.asList("SENT_HERE"), "the rows kept two lines tall, a list on one side");
+        assertEquals((int) one.get(0) - (int) none.get(0), none.get(2), "the table grew by other than one line");
+
+        listToStop(window, square, 2, first);
+        List<Object> both = keptRoom(window);
+
+        assertEquals(both.get(1), java.util.Collections.emptyList(), "rows kept two lines tall, the same list on both sides");
+        assertEquals(both.get(0), none.get(0), "the table's height with the same list on both sides");
+        StationDoors.close(window);
+    }
+
+    /** A station with a copy per side, with no length limit and every train allowed. */
+    private static TileKey noLimits(TileKey square)
+    {
+        assertTrue(copiesOf(square) > 1, "precondition: the station has no copy per side");
+        Components.onTheEventThread(() ->
+        {
+            session.setPointProperty(square, "maxTrainLength", null);
+            session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.emptyList());
+            return null;
+        });
+        return square;
+    }
+
+    /** Lists this train alone to stop by each of the first `sides` sides, through the window's lists per side. */
+    private static void listToStop(StationSettingsWindow window, TileKey square, int sides, String train) throws Exception
+    {
+        if (!Components.onTheEventThread(() -> Components.named(window, "station.whichPerSide", AbstractButton.class)
+            .isSelected())) StationDoors.press(window, "station.whichPerSide");
+        for (int i = 0; i < sides; i++)
+        {
+            final int at = i;
+            StationDoors.pickAndAnswer(window, "station.which." + Components.onTheEventThread(() ->
+                session.arrivalSides(square).get(at).name()) + ".stop", I18n.t("autosetup.ui.stationWhichWhite"),
+                message -> StationDoors.choosing(train));
+        }
+    }
+
+    private static List<Object> keptRoom(StationSettingsWindow window)
+    {
+        StationDoors.current(window);
+
+        return Components.onTheEventThread(() ->
+        {
+            List<String> tall = new java.util.ArrayList<>();
+            int line = 0;
+            for (StandingRules.Row row : StandingRules.Row.values())
+            {
+                JComponent cell = Components.named(window, "station.cell." + row + ".hand", JComponent.class);
+                line = cell.getComponent(0).getPreferredSize().height;
+                if (cell.getHeight() >= 2 * line) tall.add(row.name());
+            }
+            return Arrays.<Object>asList(Components.named(window, "station.matrix", JComponent.class).getPreferredSize()
+                .height, tall, line);
+        });
+    }
+
+    private static int copiesOf(TileKey square)
+    {
+        return session.getStationIndex().pointNamesAt(square).size();
+    }
+
+    /** The table's height and the window's. */
+    private static List<Integer> heights(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() -> Arrays.asList(Components.named(window, "station.matrix",
+            JComponent.class).getHeight(), window.getHeight()));
+    }
+
+    /** How many cells draw a line per side: two sides saying different answers, neither of them No. */
+    private static int splitCells(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            int out = 0;
+            for (StandingRules.Row row : StandingRules.Row.values())
+            {
+                for (String tier : new String[] {"auto", "hand"})
+                {
+                    Set<StandingRules.Answer> said = new LinkedHashSet<>(window.drawnForTest(row, tier).values());
+                    said.remove(StandingRules.Answer.NO);
+                    if (said.size() > 1) out++;
+                }
+            }
+            return out;
+        });
+    }
+
+    /**
      * A window aimed at a square that is no Point closes, and stays closed: `aim` went on to `pack()` after the reload
      * had closed it.
      *

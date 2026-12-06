@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,13 +46,7 @@ final class LayoutStandingRules
     {
         StandingRules rules = new StandingRules();
 
-        Set<String> arrivals = new LinkedHashSet<>();
-
-        for (Point copy : copies)
-        {
-            for (Edge in : incoming(copy)) arrivals.add(sideOf(in));
-        }
-
+        Set<String> arrivals = arrivals(copies);
         // Nothing leads in: the three rows about arriving have no side, and each says so
         if (arrivals.isEmpty())
         {
@@ -71,24 +66,7 @@ final class LayoutStandingRules
             turning(rules, landing, side);
         }
 
-        Set<String> exits = new LinkedHashSet<>();
-
-        for (Point copy : copies)
-        {
-            if (copy.getCopyFacing() != null) exits.add(copy.getCopyFacing());
-
-            // A square's only copy has no facing: it leaves by the sides its edges leave by
-            else for (Edge out : owner.getNeighbors(copy)) exits.add(sideLeftBy(copy, out));
-        }
-
-        // Track on a side no copy faces is a way out that was closed
-        exits.addAll(arrivals);
-
-        if (exits.isEmpty()) exits.add(StandingRules.NO_SIDE);
-
-        if (exits.size() > 1) exits.remove(StandingRules.NO_SIDE);
-
-        for (String side : exits) leaving(rules, copies, side);
+        for (String side : exits(copies, arrivals)) leaving(rules, copies, side);
 
         // A way out the path search sends a train along
         for (Point copy : copies)
@@ -103,6 +81,116 @@ final class LayoutStandingRules
         }
 
         return rules;
+    }
+
+    /** How many lines each row's cells may draw for any trains (D367): the clauses below less the route searches. */
+    Map<Row, Integer> lines(List<Point> copies)
+    {
+        List<Map<String, Set<Map<Limit, String>>>> may = new ArrayList<>();
+        for (int i = 0; i < 2 * Row.values().length; i++) may.add(new HashMap<>());
+        Cell yes = cell(Answer.YES, "autolayout.rules.mayStart");
+        Cell turns = reversing("autolayout.rules.askedWhenSent");
+        Set<String> arrivals = arrivals(copies);
+        for (String side : arrivals)
+        {
+            Point terminus = null;
+            Point reversing = null;
+            boolean plain = false;
+            for (Point copy : arrivingBy(copies, side))
+            {
+                boolean turning = copy.isTerminus() || copy.isReversing();
+                if (copy.isDestination() && !isClosed(copies))
+                {
+                    may(may, Row.SENT_HERE, side, limited(copy.isTerminus() ? turns : yes, copy),
+                        limited(explanations.strandsATrainThatCannotReverse(copy) ? turns : yes, copy));
+                }
+                if (copy.isActive() && !turning && hasAWayOut(copy) && !copy.isStopOnly())
+                {
+                    may(may, Row.SENT_THROUGH, side, limited(yes, copy, false), limited(yes, copy, false));
+                }
+                if (copy.isTerminus()) terminus = copy;
+                else if (copy.isReversing()) reversing = copy;
+                else plain |= hasAWayOut(copy);
+            }
+            Point turn = terminus != null ? terminus : reversing;
+            if (turn == null || !turn.isActive() || !hasAWayOut(turn)) continue;
+            if (terminus != null)
+            {
+                may(may, Row.TURNED_ROUND, side, limited(turns, terminus), limited(plain
+                    || explanations.strandsATrainThatCannotReverse(terminus) ? turns : yes, terminus));
+            }
+            else if (!turn.isStopOnly()) may(may, Row.TURNED_ROUND, side, null, limited(yes, turn, false));
+        }
+        Set<String> exits = exits(copies, arrivals);
+        for (String side : exits)
+        {
+            for (Point copy : copies)
+            {
+                boolean wayOut = false;
+                for (Edge out : owner.getNeighbors(copy)) wayOut |= leavesBy(copy, out, side);
+                if (wayOut && (copy.getCopyFacing() == null || copy.getCopyFacing().equals(side)))
+                {
+                    may(may, Row.SENT_FROM, side, yes, limited(yes, copy, false));
+                }
+            }
+        }
+        Map<Row, Integer> out = new EnumMap<>(Row.class);
+        for (Row row : Row.values())
+        {
+            int lines = 1;
+            for (int tier = 0; tier < 2; tier++)
+            {
+                Map<String, Set<Map<Limit, String>>> sides = may.get(2 * row.ordinal() + tier);
+                Set<Map<Limit, String>> said = new HashSet<>();
+                for (Set<Map<Limit, String>> each : sides.values()) said.addAll(each);
+                int all = row == Row.SENT_FROM ? exits.size() : arrivals.size();
+                lines = Math.max(lines, said.size() > 1 || sides.size() < all ? sides.size() : sides.size() - 1);
+            }
+            out.put(row, lines);
+        }
+        return out;
+    }
+
+    /** Notes the limits a side's cell may say, by autonomy and by hand, where it may say other than No. */
+    private static void may(List<Map<String, Set<Map<Limit, String>>>> may, Row row, String side, Cell auto, Cell hand)
+    {
+        Cell[] tiers = {auto, hand};
+        for (int tier = 0; tier < 2; tier++)
+        {
+            if (tiers[tier] != null && tiers[tier].getAnswer() != Answer.NO)
+            {
+                may.get(2 * row.ordinal() + tier).computeIfAbsent(side, s -> new HashSet<>()).add(tiers[tier].getLimits());
+            }
+        }
+    }
+
+    /** The sides trains come in by. */
+    private Set<String> arrivals(List<Point> copies)
+    {
+        Set<String> out = new LinkedHashSet<>();
+        for (Point copy : copies)
+        {
+            for (Edge in : incoming(copy)) out.add(sideOf(in));
+        }
+        return out;
+    }
+
+    /** The sides Sent From Here asks about. */
+    private Set<String> exits(List<Point> copies, Set<String> arrivals)
+    {
+        Set<String> exits = new LinkedHashSet<>();
+        for (Point copy : copies)
+        {
+            if (copy.getCopyFacing() != null) exits.add(copy.getCopyFacing());
+
+            // A square's only copy has no facing: it leaves by the sides its edges leave by
+            else for (Edge out : owner.getNeighbors(copy)) exits.add(sideLeftBy(copy, out));
+        }
+        // Track on a side no copy faces is a way out that was closed
+        exits.addAll(arrivals);
+        if (exits.isEmpty()) exits.add(StandingRules.NO_SIDE);
+        if (exits.size() > 1) exits.remove(StandingRules.NO_SIDE);
+        return exits;
     }
 
     /**

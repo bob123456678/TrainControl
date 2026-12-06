@@ -775,6 +775,136 @@ public class testStandingRulesAnswerAsTheDoorsDo
             : org.traincontrol.util.I18n.f("autolayout.rules.limitBlacklist", oneWay.getName())), say + ", the reason: " + cell.getWhy());
     }
 
+    /** The lines a row's cells draw (D367): one where every side says the same, else one per side not saying No. */
+    private static int drawn(Map<String, StandingRules.Cell> cells)
+    {
+        long notNo = cells.values().stream().filter(c -> c.getAnswer() != Answer.NO).count();
+        return cells.values().stream().map(StandingRules.Cell::getAnswer).distinct().count() < 2 ? 1 : (int) notNo;
+    }
+
+    /** Fails where a row's cells draw more lines than `standingLinesAt` keeps, for any train or each set of trains. */
+    @SafeVarargs
+    private static void assertRoomFor(Layout railway, List<String> copies, String where, List<Locomotive>... sets)
+    {
+        Map<Row, Integer> kept = railway.standingLinesAt(copies);
+        List<StandingRules> asked = new ArrayList<>(java.util.Collections.singletonList(railway.standingRulesAt(copies)));
+        for (List<Locomotive> trains : sets) asked.add(railway.standingRulesAt(copies, trains));
+        for (StandingRules rules : asked)
+        {
+            for (Row row : Row.values())
+            {
+                for (boolean hand : new boolean[] {false, true})
+                {
+                    Map<String, StandingRules.Cell> cells = rules.cells(row, hand);
+                    StringBuilder said = new StringBuilder();
+                    cells.forEach((side, c) -> said.append(side).append('=').append(c.getAnswer()).append(' '));
+                    assertTrue(drawn(cells) <= kept.get(row), where + ", " + row + (hand ? " by hand" : " by autonomy")
+                        + ": " + said + "but " + kept.get(row) + " kept");
+                }
+            }
+        }
+    }
+
+    /** A sensor of its own for each Point built by hand. */
+    private static int sensor = 2390;
+
+    /**
+     * A hand-built square ST of two copies, `a` facing east and `b` west, the given ones stations, with these edges:
+     * `from>to` or, onto the square, `from>to:side`, between them and the stations Wp, Np and Ep.
+     */
+    private static Layout handBuilt(String stations, String... edges) throws Exception
+    {
+        Layout layout = new Layout(scenario.getModel());
+        for (String name : new String[] {"Wp", "Np", "Ep", "a", "b"})
+        {
+            layout.createPoint(name, name.length() == 2 || stations.contains(name), scenario.getModel().newFeedback(sensor++, null).getName());
+        }
+        layout.getPoint("a").setBlock("ST");
+        layout.getPoint("b").setBlock("ST");
+        layout.getPoint("a").setCopyFacing("E");
+        layout.getPoint("b").setCopyFacing("W");
+        for (String edge : edges)
+        {
+            String[] ends = edge.split("[>:]");
+            Edge made = layout.createEdge(ends[0], ends[1]);
+            if (ends.length > 2) made.setEntrySide(ends[2]);
+        }
+        return layout;
+    }
+
+    /**
+     * The validator's case (D367 v1): W and N lead onto a station copy, E onto a copy that is no station.  Sent here says
+     * Yes on W and N and No on E, two lines, so the row keeps two; a side that may say only No does not take one away.
+     */
+    @Test
+    public void testAThirdSideThatSaysNoLeavesTheOthersALineEach() throws Exception
+    {
+        assertRoomFor(handBuilt("a", "Wp>a:W", "Np>a:N", "Ep>b:E", "a>Ep", "b>Wp"), java.util.Arrays.asList("a", "b"), "three sides");
+    }
+
+    /**
+     * `standingLinesAt` keeps room for every line the cells draw (D367), on every fixture and on squares built by hand
+     * to reach each clause of `LayoutStandingRules.lines`, for any train and for chosen ones.
+     *
+     * MUTATION: in `lines`, drop the limits of any row's cells, or keep (sides - 1) lines as 1, and this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testEveryCellHasTheRoomItsRowKeeps() throws Exception
+    {
+        Locomotive shortOne = scenario.newTrain("Rules short", 2303);
+        Locomotive longOne = scenario.newTrain("Rules long", 2304);
+        shortOne.setTrainLength(20);
+        longOne.setTrainLength(45);
+        List<Locomotive> lengths = java.util.Arrays.asList(shortOne, longOne);
+        List<String> ab = java.util.Arrays.asList("a", "b");
+        String[] twoWays = {"Wp>a:W", "Ep>b:E", "a>Ep", "b>Wp"};
+
+        // Three sides alike, one turned to No by autonomy's choice
+        Layout three = handBuilt("ab", "Wp>a:W", "Np>a:N", "Ep>b:E", "a>Ep", "b>Wp");
+        three.getPoint("b").setAutoDestination(false);
+        assertRoomFor(three, ab, "three sides");
+
+        // Sent here: a reversing dead end beside a plain stop
+        Layout dead = handBuilt("ab", "Wp>a:W", "Ep>b:E", "b>Wp");
+        dead.getPoint("a").setReversing(true);
+        assertRoomFor(dead, ab, "a reversing dead end", lengths);
+
+        // Sent through and Sent from: a list on one copy's through cell
+        Layout listed = handBuilt("ab", twoWays);
+        listed.getPoint("a").setCellsBySide(null, "W", Point.Allowed.ALL, new Point.Allowed(java.util.Collections.singleton(oneWay), true));
+        assertRoomFor(listed, ab, "a through list", lengths);
+
+        // Turned around: two termini, one with a length
+        Layout termini = handBuilt("ab", twoWays);
+        termini.getPoint("a").setTerminus(true).setMaxTrainLength(30);
+        termini.getPoint("b").setTerminus(true);
+        assertRoomFor(termini, ab, "two termini", lengths);
+
+        // Turned around partway: two reversing copies of a square that is no station, one with a list
+        Layout reversing = handBuilt("", twoWays);
+        reversing.getPoint("a").setReversing(true);
+        reversing.getPoint("b").setReversing(true);
+        reversing.getPoint("a").setExcludedLocs(new java.util.HashSet<>(java.util.Collections.singleton(oneWay)));
+        assertRoomFor(reversing, ab, "two reversing copies", lengths);
+
+        for (String name : support.Scenario.names())
+        {
+            support.Scenario fixture = support.Scenario.openSimulated(name);
+            try
+            {
+                Layout railway = fixture.build();
+                for (TileKey square : fixture.getSession().getStationIndex().squares())
+                {
+                    assertRoomFor(railway, fixture.getSession().getStationIndex().pointNamesAt(square), name + " " + square, lengths);
+                }
+            }
+            finally
+            {
+                fixture.close();
+            }
+        }
+    }
+
     /**
      * A train claiming its route never waits for the window's question: while the search is held up partway, inside a
      * switch-setting preview, another thread takes the railway's monitor, the one `configureAndLockPath` locks a route

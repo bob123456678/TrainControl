@@ -2224,6 +2224,7 @@ public final class StationSettingsWindow extends StationWindowBase
         final Layout railway = editor.builtRailway();
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
         final String error = editor.whyTheSetupStopsThisSquare(tile);
+        matrix.keepRoomFor(error != null || railway == null ? Collections.<StandingRules.Row, Integer>emptyMap() : railway.standingLinesAt(copies));
         final String stuck = editor.whyTrainsCannotLeave(tile);
         final List<org.traincontrol.base.Locomotive> trains = new ArrayList<>();
         for (String name : matrix.chosen())
