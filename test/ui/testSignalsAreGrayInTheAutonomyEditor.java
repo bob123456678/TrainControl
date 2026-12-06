@@ -98,13 +98,13 @@ public class testSignalsAreGrayInTheAutonomyEditor
     }
 
     /**
-     * While a guard signal is being picked, its prompt shows just under the diagram's last row in an editor much taller
-     * than the diagram, not at the bottom far below, and covers none of the squares.
+     * While a guard signal is being picked, its prompt sits at the bottom of the diagram's area in an editor much taller
+     * than the diagram, as every notice does (D388), and covers none of the squares.
      *
-     * MUTATION: lay the strip at the viewport's bottom again in `AutonomyBanner.OverTheDiagram.layoutContainer`.
+     * MUTATION: lay the strip just under the drawing in `AutonomyBanner.OverTheDiagram.layoutContainer`.
      */
     @Test(timeOut = 120000)
-    public void testThePickPromptShowsJustUnderTheDiagram() throws Exception
+    public void testThePickPromptSitsAtTheDiagramsBottom() throws Exception
     {
         LayoutEditor editor = frozen.editorOn(PAGE);
         AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
@@ -128,6 +128,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
             int[] at = Components.onTheEventThread(() ->
             {
                 javax.swing.JComponent band = (javax.swing.JComponent) Reflect.get(LayoutEditor.class, editor, "autonomyBanner");
+                java.awt.Component view = ((javax.swing.JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
                 int rows = 0;
 
                 for (LayoutLabel square : Components.all(editor, LayoutLabel.class, l -> l.isShowing()))
@@ -135,14 +136,15 @@ public class testSignalsAreGrayInTheAutonomyEditor
                     rows = Math.max(rows, javax.swing.SwingUtilities.convertPoint(square, 0, square.getHeight(), editor).y);
                 }
 
-                return new int[] {band.isShowing() ? javax.swing.SwingUtilities.convertPoint(band, 0, 0, editor).y : -1, rows};
+                return new int[] {band.isShowing() ? javax.swing.SwingUtilities.convertPoint(band, 0, 0, editor).y : -1, rows,
+                    javax.swing.SwingUtilities.convertPoint(band, 0, band.getHeight(), editor).y,
+                    javax.swing.SwingUtilities.convertPoint(view, 0, view.getHeight(), editor).y};
             });
 
             assertTrue(at[0] >= 0, "the pick's prompt is not on show");
             assertTrue(at[0] >= at[1], "the pick's prompt covers the diagram's last row: its top " + at[0] + ", the row's"
                 + " bottom " + at[1]);
-            assertTrue(at[0] - at[1] <= 3 * 30, "the pick's prompt is not just under the diagram: its top " + at[0]
-                + ", the last row's bottom " + at[1]);
+            assertEquals(at[2], at[3], "the pick's prompt does not end at the bottom of the diagram's area");
         }
         finally
         {
@@ -156,7 +158,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
      * Once a guard is picked, its notice (here with "also guards") stays at the bottom of a maximized editor, where
      * Station Settings and the guard window, back after the pick, cover none of it.
      *
-     * MUTATION: lay every notice just under the drawing (`() -> true` for `floatOver` in `LayoutEditor`).
+     * MUTATION: lay every notice just under the drawing in `AutonomyBanner.OverTheDiagram.layoutContainer`.
      */
     @Test(timeOut = 120000)
     public void testANoticeAfterAPickIsNotHiddenByTheWindows() throws Exception
