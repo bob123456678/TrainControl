@@ -34,7 +34,7 @@ src/org/traincontrol/base/CommandRow.java	413	5
 src/org/traincontrol/base/ConditionOutline.java	303	7
 src/org/traincontrol/base/Feedback.java	346	0
 src/org/traincontrol/base/LayoutDiagram.java	270	5
-src/org/traincontrol/base/LayoutDiagramComponent.java	283	3
+src/org/traincontrol/base/LayoutDiagramComponent.java	279	2
 src/org/traincontrol/base/Locomotive.java	343	0
 src/org/traincontrol/base/RemoteDeviceCollection.java	456	0
 src/org/traincontrol/base/RenameProposals.java	587	0

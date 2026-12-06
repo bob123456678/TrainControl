@@ -3644,17 +3644,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public void stopAllLocs()
     {	    	
-        this.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_HALT
-            }
-        ));
+        this.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_HALT));
         
         for (MarklinLocomotive l : this.locDB.getItems())
         {
@@ -3709,17 +3699,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public void stop()
     {	    	    
-        this.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_STOP
-            }
-        ));
+        this.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_STOP));
     }
 
     /**
@@ -3728,17 +3708,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public final void go()
     {	    
-        this.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_GO
-            }
-        ));
+        this.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_GO));
     }
     
     /**

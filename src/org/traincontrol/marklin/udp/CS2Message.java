@@ -198,6 +198,18 @@ public class CS2Message extends CANMessage
         this.fromCS2Message(0, command, hash, response, data.length, data);
     }
 
+    /**
+     * A command to one UID (a locomotive, an accessory or the station): the UID's four bytes, high byte first, then
+     * `tail`, each cut to a byte.
+     */
+    public static CS2Message forUid(int command, int uid, int... tail)
+    {
+        byte[] data = new byte[4 + tail.length];
+        for (int i = 0; i < 4; i++) data[i] = (byte) (uid >> (24 - 8 * i));
+        for (int i = 0; i < tail.length; i++) data[4 + i] = (byte) tail[i];
+        return new CS2Message(command, data);
+    }
+
     /* Private methods */
     
     /**
