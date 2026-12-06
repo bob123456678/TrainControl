@@ -483,6 +483,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where autonomy and the timetable could both run at once when you pressed `Start Autonomous Operation` and `Execute Timetable` at almost the same moment.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
+        - Interface
+            - Fixed a bug where some track pieces showed no picture in the track diagram when the computer language was set to Turkish.
 * v3.1.5 [12/05/2026]
     - New Features
         - Autonomy

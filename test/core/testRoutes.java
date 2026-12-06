@@ -2,6 +2,7 @@ package core;
 
 import java.util.LinkedList;
 import java.util.Collections;
+import java.util.concurrent.Callable;
 import org.traincontrol.base.RouteCommand;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_ACCESSORY;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_FUNCTION;
@@ -1375,6 +1376,24 @@ public class testRoutes
     }
 
     /**
+     * Runs a check with the default locale set to Turkish, where a capital I lowercases to a dotless one.
+     */
+    private static void underTurkish(Callable<Object> check) throws Exception
+    {
+        java.util.Locale before = java.util.Locale.getDefault();
+
+        try
+        {
+            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
+            check.call();
+        }
+        finally
+        {
+            java.util.Locale.setDefault(before);
+        }
+    }
+
+    /**
      * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are
      * still read (D352).
      *
@@ -1383,12 +1402,8 @@ public class testRoutes
     @Test
     public void testATypedAccessorySettingIsReadUnderATurkishLocale() throws Exception
     {
-        java.util.Locale before = java.util.Locale.getDefault();
-
-        try
+        underTurkish(() ->
         {
-            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
-
             for (String typed : new String[] {"straight", "STRAIGHT", " Straight "})
             {
                 assertEquals(Accessory.stringToAccessorySetting(typed), Accessory.accessorySetting.STRAIGHT, typed);
@@ -1396,11 +1411,53 @@ public class testRoutes
             }
 
             assertTrue(Accessory.stringAccessorySettingToSetting("TURN"));
-        }
-        finally
+            return null;
+        });
+    }
+
+    /**
+     * A typed accessory type is read under a Turkish language setting (FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessoryType`, and this fails.
+     */
+    @Test
+    public void testATypedAccessoryTypeIsReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
         {
-            java.util.Locale.setDefault(before);
-        }
+            for (String typed : new String[] {"switch", "SWITCH", " Switch "})
+            {
+                assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SWITCH, typed);
+            }
+
+            for (String typed : new String[] {"signal", "SIGNAL", " Signal "})
+            {
+                assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SIGNAL, typed);
+            }
+            return null;
+        });
+    }
+
+    /**
+     * The custom track kinds keep their icon file names under a Turkish language setting (FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `LayoutDiagramComponent.getTypeName`, and this fails.
+     */
+    @Test
+    public void testTheCustomIconNamesAreTheSameUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (org.traincontrol.base.LayoutDiagramComponent.componentType type
+                : org.traincontrol.base.LayoutDiagramComponent.componentType.values())
+            {
+                String name = new org.traincontrol.base.LayoutDiagramComponent(type, 0, 0, 0, 0, 0, 0,
+                    Accessory.accessoryDecoderType.MM2).getTypeName();
+                assertFalse(name.contains("\u0131"), type + " got " + name);
+            }
+
+            return null;
+        });
     }
 
     /**
