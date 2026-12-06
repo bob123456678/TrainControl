@@ -2018,7 +2018,9 @@ public class testAutonomyDiagramStore
 
     /**
      * And a station whose only signal went, known by its square alone (no address), stops being paired at all: with
-     * neither square nor address there is nothing to throw (FR-326).
+     * neither square nor address there is nothing to throw (FR-326).  Reported, as before FR-326.
+     *
+     * MUTATION: drop `reconcile`'s report of a guard known by its square alone.
      */
     @Test
     public void testAStationWhoseOnlySignalWentIsNoLongerPaired()
@@ -2029,11 +2031,15 @@ public class testAutonomyDiagramStore
         store.setStation(station, true);
         store.setPointName(station, "Was guarded");
         store.setProtectingSignals(station, java.util.Arrays.asList(deleted));
+        store.setEntrySignals(station, java.util.Arrays.asList(new TileKey("1 - Main", 5, 8)));
 
-        store.reconcile(new java.util.LinkedHashSet<>(java.util.Arrays.asList(station)));
+        java.util.List<String> dropped = store.reconcile(new java.util.LinkedHashSet<>(java.util.Arrays.asList(station)))
+            .getDroppedTileProperties();
 
         assertTrue(store.getProtectingSignals(station).isEmpty(),
             "the station is still recorded as protected by a signal that no longer exists");
+        assertEquals(dropped, java.util.Arrays.asList("entry guard signal at 1 - Main:5,8", "protecting signal at " + deleted),
+            "a guard known by its square alone went with it unreported, as it was reported before FR-326");
     }
 
     /**

@@ -423,19 +423,11 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testAnExitGuardOnTheWayInIsNamedForTheEntryGuard() throws Exception
     {
-        session.open(Arrays.asList(pageWithAGuardOffTheLine()));
-
         TileKey station = onMain(1, 1);
-        TileKey far = onMain(4, 1);
         TileKey signal = onMain(2, 1);
 
-        session.setStation(station, true);
-        session.setStation(far, true);
-
         // One way, from the far station to this one: the signal is on its way in and on no way out
-        assertTrue(session.setOneWayRun(far, station) > 0, "precondition: the line could not be made one way");
-
-        session.rebuild();
+        oneWay(onMain(4, 1), station, pageWithAGuardOffTheLine());
 
         session.setProtectingSignals(station, Arrays.asList(signal));
 
@@ -460,19 +452,11 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testAnExitGuardOnTheWayOutIsNotNoticed() throws Exception
     {
-        session.open(Arrays.asList(pageWithAGuardOffTheLine()));
-
         TileKey station = onMain(1, 1);
-        TileKey far = onMain(4, 1);
         TileKey signal = onMain(2, 1);
 
-        session.setStation(station, true);
-        session.setStation(far, true);
-
         // One way, from the station to the far one: the signal is on its way out and on no way in
-        assertTrue(session.setOneWayRun(station, far) > 0, "precondition: the line could not be made one way");
-
-        session.rebuild();
+        oneWay(station, onMain(4, 1), pageWithAGuardOffTheLine());
 
         session.setProtectingSignals(station, Arrays.asList(signal));
 
@@ -484,6 +468,18 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         assertTrue(noticesAGuardOffTheWayIn(session), "an entry guard on the way out alone, which no train arriving"
             + " passes, is no longer noticed");
+    }
+
+    /** These pages opened, with stations at both squares and the line between them one way. */
+    private void oneWay(TileKey from, TileKey to, LayoutDiagram... pages) throws IOException
+    {
+        session.open(Arrays.asList(pages));
+        session.setStation(from, true);
+        session.setStation(to, true);
+
+        assertTrue(session.setOneWayRun(from, to) > 0, "precondition: the line could not be made one way");
+
+        session.rebuild();
     }
 
     /**
@@ -823,12 +819,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         Diagrams.put(page, componentType.SIGNAL, 3, 1, 0, 21, 0);
         wire(page, 3, 1, 21);
 
-        LayoutDiagram far = aSecondPage();
-
-        Diagrams.put(far, componentType.SIGNAL, 2, 1, 0, 21, 0);
-        wire(far, 2, 1, 21);
-
-        session.open(Arrays.asList(page, far));
+        session.open(Arrays.asList(page, farWith(21)));
 
         TileKey station = onMain(1, 1);
 
@@ -902,23 +893,24 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
      * A square list an older build changed no longer matches the squares recorded with the addresses: the older build's
      * list is taken, its addresses read from the diagram (FR-326).
      *
-     * MUTATION: `GuardMapKept.read` taking the recorded guards whatever the square list says.
+     * MUTATION: `GuardMapKept.read` taking the recorded guards whatever the square list says, or leaving out the
+     * guards on no square.
      */
     @Test
     public void testAnOlderBuildsChangedGuardsAreTaken() throws Exception
     {
         setupFile("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:3,1\"}, \"stationSignalAddresses\": "
-            + "{\"1:1,1\": [{\"address\": 21, \"protocol\": \"MM2\", \"square\": \"1:2,1\"}]}}");
+            + "{\"1:1,1\": [{\"address\": 21, \"protocol\": \"MM2\", \"square\": \"1:2,1\"}, {\"address\": 99}]}}");
 
         session.open(Arrays.asList(pageWithTwoSignals()));
 
-        assertEquals(session.protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 22"),
-            "the guard an older build changed was not taken");
+        assertEquals(session.protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 22", "Signal 99"),
+            "the guard an older build changed was not taken, or the guard on no square, which it cannot see, was lost");
     }
 
     /**
-     * A guard signal's address and protocol edited in the track diagram editor: the guard follows (FR-326), through the
-     * call `LayoutEditor.editAddress` makes.
+     * A guard signal's address and protocol edited: the guard follows (FR-326), through the session's
+     * `signalReaddressed`.  The track editor's own call is `ui.testTheTrackEditorByHand.testAGuardFollowsItsAddressEdit`.
      *
      * MUTATION: `readdressSignal` leaving the guard as it was.
      */
@@ -941,6 +933,48 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 77 DCC"),
             "the guard did not follow its signal's new address");
+    }
+
+    /**
+     * A guard notice names the square the guard was picked on, though another page carries its address first (FR-326).
+     *
+     * MUTATION: `onTheBuild` taking the first square carrying the address.
+     */
+    @Test
+    public void testAGuardNoticeNamesTheSquareItWasPickedOn() throws Exception
+    {
+        openTheGuardedLine(farWith(23), pageWithAGuardOffTheLine());
+
+        session.setEntrySignals(onMain(1, 1), Arrays.asList(onMain(2, 3)));
+
+        assertEquals(squaresTheGuardNoticeNames(session), Arrays.asList(onMain(2, 3)),
+            "the guard notice names another square carrying the address, not the one picked");
+    }
+
+    /**
+     * An exit guard picked on another page, whose address is also on its station's own track, is not noticed: by
+     * address it is on its own track (FR-326, "either it's on the path or it isn't").
+     *
+     * MUTATION: `onItsOwnTrack` asking only the square the notice names.
+     */
+    @Test
+    public void testAnExitGuardWhoseAddressIsOnItsOwnTrackIsNotNoticed() throws Exception
+    {
+        TileKey station = onMain(1, 1);
+        TileKey far = onMain(4, 1);
+
+        // One way in, from a station 2,1 is the exit guard of: no route commands 2,1 for this station
+        oneWay(far, station, pageWithAGuardOffTheLine(), farWith(21));
+        session.setProtectingSignals(far, Arrays.asList(onMain(2, 1)));
+        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
+
+        assertFalse(noticesAnExitGuardOffTheWay(session), "precondition: an exit guard on its station's own track is"
+            + " noticed");
+
+        session.setProtectingSignals(station, Arrays.asList(new TileKey("far", 2, 1)));
+
+        assertFalse(noticesAnExitGuardOffTheWay(session), "an exit guard whose address is on its station's own track is"
+            + " noticed, because it was picked on another page");
     }
 
     /** Deleting a station still drops its guards (FR-326): kept by address, but only while the station is. */
@@ -1020,6 +1054,17 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         page.setPageId("2");
 
         return page;
+    }
+
+    /** `aSecondPage` with a signal of this address at 2,1. */
+    private LayoutDiagram farWith(int address) throws IOException
+    {
+        LayoutDiagram far = aSecondPage();
+
+        Diagrams.put(far, componentType.SIGNAL, 2, 1, 0, address, 0);
+        wire(far, 2, 1, address);
+
+        return far;
     }
 
     /** The squares, beyond its own, that the guard notice names - read by reflection, as the claim came first. */

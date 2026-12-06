@@ -3131,7 +3131,11 @@ public class AutonomyCompanionStore
         report.droppedTileProperties.addAll(asStrings(dropMissing(blockedPoints, keys)));
         report.droppedTileProperties.addAll(asStrings(dropMissing(entrySignals, keys)));
 
-        // A guard whose square is gone keeps its address, unreported (FR-326): only the square is cleared.
+        // A guard whose square is gone keeps its address, unreported (FR-326); one known by square alone goes, reported
+        for (boolean entry : new boolean[] {true, false}) guards(entry).values().forEach(list -> list.stream()
+            .filter(guard -> guard.address <= 0 && guard.square != null && !keys.contains(guard.square))
+            .forEach(guard -> report.droppedTileProperties.add((entry ? "entry guard" : "protecting")
+                + " signal at " + guard.square)));
         eachGuard(clearing(signal -> !keys.contains(signal)));
 
         // And the squares a station is held back by: a restriction on a gone square cannot be satisfied and would be

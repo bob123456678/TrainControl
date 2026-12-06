@@ -81,8 +81,8 @@ station fills and empties (FR-326). Only a signal with an address can be clicked
 and the list's (i) says why. Each row names the guard by address ("Signal 88", "Signal 88 DCC") and its squares on the
 station's page, or else on the first page carrying that address and protocol, naming a page that is not the station's
 (D364), then counts the rest ("Signal 81, at 2,2 and 10,10, and 9 more on other pages"; D376); hovering the count lists
-every square page by page. A guard on no square reads not on the diagram. The diagram's outline marks every such square,
-and clicking any of them picks the guard. The red X at the end of each row, or Delete or Backspace on a selected row, takes one off, and
+every square page by page. A guard on no square reads not on the diagram. The diagram's outline marks every such square;
+during the pick, clicking another of them says the signal is already on the list. The red X at the end of each row, or Delete or Backspace on a selected row, takes one off, and
 **Done** closes the list. Each station may hold several signals, because a platform reachable from
 two ends needs one on each approach. Each item says what its guard does in a tooltip (OB-293; Adam: *"add brief tooltips on what
 entry guards and exit guards are"*).

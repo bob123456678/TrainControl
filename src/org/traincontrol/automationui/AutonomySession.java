@@ -4181,7 +4181,7 @@ public class AutonomySession
         pairings.forEach((station, guards) ->
         {
             List<String> names = guards.stream().filter(guard -> guard.address > 0).map(GuardSignal::accessoryName)
-                .distinct().collect(Collectors.toList());
+                .collect(Collectors.toList());
             if (!names.isEmpty()) out.put(station, names);
         });
         return out;
@@ -6201,7 +6201,7 @@ public class AutonomySession
                 // No route at all is noticed only off the station's own track, where it shows occupancy
                 Map<TileKey, Map<TileKey, String>> notice = commandedBy(accessory, comingIn, commands) ? out.exitOnTheWayIn
                     : commandedBy(accessory, elsewhere, commands) ? out.exitCrossed
-                    : !commandedBy(accessory, outOf, commands) && !onItsOwnTrack(station, signal) ? out.exitOnNoRoute
+                    : !commandedBy(accessory, outOf, commands) && !onItsOwnTrack(station, guard) ? out.exitOnNoRoute
                     : null;
 
                 if (notice != null) notice.computeIfAbsent(station, k -> new LinkedHashMap<>()).put(signal, signalName(signal));
@@ -6250,16 +6250,17 @@ public class AutonomySession
         return found;
     }
 
-    /** Whether a signal lies on the track of a station's own reduced edges, its room past the sensor included. */
-    private boolean onItsOwnTrack(TileKey station, TileKey signal)
+    /** Whether any square of a guard is on a station's own reduced edges, its room past the sensor included. */
+    private boolean onItsOwnTrack(TileKey station, GuardSignal guard)
     {
         if (reducer == null) return false;
+        List<TileKey> squares = squaresOf(guard);
 
         for (GraphReducer.ReducedEdge edge : reducer.getEdges())
         {
             if (!station.equals(edge.getStart()) && !station.equals(edge.getEnd())) continue;
 
-            for (GraphReducer.TileStep step : edge.getPath()) if (signal.equals(step.getTile())) return true;
+            for (GraphReducer.TileStep step : edge.getPath()) if (squares.contains(step.getTile())) return true;
         }
 
         return false;
@@ -6274,10 +6275,12 @@ public class AutonomySession
         return false;
     }
 
-    /** The first square in the build carrying a guard's address, or null. */
+    /** The square in the build a guard was picked on, else the first carrying its address, or null. */
     private TileKey onTheBuild(GuardSignal guard)
     {
-        return squaresOf(guard).stream().filter(graph.getTiles()::containsKey).findFirst().orElse(null);
+        List<TileKey> squares = squaresOf(guard);
+        if (squares.remove(guard.square)) squares.add(0, guard.square);
+        return squares.stream().filter(graph.getTiles()::containsKey).findFirst().orElse(null);
     }
 
     /** The accessory a signal's square carries, or null: routes command accessories by name. */
