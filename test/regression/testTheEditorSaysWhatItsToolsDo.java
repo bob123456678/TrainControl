@@ -809,6 +809,70 @@ public class testTheEditorSaysWhatItsToolsDo
         }
     }
 
+    /**
+     * The notices of a guard added and removed name the signal by its number and its square, as its row does, the
+     * sentence opening with a capital where it opens with the signal.
+     *
+     * MUTATION: name the guard by its square alone in `EditorSignals.named`.
+     */
+    @Test
+    public void testTheGuardNoticesNameTheSignalByNumber() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+
+        try
+        {
+            final String station = privately(panel, "describeTile", SIGNALLED);
+            final String n86 = privately(panel, "addressOf", SIGNAL_86);
+            final String n87 = privately(panel, "addressOf", SIGNAL_87);
+            java.util.List<String> popups = new java.util.ArrayList<>();
+
+            // SET, then ADDED: exit guards
+            String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
+
+            assertTrue(said.contains(n86), "the notice of a guard set does not name signal " + n86 + ": " + said);
+            assertEquals(said, plain(I18n.f("autosetup.ui.setSignal", station, I18n.f("autosetup.ui.signalNamed", n86,
+                privately(panel, "describeTile", SIGNAL_86)))), "the notice of a guard set does not name it as its row does");
+
+            said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_87, false, popups));
+
+            assertTrue(said.contains(n87), "the notice of a guard added does not name signal " + n87 + ": " + said);
+
+            // REMOVED: the first row's X, from the keyboard
+            final String title = I18n.t("autosetup.ui.menuPairSignal");
+            final javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, title);
+            final javax.swing.JList<?> list = support.Components.inside(window, javax.swing.JList.class);
+
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                list.setSelectedIndex(0);
+                list.getActionMap().get("removeChosen").actionPerformed(null);
+            });
+
+            said = plain(support.Components.onTheEventThread(() -> hintOf(panel)));
+
+            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_87), "precondition: the first row was not removed");
+            assertTrue(said.contains(n86), "the notice of a guard removed does not name signal " + n86 + ": " + said);
+
+            javax.swing.SwingUtilities.invokeAndWait(buttonIn(window, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
+            awaitNoWindowTitled(title);
+
+            // OPENING WITH THE SIGNAL: an entry guard set
+            said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, true, popups));
+
+            assertTrue(said.contains(n86) && Character.isUpperCase(said.charAt(0)), "the notice of an entry guard set does not"
+                + " name signal " + n86 + " with a capital to open the sentence: " + said);
+            assertTrue(popups.isEmpty(), "a guard was refused: " + popups);
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
     /** Enter Its Address... in the guard window, `typed` given and OK pressed: the popup that follows, or null. */
     private static javax.swing.JOptionPane typeTheAddress(javax.swing.JDialog window, final String typed) throws Exception
     {

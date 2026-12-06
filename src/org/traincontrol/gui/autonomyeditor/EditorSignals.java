@@ -480,8 +480,9 @@ final class EditorSignals
         paired.add(signal);
         editor.session.setGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY, paired);
         String also = alsoGuards(signal, station);
-        editor.say(editor.hint, I18n.f(paired.size() == 1 ? guard.set : guard.added,
-            editor.describeTile(station), named(signal, station)) + (also == null ? "" : "  " + also));
+        String name = named(signal, station);
+        editor.say(editor.hint, opening(I18n.f(paired.size() == 1 ? guard.set : guard.added,
+            editor.describeTile(station), name), name) + (also == null ? "" : "  " + also));
         if (redraw) editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
@@ -501,7 +502,7 @@ final class EditorSignals
         editor.session.setGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY, paired);
         editor.say(editor.hint, paired.isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
-            : I18n.f(guard.removed, named(signal, station), editor.describeTile(station)));
+            : opening(I18n.f(guard.removed, named(signal, station), editor.describeTile(station)), named(signal, station)));
         editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
@@ -560,10 +561,17 @@ final class EditorSignals
         return row;
     }
 
-    /** A guard as messages name it: its square when it has one, else its row. */
+    /** A guard as messages name it, by number as its row does: "signal 81 (at 2,2)", else its row. */
     private String named(GuardSignal signal, TileKey station)
     {
-        return signal.square != null ? whereIs(signal.square, station) : describe(signal, station);
+        return signal.square != null ? I18n.f("autosetup.ui.signalNamed", label(signal), whereIs(signal.square, station))
+            : describe(signal, station);
+    }
+
+    /** A notice that opens with a guard's name, its first letter a capital. */
+    private static String opening(String notice, String name)
+    {
+        return notice.startsWith(name) ? Character.toUpperCase(name.charAt(0)) + notice.substring(1) : notice;
     }
 
     /** A guard's address as typed, its protocol named only for DCC: "88", "88 DCC". */
