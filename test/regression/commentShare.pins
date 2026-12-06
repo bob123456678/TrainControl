@@ -100,7 +100,7 @@ src/org/traincontrol/gui/autonomy/ManualReversalPrompt.java	541	0
 src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	75
 src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java	288	8
 src/org/traincontrol/gui/autonomyeditor/EditorPrompts.java	379	6
-src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	11
+src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	10
 src/org/traincontrol/gui/autonomyeditor/EditorTileMenus.java	382	12
 src/org/traincontrol/gui/autonomyeditor/EditorWhy.java	318	9
 src/org/traincontrol/gui/autonomyeditor/StationFlyovers.java	-	2

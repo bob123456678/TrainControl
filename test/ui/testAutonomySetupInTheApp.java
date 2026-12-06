@@ -12,8 +12,11 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -245,18 +248,11 @@ public class testAutonomySetupInTheApp
     }
 
     /**
-     * A write waits while the editor is on its way, and while a run (Return Home planning here) holds the setup, with
-     * the window's own sentence; reading works in both.
-     *
-     * MUTATION: in `MarklinControlStation.SetupHost.running`, answer false with a window and the write during the run
-     * goes through.
+     * `write` is refused while the editor is on its way, then while a run (Return Home planning here) holds the setup,
+     * each with the window's own sentence; `unchanged` checks, by reading, that nothing was written.
      */
-    @Test(timeOut = 120000)
-    public void testWritesWaitForTheEditorAndForARun() throws Exception
+    private static void refusedWhileTheEditorOrARun(Runnable write, Runnable unchanged) throws Exception
     {
-        AutonomySetup setup = model.getAutonomySetup();
-        int was = setup.station("BottomMainC").getPriority();
-
         String[] fields = {"editorOnItsWay", "stagingFlowActive"};
         String[] keys = {"autosetup.ui.menuEditorOpen", "ui.main.errorNoEditsWhileRunning"};
 
@@ -266,7 +262,7 @@ public class testAutonomySetupInTheApp
 
             try
             {
-                setup.station("BottomMainC").setPriority(was + 5);
+                write.run();
                 fail("a write went through while " + fields[i]);
             }
             catch (IllegalStateException e)
@@ -278,7 +274,104 @@ public class testAutonomySetupInTheApp
                 flag(fields[i], false);
             }
 
-            assertEquals(setup.station("BottomMainC").getPriority(), was, "reading works, and nothing was written");
+            unchanged.run();
+        }
+    }
+
+    /**
+     * A write waits while the editor is on its way, and while a run holds the setup; reading works in both.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.running`, answer false with a window and the write during the run
+     * goes through.
+     */
+    @Test(timeOut = 120000)
+    public void testWritesWaitForTheEditorAndForARun() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+
+        refusedWhileTheEditorOrARun(() -> c.setPriority(was + 5),
+            () -> assertEquals(c.getPriority(), was, "reading works, and nothing was written"));
+    }
+
+    /**
+     * Adding and removing a guard wait while the editor is on its way and while a run holds the setup, with the same
+     * sentences.
+     *
+     * MUTATION: in `AutonomySetup.Station.addGuard`, drop `editable()` and the guard is added while the editor is on
+     * its way.
+     */
+    @Test(timeOut = 120000)
+    public void testAGuardWaitsForTheEditorAndForARun() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        c.addExitGuard(1998);
+        java.util.List<String> was = c.getExitGuards();
+
+        try
+        {
+            refusedWhileTheEditorOrARun(() -> c.addExitGuard(1999),
+                () -> assertEquals(c.getExitGuards(), was, "a guard was added"));
+            refusedWhileTheEditorOrARun(() -> c.removeExitGuard(1998),
+                () -> assertEquals(c.getExitGuards(), was, "a guard was removed"));
+        }
+        finally
+        {
+            c.removeExitGuard(1998);
+        }
+    }
+
+    /**
+     * A script's guard on a drawn signal's address is the one the guard window's typed entry gives: picked on the
+     * signal's square in the window's session; after save the rebuilt railway names it at the station.
+     *
+     * MUTATION: in `AutonomySetup.Station.addGuard`, use `new GuardSignal(address, protocol, null)` for
+     * `session.typedGuard` and the guard has no square.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsGuardIsTheEditorsAndTheRailways() throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station c = setup.station("BottomMainC");
+        TileKey signal = null;
+        LayoutDiagramComponent drawn = null;
+
+        for (String page : model.getLayoutListByName())
+        {
+            for (LayoutDiagramComponent each : model.getLayout(page).getAll())
+            {
+                String label = new GuardSignal(each.getAddress(), each.getProtocol(), null).label();
+                if (signal == null && AutonomySession.isPairableSignal(each) && each.getAddress() > 0
+                    && session.squaresOf(new GuardSignal(each.getAddress(), each.getProtocol(), null)).size() == 1
+                    && !c.getExitGuards().contains(label) && !c.getEntryGuards().contains(label))
+                {
+                    signal = new TileKey(page, each.getX(), each.getY());
+                    drawn = each;
+                }
+            }
+        }
+
+        assertNotNull(drawn, "precondition: test_layout draws a signal on one square that guards nothing at BottomMainC");
+        GuardSignal guard = new GuardSignal(drawn.getAddress(), drawn.getProtocol(), null);
+        c.addExitGuard(drawn.getAddress());
+        setup.save();
+        Components.settle();
+
+        TileKey tile = null;
+        for (TileKey each : session.getStore().getNamedTiles())
+        {
+            if ("BottomMainC".equals(session.getStore().getPointName(each))) tile = each;
+        }
+
+        boolean onTheSquare = false;
+        for (GuardSignal each : session.getGuards(tile, false)) onTheSquare |= signal.equals(each.square);
+        assertTrue(onTheSquare, "the window's session has no guard on " + signal + ": " + c.getExitGuards());
+
+        for (String copy : session.pointNamesFor("BottomMainC"))
+        {
+            assertTrue(model.getAutoLayout().getPoint(copy).getProtectingSignals().contains(guard.accessoryName()),
+                copy + " is not guarded by " + guard.accessoryName() + " on the rebuilt railway");
         }
     }
 

@@ -326,6 +326,12 @@ public class AutonomyCompanionStore
         {
             return new GuardSignal(address, protocol, to);
         }
+
+        /** The address as typed, its protocol named only for DCC: "88", "88 DCC"; "?" while only the square is known. */
+        public String label()
+        {
+            return address <= 0 ? "?" : address + Accessory.getProtocolStringForName(protocol.name());
+        }
     }
 
     /** The square of the first signal protecting a station, or null. */

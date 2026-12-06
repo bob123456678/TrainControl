@@ -4811,6 +4811,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
             withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
         }
 
+        @Override
+        public ViewListener model()
+        {
+            return MarklinControlStation.this;
+        }
+
         /** Runs `task` on the event thread with the window; nothing without one. */
         private void withTheWindow(java.util.function.Consumer<TrainControlUI> task)
         {
