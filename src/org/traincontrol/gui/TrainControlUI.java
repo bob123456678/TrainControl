@@ -423,6 +423,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final HashMap<JButton, JTextField> labelMapping;
     private final HashMap<JButton, JSlider> sliderMapping;
     private final HashMap<JSlider, JButton> rSliderMapping;
+    private final JButton[] letterKeys;
     // Package-private for `LocomotiveActions.deleteLoc`, which walks every page on the event thread to unmap a deleted locomotive; no lock
     final List<HashMap<JButton, Locomotive>> locMapping;
     private final HashMap<JToggleButton, Integer> functionMapping;
@@ -908,103 +909,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.locMapping.add(new HashMap<>());
         }
 
-        // Map function buttons to numbers
-        this.functionMapping.put(F0, 0);
-        this.functionMapping.put(F1, 1);
-        this.functionMapping.put(F2, 2);
-        this.functionMapping.put(F3, 3);
-        this.functionMapping.put(F4, 4);
-        this.functionMapping.put(F5, 5);
-        this.functionMapping.put(F6, 6);
-        this.functionMapping.put(F7, 7);
-        this.functionMapping.put(F8, 8);
-        this.functionMapping.put(F9, 9);
-        this.functionMapping.put(F10, 10);
-        this.functionMapping.put(F11, 11);
-        this.functionMapping.put(F12, 12);
-        this.functionMapping.put(F13, 13);
-        this.functionMapping.put(F14, 14);
-        this.functionMapping.put(F15, 15);
-        this.functionMapping.put(F16, 16);
-        this.functionMapping.put(F17, 17);
-        this.functionMapping.put(F18, 18);
-        this.functionMapping.put(F19, 19);
-        this.functionMapping.put(F20, 20);
-        this.functionMapping.put(F21, 21);
-        this.functionMapping.put(F22, 22);
-        this.functionMapping.put(F23, 23);
-        this.functionMapping.put(F24, 24);
-        this.functionMapping.put(F25, 25);
-        this.functionMapping.put(F26, 26);
-        this.functionMapping.put(F27, 27);
-        this.functionMapping.put(F28, 28);
-        this.functionMapping.put(F29, 29);
-        this.functionMapping.put(F30, 30);
-        this.functionMapping.put(F31, 31);
-        
-        // Map numbers back to the corresponding buttons
-        for (JToggleButton b : this.functionMapping.keySet())
+        // Function buttons by number, both ways
+        JToggleButton[] functions = {F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17,
+            F18, F19, F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31};
+        for (int i = 0; i < functions.length; i++)
         {
-            this.rFunctionMapping.put(this.functionMapping.get(b), b);
+            this.functionMapping.put(functions[i], i);
+            this.rFunctionMapping.put(i, functions[i]);
         }
-        
-        // Map keyboard buttons to buttons
-        initButtonMapping();
-        
-        // Speed slider mappings
-        this.sliderMapping.put(AButton, ASlider);
-        this.sliderMapping.put(BButton, BSlider);
-        this.sliderMapping.put(CButton, CSlider);
-        this.sliderMapping.put(DButton, DSlider);
-        this.sliderMapping.put(EButton, ESlider);
-        this.sliderMapping.put(FButton, FSlider);
-        this.sliderMapping.put(GButton, GSlider);
-        this.sliderMapping.put(HButton, HSlider);
-        this.sliderMapping.put(IButton, ISlider);
-        this.sliderMapping.put(JButton, JSlider);
-        this.sliderMapping.put(KButton, KSlider);
-        this.sliderMapping.put(LButton, LSlider);
-        this.sliderMapping.put(MButton, MSlider);
-        this.sliderMapping.put(NButton, NSlider);
-        this.sliderMapping.put(OButton, OSlider);
-        this.sliderMapping.put(PButton, PSlider);
-        this.sliderMapping.put(QButton, QSlider);
-        this.sliderMapping.put(RButton, RSlider);
-        this.sliderMapping.put(SButton, SSlider);
-        this.sliderMapping.put(TButton, TSlider);
-        this.sliderMapping.put(UButton, USlider);
-        this.sliderMapping.put(VButton, VSlider);
-        this.sliderMapping.put(WButton, WSlider);
-        this.sliderMapping.put(XButton, XSlider);
-        this.sliderMapping.put(YButton, YSlider);
-        this.sliderMapping.put(ZButton, ZSlider);
 
-        this.rSliderMapping.put(ASlider, AButton);
-        this.rSliderMapping.put(BSlider, BButton);
-        this.rSliderMapping.put(CSlider, CButton);
-        this.rSliderMapping.put(DSlider, DButton);
-        this.rSliderMapping.put(ESlider, EButton);
-        this.rSliderMapping.put(FSlider, FButton);
-        this.rSliderMapping.put(GSlider, GButton);
-        this.rSliderMapping.put(HSlider, HButton);
-        this.rSliderMapping.put(ISlider, IButton);
-        this.rSliderMapping.put(JSlider, JButton);
-        this.rSliderMapping.put(KSlider, KButton);
-        this.rSliderMapping.put(LSlider, LButton);
-        this.rSliderMapping.put(MSlider, MButton);
-        this.rSliderMapping.put(NSlider, NButton);
-        this.rSliderMapping.put(OSlider, OButton);
-        this.rSliderMapping.put(PSlider, PButton);
-        this.rSliderMapping.put(QSlider, QButton);
-        this.rSliderMapping.put(RSlider, RButton);
-        this.rSliderMapping.put(SSlider, SButton);
-        this.rSliderMapping.put(TSlider, TButton);
-        this.rSliderMapping.put(USlider, UButton);
-        this.rSliderMapping.put(VSlider, VButton);
-        this.rSliderMapping.put(WSlider, WButton);
-        this.rSliderMapping.put(XSlider, XButton);
-        this.rSliderMapping.put(YSlider, YButton);
-        this.rSliderMapping.put(ZSlider, ZButton);
+        // Each letter's key code, and its speed slider both ways
+        this.letterKeys = new JButton[] {AButton, BButton, CButton, DButton, EButton, FButton, GButton, HButton,
+            IButton, JButton, KButton, LButton, MButton, NButton, OButton, PButton, QButton, RButton, SButton, TButton,
+            UButton, VButton, WButton, XButton, YButton, ZButton};
+        JSlider[] sliders = {ASlider, BSlider, CSlider, DSlider, ESlider, FSlider, GSlider, HSlider, ISlider, JSlider,
+            KSlider, LSlider, MSlider, NSlider, OSlider, PSlider, QSlider, RSlider, SSlider, TSlider, USlider, VSlider,
+            WSlider, XSlider, YSlider, ZSlider};
+        initButtonMapping();
+        for (int i = 0; i < sliders.length; i++)
+        {
+            this.sliderMapping.put(this.letterKeys[i], sliders[i]);
+            this.rSliderMapping.put(sliders[i], this.letterKeys[i]);
+        }
         
         // Map letters back to the corresponding buttons
         for (Entry<Integer, JButton> entry : this.buttonMapping.entrySet())
@@ -1016,33 +942,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             LocomotiveButtonTransferHandler.enable(this, entry.getValue(), locKeyTabs);
         }
         
-        // Map buttons to labels
-        this.labelMapping.put(QButton, QLabel);
-        this.labelMapping.put(WButton, WLabel);
-        this.labelMapping.put(EButton, ELabel);
-        this.labelMapping.put(RButton, RLabel);
-        this.labelMapping.put(TButton, TLabel);
-        this.labelMapping.put(YButton, YLabel);
-        this.labelMapping.put(UButton, ULabel);
-        this.labelMapping.put(IButton, ILabel);
-        this.labelMapping.put(OButton, OLabel);
-        this.labelMapping.put(PButton, PLabel);
-        this.labelMapping.put(AButton, ALabel);
-        this.labelMapping.put(SButton, SLabel);
-        this.labelMapping.put(DButton, DLabel);
-        this.labelMapping.put(FButton, FLabel);
-        this.labelMapping.put(GButton, GLabel);
-        this.labelMapping.put(HButton, HLabel);
-        this.labelMapping.put(JButton, JLabel);
-        this.labelMapping.put(KButton, KLabel);
-        this.labelMapping.put(LButton, LLabel);
-        this.labelMapping.put(ZButton, ZLabel);
-        this.labelMapping.put(XButton, XLabel);
-        this.labelMapping.put(CButton, CLabel);
-        this.labelMapping.put(VButton, VLabel);
-        this.labelMapping.put(BButton, BLabel);
-        this.labelMapping.put(NButton, NLabel);
-        this.labelMapping.put(MButton, MLabel);
+        // Each letter's label, in the order the keys lie on the keyboard (`keyButtons`)
+        List<JTextField> labels = Arrays.asList(ALabel, BLabel, CLabel, DLabel, ELabel, FLabel, GLabel, HLabel, ILabel,
+            JLabel, KLabel, LLabel, MLabel, NLabel, OLabel, PLabel, QLabel, RLabel, SLabel, TLabel, ULabel, VLabel,
+            WLabel, XLabel, YLabel, ZLabel);
+        for (char c : "QWERTYUIOPASDFGHJKLZXCVBNM".toCharArray())
+        {
+            this.labelMapping.put(this.letterKeys[c - 'A'], labels.get(c - 'A'));
+        }
         
         // The accessory keyboard: hand-written, replacing the generated 64 keys (FR-050)
         mountKeyboardPanel();
@@ -1541,32 +1448,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private void initButtonMapping()
     {
-        this.buttonMapping.put(KeyEvent.VK_A, AButton);
-        this.buttonMapping.put(KeyEvent.VK_B, BButton);
-        this.buttonMapping.put(KeyEvent.VK_C, CButton);
-        this.buttonMapping.put(KeyEvent.VK_D, DButton);
-        this.buttonMapping.put(KeyEvent.VK_E, EButton);
-        this.buttonMapping.put(KeyEvent.VK_F, FButton);
-        this.buttonMapping.put(KeyEvent.VK_G, GButton);
-        this.buttonMapping.put(KeyEvent.VK_H, HButton);
-        this.buttonMapping.put(KeyEvent.VK_I, IButton);
-        this.buttonMapping.put(KeyEvent.VK_J, JButton);
-        this.buttonMapping.put(KeyEvent.VK_K, KButton);
-        this.buttonMapping.put(KeyEvent.VK_L, LButton);
-        this.buttonMapping.put(KeyEvent.VK_M, MButton);
-        this.buttonMapping.put(KeyEvent.VK_N, NButton);
-        this.buttonMapping.put(KeyEvent.VK_O, OButton);
-        this.buttonMapping.put(KeyEvent.VK_P, PButton);
-        this.buttonMapping.put(KeyEvent.VK_Q, QButton);
-        this.buttonMapping.put(KeyEvent.VK_R, RButton);
-        this.buttonMapping.put(KeyEvent.VK_S, SButton);
-        this.buttonMapping.put(KeyEvent.VK_T, TButton);
-        this.buttonMapping.put(KeyEvent.VK_U, UButton);
-        this.buttonMapping.put(KeyEvent.VK_V, VButton);
-        this.buttonMapping.put(KeyEvent.VK_W, WButton);
-        this.buttonMapping.put(KeyEvent.VK_X, XButton);
-        this.buttonMapping.put(KeyEvent.VK_Y, YButton);
-        this.buttonMapping.put(KeyEvent.VK_Z, ZButton);
+        for (int i = 0; i < this.letterKeys.length; i++) this.buttonMapping.put(KeyEvent.VK_A + i, this.letterKeys[i]);
     }
         
     /**
@@ -1928,33 +1810,22 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public LinkedHashSet<LocomotiveButtonSlot> getAllLocButtonMappingsMap(String s)
     {
         LinkedHashSet<LocomotiveButtonSlot> out = new LinkedHashSet<>();
-        
-        if (s != null)
+        if (s == null) return out;
+
+        String needle = s.trim().toLowerCase();
+        List<LocomotiveButtonSlot> partial = new ArrayList<>();
+        for (int i = 0; i < this.locMapping.size(); i++)
         {
-            // Exact matches come first
-            for (Integer i = 0; i < this.locMapping.size(); i++)
+            for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
             {
-                for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
-                {
-                    if (entry.getValue() != null && entry.getValue().getName().trim().toLowerCase().equals(s.trim().toLowerCase()))
-                    {
-                        out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
-                    }
-                }
-            }
-            
-            for (Integer i = 0; i < this.locMapping.size(); i++)
-            {
-                for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
-                {
-                    if (entry.getValue() != null && entry.getValue().getName().trim().toLowerCase().contains(s.trim().toLowerCase()))
-                    {
-                        out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
-                    }
-                }
+                if (entry.getValue() == null) continue;
+                String name = entry.getValue().getName().trim().toLowerCase();
+                if (name.equals(needle)) out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
+                else if (name.contains(needle)) partial.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
             }
         }
-        
+
+        out.addAll(partial);
         return out;
     }
     

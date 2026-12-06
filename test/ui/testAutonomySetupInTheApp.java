@@ -195,4 +195,90 @@ public class testAutonomySetupInTheApp
             assertEquals(setup.station("BottomMainC").getPriority(), was, "reading works, and nothing was written");
         }
     }
+
+    /**
+     * Each of the Auto tab's handlers is there, and each slider or box, let go, writes its own setting to the running
+     * railway: the minutes as seconds and the speed reduction as a fraction.
+     *
+     * MUTATION: in `AutonomySettingsTab`, the box overload of `letGo` writes `!box.isSelected()`, and each box writes
+     * the other value.
+     */
+    @Test(timeOut = 120000)
+    public void testEachSettingLetGoWritesItsOwnValue() throws Exception
+    {
+        Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
+
+        for (String name : new String[] {"autoRouteList", "toggleSpecifiedRoutes", "maxActiveTrains", "maximumLatency",
+            "turnOnFunctionsOnDeparture", "turnOffFunctionsOnArrival", "atomicRoutes", "preArrivalSpeedReduction",
+            "defaultLocSpeed", "maxDelay", "maxLocInactiveSeconds", "minDelay"})
+        {
+            assertNotNull(Reflect.method(tab.getClass(), name + "MouseReleased", java.awt.event.MouseEvent.class), name);
+        }
+
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+
+        Layout railway = model.getAutoLayout();
+        int moved = letGo(tab, "maxDelay", railway.getMaxDelay());
+
+        assertEquals(railway.getMaxDelay(), moved, "the maximum delay");
+        moved = letGo(tab, "minDelay", railway.getMinDelay());
+        assertEquals(railway.getMinDelay(), moved, "the minimum delay");
+        moved = letGo(tab, "maxActiveTrains", railway.getMaxActiveTrains());
+        assertEquals(railway.getMaxActiveTrains(), moved, "the trains at once");
+        moved = letGo(tab, "defaultLocSpeed", railway.getDefaultLocSpeed());
+        assertEquals(railway.getDefaultLocSpeed(), moved, "the default speed");
+        moved = letGo(tab, "maxLocInactiveSeconds", railway.getMaxLocInactiveSeconds() / 60);
+        assertEquals(railway.getMaxLocInactiveSeconds(), 60 * moved, "the inactive seconds");
+        moved = letGo(tab, "preArrivalSpeedReduction", (int) Math.round(railway.getPreArrivalSpeedReduction() * 100));
+        assertEquals(railway.getPreArrivalSpeedReduction(), moved / 100.0, 1e-12, "the pre-arrival speed reduction");
+
+        for (int twice = 0; twice < 2; twice++)
+        {
+            boolean ticked = tick(tab, "turnOnFunctionsOnDeparture");
+
+            assertEquals(railway.isTurnOnFunctionsOnDeparture(), ticked, "departure");
+            ticked = tick(tab, "turnOffFunctionsOnArrival");
+            assertEquals(railway.isTurnOffFunctionsOnArrival(), ticked, "arrival");
+        }
+    }
+
+    /** Moves the slider `name` to a value other than `now`, at or under the maximum delay, lets it go and answers it. */
+    private static int letGo(Object tab, String name, int now) throws Exception
+    {
+        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(TrainControlUI.class, ui, name);
+        int ceiling = "minDelay".equals(name) ? model.getAutoLayout().getMaxDelay() : slider.getMaximum();
+        int value = now < ceiling ? now + 1 : now - 1;
+        java.lang.reflect.Method release = Reflect.method(tab.getClass(), name + "MouseReleased",
+            java.awt.event.MouseEvent.class);
+
+        assertTrue(value != now && value >= slider.getMinimum() && value <= ceiling, "precondition: " + name + " moves");
+
+        Components.onTheEventThread(() ->
+        {
+            slider.setValue(value);
+            release.invoke(tab, (Object) null);
+            return null;
+        });
+
+        return value;
+    }
+
+    /** Flips the box `name`, lets it go and answers whether it is now ticked. */
+    private static boolean tick(Object tab, String name) throws Exception
+    {
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox) Reflect.get(TrainControlUI.class, ui, name);
+        java.lang.reflect.Method release = Reflect.method(tab.getClass(), name + "MouseReleased",
+            java.awt.event.MouseEvent.class);
+
+        return Components.onTheEventThread(() ->
+        {
+            box.setSelected(!box.isSelected());
+            release.invoke(tab, (Object) null);
+            return box.isSelected();
+        });
+    }
 }
