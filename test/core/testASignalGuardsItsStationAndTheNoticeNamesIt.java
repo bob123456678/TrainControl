@@ -349,8 +349,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         // As a loaded file has it, past the setter.
         java.lang.reflect.Field field =
             Reflect.field(org.traincontrol.automationui.AutonomyCompanionStore.class, "entrySignals");
-        ((java.util.Map<TileKey, java.util.List<TileKey>>) field.get(session.getStore()))
-            .put(station, new java.util.ArrayList<>(Arrays.asList(signal)));
+        ((java.util.Map<TileKey, java.util.List<Object>>) field.get(session.getStore()))
+            .put(station, new java.util.ArrayList<>(session.getGuards(station, false)));
 
         boolean warned = false;
 
