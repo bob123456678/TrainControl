@@ -1,0 +1,656 @@
+package ui;
+
+import java.lang.reflect.Field;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.SwingUtilities;
+import static org.testng.Assert.*;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.Reflect;
+
+/**
+ * `MarklinControlStation.getAutonomySetup()` with the window open (FR-327): the facade writes the window's own setup,
+ * so the editor reads what a script wrote, and a save rebuilds the running railway with the new settings.  Writes wait
+ * while the editor is on its way or a run holds the setup.  On the sandbox copy of test/test_layout.
+ */
+public class testAutonomySetupInTheApp
+{
+    private static support.SettingsFixture fixture;
+    private static MarklinControlStation model;
+    private static TrainControlUI ui;
+
+    @BeforeClass
+    public static void setUpClass() throws Exception
+    {
+        fixture = support.SettingsFixture.open();
+        model = fixture.model;
+        ui = fixture.ui;
+        model.setNetworkCommState(false);
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void tearDownClass() throws Exception
+    {
+        try
+        {
+            if (fixture != null) fixture.shutDown();
+        }
+        finally
+        {
+            if (fixture != null) fixture.closeSandbox();
+        }
+    }
+
+    /**
+     * A script's station row and globals are in the editor's session at once; after save the running railway is
+     * rebuilt from the setup and carries them (the configuration path, D372 C).
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.saved`, skip the rebuild and the railway keeps its old settings.
+     */
+    @Test(timeOut = 120000)
+    public void testASaveCarriesTheSettingsIntoTheRailway() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+
+        setup.station("BottomMainC").setMaxTrainLength(30);
+        setup.setDefaultLocSpeed(40);
+        setup.setPrioritizeAfterMinutes(2);
+
+        AutonomySession session = ui.getAutonomySession();
+
+        assertEquals(session.getGlobal("defaultLocSpeed"), "40", "the editor's session does not have the write");
+
+        setup.save();
+        Components.settle();
+
+        Layout railway = model.getAutoLayout();
+
+        assertEquals(railway.getDefaultLocSpeed(), 40, "the rebuilt railway does not carry the default speed");
+        assertEquals(railway.getMaxLocInactiveSeconds(), 120, "the rebuilt railway does not carry the minutes");
+        assertFalse(session.pointNamesFor("BottomMainC").isEmpty(), "precondition: BottomMainC is a point");
+
+        for (String copy : session.pointNamesFor("BottomMainC"))
+        {
+            Point point = railway.getPoint(copy);
+
+            assertNotNull(point, copy + " is not on the rebuilt railway");
+            assertEquals(point.getMaxTrainLength(), Integer.valueOf(30), copy + " does not carry the maximum length");
+        }
+
+        assertEquals(model.getAutonomySetup().station("BottomMainC").getMaxTrainLength(), 30);
+    }
+
+    /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */
+    private static void builtThenSlid(int percent) throws Exception
+    {
+        Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
+        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(TrainControlUI.class, ui, "defaultLocSpeed");
+        java.lang.reflect.Method release = Reflect.method(tab.getClass(), "defaultLocSpeedMouseReleased",
+            java.awt.event.MouseEvent.class);
+
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            slider.setValue(percent);
+            release.invoke(tab, (Object) null);
+            return null;
+        });
+
+        assertEquals(model.getAutoLayout().getDefaultLocSpeed(), percent, "precondition: the tab wrote the railway");
+    }
+
+    /**
+     * The user moves a global on the Autonomy tab; a script reads it, sets another from it and saves; the railway
+     * keeps both.
+     *
+     * MUTATION: in `AutonomySetup.global`, skip `host.foldTheRailway()` and the script reads the setup's old speed.
+     */
+    @Test(timeOut = 120000)
+    public void testATabChangeIsReadAndKeptThroughAScriptsSave() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        int moved = setup.getDefaultLocSpeed() == 55 ? 66 : 55;
+
+        builtThenSlid(moved);
+
+        int read = setup.getDefaultLocSpeed();
+        assertEquals(read, moved, "the script read the setup's old speed, not the tab's");
+
+        setup.setPrioritizeAfterMinutes(read / 11);
+        setup.save();
+        Components.settle();
+
+        assertEquals(model.getAutoLayout().getDefaultLocSpeed(), moved, "the tab's speed was lost");
+        assertEquals(model.getAutoLayout().getMaxLocInactiveSeconds(), moved / 11 * 60, "the script's minutes were lost");
+    }
+
+    /**
+     * A script's write made after the user moved the same slider wins on save.
+     *
+     * MUTATION: in `AutonomySetup.putGlobal`, skip `host.foldTheRailway()` and the save folds the tab's older speed over
+     * the script's.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsWriteOutlivesAnEarlierTabChange() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+
+        builtThenSlid(model.getAutoLayout().getDefaultLocSpeed() == 60 ? 61 : 60);
+
+        setup.setDefaultLocSpeed(45);
+        setup.save();
+        Components.settle();
+
+        assertEquals(model.getAutoLayout().getDefaultLocSpeed(), 45, "the tab's older speed won over the script's");
+    }
+
+    /** Ends a wait that can never finish; no claim depends on it being short. */
+    private static final int HANG_GUARD_SECONDS = 30;
+
+    /**
+     * The railway built from the setup, then `first` run while a path search holds its monitor; whether `then`, put on
+     * the event thread after it, ran while the monitor was still held. The latch is the signal, not a clock.
+     */
+    private static boolean answeredWhileASearchHolds(Callable<?> first, Runnable then) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+        // The rebuild queues a repaint that reads the railway; let it finish before the monitor is held
+        Components.settle();
+
+        CountDownLatch ran = new CountDownLatch(1);
+        return Components.withTheMonitorHeld(model.getAutoLayout(), () ->
+        {
+            first.call();
+            SwingUtilities.invokeLater(() ->
+            {
+                then.run();
+                ran.countDown();
+            });
+            return ran.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS);
+        });
+    }
+
+    /**
+     * A script's read off the event thread, while a path search holds the railway, waits for it there: the window
+     * stays free, and the read comes back with the railway's speed once the search lets go (OB-192).
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, call `settingsAtRest` inside `withTheWindow`, on
+     * the event thread, and the window waits for the search.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsReadWaitsForASearchOffTheEventThread() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AtomicInteger read = new AtomicInteger(-1);
+        Thread script = new Thread(() -> read.set(setup.getDefaultLocSpeed()), "a script");
+
+        assertTrue(answeredWhileASearchHolds(() ->
+        {
+            script.start();
+            assertTrue(Components.waitFor(() -> script.getState() == Thread.State.BLOCKED
+                || script.getState() == Thread.State.WAITING, HANG_GUARD_SECONDS * 1000),
+                "precondition: the script's read waits");
+            return null;
+        }, () -> { }), "the event thread waited for the search's railway on a script's read");
+
+        script.join(HANG_GUARD_SECONDS * 1000);
+        assertEquals(read.get(), model.getAutoLayout().getDefaultLocSpeed(), "the script's read did not come back");
+    }
+
+    /**
+     * A script's read on the event thread while autonomy is busy does not wait for the railway: it reads the saved
+     * settings (OB-192).
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, drop the busy event thread from the early return
+     * and the read waits for the search.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsReadOnABusyEventThreadReadsTheSavedSettings() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        int saved = setup.getDefaultLocSpeed();
+        AtomicInteger read = new AtomicInteger(-1);
+
+        try
+        {
+            assertTrue(answeredWhileASearchHolds(() ->
+            {
+                flag("stagingFlowActive", true);
+                return null;
+            }, () -> read.set(setup.getDefaultLocSpeed())), "a script's read on the busy event thread waited");
+        }
+        finally
+        {
+            flag("stagingFlowActive", false);
+        }
+
+        assertEquals(read.get(), saved, "the read on the busy event thread is not the saved speed");
+    }
+
+    private static void flag(String name, boolean on) throws Exception
+    {
+        Field field = TrainControlUI.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.setBoolean(ui, on);
+    }
+
+    /**
+     * `write` is refused while the editor is on its way, then while a run (Return Home planning here) holds the setup,
+     * each with the window's own sentence; `unchanged` checks, by reading, that nothing was written.
+     */
+    private static void refusedWhileTheEditorOrARun(Runnable write, Runnable unchanged) throws Exception
+    {
+        String[] fields = {"editorOnItsWay", "stagingFlowActive"};
+        String[] keys = {"autosetup.ui.menuEditorOpen", "ui.main.errorNoEditsWhileRunning"};
+
+        for (int i = 0; i < fields.length; i++)
+        {
+            flag(fields[i], true);
+
+            try
+            {
+                write.run();
+                fail("a write went through while " + fields[i]);
+            }
+            catch (IllegalStateException e)
+            {
+                assertEquals(e.getMessage(), I18n.t(keys[i]));
+            }
+            finally
+            {
+                flag(fields[i], false);
+            }
+
+            unchanged.run();
+        }
+    }
+
+    /**
+     * A write waits while the editor is on its way, and while a run holds the setup; reading works in both.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.running`, answer false with a window and the write during the run
+     * goes through.
+     */
+    @Test(timeOut = 120000)
+    public void testWritesWaitForTheEditorAndForARun() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+
+        refusedWhileTheEditorOrARun(() -> c.setPriority(was + 5),
+            () -> assertEquals(c.getPriority(), was, "reading works, and nothing was written"));
+    }
+
+    /**
+     * Adding and removing a guard wait while the editor is on its way and while a run holds the setup, with the same
+     * sentences.
+     *
+     * MUTATION: in `AutonomySetup.answer`, apply `write` to `session` instead of `editable()` and the guard is added
+     * while the editor is on its way.
+     */
+    @Test(timeOut = 120000)
+    public void testAGuardWaitsForTheEditorAndForARun() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        c.addExitGuard(1998);
+        java.util.List<String> was = c.getExitGuards();
+
+        try
+        {
+            refusedWhileTheEditorOrARun(() -> c.addExitGuard(1999),
+                () -> assertEquals(c.getExitGuards(), was, "a guard was added"));
+            refusedWhileTheEditorOrARun(() -> c.removeExitGuard(1998),
+                () -> assertEquals(c.getExitGuards(), was, "a guard was removed"));
+        }
+        finally
+        {
+            c.removeExitGuard(1998);
+        }
+    }
+
+    /**
+     * A script's write from its own thread is made on the event thread, where the window reads the session: while the
+     * event thread is busy the script waits and the session is unchanged; once it is free the write is there.  The
+     * latch holds the event thread, not a clock.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.write`, run `task.get()` with the window too and the write lands
+     * while the event thread is busy.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsWriteIsMadeOnTheEventThread() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+
+        withTheEventThreadHeld(() -> null, new Thread(() -> c.setPriority(was + 7), "a script"),
+            () -> assertEquals(priorityInTheWindow("BottomMainC"), was, "the script wrote the session off the event thread while it was busy"));
+
+        assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
+        c.setPriority(was);
+    }
+
+    /** A station's priority in the window's session, read here, without waiting for a held event thread. */
+    private static int priorityInTheWindow(String station)
+    {
+        AutonomySession session = ui.autonomySession();
+        for (TileKey tile : session.getStore().getNamedTiles())
+        {
+            Object value = session.getPointProperty(tile, "priority");
+            if (station.equals(session.getStore().getPointName(tile))) return value instanceof Number ? ((Number) value).intValue() : 0;
+        }
+        throw new IllegalStateException("no square named " + station);
+    }
+
+    /**
+     * A script's read from its own thread is made on the event thread as a write is, so an edit there cannot change
+     * the squares it walks: while the event thread is busy the read waits; once it is free the read answers (FR-327).
+     *
+     * MUTATION: in `AutonomySetup.read`, apply `read` on the caller's thread and the read answers while the event
+     * thread is busy.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsReadIsMadeOnTheEventThread() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AtomicReference<List<String>> names = new AtomicReference<>();
+        AtomicInteger priority = new AtomicInteger(-1);
+
+        withTheEventThreadHeld(() -> null, new Thread(() ->
+        {
+            names.set(setup.getStationNames());
+            priority.set(setup.station("BottomMainC").getPriority());
+        }, "a script"), () -> assertNull(names.get(), "the script read the session off the event thread while it was busy"));
+
+        assertTrue(names.get() != null && names.get().contains("BottomMainC"), "the script's read did not answer: " + names.get());
+        assertEquals(priority.get(), priorityInTheWindow("BottomMainC"), "the script's station read is not the window's");
+    }
+
+    /**
+     * Runs `first` on the event thread and holds it there; starts `script` and, once it waits or is done, runs
+     * `check`; then lets the event thread go and waits for the script.
+     */
+    private static void withTheEventThreadHeld(Callable<?> first, Thread script, Runnable check) throws Exception
+    {
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch letGo = new CountDownLatch(1);
+
+        SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                first.call();
+                held.countDown();
+                letGo.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS);
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        try
+        {
+            assertTrue(held.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS), "precondition: the event thread is held");
+            script.start();
+            assertTrue(Components.waitFor(() -> script.getState() == Thread.State.WAITING
+                || script.getState() == Thread.State.TERMINATED, HANG_GUARD_SECONDS * 1000),
+                "precondition: the script's call waits or is done");
+            check.run();
+        }
+        finally
+        {
+            letGo.countDown();
+        }
+
+        script.join(HANG_GUARD_SECONDS * 1000);
+    }
+
+    /**
+     * A script's guard on a drawn signal's address is the one the guard window's typed entry gives: picked on the
+     * signal's square in the window's session; after save the rebuilt railway names it at the station.
+     *
+     * MUTATION: in `AutonomySetup.Station.addGuard`, use `new GuardSignal(address, protocol, null)` for
+     * `session.typedGuard` and the guard has no square.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsGuardIsTheEditorsAndTheRailways() throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station c = setup.station("BottomMainC");
+        TileKey signal = null;
+        LayoutDiagramComponent drawn = null;
+
+        for (String page : model.getLayoutListByName())
+        {
+            for (LayoutDiagramComponent each : model.getLayout(page).getAll())
+            {
+                String label = new GuardSignal(each.getAddress(), each.getProtocol(), null).label();
+                if (signal == null && AutonomySession.isPairableSignal(each) && each.getAddress() > 0
+                    && session.squaresOf(new GuardSignal(each.getAddress(), each.getProtocol(), null)).size() == 1
+                    && !c.getExitGuards().contains(label) && !c.getEntryGuards().contains(label))
+                {
+                    signal = new TileKey(page, each.getX(), each.getY());
+                    drawn = each;
+                }
+            }
+        }
+
+        assertNotNull(drawn, "precondition: test_layout draws a signal on one square that guards nothing at BottomMainC");
+        GuardSignal guard = new GuardSignal(drawn.getAddress(), drawn.getProtocol(), null);
+        c.addExitGuard(drawn.getAddress());
+        setup.save();
+        Components.settle();
+
+        TileKey tile = null;
+        for (TileKey each : session.getStore().getNamedTiles())
+        {
+            if ("BottomMainC".equals(session.getStore().getPointName(each))) tile = each;
+        }
+
+        boolean onTheSquare = false;
+        for (GuardSignal each : session.getGuards(tile, false)) onTheSquare |= signal.equals(each.square);
+        assertTrue(onTheSquare, "the window's session has no guard on " + signal + ": " + c.getExitGuards());
+
+        for (String copy : session.pointNamesFor("BottomMainC"))
+        {
+            assertTrue(model.getAutoLayout().getPoint(copy).getProtectingSignals().contains(guard.accessoryName()),
+                copy + " is not guarded by " + guard.accessoryName() + " on the rebuilt railway");
+        }
+    }
+
+    /**
+     * Each of the Auto tab's handlers is there, and each slider or box, let go, writes its own setting to the running
+     * railway: the minutes as seconds and the speed reduction as a fraction.
+     *
+     * MUTATION: in `AutonomySettingsTab`, the box overload of `letGo` writes `!box.isSelected()`, and each box writes
+     * the other value.
+     */
+    @Test(timeOut = 120000)
+    public void testEachSettingLetGoWritesItsOwnValue() throws Exception
+    {
+        Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
+
+        for (String name : new String[] {"autoRouteList", "toggleSpecifiedRoutes", "maxActiveTrains", "maximumLatency",
+            "turnOnFunctionsOnDeparture", "turnOffFunctionsOnArrival", "atomicRoutes", "preArrivalSpeedReduction",
+            "defaultLocSpeed", "maxDelay", "maxLocInactiveSeconds", "minDelay"})
+        {
+            assertNotNull(Reflect.method(tab.getClass(), name + "MouseReleased", java.awt.event.MouseEvent.class), name);
+        }
+
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+
+        Layout railway = model.getAutoLayout();
+        int moved = letGo(tab, "maxDelay", railway.getMaxDelay());
+
+        assertEquals(railway.getMaxDelay(), moved, "the maximum delay");
+        moved = letGo(tab, "minDelay", railway.getMinDelay());
+        assertEquals(railway.getMinDelay(), moved, "the minimum delay");
+        moved = letGo(tab, "maxActiveTrains", railway.getMaxActiveTrains());
+        assertEquals(railway.getMaxActiveTrains(), moved, "the trains at once");
+        moved = letGo(tab, "defaultLocSpeed", railway.getDefaultLocSpeed());
+        assertEquals(railway.getDefaultLocSpeed(), moved, "the default speed");
+        moved = letGo(tab, "maxLocInactiveSeconds", railway.getMaxLocInactiveSeconds() / 60);
+        assertEquals(railway.getMaxLocInactiveSeconds(), 60 * moved, "the inactive seconds");
+        moved = letGo(tab, "preArrivalSpeedReduction", (int) Math.round(railway.getPreArrivalSpeedReduction() * 100));
+        assertEquals(railway.getPreArrivalSpeedReduction(), moved / 100.0, 1e-12, "the pre-arrival speed reduction");
+
+        for (int twice = 0; twice < 2; twice++)
+        {
+            boolean ticked = tick(tab, "turnOnFunctionsOnDeparture");
+
+            assertEquals(railway.isTurnOnFunctionsOnDeparture(), ticked, "departure");
+            ticked = tick(tab, "turnOffFunctionsOnArrival");
+            assertEquals(railway.isTurnOffFunctionsOnArrival(), ticked, "arrival");
+        }
+    }
+
+    /** Moves the slider `name` to a value other than `now`, at or under the maximum delay, lets it go and answers it. */
+    private static int letGo(Object tab, String name, int now) throws Exception
+    {
+        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(TrainControlUI.class, ui, name);
+        int ceiling = "minDelay".equals(name) ? model.getAutoLayout().getMaxDelay() : slider.getMaximum();
+        int value = now < ceiling ? now + 1 : now - 1;
+        java.lang.reflect.Method release = Reflect.method(tab.getClass(), name + "MouseReleased",
+            java.awt.event.MouseEvent.class);
+
+        assertTrue(value != now && value >= slider.getMinimum() && value <= ceiling, "precondition: " + name + " moves");
+
+        Components.onTheEventThread(() ->
+        {
+            slider.setValue(value);
+            release.invoke(tab, (Object) null);
+            return null;
+        });
+
+        return value;
+    }
+
+    /** Flips the box `name`, lets it go and answers whether it is now ticked. */
+    private static boolean tick(Object tab, String name) throws Exception
+    {
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox) Reflect.get(TrainControlUI.class, ui, name);
+        java.lang.reflect.Method release = Reflect.method(tab.getClass(), name + "MouseReleased",
+            java.awt.event.MouseEvent.class);
+
+        return Components.onTheEventThread(() ->
+        {
+            box.setSelected(!box.isSelected());
+            release.invoke(tab, (Object) null);
+            return box.isSelected();
+        });
+    }
+
+    /**
+     * A setup a script keeps follows the window's session: after a page refresh resets it, the held setup's write and
+     * `save` land in the window's setup and on disk, beside what the window saved meanwhile.
+     *
+     * MUTATION: in `MarklinControlStation.getAutonomySetup`, pass `AutonomySetup.over` the session fetched once, and
+     * the held setup writes the dropped session.
+     */
+    @Test(timeOut = 240000)
+    public void testASetupHeldAcrossAPageRefreshStillWritesTheWindowsSetup() throws Exception
+    {
+        AutonomySetup held = model.getAutonomySetup();
+        AutonomySession before = ui.getAutonomySession();
+        int b = held.station("BottomMainB").getPriority();
+        int c = held.station("BottomMainC").getPriority();
+
+        final CountDownLatch done = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> ui.layoutEditingComplete(done::countDown));
+        assertTrue(done.await(180, TimeUnit.SECONDS), "precondition: the page refresh never finished");
+        Components.settle();
+        assertNotSame(Components.onTheEventThread(() -> ui.getAutonomySession()), before,
+            "precondition: the page refresh did not reset the session");
+
+        AutonomySetup fresh = model.getAutonomySetup();
+        fresh.station("BottomMainB").setPriority(b + 5);
+        fresh.save();
+        Components.settle();
+
+        held.station("BottomMainC").setPriority(c + 7);
+        held.save();
+        Components.settle();
+
+        AutonomySetup window = model.getAutonomySetup();
+        AutonomySession disk = new AutonomySession(new java.io.File(ui.localLayoutPath()));
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages = new java.util.ArrayList<>();
+        for (String name : model.getLayoutListByName()) pages.add(model.getLayout(name));
+        disk.open(pages);
+        int diskB = -1;
+        int diskC = -1;
+        for (TileKey tile : disk.getStore().getNamedTiles())
+        {
+            Object value = disk.getPointProperty(tile, "priority");
+            int number = value instanceof Number ? ((Number) value).intValue() : 0;
+            if ("BottomMainB".equals(disk.getStore().getPointName(tile))) diskB = number;
+            if ("BottomMainC".equals(disk.getStore().getPointName(tile))) diskC = number;
+        }
+        String facts = "wanted B=" + (b + 5) + " C=" + (c + 7)
+            + "; window B=" + window.station("BottomMainB").getPriority() + " C=" + window.station("BottomMainC").getPriority()
+            + "; disk B=" + diskB + " C=" + diskC
+            + "; held reads B=" + held.station("BottomMainB").getPriority() + " C=" + held.station("BottomMainC").getPriority();
+        assertTrue(window.station("BottomMainC").getPriority() == c + 7 && diskB == b + 5 && diskC == c + 7
+            && held.station("BottomMainB").getPriority() == b + 5, "the held setup did not follow the window's: " + facts);
+
+        window.station("BottomMainB").setPriority(b);
+        window.station("BottomMainC").setPriority(c);
+        window.save();
+        Components.settle();
+    }
+
+    /**
+     * A script's first `getAutonomySetup` while the window has no session (as between a reset and the next request)
+     * builds it on the event thread, never on the script's.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.session`, call `ui.getAutonomySession()` directly, not through
+     * `write`, and the script builds the session while the event thread is held.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsFirstSetupBuildsTheSessionOnTheEventThread() throws Exception
+    {
+        AutonomySession was = ui.autonomySession();
+        java.util.concurrent.atomic.AtomicReference<AutonomySetup> got = new java.util.concurrent.atomic.AtomicReference<>();
+
+        withTheEventThreadHeld(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
+        }, new Thread(() -> got.set(model.getAutonomySetup()), "a script"),
+            () -> assertNull(ui.autonomySession(), "the script built the window's session off the event thread"));
+
+        assertNotNull(got.get(), "the script got no setup once the event thread was free");
+        assertNotNull(ui.autonomySession(), "the script's call did not build the window's session");
+        // The window's parts still hold the session dropped above: it goes back
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", was);
+            return null;
+        });
+    }
+}

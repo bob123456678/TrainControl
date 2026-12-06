@@ -32,7 +32,8 @@ public class testEditorSurfaceRules
     /** The form of `openLayoutEditor` that holds the refusals; the overloads above it begin with the same words. */
     private static final String OPEN_LAYOUT_EDITOR = "private void openLayoutEditor(String page, Boolean autonomy,"
         + "\n        final org.traincontrol.automationui.TileGraph.TileKey reveal, boolean remember,"
-        + "\n        final java.util.List<org.traincontrol.automationui.TileGraph.TileKey> outline)";
+        + "\n        final java.util.List<org.traincontrol.automationui.TileGraph.TileKey> outline,"
+        + "\n        final java.util.function.Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)";
 
     /**
      * In the autonomy editor Change Direction appears even when the square holds one facing: "no item" reads as a fault,
@@ -2462,7 +2463,7 @@ public class testEditorSurfaceRules
      * offered (OB-083), nor a caption pointing AT it; every stored entry is offered whatever the filters say, or OK
      * deletes it; the check box has text even for carried entries whose square lost its name.  Source-level: modal.
      *
-     * MUTATION: in `AutonomyEditorPanel.promptBlockingPoints`, the check-box label back to
+     * MUTATION: in `EditorPrompts.promptBlockingPoints`, the check-box label back to
      * `session.getStore().getPointName(tile)`; the `&& !already.contains(tile)` qualifier dropped from the self-caption
      * filter in EditorPrompts (the whole statement is the needle).
      */
@@ -3570,6 +3571,26 @@ public class testEditorSurfaceRules
             "the refresh comes after the menu is built, which is the same as not refreshing at all");
     }
 
+
+    /**
+     * The tool's copy runs under the editor's monitor, as the selection's other edits do: its one caller,
+     * `executeTool`, is `synchronized`.  Read rather than run.
+     *
+     * MUTATION: drop `synchronized` from `LayoutEditor.executeTool`, and this fails.
+     */
+    @Test
+    public void testTheToolsCopyHoldsTheEditorsLock() throws Exception
+    {
+        assertTrue(java.lang.reflect.Modifier.isSynchronized(LayoutEditor.class
+            .getMethod("executeTool", org.traincontrol.gui.LayoutLabel.class).getModifiers()),
+            "executeTool no longer holds the editor's monitor around the copy");
+
+        assertTrue(codeOf("public void executeTool(LayoutLabel label)").contains("selectionOps.execCopy("),
+            "executeTool no longer copies through the selection, so this reads the wrong door");
+
+        assertEquals(SourceOf.occurrences("selectionOps.execCopy("), 1,
+            "the selection's copy has a caller besides executeTool, which may not hold the editor's monitor");
+    }
 
     /**
      * A cut asks for no autonomy setup it is not going to tell (OB-236): `deleteSelection` reads the session only when

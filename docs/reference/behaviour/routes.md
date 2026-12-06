@@ -74,8 +74,15 @@ A station can be paired with signals of two kinds, each set up from the station'
 editor through the same dialog. The dialog is a list that opens over Station Settings (FR-283). It offers **Click It on the
 Diagram**, where a click on a signal adds it and ends the pick with the list back, a click that is not a signal keeps the
 pick on, and a right-click or Escape brings the list back with no menu, as for Unavailable while (OB-562), and **Enter Its
-Address...** for several signals at once, separated by commas. A signal on another page, as one typed by address may be,
-names that page in its row and notices (D364). The red X at the end of each row, or Delete or Backspace on a selected row, takes one off, and
+Address...** for several signals at once, separated by commas or spaces, a protocol after an address ("88 DCC"; a bare
+address takes the protocol of the signals on the diagram carrying it, MM2 where none or both do). Any address is taken,
+on the diagram or not; a switch's, on any page or in the accessory list, with a warning that it will be switched as the
+station fills and empties (FR-326). Only a signal with an address can be clicked: during the pick one without is gray,
+and the list's (i) says why. Each row names the guard by address ("Signal 88", "Signal 88 DCC") and its squares on the
+station's page, or else on the first page carrying that address and protocol, naming a page that is not the station's
+(D364), then counts the rest ("Signal 81, at 2,2 and 10,10, and 9 more on other pages"; D376); hovering the count lists
+every square page by page. A guard on no square reads not on the diagram. The diagram's outline marks every such square;
+during the pick, clicking another of them says the signal is already on the list. The red X at the end of each row, or Delete or Backspace on a selected row, takes one off, and
 **Done** closes the list. Each station may hold several signals, because a platform reachable from
 two ends needs one on each approach. Each item says what its guard does in a tooltip (OB-293; Adam: *"add brief tooltips on what
 entry guards and exit guards are"*).
@@ -143,8 +150,23 @@ where it may; *"if the guard signal is not on a path leading to the chosen stati
   the station's own track, past a terminus's sensor, that is what such a signal is for).
 
 An exit guard commanded only by routes out of its station is its exit signal, and gets none. Where the guards are is
-otherwise the operator's. Both are dropped with the station when it stops being one, and a pairing whose signal tile has
-gone is dropped when the setup is reconciled and reported by the editor's gone-signal notice.
+otherwise the operator's. Both are dropped with the station when it stops being one.
+
+**A guard is kept by its signal's address and protocol** (FR-326; Adam: *"We should just save it by address, and then
+show where that address is on the diagram(s)"*, and *"only addresses should matter, ultimately...either it's on the path
+or it isn't."*). The square it was picked on is kept for show, and gives the address only where none is recorded (an
+older setup). The run commands each address once, however many squares carry it, whether or not its page is in the
+build; an address the program has no accessory for yet gets one when the run reads the setup, as a route command's does
+(D380). A guard's square deleted is cleared from it, so a signal drawn there later is not the guard; the guard keeps its
+address, is not reported dropped, and the setup check lists it as not on the diagram, as information. A signal's address
+or protocol edited in the track diagram editor carries every guard picked on its square with it, with a warning where
+the new address is a switch's, which the guard then throws (D381). The file keeps the
+square lists `stationSignals` and `entrySignals` every earlier version reads, and adds `stationSignalAddresses` and
+`entrySignalAddresses` (address, protocol and square per guard), which an older build keeps untouched. A square list
+that no longer matches the squares recorded with the addresses was changed by an older build, and is taken, its
+addresses read from the diagram. A square an older build gave another address gives its guard that address (D382).
+A guard known by its square alone that carries no accessory with an address is the one
+the gone-signal notice reports.
 
 ## 7b. Routes that come from a file, and the pause between their commands
 

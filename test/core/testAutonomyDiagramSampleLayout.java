@@ -31,6 +31,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.file.CS2File;
 import support.Reflect;
+import static support.Fixtures.underTurkish;
 import static support.Diagrams.wireAccessories;
 import static support.Diagrams.accessory;
 
@@ -994,6 +995,37 @@ public class testAutonomyDiagramSampleLayout
             assertTrue(names.contains(edge.getString("start")), "edge from unknown Point");
             assertTrue(names.contains(edge.getString("end")), "edge to unknown Point");
         }
+    }
+
+    /**
+     * The built railway's settings are written in plain letters under a Turkish language setting, and read back
+     * (final316 B2).
+     *
+     * MUTATION: lowercase with the default locale in `AutonomyBuilder.build`, and this fails.
+     */
+    @Test
+    public void testTheBuiltSettingsReadBackUnderATurkishSetting() throws Exception
+    {
+        Set<String> states = new HashSet<>();
+
+        underTurkish(() ->
+        {
+            for (Object edge : new JSONObject(new AutonomyBuilder(reducer, null).build()).getJSONArray("edges"))
+            {
+                JSONArray commands = ((JSONObject) edge).optJSONArray("commands");
+
+                for (int i = 0; commands != null && i < commands.length(); i++)
+                {
+                    String state = commands.getJSONObject(i).getString("state");
+                    assertNotNull(org.traincontrol.base.Accessory.stringToAccessorySetting(state), state);
+                    states.add(state);
+                }
+            }
+
+            return null;
+        });
+
+        assertTrue(states.contains("straight"), "no setting written as straight: " + states);
     }
 
     /**

@@ -15,6 +15,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
@@ -38,6 +39,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.Mouse;
 import support.Reflect;
 import support.WireRecorder;
 import support.WireRecorder.Sent;
@@ -389,7 +391,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         AbstractButton paste = pageMenuItem(I18n.t("page.ui.menuPasteMappings"));
 
-        List<String> asked = answering(I18n.t("ui.yes"), () -> SwingUtilities.invokeLater(paste::doClick));
+        List<String> asked = answering(I18n.t("ui.yes"), () -> Mouse.choose((JMenuItem) paste));
 
         assertEquals(asked.size(), 1, "Paste Mappings asked nothing: " + asked);
 
@@ -413,7 +415,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         AbstractButton paste = pageMenuItem(I18n.t("page.ui.menuPasteMappings"));
 
-        List<String> asked = answering(I18n.t("ui.no"), () -> SwingUtilities.invokeLater(paste::doClick));
+        List<String> asked = answering(I18n.t("ui.no"), () -> Mouse.choose((JMenuItem) paste));
 
         assertEquals(asked.size(), 1, "Paste Mappings asked nothing: " + asked);
 
@@ -437,7 +439,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.no"))))
         {
-            SwingUtilities.invokeLater(reset::doClick);
+            Mouse.choose((JMenuItem) reset);
 
             assertTrue(answering.awaitAsked(1, WAIT), "Reset Mappings asked nothing");
             assertSame(answering.questions().get(0).owner, ui, "Reset Mappings asks over another window");
@@ -449,7 +451,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         AbstractButton resetAgain = pageMenuItem(I18n.t("page.ui.menuResetCurrentMappings"));
 
-        List<String> yes = answering(I18n.t("ui.yes"), () -> SwingUtilities.invokeLater(resetAgain::doClick));
+        List<String> yes = answering(I18n.t("ui.yes"), () -> Mouse.choose((JMenuItem) resetAgain));
 
         assertEquals(yes.size(), 1, "Reset Mappings asked nothing: " + yes);
 
@@ -514,7 +516,7 @@ public class testMappingPagesAndLocomotiveDoors
 
             AbstractButton paste = pageMenuItem(I18n.t("page.ui.menuPasteMappings"));
 
-            List<String> asked = answering(I18n.t("ui.no"), () -> SwingUtilities.invokeLater(paste::doClick));
+            List<String> asked = answering(I18n.t("ui.no"), () -> Mouse.choose((JMenuItem) paste));
 
             assertTrue(asked.get(0).contains(I18n.f("page.ui.confirmReplaceMappings", I18n.f("page.ui.pageNo", pageQ),
                 I18n.f("page.ui.plainPageName", pageP, name.substring(0, cut) + "..."))),
@@ -1061,7 +1063,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         AbstractButton reset = pageMenuItem(I18n.t("page.ui.menuResetCurrentMappings"));
 
-        answering(I18n.t("ui.yes"), () -> SwingUtilities.invokeLater(reset::doClick));
+        answering(I18n.t("ui.yes"), () -> Mouse.choose((JMenuItem) reset));
 
         Components.settle();
     }
@@ -1105,7 +1107,7 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(waitFor(() -> ui.getButtonLocomotive(button) == loc), "precondition: the key does not hold " + loc);
     }
 
-    /** Opens the page menu with a right-click on the page label and finds an item in it. */
+    /** Right-clicks the page label and finds an item of its menu, for `Mouse.choose`: an open menu hides its question. */
     private static AbstractButton pageMenuItem(String item) throws Exception
     {
         // The page label, or the tab of the page showing where the preference shows page tabs instead: both carry the page
@@ -1145,7 +1147,7 @@ public class testMappingPagesAndLocomotiveDoors
 
         try (Answering answering = Answering.start(message -> message.equals(prompt) ? Answering.type(typed) : null))
         {
-            SwingUtilities.invokeLater(rename::doClick);
+            Mouse.choose((JMenuItem) rename);
 
             assertTrue(answering.awaitAsked(questions, WAIT), "Rename Page asked " + answering.asked());
 
@@ -1183,12 +1185,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         AbstractButton settings = rightClickMenuItem(key, I18n.t("loc.ui.menuEditLocomotive"));
 
-        Components.onTheEventThread(() ->
-        {
-            settings.doClick(0);
-
-            return null;
-        });
+        Mouse.choose((JMenuItem) settings);
 
         assertNotNull(support.SettingsWindow.awaited(), "Locomotive Settings... opened no window");
 

@@ -62,7 +62,10 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         "configureAndLockPath", "getPathValidationFailureCount", "hasShownPathValidationAlert",
 
         // Reached through putTheTrainsBack and moveLocomotive, on the railway that is running
-        "standTheTrainsBack"
+        "standTheTrainsBack",
+
+        // Reads the railway with toJSON, for a fold
+        "settingsAtRest"
     };
 
     /** Classes whose constructor reaches the monitor, so `new X(` is a door too, kept by hand as the list above. */
@@ -107,7 +110,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         ALLOWED.put("AutonomyLocomotiveStatus.java#findPaths",
             "OFF THE EVENT THREAD: AutonomyRenderer, submitted by repaintAutoLocList; its own javadoc"
-            + " says why the search and the legend reads both happen there");
+            + " says why the search happens there");
 
         ALLOWED.put("DestinationTable.java#DestinationTable",
             "OFF THE EVENT THREAD: the constructor asks both tiers, so each `new DestinationTable` is a door of its own,"
@@ -179,10 +182,6 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " findPaths on AutonomyRenderer - so this is the branch for a caller that has no worker,"
             + " and there is none today");
 
-        ALLOWED.put("AutonomyLocomotiveStatus.java#timetableStart",
-            "ON THE EVENT THREAD: the same fallback, for the same reason - findPaths gathers this on"
-            + " the worker and stamps it, and this reads the Layout only when nothing gathered");
-
         ALLOWED.put("AutonomyConfigurationsPanel.java#loadPrepared",
             "ON THE EVENT THREAD: loading a configuration captures the outgoing one first, and"
             + " prepareAutonomyReload has already stopped everything that was moving, so nothing is"
@@ -222,6 +221,12 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         ALLOWED.put("RunningLayoutSync.java#rebuildRunningLayoutFromSetup",
             "ON THE EVENT THREAD: reading the railway's settings at rest, before the rebuild a setup gesture asked for -"
             + " refused while autonomy is busy, as the rebuild is (RSA20-B1)");
+
+        ALLOWED.put("TrainControlUI.java#settingsAtRest",
+            "OFF THE EVENT THREAD: a script's thread, reading the railway for AutonomySetup's fold before a global is"
+            + " read or written (FR-327); only the result goes to the event thread.  On it: the rebuild, listed at"
+            + " RunningLayoutSync.java#rebuildRunningLayoutFromSetup, and a script there only while autonomy is not"
+            + " busy, so the window can wait for one search, as at LayoutEditor.java#undoAutonomyEdits");
 
         ALLOWED.put("RunningLayoutSync.java#recordTheTrainsNotPutBack",
             "ON THE EVENT THREAD: the put-back's own step (RSA17-A1), over the layout the rebuild has just built and"
@@ -450,7 +455,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
      * the nearest such line above a call is its member; anonymous classes and lambdas are stepped over.  A call in a
      * field initializer is attributed to the member above it: wrong, and harmless, since the message quotes the line.
      */
-    private static String memberAround(String code, int at)
+    static String memberAround(String code, int at)
     {
         int from = code.lastIndexOf('\n', at) + 1;
 
@@ -471,7 +476,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     }
 
     /** The name a class-member declaration declares, or null where this line is not one. */
-    private static String declaredName(String line)
+    static String declaredName(String line)
     {
         if (line.length() < 6) return null;
 
@@ -505,7 +510,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     }
 
     /** The line a call is on, for a message somebody can act on. */
-    private static String lineAround(String code, int at)
+    static String lineAround(String code, int at)
     {
         int from = code.lastIndexOf('\n', at) + 1;
 

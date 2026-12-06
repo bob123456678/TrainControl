@@ -439,7 +439,6 @@ abstract class StationWindowBase extends JDialog
         if (!stillAbout())
         {
             goAway();
-
             return true;
         }
 
@@ -565,7 +564,6 @@ abstract class StationWindowBase extends JDialog
     static Dimension noWidth(Dimension asked)
     {
         asked.width = 1;
-
         return asked;
     }
 

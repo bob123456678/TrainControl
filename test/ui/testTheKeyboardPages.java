@@ -569,6 +569,44 @@ public class testTheKeyboardPages
     }
 
     /**
+     * The keys Quick Find walks for a name: exact names first, then longer ones that contain it, each in page order,
+     * every key once and a free key skipped; case and outer spaces do not count, and no name finds nothing.
+     *
+     * MUTATION: in `getAllLocButtonMappingsMap`, add a longer name's key to `out` at once instead of after the exact
+     * ones, and page 1's longer name comes first.
+     */
+    @Test
+    public void testTheKeysOfANameListExactNamesFirstThenLongerOnesInPageOrder() throws Exception
+    {
+        put(1, KeyEvent.VK_A, more);
+        put(1, KeyEvent.VK_Q, null);
+        put(2, KeyEvent.VK_B, one);
+        put(3, KeyEvent.VK_C, more);
+        put(4, KeyEvent.VK_D, one);
+
+        assertEquals(keysOf("  kp ONE "), java.util.Arrays.asList("2B", "4D", "1A", "3C"), "exact names, then longer ones");
+        assertEquals(keysOf("MORE "), java.util.Arrays.asList("1A", "3C"), "only longer names");
+        assertEquals(keysOf("no such locomotive"), Collections.emptyList(), "a name nobody holds");
+        assertEquals(keysOf(null), Collections.emptyList(), "no name");
+    }
+
+    /** `getAllLocButtonMappingsMap(name)` as page number and letter, in its order. */
+    private static List<String> keysOf(String name)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> keys = new ArrayList<>();
+
+            for (org.traincontrol.gui.locomotive.LocomotiveButtonSlot slot : ui.getAllLocButtonMappingsMap(name))
+            {
+                keys.add(slot.getPage() + slot.getButton().getText());
+            }
+
+            return keys;
+        });
+    }
+
+    /**
      * Canceling Quick Find goes nowhere and forgets nothing: asking again with nothing typed still repeats the last
      * name.
      *

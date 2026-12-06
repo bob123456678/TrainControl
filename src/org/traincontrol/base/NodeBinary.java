@@ -1,6 +1,7 @@
 package org.traincontrol.base;
 
 import java.util.Objects;
+import java.util.function.BiFunction;
 import org.json.JSONObject;
 
 /**
@@ -42,5 +43,12 @@ public abstract class NodeBinary extends NodeExpression
         jsonObject.put("left", getLeft().toJSON());
         jsonObject.put("right", getRight().toJSON());
         return jsonObject;
+    }
+
+    /** Reads the "left" and "right" conditions of `json` and joins them with `make`, as toJSON wrote them. */
+    static <T extends NodeBinary> T joined(JSONObject json, BiFunction<NodeExpression, NodeExpression, T> make)
+    {
+        return make.apply(NodeExpression.fromJSON(json.getJSONObject("left")),
+            NodeExpression.fromJSON(json.getJSONObject("right")));
     }
 }

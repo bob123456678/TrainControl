@@ -191,6 +191,7 @@ public class NetworkProxy
 
     // Whether the connect's pass, the first sync's with a model, has been asked
     private boolean connectAsked;
+    private final java.util.concurrent.atomic.AtomicBoolean connectBegun = new java.util.concurrent.atomic.AtomicBoolean();
 
     private long askEnded;
 
@@ -756,15 +757,24 @@ public class NetworkProxy
         }
 
         boolean holding;
+        boolean begun;
 
         synchronized (this.overtaken)
         {
-            holding = !this.connectAsked;
+            begun = this.connectBegun.getAndSet(false);
+            holding = begun || !this.connectAsked;
             this.connectAsked = true;
         }
 
-        beginAsk(holding);
+        if (!begun) beginAsk(holding);
         ask(overTcp, epoch, overTcp ? 1 : 2, "network.sensorsSynced", holding);
+    }
+
+    /** Begins the connect's pass before setModel delivers the backlog (D133); a syncSensors must follow to ask it. */
+    public void beginTheConnectPass()
+    {
+        this.learnsDevices = true;
+        if (this.connectBegun.compareAndSet(false, true)) beginAsk(true);
     }
 
     /**

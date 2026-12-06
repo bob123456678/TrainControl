@@ -142,12 +142,6 @@ final class LocomotiveCsvImport
 
         Object[] options = {I18n.t("loc.ui.importCsvButton"), I18n.t("ui.cancel")};
         Duplicates table = duplicates.isEmpty() ? null : new Duplicates(duplicates);
-        // No wider than the main window less the popup's icon and margins (72 scaled); the rest scrolls
-        if (table != null)
-        {
-            int room = ui.isShowing() ? ui.getWidth() : java.awt.Toolkit.getDefaultToolkit().getScreenSize().width;
-            table.table.limitWidth(room - com.formdev.flatlaf.util.UIScale.scale(72));
-        }
         // With nothing to say above the table, the heading starts the popup
         boolean bare = question.isEmpty() && lines.isEmpty();
         Object asked = table == null ? lines.isEmpty() ? question : DetailsArea.message(question, lines)
@@ -155,11 +149,25 @@ final class LocomotiveCsvImport
             (JComponent) Box.createVerticalStrut(bare ? 0 : 6),
             SyncDifferencesWindow.headed(I18n.f("loc.ui.importCsvDuplicates", duplicates.size()),
             I18n.t("loc.ui.importCsvDuplicatesInfo")), (JComponent) Box.createVerticalStrut(6), table.table);
-        if (JOptionPane.showOptionDialog(ui, asked, I18n.t("loc.ui.importCsvTitle"), JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE, null, options, options[0]) != JOptionPane.YES_OPTION)
+        JOptionPane pane = new JOptionPane(asked, JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_OPTION, null, options,
+            options[0]);
+        javax.swing.JDialog popup = pane.createDialog(ui, I18n.t("loc.ui.importCsvTitle"));
+
+        // No wider than the main window: the table gives up what the popup, as packed, is over it; the rest scrolls
+        if (table != null)
         {
-            return;
+            int room = ui.isShowing() ? ui.getWidth() : java.awt.Toolkit.getDefaultToolkit().getScreenSize().width;
+            java.awt.Insets frame = popup.getInsets();
+            table.table.limitWidth(table.table.getPreferredSize().width + frame.left + frame.right - (popup.getWidth() - room));
+            table.table.invalidate();
+            popup.pack();
         }
+
+        pane.selectInitialValue();
+        popup.setVisible(true);
+        popup.dispose();
+
+        if (!options[0].equals(pane.getValue())) return;
 
         // A rename the autonomy setup cannot take refuses the whole import, before anything is taken (OB-537)
         Map<MarklinLocomotiveCsv.Row, Choice> picks = table == null ? new HashMap<>() : table.picks();

@@ -332,10 +332,10 @@ public class LayoutEditor extends PositionAwareJFrame
      * The group and single-tile operations (FR-136): clipboard, paste, move, fill, delete, rotate.  Several fields and
      * methods here are package-private for it.
      */
-    private final LayoutEditorSelection selectionOps = new LayoutEditorSelection(this);
+    final LayoutEditorSelection selectionOps = new LayoutEditorSelection(this);
 
     /** Shifting the page's contents and resizing it (FR-136); reads the hovered square at the moment of a gesture. */
-    private final LayoutEditorReshape reshapeOps = new LayoutEditorReshape(this);
+    final LayoutEditorReshape reshapeOps = new LayoutEditorReshape(this);
 
     // When true, the diagram does not get repainted, i.e. during bulk operations
     boolean pauseRepaint = false;
@@ -353,7 +353,7 @@ public class LayoutEditor extends PositionAwareJFrame
     Deque<Map<String, Object>> previousCaptionsRedo = new ConcurrentLinkedDeque<>();
 
     /** Undo and redo (FR-136). */
-    private final LayoutEditorUndo undoOps = new LayoutEditorUndo(this);
+    final LayoutEditorUndo undoOps = new LayoutEditorUndo(this);
 
     /** The setup as this window opened, for Cancel; null with no session, cleared once the edits are kept. */
     private JSONObject autonomyAsOpened;
@@ -1212,21 +1212,11 @@ public class LayoutEditor extends PositionAwareJFrame
      */
     private boolean pointerOnGrid = false;
 
-    /**
-     * The grip that drags the whole selection: the top right corner of its bounding box, where a left-to-right drag
-     * leaves the pointer; with picking on, every other drag draws a new box.
-     * @return the square, or null when nothing is picked
-     */
-    private int[] selectionHandle()
-    {
-        return this.selection.handle();
-    }
-
     private boolean isSelectionHandle(LayoutLabel label)
     {
         if (label == null) return false;
 
-        int[] handle = selectionHandle();
+        int[] handle = this.selection.handle();
 
         return handle != null && getX(label) == handle[0] && getY(label) == handle[1];
     }
@@ -1287,7 +1277,7 @@ public class LayoutEditor extends PositionAwareJFrame
         if (label != null && label.getComponent() != null)
         {
             // Placing is not dragging (OB-169): with a palette tile held a press starts nothing, and the click places.
-            if (placingFromPalette() && (getX(label) != -1 || getY(label) != -1)) return;
+            if (selectionOps.placingFromPalette() && (getX(label) != -1 || getY(label) != -1)) return;
 
             this.dragSource = label;
 
@@ -1722,44 +1712,23 @@ public class LayoutEditor extends PositionAwareJFrame
                 }
             });
 
-            // A finding on another page: close and reopen on that page, as the editor is built around one diagram.
-            // Nothing is lost, as every edit is already in the shared session.
+            // A finding on another page: close and reopen there; every edit is already in the shared session.
             autonomyPanel.setOnJumpToPage(new Consumer<
                 TileGraph.TileKey>()
             {
                 @Override
                 public void accept(TileGraph.TileKey tile)
                 {
-                    layout.setEdit(false);
-
-                    // Carried before the window goes: the user closed nothing
-                    final boolean clicked = squareClicked;
-
-                    final String typed = currentFindingFilter();
-
-                    parent.editorWindows().autonomyEditorClosedFromTheEditor(() -> parent.editorWindows()
-                        .openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(tile)));
-
-                    dispose();
+                    reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
                 }
             });
 
-            // And the finding's other squares, outlined there as here; a finding or Find a Point asks first, as a link does
+            // And the finding's other squares, outlined there as here; it asks first, as a link does
             autonomyPanel.setOnJumpToNotice((at, named) ->
             {
                 if (!settleUnsavedWork()) return;
 
-                layout.setEdit(false);
-
-                // Carried before the window goes: the user closed nothing
-                final boolean clicked = squareClicked;
-
-                final String typed = currentFindingFilter();
-
-                parent.editorWindows().autonomyEditorClosedFromTheEditor(() -> parent.editorWindows()
-                    .openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(at, named)));
-
-                dispose();
+                reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(at, named));
             });
 
             // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
@@ -2319,7 +2288,7 @@ public class LayoutEditor extends PositionAwareJFrame
     {
         this.snapshotLayout();
 
-        execCopy(label, toolFlag == tool.MOVE);
+        this.selectionOps.execCopy(label, toolFlag == tool.MOVE);
         
         // Tile is on the main diagram- update borders
         if (lastX != -1 || lastY != -1)
@@ -2331,11 +2300,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * Which way round a track tile put down should lie to join the track beside it (OB-292), by the port table the
      * autonomy graph uses.
-     * @param layout the page
-     * @param placing the tile about to be put down
-     * @param x its column
-     * @param y its row
-     * @return the orientation to put it down in
      */
     static int orientationThatJoins(LayoutDiagram layout, LayoutDiagramComponent placing, int x,
         int y)
@@ -2424,11 +2388,6 @@ public class LayoutEditor extends PositionAwareJFrame
         return false;
     }
 
-    synchronized private void execCopy(LayoutLabel destLabel, boolean move)
-    {
-        this.selectionOps.execCopy(destLabel, move);
-    }
-    
     public LayoutDiagram getMarklinLayout()
     {
         return layout;
@@ -2439,11 +2398,6 @@ public class LayoutEditor extends PositionAwareJFrame
         this.selectionOps.resetClipboard();
     }
 
-    private boolean placingFromPalette()
-    {
-        return this.selectionOps.placingFromPalette();
-    }
-    
     /**
      * Adds this label's location to the clipboard
      *
@@ -2513,7 +2467,7 @@ public class LayoutEditor extends PositionAwareJFrame
         }
 
         // The grip last of all, visible even on a picked square.
-        int[] handle = selectionHandle();
+        int[] handle = this.selection.handle();
 
         LayoutLabel grip = handle == null || !this.landingSelection.isEmpty()
             ? null : this.grid.getValueAt(handle[0], handle[1]);
@@ -2673,16 +2627,6 @@ public class LayoutEditor extends PositionAwareJFrame
     public void selectColumn(int x)
     {
         this.selectionOps.selectColumn(x);
-    }
-
-    /**
-     * Picks out everything on the page.
-     *
-     * Delegates to `LayoutEditorSelection.selectAll`.
-     */
-    public void selectAll()
-    {
-        this.selectionOps.selectAll();
     }
 
     /**
@@ -2887,6 +2831,19 @@ public class LayoutEditor extends PositionAwareJFrame
                     
                     layout.addComponent(lc, grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]);
                     lc.setProtocol(addressPopup.getProtocol());
+                    // A guard picked on this square follows its new address (FR-326), warned about at a switch's (D381)
+                    AutonomySession autonomy = parent.getAutonomySession();
+                    if (autonomy != null && !lc.isLink() && autonomy.signalReaddressed(new TileGraph.TileKey(layout.getName(),
+                        grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]), lc.getAddress(), lc.getProtocol()))
+                    {
+                        rememberAutonomy(autonomy);
+                        if (autonomy.isSwitchAddress(new AutonomyCompanionStore.GuardSignal(lc.getAddress(), lc.getProtocol(),
+                            null), parent.getModel()))
+                        {
+                            JOptionPane.showMessageDialog(this, I18n.f("autosetup.ui.warnGuardFollowsASwitch", lc.getAddress()
+                                + Accessory.getProtocolStringForName(lc.getProtocol().name())));
+                        }
+                    }
                     
                     this.resetClipboard();
                 }
@@ -2904,9 +2861,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * A tile's resting border (OB-028): none in autonomy mode, so tiles sit flush; the palette keeps its border in both
      * modes.
-     * @param palette whether this is the palette of new components rather than the diagram
-     * @param autonomy whether the editor is in autonomy mode
-     * @return the border to leave the tile with
      */
     public static Border restingBorder(boolean palette, boolean autonomy)
     {
@@ -2938,9 +2892,6 @@ public class LayoutEditor extends PositionAwareJFrame
     /**
      * A line drawn ON a component, reserving no space, so the hover outline on a borderless square moves nothing
      * (FR-006); a border may paint outside what it reserves.
-     * @param color the outline color
-     * @param width how thick to draw it
-     * @return a border that paints a line and reports no insets
      */
     private static Border overlayLine(final Color color, final int width)
     {
@@ -3430,22 +3381,10 @@ public class LayoutEditor extends PositionAwareJFrame
             }
         }
     }
-    /** Whether shiftUp would do anything (`LayoutEditorReshape.canShiftUp`). */
-    public boolean canShiftUp()
-    {
-        return this.reshapeOps.canShiftUp();
-    }
-
     /** Whether the page can grow by this much within MAX_SIZE (`LayoutEditorReshape.roomToGrow`). */
     public boolean roomToGrow(int rows, int columns)
     {
         return this.reshapeOps.roomToGrow(rows, columns);
-    }
-
-    /** Whether shiftLeft would do anything (`LayoutEditorReshape.canShiftLeft`). */
-    public boolean canShiftLeft()
-    {
-        return this.reshapeOps.canShiftLeft();
     }
 
     /** Whether shiftDown would do anything (`LayoutEditorReshape.canShiftDown`). */
@@ -3802,16 +3741,6 @@ public class LayoutEditor extends PositionAwareJFrame
         return this.undoOps.canUndo();
     }
     
-    /**
-     * Checks if there is any history to redo
-     *
-     * Delegates to `LayoutEditorUndo.canRedo`.
-     */
-    public boolean canRedo()
-    {
-        return this.undoOps.canRedo();
-    }
-    
     synchronized void snapshotLayout()
     {
         this.undoOps.snapshotLayout();
@@ -4037,17 +3966,19 @@ public class LayoutEditor extends PositionAwareJFrame
         if (tile == null) return;
 
         // The sidebar's question and three answers (OB-046).
-        if (!settleUnsavedWork()) return;
+        if (settleUnsavedWork()) reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
+    }
 
+    /** Closes this window and reopens the autonomy editor by `open`, carrying the clicked square and the filter. */
+    private void reopenInAutonomyEditor(Runnable open)
+    {
         layout.setEdit(false);
 
-        // Carried before the window goes: the user closed nothing
         final boolean clicked = squareClicked;
-
         final String typed = currentFindingFilter();
 
         parent.editorWindows().autonomyEditorClosedFromTheEditor(
-            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, () -> parent.editorWindows().openAutonomyEditor(tile)));
+            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, open));
 
         dispose();
     }

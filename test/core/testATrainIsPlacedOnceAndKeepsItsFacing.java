@@ -902,6 +902,94 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     }
 
     /**
+     * Which copy a home or a placed train goes on: of the copies facing its way, the plain one before its turning twin,
+     * barred arrivals included for a placed train; with no facing on a square where every train turns, a copy trains
+     * may arrive at.
+     *
+     * MUTATION: drop `!node.reverse &&` from the first rule in `AutonomyBuilder.homeCopy` or `placementCopy`, drop
+     * placementCopy's third rule, or make startableCopy's second rule `node -> false`.
+     */
+    @Test
+    public void testAPlainCopyIsTakenBeforeItsTurningTwin() throws Exception
+    {
+        session.open(Arrays.asList(throughStationPage()));
+        activeConfiguration("Twins");
+
+        TileKey station = onMain(3, 1);
+
+        session.setStation(station, true);
+        session.setPointProperty(station, AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
+        session.setPointProperty(station, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.setPointProperty(station, "home", "BR 218");
+        session.setPointProperty(station, AutonomyBuilder.LOCOMOTIVE, "BR 218");
+        session.rebuild();
+        session.setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.arrivalSides(station).get(0))));
+
+        org.json.JSONObject placed = copyCarrying(station, AutonomyBuilder.LOCOMOTIVE);
+
+        assertTrue(placed.getString("name").endsWith(", reverse)"), "precondition: every train turns here");
+        assertTrue(placed.optBoolean("station", false),
+            "with no facing, a train on a square where every train turns was put on a copy no train may arrive at");
+
+        session.setPointProperty(station, AutonomyBuilder.MUST_REVERSE, Boolean.FALSE);
+        session.setBarredArrivals(station, new LinkedHashSet<Side>());
+        session.rebuild();
+
+        int checked = 0;
+
+        for (boolean barred : new boolean[] {false, true})
+        {
+            if (barred) session.setBarredArrivals(station, new LinkedHashSet<>(session.arrivalSides(station)));
+
+            for (Side facing : Side.values())
+            {
+                session.setPointProperty(station, AutonomyBuilder.HOME_FACING, facing.name());
+                session.setPointProperty(station, AutonomyBuilder.FACING, facing.name());
+
+                if (!aPlainCopyFaces(station, facing)) continue;
+
+                checked++;
+
+                assertFalse(copyCarrying(station, AutonomyBuilder.LOCOMOTIVE).getString("name").endsWith(", reverse)"),
+                    "a train placed facing " + facing + " (barred " + barred + ") went on the turning copy");
+
+                if (!barred) assertFalse(copyCarrying(station, "home").getString("name").endsWith(", reverse)"),
+                    "a home facing " + facing + " went on the turning copy");
+            }
+        }
+
+        assertEquals(checked, 4, "precondition: each pass has two facings a plain copy faces");
+    }
+
+    /** The emitted copy of this square that carries the key; fails when none does. */
+    private org.json.JSONObject copyCarrying(TileKey square, String key) throws Exception
+    {
+        for (Object o : new org.json.JSONObject(session.buildConfiguration()).getJSONArray("points"))
+        {
+            org.json.JSONObject point = (org.json.JSONObject) o;
+
+            if (square.toString().equals(point.optString("block", null)) && point.has(key)) return point;
+        }
+
+        fail("no copy of " + square + " carries " + key);
+        return null;
+    }
+
+    /** Whether a copy of this square that is not a turning copy faces this way. */
+    private boolean aPlainCopyFaces(TileKey square, Side facing) throws Exception
+    {
+        for (Object o : new org.json.JSONObject(session.buildConfiguration()).getJSONArray("points"))
+        {
+            org.json.JSONObject point = (org.json.JSONObject) o;
+
+            if (square.toString().equals(point.optString("block", null)) && !point.getString("name").endsWith(", reverse)")
+                && facing.name().equals(point.optString(AutonomyBuilder.COPY_FACING, null))) return true;
+        }
+
+        return false;
+    }
+
+    /**
      * A locomotive is recorded standing in one place, never two.  The running layout enforces that when a train is
      * moved, but the CONFIGURATION must be told too: a locomotive at two Points makes `fromJSON` invalidate the whole
      * layout, and every path is then refused as "configuration is invalid".

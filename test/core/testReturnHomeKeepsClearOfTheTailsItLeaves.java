@@ -332,6 +332,48 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     }
 
     /**
+     * A moved train's tail counts only while it still stands where its road ended: once a later move has taken it on,
+     * that tail neither closes an edge nor goes into the arrangement's key.  Plans always leave a moved train at its
+     * road's end, so the two private steps are asked directly, each first with B still there as the control.
+     *
+     * MUTATION: dropping the still-standing test in `tailOfAMove`, refusing the edge when that tail is gone, or keying
+     * a gone tail each turns this red.
+     */
+    @Test
+    public void testATrainMovedOnLeavesNoTailWhereItStood() throws Exception
+    {
+        Layout layout = twoRoutesSharingARun(2560);
+
+        trainB.setTrainLength(3);
+
+        List<Edge> road = java.util.Arrays.asList(layout.getEdge("RT_Y", "RT_T"), layout.getEdge("RT_T", "RT_P"),
+            layout.getEdge("RT_P", "RT_A"));
+        Edge underTheTail = layout.getEdge("RT_P", "RT_A");
+
+        HomeStaging staging = HomeStaging.snapshot(layout);
+
+        ((Map<Locomotive, List<Edge>>) support.Reflect.get(HomeStaging.class, staging, "movedAlong")).put(trainB, road);
+
+        java.lang.reflect.Method tailKey = support.Reflect.method(HomeStaging.class, "tailKey", Map.class, Map.class);
+        java.lang.reflect.Method passes = support.Reflect.method(HomeStaging.class, "passesTheTailsOfTrainsItHasMoved",
+            Edge.class, Locomotive.class, Map.class);
+
+        Map<Point, Locomotive> there = java.util.Collections.singletonMap(layout.getPoint("RT_A"), trainB);
+        Map<Point, Locomotive> gone = java.util.Collections.singletonMap(layout.getPoint("RT_H"), trainB);
+        Map<Locomotive, List<Edge>> routes = java.util.Collections.singletonMap(trainB, road);
+
+        assertTrue(((String) tailKey.invoke(staging, there, routes)).contains("#" + trainB.getName() + ":"),
+            "control: B standing at its road's end left no tail in the key, so nothing below shows a tail dropped");
+        assertFalse((Boolean) passes.invoke(staging, underTheTail, trainA, there),
+            "control: B standing at its road's end does not close the edge its tail lies across");
+
+        assertFalse(((String) tailKey.invoke(staging, gone, routes)).contains("#"),
+            "a tail B left at RT_A is in the key though B has moved on to RT_H, so one arrangement keys two ways");
+        assertTrue((Boolean) passes.invoke(staging, underTheTail, trainA, gone),
+            "the tail B left at RT_A still closes P -> A though B has moved on to RT_H");
+    }
+
+    /**
      * Stands A at its home with its tail behind it, stands B, homes both, and plans; A is placed as a run leaves a
      * train (moved, the side it came in by and the road it came along recorded), so its tail is the one the runtime
      * walks.

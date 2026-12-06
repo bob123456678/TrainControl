@@ -677,6 +677,39 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * An import refused for its name keeps a page renumber reported, so a save still declines to tidy (MT-135).
+     *
+     * MUTATION: in `AutonomyCompanionStore.importBundle`, drop the `putAll` that puts `pageIdConflicts` back and the
+     * renumber is forgotten.
+     */
+    @Test
+    public void testARefusedImportKeepsThePageRenumberReported() throws IOException
+    {
+        store.setPageIds(pageIds("Yard", "2"));
+        store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
+        store.createConfiguration("Default", null);
+        store.save();
+        AutonomyCompanionStore reloaded = reloadedUnder(pageIds("Main Line", "2", "Yard", "3"));
+        reloaded.createConfiguration("Night: Yard", null);
+        assertTrue(reloaded.isPageNumberingSuspect(), "precondition: the renumber was read");
+
+        org.json.JSONObject file = new org.json.JSONObject().put("configuration", new org.json.JSONObject())
+            .put("shared", new org.json.JSONObject().put("names", new org.json.JSONObject()));
+        try
+        {
+            reloaded.importBundle("Night_ Yard", file);
+            fail("precondition: the import was not refused");
+        }
+        catch (AutonomyCompanionStore.NameSharesAFile refused)
+        {
+            // The refusal under test
+        }
+
+        assertTrue(reloaded.isPageNumberingSuspect(),
+            "a refused import forgot the page renumber: the warning goes and the next save prunes");
+    }
+
+    /**
      * A renumbered page's settings follow the PAGE, not the number.  The test above pins that a renumber is REPORTED;
      * this pins where the settings go: `fromStored` must not resolve every stored id through the current index, or a
      * page of settings is handed to whatever track holds that number now (MT-135).
@@ -1134,6 +1167,49 @@ public class testAutonomyDiagramStore
 
         assertEquals(store.getPointName(new TileKey("main", 2, 2)), "Bahnhof",
             "a load that failed must leave the setup exactly as it was");
+    }
+
+    /**
+     * A square-keyed entry whose value will not read is dropped whole, and a list keeps the members that read: a pair
+     * pointing nowhere goes, a list loses only its bad member, and a list with nothing left goes too.  A bad key whose
+     * value is no string still fails the pair reader, as it always did, and the list reader skips it.
+     *
+     * MUTATION: store a list whose members all failed, or a pair whose value failed, or read a pair's value only where
+     * its key parses, and this fails.
+     */
+    @Test
+    public void testAnEntryThatWillNotReadIsDroppedAndAListKeepsWhatReads() throws Exception
+    {
+        org.json.JSONObject root = new org.json.JSONObject()
+            .put("pairs", new org.json.JSONObject().put("main:1,1", "nowhere").put("main:2,2", "main:3,3"))
+            .put("lists", new org.json.JSONObject().put("main:1,1", new org.json.JSONArray().put("nowhere").put("main:3,3"))
+                .put("main:2,2", new org.json.JSONArray().put("nowhere")).put("main:4,4", "main:5,5"));
+        org.json.JSONObject corrupt = new org.json.JSONObject().put("pairs", new org.json.JSONObject().put("nowhere", 7))
+            .put("lists", new org.json.JSONObject().put("nowhere", 7));
+
+        java.util.Map<TileKey, TileKey> pairs = new java.util.LinkedHashMap<>();
+        java.util.Map<TileKey, java.util.List<TileKey>> lists = new java.util.LinkedHashMap<>();
+        java.lang.reflect.Method pairReader = support.Reflect.method(AutonomyCompanionStore.class, "readSquarePairMap",
+            org.json.JSONObject.class, String.class, java.util.Map.class);
+        java.lang.reflect.Method listReader = support.Reflect.method(AutonomyCompanionStore.class, "readSquareListMap",
+            org.json.JSONObject.class, String.class, java.util.Map.class);
+
+        pairReader.invoke(store, root, "pairs", pairs);
+        listReader.invoke(store, root, "lists", lists);
+        listReader.invoke(store, corrupt, "lists", lists);
+
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+            () -> pairReader.invoke(store, corrupt, "pairs", new java.util.HashMap<>()));
+
+        assertEquals(pairs, java.util.Collections.singletonMap(new TileKey("main", 2, 2), new TileKey("main", 3, 3)),
+            "a pair whose value is no square must go, and the good one stay");
+
+        java.util.Map<TileKey, java.util.List<TileKey>> expected = new java.util.LinkedHashMap<>();
+        expected.put(new TileKey("main", 1, 1), java.util.Collections.singletonList(new TileKey("main", 3, 3)));
+        expected.put(new TileKey("main", 4, 4), java.util.Collections.singletonList(new TileKey("main", 5, 5)));
+
+        assertEquals(lists, expected, "a list keeps its readable members, a single square reads as a list of one, and a"
+            + " list with none left goes");
     }
 
     // captions
@@ -1876,6 +1952,50 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * An import that fails anywhere, here at the shared half's page record after the configuration went in, leaves the
+     * setup as it was: a new name is not left behind, and a configuration it would replace keeps what it held.
+     *
+     * MUTATION: in `AutonomyCompanionStore.importBundle`, return `mergeBundle` without the rollback and the
+     * configuration is left half imported.
+     */
+    @Test
+    public void testAnImportThatFailsAnywhereLeavesTheConfigurationsAsTheyWere() throws IOException
+    {
+        store.setPointName(new TileKey("Main", 1, 1), "Mine");
+        store.createConfiguration("Kept", null);
+        store.createConfiguration("Theirs", null);
+
+        for (String name : new String[] {"Theirs", "Broken"})
+        {
+            org.json.JSONObject before = store.snapshotSetup();
+            org.json.JSONObject bundle = new org.json.JSONObject();
+            bundle.put(AutonomyCompanionStore.EXPORT_CONFIGURATION,
+                new org.json.JSONObject().put("name", "Incoming").put("note", "the file's"));
+            bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new org.json.JSONObject()
+            {
+                @Override
+                public org.json.JSONObject optJSONObject(String key)
+                {
+                    throw new IllegalStateException("a failure forced inside the import");
+                }
+            });
+
+            try
+            {
+                store.importBundle(name, bundle);
+                fail("the forced failure did not happen, so nothing below tests anything");
+            }
+            catch (IllegalStateException expected)
+            {
+                // the panel reports this as "import unreadable"
+            }
+
+            assertTrue(before.similar(store.snapshotSetup()), "the failed import as " + name + " changed the setup: "
+                + before + " became " + store.snapshotSetup());
+        }
+    }
+
+    /**
      * A station that was never named goes when its tile does: `stations` is pruned by square, else redrawing a sensor
      * there makes it a station again and `checkNames` raises UNNAMED_STATION about a square the user cannot see.
      */
@@ -1919,12 +2039,16 @@ public class testAutonomyDiagramStore
     }
 
     /**
-     * A protecting signal goes when the SIGNAL's tile does, not only the station's: reconcile drops it when EITHER
-     * tile goes, else any accessory tile later drawn there is resolved as a protecting signal nobody paired.
+     * A protecting signal's square goes when the SIGNAL's tile does, not only the station's, else any accessory tile
+     * later drawn there would be a guard nobody paired; the guard itself is kept by its address (FR-326).
+     *
+     * MUTATION: have `reconcile` leave a deleted guard's square on it, or drop the guard, and this fails.
      */
     @Test
-    public void testAPairingGoesWhenTheSignalsTileDoes()
+    public void testAGuardsSquareGoesWhenTheSignalsTileDoesAndItsAddressStays()
     {
+        store.setSignalLookup(square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
+
         TileKey station = new TileKey("1 - Main", 6, 6);
         TileKey stays = new TileKey("1 - Main", 7, 6);
         TileKey deleted = new TileKey("1 - Main", 8, 6);
@@ -1938,14 +2062,22 @@ public class testAutonomyDiagramStore
         assertEquals(store.getProtectingSignals(station), java.util.Arrays.asList(stays),
             "the pairing with the deleted signal survived. Draw anything with an address at those "
             + "coordinates later and autonomy throws an accessory nobody paired (UR-13)");
+        assertEquals(store.getGuards(station, false).size(), 2, "the guard whose square went was dropped, not kept by address");
+        assertEquals(store.getGuards(station, false).get(1).address, 80, "the guard kept lost its address");
+        assertNull(store.getGuards(station, false).get(1).square, "the guard kept still names the deleted square");
     }
 
     /**
-     * An entry-guard pairing to a signal whose tile has been deleted goes, as a protecting one does (FR-096).
+     * An entry guard's square goes when its signal's tile does, and the guard is kept by address, as a protecting
+     * one is (FR-096, FR-326).
+     *
+     * MUTATION: have `reconcile` clear the exit guards' squares only, and this fails.
      */
     @Test
-    public void testAnEntryGuardPairingGoesWhenTheSignalsTileDoes()
+    public void testAnEntryGuardsSquareGoesWhenTheSignalsTileDoesAndItsAddressStays()
     {
+        store.setSignalLookup(square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
+
         TileKey station = new TileKey("1 - Main", 6, 10);
         TileKey stays = new TileKey("1 - Main", 7, 10);
         TileKey deleted = new TileKey("1 - Main", 8, 10);
@@ -1958,10 +2090,14 @@ public class testAutonomyDiagramStore
 
         assertEquals(store.getEntrySignals(station), java.util.Arrays.asList(stays),
             "the entry-guard pairing with the deleted signal survived - autonomy would throw an accessory nobody paired");
+        assertEquals(store.getGuards(station, true).size(), 2, "the entry guard whose square went was not kept by address");
     }
 
     /**
-     * And a station whose signals have all gone stops being paired at all.
+     * And a station whose only signal went, known by its square alone (no address), stops being paired at all: with
+     * neither square nor address there is nothing to throw (FR-326).  Reported, as before FR-326.
+     *
+     * MUTATION: drop `reconcile`'s report of a guard known by its square alone.
      */
     @Test
     public void testAStationWhoseOnlySignalWentIsNoLongerPaired()
@@ -1972,11 +2108,15 @@ public class testAutonomyDiagramStore
         store.setStation(station, true);
         store.setPointName(station, "Was guarded");
         store.setProtectingSignals(station, java.util.Arrays.asList(deleted));
+        store.setEntrySignals(station, java.util.Arrays.asList(new TileKey("1 - Main", 5, 8)));
 
-        store.reconcile(new java.util.LinkedHashSet<>(java.util.Arrays.asList(station)));
+        java.util.List<String> dropped = store.reconcile(new java.util.LinkedHashSet<>(java.util.Arrays.asList(station)))
+            .getDroppedTileProperties();
 
         assertTrue(store.getProtectingSignals(station).isEmpty(),
             "the station is still recorded as protected by a signal that no longer exists");
+        assertEquals(dropped, java.util.Arrays.asList("entry guard signal at 1 - Main:5,8", "protecting signal at " + deleted),
+            "a guard known by its square alone went with it unreported, as it was reported before FR-326");
     }
 
     /**

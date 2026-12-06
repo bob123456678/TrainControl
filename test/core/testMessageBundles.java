@@ -61,7 +61,7 @@ public class testMessageBundles
      * Every message bundle on the test classpath, discovered rather than listed, so that adding a
      * locale brings it under these checks automatically.
      */
-    private List<File> bundles() throws Exception
+    static List<File> bundles() throws Exception
     {
         URL dir = testMessageBundles.class.getResource(BUNDLE_DIR);
 
@@ -492,6 +492,9 @@ public class testMessageBundles
 
                 if (Character.isUpperCase(first)) continue;
 
+                // s88 is the bus's own name, lower case as Maerklin writes it (every bundle)
+                if (word.equals("s88")) continue;
+
                 wrong.append("\n  ").append(key).append(" = \"").append(value)
                      .append("\"  (the word \"").append(word).append("\" is lower case)");
             }
@@ -549,7 +552,7 @@ public class testMessageBundles
      * Read as ISO-8859-1, which is what Java 8's PropertyResourceBundle does, so what this sees is
      * what the application sees.
      */
-    private static java.util.Properties valuesOf(File file) throws Exception
+    static java.util.Properties valuesOf(File file) throws Exception
     {
         java.util.Properties properties = new java.util.Properties();
 

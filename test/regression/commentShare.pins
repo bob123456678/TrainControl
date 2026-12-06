@@ -4,8 +4,8 @@
 # Pins only go down: lower a line when a file is trimmed, never raise one.
 src/TrainControl.java	406	1
 src/org/traincontrol/automation/Edge.java	390	4
-src/org/traincontrol/automation/HomeStaging.java	367	25
-src/org/traincontrol/automation/Layout.java	327	70
+src/org/traincontrol/automation/HomeStaging.java	367	23
+src/org/traincontrol/automation/Layout.java	327	69
 src/org/traincontrol/automation/LayoutExplanations.java	402	4
 src/org/traincontrol/automation/LayoutStandingRules.java	-	5
 src/org/traincontrol/automation/Point.java	427	10
@@ -14,7 +14,7 @@ src/org/traincontrol/automation/StandingTrains.java	385	11
 src/org/traincontrol/automation/TrainFit.java	401	4
 src/org/traincontrol/automationui/AutonomyBuilder.java	437	16
 src/org/traincontrol/automationui/AutonomyChecks.java	368	21
-src/org/traincontrol/automationui/AutonomyCompanionStore.java	287	45
+src/org/traincontrol/automationui/AutonomyCompanionStore.java	287	44
 src/org/traincontrol/automationui/AutonomyRefreshCallback.java	588	0
 src/org/traincontrol/automationui/AutonomySession.java	275	56
 src/org/traincontrol/automationui/BuiltReach.java	309	0
@@ -34,7 +34,7 @@ src/org/traincontrol/base/CommandRow.java	413	5
 src/org/traincontrol/base/ConditionOutline.java	303	7
 src/org/traincontrol/base/Feedback.java	346	0
 src/org/traincontrol/base/LayoutDiagram.java	270	5
-src/org/traincontrol/base/LayoutDiagramComponent.java	283	3
+src/org/traincontrol/base/LayoutDiagramComponent.java	279	2
 src/org/traincontrol/base/Locomotive.java	343	0
 src/org/traincontrol/base/RemoteDeviceCollection.java	456	0
 src/org/traincontrol/base/RenameProposals.java	587	0
@@ -88,7 +88,7 @@ src/org/traincontrol/gui/TailCrossedPrompt.java	359	11
 src/org/traincontrol/gui/TimetableTab.java	271	1
 src/org/traincontrol/gui/TrainControlUI.java	-	61
 src/org/traincontrol/gui/autonomy/ArrivalSidePrompt.java	524	4
-src/org/traincontrol/gui/autonomy/AutonomyLocomotiveStatus.java	364	12
+src/org/traincontrol/gui/autonomy/AutonomyLocomotiveStatus.java	364	11
 src/org/traincontrol/gui/autonomy/AutonomyBanner.java	401	9
 src/org/traincontrol/gui/autonomy/AutonomyReport.java	438	1
 src/org/traincontrol/gui/autonomy/DestinationTable.java	-	1
@@ -97,10 +97,10 @@ src/org/traincontrol/gui/autonomy/DiagramMonitorDriver.java	432	2
 src/org/traincontrol/gui/autonomy/DiagramTileRegistry.java	515	0
 src/org/traincontrol/gui/autonomy/FacingPrompt.java	534	3
 src/org/traincontrol/gui/autonomy/ManualReversalPrompt.java	541	0
-src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	77
+src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	75
 src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java	288	8
 src/org/traincontrol/gui/autonomyeditor/EditorPrompts.java	379	6
-src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	11
+src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	10
 src/org/traincontrol/gui/autonomyeditor/EditorTileMenus.java	382	12
 src/org/traincontrol/gui/autonomyeditor/EditorWhy.java	318	9
 src/org/traincontrol/gui/autonomyeditor/StationFlyovers.java	-	2
@@ -111,7 +111,7 @@ src/org/traincontrol/gui/autonomyeditor/StationWindowBase.java	266	6
 src/org/traincontrol/gui/autonomyeditor/StationWindows.java	285	2
 src/org/traincontrol/gui/autonomyeditor/TrainTab.java	-	2
 src/org/traincontrol/gui/layouteditor/FindAPointPrompt.java	-	2
-src/org/traincontrol/gui/layouteditor/LayoutEditor.java	291	72
+src/org/traincontrol/gui/layouteditor/LayoutEditor.java	291	71
 src/org/traincontrol/gui/layouteditor/LayoutEditorAddressPopup.java	-	2
 src/org/traincontrol/gui/layouteditor/LayoutEditorReshape.java	467	11
 src/org/traincontrol/gui/layouteditor/LayoutEditorContextMenu.java	252	2

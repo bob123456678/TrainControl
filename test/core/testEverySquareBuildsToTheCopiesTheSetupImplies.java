@@ -314,6 +314,46 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
     }
 
     /**
+     * The by-name maps the session reads: every emitted name maps back to its square's own name, and a square emitted
+     * whole with no arrival side has no facing or arrival to look up, so neither map names it.
+     *
+     * MUTATION: letting such a square into `facingByName` or `arrivalByName`, or a wrong `baseNames` value, fails this.
+     */
+    @Test
+    public void testTheByNameMapsKeepToTheirCopies() throws Exception
+    {
+        AutonomyBuilder builder = session.builder(null);
+
+        Map<String, TilePorts.Side> facings = builder.facingByName();
+        Map<String, TilePorts.Side> arrivals = builder.arrivalByName();
+        Map<String, String> bases = builder.baseNames();
+        Map<TileKey, String> squareNames = builder.uniqueNames();
+
+        List<String> whole = new ArrayList<>();
+
+        for (Map.Entry<TileKey, List<String>> square : namesPerSquare(builder).entrySet())
+        {
+            for (String name : square.getValue())
+            {
+                assertEquals(bases.get(name), squareNames.get(square.getKey()), name + " maps to the wrong square name");
+            }
+
+            if (square.getValue().size() == 1 && builder.arrivalSidesOf(square.getKey()).isEmpty())
+            {
+                whole.add(square.getValue().get(0));
+            }
+        }
+
+        assertTrue(!whole.isEmpty(), "precondition: no square on this railway is emitted whole with no arrival side");
+
+        for (String name : whole)
+        {
+            assertTrue(!facings.containsKey(name) && !arrivals.containsKey(name),
+                name + " has no arrival side, yet a facing or an arrival is looked up for it");
+        }
+    }
+
+    /**
      * Every Point the builder would emit, grouped by the square it belongs to, read from `tilesByName` so this counts
      * what the railway is built as.
      */

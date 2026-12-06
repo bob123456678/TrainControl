@@ -1462,6 +1462,369 @@ public class testNoSetupEditDuringARun
         return (String) said[0];
     }
 
+    /**
+     * A Graceful Stop pressed as soon as Start offers it is obeyed: the run is claimed before the stop is offered, so
+     * the stop counts.
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, take out the `claimRun` and its refusal: `runLocomotives` then claims
+     * on the run's thread.
+     */
+    @Test
+    public void testAGracefulStopPressedAsTheRunStartsIsObeyed() throws Exception
+    {
+        onAPoweredWindow(ui -> aStopAsItIsOfferedIsObeyed(ui, "startAutonomyActionPerformed"));
+    }
+
+    /**
+     * The same for Execute Timetable: its run is claimed on the event thread before the stop is offered.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal, and drop the
+     * `gracefulStops` comparison in `executeTimetableInternal`: `executeTimetable` then claims on the timetable's thread.
+     */
+    @Test
+    public void testAGracefulStopPressedAsTheTimetableStartsIsObeyed() throws Exception
+    {
+        onAPoweredWindow(ui -> aStopAsItIsOfferedIsObeyed(ui, "executeTimetableActionPerformed"));
+    }
+
+    /**
+     * The same for Return Home: its run is claimed in the gate's turn that offers the stop, after the plan.
+     *
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimRun(true)` to just before
+     * `executeTimetable`, and drop the `gracefulStops` comparison in `executeTimetableInternal`.
+     */
+    @Test
+    public void testAGracefulStopPressedAsReturnHomeStartsIsObeyed() throws Exception
+    {
+        onAPoweredWindow(ui ->
+        {
+            aTrainAwayFromHome(ui);
+            aStopAsItIsOfferedIsObeyed(ui, "returnHomeButtonActionPerformed");
+        });
+    }
+
+    /**
+     * A Graceful Stop pressed as Start's run starts, before the run takes up its claim, is not called a failure: the
+     * run ends without "No train could be started", which is for a run with no startable train.  The run's take-up is
+     * held until the stop has acted.
+     *
+     * MUTATION: in `startAutonomyActionPerformed`'s run thread, take out `&& !this.gracefulStopRequested`.
+     */
+    @Test
+    public void testAStopBeforeTheTrainsSetOffIsNotCalledAFailure() throws Exception
+    {
+        final java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+        final String nothing = I18n.t("autolayout.ui.errorNothingStarted");
+
+        onAPoweredWindow(ui ->
+        {
+            final List<String> asked = answeringAll(ui, going);
+
+            TrainControlUI.beforeStartsRunTakesItsClaim = () ->
+            {
+                try
+                {
+                    stopped.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                }
+                catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            };
+
+            try
+            {
+                SwingUtilities.invokeAndWait(() -> press(ui, "startAutonomyActionPerformed"));
+                assertTrue(Settle.until(control(ui, "gracefulStop")::isEnabled, 10000), "precondition: no Graceful Stop"
+                    + " offered");
+                stop(ui);
+                stopped.countDown();
+                assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays
+                    .stream(trace).anyMatch(f -> f.getMethodName().contains("startAutonomyActionPerformed"))), 10000),
+                    "precondition: Start's run did not end");
+                Settle.until(() -> asked.contains(nothing), 2000);
+            }
+            finally
+            {
+                TrainControlUI.beforeStartsRunTakesItsClaim = null;
+                stopped.countDown();
+                going.set(false);
+            }
+
+            assertFalse(asked.contains(nothing), "a Graceful Stop pressed as the run started was called a failure: "
+                + asked);
+        });
+    }
+
+    /**
+     * Presses `handler`, then Graceful Stop as soon as it is offered.  The railway's stop lock is taken as the press
+     * ends and held until a claim or a take-up waits for it; a stop offered by then is pressed under the hold, which
+     * widens the window between the offer and a late claim and does not create it.  The run must not go on.
+     */
+    private static void aStopAsItIsOfferedIsObeyed(TrainControlUI ui, String handler) throws Exception
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+        final boolean[] seen = new boolean[2];
+
+        answeringYes(() ->
+        {
+            press(ui, handler);
+
+            try
+            {
+                holding(railway, () ->
+                {
+                    try
+                    {
+                        seen[0] = Settle.until(() -> waitingAtTheClaim() != null, 30000);
+
+                        // Not where the event thread waits: it would never run the flush
+                        if (seen[0] && !waitingAtTheClaim().getName().startsWith("AWT-EventQueue"))
+                        {
+                            SwingUtilities.invokeAndWait(() -> { });
+                            seen[1] = control(ui, "gracefulStop").isEnabled();
+                            if (seen[1]) stop(ui);
+                        }
+                    }
+                    finally
+                    {
+                        released.countDown();
+                    }
+                });
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        assertTrue(released.await(60, java.util.concurrent.TimeUnit.SECONDS) && seen[0], "precondition: no claim came to"
+            + " wait for the stop lock");
+
+        if (!seen[1])
+        {
+            assertTrue(Settle.until(control(ui, "gracefulStop")::isEnabled, 10000), "precondition: no Graceful Stop"
+                + " offered");
+            stop(ui);
+        }
+
+        // Trains already under way may coast on to their next station; the run itself must not go on
+        Settle.until(railway::isAutoRunning, 3000);
+        assertFalse(railway.isAutoRunning(), "the run goes on after the operator pressed Graceful Stop as it was offered");
+    }
+
+    /** Presses Graceful Stop, then waits until its own thread has stopped the railway: it waits in its loop, or is gone. */
+    private static void stop(TrainControlUI ui) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> press(ui, "gracefulStopActionPerformed"));
+        assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().contains("gracefulStopActionPerformed"))
+            && Arrays.stream(trace).noneMatch(f -> "sleep".equals(f.getMethodName()))), 5000), "precondition: the stop's"
+            + " thread did not act");
+    }
+
+    /** A thread waiting for the railway's stop lock at a claim or a take-up, or null. */
+    private static Thread waitingAtTheClaim()
+    {
+        for (java.util.Map.Entry<Thread, StackTraceElement[]> thread : Thread.getAllStackTraces().entrySet())
+        {
+            final StackTraceElement[] trace = thread.getValue();
+
+            if (thread.getKey().getState() == Thread.State.BLOCKED && trace.length > 0
+                && Arrays.asList("claimRun", "takeTheClaim").contains(trace[0].getMethodName())) return thread.getKey();
+        }
+
+        return null;
+    }
+
+    /** Moves a standing train by hand to an empty station it can drive home from, so Return Home has a plan. */
+    private static void aTrainAwayFromHome(TrainControlUI ui) throws Exception
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+
+        for (org.traincontrol.automation.Point from : railway.getPoints())
+        {
+            for (org.traincontrol.automation.Point to : railway.getPoints())
+            {
+                if (from.getCurrentLocomotive() != null && to.isDestination() && to.isActive()
+                    && to.getCurrentLocomotive() == null && !to.isSamePlaceAs(from) && railway.bfs(to, from, null) != null)
+                {
+                    final String train = from.getCurrentLocomotive().getName();
+
+                    SwingUtilities.invokeAndWait(() -> railway.moveLocomotive(train, to.getName(), false));
+                    return;
+                }
+            }
+        }
+
+        fail("precondition: no train on his railway can be moved where it could drive home from");
+    }
+
+    /**
+     * Start is refused where another door claims the railway after Start's busy check: the check and the claim are one
+     * step, in the railway, so no second run starts over the first, and Start says why as before.
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimRun` answers.
+     */
+    @Test
+    public void testStartIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
+    {
+        onAPoweredWindow(ui -> refusedAsAnotherDoorClaims(ui, "startAutonomyActionPerformed",
+            I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop"), false));
+    }
+
+    /**
+     * The same for Return Home, refused at the press itself, before any plan is made: its busy check and its claim are
+     * one step too.
+     *
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, ignore what `claimRun` answers at the press.
+     */
+    @Test
+    public void testReturnHomeIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
+    {
+        onAPoweredWindow(ui -> refusedAsAnotherDoorClaims(ui, "returnHomeButtonActionPerformed",
+            I18n.f("autolayout.ui.errorReturnHomeTrainsMoving", I18n.t("ui.main.gracefulStop")), true));
+    }
+
+    /**
+     * The same for Execute Timetable, refused as its busy check refuses: its claim on the event thread is one step with
+     * the railway's own check.
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, ignore what `claimRun` answers.
+     */
+    @Test
+    public void testExecuteTimetableIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
+    {
+        onAPoweredWindow(ui -> refusedAsAnotherDoorClaims(ui, "executeTimetableActionPerformed",
+            I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"), false));
+    }
+
+    /** Answers yes to every dialog until `going` is lowered, the conditional routes' warning counted as shown. */
+    private static List<String> answeringAll(TrainControlUI ui, java.util.concurrent.atomic.AtomicBoolean going)
+        throws ReflectiveOperationException
+    {
+        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+
+        Reflect.field(TrainControlUI.class, "conditionalRouteWarningShown").set(ui, true);
+        startAnsweringYes(asked, going);
+        return asked;
+    }
+
+    /**
+     * Presses `handler` with the railway's stop lock held; once the press waits for it in `claimRun`, past its busy
+     * check, another door claims the railway there.  The press must start no train and say `why`; `atThePress`, while
+     * the press still holds the event thread, where a worker's word could only come after it.
+     */
+    private static void refusedAsAnotherDoorClaims(TrainControlUI ui, String handler, String why, boolean atThePress)
+        throws Exception
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+        final List<String> asked = answeringAll(ui, going);
+        final boolean[] claimed = new boolean[3];
+
+        try
+        {
+            holding(railway, () ->
+            {
+                claimed[0] = Settle.until(() -> waitingAtTheClaim() != null, 5000);
+                claimed[1] = railway.claimRun(false);
+            });
+            SwingUtilities.invokeLater(() ->
+            {
+                press(ui, handler);
+                claimed[2] = asked.contains(why);
+            });
+            Settle.until(() -> asked.contains(why), 10000);
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+        finally
+        {
+            going.set(false);
+        }
+
+        assertTrue(claimed[0] && claimed[1], "precondition: the press was not caught between its check and its claim,"
+            + " or the other door could not claim: " + Arrays.toString(claimed));
+        assertTrue(claimed[2] || !atThePress, "the refusal was not said at the press: " + asked);
+        assertEquals(((java.util.concurrent.atomic.AtomicInteger) Reflect.get(org.traincontrol.automation.Layout.class,
+            railway, "locomotiveThreads")).get(), 0, "the press ran trains over a railway another door had claimed");
+        assertTrue(asked.contains(why), "the press was refused without saying why: " + asked);
+    }
+
+    /** What a thread does while it holds a lock. */
+    private interface Held
+    {
+        void run() throws Exception;
+    }
+
+    /** Runs `whileHeld` on a daemon thread holding the railway's stop lock, once it holds it. */
+    private static void holding(org.traincontrol.automation.Layout railway, Held whileHeld) throws Exception
+    {
+        final Object lock = Reflect.get(org.traincontrol.automation.Layout.class, railway, "stopLock");
+        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        final Thread holder = new Thread(() ->
+        {
+            synchronized (lock)
+            {
+                held.countDown();
+
+                try
+                {
+                    whileHeld.run();
+                }
+                catch (Exception e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }, "holds the stop lock");
+
+        holder.setDaemon(true);
+        holder.start();
+        assertTrue(held.await(5, java.util.concurrent.TimeUnit.SECONDS), "precondition: the stop lock was not taken");
+    }
+
+    /** Calls the window's action handler `name` on this thread, as its button does. */
+    private static void press(TrainControlUI ui, String name)
+    {
+        try
+        {
+            Reflect.method(TrainControlUI.class, name, java.awt.event.ActionEvent.class).invoke(ui, new Object[] {null});
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Runs `claim` on a window of live-snapshot with the power on, a simulation's echo answering; then stops any run. */
+    private static void onAPoweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        final boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+
+        try
+        {
+            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            onItsOwnWindow("live-snapshot", ui ->
+            {
+                ui.getModel().go();
+                assertTrue(Settle.until(() -> ui.getModel().getPowerState(), 5000), "precondition: the power is not on");
+                claim.run(ui);
+            }, ui ->
+            {
+                if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
+            });
+        }
+        finally
+        {
+            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        }
+    }
+
     /** Holds the event thread for a while, as a slow refresh does, so what is queued behind it runs in one go. */
     private static void holdTheEventThread(final long millis)
     {

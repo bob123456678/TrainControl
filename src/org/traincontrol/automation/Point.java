@@ -886,6 +886,7 @@ public class Point
      */
     public Point setBlock(String block)
     {
+        if (this.layout != null) this.layout.reblock(this, this.block, block);
         this.block = block;
 
         return this;
@@ -904,7 +905,7 @@ public class Point
 
         if (this.block == null || this.layout == null) return null;
 
-        return this.layout.locomotiveInBlock(this.block, this);
+        return this.layout.locomotiveInBlock(this.block);
     }
 
     /** The layout this Point belongs to, set as the layout takes it; null on a Point built and not added. */
@@ -1117,25 +1118,10 @@ public class Point
             jsonObj.put("reversing", this.isReversing);
         }
 
-        // One signal is a bare string and several an array: the single case is what older versions read.
-        if (this.protectingSignals.size() == 1)
-        {
-            jsonObj.put("protectingSignal", this.protectingSignals.get(0));
-        }
-        else if (!this.protectingSignals.isEmpty())
-        {
-            jsonObj.put("protectingSignal", new JSONArray(this.protectingSignals));
-        }
+        putOneOrMany(jsonObj, "protectingSignal", this.protectingSignals);
 
         // The entry guard (FR-096), in the same two shapes.
-        if (this.entrySignals.size() == 1)
-        {
-            jsonObj.put("entrySignal", this.entrySignals.get(0));
-        }
-        else if (!this.entrySignals.isEmpty())
-        {
-            jsonObj.put("entrySignal", new JSONArray(this.entrySignals));
-        }
+        putOneOrMany(jsonObj, "entrySignal", this.entrySignals);
 
         // Without it a re-imported graph splits every square into independent Points.
         if (this.block != null) jsonObj.put("block", this.block);
@@ -1249,5 +1235,18 @@ public class Point
         }
         
         return jsonObj;
+    }
+
+    /** One signal as a bare string, which is what older versions read, and several as an array; none writes nothing. */
+    private static void putOneOrMany(JSONObject json, String key, List<String> signals)
+    {
+        if (signals.size() == 1)
+        {
+            json.put(key, signals.get(0));
+        }
+        else if (!signals.isEmpty())
+        {
+            json.put(key, new JSONArray(signals));
+        }
     }
 }

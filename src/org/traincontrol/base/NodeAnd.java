@@ -37,9 +37,6 @@ public class NodeAnd extends NodeBinary
 
     public static NodeAnd fromJSON(JSONObject jsonObject)
     {
-        NodeExpression left = NodeExpression.fromJSON(jsonObject.getJSONObject("left"));
-        NodeExpression right = NodeExpression.fromJSON(jsonObject.getJSONObject("right"));
-
-        return new NodeAnd(left, right);
+        return joined(jsonObject, NodeAnd::new);
     }
 }

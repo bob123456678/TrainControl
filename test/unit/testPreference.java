@@ -77,7 +77,8 @@ public class testPreference
             + " LOC_MAPPING_PAGES LocMappingPages+ 10; CENTRAL_STATION_IP initIP+ \"\"; LAYOUT_FOLDER LayoutOverridePath+ \"\";"
             + " LAST_LOCAL_LAYOUT LastLocalLayoutFolder+ \"\"; RECENT_LAYOUTS RecentLayoutFolders+ \"\";"
             + " LAST_USED_FOLDER LastUsedFolder (working folder); LAST_USED_ICON_FOLDER LastUsedIconFolder (working folder);"
-            + " PAGE_TITLES LayoutTitlesPref \"\"; EDITOR_DIRECTIONS autonomyEditorDirections 1;"
+            + " PAGE_TITLES LayoutTitlesPref \"\"; DIAGRAM_SQUARE_SIZE MainDiagramSquareSize 30;"
+            + " EDITOR_DIRECTIONS autonomyEditorDirections 1;"
             + " EDITOR_LENGTHS autonomyEditorLengths false; EDITOR_UNMEASURED autonomyEditorUnmeasured false;"
             + " EDITOR_TRAINS autonomyEditorTrains true; EDITOR_IGNORED autonomyEditorIgnoredSquares true;"
             + " EDITOR_CAPTIONS autonomyEditorCaptionMode 0; EDITOR_TEXT_LABELS autonomyEditorTextLabels false";

@@ -423,6 +423,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final HashMap<JButton, JTextField> labelMapping;
     private final HashMap<JButton, JSlider> sliderMapping;
     private final HashMap<JSlider, JButton> rSliderMapping;
+    private final JButton[] letterKeys;
     // Package-private for `LocomotiveActions.deleteLoc`, which walks every page on the event thread to unmap a deleted locomotive; no lock
     final List<HashMap<JButton, Locomotive>> locMapping;
     private final HashMap<JToggleButton, Integer> functionMapping;
@@ -882,6 +883,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         refreshAutonomyAnchor();
         this.SizeList.setModel(new DefaultComboBoxModel<String>() {{
             layoutSizes.keySet().forEach(this::addElement);
+            // The size last chosen, before the first diagram is drawn; any other stored value opens at Small (FR-232)
+            int stored = Preference.DIAGRAM_SQUARE_SIZE.number();
+            layoutSizes.forEach((name, tiles) ->
+            {
+                if (tiles == stored) setSelectedItem(name);
+            });
         }});
 
         prepareTimetableColumns();
@@ -905,103 +912,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.locMapping.add(new HashMap<>());
         }
 
-        // Map function buttons to numbers
-        this.functionMapping.put(F0, 0);
-        this.functionMapping.put(F1, 1);
-        this.functionMapping.put(F2, 2);
-        this.functionMapping.put(F3, 3);
-        this.functionMapping.put(F4, 4);
-        this.functionMapping.put(F5, 5);
-        this.functionMapping.put(F6, 6);
-        this.functionMapping.put(F7, 7);
-        this.functionMapping.put(F8, 8);
-        this.functionMapping.put(F9, 9);
-        this.functionMapping.put(F10, 10);
-        this.functionMapping.put(F11, 11);
-        this.functionMapping.put(F12, 12);
-        this.functionMapping.put(F13, 13);
-        this.functionMapping.put(F14, 14);
-        this.functionMapping.put(F15, 15);
-        this.functionMapping.put(F16, 16);
-        this.functionMapping.put(F17, 17);
-        this.functionMapping.put(F18, 18);
-        this.functionMapping.put(F19, 19);
-        this.functionMapping.put(F20, 20);
-        this.functionMapping.put(F21, 21);
-        this.functionMapping.put(F22, 22);
-        this.functionMapping.put(F23, 23);
-        this.functionMapping.put(F24, 24);
-        this.functionMapping.put(F25, 25);
-        this.functionMapping.put(F26, 26);
-        this.functionMapping.put(F27, 27);
-        this.functionMapping.put(F28, 28);
-        this.functionMapping.put(F29, 29);
-        this.functionMapping.put(F30, 30);
-        this.functionMapping.put(F31, 31);
-        
-        // Map numbers back to the corresponding buttons
-        for (JToggleButton b : this.functionMapping.keySet())
+        // Function buttons by number, both ways
+        JToggleButton[] functions = {F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17,
+            F18, F19, F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31};
+        for (int i = 0; i < functions.length; i++)
         {
-            this.rFunctionMapping.put(this.functionMapping.get(b), b);
+            this.functionMapping.put(functions[i], i);
+            this.rFunctionMapping.put(i, functions[i]);
         }
-        
-        // Map keyboard buttons to buttons
-        initButtonMapping();
-        
-        // Speed slider mappings
-        this.sliderMapping.put(AButton, ASlider);
-        this.sliderMapping.put(BButton, BSlider);
-        this.sliderMapping.put(CButton, CSlider);
-        this.sliderMapping.put(DButton, DSlider);
-        this.sliderMapping.put(EButton, ESlider);
-        this.sliderMapping.put(FButton, FSlider);
-        this.sliderMapping.put(GButton, GSlider);
-        this.sliderMapping.put(HButton, HSlider);
-        this.sliderMapping.put(IButton, ISlider);
-        this.sliderMapping.put(JButton, JSlider);
-        this.sliderMapping.put(KButton, KSlider);
-        this.sliderMapping.put(LButton, LSlider);
-        this.sliderMapping.put(MButton, MSlider);
-        this.sliderMapping.put(NButton, NSlider);
-        this.sliderMapping.put(OButton, OSlider);
-        this.sliderMapping.put(PButton, PSlider);
-        this.sliderMapping.put(QButton, QSlider);
-        this.sliderMapping.put(RButton, RSlider);
-        this.sliderMapping.put(SButton, SSlider);
-        this.sliderMapping.put(TButton, TSlider);
-        this.sliderMapping.put(UButton, USlider);
-        this.sliderMapping.put(VButton, VSlider);
-        this.sliderMapping.put(WButton, WSlider);
-        this.sliderMapping.put(XButton, XSlider);
-        this.sliderMapping.put(YButton, YSlider);
-        this.sliderMapping.put(ZButton, ZSlider);
 
-        this.rSliderMapping.put(ASlider, AButton);
-        this.rSliderMapping.put(BSlider, BButton);
-        this.rSliderMapping.put(CSlider, CButton);
-        this.rSliderMapping.put(DSlider, DButton);
-        this.rSliderMapping.put(ESlider, EButton);
-        this.rSliderMapping.put(FSlider, FButton);
-        this.rSliderMapping.put(GSlider, GButton);
-        this.rSliderMapping.put(HSlider, HButton);
-        this.rSliderMapping.put(ISlider, IButton);
-        this.rSliderMapping.put(JSlider, JButton);
-        this.rSliderMapping.put(KSlider, KButton);
-        this.rSliderMapping.put(LSlider, LButton);
-        this.rSliderMapping.put(MSlider, MButton);
-        this.rSliderMapping.put(NSlider, NButton);
-        this.rSliderMapping.put(OSlider, OButton);
-        this.rSliderMapping.put(PSlider, PButton);
-        this.rSliderMapping.put(QSlider, QButton);
-        this.rSliderMapping.put(RSlider, RButton);
-        this.rSliderMapping.put(SSlider, SButton);
-        this.rSliderMapping.put(TSlider, TButton);
-        this.rSliderMapping.put(USlider, UButton);
-        this.rSliderMapping.put(VSlider, VButton);
-        this.rSliderMapping.put(WSlider, WButton);
-        this.rSliderMapping.put(XSlider, XButton);
-        this.rSliderMapping.put(YSlider, YButton);
-        this.rSliderMapping.put(ZSlider, ZButton);
+        // Each letter's key code, and its speed slider both ways
+        this.letterKeys = new JButton[] {AButton, BButton, CButton, DButton, EButton, FButton, GButton, HButton,
+            IButton, JButton, KButton, LButton, MButton, NButton, OButton, PButton, QButton, RButton, SButton, TButton,
+            UButton, VButton, WButton, XButton, YButton, ZButton};
+        JSlider[] sliders = {ASlider, BSlider, CSlider, DSlider, ESlider, FSlider, GSlider, HSlider, ISlider, JSlider,
+            KSlider, LSlider, MSlider, NSlider, OSlider, PSlider, QSlider, RSlider, SSlider, TSlider, USlider, VSlider,
+            WSlider, XSlider, YSlider, ZSlider};
+        initButtonMapping();
+        for (int i = 0; i < sliders.length; i++)
+        {
+            this.sliderMapping.put(this.letterKeys[i], sliders[i]);
+            this.rSliderMapping.put(sliders[i], this.letterKeys[i]);
+        }
         
         // Map letters back to the corresponding buttons
         for (Entry<Integer, JButton> entry : this.buttonMapping.entrySet())
@@ -1013,33 +945,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             LocomotiveButtonTransferHandler.enable(this, entry.getValue(), locKeyTabs);
         }
         
-        // Map buttons to labels
-        this.labelMapping.put(QButton, QLabel);
-        this.labelMapping.put(WButton, WLabel);
-        this.labelMapping.put(EButton, ELabel);
-        this.labelMapping.put(RButton, RLabel);
-        this.labelMapping.put(TButton, TLabel);
-        this.labelMapping.put(YButton, YLabel);
-        this.labelMapping.put(UButton, ULabel);
-        this.labelMapping.put(IButton, ILabel);
-        this.labelMapping.put(OButton, OLabel);
-        this.labelMapping.put(PButton, PLabel);
-        this.labelMapping.put(AButton, ALabel);
-        this.labelMapping.put(SButton, SLabel);
-        this.labelMapping.put(DButton, DLabel);
-        this.labelMapping.put(FButton, FLabel);
-        this.labelMapping.put(GButton, GLabel);
-        this.labelMapping.put(HButton, HLabel);
-        this.labelMapping.put(JButton, JLabel);
-        this.labelMapping.put(KButton, KLabel);
-        this.labelMapping.put(LButton, LLabel);
-        this.labelMapping.put(ZButton, ZLabel);
-        this.labelMapping.put(XButton, XLabel);
-        this.labelMapping.put(CButton, CLabel);
-        this.labelMapping.put(VButton, VLabel);
-        this.labelMapping.put(BButton, BLabel);
-        this.labelMapping.put(NButton, NLabel);
-        this.labelMapping.put(MButton, MLabel);
+        // Each letter's label, in the order the keys lie on the keyboard (`keyButtons`)
+        List<JTextField> labels = Arrays.asList(ALabel, BLabel, CLabel, DLabel, ELabel, FLabel, GLabel, HLabel, ILabel,
+            JLabel, KLabel, LLabel, MLabel, NLabel, OLabel, PLabel, QLabel, RLabel, SLabel, TLabel, ULabel, VLabel,
+            WLabel, XLabel, YLabel, ZLabel);
+        for (char c : "QWERTYUIOPASDFGHJKLZXCVBNM".toCharArray())
+        {
+            this.labelMapping.put(this.letterKeys[c - 'A'], labels.get(c - 'A'));
+        }
         
         // The accessory keyboard: hand-written, replacing the generated 64 keys (FR-050)
         mountKeyboardPanel();
@@ -1167,7 +1080,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         
         for (int i = 0; i < this.numLocMappings; i++)
         {
-            locKeyTabs.add(getLocMappingPageTabTitle(i + 1), new JPanel());
+            locKeyTabs.add(this.locMappingPages.getLocMappingPageTabTitle(i + 1), new JPanel());
         }
         
         this.locKeyTabs.addChangeListener(e -> this.switchLocMapping(locKeyTabs.getSelectedIndex() + 1));
@@ -1388,11 +1301,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.locMappingPages;
     }
 
-    public boolean canDeleteCurrentPage()
-    {
-        return this.locMappingPages.canDeleteCurrentPage();
-    }
-
     /** Whether another page may be added; the menu offering the action grays it, with the reason on it, when not. */
     public boolean canAddLocMappingPage()
     {
@@ -1419,11 +1327,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.numLocMappings--;
 
         prefs.putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
-    }
-
-    private String getLocMappingPageTabTitle(int tabNumber)
-    {
-        return this.locMappingPages.getLocMappingPageTabTitle(tabNumber);
     }
 
     public javax.swing.JTabbedPane locKeyTabs()
@@ -1548,32 +1451,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private void initButtonMapping()
     {
-        this.buttonMapping.put(KeyEvent.VK_A, AButton);
-        this.buttonMapping.put(KeyEvent.VK_B, BButton);
-        this.buttonMapping.put(KeyEvent.VK_C, CButton);
-        this.buttonMapping.put(KeyEvent.VK_D, DButton);
-        this.buttonMapping.put(KeyEvent.VK_E, EButton);
-        this.buttonMapping.put(KeyEvent.VK_F, FButton);
-        this.buttonMapping.put(KeyEvent.VK_G, GButton);
-        this.buttonMapping.put(KeyEvent.VK_H, HButton);
-        this.buttonMapping.put(KeyEvent.VK_I, IButton);
-        this.buttonMapping.put(KeyEvent.VK_J, JButton);
-        this.buttonMapping.put(KeyEvent.VK_K, KButton);
-        this.buttonMapping.put(KeyEvent.VK_L, LButton);
-        this.buttonMapping.put(KeyEvent.VK_M, MButton);
-        this.buttonMapping.put(KeyEvent.VK_N, NButton);
-        this.buttonMapping.put(KeyEvent.VK_O, OButton);
-        this.buttonMapping.put(KeyEvent.VK_P, PButton);
-        this.buttonMapping.put(KeyEvent.VK_Q, QButton);
-        this.buttonMapping.put(KeyEvent.VK_R, RButton);
-        this.buttonMapping.put(KeyEvent.VK_S, SButton);
-        this.buttonMapping.put(KeyEvent.VK_T, TButton);
-        this.buttonMapping.put(KeyEvent.VK_U, UButton);
-        this.buttonMapping.put(KeyEvent.VK_V, VButton);
-        this.buttonMapping.put(KeyEvent.VK_W, WButton);
-        this.buttonMapping.put(KeyEvent.VK_X, XButton);
-        this.buttonMapping.put(KeyEvent.VK_Y, YButton);
-        this.buttonMapping.put(KeyEvent.VK_Z, ZButton);
+        for (int i = 0; i < this.letterKeys.length; i++) this.buttonMapping.put(KeyEvent.VK_A + i, this.letterKeys[i]);
     }
         
     /**
@@ -1935,33 +1813,22 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public LinkedHashSet<LocomotiveButtonSlot> getAllLocButtonMappingsMap(String s)
     {
         LinkedHashSet<LocomotiveButtonSlot> out = new LinkedHashSet<>();
-        
-        if (s != null)
+        if (s == null) return out;
+
+        String needle = s.trim().toLowerCase();
+        List<LocomotiveButtonSlot> partial = new ArrayList<>();
+        for (int i = 0; i < this.locMapping.size(); i++)
         {
-            // Exact matches come first
-            for (Integer i = 0; i < this.locMapping.size(); i++)
+            for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
             {
-                for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
-                {
-                    if (entry.getValue() != null && entry.getValue().getName().trim().toLowerCase().equals(s.trim().toLowerCase()))
-                    {
-                        out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
-                    }
-                }
-            }
-            
-            for (Integer i = 0; i < this.locMapping.size(); i++)
-            {
-                for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
-                {
-                    if (entry.getValue() != null && entry.getValue().getName().trim().toLowerCase().contains(s.trim().toLowerCase()))
-                    {
-                        out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
-                    }
-                }
+                if (entry.getValue() == null) continue;
+                String name = entry.getValue().getName().trim().toLowerCase();
+                if (name.equals(needle)) out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
+                else if (name.contains(needle)) partial.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
             }
         }
-        
+
+        out.addAll(partial);
         return out;
     }
     
@@ -3483,6 +3350,29 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.runningLayoutSync.rebuildRunningLayoutFromSetup();
     }
 
+    /** Folds the settings `railway` changed since its build, read by settingsAtRest, as a rebuild first does. */
+    public void foldTheRailwaysSettings(Object railway, String settings)
+    {
+        this.runningLayoutSync.foldTheRailwaysSettings(railway, settings);
+    }
+
+    /** The railway's settings for a fold, or null unless it is valid, not running and built here; takes its monitor. */
+    public String settingsAtRest(Object railway)
+    {
+        if (!(railway instanceof Layout) || !((Layout) railway).isValid() || ((Layout) railway).isRunning()
+            || this.runningLayoutSync.settingsAsBuiltFor(railway) == null) return null;
+        try
+        {
+            return ((Layout) railway).toJSON();
+        }
+        catch (Exception cannotRead)
+        {
+            // the setup's settings stand
+            this.model.log(cannotRead);
+            return null;
+        }
+    }
+
     /**
      * Which locomotive stands on which point and the side it came in by (OB-183), read off the RUNNING layout, the only
      * place a position lives once anything has moved the train.  By POINT NAME: on a split square which copy a train is
@@ -4504,7 +4394,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.LocMappingNumberLabel.setText(this.locMappingPages.getPageLabelText(this.locMappingNumber));
             
             this.locKeyTabs.setSelectedIndex(this.locMappingNumber - 1);
-            this.locKeyTabs.setTitleAt(this.locMappingNumber - 1, getLocMappingPageTabTitle(this.locMappingNumber));
+            this.locKeyTabs.setTitleAt(this.locMappingNumber - 1,
+                this.locMappingPages.getLocMappingPageTabTitle(this.locMappingNumber));
             
             // Display current mapping number in the tab label
             this.KeyboardTab.setToolTipTextAt(
@@ -4616,11 +4507,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
     }
-    public void renameCurrentPage()
-    {
-        this.locMappingPages.renameCurrentPage(this);
-    }
-
     private void switchKeyboard(int keyboardNum)
     {
         SwingUtilities.invokeLater(() ->
@@ -4679,11 +4565,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.insets = new Insets(0, left, 0, 6);
         this.KeyboardPanel.add(this.keyboardKeys, at);
 
+        // The glue takes the spare height, so the bottom row stays at the panel's bottom, as far from it as the heading
+        // is from the top (OB-560)
         at.gridy = 2;
-        at.insets = new Insets(6, left, 0, 6);
+        at.weighty = 1;
+        this.KeyboardPanel.add(Box.createGlue(), at);
+        at.weighty = 0;
+
+        at.gridy = 3;
+        at.insets = new Insets(6, left, style.getContainerGap(this.KeyboardLabel, SwingConstants.NORTH, this.KeyboardPanel), 6);
         JPanel protocol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         protocol.setOpaque(false);
         protocol.add(this.MM2);
+        protocol.add(Box.createHorizontalStrut(6));
         protocol.add(this.DCC);
         this.showCountsBox = new JCheckBox(I18n.t("acc.ui.showCounts"), Preference.KEYBOARD_COUNTS.flag());
         this.showCountsBox.setFont(this.MM2.getFont());
@@ -4715,10 +4609,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         at.fill = GridBagConstraints.HORIZONTAL;
         this.KeyboardPanel.add(row, at);
         at.fill = GridBagConstraints.NONE;
-
-        at.gridy = 3;
-        at.weighty = 1;
-        this.KeyboardPanel.add(Box.createGlue(), at);
     }
 
     /** A button of the keyboard tab's counts row, in Bold 12. */
@@ -4831,7 +4721,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             // The tab as well as the page: the tab strip is built in the constructor from the preference's count, and
             // switchLocMapping would throw out of the tab pane for a page with no tab.
-            this.locKeyTabs.add(getLocMappingPageTabTitle(this.numLocMappings), new JPanel());
+            this.locKeyTabs.add(this.locMappingPages.getLocMappingPageTabTitle(this.numLocMappings), new JPanel());
 
             grew = true;
         }
@@ -6198,7 +6088,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {            
                 for (int i = 0; i < locKeyTabs.getTabCount(); i++)
                 {
-                    locKeyTabs.setTitleAt(i, getLocMappingPageTabTitle(i + 1));
+                    locKeyTabs.setTitleAt(i, this.locMappingPages.getLocMappingPageTabTitle(i + 1));
                     locKeyTabs.setToolTipTextAt(i, I18n.f("page.ui.pageNo", i + 1));
                 }
                 
@@ -6340,11 +6230,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
     
-    public void mapUnassignedLocomotives()
-    {
-        this.locMappingPages.mapUnassignedLocomotives();
-    }
-
     /**
      * Maps a specific list of locomotives to a page
      */
@@ -7020,6 +6905,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static volatile Runnable beforeARenderIsPosted;
     /** For tests only: runs on Execute Timetable's thread just before its run, once the press has counted the stops. */
     public static volatile Runnable beforeATimetableRuns;
+
+    /** For tests only: runs on Start's run thread before the run takes up its claim, so a stop can land between. */
+    public static volatile Runnable beforeStartsRunTakesItsClaim;
 
     @Override
     synchronized public void repaintLoc(boolean force, List<Locomotive> updatedLocs)
@@ -13927,11 +13815,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.KeyboardTab.setSelectedIndex(index);
     }
 
-    public void deleteRoute(String routeName)
-    {
-        this.routeListPanel.deleteRoute(routeName);
-    }
-    
     /**
      * Goes to the page a link tile leads to, found by the page ID it carries (FR-175).  A link to nothing clicks to
      * nothing, its tooltip says so; one to a page that is gone, or a number past the page list, says so in the log.
@@ -14118,30 +14001,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
 
-    /**
-     * Puts the current keyboard mappings on the keyboard
-     */
-    public void copyCurrentPage()
-    {
-        this.locMappingPages.copyCurrentPage();
-    }
-    
-    /**
-     * Pastes copied mappings to the current page
-     */
-    public void pasteCopiedPage()
-    {
-        this.locMappingPages.pasteCopiedPage(this);
-    }
-    
-    /**
-     * Is there anything on the page clipboard?
-     */
-    public boolean pageCopied()
-    {
-        return this.locMappingPages.pageCopied();
-    }
-
     /** Makes page `to` a copy of page `from`. */
     @Override
     public void replacePage(int to, int from)
@@ -14154,16 +14013,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void redisplayCurrentKey()
     {
         if (currentButtonlocMappingNumber == this.locMappingNumber) this.displayCurrentButtonLoc(this.currentButton);
-    }
-    
-    public void clearCurrentPage()
-    {
-        this.locMappingPages.clearCurrentPage(this);
-    }
-
-    public void changeRouteId(String routeName)
-    {
-        this.routeListPanel.changeRouteId(routeName);
     }
     
     public void deleteLoc(String value)
@@ -14317,11 +14166,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         };
     }
          
-    public Route getRouteAtCursor(MouseEvent evt)
-    {
-        return this.routeListPanel.getRouteAtCursor(evt);
-    }
-    
     public int getTimetableIndexAtCursor(MouseEvent evt)
     {
         try
@@ -14348,11 +14192,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }  
     }
     
-    public void enableOrDisableRoute(String routeName, boolean enable)
-    {
-        this.routeListPanel.enableOrDisableRoute(routeName, enable);
-    }
-
     public void resetFocus()
     {
         this.KeyboardTab.requestFocus();
@@ -15373,6 +15212,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_layoutNewWindowActionPerformed
 
     private void SizeListActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_SizeListActionPerformed
+        prefs.putInt(Preference.DIAGRAM_SQUARE_SIZE.key, layoutSizes.get(String.valueOf(SizeList.getSelectedItem())));
         repaintLayoutFromCache();
     }//GEN-LAST:event_SizeListActionPerformed
 
@@ -16597,7 +16437,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // A hand over the play button (OB-147); it asks the same method as the click, so the cursor and the guard
         // agree.
-        Route under = getRouteAtCursor(evt);
+        Route under = this.routeListPanel.getRouteAtCursor(evt);
 
         // The pointer arriving on the Find Route highlight dismisses it (MT-218).
         if (under != null && under.getName().equals(foundRoute)) this.routeListPanel.clearFoundRoute();
@@ -17142,7 +16982,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     // The other early returns re-enable the button; without this, declining the warning killed it for
                     // the session.
                     this.executeTimetable.setEnabled(true);
-
                     return;
                 }
 
@@ -17172,7 +17011,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 if (refusedForAnEditorOnItsWay())
                 {
                     this.executeTimetable.setEnabled(true);
-
                     return;
                 }
 
@@ -17186,18 +17024,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     this.model.log(gate);
 
                     this.executeTimetable.setEnabled(true);
-
                     return;
                 }
 
                 // Capture is left as the operator set it: forcing it off guarded against a run appending to the list
                 // being walked, which `addTimetableEntry` handles for both entrances.
 
-                // The railway, asked once (Unload during the run empties the model), and its stops counted before
-                // Graceful Stop is offered, so a stop since starts nothing (OB-565).
+                // The railway, asked once (Unload during the run empties the model), its stops counted before Graceful
+                // Stop is offered (OB-565), and claimed in one step with its own check: another door may have claimed
+                // it since the one above.
                 final Layout running = this.model.getAutoLayout();
                 final int stopsAtPress = running.stopsOrdered();
                 final int gracefulAtPress = running.gracefulStops();
+                if (!running.claimRun(false))
+                {
+                    JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+                    this.executeTimetable.setEnabled(true);
+                    return;
+                }
                 new Thread(() ->
                     {
                         javax.swing.SwingUtilities.invokeLater(() ->
@@ -17270,8 +17114,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // nothing.
 
         // Grayed here, on the EDT, before anything is dispatched: three doors press it (this button, the diagram strip,
-        // the station right-click item), and two quick presses would each spawn a worker, while runLocomotives has no
-        // reentrancy guard.
+        // the station right-click item), and two quick presses would each spawn a worker.
         this.startAutonomy.setEnabled(false);
 
         final java.util.concurrent.atomic.AtomicBoolean started =
@@ -17292,7 +17135,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         return;
                     }
 
-                    if (this.model.getAutoLayout().isValid() && !this.isAutonomyBusy())
+                    final Layout starting = this.model.getAutoLayout();
+                    if (starting.isValid() && !this.isAutonomyBusy())
                     {
                         // The atomic routes gate, after every refusal and on the event thread where the checkbox lives;
                         // a failing gate stops Start and the finally below gives the button back. Also no editor come
@@ -17311,15 +17155,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
                         {
                             this.model.log(gate);
-
                             return;
                         }
 
                         if (editorCame[0]) return;
 
+                        // Claimed in one step with the railway's own check: another door may have claimed it since.
+                        if (!starting.claimRun(false))
+                        {
+                            sayWhyStartIsRefused(asked, starting);
+                            return;
+                        }
                         started.set(true);
-
-                        final Layout starting = this.model.getAutoLayout();
 
                             // On the EDT, and posted BEFORE the run's thread starts, so its word that nothing started
                             // lands after them.
@@ -17336,6 +17183,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             {
                                 try
                                 {
+                                    if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
                                     starting.runLocomotives();
                                 }
                                 finally
@@ -17356,8 +17204,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         });
 
                                         // Said, not only logged, once the buttons are back; not where the railway gave
-                                        // up on a train, which says so itself.
-                                        if (starting.isValid())
+                                        // up on a train, which says so itself, nor where the operator stopped it.
+                                        if (starting.isValid() && !this.gracefulStopRequested)
                                         {
                                             javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
                                                 stillShowing(asked), I18n.t("autolayout.ui.errorNothingStarted")));
@@ -17371,28 +17219,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 this.disableReturnHome(
                                     this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
                             }
-                            else if (this.model.getAutoLayout().isRunning())
-                            {
-                                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                    stillShowing(asked),
-                                    I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
-                                ));
-                            }
-                            else if (!this.model.getAutoLayout().isValid())
-                            {
-                                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                    stillShowing(asked),
-                                    I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")
-                                ));
-                            }
-                            else
-                            {
-                                // Busy but not running (the staging planning window): say why the press was refused.
-                                javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                    stillShowing(asked),
-                                    this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null)
-                                ));
-                            }
+                            else sayWhyStartIsRefused(asked, starting);
                         }
                         finally
                         {
@@ -17406,6 +17233,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         }
                     }).start();
     }//GEN-LAST:event_startAutonomyActionPerformed
+
+    /** Says why Start was refused over `railway`: trains still moving, a setup with errors, or Return Home planning. */
+    private void sayWhyStartIsRefused(java.awt.Window asked, Layout railway)
+    {
+        final String why = railway.isRunning() ? I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
+            : !railway.isValid() ? I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")
+            : this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null);
+        javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), why));
+    }
 
     private void gracefulStopActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_gracefulStopActionPerformed
 
@@ -18223,42 +18059,54 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
-            AutonomyRenderer.submit(() ->
-            {
-                final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found =
-                    new java.util.LinkedHashMap<>();
-                final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
-                for (AutonomyLocomotiveStatus panel : panels)
-                {
-                    try
-                    {
-                        searchCard(panel, found, searchedOn);
-                    }
-                    catch (RuntimeException e)
-                    {
-                        // The layout is being replaced underneath us; the next refresh catches up
-                        this.model.log(e);
+            searchThenDraw(panels, false);
+        });
+    }
 
+    /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */
+    private void searchThenDraw(java.util.List<AutonomyLocomotiveStatus> panels, boolean full)
+    {
+        AutonomyRenderer.submit(() ->
+        {
+            final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found =
+                new java.util.LinkedHashMap<>();
+            final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
+            for (AutonomyLocomotiveStatus panel : panels)
+            {
+                try
+                {
+                    searchCard(panel, found, searchedOn);
+                }
+                catch (RuntimeException e)
+                {
+                    if (!full)
+                    {
+                        // The layout is being replaced underneath us; the next refresh catches up.
+                        this.model.log(e);
                         return;
                     }
+
+                    // Entered as "did not search", or the card sat blank until something else repainted the list.
+                    found.put(panel, null);
+                    if (this.model.isDebug()) this.model.log(e);
                 }
+            }
 
-                javax.swing.SwingUtilities.invokeLater(() ->
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                // null is "did not search", not "searched and found nothing": findPaths bails while the layout runs,
+                // and the run can have ended by now, so the card would print "no available paths" with nothing to
+                // correct it.
+                for (java.util.Map.Entry<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> entry
+                    : found.entrySet())
                 {
-                    for (AutonomyLocomotiveStatus panel : panels)
-                    {
-                        // null is "did not search", not "searched and found nothing": findPaths bails while the layout
-                        // runs, and the run can have ended by now, so the panel would print "no available paths" with
-                        // nothing to correct it.
-                        java.util.List<java.util.List<Edge>> answer = found.get(panel);
-
-                        panel.updateState(null, answer, answer != null, searchedOn.get(panel));
-                    }
-                });
+                    entry.getKey().updateState(full ? entry.getKey().getLocomotive() : null, entry.getValue(),
+                        entry.getValue() != null, searchedOn.get(entry.getKey()));
+                }
             });
         });
     }
-    
+
     /** A card's search, noting the running layout it searched on so a later landing can drop a stale answer. */
     private static void searchCard(AutonomyLocomotiveStatus panel, java.util.Map<AutonomyLocomotiveStatus,
         java.util.List<java.util.List<Edge>>> found, java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn)
@@ -18326,39 +18174,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
             }
 
-            AutonomyRenderer.submit(() ->
-            {
-                final java.util.Map<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> found
-                    = new java.util.LinkedHashMap<>();
-                final java.util.Map<AutonomyLocomotiveStatus, Layout> searchedOn = new java.util.IdentityHashMap<>();
-                for (AutonomyLocomotiveStatus panel : panels)
-                {
-                    try
-                    {
-                        searchCard(panel, found, searchedOn);
-                    }
-                    catch (Exception e)
-                    {
-                        // Still entered, as "did not search".  A panel left out of the map was never
-                        // updated at all, so one locomotive whose search threw sat blank until
-                        // something else repainted the whole list.
-                        found.put(panel, null);
+            searchThenDraw(panels, true);
 
-                        if (this.model.isDebug()) this.model.log(e);
-                    }
-                }
-
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    for (java.util.Map.Entry<AutonomyLocomotiveStatus,
-                        java.util.List<java.util.List<Edge>>> entry : found.entrySet())
-                    {
-                        entry.getKey().updateState(entry.getKey().getLocomotive(),
-                            entry.getValue(), entry.getValue() != null, searchedOn.get(entry.getKey()));
-                    }
-                });
-            });
-            
             // Speed up scrolling
             autoLocScroll.getVerticalScrollBar().setUnitIncrement(16);
 

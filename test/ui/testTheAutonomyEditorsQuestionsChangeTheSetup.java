@@ -978,6 +978,76 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
+     * An address no square carries is taken with no question and kept, and the run commands it (FR-326): a guard is
+     * kept by address, on the diagram or not.
+     *
+     * MUTATION: have By Address refuse an address no signal on the diagram carries, and this fails.
+     */
+    @Test
+    public void testAnAddressOnNoPageIsTakenWithNoQuestion() throws Exception
+    {
+        TileKey station = aStationWithNoSignal();
+
+        assertTrue(carrying(1999, org.traincontrol.base.Accessory.accessoryDecoderType.MM2).isEmpty(),
+            "precondition: a square carries address 1999");
+
+        assertEquals(pairBy(station, "1999", 1, 1), java.util.Collections.singletonList(I18n.t("autosetup.ui.promptSignalAddress")),
+            "an address on no page brought a question");
+        assertEquals(saveAndReadBack().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal 1999"),
+            "the guard typed by an address on no page was not kept, or is not commanded");
+    }
+
+    /**
+     * A switch's address typed in is taken as the guard, with a warning that the switch will be thrown when the station
+     * fills and empties (FR-326).
+     *
+     * MUTATION: drop the `warnGuardIsASwitch` sentence from By Address, and this fails.
+     */
+    @Test
+    public void testASwitchsAddressIsTakenWithAWarning() throws Exception
+    {
+        TileKey station = aStationWithNoSignal();
+        int address = -1;
+
+        for (Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> e : session.getGraph().getTiles().entrySet())
+        {
+            org.traincontrol.base.LayoutDiagramComponent one = e.getValue();
+
+            // An MM2 switch whose address no signal carries, so "N" names it
+            if (address < 0 && one != null && one.isSwitch() && one.getAddress() > 0
+                && one.getProtocol() == org.traincontrol.base.Accessory.accessoryDecoderType.MM2
+                && carrying(one.getAddress(), one.getProtocol()).stream().noneMatch(c -> c.isSignal())) address = one.getAddress();
+        }
+
+        assertTrue(address > 0, "precondition: no MM2 switch with an address of its own");
+
+        List<String> asked = pairBy(station, String.valueOf(address), 1, 2);
+
+        assertEquals(asked.size(), 2, "the switch's address brought no warning: " + asked);
+        assertEquals(asked.get(1), I18n.f("autosetup.ui.warnGuardIsASwitch", String.valueOf(address)),
+            "the switch's address was warned about in other words");
+        assertEquals(saveAndReadBack().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal " + address),
+            "the switch's address was not kept as the guard");
+    }
+
+    /** Every accessory on any page with this address and protocol. */
+    private static List<org.traincontrol.base.LayoutDiagramComponent> carrying(int address,
+        org.traincontrol.base.Accessory.accessoryDecoderType protocol)
+    {
+        List<org.traincontrol.base.LayoutDiagramComponent> out = new ArrayList<>();
+
+        for (org.traincontrol.base.LayoutDiagram page : session.getPages())
+        {
+            for (org.traincontrol.base.LayoutDiagramComponent one : page.getAll())
+            {
+                if (one.isAccessory() && one.getAddress() == address && one.getProtocol() == protocol) out.add(one);
+            }
+        }
+
+        return out;
+    }
+
+    /**
      * Opens the station's Exit Guard Signal window from Station Settings, presses By Address, types this, then presses
      * Done once every question has been answered and the window lists as many signals as expected (or three seconds
      * later).  The window is a dialog of the editor's own, so it is driven here.

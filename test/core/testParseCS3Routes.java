@@ -404,4 +404,52 @@ public class testParseCS3Routes
         assertEquals(commands.get(1).getDelay(), 500,
             "and the pause belongs on the last command of the item, where it delays the next item");
     }
+
+    /**
+     * Two routes are equal when their id, sensor, enabled flag, trigger, conditions and commands agree; `equalsUnordered`
+     * asks the same but takes the commands in any order, which is how the CS2 and CS3 parses are compared above.
+     *
+     * MUTATION: leave the trigger out of `MarklinRoute`'s shared base comparison, or compare the commands as lists in
+     * `equalsUnordered`, and this fails.
+     */
+    @Test
+    public void testRouteEqualityAsksEveryFieldAndOnlyUnorderedIgnoresTheOrder() throws Exception
+    {
+        RouteCommand a = RouteCommand.RouteCommandAccessory(1, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true);
+        RouteCommand b = RouteCommand.RouteCommandAccessory(2, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
+        org.traincontrol.base.NodeExpression when = new org.traincontrol.base.NodeRouteCommand(RouteCommand.RouteCommandFeedback(5, true));
+        org.traincontrol.base.Route.s88Triggers clear = org.traincontrol.base.Route.s88Triggers.CLEAR_THEN_OCCUPIED;
+        org.traincontrol.base.Route.s88Triggers occupied = org.traincontrol.base.Route.s88Triggers.OCCUPIED_THEN_CLEAR;
+        List<RouteCommand> ab = java.util.Arrays.asList(a, b);
+        List<RouteCommand> ba = java.util.Arrays.asList(b, a);
+
+        // Disabled or with no sensor, so none of these starts a route monitor
+        MarklinRoute route = new MarklinRoute(model, "EQ", 9, ab, 0, clear, false, when);
+
+        assertTrue(route.equals(route) && route.equalsUnordered(route), "a route is itself");
+        assertFalse(route.equals(null) || route.equalsUnordered(null), "a route is not null");
+        assertFalse(route.equals("EQ") || route.equalsUnordered("EQ"), "a route is not a string");
+
+        MarklinRoute same = new MarklinRoute(model, "other name", 9, ab, 0, clear, false, when);
+        assertTrue(route.equals(same) && route.equalsUnordered(same), "the name is not compared");
+
+        MarklinRoute reordered = new MarklinRoute(model, "EQ", 9, ba, 0, clear, false, when);
+        assertFalse(route.equals(reordered), "equals takes the commands in order");
+        assertTrue(route.equalsUnordered(reordered), "equalsUnordered takes the commands in any order");
+
+        MarklinRoute[] different = {
+            new MarklinRoute(model, "EQ", 8, ab, 0, clear, false, when),
+            new MarklinRoute(model, "EQ", 9, ab, 3, clear, false, when),
+            new MarklinRoute(model, "EQ", 9, ab, 0, occupied, false, when),
+            new MarklinRoute(model, "EQ", 9, ab, 0, clear, true, when),
+            new MarklinRoute(model, "EQ", 9, ab, 0, clear, false, null),
+            new MarklinRoute(model, "EQ", 9, java.util.Collections.singletonList(a), 0, clear, false, when)
+        };
+
+        for (MarklinRoute other : different)
+        {
+            assertFalse(route.equals(other), "equal to " + other.toString());
+            assertFalse(route.equalsUnordered(other), "equal in any order to " + other.toString());
+        }
+    }
 }

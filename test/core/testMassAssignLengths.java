@@ -1919,12 +1919,14 @@ public class testMassAssignLengths
     /** Starts the named mass-assign walk of the panel on the event thread without waiting for it, as its menu item does. */
     private static void startTheWalk(final AutonomyEditorPanel panel, String name) throws Exception
     {
-        final java.lang.reflect.Method walk = Reflect.method(AutonomyEditorPanel.class, name);
-
-        javax.swing.SwingUtilities.invokeLater(() ->
+        final Object assign = Reflect.get(AutonomyEditorPanel.class, panel, "massAssignment");
+        final java.lang.reflect.Method walk = Reflect.method(assign.getClass(), name);
+        final Runnable item = () ->
         {
-            try { walk.invoke(panel); } catch (Exception e) { throw new RuntimeException(e); }
-        });
+            try { walk.invoke(assign); } catch (Exception e) { throw new RuntimeException(e); }
+        };
+
+        javax.swing.SwingUtilities.invokeLater(item);
     }
 
     private static void invokeTheTrainWalk(final AutonomyEditorPanel panel) throws Exception
@@ -2592,13 +2594,13 @@ public class testMassAssignLengths
     @Test
     public void testANegativeMaximumTrainLengthIsRefused() throws IOException
     {
-        assertNotNull(AutonomyEditorPanel.whyNotThisNumber("maxTrainLength", -3),
+        assertNotNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", -3),
             "the door takes a negative maximum, which stops the configuration loading");
 
-        assertNull(AutonomyEditorPanel.whyNotThisNumber("maxTrainLength", 0), "0 is any length, and is allowed");
-        assertNull(AutonomyEditorPanel.whyNotThisNumber("maxTrainLength", 5), "a real maximum is allowed");
+        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", 0), "0 is any length, and is allowed");
+        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", 5), "a real maximum is allowed");
 
-        assertNull(AutonomyEditorPanel.whyNotThisNumber("priority", -3),
+        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("priority", -3),
             "a negative priority is meaningful and was refused with the maximum");
 
         openBerthBehindASwitch(key(5, 1));

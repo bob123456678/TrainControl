@@ -411,7 +411,7 @@ public class testTheTimetableAnswersItsMenu
      * MT-1001 step 3: with Toggle specified routes ticked and only R1 listed, R1 switched off and R2 on by hand, Execute
      * Timetable switches R1 on again and R2 off, as their right-click menus read once the run is over.
      *
-     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `executeTimetable(int, int)` and this fails.
+     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.takeTheClaim` and this fails.
      */
     @Test
     public void testExecuteTimetableHoldsToTheRouteListOverTheHandSwitches() throws Exception
@@ -511,8 +511,8 @@ public class testTheTimetableAnswersItsMenu
      * is sent, Start comes back, Graceful Stop is grayed and nothing is said.  The hook holds the run's thread there
      * until the stop's worker is done.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, call `running.executeTimetable()`, which counts the stops as the
-     * run starts, and the train goes.
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal, and drop the
+     * `gracefulStops` comparison in `executeTimetableInternal`: the train goes.
      */
     @Test
     public void testAStopJustAfterExecuteTimetableOffersItRunsNothing() throws Exception
