@@ -4311,16 +4311,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    /**
-     * Whether a square can be a station's protecting signal: a SIGNAL with an address (isSignal() is true of a lamp).
-     */
-    boolean isPairableSignal(LayoutDiagramComponent component)
-    {
-        return component != null
-            && component.getType() == LayoutDiagramComponent.componentType.SIGNAL
-            && component.getAccessory() != null;
-    }
-
     void pairGuardSignals(Guard guard, TileKey station)
     {
         signalPairing.pairGuardSignals(guard, station);
@@ -4881,7 +4871,7 @@ public class AutonomyEditorPanel extends JPanel
             TileKey station = signalFor;
 
             // Stays armed for another click, as the blocker pick does (FR-283)
-            if (!isPairableSignal(component))
+            if (!AutonomySession.isPairableSignal(component))
             {
                 refuseAndAskAgain(I18n.t("autosetup.ui.errorNotASignal"), () -> signalFor == station
                     ? I18n.f(signalForGuard.click, describeTile(station)) : null);
@@ -5846,7 +5836,7 @@ public class AutonomyEditorPanel extends JPanel
         // While picking a signal, everything else is grayed, and nothing for its track (OB-353).
         boolean pickable = false;
 
-        if (focused) { pickable = isPairableSignal(componentAt(tile)); ignored = !pickable; stationless = false; }
+        if (focused) { pickable = AutonomySession.isPairableSignal(componentAt(tile)); ignored = !pickable; stationless = false; }
 
         // An ignored link carries no trains, so no arrows.
         LayoutDiagramComponent atTile =

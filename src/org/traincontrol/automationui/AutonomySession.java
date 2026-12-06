@@ -4075,6 +4075,58 @@ public class AutonomySession
         touched();
     }
 
+    /** Adds a guard to a station's entry or exit list (FR-326); returns why it was refused, or null. */
+    public String addGuard(TileKey station, boolean entry, GuardSignal guard)
+    {
+        List<GuardSignal> paired = getGuards(station, entry);
+        if (paired.stream().anyMatch(guard::sameDecoder)) return I18n.f("autosetup.ui.signalAlreadyPaired", guard.label());
+        // NOT THE STATION'S OTHER GUARD (*"make sure the entry guard can never be the same as the exit guard"*).
+        // The store refuses it as well; this is where the operator is told why.
+        if (getGuards(station, !entry).stream().anyMatch(guard::sameDecoder))
+        {
+            return I18n.f(entry ? "autosetup.ui.signalIsTheExitGuard" : "autosetup.ui.signalIsTheEntryGuard",
+                guard.label(), describeTile(station));
+        }
+        paired.add(guard);
+        setGuards(station, entry, paired);
+        return null;
+    }
+
+    /** Takes the guard on `guard`'s decoder off a station's entry or exit list; false where none was on it. */
+    public boolean removeGuard(TileKey station, boolean entry, GuardSignal guard)
+    {
+        List<GuardSignal> paired = getGuards(station, entry);
+        if (!paired.removeIf(guard::sameDecoder)) return false;
+        setGuards(station, entry, paired);
+        return true;
+    }
+
+    /**
+     * A typed address as a guard, at a signal on the diagram carrying it if there is one.  With no protocol typed, that
+     * of the signals carrying it; MM2 where none or both do (FR-326).
+     */
+    public GuardSignal typedGuard(int address, Accessory.accessoryDecoderType typed)
+    {
+        List<GuardSignal> onTheDiagram = new ArrayList<>();
+        for (Accessory.accessoryDecoderType protocol : Accessory.accessoryDecoderType.values())
+        {
+            if (typed != null && protocol != typed) continue;
+            squaresOf(new GuardSignal(address, protocol, null)).stream()
+                .filter(square -> isPairableSignal(componentOn(square))).findFirst()
+                .ifPresent(square -> onTheDiagram.add(new GuardSignal(address, protocol, square)));
+        }
+        GuardSignal chosen = new GuardSignal(address, typed, null);
+        return onTheDiagram.size() == 1 ? onTheDiagram.get(0)
+            : onTheDiagram.stream().filter(one -> one.protocol == chosen.protocol).findFirst().orElse(chosen);
+    }
+
+    /** Whether a square can be a station's guard: a SIGNAL with an address (isSignal() is true of a lamp). */
+    public static boolean isPairableSignal(LayoutDiagramComponent component)
+    {
+        return component != null && component.getType() == LayoutDiagramComponent.componentType.SIGNAL
+            && component.getAccessory() != null;
+    }
+
     /** A signal's address or protocol edited on the diagram: every guard picked on its square follows (FR-326). */
     public boolean signalReaddressed(TileKey square, int address, Accessory.accessoryDecoderType protocol)
     {

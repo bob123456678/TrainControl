@@ -415,34 +415,15 @@ final class EditorSignals
         boolean any = false;
         for (int i = 0; i < addresses.size(); i++)
         {
-            GuardSignal signal = typedSignal(addresses.get(i), protocols.get(i));
+            GuardSignal signal = editor.session.typedGuard(addresses.get(i), protocols.get(i));
             String why = addGuardSignal(guard, station, signal, false);
             any |= why == null;
             if (why != null) trouble.add(why);
             else if (editor.session.isSwitchAddress(signal, editor.parentWindow() == null ? null
-                : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", label(signal)));
+                : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
         if (any) editor.refresh();
         if (!trouble.isEmpty()) JOptionPane.showMessageDialog(editor.owner(), String.join("\n", trouble));
-    }
-
-    /**
-     * A typed address as a guard, at a signal on the diagram carrying it if there is one.  With no protocol typed, that
-     * of the signals carrying it; MM2 where none or both do (FR-326).
-     */
-    private GuardSignal typedSignal(int address, Accessory.accessoryDecoderType typed)
-    {
-        List<GuardSignal> onTheDiagram = new ArrayList<>();
-        for (Accessory.accessoryDecoderType protocol : Accessory.accessoryDecoderType.values())
-        {
-            if (typed != null && protocol != typed) continue;
-            editor.session.squaresOf(new GuardSignal(address, protocol, null)).stream()
-                .filter(square -> editor.isPairableSignal(editor.componentAt(square))).findFirst()
-                .ifPresent(square -> onTheDiagram.add(new GuardSignal(address, protocol, square)));
-        }
-        GuardSignal chosen = new GuardSignal(address, typed, null);
-        return onTheDiagram.size() == 1 ? onTheDiagram.get(0)
-            : onTheDiagram.stream().filter(one -> one.protocol == chosen.protocol).findFirst().orElse(chosen);
     }
 
     /**
@@ -463,21 +444,9 @@ final class EditorSignals
     /** The same by address (FR-326), where the guard may be on no page. */
     private String addGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal, boolean redraw)
     {
-        List<GuardSignal> paired = new ArrayList<>(signalsOf(guard, station));
-        if (paired.stream().anyMatch(signal::sameDecoder)) return I18n.f("autosetup.ui.signalAlreadyPaired", label(signal));
-
-        // NOT THE STATION'S OTHER GUARD (*"make sure the entry guard can never be the same as the exit guard"*).
-        // The store refuses it as well; this is where the operator is told why.
-        if (signalsOf(guard == AutonomyEditorPanel.Guard.ENTRY ? AutonomyEditorPanel.Guard.EXIT : AutonomyEditorPanel.Guard.ENTRY, station)
-            .stream().anyMatch(signal::sameDecoder))
-        {
-            return I18n.f(guard == AutonomyEditorPanel.Guard.ENTRY ? "autosetup.ui.signalIsTheExitGuard"
-                : "autosetup.ui.signalIsTheEntryGuard", label(signal), editor.describeTile(station));
-        }
-
-        paired.add(signal);
-        editor.session.setGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY, paired);
-        editor.say(editor.hint, I18n.f(paired.size() == 1 ? guard.set : guard.added,
+        String refused = editor.session.addGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal);
+        if (refused != null) return refused;
+        editor.say(editor.hint, I18n.f(signalsOf(guard, station).size() == 1 ? guard.set : guard.added,
             editor.describeTile(station), named(signal, station)));
         if (redraw) editor.refresh();
         // The running layout is what throws a protecting signal.
@@ -493,10 +462,8 @@ final class EditorSignals
      */
     private void removeGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal)
     {
-        List<GuardSignal> paired = new ArrayList<>(signalsOf(guard, station));
-        if (!paired.remove(signal)) return;
-        editor.session.setGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY, paired);
-        editor.say(editor.hint, paired.isEmpty()
+        if (!editor.session.removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
+        editor.say(editor.hint, signalsOf(guard, station).isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
             : I18n.f(guard.removed, named(signal, station), editor.describeTile(station)));
         editor.refresh();
@@ -525,7 +492,7 @@ final class EditorSignals
         List<TileKey> all = editor.session.squaresOf(signal);
         for (TileKey one : all) pages.computeIfAbsent(one.getPage(), page -> new ArrayList<>()).add(editor.describeTile(one));
         pages.values().removeIf(List::isEmpty);
-        String row = I18n.f("autosetup.ui.signalListEntryOffDiagram", label(signal));
+        String row = I18n.f("autosetup.ui.signalListEntryOffDiagram", signal.label());
         String[] hover = null;
 
         if (!pages.isEmpty())
@@ -535,8 +502,8 @@ final class EditorSignals
             for (TileKey one : all) if (one.getPage().equals(page)) shown.add(whereIs(one, station));
             String squares = I18n.andJoined(shown);
             int more = all.size() - shown.size();
-            row = more == 0 ? I18n.f("autosetup.ui.signalListEntry", label(signal), squares)
-                : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), label(signal), squares, more);
+            row = more == 0 ? I18n.f("autosetup.ui.signalListEntry", signal.label(), squares)
+                : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), signal.label(), squares, more);
 
             StringBuilder tip = new StringBuilder("<html>");
             pages.forEach((name, on) -> tip.append(tip.length() > 6 ? "<br>" : "").append(name).append(": ").append(I18n.andJoined(on)));
@@ -552,12 +519,6 @@ final class EditorSignals
         return signal.square != null ? whereIs(signal.square, station) : describe(signal, station);
     }
 
-    /** A guard's address as typed, its protocol named only for DCC: "88", "88 DCC". */
-    static String label(GuardSignal signal)
-    {
-        return signal.address <= 0 ? "?" : signal.address + Accessory.getProtocolStringForName(signal.protocol.name());
-    }
-
     /**
      * @param signals guards
      * @return their addresses, for a menu label
@@ -565,7 +526,7 @@ final class EditorSignals
     String signalAddresses(List<GuardSignal> signals)
     {
         List<String> out = new ArrayList<>();
-        for (GuardSignal one : signals) out.add(one.address > 0 ? label(one) : editor.addressOf(one.square));
+        for (GuardSignal one : signals) out.add(one.address > 0 ? one.label() : editor.addressOf(one.square));
         return joined(out);
     }
 
