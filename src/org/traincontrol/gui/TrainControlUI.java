@@ -912,7 +912,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Function buttons by number, both ways
         JToggleButton[] functions = {F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17,
             F18, F19, F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31};
-
         for (int i = 0; i < functions.length; i++)
         {
             this.functionMapping.put(functions[i], i);
@@ -929,7 +928,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         JSlider[] sliders = {ASlider, BSlider, CSlider, DSlider, ESlider, FSlider, GSlider, HSlider, ISlider, JSlider,
             KSlider, LSlider, MSlider, NSlider, OSlider, PSlider, QSlider, RSlider, SSlider, TSlider, USlider, VSlider,
             WSlider, XSlider, YSlider, ZSlider};
-
         for (int i = 0; i < sliders.length; i++)
         {
             this.sliderMapping.put(this.letterKeys[i], sliders[i]);
@@ -950,7 +948,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         JTextField[] labels = {ALabel, BLabel, CLabel, DLabel, ELabel, FLabel, GLabel, HLabel, ILabel, JLabel, KLabel,
             LLabel, MLabel, NLabel, OLabel, PLabel, QLabel, RLabel, SLabel, TLabel, ULabel, VLabel, WLabel, XLabel,
             YLabel, ZLabel};
-
         for (char c : "QWERTYUIOPASDFGHJKLZXCVBNM".toCharArray())
         {
             this.labelMapping.put(this.letterKeys[c - 'A'], labels[c - 'A']);
@@ -1815,20 +1812,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public LinkedHashSet<LocomotiveButtonSlot> getAllLocButtonMappingsMap(String s)
     {
         LinkedHashSet<LocomotiveButtonSlot> out = new LinkedHashSet<>();
-
         if (s == null) return out;
 
         String needle = s.trim().toLowerCase();
         List<LocomotiveButtonSlot> partial = new ArrayList<>();
-
         for (int i = 0; i < this.locMapping.size(); i++)
         {
             for (Entry<JButton, Locomotive> entry : this.locMapping.get(i).entrySet())
             {
                 if (entry.getValue() == null) continue;
-
                 String name = entry.getValue().getName().trim().toLowerCase();
-
                 if (name.equals(needle)) out.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
                 else if (name.contains(needle)) partial.add(new LocomotiveButtonSlot(i + 1, entry.getKey()));
             }
