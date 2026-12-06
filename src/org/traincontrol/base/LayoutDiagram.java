@@ -1060,7 +1060,7 @@ public class LayoutDiagram
                         idText = null;
                     }
                 }
-                else if (inPage && trimmed.toLowerCase().startsWith(".id="))
+                else if (inPage && trimmed.toLowerCase(java.util.Locale.ROOT).startsWith(".id="))
                 {
                     idText = trimmed.substring(4);
                 }
@@ -1130,7 +1130,7 @@ public class LayoutDiagram
                 String key = trimmed.substring(1);
 
                 // The name keys this map and the id is reissued each write, so neither is put back.
-                if (key.toLowerCase().startsWith("id=")) continue;
+                if (key.toLowerCase(java.util.Locale.ROOT).startsWith("id=")) continue;
 
                 if (key.toLowerCase().startsWith("name="))
                 {
@@ -1191,7 +1191,7 @@ public class LayoutDiagram
 
                 if (!trimmed.startsWith("."))
                 {
-                    if (modelled.contains(trimmed.toLowerCase()))
+                    if (modelled.contains(trimmed.toLowerCase(java.util.Locale.ROOT)))
                     {
                         current = null;
                     }

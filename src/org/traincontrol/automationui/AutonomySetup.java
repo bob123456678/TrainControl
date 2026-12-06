@@ -439,7 +439,11 @@ public final class AutonomySetup
     /** @param percent the default locomotive speed, 1 to 100 */
     public void setDefaultLocSpeed(int percent)
     {
-        putGlobal("defaultLocSpeed", layout -> { layout.setDefaultLocSpeed(percent); return percent; });
+        putGlobal("defaultLocSpeed", layout ->
+        {
+            layout.setDefaultLocSpeed(percent);
+            return percent;
+        });
     }
 
     /** @return how much trains slow before arriving, in percent, as the tab shows it */
@@ -486,7 +490,11 @@ public final class AutonomySetup
     /** @param minutes as the getter reads them */
     public void setPrioritizeAfterMinutes(int minutes)
     {
-        putGlobal("maxLocInactiveSeconds", layout -> { layout.setMaxLocInactiveSeconds(minutes * 60); return minutes * 60; });
+        putGlobal("maxLocInactiveSeconds", layout ->
+        {
+            layout.setMaxLocInactiveSeconds(minutes * 60);
+            return minutes * 60;
+        });
     }
 
     /** @return the routing logic */
@@ -531,7 +539,11 @@ public final class AutonomySetup
     /** @param milliseconds the most network latency allowed; below 100 turns the check off */
     public void setMaxLatency(int milliseconds)
     {
-        putGlobal("maxLatency", layout -> { layout.setMaxLatency(milliseconds); return layout.getMaxLatency(); });
+        putGlobal("maxLatency", layout ->
+        {
+            layout.setMaxLatency(milliseconds);
+            return layout.getMaxLatency();
+        });
     }
 
     /** @return whether functions are switched on as a train departs */

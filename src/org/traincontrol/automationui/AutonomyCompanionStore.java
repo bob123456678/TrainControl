@@ -466,7 +466,10 @@ public class AutonomyCompanionStore
     private static Map<TileKey, List<TileKey>> squaresOf(Map<TileKey, List<GuardSignal>> map)
     {
         Map<TileKey, List<TileKey>> out = new LinkedHashMap<>();
-        map.forEach((station, guards) -> { if (!squaresOf(guards).isEmpty()) out.put(station, squaresOf(guards)); });
+        map.forEach((station, guards) ->
+        {
+            if (!squaresOf(guards).isEmpty()) out.put(station, squaresOf(guards));
+        });
         return out;
     }
 

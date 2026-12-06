@@ -232,7 +232,7 @@ public class testAutonomySetupThroughTheStation
 
         String tab = source("src/org/traincontrol/gui/AutonomySettingsTab.java");
         Set<String> facade = named(AutonomySetup.class);
-        Matcher setters = Pattern.compile("getAutoLayout\\(\\)\\s*\\.set(\\w+)\\(").matcher(tab);
+        Matcher setters = Pattern.compile("(?:getAutoLayout\\(\\)\\s*\\.|-> auto\\.|Layout::)set(\\w+)\\b").matcher(tab);
         int seen = 0;
 
         while (setters.find())

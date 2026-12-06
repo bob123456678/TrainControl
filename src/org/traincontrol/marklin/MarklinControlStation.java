@@ -4797,7 +4797,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
         @Override
         public void foldTheRailway()
         {
-            if (!editorOpen()) withTheWindow(TrainControlUI::foldTheRailwaysSettings);
+            // The railway is read on this thread; never on a busy event thread, where the saved settings stand (OB-192)
+            if (ui == null || editorOpen() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
+                return;
+            Layout railway = getAutoLayoutIfLoaded();
+            String settings = ui.settingsAtRest(railway);
+            withTheWindow(window -> window.foldTheRailwaysSettings(railway, settings));
         }
 
         @Override
@@ -4812,7 +4817,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             if (ui == null) return;
             try
             {
-                onTheEventThread(() -> { task.accept(ui); return null; });
+                onTheEventThread(() ->
+                {
+                    task.accept(ui);
+                    return null;
+                });
             }
             catch (InterruptedException e)
             {
