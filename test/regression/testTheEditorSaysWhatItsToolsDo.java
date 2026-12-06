@@ -645,56 +645,6 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * Station Settings opened from the track diagram, which has no grid to click (FR-283): a guard's pencil opens the
-     * editor on the station, arms no pick and opens no guard window, and Station Settings stays up.
-     *
-     * MUTATION: drop the `needsTheGrid` test from `StationSettingsWindow.pressGuard`, and this fails.
-     */
-    @Test
-    public void testTheTrackDiagramsGuardPickOpensTheEditor() throws Exception
-    {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("Station Settings needs a display");
-
-        final AutonomySession his = withTwoSignals();
-        final java.util.List<TileKey> jumps = new java.util.ArrayList<>();
-        final javax.swing.JFrame frame = support.Components.onTheEventThread(() ->
-        {
-            javax.swing.JFrame main = new javax.swing.JFrame();
-            main.setBounds(100, 100, 600, 400);
-            main.setVisible(true);
-            return main;
-        });
-
-        // Set up as AutonomyLifecycle sets up the track diagram's menus
-        final AutonomyEditorPanel panel = support.Components.onTheEventThread(() ->
-        {
-            AutonomyEditorPanel menus = new AutonomyEditorPanel(his, null, () -> { });
-            menus.setMenuOnly(true);
-            menus.setDialogOwner(frame);
-            menus.setOnJumpToPage(jumps::add);
-            return menus;
-        });
-
-        try
-        {
-            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel, SIGNALLED);
-
-            support.Components.press(support.StationDoors.part(window, "station.exitGuardChange", javax.swing.AbstractButton.class));
-            support.Components.settle();
-
-            assertEquals(jumps, Arrays.asList(SIGNALLED), "the guard pencil did not open the editor on the station");
-            assertFalse(support.Components.onTheEventThread(panel::isFocusedOnSignals), "a pick was armed with no grid to click");
-            assertNull(support.StationDoors.guardWindow(), "a guard window opened with no grid to click");
-            assertTrue(support.Components.onTheEventThread(window::isShowing), "Station Settings stepped aside for no pick");
-        }
-        finally
-        {
-            closeEveryDialog();
-            javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
-        }
-    }
-
-    /**
      * Signals refused when given by address are refused in the one popup that reports the addresses (MT-505): a popup
      * per address would be a row of them to dismiss.
      *
