@@ -1,10 +1,12 @@
 package ui;
 
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -342,10 +344,46 @@ public class testAutonomySetupInTheApp
         int was = c.getPriority();
 
         withTheEventThreadHeld(() -> null, new Thread(() -> c.setPriority(was + 7), "a script"),
-            () -> assertEquals(c.getPriority(), was, "the script wrote the session off the event thread while it was busy"));
+            () -> assertEquals(priorityInTheWindow("BottomMainC"), was, "the script wrote the session off the event thread while it was busy"));
 
         assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
         c.setPriority(was);
+    }
+
+    /** A station's priority in the window's session, read here, without waiting for a held event thread. */
+    private static int priorityInTheWindow(String station)
+    {
+        AutonomySession session = ui.autonomySession();
+        for (TileKey tile : session.getStore().getNamedTiles())
+        {
+            Object value = session.getPointProperty(tile, "priority");
+            if (station.equals(session.getStore().getPointName(tile))) return value instanceof Number ? ((Number) value).intValue() : 0;
+        }
+        throw new IllegalStateException("no square named " + station);
+    }
+
+    /**
+     * A script's read from its own thread is made on the event thread as a write is, so an edit there cannot change
+     * the squares it walks: while the event thread is busy the read waits; once it is free the read answers (FR-327).
+     *
+     * MUTATION: in `AutonomySetup.read`, apply `read` on the caller's thread and the read answers while the event
+     * thread is busy.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsReadIsMadeOnTheEventThread() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AtomicReference<List<String>> names = new AtomicReference<>();
+        AtomicInteger priority = new AtomicInteger(-1);
+
+        withTheEventThreadHeld(() -> null, new Thread(() ->
+        {
+            names.set(setup.getStationNames());
+            priority.set(setup.station("BottomMainC").getPriority());
+        }, "a script"), () -> assertNull(names.get(), "the script read the session off the event thread while it was busy"));
+
+        assertTrue(names.get() != null && names.get().contains("BottomMainC"), "the script's read did not answer: " + names.get());
+        assertEquals(priority.get(), priorityInTheWindow("BottomMainC"), "the script's station read is not the window's");
     }
 
     /**

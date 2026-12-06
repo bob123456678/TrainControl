@@ -698,6 +698,23 @@ public class testBothProtectingSignalsAreThrown
         underTurkish(check);
     }
 
+    /**
+     * The same railway with the accessory named as 3.1.5 wrote it under a Turkish setting, "Sw\u0131tch 5": it reads,
+     * and the switch at that address is the one the program already had.
+     *
+     * MUTATION: drop the ASCII retry from `MarklinControlStation.getAccessoryByName`, and this fails.
+     */
+    @Test
+    public void testAnAccessoryNameAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
+    {
+        Accessory before = model.getAccessoryByName("Switch 5");
+
+        Layout layout = Layout.fromJSON(withASwitchCommand("Sw\u0131tch 5", "stra\u0131ght"), model);
+
+        assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
+        assertSame(model.getAccessoryByName("Switch 5"), before, "the accessory at 5 was replaced");
+    }
+
     /** The layout below with the edge setting one accessory. */
     private String withASwitchCommand(String accessory, String state)
     {

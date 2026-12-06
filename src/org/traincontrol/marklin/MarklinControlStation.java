@@ -3006,7 +3006,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
      *
      * A signal and a switch are one physical decoder, but only the name the accessory was created as is registered;
      * without the fallback a route or autonomy edge naming the other one never commands it.  Only the type prefix is
-     * swapped.  Never creates anything.
+     * swapped.  A name with a Turkish dotless or dotted i, as a Turkish setting writes them, is read as its ASCII
+     * spelling first.  Never creates anything.
      */
     @Override
     public final MarklinAccessory getAccessoryByName(String name)
@@ -3015,6 +3016,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (accessory != null || name == null) return accessory;
 
+        String ascii = name.replace('ı', 'i').replace('İ', 'I');
+        if (!ascii.equals(name) && (accessory = this.accDB.getByName(ascii)) != null) return accessory;
+        name = ascii;
         String switchPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH);
         String signalPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL);
 
