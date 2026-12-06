@@ -1,6 +1,7 @@
 package org.traincontrol.automation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -11,6 +12,7 @@ import org.traincontrol.automation.StandingRules.Answer;
 import org.traincontrol.automation.StandingRules.Cell;
 import org.traincontrol.automation.StandingRules.Limit;
 import org.traincontrol.automation.StandingRules.Row;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
 
 /**
@@ -19,20 +21,24 @@ import org.traincontrol.util.I18n;
  * for ways on and out, the path search (`anyStandingRoute`), so it holds no rule of its own.  Occupancy is left out.  A
  * length or list limit turns a Yes into Some trains, or No for an empty whitelist (`limited`): for a trip ending here,
  * and, by its list alone, for one running through, turning on or starting from a square that is no station.  Takes no
- * lock, so one is made for each question.
+ * lock, so one is made for each question.  With trains chosen, each Some trains is settled for them (`settled`).
  */
 final class LayoutStandingRules
 {
     private final Layout owner;
     private final LayoutExplanations explanations;
 
+    /** The trains asked about, or none for any train. */
+    private final List<Locomotive> trains;
+
     /** `mayEndAt`'s answers. */
     private final Map<Point, Boolean> endings = new HashMap<>();
 
-    LayoutStandingRules(Layout owner, LayoutExplanations explanations)
+    LayoutStandingRules(Layout owner, LayoutExplanations explanations, Collection<Locomotive> trains)
     {
         this.owner = owner;
         this.explanations = explanations;
+        this.trains = new ArrayList<>(trains);
     }
 
     StandingRules at(List<Point> copies)
@@ -443,7 +449,6 @@ final class LayoutStandingRules
     private static boolean leavesBy(Point copy, Edge out, String side)
     {
         String by = copy.getCopyFacing() != null ? side : sideLeftBy(copy, out);
-
         return by.equals(side) || by.equals(StandingRules.NO_SIDE);
     }
 
@@ -531,7 +536,7 @@ final class LayoutStandingRules
         {
             List<String> names = new ArrayList<>();
 
-            for (org.traincontrol.base.Locomotive each : rule.getListed()) names.add(each.getName());
+            for (Locomotive each : rule.getListed()) names.add(each.getName());
 
             java.util.Collections.sort(names);
 
@@ -539,8 +544,43 @@ final class LayoutStandingRules
                 : "autolayout.rules.limitBlacklist", String.join(", ", names)));
         }
 
-        return yes.getAnswer() == Answer.NO || limits.equals(yes.getLimits()) ? yes
+        Cell out = yes.getAnswer() == Answer.NO || limits.equals(yes.getLimits()) ? yes
             : new Cell(Answer.SOME, yes.getAnswer() == Answer.YES ? yes.getWhy() : yes.getReason(), limits);
+        return trains.isEmpty() || out.getAnswer() != Answer.SOME ? out : settled(out, at, rule);
+    }
+
+    /** Settles Some trains for the trains chosen (FR-325): Yes if all meet its limits, No if none, else who may not. */
+    private Cell settled(Cell some, Point at, Point.Allowed rule)
+    {
+        List<String> met = new ArrayList<>();
+        List<String> refused = new ArrayList<>();
+        for (Locomotive train : trains)
+        {
+            List<String> why = new ArrayList<>();
+            if (some.getLimits().containsKey(Limit.LENGTH) && !at.validateTrainLength(train))
+            {
+                why.add(I18n.f("autolayout.rules.trainTooLong", train.getName(), train.getTrainLength(),
+                    at.getMaxTrainLength()));
+            }
+            if (some.getLimits().containsKey(Limit.LIST) && rule.excludes(train))
+            {
+                why.add(I18n.f(rule.isOnly() ? "autolayout.rules.trainNotListed" : "autolayout.rules.trainListed",
+                    train.getName()));
+            }
+            if (some.getLimits().containsKey(Limit.REVERSING) && !train.isReversible())
+            {
+                why.add(I18n.f("autolayout.rules.trainCannotReverse", train.getName()));
+            }
+            if (why.isEmpty()) met.add(train.getName());
+            else refused.add(String.join("  ", why));
+        }
+        if (refused.isEmpty())
+        {
+            String all = I18n.f("autolayout.rules.trainsMeetEveryLimit", String.join(", ", met));
+            return new Cell(Answer.YES, some.getReason() == null ? all : some.getReason() + "  " + all);
+        }
+        if (!met.isEmpty()) refused.add(I18n.f("autolayout.rules.othersMay" + I18n.countForm(met.size()), met.size()));
+        return new Cell(met.isEmpty() ? Answer.NO : Answer.SOME, String.join("  ", refused));
     }
 
     /** Some trains: only one that can reverse, as the sentence says. */

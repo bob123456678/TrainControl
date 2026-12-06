@@ -213,7 +213,11 @@ public final class StationSettingsWindow extends StationWindowBase
     private final List<JComponent> throughSection = new ArrayList<>();
     private final List<JComponent> otherControls = new ArrayList<>();
 
-    private final StationMatrixPanel matrix = new StationMatrixPanel();
+    /** Information for's pencil and X (FR-325). */
+    private final JButton trainsFor = flat("station.trainsForPick", "autosetup.ui.stationInfoPick");
+    private final JButton trainsForBack = cross("station.trainsForBack");
+
+    private final StationMatrixPanel matrix = new StationMatrixPanel(trainsFor, trainsForBack);
 
     private final StationPicture picture = new StationPicture();
 
@@ -229,6 +233,9 @@ public final class StationSettingsWindow extends StationWindowBase
         super(editor, owner);
         form.setName("station.form");
 
+        trainsForBack.setToolTipText(I18n.t("autosetup.ui.stationInfoBack"));
+        trainsFor.addActionListener(e -> pickTrains());
+        trainsForBack.addActionListener(e -> trainsFor(new ArrayList<>()));
         buildForm();
 
         lockTheWidth();
@@ -502,7 +509,6 @@ public final class StationSettingsWindow extends StationWindowBase
         if (!isSeveral() || left.isEmpty())
         {
             editor.keepOnlyTheseStationPicks(left);
-
             return false;
         }
 
@@ -624,7 +630,6 @@ public final class StationSettingsWindow extends StationWindowBase
             if (!reading) act(() ->
             {
                 for (TileKey each : targets()) editor.session.setAutoDestination(each, fullAutonomy.isSelected());
-
                 return true;
             });
         });
@@ -1224,7 +1229,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private Object lengthStep(int by)
     {
         long next = maxLength.getText().trim().isEmpty() ? 0 : (long) lengthNow() + by;
-
         return next > Integer.MAX_VALUE ? null : (int) Math.max(next, 0);
     }
 
@@ -1267,7 +1271,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private String shown(JTextField part)
     {
         String common = agreed(storedValues.get(part));
-
         return common == null ? "" : common;
     }
 
@@ -1306,7 +1309,6 @@ public final class StationSettingsWindow extends StationWindowBase
         actOnEach(each -> true, each ->
         {
             refused[0] = typedDoors.get(part).apply(each, typed);
-
             return refused[0] == null;
         }, false);
 
@@ -1412,7 +1414,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private String nameInStore(TileKey square)
     {
         String stored = editor.session.getStore().getPointName(square);
-
         return stored == null ? "" : stored;
     }
 
@@ -1636,7 +1637,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private static String mixedTip(String blankKey)
     {
         String said = I18n.t("autosetup.ui.stationMixedTip");
-
         return AutonomyEditorPanel.wrapped(blankKey == null ? said : said + "  " + I18n.t(blankKey));
     }
 
@@ -1910,7 +1910,6 @@ public final class StationSettingsWindow extends StationWindowBase
         actOnEach(each ->
         {
             StationBoxes now = StationBoxes.of(editor.session, each);
-
             return editor.setUsage(each, pressed == stops ? wanted : now.stops, pressed == runsThrough ? wanted : now.runsThrough);
         });
     }
@@ -2224,18 +2223,27 @@ public final class StationSettingsWindow extends StationWindowBase
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
         final String error = editor.whyTheSetupStopsThisSquare(tile);
         final String stuck = editor.whyTrainsCannotLeave(tile);
+        final List<org.traincontrol.base.Locomotive> trains = new ArrayList<>();
+        for (String name : matrix.chosen())
+        {
+            if (editor.modelTrain(name) != null) trains.add(editor.modelTrain(name));
+        }
 
         editor.offTheEventThread(() ->
         {
+            StandingRules general = null;
             StandingRules answer = null;
 
             try
             {
-                answer = error == null && railway != null ? railway.standingRulesAt(copies) : null;
+                // The picture always shows any train (D339); the table, the trains chosen
+                general = error == null && railway != null ? railway.standingRulesAt(copies) : null;
+                answer = general == null || trains.isEmpty() ? general : railway.standingRulesAt(copies, trains);
             }
             finally
             {
                 final StandingRules rules = answer;
+                final StandingRules anyTrain = general;
 
                 SwingUtilities.invokeLater(() ->
                 {
@@ -2246,7 +2254,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
                     matrix.show(rules, shown, stuck);
 
-                    shownRules = error == null ? rules : null;
+                    shownRules = error == null ? anyTrain : null;
 
                     picture.showWays(shownRules);
 
@@ -2256,6 +2264,29 @@ public final class StationSettingsWindow extends StationWindowBase
                 });
             }
         });
+    }
+
+    /** Information for's pencil (FR-325): the trains the table answers for, picked in a window beside the table. */
+    private void pickTrains()
+    {
+        List<String> picked = new ChosenTrainsPicker(editor.placedLocomotives(), editor.allLocomotives(),
+            matrix.chosen()).ask(this, this::besideTheTable);
+        if (picked != null) trainsFor(picked);
+    }
+
+    private void trainsFor(List<String> trains)
+    {
+        matrix.choose(trains);
+        askTheRailway();
+    }
+
+    /** Left of the table, its top level with the Information for line, on the screen's usable area (D386). */
+    private java.awt.Point besideTheTable(Dimension size)
+    {
+        java.awt.GraphicsConfiguration screen = getGraphicsConfiguration();
+        return ChosenTrainsPicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
+            new java.awt.Point(matrix.getLocationOnScreen().x - 16 - size.width,
+                matrix.informationLine().getLocationOnScreen().y), size);
     }
 
     // ------------------------------------------------------------------------------------------------- for tests
@@ -2314,7 +2345,6 @@ public final class StationSettingsWindow extends StationWindowBase
     public String pictureMarkAtForTest(java.awt.Point at)
     {
         StationPicture.Mark mark = picture.markAtForTest(at);
-
         return mark == null ? null : keyOf(mark);
     }
 

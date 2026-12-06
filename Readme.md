@@ -478,7 +478,8 @@ Tab icons provided by Freepik.
             - When you add a guard signal that already guards another station, the message now says which station it also guards.
             - The messages when you add or remove a guard signal now name the signal by its number and square, as its row does.
             - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
-            - Messages in the autonomy editor, such as the prompt to click a guard signal, now show just under the diagram instead of at the bottom of a large window.
+            - When the autonomy editor asks you to click something on the diagram, such as a guard signal, the prompt now shows just under the diagram instead of at the bottom of a large window.
+            - `Station Settings` can now show what's allowed for the locomotives you pick: click the pencil beside `Information for`, over the table, to tick one or more.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.

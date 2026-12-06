@@ -4442,6 +4442,15 @@ public class Layout
      */
     public StandingRules standingRulesAt(java.util.Collection<String> copies)
     {
+        return standingRulesAt(copies, java.util.Collections.<Locomotive>emptyList());
+    }
+
+    /**
+     * `standingRulesAt` for these trains (FR-325): each Some trains is settled by their length, the train lists and
+     * reversing, not by their routes; none is any train.
+     */
+    public StandingRules standingRulesAt(java.util.Collection<String> copies, java.util.Collection<Locomotive> trains)
+    {
         List<Point> found = new ArrayList<>();
 
         for (String name : copies)
@@ -4449,7 +4458,7 @@ public class Layout
             if (this.getPoint(name) != null) found.add(this.getPoint(name));
         }
 
-        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations).at(found);
+        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations, trains).at(found);
     }
 
     /** The standing bar on this square, for no train in particular, or null. */
