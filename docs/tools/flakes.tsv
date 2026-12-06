@@ -23,3 +23,4 @@ date	commit	class	outcome	first failure
 2026-12-06	f37ae0ab6	ui.testRightClickMenuTipsCanBeHidden	flaky	ui.testRightClickMenuTipsCanBeHidden: Total tests run: 17, Failures: 1, Skips: 0 (testTheMenuBarShowsItsKeysOnlyWhileTipsShow)
 2026-12-06	f37ae0ab6	ui.testTheLayoutEditorManagesPages	flaky	ui.testTheLayoutEditorManagesPages: Total tests run: 38, Failures: 1, Skips: 0 (testCombineLinkedPagesWritesOnePageOutOfAutonomy)
 2026-12-06	f37ae0ab6	org.traincontrol.gui.app.testLogPanel	flaky	org.traincontrol.gui.app.testLogPanel: Total tests run: 24, Failures: 1, Skips: 0 (testAKeystrokeAtTheCapIsQuick)
+2026-12-06	78785d350	org.traincontrol.gui.app.testLogPanel	flaky	org.traincontrol.gui.app.testLogPanel: Total tests run: 24, Failures: 1, Skips: 0 (testAKeystrokeAtTheCapIsQuick)
