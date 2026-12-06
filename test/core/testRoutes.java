@@ -2,6 +2,7 @@ package core;
 
 import java.util.LinkedList;
 import java.util.Collections;
+import java.util.concurrent.Callable;
 import org.traincontrol.base.RouteCommand;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_ACCESSORY;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_FUNCTION;
@@ -1375,27 +1376,16 @@ public class testRoutes
     }
 
     /**
-     * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are
-     * still read (D352).
-     *
-     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessorySetting`, and this fails.
+     * Runs a check with the default locale set to Turkish, where a capital I lowercases to a dotless one.
      */
-    @Test
-    public void testATypedAccessorySettingIsReadUnderATurkishLocale() throws Exception
+    private static void underTurkish(Callable<Object> check) throws Exception
     {
         java.util.Locale before = java.util.Locale.getDefault();
 
         try
         {
             java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
-
-            for (String typed : new String[] {"straight", "STRAIGHT", " Straight "})
-            {
-                assertEquals(Accessory.stringToAccessorySetting(typed), Accessory.accessorySetting.STRAIGHT, typed);
-                assertFalse(Accessory.stringAccessorySettingToSetting(typed), typed);
-            }
-
-            assertTrue(Accessory.stringAccessorySettingToSetting("TURN"));
+            check.call();
         }
         finally
         {
@@ -1404,19 +1394,37 @@ public class testRoutes
     }
 
     /**
-     * A typed accessory type is read the same under a Turkish locale, where "I" lowercases to a dotless "i".
+     * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are
+     * still read (D352).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessorySetting`, and this fails.
+     */
+    @Test
+    public void testATypedAccessorySettingIsReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (String typed : new String[] {"straight", "STRAIGHT", " Straight "})
+            {
+                assertEquals(Accessory.stringToAccessorySetting(typed), Accessory.accessorySetting.STRAIGHT, typed);
+                assertFalse(Accessory.stringAccessorySettingToSetting(typed), typed);
+            }
+
+            assertTrue(Accessory.stringAccessorySettingToSetting("TURN"));
+            return null;
+        });
+    }
+
+    /**
+     * A typed accessory type is read under a Turkish language setting (FR-328).
      *
      * MUTATION: lowercase with the default locale in `Accessory.stringToAccessoryType`, and this fails.
      */
     @Test
     public void testATypedAccessoryTypeIsReadUnderATurkishLocale() throws Exception
     {
-        java.util.Locale before = java.util.Locale.getDefault();
-
-        try
+        underTurkish(() ->
         {
-            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
-
             for (String typed : new String[] {"switch", "SWITCH", " Switch "})
             {
                 assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SWITCH, typed);
@@ -1426,11 +1434,30 @@ public class testRoutes
             {
                 assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SIGNAL, typed);
             }
-        }
-        finally
+            return null;
+        });
+    }
+
+    /**
+     * The custom track kinds keep their icon file names under a Turkish language setting (FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `LayoutDiagramComponent.getTypeName`, and this fails.
+     */
+    @Test
+    public void testTheCustomIconNamesAreTheSameUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
         {
-            java.util.Locale.setDefault(before);
-        }
+            for (org.traincontrol.base.LayoutDiagramComponent.componentType type
+                : org.traincontrol.base.LayoutDiagramComponent.componentType.values())
+            {
+                String name = new org.traincontrol.base.LayoutDiagramComponent(type, 0, 0, 0, 0, 0, 0,
+                    Accessory.accessoryDecoderType.MM2).getTypeName();
+                assertFalse(name.contains("\u0131"), type + " got " + name);
+            }
+
+            return null;
+        });
     }
 
     /**

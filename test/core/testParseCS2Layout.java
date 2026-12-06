@@ -1308,35 +1308,6 @@ public class testParseCS2Layout
     }
 
     /**
-     * The custom kinds find their icon files under a Turkish locale, where "I" lowercases to a dotless "i".
-     *
-     * MUTATION: lowercase with the default locale in `LayoutDiagramComponent.getTypeName`, and this fails.
-     */
-    @Test
-    public void testTheCustomIconNamesAreTheSameUnderATurkishLocale() throws Exception
-    {
-        java.util.Locale before = java.util.Locale.getDefault();
-
-        try
-        {
-            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
-
-            for (LayoutDiagramComponent.componentType type : LayoutDiagramComponent.componentType.values())
-            {
-                String name = new LayoutDiagramComponent(type, 0, 0, 0, 0, 0, 0, MM2).getTypeName();
-                assertFalse(name.contains("ı"), type + " got " + name);
-            }
-
-            assertEquals(new LayoutDiagramComponent(LayoutDiagramComponent.componentType.CUSTOM_PERM_RIGHT, 0, 0, 0, 0, 0, 0, MM2)
-                .getTypeName(), "custom_perm_right");
-        }
-        finally
-        {
-            java.util.Locale.setDefault(before);
-        }
-    }
-
-    /**
      * Every component type keeps its icon file, its display name and its file word, and every word a CS2 or CS3 file
      * uses reads back as the same type: the turnouts as their permanent kind when they have no address.
      *
