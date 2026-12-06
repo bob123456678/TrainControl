@@ -17,9 +17,6 @@ public class Conversion
 {
     /**
      * Formats a duration in MILLISECONDS as h:mm:ss, as every caller passes; the public name stays.
-     *
-     * @param ms the duration in milliseconds
-     * @return h:mm:ss
      */
     public static String convertSecondsToHMmSs(long ms)
     {
@@ -53,22 +50,20 @@ public class Conversion
     
     public static String bytesToBin(byte[] bytes)
     {
-        String s = "";
-        for ( int j = 0; j < bytes.length; j++ ) {
-            s += String.format("%8s", Integer.toBinaryString((int) bytes[j] & 0xFF)).replace(' ', '0') + ((j < bytes.length - 1) ? "|" : "");
-        }
-
-        return s;
+        return join(bytes, v -> String.format("%8s", Integer.toBinaryString(v)).replace(' ', '0'));
     }
 
     public static String bytesToHex(byte[] bytes)
     {
-        String s = "";
-        for ( int j = 0; j < bytes.length; j++ ) {
-            s += String.format("0x%2s", Integer.toHexString((int) bytes[j] & 0xFF)).replace(' ', '0') + ((j < bytes.length - 1) ? "|" : "");
-        }
+        return join(bytes, v -> String.format("0x%2s", Integer.toHexString(v)).replace(' ', '0'));
+    }
 
-        return s;
+    /** Each byte, unsigned, as `one` prints it, with "|" between them. */
+    private static String join(byte[] bytes, java.util.function.IntFunction<String> one)
+    {
+        StringBuilder s = new StringBuilder();
+        for (int j = 0; j < bytes.length; j++) s.append(j == 0 ? "" : "|").append(one.apply(bytes[j] & 0xFF));
+        return s.toString();
     }
 
     public static String intToHex(Integer b)

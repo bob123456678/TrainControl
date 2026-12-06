@@ -1,5 +1,6 @@
 package org.traincontrol.base;
 
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.util.I18n;
@@ -313,10 +314,7 @@ abstract public class Accessory
         {
             for (Accessory.accessorySetting a : Accessory.accessorySetting.values())
             {
-                if (setting.trim().toLowerCase().equals(a.toString().toLowerCase()))
-                {
-                    return a;
-                }
+                if (setting.trim().toLowerCase(Locale.ROOT).equals(a.toString().toLowerCase(Locale.ROOT))) return a;
             }
         }
         
@@ -329,23 +327,14 @@ abstract public class Accessory
      */
     public static boolean stringAccessorySettingToSetting(String setting) throws Exception
     {
-        if (setting != null)
-        {
-            setting = setting.trim().toLowerCase();
-            
-            if (accessorySetting.RED.toString().toLowerCase().equals(setting) || accessorySetting.TURN.toString().toLowerCase().equals(setting))
-            {
-                return true;
-            }
-            else if (accessorySetting.GREEN.toString().toLowerCase().equals(setting) || accessorySetting.STRAIGHT.toString().toLowerCase().equals(setting))
+        accessorySetting read = stringToAccessorySetting(setting);
 
-            {
-                return false;
-            }  
-        }
+        if (read == accessorySetting.RED || read == accessorySetting.TURN) return true;
+
+        if (read == accessorySetting.GREEN || read == accessorySetting.STRAIGHT) return false;
         
         throw new Exception(
-            I18n.f("acc.invalidAccessorySetting", setting)
+            I18n.f("acc.invalidAccessorySetting", setting == null ? null : setting.trim().toLowerCase(Locale.ROOT))
         );
     }
     

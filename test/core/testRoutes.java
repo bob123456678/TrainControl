@@ -1341,7 +1341,68 @@ public class testRoutes
         assertEquals(MarklinAccessory.switchedToAccessorySetting(true, Accessory.accessoryType.SIGNAL), Accessory.accessorySetting.RED);
         assertEquals(MarklinAccessory.switchedToAccessorySetting(false, Accessory.accessoryType.SIGNAL), Accessory.accessorySetting.GREEN);
     }
-    
+
+    /**
+     * A typed setting is read whatever its case and spaces; anything else is no setting, and the true/false reading
+     * refuses it, naming what was typed.
+     *
+     * MUTATION: drop the `trim()` in `Accessory.stringToAccessorySetting`, or read GREEN as true in
+     * `stringAccessorySettingToSetting`, and this fails.
+     */
+    @Test
+    public void testATypedAccessorySettingIsReadAsBefore() throws Exception
+    {
+        for (Accessory.accessorySetting a : Accessory.accessorySetting.values())
+        {
+            String name = a.toString();
+            assertEquals(Accessory.stringToAccessorySetting(name), a);
+            assertEquals(Accessory.stringToAccessorySetting(" " + name.toLowerCase(java.util.Locale.ROOT) + " "), a);
+            assertEquals(Accessory.stringToAccessorySetting(name.charAt(0) + name.substring(1).toLowerCase(java.util.Locale.ROOT)), a);
+            assertEquals(Accessory.stringAccessorySettingToSetting(" " + name + " "), a == Accessory.accessorySetting.RED
+                || a == Accessory.accessorySetting.TURN, "red and turn are true, green and straight false");
+        }
+
+        assertNull(Accessory.stringToAccessorySetting(null));
+        assertNull(Accessory.stringToAccessorySetting("blah"));
+        assertNull(Accessory.stringToAccessorySetting("tur n"));
+
+        for (String bad : new String[] {null, " Blah "})
+        {
+            Exception refused = expectThrows(Exception.class, () -> Accessory.stringAccessorySettingToSetting(bad));
+            assertEquals(refused.getMessage(), org.traincontrol.util.I18n.f("acc.invalidAccessorySetting",
+                bad == null ? null : "blah"), "the refusal names what was typed, trimmed and in lower case");
+        }
+    }
+
+    /**
+     * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are
+     * still read (D352).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessorySetting`, and this fails.
+     */
+    @Test
+    public void testATypedAccessorySettingIsReadUnderATurkishLocale() throws Exception
+    {
+        java.util.Locale before = java.util.Locale.getDefault();
+
+        try
+        {
+            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
+
+            for (String typed : new String[] {"straight", "STRAIGHT", " Straight "})
+            {
+                assertEquals(Accessory.stringToAccessorySetting(typed), Accessory.accessorySetting.STRAIGHT, typed);
+                assertFalse(Accessory.stringAccessorySettingToSetting(typed), typed);
+            }
+
+            assertTrue(Accessory.stringAccessorySettingToSetting("TURN"));
+        }
+        finally
+        {
+            java.util.Locale.setDefault(before);
+        }
+    }
+
     /**
      * Exporting route to JSON
      * @throws IllegalArgumentException

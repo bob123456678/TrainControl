@@ -275,8 +275,7 @@ public class MarklinRoute extends Route
     @Override
     /**
      * Walks a copy of the command list: deleteLoc removes commands through Iterator.remove() on the event thread while
-     * this runs on its own thread, and both list kinds are fail-fast.  The copy is not atomic, only a microsecond
-     * window.
+     * this runs on its own thread, and both list kinds are fail-fast.
      */
     public void execRoute(boolean auto)
     {
@@ -1144,16 +1143,8 @@ public class MarklinRoute extends Route
     @Override
     public boolean equals(Object o)
     {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        
-        MarklinRoute other = (MarklinRoute) o;
-        return id == other.id &&
-                s88 == other.s88 &&
-                enabled == other.enabled &&
-                triggerType == other.triggerType &&
-                Objects.equals(this.getConditions(), other.getConditions())
-                && this.getRoute().equals(other.getRoute());
+        MarklinRoute other = sameBase(o);
+        return this == o || other != null && this.getRoute().equals(other.getRoute());
     }
     
     /**
@@ -1161,16 +1152,18 @@ public class MarklinRoute extends Route
      */
     public boolean equalsUnordered(Object o)
     {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        MarklinRoute other = sameBase(o);
+        return this == o || other != null && new HashSet(this.getRoute()).equals(new HashSet(other.getRoute()));
+    }
+
+    /** `o` as a route when it has this one's id, sensor, enabled flag, trigger and conditions, else null. */
+    private MarklinRoute sameBase(Object o)
+    {
+        if (o == null || getClass() != o.getClass()) return null;
         
         MarklinRoute other = (MarklinRoute) o;
-        return id == other.id &&
-                s88 == other.s88 &&
-                enabled == other.enabled &&
-                triggerType == other.triggerType &&
-                Objects.equals(this.getConditions(), other.getConditions())
-                && new HashSet(this.getRoute()).equals(new HashSet(other.getRoute()));
+        return id == other.id && s88 == other.s88 && enabled == other.enabled && triggerType == other.triggerType
+            && Objects.equals(this.getConditions(), other.getConditions()) ? other : null;
     }
 
     @Override
