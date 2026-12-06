@@ -2841,6 +2841,63 @@ public class testStationSettingsWindow
     }
 
     /**
+     * With 45 trains on the layout the pencil's window shows a scrolling list, and OK and Cancel stay inside the usable
+     * screen (FR-325).
+     *
+     * MUTATION: size the list pane to the whole list in `ChosenTrainsPicker.fill`, as before the cap, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testALongListScrollsAndKeepsOkOnTheScreen() throws Exception
+    {
+        List<String> roster = model.getLocList();
+
+        assertTrue(roster.size() >= 45, "precondition: this data has " + roster.size() + " locomotives");
+
+        Components.onTheEventThread(() ->
+        {
+            java.util.Iterator<TileKey> squares = session.getReducer().getPoints().keySet().iterator();
+
+            for (String each : roster.subList(0, 45))
+            {
+                TileKey square = squares.next();
+
+                while (session.getLocomotiveNameAt(square) != null && squares.hasNext()) square = squares.next();
+                session.placeLocomotive(square, each);
+            }
+            return null;
+        });
+
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        javax.swing.JDialog dialog = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        String said = Components.onTheEventThread(() ->
+        {
+            java.awt.GraphicsConfiguration screen = dialog.getGraphicsConfiguration();
+            int usable = screen.getBounds().y + screen.getBounds().height
+                - java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen).bottom;
+            int low = 0;
+
+            for (String button : new String[] {"trainsFor.ok", "trainsFor.cancel"})
+            {
+                AbstractButton each = Components.named(dialog, button, AbstractButton.class);
+
+                low = Math.max(low, each.getLocationOnScreen().y + each.getHeight());
+            }
+            javax.swing.JScrollPane scroller = Components.inside(dialog.getContentPane(), javax.swing.JScrollPane.class);
+            boolean scrolls = scroller.getVerticalScrollBar().isVisible();
+
+            return (scrolls && low <= usable ? "FITS " : "CUT ") + "scrolls=" + scrolls + " dialog=" + dialog.getBounds()
+                + " lowest button bottom=" + low + " usable bottom=" + usable;
+        });
+
+        Components.onTheEventThread(() ->
+        {
+            Components.named(dialog, "trainsFor.cancel", AbstractButton.class).doClick();
+            return null;
+        });
+        assertTrue(said.startsWith("FITS"), said);
+    }
+
+    /**
      * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
      * ticked under Other locomotives, and OK makes the table answer for it.
      *
