@@ -8747,11 +8747,22 @@ public class Layout
                 Point.ALLOW_ONLY_LISTED.equals(cell.optString(Point.EXCLUDED_LOCS_MODE, null)));
         }
 
-        /** A point's guards, each accessory created where the program has none yet, as a route command's is (D380). */
+        /** A point's guards, each accessory created where the program has none yet (D380); one it cannot read is logged and left out. */
         private List<String> guards(JSONObject point, String key) throws Exception
         {
-            List<String> names = oneOrMany(point, key);
-            for (String name : names) Edge.validateConfigCommand(name, Accessory.accessorySetting.GREEN.toString(), control);
+            List<String> names = new ArrayList<>();
+            for (String name : oneOrMany(point, key))
+            {
+                try
+                {
+                    Edge.validateConfigCommand(name, Accessory.accessorySetting.GREEN.toString(), control);
+                    names.add(name);
+                }
+                catch (Exception e)
+                {
+                    control.logf("autolayout.errorEdgeAccessoryCouldNotBeAdded", name, e.getMessage());
+                }
+            }
             return names;
         }
 
