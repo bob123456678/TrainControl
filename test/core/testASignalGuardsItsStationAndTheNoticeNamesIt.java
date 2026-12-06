@@ -94,14 +94,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testASetupFromBeforeThisFeatureStillReads() throws Exception
     {
-        File folder = new File(layout, "config/autonomy");
-
-        assertTrue(folder.mkdirs() || folder.isDirectory(), "could not create " + folder);
-
         // Keyed by page ID, as the file has always stored a square
-        Files.write(new File(folder, "setup.json").toPath(),
-            ("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:2,1\"}}")
-                .getBytes(StandardCharsets.UTF_8));
+        setupFile("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:2,1\"}}");
 
         openedPageOnDisk();
 
@@ -752,13 +746,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testAGuardWhoseSquareIsDeletedIsKeptByAddress() throws Exception
     {
-        session.open(Arrays.asList(pageWithTwoSignals()));
+        TileKey station = bothGuarded();
 
-        TileKey station = onMain(1, 1);
-
-        session.setStation(station, true);
-        session.setProtectingSignal(station, onMain(2, 1));
-        session.setEntrySignals(station, Arrays.asList(onMain(3, 1)));
         session.forgetTiles(Arrays.asList(onMain(2, 1)));
         session.save();
 
@@ -895,18 +884,12 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testAnOldSetupGainsItsGuardsAddresses() throws Exception
     {
-        File folder = new File(layout, "config/autonomy");
-
-        assertTrue(folder.mkdirs() || folder.isDirectory(), "could not create " + folder);
-
-        Files.write(new File(folder, "setup.json").toPath(),
-            ("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:2,1\"}}").getBytes(StandardCharsets.UTF_8));
+        File file = setupFile("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:2,1\"}}");
 
         session.open(Arrays.asList(pageWithTwoSignals()));
         session.save();
 
-        org.json.JSONObject written = new org.json.JSONObject(new String(
-            Files.readAllBytes(new File(folder, "setup.json").toPath()), StandardCharsets.UTF_8));
+        org.json.JSONObject written = new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
         String shared = written.has("shared") ? written.get("shared").toString() : written.toString();
 
         assertTrue(shared.contains("\"stationSignalAddresses\"") && shared.contains("\"address\":21"),
@@ -924,13 +907,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testAnOlderBuildsChangedGuardsAreTaken() throws Exception
     {
-        File folder = new File(layout, "config/autonomy");
-
-        assertTrue(folder.mkdirs() || folder.isDirectory(), "could not create " + folder);
-
-        Files.write(new File(folder, "setup.json").toPath(), ("{\"stations\": [\"1:1,1\"], \"stationSignals\": "
-            + "{\"1:1,1\": \"1:3,1\"}, \"stationSignalAddresses\": {\"1:1,1\": [{\"address\": 21, \"protocol\": \"MM2\", "
-            + "\"square\": \"1:2,1\"}]}}").getBytes(StandardCharsets.UTF_8));
+        setupFile("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:3,1\"}, \"stationSignalAddresses\": "
+            + "{\"1:1,1\": [{\"address\": 21, \"protocol\": \"MM2\", \"square\": \"1:2,1\"}]}}");
 
         session.open(Arrays.asList(pageWithTwoSignals()));
 
@@ -969,6 +947,18 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testDeletingAStationDropsItsGuards() throws Exception
     {
+        TileKey station = bothGuarded();
+
+        session.forgetTiles(Arrays.asList(station, onMain(2, 1), onMain(3, 1)));
+        session.setStation(station, true);
+
+        assertNull(session.protectingSignalNames().get(station), "a deleted station kept its exit guard");
+        assertNull(session.entrySignalNames().get(station), "a deleted station kept its entry guard");
+    }
+
+    /** The station at 1,1 of `pageWithTwoSignals`, opened, with 2,1 its exit guard and 3,1 its entry guard. */
+    private TileKey bothGuarded() throws Exception
+    {
         session.open(Arrays.asList(pageWithTwoSignals()));
 
         TileKey station = onMain(1, 1);
@@ -976,11 +966,22 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setStation(station, true);
         session.setProtectingSignal(station, onMain(2, 1));
         session.setEntrySignals(station, Arrays.asList(onMain(3, 1)));
-        session.forgetTiles(Arrays.asList(station, onMain(2, 1), onMain(3, 1)));
-        session.setStation(station, true);
 
-        assertNull(session.protectingSignalNames().get(station), "a deleted station kept its exit guard");
-        assertNull(session.entrySignalNames().get(station), "a deleted station kept its entry guard");
+        return station;
+    }
+
+    /** Writes the setup file as an older build left it. */
+    private File setupFile(String json) throws IOException
+    {
+        File folder = new File(layout, "config/autonomy");
+
+        assertTrue(folder.mkdirs() || folder.isDirectory(), "could not create " + folder);
+
+        File file = new File(folder, "setup.json");
+
+        Files.write(file.toPath(), json.getBytes(StandardCharsets.UTF_8));
+
+        return file;
     }
 
     /**
