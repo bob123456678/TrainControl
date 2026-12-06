@@ -1108,11 +1108,7 @@ public class AutonomyBuilder
      */
     public Map<String, TileKey> tilesByName()
     {
-        Map<String, TileKey> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) -> out.put(name, square));
-
-        return out;
+        return byName(false, (square, base, node) -> square);
     }
 
     /**
@@ -1122,11 +1118,7 @@ public class AutonomyBuilder
      */
     public Map<String, String> baseNames()
     {
-        Map<String, String> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) -> out.put(name, base));
-
-        return out;
+        return byName(false, (square, base, node) -> base);
     }
 
     /**
@@ -1155,14 +1147,7 @@ public class AutonomyBuilder
      */
     public Map<String, TilePorts.Side> facingByName()
     {
-        Map<String, TilePorts.Side> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) ->
-        {
-            if (node.arrival != null) out.put(name, facingOf(node));
-        });
-
-        return out;
+        return byName(true, (square, base, node) -> facingOf(node));
     }
 
     /**
@@ -1171,14 +1156,7 @@ public class AutonomyBuilder
      */
     public Map<String, TilePorts.Side> arrivalByName()
     {
-        Map<String, TilePorts.Side> out = new LinkedHashMap<>();
-
-        forEachEmittedName((name, square, base, node) ->
-        {
-            if (node.arrival != null) out.put(name, node.arrival);
-        });
-
-        return out;
+        return byName(true, (square, base, node) -> node.arrival);
     }
 
     /**
@@ -1209,6 +1187,25 @@ public class AutonomyBuilder
     private interface EmittedName
     {
         void visit(String name, TileKey square, String base, Node node);
+    }
+
+    /** What `byName` maps an emitted Point's name to, from its square, the square's name and its copy. */
+    private interface EmittedValue<V>
+    {
+        V of(TileKey square, String base, Node node);
+    }
+
+    /** Every emitted name, or only those of copies with an arrival side, mapped to its value, in the build's order. */
+    private <V> Map<String, V> byName(boolean arrivalsOnly, EmittedValue<V> value)
+    {
+        Map<String, V> out = new LinkedHashMap<>();
+
+        forEachEmittedName((name, square, base, node) ->
+        {
+            if (!arrivalsOnly || node.arrival != null) out.put(name, value.of(square, base, node));
+        });
+
+        return out;
     }
 
     /** Every Point this builder would emit, in the build's order, split copies included. */
