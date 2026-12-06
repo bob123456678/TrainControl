@@ -236,7 +236,7 @@ final class EditorSignals
         // Over the list, which covers the gray line that says it (MT-505)
         final String why = refusal;
         refusal = null;
-        if (why != null) SwingUtilities.invokeLater(() -> say(dialog, why));
+        if (why != null) SwingUtilities.invokeLater(() -> popUpOver(dialog, why));
         guardWindow = dialog;
         guardStation = station;
         dialog.setVisible(true);
@@ -434,7 +434,7 @@ final class EditorSignals
                 : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
         if (any) editor.refresh();
-        if (!trouble.isEmpty()) say(window, String.join("\n", trouble));
+        if (!trouble.isEmpty()) popUpOver(window, String.join("\n", trouble));
     }
 
     /**
@@ -538,7 +538,7 @@ final class EditorSignals
     }
 
     /** A message over the guard window, under its title. */
-    private static void say(JDialog window, String message)
+    private static void popUpOver(JDialog window, String message)
     {
         JOptionPane.showMessageDialog(window, message, titleOf(window), JOptionPane.INFORMATION_MESSAGE);
     }

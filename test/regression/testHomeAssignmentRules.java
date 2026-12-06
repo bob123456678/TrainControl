@@ -107,7 +107,7 @@ public class testHomeAssignmentRules
             "the home dialog no longer builds its list with homeChoices, so the rule about keeping a "
             + "retired home is written down and not asked (MT-112)");
 
-        assertTrue(source.contains("homeBrokenBy(editor.homeOf(tile)"),
+        assertTrue(source.contains("homeBrokenBy(editor.session.getHome(tile)"),
             "nothing asks homeBrokenBy about a station's actual home, so the exclusion warning is "
             + "unreachable - which is the exact fault DD-A6 found");
 
