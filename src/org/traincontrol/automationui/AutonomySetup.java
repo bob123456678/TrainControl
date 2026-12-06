@@ -16,26 +16,22 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.util.I18n;
 
 /**
- * The autonomy editor's setup for a program (FR-327): the settings Station Settings and the Autonomy tab show, read and
- * written through the session the editor uses, so the editor shows a change when it next opens.  Get one from
- * `MarklinControlStation.getAutonomySetup()`.
- *
- * Reading never refuses.  A write, and `save`, throw `IllegalStateException` with the editor's own sentence while the
- * editor is open or a run holds the setup, and `IllegalArgumentException` with the editor's message for a bad value or
- * an unknown station or locomotive.  Nothing reaches the disk until `save`.
+ * The settings Station Settings and the Autonomy tab show, for a program, through the editor's session (FR-327).
+ * Reading never refuses; a write or `save` throws `IllegalStateException` while the editor is open or a run holds the
+ * setup, and `IllegalArgumentException` for a bad value, each with the editor's sentence.  Only `save` writes the disk.
  */
 public final class AutonomySetup
 {
-    /** What the facade asks of the program around it: the window's answers, or a station's alone without one. */
+    /** The window's answers, or a station's alone without one. */
     public interface Host
     {
         /** Whether the autonomy editor is open or on its way. */
         boolean editorOpen();
 
-        /** Whether a run (autonomy, a route, Return Home) holds the setup. */
+        /** Whether a run holds the setup. */
         boolean running();
 
-        /** Why Atomic Routes may not be switched off, or null; always null without a window, which has no such check. */
+        /** Why Atomic Routes may not be switched off, or null; null without a window. */
         String whyNonAtomicRoutesAreRefused();
 
         /** Whether the locomotive database has a locomotive of this name. */
@@ -44,7 +40,7 @@ public final class AutonomySetup
         /** Whether the railway is simulated. */
         boolean simulating();
 
-        /** Called after a save: the window rebuilds the running railway from the setup. */
+        /** After a save: the window rebuilds the railway. */
         void saved();
     }
 
@@ -53,14 +49,14 @@ public final class AutonomySetup
     private final AutonomySession session;
     private final Host host;
 
-    /** A setup over an open session: the editor's own, or one opened on the layout folder; `host` gives the answers. */
+    /** A setup over an open session. */
     public AutonomySetup(AutonomySession session, Host host)
     {
         this.session = session;
         this.host = host;
     }
 
-    /** The session to write to, refused first while the editor is open or a run holds the setup, with its sentence. */
+    /** The session, refused while the editor is open or a run holds the setup. */
     private AutonomySession editable()
     {
         if (host.editorOpen()) throw new IllegalStateException(I18n.t("autosetup.ui.menuEditorOpen"));
@@ -68,7 +64,7 @@ public final class AutonomySetup
         return session;
     }
 
-    /** Throws the session's refusal sentence, if any, as `IllegalArgumentException`. */
+    /** Throws a refusal sentence, if any. */
     private static void refuse(String why)
     {
         if (why != null) throw new IllegalArgumentException(why);
@@ -82,7 +78,7 @@ public final class AutonomySetup
         return new ArrayList<>(names);
     }
 
-    /** One station, by the name the editor shows, trimmed, case ignored; refused where no square or two have it. */
+    /** One station, by name, trimmed, case ignored; refused where no square or two have it. */
     public Station station(String name)
     {
         return new Station(find(name));
@@ -115,7 +111,7 @@ public final class AutonomySetup
         }
     }
 
-    /** One station's Station Settings rows; each setter refuses as the class says. */
+    /** One station's Station Settings rows. */
     public final class Station
     {
         private final TileKey tile;
@@ -161,7 +157,7 @@ public final class AutonomySetup
             return StationPreset.matching(session, tile);
         }
 
-        /** @param preset Station, Terminus, Parking, Reversing or Off, as the window's buttons set it */
+        /** @param preset as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
             editable().applyPreset(tile, preset);
@@ -173,7 +169,7 @@ public final class AutonomySetup
             return session.isAutoDestination(tile);
         }
 
-        /** @param on whether full autonomy may choose this station */
+        /** @param on as the getter reads it */
         public void setAutoDestination(boolean on)
         {
             editable().setAutoDestination(tile, on);
@@ -191,7 +187,7 @@ public final class AutonomySetup
             return session.isMustTurnAround(tile);
         }
 
-        /** Sets Changing direction: whether trains may, and whether they must, change direction here. */
+        /** Sets whether trains may, and must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
             editable().setTurning(tile, may, must);
@@ -245,7 +241,7 @@ public final class AutonomySetup
             return session.getHome(tile);
         }
 
-        /** @param locomotive the home locomotive, null for none; its home anywhere else is taken away */
+        /** @param locomotive the home locomotive, null for none */
         public void setHome(String locomotive)
         {
             editable();
@@ -271,7 +267,7 @@ public final class AutonomySetup
             return session.hasTrainsBySide(tile);
         }
 
-        /** Sets Allowed trains for the whole station: all, all but these, or only these, by locomotive name. */
+        /** Sets Allowed trains for the whole station, by locomotive name. */
         public void setAllowedTrains(WhichTrains which, Collection<String> names)
         {
             editable();
@@ -291,7 +287,7 @@ public final class AutonomySetup
             return session.getTrainList(tile, side, through);
         }
 
-        /** Sets Allowed trains for the side trains arrive by, stopping or (`through`) running through. */
+        /** Sets Allowed trains for one side, stopping or (`through`) running through. */
         public void setAllowedTrains(Side side, boolean through, WhichTrains which, Collection<String> names)
         {
             editable();
@@ -332,7 +328,7 @@ public final class AutonomySetup
             return names;
         }
 
-        /** @param stations the stations that make this one unavailable while occupied, by name; empty for none */
+        /** @param stations the stations that make this one unavailable while occupied, by name */
         public void setUnavailableWhileOccupied(Collection<String> stations)
         {
             editable();
@@ -360,7 +356,7 @@ public final class AutonomySetup
         return stored instanceof Boolean ? (Boolean) stored : fallback;
     }
 
-    /** A setting the Layout setter took on a scratch Layout, stored in the active configuration. */
+    /** A setting checked by its Layout setter on a scratch Layout. */
     private interface Check
     {
         Object on(Layout layout) throws Exception;
@@ -474,7 +470,7 @@ public final class AutonomySetup
         return globalInt("maxLocInactiveSeconds", DEFAULTS.getMaxLocInactiveSeconds()) / 60;
     }
 
-    /** @param minutes after how many minutes standing a train is put first, 0 for never */
+    /** @param minutes as the getter reads them */
     public void setPrioritizeAfterMinutes(int minutes)
     {
         putGlobal("maxLocInactiveSeconds", layout -> { layout.setMaxLocInactiveSeconds(minutes * 60); return minutes * 60; });
@@ -505,10 +501,7 @@ public final class AutonomySetup
         return globalFlag("atomicRoutes", DEFAULTS.isAtomicRoutes());
     }
 
-    /**
-     * Sets whether a route holds all its track until it finishes.  Switching it off is checked against unmeasured track
-     * and trains without a length only when a window is present (`Host.whyNonAtomicRoutesAreRefused`).
-     */
+    /** Sets whether a route holds all its track until it finishes; switching it off is checked only with a window. */
     public void setAtomicRoutes(boolean atomic)
     {
         editable();
@@ -534,7 +527,7 @@ public final class AutonomySetup
         return globalFlag("turnOnFunctionsOnDeparture", DEFAULTS.isTurnOnFunctionsOnDeparture());
     }
 
-    /** @param on whether functions are switched on as a train departs */
+    /** @param on as the getter reads it */
     public void setTurnOnFunctionsOnDeparture(boolean on)
     {
         putGlobal("turnOnFunctionsOnDeparture", layout -> on);
@@ -546,7 +539,7 @@ public final class AutonomySetup
         return globalFlag("turnOffFunctionsOnArrival", DEFAULTS.isTurnOffFunctionsOnArrival());
     }
 
-    /** @param off whether functions are switched off as a train arrives */
+    /** @param off as the getter reads it */
     public void setTurnOffFunctionsOnArrival(boolean off)
     {
         putGlobal("turnOffFunctionsOnArrival", layout -> off);
@@ -558,7 +551,7 @@ public final class AutonomySetup
         return globalFlag("activateRoutes", DEFAULTS.isActivateRoutes());
     }
 
-    /** @param on whether the chosen routes are switched as autonomy starts */
+    /** @param on as the getter reads it */
     public void setActivateRoutes(boolean on)
     {
         putGlobal("activateRoutes", layout -> on);
@@ -573,7 +566,7 @@ public final class AutonomySetup
         return ids;
     }
 
-    /** @param ids the routes switched as autonomy starts, by id */
+    /** @param ids as the getter reads them */
     public void setActivateRouteIDs(List<Integer> ids)
     {
         putGlobal("activateRouteIDs", layout ->
@@ -583,13 +576,13 @@ public final class AutonomySetup
         });
     }
 
-    /** @return whether the railway is simulated; shown, never chosen, as on the tab */
+    /** @return whether the railway is simulated; read only, as on the tab */
     public boolean isSimulate()
     {
         return host.simulating();
     }
 
-    /** Writes the setup as the editor's Save does, returning what it tidied away; in the app the railway is rebuilt. */
+    /** Writes the setup as the editor's Save does, returning what it tidied away. */
     public AutonomyCompanionStore.Reconciliation save() throws IOException
     {
         AutonomyCompanionStore.Reconciliation tidied = editable().save();

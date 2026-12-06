@@ -223,6 +223,8 @@ public class testTheApiExamplesRun
     /**
      * The autonomy setup takes a station's settings and two global ones, refuses a negative length with the editor's
      * message, and a setup read again after the save has them (FR-327).
+     *
+     * MUTATION: in `AutonomySetup.save`, skip `session.save()` and the setup read again has the old values.
      */
     @Test
     public void testConfigureAutonomy() throws Exception

@@ -4,8 +4,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 
 /**
  * Station Settings' shortcuts (FR-176): each names one combination of the two boxes, May choose this station and
- * Changing direction, and nothing else.  Off is an s88 square that is no station (MT-917), whose May choose is grayed,
- * so neither set nor read.  Terminus and Parking are stations trains must stop at (MT-1017); Parking is a Terminus full
+ * Changing direction.  Off is no station (MT-917), its May choose neither set nor read; Parking is a Terminus full
  * autonomy never chooses (FR-235).
  */
 public enum StationPreset

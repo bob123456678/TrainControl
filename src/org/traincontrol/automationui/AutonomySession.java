@@ -4459,7 +4459,7 @@ public class AutonomySession
         setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, must ? Boolean.TRUE : null);
     }
 
-    /** Opens or shuts one side of a station to arriving trains, stored as barred sides so a new side arrives open. */
+    /** Opens or shuts one side of a station to arriving trains, stored as barred sides. */
     public void setArrivalAllowed(TileKey tile, Side side, boolean allowed)
     {
         Set<Side> barred = new LinkedHashSet<>(getBarredArrivals(tile));
@@ -4470,10 +4470,7 @@ public class AutonomySession
 
     /**
      * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.
-     * @param key the point property being written
-     * @param value the number typed
-     * @return the sentence to show, already translated, or null when the number is fine
+     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
      */
     public static String whyNotThisNumber(String key, int value)
     {
@@ -4481,10 +4478,7 @@ public class AutonomySession
         return null;
     }
 
-    /**
-     * Stores a whole-number point property, `unset` as nothing.
-     * @return why it was refused, with nothing written, or null
-     */
+    /** Stores a whole-number point property, `unset` as nothing; returns why it was refused, or null. */
     public String setPointNumber(TileKey tile, String key, int value, int unset)
     {
         String refused = whyNotThisNumber(key, value);
@@ -4499,10 +4493,7 @@ public class AutonomySession
         return stored instanceof Number ? (int) Math.round(((Number) stored).doubleValue() * 100) : 100;
     }
 
-    /**
-     * Sets the speed multiplier as a percentage; 100% is the default, stored as nothing.
-     * @return why it was refused, with nothing written, or null
-     */
+    /** Sets the speed multiplier as a percentage, 100% as nothing; returns why it was refused, or null. */
     public String setSpeedPercent(TileKey tile, int percent)
     {
         if (percent <= 0 || percent > 200) return I18n.t("autolayout.ui.errorInvalidSpeedMultiplier");
@@ -4510,10 +4501,7 @@ public class AutonomySession
         return null;
     }
 
-    /**
-     * Which locomotive calls this point home, or null.  One: Point.homeLoc is a single String, and an array would be
-     * read by parseAuto as the literal text ["BR 111"].
-     */
+    /** Which locomotive calls this point home, or null; one, as Point.homeLoc is a single String. */
     public String getHome(TileKey tile)
     {
         Object stored = getPointProperty(tile, "home");
