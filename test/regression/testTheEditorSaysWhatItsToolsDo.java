@@ -759,6 +759,76 @@ public class testTheEditorSaysWhatItsToolsDo
         }
     }
 
+    /**
+     * A guard that already guards another station is taken, as shared guards are by design, and the notice names the
+     * station it also guards: picked on the diagram, on the line; typed by address, in the popup.
+     *
+     * MUTATION: drop the `alsoGuards` sentence from `EditorSignals.addGuardSignal` and `pairSignalsByAddress`.
+     */
+    @Test
+    public void testAGuardOfAnotherStationIsSaidToBeShared() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the guard window needs a display");
+
+        final AutonomySession his = withTwoSignals();
+        final TileKey other = new TileKey("main", 3, 1);
+
+        his.setStation(other, true);
+        his.rebuild();
+        his.setProtectingSignals(other, Arrays.asList(SIGNAL_86));
+        his.setEntrySignals(other, Arrays.asList(SIGNAL_87));
+
+        final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
+
+        try
+        {
+            final String name = privately(panel, "describeTile", other);
+            java.util.List<String> popups = new java.util.ArrayList<>();
+
+            // PICKED: the other station's exit guard, as this one's exit guard
+            String said = plain(pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups));
+
+            assertTrue(said.contains(name), "the notice does not say the picked guard also guards " + name + ": " + said);
+            assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_86),
+                name))), "the notice does not end saying the guard also guards " + name + ": " + said);
+            assertTrue(popups.isEmpty(), "a shared guard was refused: " + popups);
+            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the shared guard was not taken");
+
+            // TYPED: the other station's entry guard, by its address
+            javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, I18n.t("autosetup.ui.menuPairSignal"));
+            javax.swing.JOptionPane popup = typeTheAddress(window, privately(panel, "addressOf", SIGNAL_87));
+
+            assertNotNull(popup, "a typed guard of another station raised no popup saying so");
+            assertEquals(dismiss(popup), plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_87),
+                name)), "the popup does not say the typed guard also guards " + name + ", and only that");
+            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
+        }
+        finally
+        {
+            closeEveryDialog();
+        }
+    }
+
+    /** Enter Its Address... in the guard window, `typed` given and OK pressed: the popup that follows, or null. */
+    private static javax.swing.JOptionPane typeTheAddress(javax.swing.JDialog window, final String typed) throws Exception
+    {
+        final javax.swing.AbstractButton byAddress = buttonIn(window, I18n.t("autosetup.ui.optionSignalAddress"));
+
+        javax.swing.SwingUtilities.invokeLater(byAddress::doClick);
+
+        final javax.swing.JOptionPane asked = awaitAnOptionPane(null, 10000);
+
+        assertNotNull(asked, "Enter Its Address... asked for no address");
+
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            textFieldIn(asked).setText(typed);
+            buttonIn(asked, javax.swing.UIManager.getString("OptionPane.okButtonText")).doClick();
+        });
+
+        return awaitAnOptionPane(asked, 5000);
+    }
+
     private static final TileKey SIGNALLED = new TileKey("main", 1, 1);
     private static final TileKey SIGNAL_86 = new TileKey("main", 2, 0);
     private static final TileKey SIGNAL_87 = new TileKey("main", 3, 0);

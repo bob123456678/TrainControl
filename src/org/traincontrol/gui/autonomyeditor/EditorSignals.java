@@ -421,6 +421,8 @@ final class EditorSignals
             if (why != null) trouble.add(why);
             else if (editor.session.isSwitchAddress(signal, editor.parentWindow() == null ? null
                 : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", label(signal)));
+            String also = why == null ? alsoGuards(signal, station) : null;
+            if (also != null) trouble.add(also);
         }
         if (any) editor.refresh();
         if (!trouble.isEmpty()) JOptionPane.showMessageDialog(editor.owner(), String.join("\n", trouble));
@@ -477,8 +479,9 @@ final class EditorSignals
 
         paired.add(signal);
         editor.session.setGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY, paired);
+        String also = alsoGuards(signal, station);
         editor.say(editor.hint, I18n.f(paired.size() == 1 ? guard.set : guard.added,
-            editor.describeTile(station), named(signal, station)));
+            editor.describeTile(station), named(signal, station)) + (also == null ? "" : "  " + also));
         if (redraw) editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
@@ -502,6 +505,17 @@ final class EditorSignals
         editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
+    }
+
+    /** Which other stations a guard also guards, which it may (red while any of them is claimed); null for none. */
+    private String alsoGuards(GuardSignal signal, TileKey station)
+    {
+        List<String> others = new ArrayList<>();
+        for (TileKey other : editor.session.stationsGuardedBy(signal))
+        {
+            if (!other.equals(station)) others.add(editor.describeTile(other));
+        }
+        return others.isEmpty() ? null : I18n.f("autosetup.ui.signalAlsoGuards", label(signal), I18n.andJoined(others));
     }
 
     /** A square, with its page when that is not the station's own (D364). */
