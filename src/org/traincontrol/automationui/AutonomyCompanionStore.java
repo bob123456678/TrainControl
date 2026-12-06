@@ -1831,6 +1831,7 @@ public class AutonomyCompanionStore
     public int importBundle(String name, JSONObject file) throws IOException
     {
         JSONObject was = snapshotSetup();
+        Map<String, String> conflicts = new LinkedHashMap<>(pageIdConflicts);
 
         try
         {
@@ -1839,6 +1840,9 @@ public class AutonomyCompanionStore
         catch (IOException | RuntimeException e)
         {
             readSnapshot(was);
+            // The renumber warning is not in the snapshot: put back as it was, so a save still declines to tidy
+            pageIdConflicts.clear();
+            pageIdConflicts.putAll(conflicts);
             throw e;
         }
     }

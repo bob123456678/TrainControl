@@ -677,6 +677,39 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * An import refused for its name keeps a page renumber reported, so a save still declines to tidy (MT-135).
+     *
+     * MUTATION: in `AutonomyCompanionStore.importBundle`, drop the `putAll` that puts `pageIdConflicts` back and the
+     * renumber is forgotten.
+     */
+    @Test
+    public void testARefusedImportKeepsThePageRenumberReported() throws IOException
+    {
+        store.setPageIds(pageIds("Yard", "2"));
+        store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
+        store.createConfiguration("Default", null);
+        store.save();
+        AutonomyCompanionStore reloaded = reloadedUnder(pageIds("Main Line", "2", "Yard", "3"));
+        reloaded.createConfiguration("Night: Yard", null);
+        assertTrue(reloaded.isPageNumberingSuspect(), "precondition: the renumber was read");
+
+        org.json.JSONObject file = new org.json.JSONObject().put("configuration", new org.json.JSONObject())
+            .put("shared", new org.json.JSONObject().put("names", new org.json.JSONObject()));
+        try
+        {
+            reloaded.importBundle("Night_ Yard", file);
+            fail("precondition: the import was not refused");
+        }
+        catch (AutonomyCompanionStore.NameSharesAFile refused)
+        {
+            // The refusal under test
+        }
+
+        assertTrue(reloaded.isPageNumberingSuspect(),
+            "a refused import forgot the page renumber: the warning goes and the next save prunes");
+    }
+
+    /**
      * A renumbered page's settings follow the PAGE, not the number.  The test above pins that a renumber is REPORTED;
      * this pins where the settings go: `fromStored` must not resolve every stored id through the current index, or a
      * page of settings is handed to whatever track holds that number now (MT-135).
