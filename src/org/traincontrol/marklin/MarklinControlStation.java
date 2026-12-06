@@ -4723,11 +4723,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     {
         if (view instanceof TrainControlUI)
         {
-            TrainControlUI ui = (TrainControlUI) view;
-            AutonomySession session = ui.getAutonomySession();
-            if (session == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
-                ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
-            return AutonomySetup.over(session, new SetupHost(ui));
+            SetupHost host = new SetupHost((TrainControlUI) view);
+            host.session();
+            return AutonomySetup.over(host::session, host);
         }
 
         String folder;
@@ -4750,7 +4748,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         session.setTrainLengthSource(name -> getLocByName(name) == null ? null : getLocByName(name).getTrainLength());
         session.setLocomotiveSource(this::getLocByName);
-        return AutonomySetup.over(session, new SetupHost(null));
+        return AutonomySetup.over(() -> session, new SetupHost(null));
     }
 
     /** The setup's answers: the window's where there is one (`ui` not null), else this station's alone. */
@@ -4831,6 +4829,19 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(e);
             }
+        }
+
+        /** The window's session as it is now, built on the event thread where it has none yet; refused where it has none. */
+        AutonomySession session()
+        {
+            AutonomySession now = ui.autonomySession();
+            return now != null ? now : write(() ->
+            {
+                AutonomySession built = ui.getAutonomySession();
+                if (built == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
+                    ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
+                return built;
+            });
         }
 
         /** Runs `task` on the event thread with the window; nothing without one. */
