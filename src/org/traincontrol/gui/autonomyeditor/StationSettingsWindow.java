@@ -1916,10 +1916,17 @@ public final class StationSettingsWindow extends StationWindowBase
 
     private void pressGuard(AutonomyEditorPanel.Guard guard)
     {
-        // The track diagram has no grid to click a signal on: the editor opens at this square
+        final TileKey at = tile;
+        final TrainControlUI main = editor.parentWindow();
+        // The track diagram has no grid to click a signal on: the editor opens on this station, its guard window on top
         actAlone(() ->
         {
-            if (!editor.needsTheGrid(tile)) editor.signalPairing.pairGuardSignals(guard, tile);
+            if (!editor.menuOnly) editor.signalPairing.pairGuardSignals(guard, at);
+            else if (main != null) main.editorWindows().openAutonomyEditor(at, null, panel ->
+            {
+                panel.openStationSettings(at);
+                panel.signalPairing.pairGuardSignals(guard, at);
+            });
         });
     }
 

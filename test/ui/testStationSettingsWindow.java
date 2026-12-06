@@ -359,6 +359,113 @@ public class testStationSettingsWindow
         frozen.putBack();
     }
 
+    /**
+     * Opened from the track diagram, either guard's pencil opens the editor on the station with its own Station Settings
+     * and the guard window on top, so Click It on the Diagram picks in the editor at once (Adam: "it should just open
+     * the popup, and the editor, so it flows organically.").
+     *
+     * MUTATION: have `StationSettingsWindow.pressGuard` only jump to the editor (`needsTheGrid`), and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramGuardPencilOpensTheEditorWithTheGuardWindow() throws Exception
+    {
+        closeTheEditor();
+
+        TileKey square = aStation();
+
+        for (boolean entry : new boolean[] {false, true})
+        {
+            // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+
+            StationSettingsWindow window = openedFromTheDiagramsMenu(square);
+
+            try
+            {
+                Components.press(StationDoors.part(window, entry ? "station.entryGuardChange" : "station.exitGuardChange",
+                    AbstractButton.class));
+
+                assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 10000),
+                    "the guard window did not open from the track diagram");
+
+                javax.swing.JDialog guard = StationDoors.guardWindow();
+                java.awt.Window settings = guard.getOwner();
+
+                assertEquals(guard.getTitle(), I18n.t(entry ? "autosetup.ui.menuPairEntrySignal"
+                    : "autosetup.ui.menuPairSignal"), "the pencil opened the other guard's window");
+                assertTrue(settings instanceof StationSettingsWindow && settings != window
+                    && settings.getOwner() instanceof LayoutEditor, "the guard window is not over the editor's Station Settings");
+
+                LayoutEditor opened = (LayoutEditor) settings.getOwner();
+                AutonomyEditorPanel own = Components.onTheEventThread(() -> opened.getAutonomyPanel());
+
+                Components.press(Components.withText(guard, I18n.t(entry ? "autosetup.ui.optionSignalsDone"
+                    : "autosetup.ui.optionClickSignal")));
+
+                assertTrue(Components.waitFor(() -> StationDoors.guardWindow() == null, 10000), "the guard window stayed open");
+                assertEquals((boolean) Components.onTheEventThread(own::isFocusedOnSignals), !entry,
+                    "Click It on the Diagram did not wait for a signal in the editor, or Done did");
+            }
+            finally
+            {
+                support.AskingWindows.closeEveryDialog();
+                support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+                StationDoors.close(window);
+            }
+        }
+    }
+
+    /**
+     * During a run the track diagram's guard pencils stay gray, and a press says why and opens neither the editor nor
+     * the guard window: no setup edit and no editor while trains run (OB-047).
+     *
+     * MUTATION: drop `|| editor.refusedWhileRunning()` from `StationWindowBase.refused` and the run check before the
+     * posted build in `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATrackDiagramGuardPencilOpensNothingDuringARun() throws Exception
+    {
+        closeTheEditor();
+        // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        TileKey square = aStation();
+
+        Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
+
+        StationSettingsWindow window = null;
+
+        try
+        {
+            window = openedFromTheDiagramsMenu(square);
+
+            for (String pencil : new String[] {"station.exitGuardChange", "station.entryGuardChange"})
+            {
+                StationDoors.current(window);
+
+                assertFalse(StationDoors.live(window, pencil), pencil + " is live during a run");
+
+                List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(window, pencil, AbstractButton.class));
+
+                Components.settle();
+
+                assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    pencil + " did not say why during a run: " + said);
+                assertNull(StationDoors.guardWindow(), pencil + " opened the guard window during a run");
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
+                    pencil + " opened the editor during a run");
+            }
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            if (window != null) StationDoors.close(window);
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------- the two boxes
 
     /**

@@ -9,6 +9,7 @@ import org.traincontrol.util.I18n;
 import java.awt.Component;
 import java.awt.Frame;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** The window's editors: opening and closing the layout and autonomy editors, and whether the diagram may be edited. */
 public final class EditorWindows
@@ -69,7 +70,14 @@ public final class EditorWindows
     public void openAutonomyEditor(final TileGraph.TileKey tile,
         final List<TileGraph.TileKey> related)
     {
-        openLayoutEditor(tile == null ? null : tile.getPage(), Boolean.TRUE, tile, false, related);
+        openAutonomyEditor(tile, related, null);
+    }
+
+    /** As above, then hands {@code then} the editor's autonomy tools once the square is drawn; refused, nothing runs. */
+    public void openAutonomyEditor(final TileGraph.TileKey tile, final List<TileGraph.TileKey> related,
+        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
+    {
+        openLayoutEditor(tile == null ? null : tile.getPage(), Boolean.TRUE, tile, false, related, then);
     }
 
     /** Selects the page being edited before a window is built, since the editor edits one page. */
@@ -210,13 +218,14 @@ public final class EditorWindows
     void openLayoutEditor(String page, Boolean autonomy,
         final TileGraph.TileKey reveal, boolean remember)
     {
-        openLayoutEditor(page, autonomy, reveal, remember, null);
+        openLayoutEditor(page, autonomy, reveal, remember, null, null);
     }
 
     /** As above, with {@code outline}: the squares a finding names beside the revealed one (or null). */
     private void openLayoutEditor(String page, Boolean autonomy,
         final TileGraph.TileKey reveal, boolean remember,
-        final List<TileGraph.TileKey> outline)
+        final List<TileGraph.TileKey> outline,
+        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
     {
         if (!ui.isLocalLayout())
         {
@@ -340,6 +349,7 @@ public final class EditorWindows
                             {
                                 editor.getAutonomyPanel().outlineTheNotice(reveal, outline);
                             }
+                            if (then != null && editor.getAutonomyPanel() != null) then.accept(editor.getAutonomyPanel());
                         }));
                 }
             }
