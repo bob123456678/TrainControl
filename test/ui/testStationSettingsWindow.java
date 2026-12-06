@@ -1727,20 +1727,9 @@ public class testStationSettingsWindow
         final StationSettingsWindow[] window = new StationSettingsWindow[1];
         List<Integer> blank;
 
-        assertTrue(copiesOf(square) > 1, "precondition: the station has no copy per side");
-
         // Only the first train may stop arriving by one side, and the other side has no limit
-        Components.onTheEventThread(() ->
-        {
-            session.setPointProperty(square, "maxTrainLength", null);
-            session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.emptyList());
-            return null;
-        });
-        StationSettingsWindow listing = StationDoors.open(panel, square);
-        StationDoors.press(listing, "station.whichPerSide");
-        StationDoors.pickAndAnswer(listing, "station.which." + Components.onTheEventThread(() ->
-            session.arrivalSides(square).get(0).name()) + ".stop", I18n.t("autosetup.ui.stationWhichWhite"),
-            message -> StationDoors.choosing(two.get(0).getName()));
+        StationSettingsWindow listing = StationDoors.open(panel, noLimits(square));
+        listToStop(listing, square, 1, two.get(0).getName());
         StationDoors.close(listing);
 
         final java.util.concurrent.CountDownLatch held = holdTheMatrixWorker();
@@ -1840,8 +1829,20 @@ public class testStationSettingsWindow
     private List<List<Object>> roomWithAStopList(int sides) throws Exception
     {
         TileKey square = aStationWithTwoWaysIn();
-        String first = twoPlaced().get(0).getName();
+        StationSettingsWindow window = StationDoors.open(panel, noLimits(square));
+        List<List<Object>> out = new java.util.ArrayList<>();
 
+        out.add(keptRoom(window));
+        listToStop(window, square, sides, twoPlaced().get(0).getName());
+        out.add(keptRoom(window));
+        StationDoors.close(window);
+
+        return out;
+    }
+
+    /** A station with a copy per side, with no length limit and every train allowed. */
+    private static TileKey noLimits(TileKey square)
+    {
         assertTrue(copiesOf(square) > 1, "precondition: the station has no copy per side");
         Components.onTheEventThread(() ->
         {
@@ -1849,22 +1850,20 @@ public class testStationSettingsWindow
             session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.emptyList());
             return null;
         });
-        StationSettingsWindow window = StationDoors.open(panel, square);
-        List<List<Object>> out = new java.util.ArrayList<>();
+        return square;
+    }
 
-        out.add(keptRoom(window));
+    /** Lists this train alone to stop by each of the first `sides` sides, through the window's lists per side. */
+    private static void listToStop(StationSettingsWindow window, TileKey square, int sides, String train) throws Exception
+    {
         StationDoors.press(window, "station.whichPerSide");
         for (int i = 0; i < sides; i++)
         {
             final int at = i;
             StationDoors.pickAndAnswer(window, "station.which." + Components.onTheEventThread(() ->
                 session.arrivalSides(square).get(at).name()) + ".stop", I18n.t("autosetup.ui.stationWhichWhite"),
-                message -> StationDoors.choosing(first));
+                message -> StationDoors.choosing(train));
         }
-        out.add(keptRoom(window));
-        StationDoors.close(window);
-
-        return out;
     }
 
     private static List<Object> keptRoom(StationSettingsWindow window)
