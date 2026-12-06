@@ -361,7 +361,7 @@ final class EditorPrompts
     boolean homeMayBeBroken(TileKey tile, List<String> chosen,
         AutonomySession.WhichTrains which)
     {
-        String broken = AutonomyEditorPanel.homeBrokenBy(editor.homeOf(tile), chosen,
+        String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.getHome(tile), chosen,
             which == AutonomySession.WhichTrains.WHITELIST);
 
         return broken == null || JOptionPane.showOptionDialog(editor.owner(),

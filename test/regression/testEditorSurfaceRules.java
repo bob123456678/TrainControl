@@ -2462,7 +2462,7 @@ public class testEditorSurfaceRules
      * offered (OB-083), nor a caption pointing AT it; every stored entry is offered whatever the filters say, or OK
      * deletes it; the check box has text even for carried entries whose square lost its name.  Source-level: modal.
      *
-     * MUTATION: in `AutonomyEditorPanel.promptBlockingPoints`, the check-box label back to
+     * MUTATION: in `EditorPrompts.promptBlockingPoints`, the check-box label back to
      * `session.getStore().getPointName(tile)`; the `&& !already.contains(tile)` qualifier dropped from the self-caption
      * filter in EditorPrompts (the whole statement is the needle).
      */
