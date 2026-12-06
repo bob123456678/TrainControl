@@ -12,6 +12,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -849,5 +850,85 @@ public class testLayoutPickPath
 
         assertTrue(layout.isPathClear(Arrays.asList(layout.getEdge("PC_A -> PC_B")), loc),
             "control: the same terminus is a perfectly good place to finish");
+    }
+
+    /**
+     * Each refusal of isPathClear leaves its own reason as the last error, in the order the rules are asked.
+     *
+     * MUTATION: have the refusal helper skip logPathError, or ask `e` instead of the opposite edge, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testEachPathRefusalLeavesItsOwnReason() throws Exception
+    {
+        Locomotive loc = dummyLoc();
+
+        // Reversible, so the terminus case below meets the through rule and not the destination one.
+        loc.setReversible(true);
+
+        Layout layout = threeInARow(loc);
+        assertTrue(layout.isPathClear(wholeRun(layout), loc, false), "control: the run is clear");
+
+        layout.getEdge("PC_B -> PC_C").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_B -> PC_C"));
+
+        // The same rail the other way, named as that edge.
+        layout = threeInARow(loc);
+        layout.createEdge("PC_C", "PC_B");
+        layout.getEdge("PC_C -> PC_B").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_C -> PC_B"));
+
+        // Passing, not standing: a station square that excludes a train still lets it through.
+        layout = new Layout(model);
+        layout.createPoint("PC_A", true, destinationS88);
+        layout.createPoint("PC_B", false, null);
+        layout.createPoint("PC_C", true, destinationS88);
+        layout.createEdge("PC_A", "PC_B");
+        layout.createEdge("PC_B", "PC_C");
+        layout.getPoint("PC_A").setLocomotive(loc);
+        layout.getPoint("PC_B").setExcludedLocs(new java.util.HashSet<>(Arrays.asList(loc)));
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorIntermediatePointExcluded", "PC_B"));
+
+        layout = threeInARow(loc);
+        layout.getPoint("PC_B").setTerminus(true);
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorIntermediateTerminusStation"));
+
+        layout = threeInARow(loc);
+        layout.createEdge("PC_C", "PC_A");
+        layout.getEdge("PC_A -> PC_B").addLockEdge(layout.getEdge("PC_C -> PC_A"));
+        layout.getEdge("PC_C -> PC_A").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorLockEdgeOccupied", "PC_C -> PC_A"));
+
+        layout = threeInARow(loc);
+        model.setFeedbackState(destinationS88, true);
+
+        try
+        {
+            assertRefusedFor(layout, loc, I18n.f("autolayout.errorFeedbackNotClear", destinationS88));
+        }
+        finally
+        {
+            model.setFeedbackState(destinationS88, false);
+        }
+
+        layout = threeInARow(loc);
+        layout.getPoint("PC_B").setActive(false);
+        layout.setLocomotivesToRun(new LinkedList<>());
+        layout.runLocomotives();
+
+        try
+        {
+            assertRefusedFor(layout, loc, I18n.f("autolayout.errorInactivePointInAutoRun"));
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /** The whole run refused, with exactly this reason left as the last error. */
+    private static void assertRefusedFor(Layout layout, Locomotive loc, String why)
+    {
+        assertFalse(layout.isPathClear(wholeRun(layout), loc, false), "the run should be refused: " + why);
+        assertEquals(Layout.getLastError(), why, "the reason left for the refusal");
     }
 }
