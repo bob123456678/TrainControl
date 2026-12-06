@@ -125,6 +125,40 @@ public class testACompulsoryTurnIsNotAQuestion
 
 
     /**
+     * One square's may-turn answer is the set's, on every square of the railway, with a square marked both may and must
+     * turn among them: the prompt asks `isMayTurn`, the path search `mayTurnTiles`.
+     *
+     * MUTATION: leave `!isMustTurnAround` out of `isMayTurn`, and this fails.
+     */
+    @Test
+    public void testOneSquaresMayTurnAnswerIsTheSets() throws Exception
+    {
+        TileKey square = anOrdinaryStation();
+
+        session.setPointProperty(square, "canReverse", true);
+        session.setPointProperty(square, "mustReverse", true);
+
+        try
+        {
+            java.util.Set<TileKey> mayTurn = session.mayTurnTiles();
+
+            assertFalse(mayTurn.isEmpty(), "the railway has no may-turn square, so this compares nothing");
+            assertTrue(session.reversibleTiles().contains(square), "the marked square turns no trains");
+
+            for (TileKey each : session.getGraph().getTiles().keySet())
+            {
+                assertTrue(session.isMayTurn(each) == mayTurn.contains(each), "isMayTurn and mayTurnTiles disagree at "
+                    + each);
+            }
+        }
+        finally
+        {
+            session.setPointProperty(square, "mustReverse", null);
+            session.setPointProperty(square, "canReverse", null);
+        }
+    }
+
+    /**
      * Marked must-reverse, and the operator is not consulted about it.
      */
     @Test

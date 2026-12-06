@@ -31,27 +31,23 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 46;
+    private static final int GROUPS_ALLOWED = 42;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
      * removes copies need not touch it.  Never raise it; `docs/tools/codesize.py` prints the figure now, to lower it to.
      */
-    private static final long TEST_COPIED_TOKENS_ALLOWED = 137836;
+    private static final long TEST_COPIED_TOKENS_ALLOWED = 137816;
 
     /** Each group: the classes holding its copies with how many each, and the tokens of its longest copy. */
     private static final String[] GROUPS = {
         "AutonomyBuilder:1,AutonomyChecks:1 (75)",
-        "AutonomyChecks:2 (63)",
         "AutonomyCompanionStore:2 (65)",
         "AutonomyCompanionStore:2 (64)",
-        "AutonomyEditorPanel:1,EditorPrompts:1 (80)",
         "AutonomyEditorPanel:2 (66)",
         "AutonomyEditorPanel:3 (98)",
         "AutonomySession:2 (76)",
         "AutonomySession:2 (70)",
-        "AutonomySession:2 (68)",
-        "AutonomySession:2 (67)",
         "AutonomySession:2 (67)",
         "AutonomySession:2 (64)",
         "AutonomySession:2 (64)",
