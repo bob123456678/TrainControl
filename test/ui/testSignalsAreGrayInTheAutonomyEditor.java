@@ -98,6 +98,61 @@ public class testSignalsAreGrayInTheAutonomyEditor
     }
 
     /**
+     * While a guard signal is being picked, its prompt shows just under the diagram's last row in an editor much taller
+     * than the diagram, not at the bottom far below, and covers none of the squares.
+     *
+     * MUTATION: lay the strip at the viewport's bottom again in `AutonomyBanner.OverTheDiagram.layoutContainer`.
+     */
+    @Test(timeOut = 120000)
+    public void testThePickPromptShowsJustUnderTheDiagram() throws Exception
+    {
+        LayoutEditor editor = frozen.editorOn(PAGE);
+        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+
+        try
+        {
+            TileKey station = aStation();
+
+            // Taller than the page's 16 rows at 30 px with the findings below them
+            Components.onTheEventThread(() ->
+            {
+                editor.setBounds(0, 0, 1900, 1050);
+                editor.validate();
+                return null;
+            });
+            picking(panel, station);
+            Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "waitFor", String.class).invoke(panel,
+                org.traincontrol.util.I18n.f("autosetup.ui.promptClickSignal", station.toString())));
+            Components.settle();
+
+            int[] at = Components.onTheEventThread(() ->
+            {
+                javax.swing.JComponent band = (javax.swing.JComponent) Reflect.get(LayoutEditor.class, editor, "autonomyBanner");
+                int rows = 0;
+
+                for (LayoutLabel square : Components.all(editor, LayoutLabel.class, l -> l.isShowing()))
+                {
+                    rows = Math.max(rows, javax.swing.SwingUtilities.convertPoint(square, 0, square.getHeight(), editor).y);
+                }
+
+                return new int[] {band.isShowing() ? javax.swing.SwingUtilities.convertPoint(band, 0, 0, editor).y : -1, rows};
+            });
+
+            assertTrue(at[0] >= 0, "the pick's prompt is not on show");
+            assertTrue(at[0] >= at[1], "the pick's prompt covers the diagram's last row: its top " + at[0] + ", the row's"
+                + " bottom " + at[1]);
+            assertTrue(at[0] - at[1] <= 3 * 30, "the pick's prompt is not just under the diagram: its top " + at[0]
+                + ", the last row's bottom " + at[1]);
+        }
+        finally
+        {
+            picking(panel, null);
+
+            support.FrozenEditor.dispose(editor);
+        }
+    }
+
+    /**
      * While a guard signal is being picked, a signal that can be picked is drawn in color, gray before and after.
      *
      * MUTATION: gray every signal in `annotationFor` whether or not it can be picked, and this fails.

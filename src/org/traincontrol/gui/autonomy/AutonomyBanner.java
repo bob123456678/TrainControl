@@ -558,7 +558,8 @@ public class AutonomyBanner extends JPanel
 
     /**
      * Lays the diagram over the whole of its layered pane, as if nothing floated over it, and the strip over the
-     * bottom of the diagram's viewport: the viewport's width, the strip's own height up to the viewport's.
+     * bottom of the diagram's viewport, or just under the drawing where that ends higher up (its preferred height
+     * holds the strip's room): the viewport's width, the strip's own height up to the viewport's.
      */
     private static final class OverTheDiagram implements LayoutManager
     {
@@ -588,8 +589,10 @@ public class AutonomyBanner extends JPanel
             band.validate();
 
             int high = Math.min(band.getPreferredSize().height, view.height);
-
-            band.setBounds(view.x, view.y + view.height - high, view.width, high);
+            Component drawing = diagram.getViewport().getView();
+            int under = drawing == null ? view.y + view.height
+                : SwingUtilities.convertPoint(drawing, 0, drawing.getPreferredSize().height, deck).y;
+            band.setBounds(view.x, Math.max(view.y, Math.min(view.y + view.height, under) - high), view.width, high);
         }
 
         @Override
