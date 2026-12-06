@@ -395,16 +395,11 @@ public class testSwitchingToACentralStationLayout
             org.traincontrol.gui.TrainControlUI ui = built[0];
 
             // On the event thread, as the application does: off it, its Swing work races the event thread's repaints.
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.onTheEventThread(() ->
             {
-                try
-                {
-                    ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (java.io.IOException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+
+                return null;
             });
 
             // The fixture has pages, so this is the loaded case - and the control for it is that the
