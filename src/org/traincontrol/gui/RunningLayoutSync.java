@@ -190,16 +190,16 @@ final class RunningLayoutSync
     }
 
     /**
-     * Folds the settings and timetable the railway changed since its build into the active configuration (OB-343).
+     * Folds the settings and timetable the railway changed since its build, read as `settings`, into the active
+     * configuration (OB-343).
      */
-    void foldTheRailwaysSettings(Object railway)
+    void foldTheRailwaysSettings(Object railway, String settings)
     {
-        if (railway instanceof Layout && this.ui.autonomySession() != null && settingsAsBuiltFor(railway) != null
-            && ((Layout) railway).isValid() && !((Layout) railway).isRunning())
+        if (settings != null && this.ui.autonomySession() != null && settingsAsBuiltFor(railway) != null)
         {
             try
             {
-                this.ui.autonomySession().captureTheRailwaysSettings(((Layout) railway).toJSON(),
+                this.ui.autonomySession().captureTheRailwaysSettings(settings,
                     this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(railway));
             }
             catch (Exception cannotFold)
@@ -631,7 +631,7 @@ final class RunningLayoutSync
 
             try
             {
-                foldTheRailwaysSettings(runningBefore);
+                foldTheRailwaysSettings(runningBefore, this.ui.settingsAtRest(runningBefore));
 
                 this.ui.getAutonomyViewerPanel().load(this.ui.getActiveDiagramConfiguration(), false, false);
 
