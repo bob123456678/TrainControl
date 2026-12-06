@@ -1084,8 +1084,8 @@ public class AutonomyEditorPanel extends JPanel
             try
             {
                 if (settings == null || stationWindows.openOn(station) != settings) return;
-                if (guarded != null) pairGuardSignals(guard, guarded);
-                else promptBlockingPoints(held);
+                if (guarded != null) signalPairing.pairGuardSignals(guard, guarded);
+                else prompts.promptBlockingPoints(held);
             }
             finally
             {
@@ -3103,11 +3103,6 @@ public class AutonomyEditorPanel extends JPanel
         annotationsChanged();
     }
 
-    String applyNumber(TileKey tile, String key, String entered, int unset)
-    {
-        return prompts.applyNumber(tile, key, entered, unset);
-    }
-
     /** A stored number for a point, or the value meaning "not set". */
     int number(TileKey tile, String key, int fallback)
     {
@@ -3135,12 +3130,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
 
         return null;
-    }
-
-    /** Which locomotive calls this point home, or null (`AutonomySession.getHome`). */
-    String homeOf(TileKey tile)
-    {
-        return session.getHome(tile);
     }
 
     /**
@@ -3299,11 +3288,6 @@ public class AutonomyEditorPanel extends JPanel
     /** One station's row height in the blocked-points picker, and so one wheel notch. */
     static final int BLOCKED_ROW_HEIGHT = 24;
 
-    void promptBlockingPoints(TileKey station)
-    {
-        prompts.promptBlockingPoints(station);
-    }
-
     /**
      * The Pick on the Diagram button as the "nothing to list" message shows it, grayed (MT-376), for a test.
      * @return a disabled button carrying the option's own words
@@ -3408,7 +3392,7 @@ public class AutonomyEditorPanel extends JPanel
 
     void promptHome(TileKey tile)
     {
-        String current = homeOf(tile);
+        String current = session.getHome(tile);
 
         List<String> names = homeChoices(I18n.t("autosetup.ui.labelNone"), placedLocomotives(), current);
 
@@ -3963,12 +3947,6 @@ public class AutonomyEditorPanel extends JPanel
         return chosen;
     }
 
-    /** `side` null for the square's one list, else that side's Stop or Run through cell (FR-260). */
-    boolean promptTrainList(TileKey tile, TilePorts.Side side, boolean through, AutonomySession.WhichTrains which)
-    {
-        return prompts.promptTrainList(tile, side, through, which);
-    }
-
     /**
      * Allowed trains (FR-111), the square's one list for a null `side`, else one cell (FR-260), asking about a home the
      * choice would break as the list does (OB-022); running through breaks none.
@@ -4300,11 +4278,6 @@ public class AutonomyEditorPanel extends JPanel
 
         // A portal pair is an edge of the running graph.
         setupChanged();
-    }
-
-    void pairGuardSignals(Guard guard, TileKey station)
-    {
-        signalPairing.pairGuardSignals(guard, station);
     }
 
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
@@ -4868,7 +4841,7 @@ public class AutonomyEditorPanel extends JPanel
 
             // And back to the list, where the signal now appears.
             signalPairing.refuseOverTheList(refused);
-            pairGuardSignals(guard, station);
+            signalPairing.pairGuardSignals(guard, station);
             return;
         }
 
@@ -4901,7 +4874,7 @@ public class AutonomyEditorPanel extends JPanel
             placementChanged(null);
 
             // And back to the list, the square now ticked.
-            promptBlockingPoints(station);
+            prompts.promptBlockingPoints(station);
             return;
         }
 
@@ -5825,7 +5798,7 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         // A follower draws no arrows of its own, but is not shaded: it is usable.
-        boolean follower = isFollower(tile);
+        boolean follower = session.followsItsRun(tile);
 
         if (isShowingDirections() && !focused && session.getGraph() != null && !ignored && !follower && !stationless)
         {
@@ -5853,7 +5826,7 @@ public class AutonomyEditorPanel extends JPanel
 
         TileAnnotation annotation =
             new TileAnnotation(marks, length, outlined,
-            badgeFor(tile), shaded, isCurved(tile), isPairedPortal(tile),
+            badgeFor(tile), shaded, session.isCurveSquare(tile), isPairedPortal(tile),
             traces.get(tile), directionsView() == 1,
             ignored ? null
                 : session.arrivalMarks(tile, directionsView() == VIEW_ARRIVALS));
@@ -5942,13 +5915,6 @@ public class AutonomyEditorPanel extends JPanel
         return component != null
             && TilePorts.hasPortal(component.getType())
             && session.getStore().getPortalPartner(tile) != null;
-    }
-
-    /** Whether this square's track is drawn as a chord: curves and double curves, by type. */
-    private boolean isCurved(TileKey tile)
-    {
-        // The sensor curves too (MT-712).
-        return session.isCurveSquare(tile);
     }
 
     /**
@@ -6156,12 +6122,6 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         return run;
-    }
-
-    /** Whether this tile takes its direction from another. */
-    private boolean isFollower(TileKey tile)
-    {
-        return session.followsItsRun(tile);
     }
 
     /** The tile that actually gets set when the user acts on this one. */
