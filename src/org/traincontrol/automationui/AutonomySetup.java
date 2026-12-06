@@ -10,6 +10,9 @@ import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.model.ViewListener;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -45,6 +48,9 @@ public final class AutonomySetup
 
         /** After a save: the window rebuilds the railway. */
         void saved();
+
+        /** The control station, for its accessory list and its log; null where there is none. */
+        ViewListener model();
     }
 
     private static final Layout DEFAULTS = Layout.forSettings();
@@ -346,6 +352,105 @@ public final class AutonomySetup
             List<TileKey> blockers = new ArrayList<>();
             for (String name : stations) blockers.add(find(name));
             session.getStore().setBlockingPoints(tile, blockers);
+        }
+
+        /** @return the exit guards, as the guard window takes them typed: "88", "88 DCC" */
+        public List<String> getExitGuards()
+        {
+            return guards(false);
+        }
+
+        /** @return the entry guards, as the guard window takes them typed: "88", "88 DCC" */
+        public List<String> getEntryGuards()
+        {
+            return guards(true);
+        }
+
+        /** Adds an exit guard by address, with the protocol of the signals on the diagram carrying it, else MM2. */
+        public void addExitGuard(int address)
+        {
+            addGuard(false, address, null);
+        }
+
+        /** Adds an exit guard by address and protocol. */
+        public void addExitGuard(int address, Accessory.accessoryDecoderType protocol)
+        {
+            addGuard(false, address, protocol);
+        }
+
+        /** Adds an entry guard by address, with the protocol of the signals on the diagram carrying it, else MM2. */
+        public void addEntryGuard(int address)
+        {
+            addGuard(true, address, null);
+        }
+
+        /** Adds an entry guard by address and protocol. */
+        public void addEntryGuard(int address, Accessory.accessoryDecoderType protocol)
+        {
+            addGuard(true, address, protocol);
+        }
+
+        /** @return whether the exit guard on this address was removed, whatever its protocol; both listed: as an add reads it */
+        public boolean removeExitGuard(int address)
+        {
+            return removeGuard(false, address);
+        }
+
+        /** @return whether an exit guard on this address and protocol was removed */
+        public boolean removeExitGuard(int address, Accessory.accessoryDecoderType protocol)
+        {
+            return editable().removeGuard(tile, false, session.typedGuard(address, protocol));
+        }
+
+        /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
+        public boolean removeEntryGuard(int address)
+        {
+            return removeGuard(true, address);
+        }
+
+        /** @return whether an entry guard on this address and protocol was removed */
+        public boolean removeEntryGuard(int address, Accessory.accessoryDecoderType protocol)
+        {
+            return editable().removeGuard(tile, true, session.typedGuard(address, protocol));
+        }
+
+        public void clearExitGuards()
+        {
+            editable().setGuards(tile, false, null);
+        }
+
+        public void clearEntryGuards()
+        {
+            editable().setGuards(tile, true, null);
+        }
+
+        private boolean removeGuard(boolean entry, int address)
+        {
+            AutonomySession editable = editable();
+            List<GuardSignal> listed = session.getGuards(tile, entry);
+            listed.removeIf(guard -> guard.address != address);
+            return editable.removeGuard(tile, entry, listed.size() == 1 ? listed.get(0) : session.typedGuard(address, null));
+        }
+
+        private List<String> guards(boolean entry)
+        {
+            List<String> labels = new ArrayList<>();
+            for (GuardSignal guard : session.getGuards(tile, entry)) labels.add(guard.label());
+            return labels;
+        }
+
+        /** As the guard window's typed entry: a switch's address is kept, and its warning logged (D381). */
+        private void addGuard(boolean entry, int address, Accessory.accessoryDecoderType protocol)
+        {
+            editable();
+            refuse(!session.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
+                : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
+            GuardSignal guard = session.typedGuard(address, protocol);
+            refuse(session.addGuard(tile, entry, guard));
+            if (host.model() != null && session.isSwitchAddress(guard, host.model()))
+            {
+                host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
+            }
         }
     }
 
