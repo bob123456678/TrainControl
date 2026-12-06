@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
 
 /**
  * Abstract switch/signal class
@@ -314,7 +315,7 @@ abstract public class Accessory
         {
             for (Accessory.accessorySetting a : Accessory.accessorySetting.values())
             {
-                if (setting.trim().toLowerCase(Locale.ROOT).equals(a.toString().toLowerCase(Locale.ROOT))) return a;
+                if (Util.foldCase(setting.trim()).equals(a.toString().toLowerCase(Locale.ROOT))) return a;
             }
         }
         
@@ -330,9 +331,8 @@ abstract public class Accessory
         accessorySetting read = stringToAccessorySetting(setting);
 
         if (read == accessorySetting.RED || read == accessorySetting.TURN) return true;
-
         if (read == accessorySetting.GREEN || read == accessorySetting.STRAIGHT) return false;
-        
+
         throw new Exception(
             I18n.f("acc.invalidAccessorySetting", setting == null ? null : setting.trim().toLowerCase(Locale.ROOT))
         );
@@ -348,7 +348,7 @@ abstract public class Accessory
         {
             for (Accessory.accessoryType a : Accessory.accessoryType.values())
             {
-                if (type.trim().toLowerCase(Locale.ROOT).equals(a.toString().toLowerCase(Locale.ROOT)))
+                if (Util.foldCase(type.trim()).equals(a.toString().toLowerCase(Locale.ROOT)))
                 {
                     return a;
                 }

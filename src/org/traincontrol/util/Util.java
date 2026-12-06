@@ -810,6 +810,18 @@ public class Util
         return plain(a).compareTo(plain(b));
     }
 
+    /**
+     * Text in lower case for comparing with a fixed English word: Locale.ROOT, with the Turkish dotless and dotted I
+     * read as I, since 3.1.5 wrote its words that way under a Turkish language setting (final316 C4).
+     *
+     * @param text the text read
+     * @return it in lower case
+     */
+    public static String foldCase(String text)
+    {
+        return text.replace('\u0130', 'I').replace('\u0131', 'i').toLowerCase(Locale.ROOT);
+    }
+
     private static String plain(String name)
     {
         return Normalizer.normalize(name.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "")

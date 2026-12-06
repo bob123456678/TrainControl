@@ -665,8 +665,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testARailwayWrittenUnderATurkishSettingReadsBack() throws Exception
     {
-        Layout layout = Layout.fromJSON(twoSignalLayout().replace("\"length\": 1}",
-            "\"length\": 1, \"commands\": [{\"acc\": \"Switch 5\", \"state\": \"straight\"}]}"), model);
+        Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "straight"), model);
 
         assertTrue(layout.isValid(), "precondition: the layout is invalid: " + Layout.getLastError());
 
@@ -677,6 +676,33 @@ public class testBothProtectingSignalsAreThrown
             assertTrue(Layout.fromJSON(written, model).isValid(), "invalid under tr-TR: " + Layout.getLastError());
             return null;
         });
+    }
+
+    /**
+     * A railway 3.1.5 wrote under a Turkish language setting, a switch set "stra\u0131ght", is read as before in any
+     * language (final316 C4).  Its accessory names are found by name, as before.
+     *
+     * MUTATION: drop the Turkish I from `Util.foldCase`, and this fails.
+     */
+    @Test
+    public void testARailwayAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
+    {
+        java.util.concurrent.Callable<Object> check = () ->
+        {
+            Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "stra\u0131ght"), model);
+            assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /** The layout below with the edge setting one accessory. */
+    private String withASwitchCommand(String accessory, String state)
+    {
+        return twoSignalLayout().replace("\"length\": 1}",
+            "\"length\": 1, \"commands\": [{\"acc\": \"" + accessory + "\", \"state\": \"" + state + "\"}]}");
     }
 
     /**
