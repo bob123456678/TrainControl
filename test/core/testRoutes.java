@@ -1461,6 +1461,124 @@ public class testRoutes
     }
 
     /**
+     * A page index written in capitals keeps its page ids and blocks under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `LayoutDiagram.readLayoutIndexIds`, and this fails.
+     */
+    @Test
+    public void testACapitalizedPageIndexIsReadUnderATurkishLocale() throws Exception
+    {
+        java.io.File folder = java.nio.file.Files.createTempDirectory("turkishIndex").toFile();
+        java.io.File config = new java.io.File(folder, "config");
+        java.io.File index = new java.io.File(config, "gleisbild.cs2");
+        folder.deleteOnExit();
+        config.deleteOnExit();
+        index.deleteOnExit();
+        assertTrue(config.mkdir());
+        java.nio.file.Files.write(index.toPath(), java.util.Arrays.asList(
+            "[gleisbild]", "VERSION", " .MAJOR=1", "SEITE", " .ID=7", " .NAME=Main", " .XOFFSET=2"));
+
+        underTurkish(() ->
+        {
+            String path = folder.getAbsolutePath();
+            assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(path),
+                Collections.singletonMap("Main", 7), "the page id");
+            assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexPageExtras(path),
+                Collections.singletonMap("Main", Collections.singletonList(" .XOFFSET=2")), "the page's own keys");
+            assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexExtras(path), Collections.emptyList(),
+                "the blocks TrainControl writes itself are not kept as foreign ones");
+            return null;
+        });
+    }
+
+    /**
+     * Block names written in capitals are read under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase `_type` with the default locale in `CS2File.parseFile`, and this fails.
+     */
+    @Test
+    public void testCapitalizedBlockNamesAreReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            List<String> types = new ArrayList<>();
+
+            for (java.util.Map<String, String> block : CS2File.parseFile(new java.io.BufferedReader(
+                new java.io.StringReader("[gleisbild]\nARTIKEL\n .id=1\nSEITE\n .id=2\n"))))
+            {
+                types.add(block.get("_type"));
+            }
+
+            assertEquals(types, java.util.Arrays.asList("artikel", "seite"));
+            return null;
+        });
+    }
+
+    /**
+     * Route lines typed in capitals are read, and kept apart per locomotive, under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `RouteCommand.parseLine`'s direction prefix, and this fails.
+     */
+    @Test
+    public void testCapitalizedRouteLinesAreReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            assertEquals(RouteCommand.fromLine("LOCDIR,Big Boy,BACKWARD", false),
+                RouteCommand.RouteCommandLocomotiveDirection("Big Boy", DIR_BACKWARD));
+            assertEquals(org.traincontrol.base.RouteCapture.filterConfigCommands("LOCDIR,A,forward\nLOCDIR,B,forward"),
+                "LOCDIR,A,forward\nLOCDIR,B,forward", "two locomotives' directions merged into one");
+            return null;
+        });
+    }
+
+    /**
+     * The speed, function and auto locomotive lines are read in capitals and mixed case, in any language (D387).
+     *
+     * MUTATION: match `locspeed,`, `locfunc,` or `autoloc,` without lowercasing in `RouteCommand.parseLine`, and this
+     * fails.
+     */
+    @Test
+    public void testSpeedFunctionAndAutoLinesAreReadInAnyCase() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (String line : new String[] {"locspeed,Big Boy,40,2", "locfunc,Big Boy,3,1", "autoloc,Big Boy,5,0"})
+            {
+                String word = line.substring(0, line.indexOf(','));
+
+                for (String typed : new String[] {word.toUpperCase(java.util.Locale.ROOT),
+                    word.substring(0, 3).toUpperCase(java.util.Locale.ROOT) + word.substring(3)})
+                {
+                    assertEquals(RouteCommand.fromLine(typed + line.substring(word.length()), false),
+                        RouteCommand.fromLine(line, false), typed);
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * A second copy's port clash is still recognized by its message under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `TrainControl.isPortInUse`, and this fails.
+     */
+    @Test
+    public void testAPortClashIsRecognizedUnderATurkishLocale() throws Exception
+    {
+        java.lang.reflect.Method inUse = Class.forName("TrainControl").getDeclaredMethod("isPortInUse",
+            Throwable.class);
+        inUse.setAccessible(true);
+
+        underTurkish(() ->
+        {
+            assertEquals(inUse.invoke(null, new Exception("Address Already In Use")), true);
+            return null;
+        });
+    }
+
+    /**
      * Exporting route to JSON
      * @throws IllegalArgumentException
      * @throws IllegalAccessException
