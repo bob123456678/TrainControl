@@ -12,6 +12,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -849,5 +850,129 @@ public class testLayoutPickPath
 
         assertTrue(layout.isPathClear(Arrays.asList(layout.getEdge("PC_A -> PC_B")), loc),
             "control: the same terminus is a perfectly good place to finish");
+    }
+
+    /**
+     * Each refusal of isPathClear leaves its own reason as the last error, in the order the rules are asked.
+     *
+     * MUTATION: have the refusal helper skip logPathError, or ask `e` instead of the opposite edge, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testEachPathRefusalLeavesItsOwnReason() throws Exception
+    {
+        Locomotive loc = dummyLoc();
+
+        // Reversible, so the terminus case below meets the through rule and not the destination one.
+        loc.setReversible(true);
+
+        Layout layout = threeInARow(loc);
+        assertTrue(layout.isPathClear(wholeRun(layout), loc, false), "control: the run is clear");
+
+        layout.getEdge("PC_B -> PC_C").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_B -> PC_C"));
+
+        // The same rail the other way, named as that edge.
+        layout = threeInARow(loc);
+        layout.createEdge("PC_C", "PC_B");
+        layout.getEdge("PC_C -> PC_B").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_C -> PC_B"));
+
+        // Both directions held: the edge on the run is asked first and is the one named.
+        layout.getEdge("PC_B -> PC_C").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_B -> PC_C"));
+
+        // Passing, not standing: a station square that excludes a train still lets it through.
+        layout = threeInARow(loc);
+        layout.getPoint("PC_B").setDestination(false);
+        layout.getPoint("PC_B").setExcludedLocs(new java.util.HashSet<>(Arrays.asList(loc)));
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorIntermediatePointExcluded", "PC_B"));
+
+        layout = threeInARow(loc);
+        layout.getPoint("PC_B").setTerminus(true);
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorIntermediateTerminusStation"));
+
+        layout = threeInARow(loc);
+        layout.createEdge("PC_C", "PC_A");
+        layout.getEdge("PC_A -> PC_B").addLockEdge(layout.getEdge("PC_C -> PC_A"));
+        layout.getEdge("PC_C -> PC_A").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorLockEdgeOccupied", "PC_C -> PC_A"));
+
+        layout = threeInARow(loc);
+        model.setFeedbackState(destinationS88, true);
+
+        try
+        {
+            assertRefusedFor(layout, loc, I18n.f("autolayout.errorFeedbackNotClear", destinationS88));
+        }
+        finally
+        {
+            model.setFeedbackState(destinationS88, false);
+        }
+
+        layout = threeInARow(loc);
+        layout.getPoint("PC_B").setActive(false);
+        layout.setLocomotivesToRun(new LinkedList<>());
+        layout.runLocomotives();
+
+        try
+        {
+            assertRefusedFor(layout, loc, I18n.f("autolayout.errorInactivePointInAutoRun"));
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /** The whole run refused, with exactly this reason left as the last error. */
+    private static void assertRefusedFor(Layout layout, Locomotive loc, String why)
+    {
+        assertFalse(layout.isPathClear(wholeRun(layout), loc, false), "the run should be refused: " + why);
+        assertEquals(Layout.getLastError(), why, "the reason left for the refusal");
+    }
+
+    /**
+     * A route refused on the way gives way to the next route bfs finds, under a random and a ranked rule alike, and a
+     * ranked rule still takes the cheaper route when both are clear.
+     *
+     * MUTATION: take the path bfs gives without asking isPathClear and this fails, picking the blocked short route.
+     */
+    @Test(timeOut = 60000)
+    public void testARefusedRouteGivesWayToTheNextOne() throws Exception
+    {
+        for (Layout.PathPreference rule : new Layout.PathPreference[]
+            {Layout.PathPreference.RANDOM, Layout.PathPreference.FEWEST_STATIONS})
+        {
+            Locomotive loc = dummyLoc();
+            Layout layout = new Layout(model);
+
+            layout.createPoint("RG_START", true, destinationS88);
+            layout.createPoint("RG_END", true, destinationS88);
+            layout.createPoint("RG_SHORT", false, null);
+            layout.createPoint("RG_L1", false, null);
+            layout.createPoint("RG_L2", false, null);
+            layout.createEdge("RG_START", "RG_SHORT");
+            layout.createEdge("RG_SHORT", "RG_END");
+            layout.createEdge("RG_START", "RG_L1");
+            layout.createEdge("RG_L1", "RG_L2");
+            layout.createEdge("RG_L2", "RG_END");
+            layout.getPoint("RG_START").setLocomotive(loc);
+            layout.setPathPreference(rule);
+
+            if (rule != Layout.PathPreference.RANDOM)
+            {
+                assertEquals(layout.pickPath(loc).get(0).getEnd().getName(), "RG_SHORT",
+                    "control: with both routes clear the ranked rule takes the shorter one");
+            }
+
+            layout.getEdge("RG_SHORT -> RG_END").setOccupied();
+
+            List<Edge> path = layout.pickPath(loc);
+
+            assertNotNull(path, rule + ": the long route is clear and should be taken");
+            assertEquals(path.size(), 3, rule + ": the long route, not the blocked short one");
+            assertEquals(path.get(0).getEnd().getName(), "RG_L1", rule + ": by way of the long route");
+            assertEquals(destinationOf(path), "RG_END", rule + ": to the destination");
+        }
     }
 }

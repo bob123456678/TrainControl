@@ -752,6 +752,8 @@
         <test-one-class class="testTheDefaultsAgree"/>
         <test-one-class class="testCancelingASync"/>
         <test-one-class class="testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont"/>
+        <test-one-class class="testAutonomySetupThroughTheStation"/>
+        <test-one-class class="testAutonomySetupInTheApp"/>
         <test-one-class class="testTilesLookAsTheyDid"/>
         <test-one-class class="testTranslationsKeepTheirShape"/>
         <test-one-class class="testASlowStationCannotHangTheWindow"/>

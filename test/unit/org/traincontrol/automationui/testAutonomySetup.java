@@ -1,0 +1,322 @@
+package org.traincontrol.automationui;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.util.I18n;
+import static org.testng.Assert.*;
+
+/**
+ * `AutonomySetup` on its own (FR-327): a session over an empty temporary folder and a stub `Host`.  The station and
+ * window doors are in `core.testAutonomySetupThroughTheStation` and `ui.testAutonomySetupInTheApp`.
+ */
+public class testAutonomySetup
+{
+    /** A Host whose answers each claim sets. */
+    private static final class Stub implements AutonomySetup.Host
+    {
+        boolean editorOpen;
+        boolean running;
+        String atomicRefused;
+        int saves;
+        int folds;
+        final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
+
+        @Override
+        public boolean editorOpen()
+        {
+            return editorOpen;
+        }
+
+        @Override
+        public boolean running()
+        {
+            return running;
+        }
+
+        @Override
+        public String whyNonAtomicRoutesAreRefused()
+        {
+            return atomicRefused;
+        }
+
+        @Override
+        public boolean isLocomotive(String name)
+        {
+            return locomotives.contains(name);
+        }
+
+        @Override
+        public boolean simulating()
+        {
+            return true;
+        }
+
+        @Override
+        public void foldTheRailway()
+        {
+            folds++;
+        }
+
+        @Override
+        public void saved()
+        {
+            saves++;
+        }
+    }
+
+    private AutonomySession session;
+    private Stub host;
+    private AutonomySetup setup;
+    private final TileKey ashby = new TileKey("P", 1, 1);
+
+    @BeforeMethod
+    public void setUp() throws Exception
+    {
+        File folder = Files.createTempDirectory("fr327").toFile();
+        folder.deleteOnExit();
+        session = new AutonomySession(folder);
+        session.open(Collections.emptyList());
+        session.initialize("Main");
+        session.getStore().setPointName(ashby, "Ashby");
+        host = new Stub();
+        setup = AutonomySetup.over(session, host);
+    }
+
+    private static void refused(Runnable write, Class<? extends RuntimeException> type, String message)
+    {
+        try
+        {
+            write.run();
+            fail("not refused: " + message);
+        }
+        catch (RuntimeException e)
+        {
+            assertTrue(type.isInstance(e), "refused as " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            assertEquals(e.getMessage(), message);
+        }
+    }
+
+    /**
+     * A station is found by its name trimmed, case ignored; an unknown one is refused by name, and two squares of one
+     * name are refused naming both, so a script never picks one by chance.
+     *
+     * MUTATION: in `AutonomySetup.find`, drop the throw for a second match and the two-squares case passes silently.
+     */
+    @Test
+    public void testAStationIsFoundByItsOneName()
+    {
+        assertEquals(setup.station("  ashby ").getName(), "Ashby");
+        assertEquals(setup.getStationNames(), Collections.singletonList("Ashby"));
+
+        refused(() -> setup.station("Nowhere"), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchStation", "Nowhere"));
+
+        session.getStore().setPointName(new TileKey("Q", 2, 3), "ASHBY");
+
+        refused(() -> setup.station("Ashby"), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorTwoStationsOneName", "Ashby", "P 1,1", "Q 2,3"));
+    }
+
+    /**
+     * Every write, and save, is refused with the editor's sentence while the editor is open or a run holds the setup;
+     * reading works in both, and nothing is written (D373 A).
+     *
+     * MUTATION: in `AutonomySetup.editable`, drop the running check and the writes during a run go through.
+     */
+    @Test
+    public void testWritesWaitForTheEditorAndForARun()
+    {
+        setup.station("Ashby").setMaxTrainLength(12);
+        setup.setDefaultLocSpeed(40);
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            host.editorOpen = pass == 0;
+            host.running = pass == 1;
+
+            String why = I18n.t(pass == 0 ? "autosetup.ui.menuEditorOpen" : "ui.main.errorNoEditsWhileRunning");
+
+            refused(() -> setup.station("Ashby").setMaxTrainLength(30), IllegalStateException.class, why);
+            refused(() -> setup.station("Ashby").setHome("BR 111"), IllegalStateException.class, why);
+            refused(() -> setup.setDefaultLocSpeed(50), IllegalStateException.class, why);
+            refused(() -> { try { setup.save(); } catch (java.io.IOException e) { throw new RuntimeException(e); } },
+                IllegalStateException.class, why);
+
+            assertEquals(setup.station("Ashby").getMaxTrainLength(), 12, "reading works, and nothing was written");
+            assertEquals(setup.getDefaultLocSpeed(), 40);
+        }
+
+        assertEquals(host.saves, 0, "a refused save tells the host nothing");
+    }
+
+    /**
+     * A bad value is refused with the editor's or the Layout setter's own message, and nothing is written.
+     *
+     * MUTATION: in `AutonomySetup.refuse`, drop the throw and the negative length passes unrefused.
+     */
+    @Test
+    public void testABadValueIsRefusedWithTheEditorsMessage()
+    {
+        AutonomySetup.Station station = setup.station("Ashby");
+
+        refused(() -> station.setMaxTrainLength(-1), IllegalArgumentException.class,
+            I18n.t("autosetup.ui.errorMaxTrainLengthNegative"));
+        refused(() -> station.setSpeedPercent(0), IllegalArgumentException.class,
+            I18n.t("autolayout.ui.errorInvalidSpeedMultiplier"));
+        refused(() -> station.setHome("Nobody"), IllegalArgumentException.class,
+            I18n.f("route.ui.frameNoSuchLocomotive", "Nobody"));
+        refused(() -> station.setAllowedTrains(AutonomySession.WhichTrains.WHITELIST, Arrays.asList("BR 111", "Nobody")),
+            IllegalArgumentException.class, I18n.f("route.ui.frameNoSuchLocomotive", "Nobody"));
+        refused(() -> setup.setDefaultLocSpeed(0), IllegalArgumentException.class,
+            I18n.f("autolayout.errorDefaultLocSpeedRange"));
+        refused(() -> setup.setMinDelay(setup.getMaxDelay() + 1), IllegalArgumentException.class,
+            I18n.f("autolayout.errorMinDelayRange"));
+        refused(() -> setup.setMaxDelay(-1), IllegalArgumentException.class, I18n.f("autolayout.errorMaxDelayRange"));
+        refused(() -> setup.setPreArrivalSpeedReduction(0), IllegalArgumentException.class,
+            I18n.f("autolayout.errorPreArrivalSpeedReductionRange"));
+        refused(() -> setup.setPrioritizeAfterMinutes(-1), IllegalArgumentException.class,
+            I18n.f("autolayout.errorMaxLocInactiveSecondsNegative"));
+
+        assertEquals(station.getMaxTrainLength(), 0);
+        assertEquals(station.getSpeedPercent(), 100);
+        assertNull(station.getHome());
+        assertEquals(setup.getDefaultLocSpeed(), Layout.DEFAULT_LOC_SPEED);
+    }
+
+    /**
+     * Switching Atomic Routes off asks the host and is refused with its reason; switching it on never is.
+     *
+     * MUTATION: in `AutonomySetup.setAtomicRoutes`, skip the host's answer and the refusal is lost.
+     */
+    @Test
+    public void testAtomicRoutesOffAsksTheHost()
+    {
+        host.atomicRefused = "measure the track first";
+
+        refused(() -> setup.setAtomicRoutes(false), IllegalArgumentException.class, "measure the track first");
+        assertTrue(setup.isAtomicRoutes());
+
+        host.atomicRefused = null;
+        setup.setAtomicRoutes(false);
+        assertFalse(setup.isAtomicRoutes());
+        setup.setAtomicRoutes(true);
+        assertTrue(setup.isAtomicRoutes());
+    }
+
+    /**
+     * Each global is stored in the active configuration as the railway reads it: minutes as seconds, a percentage as a
+     * factor, a latency under 100 as off; and read back as the tab shows it.
+     *
+     * MUTATION: in `AutonomySetup.setPrioritizeAfterMinutes`, store the minutes and the stored seconds are wrong.
+     */
+    @Test
+    public void testGlobalsAreStoredAsTheRailwayReadsThem()
+    {
+        setup.setMaxDelay(20);
+        setup.setMinDelay(3);
+        setup.setDefaultLocSpeed(40);
+        setup.setPreArrivalSpeedReduction(30);
+        setup.setMaxActiveTrains(2);
+        setup.setMaxActiveTrains(-4);
+        setup.setPrioritizeAfterMinutes(2);
+        setup.setPathPreference(Layout.PathPreference.values()[1]);
+        setup.setMaxLatency(50);
+        setup.setTurnOnFunctionsOnDeparture(false);
+        setup.setTurnOffFunctionsOnArrival(true);
+        setup.setActivateRoutes(true);
+        setup.setActivateRouteIDs(Arrays.asList(4, 7));
+
+        assertEquals(setup.getMinDelay(), 3);
+        assertEquals(setup.getMaxDelay(), 20);
+        assertEquals(setup.getDefaultLocSpeed(), 40);
+        assertEquals(setup.getPreArrivalSpeedReduction(), 30);
+        assertEquals(session.getGlobal("preArrivalSpeedReduction"), "0.3");
+        assertEquals(setup.getMaxActiveTrains(), 2, "a negative number keeps the setting, as the Layout setter does");
+        assertEquals(setup.getPrioritizeAfterMinutes(), 2);
+        assertEquals(session.getGlobal("maxLocInactiveSeconds"), "120");
+        assertEquals(setup.getPathPreference(), Layout.PathPreference.values()[1]);
+        assertEquals(setup.getMaxLatency(), 0, "under 100 milliseconds is off");
+        assertFalse(setup.isTurnOnFunctionsOnDeparture());
+        assertTrue(setup.isTurnOffFunctionsOnArrival());
+        assertTrue(setup.isActivateRoutes());
+        assertEquals(setup.getActivateRouteIDs(), Arrays.asList(4, 7));
+        assertTrue(setup.isSimulate());
+    }
+
+    /**
+     * The scratch Layout the globals are checked on retires no other: a railway stays the current one.
+     *
+     * MUTATION: in `Layout.forSettings`, pass true and the railway is retired.
+     */
+    @Test
+    public void testCheckingASettingRetiresNoRailway()
+    {
+        Layout railway = new Layout(null);
+
+        setup.setDefaultLocSpeed(45);
+
+        assertTrue(railway.isCurrentLayout(), "checking a setting retired the railway");
+        assertFalse(Layout.forSettings().isCurrentLayout());
+    }
+
+    /**
+     * A global is read, and written, only after the host folds in what the running railway changed, so a slider the
+     * user moved is neither read stale nor lost on save.
+     *
+     * MUTATION: in `AutonomySetup.putGlobal`, skip `host.foldTheRailway()` and the write folds nothing.
+     */
+    @Test
+    public void testAGlobalFoldsTheRailwayFirst()
+    {
+        int was = host.folds;
+
+        setup.getDefaultLocSpeed();
+        assertEquals(host.folds, was + 1, "a read did not fold the railway first");
+
+        setup.setDefaultLocSpeed(45);
+        assertEquals(host.folds, was + 2, "a write did not fold the railway first");
+    }
+
+    /**
+     * May arrive from is set only on a station: a square that is not one is refused with the editor's sentence for
+     * it, not the last-way-in one.
+     *
+     * MUTATION: in `AutonomySetup.Station.setArrivalAllowed`, drop the not-a-station refusal and the square gets
+     * another sentence.
+     */
+    @Test
+    public void testMayArriveFromIsOnlyAStationsRow()
+    {
+        refused(() -> setup.station("Ashby").setArrivalAllowed(Side.E, false), IllegalArgumentException.class,
+            I18n.t("autolayout.rules.notAStation"));
+        assertTrue(session.getStore().getBarredArrivals(ashby).isEmpty(), "a bar was stored on a square, not a station");
+    }
+
+    /**
+     * Unavailable while occupied round-trips: a blocker with no name is left out of the list, so the list handed back
+     * is taken.
+     *
+     * MUTATION: in `AutonomySetup.Station.getUnavailableWhileOccupied`, add the null name and the list is refused.
+     */
+    @Test
+    public void testUnavailableWhileOccupiedRoundTrips()
+    {
+        TileKey belton = new TileKey("P", 2, 1);
+        session.getStore().setPointName(belton, "Belton");
+        session.getStore().setBlockingPoints(ashby, Arrays.asList(new TileKey("P", 3, 1), belton));
+
+        AutonomySetup.Station station = setup.station("Ashby");
+        station.setUnavailableWhileOccupied(station.getUnavailableWhileOccupied());
+
+        assertEquals(station.getUnavailableWhileOccupied(), Collections.singletonList("Belton"));
+    }
+}
