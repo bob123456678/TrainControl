@@ -3,6 +3,7 @@ package core;
 import java.util.LinkedList;
 import java.util.Collections;
 import java.util.concurrent.Callable;
+import static support.Fixtures.underTurkish;
 import org.traincontrol.base.RouteCommand;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_ACCESSORY;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_FUNCTION;
@@ -1375,23 +1376,6 @@ public class testRoutes
         }
     }
 
-    /**
-     * Runs a check with the default locale set to Turkish, where a capital I lowercases to a dotless one.
-     */
-    private static void underTurkish(Callable<Object> check) throws Exception
-    {
-        java.util.Locale before = java.util.Locale.getDefault();
-
-        try
-        {
-            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
-            check.call();
-        }
-        finally
-        {
-            java.util.Locale.setDefault(before);
-        }
-    }
 
     /**
      * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are
@@ -1461,9 +1445,11 @@ public class testRoutes
     }
 
     /**
-     * A page index written in capitals keeps its page ids and blocks under a Turkish language setting (D384).
+     * A page index written in capitals keeps its page ids and blocks under a Turkish language setting (D384), and so
+     * does one with the Turkish dotless or dotted I (final316 C4).
      *
-     * MUTATION: lowercase with the default locale in `LayoutDiagram.readLayoutIndexIds`, and this fails.
+     * MUTATION: lowercase with the default locale in `LayoutDiagram.readLayoutIndexIds`, and this fails; the same with
+     * Locale.ROOT alone in any of the three key and block checks.
      */
     @Test
     public void testACapitalizedPageIndexIsReadUnderATurkishLocale() throws Exception
@@ -1475,20 +1461,23 @@ public class testRoutes
         config.deleteOnExit();
         index.deleteOnExit();
         assertTrue(config.mkdir());
-        java.nio.file.Files.write(index.toPath(), java.util.Arrays.asList(
-            "[gleisbild]", "VERSION", " .MAJOR=1", "SEITE", " .ID=7", " .NAME=Main", " .XOFFSET=2"));
-
-        underTurkish(() ->
+        for (String i : new String[] {"I", "\u0131", "\u0130"})
         {
-            String path = folder.getAbsolutePath();
-            assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(path),
-                Collections.singletonMap("Main", 7), "the page id");
-            assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexPageExtras(path),
-                Collections.singletonMap("Main", Collections.singletonList(" .XOFFSET=2")), "the page's own keys");
-            assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexExtras(path), Collections.emptyList(),
-                "the blocks TrainControl writes itself are not kept as foreign ones");
-            return null;
-        });
+            java.nio.file.Files.write(index.toPath(), java.util.Arrays.asList(
+                "[gleisbild]", "VERS" + i + "ON", " .MAJOR=1", "SEITE", " ." + i + "D=7", " .NAME=Main", " .XOFFSET=2"));
+
+            underTurkish(() ->
+            {
+                String path = folder.getAbsolutePath();
+                assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(path),
+                    Collections.singletonMap("Main", 7), "the page id, " + i);
+                assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexPageExtras(path),
+                    Collections.singletonMap("Main", Collections.singletonList(" .XOFFSET=2")), "the page's keys, " + i);
+                assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexExtras(path), Collections.emptyList(),
+                    "the blocks TrainControl writes itself are not kept as foreign ones, " + i);
+                return null;
+            });
+        }
     }
 
     /**
@@ -1515,9 +1504,11 @@ public class testRoutes
     }
 
     /**
-     * Route lines typed in capitals are read, and kept apart per locomotive, under a Turkish language setting (D384).
+     * Route lines typed in capitals are read, and kept apart per locomotive, under a Turkish language setting (D384),
+     * also with the Turkish dotless or dotted I (final316 C4).
      *
-     * MUTATION: lowercase with the default locale in `RouteCommand.parseLine`'s direction prefix, and this fails.
+     * MUTATION: lowercase with the default locale in `RouteCommand.parseLine`'s direction prefix, and this fails; the
+     * same with Locale.ROOT alone there or in `RouteCapture.identifyingFieldsOf`.
      */
     @Test
     public void testCapitalizedRouteLinesAreReadUnderATurkishLocale() throws Exception
@@ -1528,6 +1519,10 @@ public class testRoutes
                 RouteCommand.RouteCommandLocomotiveDirection("Big Boy", DIR_BACKWARD));
             assertEquals(org.traincontrol.base.RouteCapture.filterConfigCommands("LOCDIR,A,forward\nLOCDIR,B,forward"),
                 "LOCDIR,A,forward\nLOCDIR,B,forward", "two locomotives' directions merged into one");
+            assertEquals(RouteCommand.fromLine("LOCD\u0131R,Big Boy,BACKWARD", false),
+                RouteCommand.RouteCommandLocomotiveDirection("Big Boy", DIR_BACKWARD));
+            assertEquals(org.traincontrol.base.RouteCapture.filterConfigCommands("LOCD\u0130R,A,forward\nLOCD\u0130R,B,forward"),
+                "LOCD\u0130R,A,forward\nLOCD\u0130R,B,forward", "two directions with a Turkish I merged into one");
             return null;
         });
     }
@@ -1644,6 +1639,32 @@ public class testRoutes
     }
 
     /**
+     * A route line 3.1.5 wrote under a Turkish language setting, with the dotless i, is read as before in any language,
+     * and so is a setting with the dotted capital I (final316 C4).
+     *
+     * MUTATION: drop the Turkish I from `Util.foldCase` or from `RouteCommand.parseLine`'s accessory pattern, or use
+     * Locale.ROOT alone in `Accessory.stringToAccessorySetting` or `Accessory.stringToAccessoryType`, and this fails.
+     */
+    @Test
+    public void testALineWrittenUnderATurkishSettingIsReadAsBefore() throws Exception
+    {
+        Callable<Object> check = () ->
+        {
+            assertEquals(RouteCommand.fromLine("Sw\u0131tch 5,stra\u0131ght", false),
+                RouteCommand.fromLine("Switch 5,straight", false));
+            assertEquals(Accessory.stringToAccessoryType(RouteCommand.fromLine("Sw\u0131tch 5,stra\u0131ght", true)
+                .getAccessoryType()), Accessory.accessoryType.SWITCH);
+            assertEquals(Accessory.stringToAccessoryType(RouteCommand.fromLine("S\u0131gnal 6,red", true).getAccessoryType()),
+                Accessory.accessoryType.SIGNAL);
+            assertEquals(Accessory.stringToAccessorySetting("STRA\u0130GHT"), Accessory.accessorySetting.STRAIGHT);
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /**
      * The route word is taken off in any case, so the route is found by its name (D387).
      *
      * MUTATION: strip the word with a case-sensitive replace in `RouteCommand.parseLine`, and this fails.
@@ -1662,7 +1683,7 @@ public class testRoutes
     /**
      * A second copy's port clash is still recognized by its message under a Turkish language setting (D384).
      *
-     * MUTATION: lowercase with the default locale in `TrainControl.isPortInUse`, and this fails.
+     * MUTATION: lowercase with the default locale, or Locale.ROOT alone, in `TrainControl.isPortInUse`, and this fails.
      */
     @Test
     public void testAPortClashIsRecognizedUnderATurkishLocale() throws Exception
@@ -1674,6 +1695,7 @@ public class testRoutes
         underTurkish(() ->
         {
             assertEquals(inUse.invoke(null, new Exception("Address Already In Use")), true);
+            assertEquals(inUse.invoke(null, new Exception("Address Already \u0130n Use")), true, "the dotted I");
             return null;
         });
     }

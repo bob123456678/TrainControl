@@ -654,7 +654,7 @@ public class Edge
         {
             JSONObject command = new JSONObject();
             command.put("acc", acc.getKey());
-            command.put("state", acc.getValue().toString().toLowerCase());
+            command.put("state", acc.getValue().toString().toLowerCase(java.util.Locale.ROOT));
             commandList.add(command);
         }
         

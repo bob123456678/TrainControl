@@ -69,6 +69,7 @@ final class ChosenTrainsPicker extends JPanel
         list.setBorder(BorderFactory.createEmptyBorder(2, 6, 4, 6));
         scroll.setBorder(BorderFactory.createLineBorder(new Color(204, 204, 204)));
         scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
         for (JComponent part : new JComponent[] {explanation, gap(8), general, gap(6), new JSeparator(), gap(6), findRow,
             gap(6), scroll})
         {
