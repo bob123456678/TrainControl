@@ -733,7 +733,7 @@ public class testTheTrackEditorByHand
     {
         LayoutEditor editor = open();
 
-        editAddress(editor, SWITCH_X, SWITCH_Y, "51");
+        editAddress(editor, SWITCH_X, SWITCH_Y, "51", null);
 
         save(editor);
 
@@ -741,10 +741,10 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * A guard picked on a square follows the address Edit Address gives that square (FR-326).  Canceled, so the file
-     * keeps its address.
+     * A guard picked on a square follows the address Edit Address gives that square (FR-326), and as that is a switch's
+     * (the turnout's own), says so and keeps it (D381).  Canceled, so the file keeps its address.
      *
-     * MUTATION: `editAddress` not telling the autonomy session (`signalReaddressed`).
+     * MUTATION: `editAddress` not telling the autonomy session (`signalReaddressed`), or not warning.
      */
     @Test
     public void testAGuardFollowsItsAddressEdit() throws Exception
@@ -763,8 +763,10 @@ public class testTheTrackEditorByHand
 
             assertNotNull(session.protectingSignalNames().get(station), "precondition: the turnout's square is no guard");
 
-            editAddress(editor, SWITCH_X, SWITCH_Y, "52");
+            String warning = I18n.f("autosetup.ui.warnGuardFollowsASwitch", "52");
 
+            assertTrue(editAddress(editor, SWITCH_X, SWITCH_Y, "52", warning).contains(warning), "no warning that the"
+                + " guard follows a switch's address");
             assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 52"),
                 "the guard did not follow the address the track editor gave its square");
         }
@@ -781,8 +783,9 @@ public class testTheTrackEditorByHand
         }
     }
 
-    /** Edit Address on the square's menu, answered with this address. */
-    private static void editAddress(LayoutEditor editor, int x, int y, String address) throws Exception
+    /** Edit Address on the square's menu, answered with this address, and a message after it, if one, with OK. */
+    private static List<String> editAddress(LayoutEditor editor, int x, int y, String address, String message)
+        throws Exception
     {
         LayoutDiagramComponent tile = editor.getMarklinLayout().getComponent(x, y);
 
@@ -790,14 +793,17 @@ public class testTheTrackEditorByHand
             tile.getProtocol() == null ? ""
                 : org.traincontrol.base.Accessory.getProtocolStringForName(tile.getProtocol().toString()));
 
-        try (Answering answering = Answering.start(message -> Answering.type(address)))
+        try (Answering answering = Answering.start(asked -> message != null && message.equals(asked) ? Answering.pressAt(0)
+            : Answering.type(address)))
         {
             choose(editor, x, y, item);
 
-            assertTrue(answering.awaitAsked(1, 10000), "the address item asked nothing");
-        }
+            assertTrue(answering.awaitAsked(message == null ? 1 : 2, 10000), "the address item asked " + answering.asked());
 
-        Components.settle();
+            Components.settle();
+
+            return answering.asked();
+        }
     }
 
     /**

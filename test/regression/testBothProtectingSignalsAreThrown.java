@@ -672,6 +672,42 @@ public class testBothProtectingSignalsAreThrown
             + "\"minDelay\": 1, \"maxDelay\": 2, \"defaultLocSpeed\": 35}";
     }
 
+    /**
+     * A guard whose address the program has no accessory for, typed or kept by address, gets one as the layout is read,
+     * as a route command's does, and is thrown (D380).  Above the simulator's MM2 range, which it fills with switches.
+     *
+     * MUTATION: `Layout`'s point reader not creating the guards' accessories.
+     */
+    @Test
+    public void testAGuardTheProgramHasNoAccessoryForIsCreatedAndThrown() throws Exception
+    {
+        assertNull(model.getAccessoryByName("Signal 1999"), "precondition: the program already has Signal 1999");
+        assertNull(model.getAccessoryByName("Signal 1998"), "precondition: the program already has Signal 1998");
+
+        Layout layout = Layout.fromJSON(twoSignalLayout().replace(near.getName() + "\", \"" + far.getName(), "Signal 1999")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Signal 1998\""), model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+
+        Accessory exit = model.getAccessoryByName("Signal 1999");
+
+        assertNotNull(exit, "the exit guard's accessory was not created, so the run never throws it");
+        assertNotNull(model.getAccessoryByName("Signal 1998"), "the entry guard's accessory was not created");
+
+        layout.getPoint("PLATFORM").setLocomotive(model.getLocByName(model.getLocList().get(0)));
+
+        try
+        {
+            layout.refreshAllProtectingSignals();
+
+            assertTrue(exit.isSwitched(), "the created exit guard was not thrown over the occupied platform");
+        }
+        finally
+        {
+            layout.getPoint("PLATFORM").setLocomotive(null);
+        }
+    }
+
     // ------------------------------------------------------------------------------------ FR-096: the entry guard
 
     /**

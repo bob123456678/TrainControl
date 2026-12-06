@@ -419,7 +419,8 @@ final class EditorSignals
             String why = addGuardSignal(guard, station, signal, false);
             any |= why == null;
             if (why != null) trouble.add(why);
-            else if (editor.isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", label(signal)));
+            else if (editor.session.isSwitchAddress(signal, editor.parentWindow() == null ? null
+                : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", label(signal)));
         }
         if (any) editor.refresh();
         if (!trouble.isEmpty()) JOptionPane.showMessageDialog(editor.owner(), String.join("\n", trouble));

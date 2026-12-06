@@ -413,12 +413,13 @@ public class AutonomyCompanionStore
 
     /**
      * Tells the store how a square's signal is found on the diagram, and fills in the address of every guard known by
-     * square alone (the square is authoritative only while there is no address).
+     * square alone; a square an older build gave another address gives the guard that address (D382).
      */
     public void setSignalLookup(Function<TileKey, GuardSignal> lookup)
     {
         signalLookup = lookup;
-        if (lookup != null) eachGuard(guard -> guard.address > 0 ? guard : guardAt(guard.square));
+        if (lookup != null) eachGuard(guard -> guard.address <= 0 || guardAt(guard.square).address > 0 ? guardAt(guard.square)
+            : guard);
     }
 
     /** Every guard picked on this square takes the signal's new address and protocol (FR-326); true if any did. */

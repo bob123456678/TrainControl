@@ -909,6 +909,23 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     }
 
     /**
+     * A square an older build gave another address gives its guard that address at load (D382), as an edit here does.
+     *
+     * MUTATION: `setSignalLookup` reading only the guards with no address.
+     */
+    @Test
+    public void testASquareAnOlderBuildReaddressedGivesItsGuardTheNewAddress() throws Exception
+    {
+        setupFile("{\"stations\": [\"1:1,1\"], \"stationSignals\": {\"1:1,1\": \"1:2,1\"}, \"stationSignalAddresses\": "
+            + "{\"1:1,1\": [{\"address\": 77, \"protocol\": \"MM2\", \"square\": \"1:2,1\"}]}}");
+
+        session.open(Arrays.asList(pageWithTwoSignals()));
+
+        assertEquals(session.protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 21"),
+            "the guard kept the address its square no longer carries");
+    }
+
+    /**
      * A guard signal's address and protocol edited: the guard follows (FR-326), through the session's
      * `signalReaddressed`.  The track editor's own call is `ui.testTheTrackEditorByHand.testAGuardFollowsItsAddressEdit`.
      *

@@ -156,13 +156,16 @@ otherwise the operator's. Both are dropped with the station when it stops being 
 show where that address is on the diagram(s)"*, and *"only addresses should matter, ultimately...either it's on the path
 or it isn't."*). The square it was picked on is kept for show, and gives the address only where none is recorded (an
 older setup). The run commands each address once, however many squares carry it, whether or not its page is in the
-build. A guard's square deleted is cleared from it, so a signal drawn there later is not the guard; the guard keeps its
+build; an address the program has no accessory for yet gets one when the run reads the setup, as a route command's does
+(D380). A guard's square deleted is cleared from it, so a signal drawn there later is not the guard; the guard keeps its
 address, is not reported dropped, and the setup check lists it as not on the diagram, as information. A signal's address
-or protocol edited in the track diagram editor carries every guard picked on its square with it. The file keeps the
+or protocol edited in the track diagram editor carries every guard picked on its square with it, with a warning where
+the new address is a switch's, which the guard then throws (D381). The file keeps the
 square lists `stationSignals` and `entrySignals` every earlier version reads, and adds `stationSignalAddresses` and
 `entrySignalAddresses` (address, protocol and square per guard), which an older build keeps untouched. A square list
 that no longer matches the squares recorded with the addresses was changed by an older build, and is taken, its
-addresses read from the diagram. A guard known by its square alone that carries no accessory with an address is the one
+addresses read from the diagram. A square an older build gave another address gives its guard that address (D382).
+A guard known by its square alone that carries no accessory with an address is the one
 the gone-signal notice reports.
 
 ## 7b. Routes that come from a file, and the pause between their commands
