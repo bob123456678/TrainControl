@@ -128,6 +128,20 @@ public class testChosenTrainsPicker
     }
 
     /**
+     * The list scrolls 16 pixels a step, as the program's other lists do, so the mouse wheel moves it normally
+     * (final316 C3).
+     *
+     * MUTATION: drop the unit increment in the `ChosenTrainsPicker` constructor, and this fails.
+     */
+    @Test
+    public void testTheListScrollsAsTheOtherListsDo() throws Exception
+    {
+        javax.swing.JScrollPane scroll = Components.inside(picker(Collections.emptyList()), javax.swing.JScrollPane.class);
+
+        assertEquals(scroll.getVerticalScrollBar().getUnitIncrement(), 16);
+    }
+
+    /**
      * The window is kept inside the screen less its taskbar: a wish past the taskbar, or off the left or top, is moved in.
      *
      * MUTATION: have `within` ignore the insets, or the bounds' origin, and this fails.
