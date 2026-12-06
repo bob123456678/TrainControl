@@ -5090,7 +5090,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // A run that could not be set must not report success.
         say(hint, changed == 0 ? I18n.t("autosetup.ui.oneWayNoPath")
-            : I18n.f("autosetup.ui.cycledTo", describeTile(target), describe(next, route)));
+            : I18n.f("autosetup.ui.cycledTo", describeTile(target), describeDirection(next, route)));
 
         if (changed != 0) showRestrictionsIfHidden();
 
@@ -5367,7 +5367,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** What a direction means, in words, naming the side. */
-    private String describe(Direction direction, TilePorts.Route route)
+    private String describeDirection(Direction direction, TilePorts.Route route)
     {
         switch (direction)
         {

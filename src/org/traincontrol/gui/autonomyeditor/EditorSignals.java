@@ -120,7 +120,7 @@ final class EditorSignals
             List<GuardSignal> paired = signalsOf(guard, station);
 
             editor.highlightedSignals.clear();
-            editor.highlightedSignals.addAll(editor.session.squaresOf(paired));
+            editor.highlightedSignals.addAll(editor.session.squaresOfAll(paired));
             editor.refresh();
 
             model.clear();

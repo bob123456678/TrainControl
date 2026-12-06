@@ -141,8 +141,8 @@ final class StationWindows
         if (station != null && station.tile != null && !editor.isPickingStations())
         {
             now.add(station.tile);
-            now.addAll(session.squaresOf(session.getGuards(station.tile, false)));
-            now.addAll(session.squaresOf(session.getGuards(station.tile, true)));
+            now.addAll(session.squaresOfAll(session.getGuards(station.tile, false)));
+            now.addAll(session.squaresOfAll(session.getGuards(station.tile, true)));
         }
 
         if (now.equals(outlined)) return;
