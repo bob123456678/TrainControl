@@ -383,7 +383,7 @@ abstract public class Accessory
     public static String accessoryTypeToPrettyString(accessoryType type)
     {
         String str = type.toString();
-        return str.substring(0, 1).toUpperCase() + str.substring(1).toLowerCase();
+        return str.substring(0, 1).toUpperCase() + str.substring(1).toLowerCase(Locale.ROOT);
     } 
         
     /**
@@ -445,7 +445,7 @@ abstract public class Accessory
     {                       
         return accessoryTypeToPrettyString(type) + " " + address + 
                 getProtocolStringForName(protocol)  
-                + "," + switchedToAccessorySetting(setting, type).toString().toLowerCase();
+                + "," + switchedToAccessorySetting(setting, type).toString().toLowerCase(Locale.ROOT);
     }
     
     @Override
@@ -453,7 +453,7 @@ abstract public class Accessory
     {
         return 
             "Accessory \"" + this.name + "\" (" + accessoryTypeToPrettyString(this.getType()) + ")\n" + 
-            "State: " + switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase();
+            "State: " + switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase(Locale.ROOT);
     }
     
     public static boolean isValidAddress(int addr, accessoryDecoderType protocol)
