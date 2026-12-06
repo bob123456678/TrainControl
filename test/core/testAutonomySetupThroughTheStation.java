@@ -212,6 +212,8 @@ public class testAutonomySetupThroughTheStation
     {
         AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
 
+        b.clearExitGuards();
+        b.clearEntryGuards();
         b.addEntryGuard(1589, Accessory.accessoryDecoderType.DCC);
 
         assertTrue(b.removeEntryGuard(1589), "the DCC guard on 1589 was not removed by its address");
@@ -229,6 +231,8 @@ public class testAutonomySetupThroughTheStation
     {
         AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
 
+        b.clearExitGuards();
+        b.clearEntryGuards();
         b.addExitGuard(1666);
         Runnable undraw = drawADCCSignal(1666);
 
@@ -254,6 +258,8 @@ public class testAutonomySetupThroughTheStation
     {
         AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
 
+        b.clearExitGuards();
+        b.clearEntryGuards();
         b.addExitGuard(1603, Accessory.accessoryDecoderType.MM2);
         b.addExitGuard(1603, Accessory.accessoryDecoderType.DCC);
         b.addExitGuard(1604, Accessory.accessoryDecoderType.DCC);
@@ -284,6 +290,8 @@ public class testAutonomySetupThroughTheStation
     {
         AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
 
+        b.clearExitGuards();
+        b.clearEntryGuards();
         b.addExitGuard(1611);
         b.addExitGuard(1611, Accessory.accessoryDecoderType.DCC);
         b.addEntryGuard(1612);
