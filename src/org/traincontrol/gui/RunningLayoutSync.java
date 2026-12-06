@@ -190,8 +190,7 @@ final class RunningLayoutSync
     }
 
     /**
-     * Folds the railway's settings and timetable into the active configuration, as the Auto tab and a run write them
-     * to the railway: only what it changed since it was built, and only where this window knows how it was built.
+     * Folds the settings and timetable the railway changed since its build into the active configuration (OB-343).
      */
     void foldTheRailwaysSettings(Object railway)
     {
