@@ -258,7 +258,7 @@ public class testStandingRulesForChosenTrains
     @Test
     public void testALongTrainRunsThroughAStationThatDiffersBySide() throws Exception
     {
-        Layout railway = station(WhichTrains.NONE, Collections.<Locomotive>emptyList(), false);
+        Layout railway = station(WhichTrains.ALL, Collections.<Locomotive>emptyList(), false);
 
         for (Side side : session.getStationIndex().arrivalSidesAt(approach))
         {

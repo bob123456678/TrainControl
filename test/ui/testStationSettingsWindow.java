@@ -2718,8 +2718,10 @@ public class testStationSettingsWindow
             return null;
         });
 
-        assertTrue(Components.waitFor(() -> pick.equals(StationDoors.text(window, "station.trainsFor")), 10000),
-            "the line does not name the pick: " + StationDoors.text(window, "station.trainsFor"));
+        String both = I18n.f("autosetup.ui.stationInfoTrains", 2);
+
+        assertTrue(Components.waitFor(() -> both.equals(StationDoors.text(window, "station.trainsFor")), 10000),
+            "the line does not count both picks: " + StationDoors.text(window, "station.trainsFor"));
     }
 
     /** What the lines under the picture show. */
