@@ -157,20 +157,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
         if (layout.isAutoRunning() || layout.getLocomotiveLocation(locomotive) == null) return null;
 
-        // The legend reads come from here too, on this thread, for the reason above.
-        this.gatheredTimetableStart = layout.getTimetableStartingPoint(locomotive);
-        this.haveGatheredTimetableStart = true;
-
         return withoutGoingNowhere(layout.getPossiblePaths(locomotive, true));
-    }
-
-    /**
-     * The timetable start, from the gather where there was one and from the Layout otherwise.
-     */
-    private Point timetableStart()
-    {
-        return haveGatheredTimetableStart ? gatheredTimetableStart
-            : layout.getTimetableStartingPoint(locomotive);
     }
 
     public Locomotive getLocomotive()
@@ -193,20 +180,10 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     public void showOn(Layout running)
     {
         this.layout = running;
-        this.haveGatheredTimetableStart = false;
         this.locName.setText(locomotive.getName());
         this.availablePathScroll.getViewport().setViewPosition(new java.awt.Point());
         updateState(locomotive, null, true);
     }
-
-    /**
-     * The timetable's starting point for this locomotive, read when the paths were: getTimetableStartingPoint is
-     * synchronized on the Layout, which `configureAndLockPath` holds across its per-command sleeps, so taking it on the
-     * event thread can freeze the interface.  Null when nothing was gathered, in which case the reads happen inline.
-     */
-    private Point gatheredTimetableStart;
-
-    private boolean haveGatheredTimetableStart;
 
     /** The station badge in white on the color; the border only when its color changes, as each set repaints it. */
     private void colorBadge(Color color)
@@ -342,12 +319,13 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                 // The deferred build's "no answer yet": the second line waits for the search rather than say "no
                 // paths", with a reason to hover for, of a train that may have some.
                 final boolean noAnswerYet = haveFound && found == null;
+                final Point start = layout.getTimetableStartingPoint(locomotive);
 
                 if (!this.paths.isEmpty())
                 {
                     this.locDest.setText(I18n.t("autolayout.ui.doubleClickExecute"));
                     this.locStation.setText("@" + stationName(at)
-                        + (at.equals(timetableStart()) ? " *" : "")
+                        + (at.equals(start) ? " *" : "")
                         + notChosenByAutonomy(at, locomotive)
 
                     );
@@ -367,7 +345,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                     if (noAnswerYet) this.noPathsNow = false;
 
                     this.locStation.setText("@" +  stationName(at)
-                        + (at.equals(timetableStart()) ? " *" : "")
+                        + (at.equals(start) ? " *" : "")
                         + notChosenByAutonomy(at, locomotive)
                     );
                 }
@@ -392,7 +370,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                 for (List<Edge> path : this.paths)
                 {
                     pathList.add(pathList.getSize(), "-> " + stationName(path.get(path.size() - 1).getEnd())
-                        + (path.get(path.size() - 1).getEnd().equals(timetableStart()) ? " *" : "")
+                        + (path.get(path.size() - 1).getEnd().equals(start) ? " *" : "")
                         + notChosenByAutonomy(path.get(path.size() - 1).getEnd(), locomotive)
                     );
                     //Edge.pathToString(path));
