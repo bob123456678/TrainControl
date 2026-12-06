@@ -877,6 +877,10 @@ public class testLayoutPickPath
         layout.getEdge("PC_C -> PC_B").setOccupied();
         assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_C -> PC_B"));
 
+        // Both directions held: the edge on the run is asked first and is the one named.
+        layout.getEdge("PC_B -> PC_C").setOccupied();
+        assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_B -> PC_C"));
+
         // Passing, not standing: a station square that excludes a train still lets it through.
         layout = threeInARow(loc);
         layout.getPoint("PC_B").setDestination(false);
