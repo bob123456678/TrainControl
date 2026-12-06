@@ -53,28 +53,28 @@ public final class AutonomySetup
     private final AutonomySession session;
     private final Host host;
 
-    /**
-     * A setup over an open session.
-     * @param session the session the editor uses, or one opened on the layout folder
-     * @param host the program's answers
-     */
+    /** A setup over an open session: the editor's own, or one opened on the layout folder; `host` gives the answers. */
     public AutonomySetup(AutonomySession session, Host host)
     {
         this.session = session;
         this.host = host;
     }
 
-    /** Refuses a write while the editor is open or a run holds the setup, with the editor's sentence. */
-    private void editable()
+    /** The session to write to, refused first while the editor is open or a run holds the setup, with its sentence. */
+    private AutonomySession editable()
     {
         if (host.editorOpen()) throw new IllegalStateException(I18n.t("autosetup.ui.menuEditorOpen"));
         if (host.running()) throw new IllegalStateException(I18n.t("ui.main.errorNoEditsWhileRunning"));
+        return session;
     }
 
-    /**
-     * The names of every named square, sorted, as the editor shows them.
-     * @return the names
-     */
+    /** Throws the session's refusal sentence, if any, as `IllegalArgumentException`. */
+    private static void refuse(String why)
+    {
+        if (why != null) throw new IllegalArgumentException(why);
+    }
+
+    /** @return the names of every named square, sorted, as the editor shows them */
     public List<String> getStationNames()
     {
         Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -82,12 +82,7 @@ public final class AutonomySetup
         return new ArrayList<>(names);
     }
 
-    /**
-     * One station, by the name the editor shows, trimmed, case ignored.
-     * @param name the station's name
-     * @return the station
-     * @throws IllegalArgumentException where no square has this name, or two have
-     */
+    /** One station, by the name the editor shows, trimmed, case ignored; refused where no square or two have it. */
     public Station station(String name)
     {
         return new Station(find(name));
@@ -103,17 +98,13 @@ public final class AutonomySetup
             String named = session.getStore().getPointName(tile);
             if (named == null || !named.trim().equalsIgnoreCase(wanted)) continue;
             if (found != null) throw new IllegalArgumentException(I18n.f("autosetup.api.errorTwoStationsOneName", wanted,
-                where(found), where(tile)));
+                found.getPage() + " " + found.getX() + "," + found.getY(),
+                tile.getPage() + " " + tile.getX() + "," + tile.getY()));
             found = tile;
         }
 
         if (found == null) throw new IllegalArgumentException(I18n.f("autosetup.api.errorNoSuchStation", wanted));
         return found;
-    }
-
-    private static String where(TileKey tile)
-    {
-        return tile.getPage() + " " + tile.getX() + "," + tile.getY();
     }
 
     private void knownLocomotives(Collection<String> names)
@@ -158,15 +149,10 @@ public final class AutonomySetup
             return session.isStopOnly(tile);
         }
 
-        /**
-         * Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through.
-         * @param stops trains may stop here
-         * @param runsThrough trains may run through
-         */
+        /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
         public void setStopsAndRunsThrough(boolean stops, boolean runsThrough)
         {
-            editable();
-            session.setStopsAndRunsThrough(tile, stops, runsThrough);
+            editable().setStopsAndRunsThrough(tile, stops, runsThrough);
         }
 
         /** @return the preset these settings match, or null */
@@ -178,8 +164,7 @@ public final class AutonomySetup
         /** @param preset Station, Terminus, Parking, Reversing or Off, as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
-            editable();
-            session.applyPreset(tile, preset);
+            editable().applyPreset(tile, preset);
         }
 
         /** @return whether full autonomy may choose this station */
@@ -191,8 +176,7 @@ public final class AutonomySetup
         /** @param on whether full autonomy may choose this station */
         public void setAutoDestination(boolean on)
         {
-            editable();
-            session.setAutoDestination(tile, on);
+            editable().setAutoDestination(tile, on);
         }
 
         /** @return whether trains may change direction here */
@@ -207,28 +191,16 @@ public final class AutonomySetup
             return session.isMustTurnAround(tile);
         }
 
-        /**
-         * Sets Changing direction.
-         * @param may trains may change direction here
-         * @param must trains must change direction here
-         */
+        /** Sets Changing direction: whether trains may, and whether they must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
-            editable();
-            session.setTurning(tile, may, must);
+            editable().setTurning(tile, may, must);
         }
 
         private int number(String key)
         {
             Object value = session.getPointProperty(tile, key);
             return value instanceof Number ? ((Number) value).intValue() : 0;
-        }
-
-        private void setNumber(String key, int value)
-        {
-            editable();
-            String refused = session.setPointNumber(tile, key, value, 0);
-            if (refused != null) throw new IllegalArgumentException(refused);
         }
 
         /** @return the maximum train length, 0 for any */
@@ -240,7 +212,7 @@ public final class AutonomySetup
         /** @param length the maximum train length, 0 for any; a negative one is refused */
         public void setMaxTrainLength(int length)
         {
-            setNumber("maxTrainLength", length);
+            refuse(editable().setPointNumber(tile, "maxTrainLength", length, 0));
         }
 
         /** @return the importance, 0 when unset */
@@ -252,7 +224,7 @@ public final class AutonomySetup
         /** @param priority the importance, 0 for none */
         public void setPriority(int priority)
         {
-            setNumber("priority", priority);
+            refuse(editable().setPointNumber(tile, "priority", priority, 0));
         }
 
         /** @return the speed into here, in percent of the train's own */
@@ -264,9 +236,7 @@ public final class AutonomySetup
         /** @param percent the speed into here, 1 to 200 percent */
         public void setSpeedPercent(int percent)
         {
-            editable();
-            String refused = session.setSpeedPercent(tile, percent);
-            if (refused != null) throw new IllegalArgumentException(refused);
+            refuse(editable().setSpeedPercent(tile, percent));
         }
 
         /** @return the home locomotive, or null */
@@ -301,11 +271,7 @@ public final class AutonomySetup
             return session.hasTrainsBySide(tile);
         }
 
-        /**
-         * Sets Allowed trains for the whole station.
-         * @param which all, all but these, or only these
-         * @param names the list, by locomotive name
-         */
+        /** Sets Allowed trains for the whole station: all, all but these, or only these, by locomotive name. */
         public void setAllowedTrains(WhichTrains which, Collection<String> names)
         {
             editable();
@@ -313,33 +279,19 @@ public final class AutonomySetup
             session.setWhichTrains(tile, which, names);
         }
 
-        /**
-         * @param side the side trains arrive by
-         * @param through running through rather than stopping
-         * @return which trains this side lets in
-         */
+        /** @return which trains this side lets in, stopping or (`through`) running through */
         public WhichTrains getWhichTrains(Side side, boolean through)
         {
             return session.getWhichTrains(tile, side, through);
         }
 
-        /**
-         * @param side the side trains arrive by
-         * @param through running through rather than stopping
-         * @return this side's list of trains
-         */
+        /** @return this side's list of trains, stopping or (`through`) running through */
         public List<String> getTrainList(Side side, boolean through)
         {
             return session.getTrainList(tile, side, through);
         }
 
-        /**
-         * Sets Allowed trains for one side, stopping or running through.
-         * @param side the side trains arrive by
-         * @param through running through rather than stopping
-         * @param which all, all but these, or only these
-         * @param names the list, by locomotive name
-         */
+        /** Sets Allowed trains for the side trains arrive by, stopping or (`through`) running through. */
         public void setAllowedTrains(Side side, boolean through, WhichTrains which, Collection<String> names)
         {
             editable();
@@ -359,11 +311,7 @@ public final class AutonomySetup
             return session.getBarredArrivals(tile);
         }
 
-        /**
-         * Sets May arrive from for one side; the last way in cannot be shut.
-         * @param side the side
-         * @param allowed whether trains may arrive by it
-         */
+        /** Sets May arrive from for one side; the last way in cannot be shut. */
         public void setArrivalAllowed(Side side, boolean allowed)
         {
             editable();
@@ -427,13 +375,10 @@ public final class AutonomySetup
         {
             value = check.on(Layout.forSettings());
         }
-        catch (IllegalArgumentException e)
-        {
-            throw e;
-        }
         catch (Exception e)
         {
-            throw new IllegalArgumentException(e.getMessage(), e);
+            throw e instanceof IllegalArgumentException ? (IllegalArgumentException) e
+                : new IllegalArgumentException(e.getMessage(), e);
         }
 
         if (!session.putGlobal(key, value)) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
@@ -561,15 +506,13 @@ public final class AutonomySetup
     }
 
     /**
-     * Sets Atomic Routes.  Switching it off is checked against unmeasured track and trains without a length only when
-     * a window is present (`Host.whyNonAtomicRoutesAreRefused`).
-     * @param atomic whether a route holds all its track until it finishes
+     * Sets whether a route holds all its track until it finishes.  Switching it off is checked against unmeasured track
+     * and trains without a length only when a window is present (`Host.whyNonAtomicRoutesAreRefused`).
      */
     public void setAtomicRoutes(boolean atomic)
     {
         editable();
-        String why = atomic ? null : host.whyNonAtomicRoutesAreRefused();
-        if (why != null) throw new IllegalArgumentException(why);
+        if (!atomic) refuse(host.whyNonAtomicRoutesAreRefused());
         putGlobal("atomicRoutes", layout -> atomic);
     }
 
@@ -646,15 +589,10 @@ public final class AutonomySetup
         return host.simulating();
     }
 
-    /**
-     * Writes the setup out as the editor's Save does; in the app the running railway is then rebuilt from it.
-     * @return what the save tidied away
-     * @throws IOException where the setup could not be written
-     */
+    /** Writes the setup as the editor's Save does, returning what it tidied away; in the app the railway is rebuilt. */
     public AutonomyCompanionStore.Reconciliation save() throws IOException
     {
-        editable();
-        AutonomyCompanionStore.Reconciliation tidied = session.save();
+        AutonomyCompanionStore.Reconciliation tidied = editable().save();
         host.saved();
         return tidied;
     }

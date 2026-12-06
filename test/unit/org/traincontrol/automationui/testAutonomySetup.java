@@ -153,7 +153,7 @@ public class testAutonomySetup
     /**
      * A bad value is refused with the editor's or the Layout setter's own message, and nothing is written.
      *
-     * MUTATION: in `AutonomySetup.Station.setNumber`, ignore the refusal and the negative length is stored.
+     * MUTATION: in `AutonomySetup.refuse`, drop the throw and the negative length passes unrefused.
      */
     @Test
     public void testABadValueIsRefusedWithTheEditorsMessage()
