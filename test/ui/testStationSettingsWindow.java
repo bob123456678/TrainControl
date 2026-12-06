@@ -416,6 +416,42 @@ public class testStationSettingsWindow
     }
 
     /**
+     * Two quick presses on the guard pencils (a double-click) from the track diagram open the editor once and leave no
+     * message behind it: no modal dialog but the guard window stands over the editor.
+     *
+     * MUTATION: drop the `handedOver` return at the top of `StationSettingsWindow.pressGuard`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTwoQuickGuardPencilPressesLeaveNoMessage() throws Exception
+    {
+        closeTheEditor();
+        TileKey square = aStation();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(square);
+        try
+        {
+            Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            Components.press(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+
+            final StringBuilder wrong = new StringBuilder();
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                for (java.awt.Window each : java.awt.Window.getWindows())
+                    if (each.isShowing() && each instanceof javax.swing.JDialog && each != StationDoors.guardWindow()
+                        && ((javax.swing.JDialog) each).isModal()) wrong.append("a modal dialog stands over the editor; ");
+            });
+            assertEquals(wrong.toString(), "", "the second press left a message behind the editor");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+        }
+    }
+
+    /**
      * During a run the track diagram's guard pencils stay gray, and a press says why and opens neither the editor nor
      * the guard window: no setup edit and no editor while trains run (OB-047).
      *

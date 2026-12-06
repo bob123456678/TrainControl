@@ -95,6 +95,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private int row;
     /** Rows from the first heading down are a heading's rows; Trains can pass through has rows only per side. */
     private boolean underHeading;
+    /** A guard pencil from the track diagram has put the editor on its way. */
+    private boolean handedOver;
     private JSeparator throughLine;
 
     /** The form's width once locked, for a line across it. */
@@ -1918,15 +1920,22 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         final TileKey at = tile;
         final TrainControlUI main = editor.parentWindow();
+        // A second press while this hand-over has the editor opening or open does nothing, not a message behind it
+        if (handedOver && main != null && main.anEditorIsOpenOrOnItsWay()) return;
+
         // The track diagram has no grid to click a signal on: the editor opens on this station, its guard window on top
         actAlone(() ->
         {
             if (!editor.menuOnly) editor.signalPairing.pairGuardSignals(guard, at);
-            else if (main != null) main.editorWindows().openAutonomyEditor(at, null, panel ->
+            else if (main != null)
             {
-                panel.openStationSettings(at);
-                panel.signalPairing.pairGuardSignals(guard, at);
-            });
+                handedOver = true;
+                main.editorWindows().openAutonomyEditor(at, null, panel ->
+                {
+                    panel.openStationSettings(at);
+                    panel.signalPairing.pairGuardSignals(guard, at);
+                });
+            }
         });
     }
 
