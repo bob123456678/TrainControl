@@ -95,8 +95,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private int row;
     /** Rows from the first heading down are a heading's rows; Trains can pass through has rows only per side. */
     private boolean underHeading;
-    /** A guard pencil from the track diagram has put the editor on its way. */
-    private boolean handedOver;
+    /** A pencil from the track diagram has put the editor on its way. */
+    boolean handedOver;
     private JSeparator throughLine;
 
     /** The form's width once locked, for a line across it. */
@@ -764,7 +764,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         JButton unavailableChoose = flat("station.unavailableChoose", "autosetup.ui.stationChoose");
 
-        unavailableChoose.addActionListener(e -> actAlone(() -> editor.prompts.promptBlockingPoints(tile)));
+        unavailableChoose.addActionListener(e -> pressPencil(() -> editor.prompts.promptBlockingPoints(tile)));
 
         rowOf("autosetup.ui.stationUnavailable", "unavailable", fitted(unavailable, withReset(unavailableChoose,
             unavailableReset, otherControls)), null, otherControls);
@@ -1919,24 +1919,19 @@ public final class StationSettingsWindow extends StationWindowBase
     private void pressGuard(AutonomyEditorPanel.Guard guard)
     {
         final TileKey at = tile;
-        final TrainControlUI main = editor.parentWindow();
-        // A second press while this hand-over has the editor opening or open does nothing, not a message behind it
-        if (handedOver && main != null && main.anEditorIsOpenOrOnItsWay()) return;
-
         // The track diagram has no grid to click a signal on: the editor opens on this station, its guard window on top
-        actAlone(() ->
+        pressPencil(() ->
         {
-            if (!editor.menuOnly) editor.signalPairing.pairGuardSignals(guard, at);
-            else if (main != null)
-            {
-                handedOver = true;
-                main.editorWindows().openAutonomyEditor(at, null, panel ->
-                {
-                    panel.openStationSettings(at);
-                    panel.signalPairing.pairGuardSignals(guard, at);
-                });
-            }
+            java.util.function.Consumer<AutonomyEditorPanel> pair = panel -> panel.signalPairing.pairGuardSignals(guard, at);
+            if (!editor.handedToTheEditor(at, pair)) pair.accept(editor);
         });
+    }
+
+    /** A pencil's press; a second one while this window's hand-over has the editor opening or open does nothing. */
+    private void pressPencil(Runnable door)
+    {
+        final TrainControlUI main = editor.parentWindow();
+        if (!handedOver || main == null || !main.anEditorIsOpenOrOnItsWay()) actAlone(door);
     }
 
     private void pressHome()
