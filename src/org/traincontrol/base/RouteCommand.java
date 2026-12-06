@@ -750,7 +750,7 @@ public class RouteCommand implements java.io.Serializable
         }
         else if (line.toLowerCase().startsWith((COMMAND_ROUTE_PREFIX).toLowerCase()))
         {
-            String routeName = line.replaceFirst(COMMAND_ROUTE_PREFIX, "").trim();
+            String routeName = line.substring(COMMAND_ROUTE_PREFIX.length()).trim();
             
             if ("".equals(routeName))
             {

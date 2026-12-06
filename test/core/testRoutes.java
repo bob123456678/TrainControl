@@ -1560,6 +1560,106 @@ public class testRoutes
     }
 
     /**
+     * The accessory names and lines the program builds read back under a Turkish language setting (D384, FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.accessoryTypeToPrettyString`, and this fails;
+     * the same in `Accessory.toAccessorySettingString`, and the round trip fails.
+     */
+    @Test
+    public void testAccessoryNamesAndLinesReadBackUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            assertEquals(Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL), "Signal");
+            assertEquals(Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH), "Switch");
+            String line = Accessory.toAccessorySettingString(Accessory.accessoryType.SWITCH, 5, "MM2", false);
+            assertEquals(line, "Switch 5,straight");
+            assertEquals(RouteCommand.fromLine(line, true).getType(), TYPE_ACCESSORY, line);
+            return null;
+        });
+    }
+
+    /**
+     * An accessory's printed state keeps its plain letters under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.toString`, and this fails.
+     */
+    @Test
+    public void testAnAccessoryPrintsItsStateUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            String printed = new MarklinAccessory(model, 3998, Accessory.accessoryType.SWITCH, MM2, "Sw", false, 0).toString();
+            assertTrue(printed.contains("State: straight"), printed);
+            return null;
+        });
+    }
+
+    /**
+     * The log line for an accessory's echo keeps its plain letters under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `MarklinAccessory.parseMessage`'s log line, and this fails.
+     */
+    @Test
+    public void testAnAccessoryEchoIsLoggedUnderATurkishLocale() throws Exception
+    {
+        final List<String> logged = new ArrayList<>();
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        java.util.logging.Handler handler = new java.util.logging.Handler()
+        {
+            @Override
+            public void publish(java.util.logging.LogRecord record)
+            {
+                logged.add(record.getMessage());
+            }
+
+            @Override
+            public void flush()
+            {
+            }
+
+            @Override
+            public void close()
+            {
+            }
+        };
+        logger.addHandler(handler);
+
+        try
+        {
+            underTurkish(() ->
+            {
+                MarklinAccessory acc = new MarklinAccessory(model, 3999, Accessory.accessoryType.SWITCH, MM2,
+                    "Sw Turkish echo", true, 0);
+                acc.parseMessage(support.Packets.accessoryEcho(acc, false));
+                return null;
+            });
+        }
+        finally
+        {
+            logger.removeHandler(handler);
+        }
+
+        assertTrue(logged.toString().contains("Sw Turkish echo straight"), logged.toString());
+    }
+
+    /**
+     * The route word is taken off in any case, so the route is found by its name (D387).
+     *
+     * MUTATION: strip the word with a case-sensitive replace in `RouteCommand.parseLine`, and this fails.
+     */
+    @Test
+    public void testTheRouteWordIsTakenOffInAnyCase() throws Exception
+    {
+        for (String typed : new String[] {"Route Yard", "ROUTE Yard", "route Yard", "rOUTE Yard"})
+        {
+            RouteCommand command = RouteCommand.fromLine(typed, false);
+            assertEquals(command.getType(), TYPE_ROUTE, typed);
+            assertEquals(command.getName(), "Yard", typed);
+        }
+    }
+
+    /**
      * A second copy's port clash is still recognized by its message under a Turkish language setting (D384).
      *
      * MUTATION: lowercase with the default locale in `TrainControl.isPortInUse`, and this fails.

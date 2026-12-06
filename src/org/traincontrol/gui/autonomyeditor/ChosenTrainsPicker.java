@@ -37,6 +37,9 @@ import org.traincontrol.util.I18n;
  */
 final class ChosenTrainsPicker extends JPanel
 {
+    /** The most rows the list shows at once, so a long list scrolls and OK and Cancel stay on the screen. */
+    private static final int MOST_ROWS = 12;
+
     private final List<String> placed;
     private final List<String> roster;
     private final List<String> others = new ArrayList<>();
@@ -116,12 +119,15 @@ final class ChosenTrainsPicker extends JPanel
         fill();
     }
 
-    /** The list as Find filters it, as tall as the whole list so the window never jumps. */
+    /** The list as Find filters it, as tall as the whole list up to MOST_ROWS (then it scrolls) so the window never jumps. */
     private void fill()
     {
         general.setSelected(ticked.isEmpty());
         list.removeAll();
-        int tall = rows("").getPreferredSize().height;
+        JPanel whole = rows("");
+        int count = Math.max(1, whole.getComponentCount());
+        int tall = Math.min(whole.getPreferredSize().height * Math.min(count, MOST_ROWS) / count,
+            java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
         for (Component row : rows(find.getText()).getComponents()) list.add(row);
         scroll.setPreferredSize(new Dimension(10, tall + 4));
         scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, tall + 4));
