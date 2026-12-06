@@ -190,8 +190,7 @@ final class RunningLayoutSync
     }
 
     /**
-     * Folds the settings and timetable the railway changed since its build, read as `settings`, into the active
-     * configuration (OB-343).
+     * Folds the settings and timetable `railway` changed since its build, read as `settings`, into the configuration.
      */
     void foldTheRailwaysSettings(Object railway, String settings)
     {
