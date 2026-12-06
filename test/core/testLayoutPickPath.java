@@ -878,13 +878,8 @@ public class testLayoutPickPath
         assertRefusedFor(layout, loc, I18n.f("autolayout.errorEdgeOccupied", "PC_C -> PC_B"));
 
         // Passing, not standing: a station square that excludes a train still lets it through.
-        layout = new Layout(model);
-        layout.createPoint("PC_A", true, destinationS88);
-        layout.createPoint("PC_B", false, null);
-        layout.createPoint("PC_C", true, destinationS88);
-        layout.createEdge("PC_A", "PC_B");
-        layout.createEdge("PC_B", "PC_C");
-        layout.getPoint("PC_A").setLocomotive(loc);
+        layout = threeInARow(loc);
+        layout.getPoint("PC_B").setDestination(false);
         layout.getPoint("PC_B").setExcludedLocs(new java.util.HashSet<>(Arrays.asList(loc)));
         assertRefusedFor(layout, loc, I18n.f("autolayout.errorIntermediatePointExcluded", "PC_B"));
 
