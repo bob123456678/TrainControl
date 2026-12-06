@@ -164,10 +164,7 @@ public class testTheAutoTabKeepsItsCards
     @Test(timeOut = 120000)
     public void testAKeptCardReadsTheTimetableAfresh() throws Exception
     {
-        List<Edge> route = railway().getPossiblePaths(alpha, true).get(0);
-
-        railway().setTimetable(new ArrayList<>(java.util.Arrays.asList(
-            new org.traincontrol.automation.TimetablePath(alpha, route, 0))));
+        timetableFrom(alpha);
         SwingUtilities.invokeAndWait(() -> ui.repaintAutoLocList(false));
         quiesce();
 
@@ -188,10 +185,7 @@ public class testTheAutoTabKeepsItsCards
     @Test(timeOut = 120000)
     public void testACardReadsTheTimetableWhileASearchHolds() throws Exception
     {
-        List<Edge> route = railway().getPossiblePaths(alpha, true).get(0);
-
-        railway().setTimetable(new ArrayList<>(java.util.Arrays.asList(
-            new org.traincontrol.automation.TimetablePath(alpha, route, 0))));
+        timetableFrom(alpha);
 
         AutonomyLocomotiveStatus card = card(alpha);
         java.util.concurrent.CountDownLatch shown = new java.util.concurrent.CountDownLatch(1);
@@ -433,6 +427,15 @@ public class testTheAutoTabKeepsItsCards
     private Layout railway()
     {
         return model.getAutoLayout();
+    }
+
+    /** A timetable of one entry, the train's first route, so its card marks where it stands as the start. */
+    private void timetableFrom(Locomotive train)
+    {
+        List<Edge> route = railway().getPossiblePaths(train, true).get(0);
+
+        railway().setTimetable(new ArrayList<>(java.util.Arrays.asList(
+            new org.traincontrol.automation.TimetablePath(train, route, 0))));
     }
 
     private int nextAddress = 3501;
