@@ -390,10 +390,13 @@ public final class AutonomySetup
             addGuard(true, address, protocol);
         }
 
-        /** @return whether an exit guard on this address, its protocol read as `addExitGuard` reads it, was removed */
+        /**
+         * @return whether the exit guard on this address was removed: the one listed, whatever its protocol; with both
+         *     protocols listed, the one `addExitGuard` would read (the drawn signal's, else MM2)
+         */
         public boolean removeExitGuard(int address)
         {
-            return editable().removeGuard(tile, false, session.typedGuard(address, null));
+            return removeGuard(false, address);
         }
 
         /** @return whether an exit guard on this address and protocol was removed */
@@ -402,10 +405,13 @@ public final class AutonomySetup
             return editable().removeGuard(tile, false, session.typedGuard(address, protocol));
         }
 
-        /** @return whether an entry guard on this address, its protocol read as `addEntryGuard` reads it, was removed */
+        /**
+         * @return whether the entry guard on this address was removed: the one listed, whatever its protocol; with both
+         *     protocols listed, the one `addEntryGuard` would read (the drawn signal's, else MM2)
+         */
         public boolean removeEntryGuard(int address)
         {
-            return editable().removeGuard(tile, true, session.typedGuard(address, null));
+            return removeGuard(true, address);
         }
 
         /** @return whether an entry guard on this address and protocol was removed */
@@ -422,6 +428,14 @@ public final class AutonomySetup
         public void clearEntryGuards()
         {
             editable().setGuards(tile, true, null);
+        }
+
+        private boolean removeGuard(boolean entry, int address)
+        {
+            AutonomySession editable = editable();
+            List<GuardSignal> listed = session.getGuards(tile, entry);
+            listed.removeIf(guard -> guard.address != address);
+            return editable.removeGuard(tile, entry, listed.size() == 1 ? listed.get(0) : session.typedGuard(address, null));
         }
 
         private List<String> guards(boolean entry)

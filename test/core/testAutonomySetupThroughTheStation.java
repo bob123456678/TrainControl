@@ -19,6 +19,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -198,6 +199,135 @@ public class testAutonomySetupThroughTheStation
         assertFalse(b.getExitGuards().contains("1777"), "the guard is still listed: " + b.getExitGuards());
         b.clearEntryGuards();
         assertTrue(b.getEntryGuards().isEmpty(), "Clear left " + b.getEntryGuards());
+    }
+
+    /**
+     * A DCC guard on an address with no DCC signal drawn comes off by the bare address: the one listed is the one removed.
+     *
+     * MUTATION: in `AutonomySetup.Station.removeGuard`, always use `session.typedGuard(address, null)`; the bare address
+     * reads MM2 and finds nothing.
+     */
+    @Test
+    public void testADCCGuardComesOffByTheBareAddress() throws Exception
+    {
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+
+        b.addEntryGuard(1589, Accessory.accessoryDecoderType.DCC);
+
+        assertTrue(b.removeEntryGuard(1589), "the DCC guard on 1589 was not removed by its address");
+        assertTrue(b.getEntryGuards().isEmpty(), "the guard is still listed: " + b.getEntryGuards());
+    }
+
+    /**
+     * An MM2 guard still comes off by the bare address after a DCC signal with that address is drawn.
+     *
+     * MUTATION: in `AutonomySetup.Station.removeGuard`, drop the `listed.size() == 1` choice for the drawn signal's
+     * protocol only (`typedGuard(address, null)`); the drawn DCC signal makes the bare address read DCC.
+     */
+    @Test
+    public void testAnMM2GuardComesOffByTheBareAddressWhenADCCSignalIsDrawn() throws Exception
+    {
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+
+        b.addExitGuard(1666);
+        Runnable undraw = drawADCCSignal(1666);
+
+        try
+        {
+            assertTrue(b.removeExitGuard(1666), "the MM2 guard on 1666 was not removed by its address");
+            assertTrue(b.getExitGuards().isEmpty(), "the guard is still listed: " + b.getExitGuards());
+        }
+        finally
+        {
+            undraw.run();
+        }
+    }
+
+    /**
+     * With both protocols listed for an address, the bare remove takes the drawn signal's protocol, else MM2.
+     *
+     * MUTATION: in `AutonomySetup.Station.removeGuard`, take `listed.get(0)` whenever any is listed; the first added
+     * (the MM2 one) goes where the DCC one was drawn.
+     */
+    @Test
+    public void testTheBareRemoveWithBothProtocolsListedReadsTheDrawnProtocol() throws Exception
+    {
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+
+        b.addExitGuard(1603, Accessory.accessoryDecoderType.MM2);
+        b.addExitGuard(1603, Accessory.accessoryDecoderType.DCC);
+        b.addExitGuard(1604, Accessory.accessoryDecoderType.DCC);
+        b.addExitGuard(1604, Accessory.accessoryDecoderType.MM2);
+        Runnable undraw = drawADCCSignal(1603);
+
+        try
+        {
+            assertTrue(b.removeExitGuard(1603), "the bare remove found nothing on 1603");
+            assertTrue(b.removeExitGuard(1604), "the bare remove found nothing on 1604");
+            assertEquals(b.getExitGuards(), Arrays.asList("1603", "1604 DCC"),
+                "a DCC signal drawn at 1603 takes the DCC guard; with none drawn at 1604 the MM2 guard goes");
+        }
+        finally
+        {
+            undraw.run();
+        }
+    }
+
+    /**
+     * The protocol overloads add and remove one guard each, exit and entry, and leave the other protocol's guard.
+     *
+     * MUTATION: in `AutonomySetup.Station.addExitGuard(int, protocol)` pass null for the protocol, and likewise in each
+     * of `addEntryGuard`, `removeExitGuard` and `removeEntryGuard`: each is red.
+     */
+    @Test
+    public void testTheProtocolOverloadsAddAndRemoveTheGuardOfThatProtocol() throws Exception
+    {
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+
+        b.addExitGuard(1611);
+        b.addExitGuard(1611, Accessory.accessoryDecoderType.DCC);
+        b.addEntryGuard(1612);
+        b.addEntryGuard(1612, Accessory.accessoryDecoderType.DCC);
+        assertEquals(b.getExitGuards(), Arrays.asList("1611", "1611 DCC"), "the exit guards added");
+        assertEquals(b.getEntryGuards(), Arrays.asList("1612", "1612 DCC"), "the entry guards added");
+
+        assertTrue(b.removeExitGuard(1611, Accessory.accessoryDecoderType.DCC), "the DCC exit guard was not removed");
+        assertTrue(b.removeEntryGuard(1612, Accessory.accessoryDecoderType.DCC), "the DCC entry guard was not removed");
+        assertEquals(b.getExitGuards(), Arrays.asList("1611"), "the exit guards left");
+        assertEquals(b.getEntryGuards(), Arrays.asList("1612"), "the entry guards left");
+        assertFalse(b.removeExitGuard(1611, Accessory.accessoryDecoderType.DCC), "a second DCC removal found a guard");
+    }
+
+    /** Draws the first signal as a DCC signal with this address; the returned call puts it back. */
+    private static Runnable drawADCCSignal(int address) throws Exception
+    {
+        for (String page : station.getLayoutListByName())
+        {
+            for (LayoutDiagramComponent each : station.getLayout(page).getAll())
+            {
+                if (AutonomySession.isPairableSignal(each) && each.getAddress() > 0)
+                {
+                    int was = each.getAddress();
+                    Accessory.accessoryDecoderType protocol = each.getProtocol();
+                    each.setLogicalAddress(address, Accessory.accessoryDecoderType.DCC, false);
+                    each.setProtocol(Accessory.accessoryDecoderType.DCC);
+                    return () ->
+                    {
+                        try
+                        {
+                            each.setLogicalAddress(was, protocol, false);
+                            each.setProtocol(protocol);
+                        }
+                        catch (Exception e)
+                        {
+                            throw new IllegalStateException(e);
+                        }
+                    };
+                }
+            }
+        }
+
+        throw new AssertionError("precondition: test_layout draws a signal");
     }
 
     /**

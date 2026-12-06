@@ -513,7 +513,7 @@ List<String> exits = ashby.getExitGuards();                   // as typed: "88",
 setup.save();
 ```
 
-From Jython the calls are the same, for example `setup.station("Ashby").addExitGuard(88)`.  `clearExitGuards()` and `clearEntryGuards()` empty a list.  A guard already on the list, or one that is already the station's other guard, is refused with the guard window's message.  A guard on a switch's address is kept, and the guard window's warning goes to the log.
+From Jython the calls are the same, for example `setup.station("Ashby").addExitGuard(88)`.  `clearExitGuards()` and `clearEntryGuards()` empty a list.  A guard already on the list, or one that is already the station's other guard, is refused with the guard window's message.  A remove by address alone takes the one guard listed with it, whatever its protocol; with both protocols listed it reads the protocol as an add does, and `removeExitGuard(88, DCC)` names it.  A guard on a switch's address is kept, and the guard window's warning goes to the log.
 
 ## Train lengths and non-atomic routes
 
