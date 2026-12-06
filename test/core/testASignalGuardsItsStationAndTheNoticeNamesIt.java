@@ -846,7 +846,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setStation(station, true);
         session.setProtectingSignals(station, Arrays.asList(onMain(2, 1), onMain(3, 1)));
 
-        assertEquals(session.getProtectingSignals(station),
+        assertEquals(session.squaresOf(session.getGuards(station, false)),
             Arrays.asList(onMain(2, 1), onMain(3, 1), new TileKey("far", 2, 1)),
             "not every square carrying the guard's address is shown as the guard");
         assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 21"),

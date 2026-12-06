@@ -141,8 +141,9 @@ final class StationWindows
         if (station != null && station.tile != null && !editor.isPickingStations())
         {
             now.add(station.tile);
-            now.addAll(session.getProtectingSignals(station.tile));
-            now.addAll(session.getEntrySignals(station.tile));
+            // Every square carrying a guard's address (FR-326)
+            now.addAll(session.squaresOf(session.getGuards(station.tile, false)));
+            now.addAll(session.squaresOf(session.getGuards(station.tile, true)));
         }
 
         if (now.equals(outlined)) return;

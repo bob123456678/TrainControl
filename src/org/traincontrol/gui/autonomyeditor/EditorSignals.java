@@ -120,11 +120,12 @@ final class EditorSignals
             List<GuardSignal> paired = signalsOf(guard, station);
 
             editor.highlightedSignals.clear();
-            for (GuardSignal one : paired) editor.highlightedSignals.addAll(editor.session.squaresOf(one));
+            editor.highlightedSignals.addAll(editor.session.squaresOf(paired));
             editor.refresh();
 
             model.clear();
-            for (GuardSignal one : paired) model.addElement(describe(one, station));
+            list.more.clear();
+            for (GuardSignal one : paired) model.addElement(describe(one, station, list));
 
             if (paired.isEmpty()) model.addElement(I18n.t("autosetup.ui.signalListEmpty"));
 
@@ -269,6 +270,8 @@ final class EditorSignals
         private static final int MARK = 26;
 
         private transient IntConsumer remove = at -> { };
+        /** Per row, its text up to its "and N more" and every square by page, shown over those words (D376). */
+        final List<String[]> more = new ArrayList<>();
 
         RemovableList(DefaultListModel<String> model)
         {
@@ -357,7 +360,12 @@ final class EditorSignals
         @Override
         public String getToolTipText(MouseEvent e)
         {
-            return crossAt(e.getPoint()) >= 0 ? I18n.t("autosetup.ui.optionRemoveSignal") : null;
+            if (crossAt(e.getPoint()) >= 0) return I18n.t("autosetup.ui.optionRemoveSignal");
+            int at = locationToIndex(e.getPoint());
+            String[] row = at >= 0 && at < more.size() ? more.get(at) : null;
+            java.awt.Rectangle cell = row == null ? null : getCellBounds(at, at);
+            return cell != null && cell.contains(e.getPoint())
+                && e.getX() > cell.x + getFontMetrics(getFont()).stringWidth(row[0]) ? row[1] : null;
         }
     }
 
@@ -503,16 +511,42 @@ final class EditorSignals
             : I18n.f("autosetup.ui.signalOnPage", square, signal.getPage());
     }
 
-    /**
-     * A guard's row, every square carrying its address looked up on every page (FR-326): "Signal 88, at 4,4 and on 2 -
-     * Bottom at 9,2", or "Signal 88, not on the diagram".
-     */
     String describe(GuardSignal signal, TileKey station)
     {
-        List<String> squares = new ArrayList<>();
-        for (TileKey one : editor.session.squaresOf(signal)) squares.add(whereIs(one, station));
-        return squares.isEmpty() ? I18n.f("autosetup.ui.signalListEntryOffDiagram", label(signal))
-            : I18n.f("autosetup.ui.signalListEntry", label(signal), I18n.andJoined(squares));
+        return describe(signal, station, null);
+    }
+
+    /**
+     * A guard's row, its squares looked up by address on every page (FR-326): those on the station's page, or else on
+     * the first page that has one, then a count of the rest (D376): "Signal 81, at 2,2 and 10,10, and 9 more on other
+     * pages", or "Signal 88, not on the diagram".  A list given gets the row's hover list of every square by page.
+     */
+    String describe(GuardSignal signal, TileKey station, RemovableList list)
+    {
+        Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
+        pages.put(station.getPage(), new ArrayList<>());
+        List<TileKey> all = editor.session.squaresOf(signal);
+        for (TileKey one : all) pages.computeIfAbsent(one.getPage(), page -> new ArrayList<>()).add(editor.describeTile(one));
+        pages.values().removeIf(List::isEmpty);
+        String row = I18n.f("autosetup.ui.signalListEntryOffDiagram", label(signal));
+        String[] hover = null;
+
+        if (!pages.isEmpty())
+        {
+            String page = pages.keySet().iterator().next();
+            List<String> shown = new ArrayList<>();
+            for (TileKey one : all) if (one.getPage().equals(page)) shown.add(whereIs(one, station));
+            String squares = I18n.andJoined(shown);
+            int more = all.size() - shown.size();
+            row = more == 0 ? I18n.f("autosetup.ui.signalListEntry", label(signal), squares)
+                : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), label(signal), squares, more);
+
+            StringBuilder tip = new StringBuilder("<html>");
+            pages.forEach((name, on) -> tip.append(tip.length() > 6 ? "<br>" : "").append(name).append(": ").append(I18n.andJoined(on)));
+            if (more > 0) hover = new String[] {row.substring(0, row.indexOf(squares) + squares.length()), tip.toString()};
+        }
+        if (list != null) list.more.add(hover);
+        return row;
     }
 
     /** A guard as messages name it: its square when it has one, else its row. */

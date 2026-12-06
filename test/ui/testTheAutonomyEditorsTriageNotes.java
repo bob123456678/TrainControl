@@ -1387,8 +1387,8 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * A guard on another page, as one typed by address may be, names that page in its row; one on the station's own page
-     * reads as before (D364).
+     * A guard on another page, as one typed by address may be, names that page in its row (D364); one on the station's
+     * own page names its square there and counts its copies on other pages (D376).
      *
      * MUTATION: in `EditorSignals.whereIs`, always answer the square alone, and this fails.
      */
@@ -1396,8 +1396,9 @@ public class testTheAutonomyEditorsTriageNotes
     public void testAGuardOnAnotherPageNamesItsPage() throws Exception
     {
         TileKey station = stations().get(0);
-        TileKey here = aSignalOn(true);
-        TileKey there = aSignalOn(false);
+        TileKey here = signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) == 1).findFirst().orElse(null);
+        TileKey there = aSignalOnAnotherPage();
+        long more = carrying(drawnAt(here), null) - 1;
 
         assertNotNull(there, "precondition: no signal with an address on another page");
         Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
@@ -1414,28 +1415,77 @@ public class testTheAutonomyEditorsTriageNotes
             return out;
         });
 
-        assertEquals(rows, java.util.Arrays.asList(row(here, session.describeTile(here)),
+        int address = drawnAt(here).getAddress();
+        assertEquals(rows, java.util.Arrays.asList(more == 0 ? row(here, session.describeTile(here))
+            : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), address, session.describeTile(here), more),
             row(there, I18n.f("autosetup.ui.signalOnPage", session.describeTile(there), there.getPage()))), "the guard rows");
+    }
+
+    /**
+     * A guard drawn on several pages reads its squares on the station's page, then a count of the rest; hovering the
+     * count lists every square page by page, and the diagram outlines them all (D376).
+     *
+     * MUTATION: have `EditorSignals.describe` name every page's squares in the row, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardOnSeveralPagesNamesItsOwnPageAndCountsTheRest() throws Exception
+    {
+        TileKey station = stations().get(0);
+        // The signal on the most squares, two or more on this page: Signal 81 on the live layout
+        TileKey signal = signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) > 1)
+            .max(java.util.Comparator.comparingLong(k -> carrying(drawnAt(k), null)))
+            .orElseThrow(() -> new AssertionError("precondition: no signal is on two squares of " + PAGE));
+        List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
+        java.util.Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
+        pages.put(PAGE, new ArrayList<>());
+        for (TileKey one : all) pages.computeIfAbsent(one.getPage(), p -> new ArrayList<>()).add(session.describeTile(one));
+        long more = all.size() - pages.get(PAGE).size();
+        StringBuilder byPage = new StringBuilder("<html>");
+        pages.forEach((page, on) -> byPage.append(byPage.length() > 6 ? "<br>" : "").append(page).append(": ").append(I18n.andJoined(on)));
+
+        assertTrue(more > 0, "precondition: the signal is on no other page");
+        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+
+        StationSettingsWindow window = StationDoors.open(panel, station);
+        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+        javax.swing.JList<?> list = Components.find(guard, javax.swing.JList.class, null);
+        java.awt.Rectangle cell = Components.onTheEventThread(() -> list.getCellBounds(0, 0));
+        int y = cell.y + cell.height / 2;
+
+        assertEquals(Components.onTheEventThread(() -> String.valueOf(list.getModel().getElementAt(0))),
+            I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), drawnAt(signal).getAddress(),
+            I18n.andJoined(pages.get(PAGE)), more), "the guard's row");
+        assertEquals(Components.onTheEventThread(() -> list.getToolTipText(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED,
+            new java.awt.Point(cell.x + cell.width - 40, y)))), byPage.toString(), "hovering the count");
+        assertNull(Components.onTheEventThread(() -> list.getToolTipText(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED,
+            new java.awt.Point(8, y)))), "the squares named have a hover list");
+        for (TileKey one : all)
+        {
+            assertTrue(Components.onTheEventThread(() -> panel.isOutlined(one)), one + " is not outlined as the guard's");
+        }
     }
 
     private static String row(TileKey signal, String where)
     {
-        return I18n.f("autosetup.ui.signalListEntry", Components.onTheEventThread(() -> session.getGraph().getTiles().get(signal).getAddress()), where);
+        return I18n.f("autosetup.ui.signalListEntry", drawnAt(signal).getAddress(), where);
     }
 
-    /** A signal with an address on the page, or on another page. */
-    private static TileKey aSignalOn(boolean thisPage)
+    /** A signal with an address on another page, the only square carrying it. */
+    private static TileKey aSignalOnAnotherPage()
     {
         return Components.onTheEventThread(() ->
         {
-            for (java.util.Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> each : session.getGraph().getTiles().entrySet())
+            for (org.traincontrol.base.LayoutDiagram page : session.getPages())
             {
-                boolean signal = each.getValue().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.SIGNAL
-                    && each.getValue().getAccessory() != null;
-
-                if (signal && PAGE.equals(each.getKey().getPage()) == thisPage) return each.getKey();
+                for (org.traincontrol.base.LayoutDiagramComponent one : PAGE.equals(page.getName())
+                    ? java.util.Collections.<org.traincontrol.base.LayoutDiagramComponent>emptyList() : page.getAll())
+                {
+                    if (one.isSignal() && one.getAddress() > 0 && carrying(one, null) == 1)
+                    {
+                        return new TileKey(page.getName(), one.getX(), one.getY());
+                    }
+                }
             }
-
             return null;
         });
     }
@@ -1659,22 +1709,25 @@ public class testTheAutonomyEditorsTriageNotes
     public void testAGuardOnNoSquareReadsNotOnTheDiagram() throws Exception
     {
         TileKey station = stations().get(0);
-        TileKey signal = signals(16).stream().filter(k -> carrying(drawnAt(k)) == 1).findFirst()
-            .orElseThrow(() -> new AssertionError("precondition: no signal on " + PAGE + " has an address of its own"));
+        TileKey signal = signals(1).get(0);
         org.traincontrol.base.LayoutDiagramComponent drawn = drawnAt(signal);
         org.traincontrol.base.Accessory.accessoryDecoderType was = drawn.getProtocol();
-        String label = drawn.getAddress() + org.traincontrol.base.Accessory.getProtocolStringForName(was.name());
-
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
-
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), java.util.Collections.singletonList(signal),
-            "precondition: the signal is not the station's exit guard");
+        int address = drawn.getAddress();
+        // Every signal on this page is drawn on another page too, so the guard takes an address no square carries
+        int fresh = Components.onTheEventThread(() -> java.util.stream.IntStream.rangeClosed(1, 250).filter(a -> session.getPages()
+            .stream().flatMap(p -> p.getAll().stream()).noneMatch(c -> c.isAccessory() && c.getAddress() == a)).findFirst().getAsInt());
+        String label = fresh + org.traincontrol.base.Accessory.getProtocolStringForName(was.name());
 
         try
         {
-            // The signal changes protocol behind the setup's back, so no square carries the guard's address any more
-            Components.onTheEventThread(() -> { drawn.setProtocol(was == org.traincontrol.base.Accessory.accessoryDecoderType.MM2
-                ? org.traincontrol.base.Accessory.accessoryDecoderType.DCC : org.traincontrol.base.Accessory.accessoryDecoderType.MM2); return null; });
+            Components.onTheEventThread(() -> { drawn.setLogicalAddress(fresh, was, false); return null; });
+            Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+
+            assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), java.util.Collections.singletonList(signal),
+                "precondition: the signal is not the station's exit guard");
+
+            // The signal takes its own address back behind the setup's back, so no square carries the guard's any more
+            Components.onTheEventThread(() -> { drawn.setLogicalAddress(address, was, false); return null; });
 
             StationSettingsWindow window = StationDoors.open(panel, station);
             JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -1687,7 +1740,7 @@ public class testTheAutonomyEditorsTriageNotes
         }
         finally
         {
-            Components.onTheEventThread(() -> { drawn.setProtocol(was); return null; });
+            Components.onTheEventThread(() -> { drawn.setLogicalAddress(address, was, false); return null; });
         }
     }
 
@@ -1737,10 +1790,11 @@ public class testTheAutonomyEditorsTriageNotes
             .findFirst().get().getComponent(square.getX(), square.getY()));
     }
 
-    /** How many accessories on any page carry this one's address and protocol. */
-    private static long carrying(org.traincontrol.base.LayoutDiagramComponent drawn)
+    /** How many accessories on this page, or on any for null, carry this one's address and protocol. */
+    private static long carrying(org.traincontrol.base.LayoutDiagramComponent drawn, String page)
     {
-        return Components.onTheEventThread(() -> session.getPages().stream().flatMap(p -> p.getAll().stream())
+        return Components.onTheEventThread(() -> session.getPages().stream()
+            .filter(p -> page == null || p.getName().equals(page)).flatMap(p -> p.getAll().stream())
             .filter(c -> c.isAccessory() && c.getAddress() == drawn.getAddress() && c.getProtocol() == drawn.getProtocol()).count());
     }
 

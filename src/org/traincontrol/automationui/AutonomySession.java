@@ -4056,10 +4056,10 @@ public class AutonomySession
         return store.isStation(station) ? store.getProtectingSignal(station) : null;
     }
 
-    /** Every square on any page carrying the address of a signal protecting a station (FR-326). */
+    /** The squares the signals protecting a station were picked on; `squaresOf` finds every square by address. */
     public List<TileKey> getProtectingSignals(TileKey station)
     {
-        return squaresOf(getGuards(station, false));
+        return store.isStation(station) ? store.getProtectingSignals(station) : new ArrayList<TileKey>();
     }
 
     /** A station's entry guards (FR-096) or exit guards, by address (FR-326); none for a square that is not a station. */
@@ -4111,7 +4111,7 @@ public class AutonomySession
     }
 
     /** The squares of all these guards, each once. */
-    private List<TileKey> squaresOf(List<GuardSignal> guards)
+    public List<TileKey> squaresOf(List<GuardSignal> guards)
     {
         return guards.stream().flatMap(guard -> squaresOf(guard).stream()).distinct().collect(Collectors.toList());
     }
@@ -4139,10 +4139,10 @@ public class AutonomySession
         touched();
     }
 
-    /** Every square on any page carrying the address of a signal guarding the way into a station (FR-096, FR-326). */
+    /** The squares the signals guarding the way into a station were picked on (FR-096). */
     public List<TileKey> getEntrySignals(TileKey station)
     {
-        return squaresOf(getGuards(station, true));
+        return store.isStation(station) ? store.getEntrySignals(station) : new ArrayList<TileKey>();
     }
 
     /** Replaces every signal guarding the way into a station (FR-096); empty or null unpairs. */
