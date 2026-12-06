@@ -126,4 +126,26 @@ public class testChosenTrainsPicker
         assertFalse(ticked(picker, "trainsFor.general"), "General stays ticked after a pick");
         assertEquals(picker.chosen(), Arrays.asList("ICE 3", "BN Lights", "EN57-203"), "the trains chosen, in order");
     }
+
+    /**
+     * The window is kept inside the screen less its taskbar: a wish past the taskbar, or off the left or top, is moved in.
+     *
+     * MUTATION: have `within` ignore the insets, or the bounds' origin, and this fails.
+     */
+    @Test
+    public void testThePickerStaysInsideTheUsableScreen()
+    {
+        java.awt.Rectangle screen = new java.awt.Rectangle(100, 50, 1000, 800);
+        java.awt.Insets taskbar = new java.awt.Insets(0, 0, 40, 0);
+        java.awt.Dimension size = new java.awt.Dimension(300, 400);
+
+        assertEquals(ChosenTrainsPicker.within(screen, taskbar, new java.awt.Point(500, 700), size),
+            new java.awt.Point(500, 410), "a window low on the screen sits above the taskbar");
+        assertEquals(ChosenTrainsPicker.within(screen, taskbar, new java.awt.Point(20, 10), size),
+            new java.awt.Point(100, 50), "a window off the left and top comes in");
+        assertEquals(ChosenTrainsPicker.within(screen, new java.awt.Insets(30, 60, 0, 0), new java.awt.Point(20, 10), size),
+            new java.awt.Point(160, 80), "the taskbar at the top or left is left out too");
+        assertEquals(ChosenTrainsPicker.within(screen, taskbar, new java.awt.Point(900, 100), size),
+            new java.awt.Point(800, 100), "a window past the right edge comes in");
+    }
 }

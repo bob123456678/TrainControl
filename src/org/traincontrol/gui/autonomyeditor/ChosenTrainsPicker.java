@@ -216,10 +216,18 @@ final class ChosenTrainsPicker extends JPanel
         names.setVisibleRowCount(8);
         names.setFont(UiStyle.TEXT_FONT);
         typed.setName("trainsFor.anotherFind");
+        Set<String> kept = new LinkedHashSet<>();
+        Runnable keep = () ->
+        {
+            for (int i = 0; i < model.size(); i++) kept.remove(model.get(i));
+            kept.addAll(names.getSelectedValuesList());
+        };
         Runnable filter = () ->
         {
+            keep.run();
             model.clear();
             for (String name : notPlaced()) if (matches(name, typed.getText())) model.addElement(name);
+            for (int i = 0; i < model.size(); i++) if (kept.contains(model.get(i))) names.addSelectionInterval(i, i);
         };
         filter.run();
         JScrollPane box = new JScrollPane(names);
@@ -233,8 +241,25 @@ final class ChosenTrainsPicker extends JPanel
         body.add(box, BorderLayout.SOUTH);
         dialog.getContentPane().add(body, BorderLayout.CENTER);
         dialog.getContentPane().add(buttons(dialog, ok, null), BorderLayout.SOUTH);
-        return show(dialog, size -> new Point(owner.getX() + 40, owner.getY() + 60), ok)
-            ? names.getSelectedValuesList() : new ArrayList<>();
+        List<String> out = new ArrayList<>();
+        if (show(dialog, size -> new Point(owner.getX() + 40, owner.getY() + 60), ok))
+        {
+            keep.run();
+            out.addAll(notPlaced());
+            out.retainAll(kept);
+        }
+        return out;
+    }
+
+    /** `wanted` moved to keep a window of `size` inside the screen's `bounds` less its taskbar and `insets`. */
+    static Point within(java.awt.Rectangle bounds, java.awt.Insets insets, Point wanted, Dimension size)
+    {
+        int left = bounds.x + insets.left;
+        int top = bounds.y + insets.top;
+        int right = bounds.x + bounds.width - insets.right;
+        int bottom = bounds.y + bounds.height - insets.bottom;
+        return new Point(Math.max(left, Math.min(wanted.x, right - size.width)),
+            Math.max(top, Math.min(wanted.y, bottom - size.height)));
     }
 
     private static JButton button(String name, String text)

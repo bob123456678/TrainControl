@@ -18,6 +18,7 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
@@ -245,5 +246,50 @@ public class testStandingRulesForChosenTrains
         }
 
         assertTrue(seen > 0, "no cell at the terminus is limited to a train that can reverse");
+    }
+
+    /**
+     * On a station that differs by side, a train too long to stop is still answered Yes for Sent through here when its
+     * through list allows it (the run checks only the list when running through), and No for Sent here for its length.
+     *
+     * MUTATION: drop the `some.getLimits().containsKey(Limit.LENGTH) &&` test in `LayoutStandingRules.settled`, and
+     * this fails.
+     */
+    @Test
+    public void testALongTrainRunsThroughAStationThatDiffersBySide() throws Exception
+    {
+        Layout railway = station(WhichTrains.NONE, Collections.<Locomotive>emptyList(), false);
+
+        for (Side side : session.getStationIndex().arrivalSidesAt(approach))
+        {
+            session.setWhichTrains(approach, side, false, WhichTrains.WHITELIST,
+                Arrays.asList(shortOne.getName(), longOne.getName()));
+            session.setWhichTrains(approach, side, true, WhichTrains.WHITELIST, Collections.singletonList(longOne.getName()));
+        }
+
+        railway = scenario.build();
+
+        assertTrue(railway.isValid(), "the setup does not build: " + Layout.getLastError());
+        assertTrue(session.hasTrainsBySide(approach), "precondition: the lists differ by side");
+
+        StandingRules forLong = rules(railway, longOne);
+        int seen = 0;
+
+        for (Map.Entry<String, Cell> each : forLong.cells(Row.SENT_THROUGH, false).entrySet())
+        {
+            Cell through = each.getValue();
+            Cell here = forLong.cells(Row.SENT_HERE, false).get(each.getKey());
+
+            if (through.getAnswer() == Answer.NO && here.getAnswer() == Answer.NO) continue;
+
+            seen++;
+
+            assertEquals(through.getAnswer(), Answer.YES, each.getKey() + " through: " + through.getWhy());
+            assertEquals(here.getAnswer(), Answer.NO, each.getKey() + " here: " + here.getWhy());
+            assertTrue(here.getWhy().contains(I18n.f("autolayout.rules.trainTooLong", longOne.getName(), 45, 30)),
+                each.getKey() + " here: " + here.getWhy());
+        }
+
+        assertTrue(seen > 0, "no side lets the long train through");
     }
 }

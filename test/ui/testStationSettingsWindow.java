@@ -2499,6 +2499,13 @@ public class testStationSettingsWindow
         return shown;
     }
 
+    /** The hover of the Information for line; null for none. */
+    private static String lineHover(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() -> Components.named(window, "station.trainsFor", JComponent.class)
+            .getToolTipText());
+    }
+
     /** What Sent Here, Automatically, says on a side. */
     private static StandingRules.Answer sentHere(StationSettingsWindow window, String side)
     {
@@ -2539,6 +2546,7 @@ public class testStationSettingsWindow
             assertNotNull(side, "Sent here says Some trains on no side for any train");
             assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
                 "the line at first");
+            assertNull(lineHover(window), "General has a hover");
 
             int wide = Components.onTheEventThread(() -> window.getWidth());
             java.awt.Rectangle shown = pick(window, two.get(1).getName());
@@ -2555,10 +2563,37 @@ public class testStationSettingsWindow
                 + shown + " over " + parts[0]);
             assertEquals(shown.y, parts[1].y, "Information For is not level with the line");
             assertEquals(sentHere(window, side), StandingRules.Answer.YES, "the short listed train alone");
+            assertEquals(lineHover(window), two.get(1).getName(), "the hover names the one train");
 
             pick(window, two.get(0).getName(), two.get(1).getName());
 
             assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "one of the two too long");
+
+            String a = two.get(0).getName();
+            String b = two.get(1).getName();
+
+            assertTrue(Arrays.asList(I18n.andJoined(Arrays.asList(a, b)), I18n.andJoined(Arrays.asList(b, a)))
+                .contains(lineHover(window)), "the hover names both, joined with 'and': " + lineHover(window));
+
+            String line = StationDoors.text(window, "station.trainsFor");
+            String hovered = lineHover(window);
+
+            javax.swing.JDialog dialog = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+
+            Components.onTheEventThread(() ->
+            {
+                Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+                Components.named(dialog, "trainsFor.cancel", AbstractButton.class).doClick();
+                return null;
+            });
+
+            assertTrue(Components.waitFor(() -> dialogTitled("autosetup.ui.trainsForTitle") == null, 10000),
+                "Cancel left the picker open");
+            StationDoors.current(window);
+
+            assertEquals(StationDoors.text(window, "station.trainsFor"), line, "Cancel changed the line");
+            assertEquals(lineHover(window), hovered, "Cancel changed the hover");
+            assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "Cancel changed the table");
 
             String hover = String.join(" / ", someTrainsHovers(window));
 
@@ -2610,6 +2645,7 @@ public class testStationSettingsWindow
 
             assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
                 "the line after the X");
+            assertNull(lineHover(window), "the hover after the X");
             assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "the table after the X");
             assertFalse(Components.onTheEventThread(() -> Components.named(window, "station.trainsForBack",
                 JComponent.class).isVisible()), "the X shows with General");
@@ -2633,7 +2669,8 @@ public class testStationSettingsWindow
      * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
      * ticked under Other locomotives, and OK makes the table answer for it.
      *
-     * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, or list the layout's trains too, and this fails.
+     * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, list the layout's trains too, or lose the selection
+     * when Find changes, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
@@ -2643,6 +2680,9 @@ public class testStationSettingsWindow
         off.removeAll(session.trainsWhereTheyStand().values());
 
         String pick = off.get(off.size() - 1);
+        String first = off.get(0);
+
+        assertFalse(first.toLowerCase().contains(pick.toLowerCase()), "precondition: Find for the pick also shows " + first);
         StationSettingsWindow window = StationDoors.open(panel, aStation());
         javax.swing.JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
         javax.swing.JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
@@ -2653,8 +2693,12 @@ public class testStationSettingsWindow
             JList<String> list = Components.named(another, "trainsFor.anotherList", JList.class);
             List<String> all = new java.util.ArrayList<>();
             for (int i = 0; i < list.getModel().getSize(); i++) all.add(list.getModel().getElementAt(i));
+            list.setSelectedValue(first, false);
             Components.named(another, "trainsFor.anotherFind", JTextField.class).setText(pick);
-            list.setSelectedValue(pick, false);
+            for (int i = 0; i < list.getModel().getSize(); i++)
+            {
+                if (list.getModel().getElementAt(i).equals(pick)) list.addSelectionInterval(i, i);
+            }
             Components.named(another, "trainsFor.ok", AbstractButton.class).doClick();
             return all;
         });
@@ -2665,6 +2709,8 @@ public class testStationSettingsWindow
             AbstractButton box = Components.named(popup, "trainsFor.train." + pick, AbstractButton.class);
             return box != null && box.isSelected();
         }), 10000), "the pick is not ticked in Information For");
+        assertTrue(Components.onTheEventThread(() -> Components.named(popup, "trainsFor.train." + first,
+            AbstractButton.class).isSelected()), "a train picked before Find changed lost its tick");
 
         Components.onTheEventThread(() ->
         {

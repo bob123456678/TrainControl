@@ -2280,14 +2280,13 @@ public final class StationSettingsWindow extends StationWindowBase
         askTheRailway();
     }
 
-    /** Left of the table, its top level with the Information for line, on the screen (D386). */
+    /** Left of the table, its top level with the Information for line, on the screen's usable area (D386). */
     private java.awt.Point besideTheTable(Dimension size)
     {
-        java.awt.Rectangle screen = getGraphicsConfiguration().getBounds();
-        int x = matrix.getLocationOnScreen().x - 16 - size.width;
-        int y = matrix.informationLine().getLocationOnScreen().y;
-        return new java.awt.Point(Math.max(screen.x, x),
-            Math.max(screen.y, Math.min(y, screen.y + screen.height - size.height)));
+        java.awt.GraphicsConfiguration screen = getGraphicsConfiguration();
+        return ChosenTrainsPicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
+            new java.awt.Point(matrix.getLocationOnScreen().x - 16 - size.width,
+                matrix.informationLine().getLocationOnScreen().y), size);
     }
 
     // ------------------------------------------------------------------------------------------------- for tests

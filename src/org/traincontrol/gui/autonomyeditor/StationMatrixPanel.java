@@ -226,7 +226,7 @@ final class StationMatrixPanel extends JPanel
         chosen = new ArrayList<>(trains);
         chosenLine.setText(trains.isEmpty() ? I18n.t("autosetup.ui.stationInfoGeneral") : trains.size() == 1
             ? trains.get(0) : I18n.f("autosetup.ui.stationInfoTrains", trains.size()));
-        chosenLine.setToolTipText(trains.isEmpty() ? null : String.join(", ", trains));
+        chosenLine.setToolTipText(trains.isEmpty() ? null : I18n.andJoined(trains));
         gap.setVisible(!trains.isEmpty());
         back.setVisible(!trains.isEmpty());
     }
