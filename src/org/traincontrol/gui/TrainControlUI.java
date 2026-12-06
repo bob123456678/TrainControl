@@ -885,7 +885,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             layoutSizes.keySet().forEach(this::addElement);
             // The size last chosen, before the first diagram is drawn; any other stored value opens at Small (FR-232)
             int stored = Preference.DIAGRAM_SQUARE_SIZE.number();
-            layoutSizes.forEach((name, tiles) -> { if (tiles == stored) setSelectedItem(name); });
+            layoutSizes.forEach((name, tiles) ->
+            {
+                if (tiles == stored) setSelectedItem(name);
+            });
         }});
 
         prepareTimetableColumns();
