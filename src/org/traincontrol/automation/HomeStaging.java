@@ -1179,22 +1179,28 @@ public final class HomeStaging
 
             if (train.equals(mover) || road == null || road.isEmpty()) continue;
 
-            Point end = road.get(road.size() - 1).getEnd();
+            Map<Edge, Locomotive> covered = tailOfAMove(train, road, state);
 
-            // Still standing where this route left it.
-            if (end == null || !train.equals(state.get(end))) continue;
-
-            Map<Edge, Locomotive> covered = this.coveredByAMove.computeIfAbsent(road,
-                r -> this.layout.edgesATailWouldCover(end, train, r));
+            if (covered == null) continue;
 
             Map<String, Locomotive> places = this.placesByAMove.computeIfAbsent(road,
-                r -> this.layout.placesATailWouldCover(end, train, r));
+                r -> this.layout.placesATailWouldCover(r.get(r.size() - 1).getEnd(), train, r));
 
             // The same question as for a train that has not moved, asked of the tail this move left
             if (liesAcross(edge, train, covered, places)) return false;
         }
 
         return true;
+    }
+
+    /** The track a moved train's tail lies across, or null once it no longer stands where its road ends. */
+    private Map<Edge, Locomotive> tailOfAMove(Locomotive train, List<Edge> road, Map<Point, Locomotive> state)
+    {
+        Point end = road.get(road.size() - 1).getEnd();
+
+        if (end == null || !train.equals(state.get(end))) return null;
+
+        return this.coveredByAMove.computeIfAbsent(road, r -> this.layout.edgesATailWouldCover(end, train, r));
     }
 
     /**
@@ -1941,15 +1947,9 @@ public final class HomeStaging
 
             turned.add(train.getName() + (turnedOnTheWay(road) ? "/turned" : "/straight"));
 
-            Point end = road.get(road.size() - 1).getEnd();
+            Map<Edge, Locomotive> covered = tailOfAMove(train, road, state);
 
-            // Only a train still standing where that route left it lies along it.
-            if (end == null || !train.equals(state.get(end))) continue;
-
-            Map<Edge, Locomotive> covered = this.coveredByAMove.computeIfAbsent(road,
-                r -> this.layout.edgesATailWouldCover(end, train, r));
-
-            if (covered.isEmpty()) continue;
+            if (covered == null || covered.isEmpty()) continue;
 
             List<String> legs = new ArrayList<>();
 
