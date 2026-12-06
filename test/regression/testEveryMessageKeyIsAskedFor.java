@@ -86,6 +86,9 @@ public class testEveryMessageKeyIsAskedFor
         // EditorSignals.describe's guard row, "autosetup.ui.signalListEntryMore" + I18n.countForm (FR-326, D376)
         "autosetup.ui.signalListEntryMoreOne",
         "autosetup.ui.signalListEntryMoreFew",
+        // LayoutStandingRules.settled's others that may, "autolayout.rules.othersMay" + I18n.countForm (FR-325)
+        "autolayout.rules.othersMayOne",
+        "autolayout.rules.othersMayFew",
 
         // RouteEditorWindow.settingLabel -> route.ui.setting.<word>, the setting words a route stores (OB-367)
         "route.ui.setting.",

@@ -896,7 +896,8 @@ public class testStationSettingsWindow
 
     /**
      * A drag stops at the layout's least height (D262): the window's minimum is set, so Windows holds it, and it follows
-     * Advanced opened and closed, Different per side ticked, and a line on the strip that brings no pack.
+     * Advanced opened and closed and a line on the strip that brings no pack.  Different per side is ticked first, so the
+     * form, not the table's column, sets the least height on Java 8 and 21 alike.
      *
      * MUTATION: have `StationSettingsWindow.createRootPane` return a plain JRootPane, or drop the `holdTheHeight` call
      * in `pack` (the stale least height holds the window tall), and this fails.
@@ -905,7 +906,9 @@ public class testStationSettingsWindow
     public void testADragStopsAtTheLeastHeight() throws Exception
     {
         StationSettingsWindow window = StationDoors.open(panel, aStationWithTwoWaysIn());
-        int opened = heldAtItsLeast(window, "as opened");
+        StationDoors.press(window, "station.whichPerSide");
+        StationDoors.current(window);
+        int opened = heldAtItsLeast(window, "with Different per side ticked");
         int high = Components.onTheEventThread(window::getHeight);
 
         StationDoors.press(window, "station.advanced");
@@ -917,9 +920,6 @@ public class testStationSettingsWindow
         StationDoors.current(window);
         assertEquals(heldAtItsLeast(window, "with Advanced closed again"), opened, "closing Advanced kept its least height");
         assertEquals(closed, high, "closing Advanced kept the window's height");
-        StationDoors.press(window, "station.whichPerSide");
-        StationDoors.current(window);
-        int perSide = heldAtItsLeast(window, "with Different per side ticked");
 
         // Taller than it asks, so the strip's line brings no pack
         Components.onTheEventThread(() ->
@@ -936,7 +936,7 @@ public class testStationSettingsWindow
             return null;
         });
         Components.settle();
-        assertTrue(heldAtItsLeast(window, "with a line on the strip") > perSide, "precondition: the strip's line added no height");
+        assertTrue(heldAtItsLeast(window, "with a line on the strip") > opened, "precondition: the strip's line added no height");
 
         StationDoors.close(window);
     }
@@ -2563,7 +2563,7 @@ public class testStationSettingsWindow
             String hover = String.join(" / ", someTrainsHovers(window));
 
             assertTrue(hover.contains(I18n.f("autolayout.rules.trainTooLong", two.get(0).getName(), 45, 30))
-                && hover.contains(I18n.f("autolayout.rules.othersMay", 1)), "the hover: " + hover);
+                && hover.contains(I18n.t("autolayout.rules.othersMayOne")), "the hover: " + hover);
             assertTrue(Components.onTheEventThread(() -> Components.named(window, "station.trainsFor", JComponent.class)
                 .getPreferredSize().width) <= 1, "the line asks for the width of its words");
             assertEquals((int) Components.onTheEventThread(() -> window.getWidth()), wide, "the window's width");

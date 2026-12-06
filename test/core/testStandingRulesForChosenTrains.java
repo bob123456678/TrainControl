@@ -107,6 +107,23 @@ public class testStandingRulesForChosenTrains
     }
 
     /**
+     * Of two, one refused leaves one other that may, and the reason says so in the singular ("The other one may.").
+     *
+     * MUTATION: drop the `I18n.countForm` ending from `othersMay` in `LayoutStandingRules.settled`, and this fails.
+     */
+    @Test
+    public void testOneOtherTrainIsWordedInTheSingular() throws Exception
+    {
+        Layout railway = station(WhichTrains.WHITELIST, Arrays.asList(shortOne, longOne), false);
+        String side = someSide(railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach)));
+        Cell mixed = sentHere(rules(railway, shortOne, longOne), side);
+
+        assertEquals(mixed.getAnswer(), Answer.SOME, "one of two may stop: " + mixed.getWhy());
+        assertEquals(mixed.getWhy(), I18n.f("autolayout.rules.trainTooLong", longOne.getName(), 45, 30) + "  "
+            + I18n.t("autolayout.rules.othersMayOne"), "its reason");
+    }
+
+    /**
      * One train or several, at a station with a length limit and a whitelist: a short listed one may stop (Yes), a long
      * one or one off the list may not (No, saying why), and of several, one refused gives Some trains naming it and how
      * many may.  Cells that say Yes or No for any train say the same for these.

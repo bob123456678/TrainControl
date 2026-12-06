@@ -579,7 +579,7 @@ final class LayoutStandingRules
             String all = I18n.f("autolayout.rules.trainsMeetEveryLimit", String.join(", ", met));
             return new Cell(Answer.YES, some.getReason() == null ? all : some.getReason() + "  " + all);
         }
-        if (!met.isEmpty()) refused.add(I18n.f("autolayout.rules.othersMay", met.size()));
+        if (!met.isEmpty()) refused.add(I18n.f("autolayout.rules.othersMay" + I18n.countForm(met.size()), met.size()));
         return new Cell(met.isEmpty() ? Answer.NO : Answer.SOME, String.join("  ", refused));
     }
 
