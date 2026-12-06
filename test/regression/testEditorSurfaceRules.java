@@ -32,7 +32,8 @@ public class testEditorSurfaceRules
     /** The form of `openLayoutEditor` that holds the refusals; the overloads above it begin with the same words. */
     private static final String OPEN_LAYOUT_EDITOR = "private void openLayoutEditor(String page, Boolean autonomy,"
         + "\n        final org.traincontrol.automationui.TileGraph.TileKey reveal, boolean remember,"
-        + "\n        final java.util.List<org.traincontrol.automationui.TileGraph.TileKey> outline)";
+        + "\n        final java.util.List<org.traincontrol.automationui.TileGraph.TileKey> outline,"
+        + "\n        final java.util.function.Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)";
 
     /**
      * In the autonomy editor Change Direction appears even when the square holds one facing: "no item" reads as a fault,
