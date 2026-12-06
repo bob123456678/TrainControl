@@ -1126,4 +1126,41 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         return false;
     }
+
+    /**
+     * An exported setup with a guard on no square (by its address alone) imports into a layout that knows its page
+     * numbers, and the guard comes with it by address (FR-326).
+     *
+     * MUTATION: in `AutonomyCompanionStore.squareIntoMine`, drop the null check and the import throws.
+     */
+    @Test
+    public void testAnExportWithAGuardOnNoSquareImports() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+        session.open(Arrays.asList(page));
+        File other = Files.createTempDirectory("tc-guard-export").toFile();
+
+        try
+        {
+            AutonomySession source = new AutonomySession(other);
+            source.open(Arrays.asList(page));
+            TileKey station = onMain(1, 1);
+            source.getStore().setStation(station, true);
+            source.setPointName(station, "Ashby");
+            assertNull(source.addGuard(station, false, source.typedGuard(99, null)), "precondition: the typed guard was refused");
+            source.getStore().createConfiguration("Adam 1", null);
+            source.save();
+            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+            assertTrue(bundle.toString().contains("\"address\":99"), "precondition: the export lacks the guard: " + bundle);
+
+            session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+
+            assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 99"),
+                "the imported guard on no square is not there");
+        }
+        finally
+        {
+            delete(other);
+        }
+    }
 }

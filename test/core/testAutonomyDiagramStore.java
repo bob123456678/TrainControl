@@ -1919,6 +1919,50 @@ public class testAutonomyDiagramStore
     }
 
     /**
+     * An import that fails anywhere, here at the shared half's page record after the configuration went in, leaves the
+     * setup as it was: a new name is not left behind, and a configuration it would replace keeps what it held.
+     *
+     * MUTATION: in `AutonomyCompanionStore.importBundle`, return `mergeBundle` without the rollback and the
+     * configuration is left half imported.
+     */
+    @Test
+    public void testAnImportThatFailsAnywhereLeavesTheConfigurationsAsTheyWere() throws IOException
+    {
+        store.setPointName(new TileKey("Main", 1, 1), "Mine");
+        store.createConfiguration("Kept", null);
+        store.createConfiguration("Theirs", null);
+
+        for (String name : new String[] {"Theirs", "Broken"})
+        {
+            org.json.JSONObject before = store.snapshotSetup();
+            org.json.JSONObject bundle = new org.json.JSONObject();
+            bundle.put(AutonomyCompanionStore.EXPORT_CONFIGURATION,
+                new org.json.JSONObject().put("name", "Incoming").put("note", "the file's"));
+            bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new org.json.JSONObject()
+            {
+                @Override
+                public org.json.JSONObject optJSONObject(String key)
+                {
+                    throw new IllegalStateException("a failure forced inside the import");
+                }
+            });
+
+            try
+            {
+                store.importBundle(name, bundle);
+                fail("the forced failure did not happen, so nothing below tests anything");
+            }
+            catch (IllegalStateException expected)
+            {
+                // the panel reports this as "import unreadable"
+            }
+
+            assertTrue(before.similar(store.snapshotSetup()), "the failed import as " + name + " changed the setup: "
+                + before + " became " + store.snapshotSetup());
+        }
+    }
+
+    /**
      * A station that was never named goes when its tile does: `stations` is pruned by square, else redrawing a sensor
      * there makes it a station again and `checkNames` raises UNNAMED_STATION about a square the user cannot see.
      */
