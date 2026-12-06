@@ -204,11 +204,16 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
-    /** Each row two lines tall where the sides can differ (a copy per side), so no answer grows the window (D367). */
-    void twoSides(boolean canDiffer)
+    /** Room for the lines each row may draw (`Layout.standingLinesAt`), so no answer grows the window (D367). */
+    void keepRoomFor(Map<Row, Integer> lines)
     {
-        int two = 2 * line(Answer.YES, "X").getPreferredSize().height + cellGap().top + cellGap().bottom;
-        ((GridBagLayout) table.getLayout()).rowHeights = canDiffer ? new int[] {0, two, two, two, two} : null;
+        int[] heights = new int[1 + Row.values().length];
+        for (Map.Entry<Row, Integer> each : lines.entrySet())
+        {
+            heights[1 + each.getKey().ordinal()] = each.getValue() < 2 ? 0
+                : each.getValue() * line(Answer.YES, "X").getPreferredSize().height + cellGap().top + cellGap().bottom;
+        }
+        ((GridBagLayout) table.getLayout()).rowHeights = heights;
         table.revalidate();
     }
 

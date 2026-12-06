@@ -1712,12 +1712,12 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Station Settings keeps its height as its table's answers change (D367): a station with a copy per side, whose sides
-     * can answer differently, keeps room for a line per side in every row from the blank table on, so Yes on one side
-     * and Some trains on the other, for any train or for the trains chosen, moves neither the table nor the window; a
-     * station of one copy, whose sides always agree, keeps no such room.
+     * Station Settings keeps its height as its table's answers change (D367): a row whose two sides may answer
+     * differently keeps room for a line per side from the blank table on, so Yes on one side and Some trains on the
+     * other, for any train or for the trains chosen, moves neither the table nor the window; a station of one copy,
+     * whose sides always agree, keeps no such room.
      *
-     * MUTATION: drop the `twoSides` call from `askTheRailway`, or keep the room on every station, and this fails.
+     * MUTATION: drop the `keepRoomFor` call from `askTheRailway`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testTheTableKeepsItsHeightWhenTheSidesAnswerDifferently() throws Exception
@@ -1799,6 +1799,91 @@ public class testStationSettingsWindow
         }), java.util.Collections.emptyList(), "rows kept two lines tall on a station whose sides always agree");
 
         StationDoors.close(single);
+    }
+
+    /**
+     * A per-side list on one side keeps room for a second line in Sent Here alone, the one row that list can split, so
+     * the table is one line taller, not four (D367).
+     *
+     * MUTATION: in `LayoutStandingRules.lines`, keep a line per side wherever two sides may say other than No, and this
+     * fails.
+     */
+    @Test(timeOut = 180000)
+    public void testOnlyTheRowASideListCanSplitKeepsRoom() throws Exception
+    {
+        List<List<Object>> room = roomWithAStopList(1);
+
+        assertEquals(room.get(0).get(1), java.util.Collections.emptyList(), "precondition: rows kept tall with no list");
+        assertEquals(room.get(1).get(1), Arrays.asList("SENT_HERE"), "the rows kept two lines tall");
+        assertEquals((int) room.get(1).get(0) - (int) room.get(0).get(0), room.get(0).get(2),
+            "the table grew by other than one line");
+    }
+
+    /**
+     * The same per-side list on both sides keeps no extra room, as the sides cannot answer differently (D367).
+     *
+     * MUTATION: in `LayoutStandingRules.may`, note each cell rather than its limits, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheSameListOnBothSidesKeepsNoRoom() throws Exception
+    {
+        List<List<Object>> room = roomWithAStopList(2);
+
+        assertEquals(room.get(1).get(1), java.util.Collections.emptyList(), "rows kept two lines tall");
+        assertEquals(room.get(1).get(0), room.get(0).get(0), "the table's height with the same list on both sides");
+    }
+
+    /**
+     * The table's room with no list, then with the first placed train alone listed to stop by the first `sides` sides of
+     * a station with a copy per side, set through the window: each as its height, the rows kept two lines tall, a line.
+     */
+    private List<List<Object>> roomWithAStopList(int sides) throws Exception
+    {
+        TileKey square = aStationWithTwoWaysIn();
+        String first = twoPlaced().get(0).getName();
+
+        assertTrue(copiesOf(square) > 1, "precondition: the station has no copy per side");
+        Components.onTheEventThread(() ->
+        {
+            session.setPointProperty(square, "maxTrainLength", null);
+            session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.emptyList());
+            return null;
+        });
+        StationSettingsWindow window = StationDoors.open(panel, square);
+        List<List<Object>> out = new java.util.ArrayList<>();
+
+        out.add(keptRoom(window));
+        StationDoors.press(window, "station.whichPerSide");
+        for (int i = 0; i < sides; i++)
+        {
+            final int at = i;
+            StationDoors.pickAndAnswer(window, "station.which." + Components.onTheEventThread(() ->
+                session.arrivalSides(square).get(at).name()) + ".stop", I18n.t("autosetup.ui.stationWhichWhite"),
+                message -> StationDoors.choosing(first));
+        }
+        out.add(keptRoom(window));
+        StationDoors.close(window);
+
+        return out;
+    }
+
+    private static List<Object> keptRoom(StationSettingsWindow window)
+    {
+        StationDoors.current(window);
+
+        return Components.onTheEventThread(() ->
+        {
+            List<String> tall = new java.util.ArrayList<>();
+            int line = 0;
+            for (StandingRules.Row row : StandingRules.Row.values())
+            {
+                JComponent cell = Components.named(window, "station.cell." + row + ".hand", JComponent.class);
+                line = cell.getComponent(0).getPreferredSize().height;
+                if (cell.getHeight() >= 2 * line) tall.add(row.name());
+            }
+            return Arrays.<Object>asList(Components.named(window, "station.matrix", JComponent.class).getPreferredSize()
+                .height, tall, line);
+        });
     }
 
     private static int copiesOf(TileKey square)
