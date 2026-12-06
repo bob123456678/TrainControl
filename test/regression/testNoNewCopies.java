@@ -65,7 +65,6 @@ public class testNoNewCopies
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
         "HomeStaging:2 (60)",
         "Layout:1,TrainControlUI:1 (94)",
-        "Layout:2 (63)",
         "LayoutDiagramComponent:2 (189)",
         "LayoutDiagramComponent:2 (171)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",

@@ -63,15 +63,12 @@ public final class Reflect
         Object base = type.getMethod("staticFieldBase", Field.class).invoke(unsafe, field);
         Object offset = type.getMethod("staticFieldOffset", Field.class).invoke(unsafe, field);
 
-        boolean isInt = field.getType() == int.class;
-
-        if (!isInt && field.getType().isPrimitive())
+        if (field.getType().isPrimitive())
         {
-            throw new IllegalArgumentException("setStatic writes only int and reference fields, not " + field);
+            throw new IllegalArgumentException("setStatic writes only reference fields, not " + field);
         }
 
-        type.getMethod(isInt ? "putIntVolatile" : "putObjectVolatile", Object.class, long.class,
-            isInt ? int.class : Object.class).invoke(unsafe, base, offset, value);
+        type.getMethod("putObjectVolatile", Object.class, long.class, Object.class).invoke(unsafe, base, offset, value);
     }
 
     /** An instance of `type` allocated without running a constructor: a window that is never built or shown. */
