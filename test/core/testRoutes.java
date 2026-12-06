@@ -3,6 +3,7 @@ package core;
 import java.util.LinkedList;
 import java.util.Collections;
 import java.util.concurrent.Callable;
+import static support.Fixtures.underTurkish;
 import org.traincontrol.base.RouteCommand;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_ACCESSORY;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_FUNCTION;
@@ -1375,23 +1376,6 @@ public class testRoutes
         }
     }
 
-    /**
-     * Runs a check with the default locale set to Turkish, where a capital I lowercases to a dotless one.
-     */
-    private static void underTurkish(Callable<Object> check) throws Exception
-    {
-        java.util.Locale before = java.util.Locale.getDefault();
-
-        try
-        {
-            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
-            check.call();
-        }
-        finally
-        {
-            java.util.Locale.setDefault(before);
-        }
-    }
 
     /**
      * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are

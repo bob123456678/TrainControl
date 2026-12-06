@@ -17,6 +17,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
+import static support.Fixtures.underTurkish;
 
 /**
  * A platform with two protecting signals throws BOTH of them (MT-023): they are commanded together and show the same
@@ -654,6 +655,28 @@ public class testBothProtectingSignalsAreThrown
 
         assertEquals(layout.getPoint("LK A").getCurrentLocomotive(), loc,
             "the locomotive was swept off the point it is actually standing on");
+    }
+
+    /**
+     * A railway written under a Turkish language setting keeps the word "straight" and reads back valid (final316 B2).
+     *
+     * MUTATION: lowercase with the default locale in `Edge.toJSON`, and this fails.
+     */
+    @Test
+    public void testARailwayWrittenUnderATurkishSettingReadsBack() throws Exception
+    {
+        Layout layout = Layout.fromJSON(twoSignalLayout().replace("\"length\": 1}",
+            "\"length\": 1, \"commands\": [{\"acc\": \"Switch 5\", \"state\": \"straight\"}]}"), model);
+
+        assertTrue(layout.isValid(), "precondition: the layout is invalid: " + Layout.getLastError());
+
+        underTurkish(() ->
+        {
+            String written = layout.toJSON();
+            assertTrue(written.contains("\"straight\""), "the switch's setting is not written as straight: " + written);
+            assertTrue(Layout.fromJSON(written, model).isValid(), "invalid under tr-TR: " + Layout.getLastError());
+            return null;
+        });
     }
 
     /**

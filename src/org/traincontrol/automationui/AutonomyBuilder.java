@@ -1031,7 +1031,7 @@ public class AutonomyBuilder
 
                 JSONObject command = new JSONObject();
                 command.put("acc", accessory);
-                command.put("state", setting.toString().toLowerCase());
+                command.put("state", setting.toString().toLowerCase(java.util.Locale.ROOT));
                 commands.put(command);
             }
 
