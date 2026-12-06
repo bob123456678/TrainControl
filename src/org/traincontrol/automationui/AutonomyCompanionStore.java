@@ -3830,11 +3830,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * A station's guards (FR-326): the square lists every earlier version reads stay under `json`, and `addresses`
-     * holds each guard's address, protocol and square.  A square list that no longer matches the squares under
-     * `addresses` was changed by an older build, and wins, its addresses taken from the diagram.
-     */
+    /** Guards (FR-326): square lists for older builds under `json`; address, protocol and square under `addresses`. */
     private class GuardMapKept extends MapKept<TileKey, List<GuardSignal>>
     {
         final String addresses;

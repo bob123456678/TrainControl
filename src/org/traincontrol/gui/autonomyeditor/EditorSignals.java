@@ -516,11 +516,7 @@ final class EditorSignals
         return describe(signal, station, null);
     }
 
-    /**
-     * A guard's row, its squares looked up by address on every page (FR-326): those on the station's page, or else on
-     * the first page that has one, then a count of the rest (D376): "Signal 81, at 2,2 and 10,10, and 9 more on other
-     * pages", or "Signal 88, not on the diagram".  A list given gets the row's hover list of every square by page.
-     */
+    /** A guard's row by address (FR-326): its squares on the station's page, else the first that has one, then a count. */
     String describe(GuardSignal signal, TileKey station, RemovableList list)
     {
         Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
