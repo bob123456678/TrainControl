@@ -340,20 +340,34 @@ public class testAutonomySetupInTheApp
     {
         AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
         int was = c.getPriority();
+
+        withTheEventThreadHeld(() -> null, new Thread(() -> c.setPriority(was + 7), "a script"),
+            () -> assertEquals(c.getPriority(), was, "the script wrote the session off the event thread while it was busy"));
+
+        assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
+        c.setPriority(was);
+    }
+
+    /**
+     * Runs `first` on the event thread and holds it there; starts `script` and, once it waits or is done, runs
+     * `check`; then lets the event thread go and waits for the script.
+     */
+    private static void withTheEventThreadHeld(Callable<?> first, Thread script, Runnable check) throws Exception
+    {
         CountDownLatch held = new CountDownLatch(1);
         CountDownLatch letGo = new CountDownLatch(1);
-        Thread script = new Thread(() -> c.setPriority(was + 7), "a script");
 
         SwingUtilities.invokeLater(() ->
         {
-            held.countDown();
             try
             {
+                first.call();
+                held.countDown();
                 letGo.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS);
             }
-            catch (InterruptedException e)
+            catch (Exception e)
             {
-                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
             }
         });
 
@@ -363,8 +377,8 @@ public class testAutonomySetupInTheApp
             script.start();
             assertTrue(Components.waitFor(() -> script.getState() == Thread.State.WAITING
                 || script.getState() == Thread.State.TERMINATED, HANG_GUARD_SECONDS * 1000),
-                "precondition: the script's write waits or is done");
-            assertEquals(c.getPriority(), was, "the script wrote the session off the event thread while it was busy");
+                "precondition: the script's call waits or is done");
+            check.run();
         }
         finally
         {
@@ -372,8 +386,6 @@ public class testAutonomySetupInTheApp
         }
 
         script.join(HANG_GUARD_SECONDS * 1000);
-        assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
-        c.setPriority(was);
     }
 
     /**
@@ -513,6 +525,94 @@ public class testAutonomySetupInTheApp
             box.setSelected(!box.isSelected());
             release.invoke(tab, (Object) null);
             return box.isSelected();
+        });
+    }
+
+    /**
+     * A setup a script keeps follows the window's session: after a page refresh resets it, the held setup's write and
+     * `save` land in the window's setup and on disk, beside what the window saved meanwhile.
+     *
+     * MUTATION: in `MarklinControlStation.getAutonomySetup`, pass `AutonomySetup.over` the session fetched once, and
+     * the held setup writes the dropped session.
+     */
+    @Test(timeOut = 240000)
+    public void testASetupHeldAcrossAPageRefreshStillWritesTheWindowsSetup() throws Exception
+    {
+        AutonomySetup held = model.getAutonomySetup();
+        AutonomySession before = ui.getAutonomySession();
+        int b = held.station("BottomMainB").getPriority();
+        int c = held.station("BottomMainC").getPriority();
+
+        final CountDownLatch done = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> ui.layoutEditingComplete(done::countDown));
+        assertTrue(done.await(180, TimeUnit.SECONDS), "precondition: the page refresh never finished");
+        Components.settle();
+        assertNotSame(Components.onTheEventThread(() -> ui.getAutonomySession()), before,
+            "precondition: the page refresh did not reset the session");
+
+        AutonomySetup fresh = model.getAutonomySetup();
+        fresh.station("BottomMainB").setPriority(b + 5);
+        fresh.save();
+        Components.settle();
+
+        held.station("BottomMainC").setPriority(c + 7);
+        held.save();
+        Components.settle();
+
+        AutonomySetup window = model.getAutonomySetup();
+        AutonomySession disk = new AutonomySession(new java.io.File(ui.localLayoutPath()));
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages = new java.util.ArrayList<>();
+        for (String name : model.getLayoutListByName()) pages.add(model.getLayout(name));
+        disk.open(pages);
+        int diskB = -1;
+        int diskC = -1;
+        for (TileKey tile : disk.getStore().getNamedTiles())
+        {
+            Object value = disk.getPointProperty(tile, "priority");
+            int number = value instanceof Number ? ((Number) value).intValue() : 0;
+            if ("BottomMainB".equals(disk.getStore().getPointName(tile))) diskB = number;
+            if ("BottomMainC".equals(disk.getStore().getPointName(tile))) diskC = number;
+        }
+        String facts = "wanted B=" + (b + 5) + " C=" + (c + 7)
+            + "; window B=" + window.station("BottomMainB").getPriority() + " C=" + window.station("BottomMainC").getPriority()
+            + "; disk B=" + diskB + " C=" + diskC
+            + "; held reads B=" + held.station("BottomMainB").getPriority() + " C=" + held.station("BottomMainC").getPriority();
+        assertTrue(window.station("BottomMainC").getPriority() == c + 7 && diskB == b + 5 && diskC == c + 7
+            && held.station("BottomMainB").getPriority() == b + 5, "the held setup did not follow the window's: " + facts);
+
+        window.station("BottomMainB").setPriority(b);
+        window.station("BottomMainC").setPriority(c);
+        window.save();
+        Components.settle();
+    }
+
+    /**
+     * A script's first `getAutonomySetup` while the window has no session (as between a reset and the next request)
+     * builds it on the event thread, never on the script's.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.session`, call `ui.getAutonomySession()` directly, not through
+     * `write`, and the script builds the session while the event thread is held.
+     */
+    @Test(timeOut = 120000)
+    public void testAScriptsFirstSetupBuildsTheSessionOnTheEventThread() throws Exception
+    {
+        AutonomySession was = ui.autonomySession();
+        java.util.concurrent.atomic.AtomicReference<AutonomySetup> got = new java.util.concurrent.atomic.AtomicReference<>();
+
+        withTheEventThreadHeld(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
+        }, new Thread(() -> got.set(model.getAutonomySetup()), "a script"),
+            () -> assertNull(ui.autonomySession(), "the script built the window's session off the event thread"));
+
+        assertNotNull(got.get(), "the script got no setup once the event thread was free");
+        assertNotNull(ui.autonomySession(), "the script's call did not build the window's session");
+        // The window's parts still hold the session dropped above: it goes back
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", was);
+            return null;
         });
     }
 }

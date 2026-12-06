@@ -10,6 +10,7 @@ import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
@@ -1162,5 +1163,96 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         {
             delete(other);
         }
+    }
+
+    /**
+     * An import fills only gaps: a station guarded here by an address on no square keeps exactly its guards, and does
+     * not gain the file's guard on a square beside them (FR-326).
+     *
+     * MUTATION: in `AutonomyCompanionStore.mergeBundle`, drop the `guardedHere` test and the file's square is added.
+     */
+    @Test
+    public void testAnImportKeepsAStationsGuardsAsTheyWere() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+        session.open(Arrays.asList(page));
+        TileKey station = ashby(session);
+        assertNull(session.addGuard(station, false, session.typedGuard(99, null)), "precondition");
+        String mineBefore = guardsOf(session, station);
+        org.json.JSONObject bundle = exportedWithAGuard(page, false, source -> source.guardAt(onMain(2, 1)));
+
+        session.importBundle("Adam 1", bundle);
+
+        String mineAfter = guardsOf(session, station);
+        assertEquals(mineAfter, mineBefore, "the import changed a working station's guards; names now "
+            + session.protectingSignalNames().get(station) + "; bundle " + bundle);
+    }
+
+    /**
+     * An import that fills a station's entry guards drops one whose decoder is already its exit guard here, typed on
+     * no square: one decoder never guards a station both ways (FR-326).
+     *
+     * MUTATION: in `AutonomyCompanionStore.mergeBundle`, skip the `setGuards` loop after `readShared` and the signal is
+     * on both lists.
+     */
+    @Test
+    public void testAnImportNeverPutsOneDecoderOnBothLists() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+        session.open(Arrays.asList(page));
+        GuardSignal there = session.guardAt(onMain(2, 1));
+        assertNotNull(there, "precondition: 2,1 holds a signal");
+        TileKey station = ashby(session);
+        assertNull(session.addGuard(station, false, there.at(null)), "precondition");
+
+        session.importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guardAt(onMain(2, 1))));
+
+        assertEquals(session.getGuards(station, false).size(), 1,
+            "the exit guard here was not kept: " + guardsOf(session, station));
+        assertTrue(session.getGuards(station, true).stream().noneMatch(there::sameDecoder),
+            "the import put the exit guard's decoder on the entry list too: " + guardsOf(session, station));
+    }
+
+    /** Ashby, the station at 1,1, guarded one way by `guard` in a setup of its own, exported as "Adam 1". */
+    private org.json.JSONObject exportedWithAGuard(LayoutDiagram page, boolean entry,
+        java.util.function.Function<AutonomySession, GuardSignal> guard) throws IOException
+    {
+        File folder = Files.createTempDirectory("tc-guard-export").toFile();
+        try
+        {
+            AutonomySession source = new AutonomySession(folder);
+            source.open(Arrays.asList(page));
+            assertNull(source.addGuard(ashby(source), entry, guard.apply(source)), "precondition: the file's guard");
+            source.getStore().createConfiguration("Adam 1", null);
+            source.save();
+            return new org.json.JSONObject(source.getStore().exportBundle("Adam 1").toString());
+        }
+        finally
+        {
+            delete(folder);
+        }
+    }
+
+    /** The square at 1,1, made station Ashby. */
+    private static TileKey ashby(AutonomySession on)
+    {
+        TileKey station = onMain(1, 1);
+        on.getStore().setStation(station, true);
+        on.setPointName(station, "Ashby");
+        return station;
+    }
+
+    /** A station's exit and entry guards, each as its label and square. */
+    private static String guardsOf(AutonomySession session, TileKey station)
+    {
+        List<String> out = new ArrayList<>();
+        for (boolean entry : new boolean[] {false, true})
+        {
+            for (GuardSignal guard : session.getGuards(station, entry))
+            {
+                out.add((entry ? "entry " : "exit ") + guard.label() + "@" + guard.square);
+            }
+        }
+        return out.toString();
     }
 }
