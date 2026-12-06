@@ -310,6 +310,14 @@ public class testLocomotiveIdentityPropagates
 
         text = text.replace(SourceOf.withoutComments(SourceOf.fileDeclaring("public final class HomeStaging")), "");
 
+        // And the standing rules' question (FR-325), whose trains are the caller's, made for one question and dropped
+        // with its answer (`Layout.standingRulesAt`); asked the same way.
+        assertFalse(keepsInAField(text, "LayoutStandingRules"),
+            "a field of the automation package now keeps a standing-rules question, so its trains outlive the answer"
+            + " and are holders the deletion sweep has to name");
+
+        text = text.replace(SourceOf.withoutComments(SourceOf.fileDeclaring("final class LayoutStandingRules")), "");
+
         // The CODE of the sweep, not its prose, so a comment mentioning the field cannot satisfy the guard.
         String sweep = SourceOf.withoutComments(SourceOf.body("synchronized public void locDeleted(Locomotive l)"));
 
@@ -353,11 +361,17 @@ public class testLocomotiveIdentityPropagates
      */
     private static boolean keepsTheHomePlanner(String code)
     {
+        return keepsInAField(code, "HomeStaging");
+    }
+
+    /** Whether any field of the code keeps a `type`, as itself or inside a collection, map or array of them. */
+    private static boolean keepsInAField(String code, String type)
+    {
         java.util.regex.Matcher field = FIELD_DECLARATION.matcher(code);
 
         while (field.find())
         {
-            if (field.group(1).matches(".*\\bHomeStaging\\b.*")) return true;
+            if (field.group(1).matches(".*\\b" + type + "\\b.*")) return true;
         }
 
         return false;
