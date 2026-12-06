@@ -349,4 +349,45 @@ public class testAutonomySetup
         assertEquals(a.getExitGuards(), Collections.singletonList("88"));
         assertTrue(a.getEntryGuards().isEmpty(), "a refused entry guard was kept");
     }
+
+    private void switchLayoutTo(String name, TileKey square) throws Exception
+    {
+        File folder = Files.createTempDirectory("fr327b").toFile();
+        folder.deleteOnExit();
+        session = new AutonomySession(folder);
+        session.open(Collections.emptyList());
+        session.initialize("Main");
+        if (name != null) session.getStore().setPointName(square, name);
+    }
+
+    /**
+     * A Station kept across a layout switch never writes to the square it first named: it follows its name to the new
+     * layout's square, and is refused where the name is gone or two squares have it.
+     *
+     * MUTATION: in `AutonomySetup.Station.tile`, keep the first square found and the write lands on the other station.
+     */
+    @Test
+    public void testAKeptStationFollowsItsNameAfterALayoutSwitch() throws Exception
+    {
+        AutonomySetup.Station kept = setup.station("Ashby");
+        TileKey moved = new TileKey("Q", 2, 3);
+
+        switchLayoutTo("Brook", ashby);
+        session.getStore().setPointName(moved, "Ashby");
+        kept.setPriority(4);
+        assertEquals(kept.getPriority(), 4);
+        assertEquals(AutonomySetup.over(() -> session, host).station("Brook").getPriority(), 0);
+
+        switchLayoutTo("Brook", ashby);
+        refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
+        assertEquals(AutonomySetup.over(() -> session, host).station("Brook").getPriority(), 0);
+
+        switchLayoutTo(null, ashby);
+        refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
+
+        switchLayoutTo("Ashby", ashby);
+        session.getStore().setPointName(moved, "ashby");
+        refused(() -> kept.setPriority(5), IllegalStateException.class,
+            I18n.f("autosetup.api.errorTwoStationsOneName", "Ashby", "P 1,1", "Q 2,3"));
+    }
 }
