@@ -121,7 +121,8 @@ final class LayoutStandingRules
             }
             else if (!turn.isStopOnly()) may(may, Row.TURNED_ROUND, side, null, limited(yes, turn, false));
         }
-        for (String side : exits(copies, arrivals))
+        Set<String> exits = exits(copies, arrivals);
+        for (String side : exits)
         {
             for (Point copy : copies)
             {
@@ -142,7 +143,8 @@ final class LayoutStandingRules
                 Map<String, Set<Map<Limit, String>>> sides = may.get(2 * row.ordinal() + tier);
                 Set<Map<Limit, String>> said = new HashSet<>();
                 for (Set<Map<Limit, String>> each : sides.values()) said.addAll(each);
-                lines = Math.max(lines, said.size() > 1 ? sides.size() : sides.size() - 1);
+                int all = row == Row.SENT_FROM ? exits.size() : arrivals.size();
+                lines = Math.max(lines, said.size() > 1 || sides.size() < all ? sides.size() : sides.size() - 1);
             }
             out.put(row, lines);
         }
