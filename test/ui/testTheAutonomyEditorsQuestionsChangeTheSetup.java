@@ -739,7 +739,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         TileKey station = new TileKey(PAGE, 1, 10);
         TileKey signal = new TileKey(PAGE, 2, 2);
         final org.traincontrol.gui.LayoutLabel label = labelAt(signal);
-        AbstractButton oneWay = Components.withText(editor, I18n.t("autosetup.ui.toolOneWay"));
+        AbstractButton oneWay = (AbstractButton) support.Reflect.get(AutonomyEditorPanel.class, panel(), "oneWayButton");
 
         SwingUtilities.invokeAndWait(oneWay::doClick);
         invoke("armBlockerPick", station);
@@ -747,11 +747,14 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.NONE, "One-Way Run stayed armed in an Unavailable while pick");
 
         invoke("cancelPendingGesture", null);
+
+        // As the user does: Station Settings open, then One-Way Run pressed, then the pencil
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel(), station);
         SwingUtilities.invokeAndWait(oneWay::doClick);
 
         assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.ONE_WAY, "precondition: One-Way Run is not armed");
 
-        armTheGuardPick(station);
+        pickTheGuardIn(settings);
 
         List<TileKey> guards = new ArrayList<>(session.getProtectingSignals(station));
         String arrows = Components.onTheEventThread(() -> String.valueOf(session.snapshotSetup().getJSONObject("shared")
@@ -792,7 +795,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      * neither asks about closing the editor nor closes it.
      *
      * MUTATION: drop `autonomyPanel.pickOrReturnInProgress()` from `LayoutEditor.letGoOfWhateverIsHeld`, and the second
-     * Escape asks to close the editor.
+     * Escape closes the editor.
      */
     @Test
     public void testASecondEscapeQueuedDuringAGuardPickAsksNothing() throws Exception
@@ -808,13 +811,13 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
                 editor.dispatchEvent(escape());
             });
 
-            assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 10000),
-                "the guard window did not come back");
+            boolean back = Components.waitFor(() -> support.StationDoors.guardWindow() != null, 10000);
 
             Components.waitFor(() -> !answering.asked().isEmpty(), 2000);
 
-            assertEquals(answering.asked(), new ArrayList<String>(), "the second Escape asked about closing the editor");
             assertTrue(editor.isDisplayable(), "the second Escape closed the editor");
+            assertEquals(answering.asked(), new ArrayList<String>(), "the second Escape asked about closing the editor");
+            assertTrue(back, "the guard window did not come back");
         }
         finally
         {
@@ -1127,8 +1130,12 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** Station Settings' Exit Guard pencil, then Click It on the Diagram: the guard pick waits for a signal. */
     private void armTheGuardPick(TileKey station) throws Exception
     {
-        Components.press(support.StationDoors.part(support.StationDoors.open(panel(), station),
-            "station.exitGuardChange", AbstractButton.class));
+        pickTheGuardIn(support.StationDoors.open(panel(), station));
+    }
+
+    private static void pickTheGuardIn(org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings) throws Exception
+    {
+        Components.press(support.StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
 
         assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 6000),
             "precondition: no guard window");
