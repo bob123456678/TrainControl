@@ -2221,6 +2221,7 @@ public final class StationSettingsWindow extends StationWindowBase
         final long asked = matrixAsked.incrementAndGet();
         final Layout railway = editor.builtRailway();
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
+        matrix.twoSides(copies.size() > 1);
         final String error = editor.whyTheSetupStopsThisSquare(tile);
         final String stuck = editor.whyTrainsCannotLeave(tile);
         final List<org.traincontrol.base.Locomotive> trains = new ArrayList<>();

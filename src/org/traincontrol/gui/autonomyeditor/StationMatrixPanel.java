@@ -204,6 +204,17 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
+    /**
+     * Every row two lines tall where the sides can answer differently, a line each, which takes a copy per side: so no
+     * answer grows the window (D367).  One line where they cannot.
+     */
+    void twoSides(boolean canDiffer)
+    {
+        int two = 2 * line(Answer.YES, "X").getPreferredSize().height + cellGap().top + cellGap().bottom;
+        ((GridBagLayout) table.getLayout()).rowHeights = canDiffer ? new int[] {0, two, two, two, two} : null;
+        table.revalidate();
+    }
+
     private static Insets cellGap()
     {
         return new Insets(5, 8, 5, 8);
@@ -313,7 +324,6 @@ final class StationMatrixPanel extends JPanel
 
         Map<String, Cell> auto = rules == null ? null : rules.cells(row, false);
         Map<String, Cell> hand = rules == null ? null : rules.cells(row, true);
-
         String name = I18n.t(labelKey);
 
         c.gridx = 1;
