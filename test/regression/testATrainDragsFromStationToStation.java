@@ -451,9 +451,10 @@ public class testATrainDragsFromStationToStation
 
     /**
      * With a tool armed, or a tail pick waiting for its click, a press on a train starts no drag and the pending pick
-     * still points at its square.
+     * still points at its square; so too a drag queued behind the right-click that ends a guard pick.
      *
-     * MUTATION: dropping `panel.isAToolArmed()` from `LayoutEditorTrainDrag.press` lets the train be lifted.
+     * MUTATION: dropping `panel.isAToolArmed()` from `LayoutEditorTrainDrag.press` lets the train be lifted; dropping
+     * `|| pickReturning` from `AutonomyEditorPanel.isAToolArmed` lets the queued drag move it.
      */
     @Test(timeOut = 120000)
     public void testAnArmedToolOwnsThePressOnATrain() throws Exception
@@ -491,6 +492,36 @@ public class testATrainDragsFromStationToStation
             assertUnchanged(asFound, "a train was dragged with a tail pick waiting");
 
             assertEquals(editor.getAutonomyPanel().tailPickFor(), f.from, "the pending tail pick no longer points at its square");
+
+            // A right-click that ends a guard pick, and a drag queued in the same turn: its window is still on its way back
+            Point there = pointOn(f.toLabel, f.fromLabel), middle = center(f.trackLabel);
+
+            onTheEventThread(() ->
+            {
+                tail.set(panel, null);
+                Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", f.to);
+
+                for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED})
+                {
+                    f.trackLabel.dispatchEvent(new MouseEvent(f.trackLabel, id, System.currentTimeMillis(),
+                        id == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON3_DOWN_MASK : 0, middle.x, middle.y, 1, false,
+                        MouseEvent.BUTTON3));
+                }
+
+                for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED})
+                {
+                    Point at = id == MouseEvent.MOUSE_PRESSED ? center(f.fromLabel) : there;
+
+                    f.fromLabel.dispatchEvent(new MouseEvent(f.fromLabel, id, System.currentTimeMillis(),
+                        id == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false,
+                        id == MouseEvent.MOUSE_DRAGGED ? MouseEvent.NOBUTTON : MouseEvent.BUTTON1));
+                }
+            });
+            Components.drain(8);
+
+            assertNull(Reflect.get(AutonomyEditorPanel.class, panel, "signalFor"), "the right-click did not end the guard pick");
+
+            assertUnchanged(asFound, "a train was dragged with a guard pick's window on its way back");
         }
         finally
         {
@@ -705,6 +736,72 @@ public class testATrainDragsFromStationToStation
 
         assertNull(Components.popupShowing(), "the click did not close the menu");
         assertUnchanged(asFound, "the click that closed the menu " + when + " changed the setup");
+    }
+
+    /**
+     * While a guard pick or a tail pick waits for its click, a station's name carried to a square that takes it stays
+     * where it was.
+     *
+     * MUTATION: drop `panel.pickOrReturnInProgress()`, or `panel.tailPickFor() != null`, from the press branch of
+     * `LayoutGrid.dragCaption`, and the name moves during that pick.
+     */
+    @Test(timeOut = 120000)
+    public void testNoNameIsCarriedWhileAPickWaits() throws Exception
+    {
+        Fixture f = fixture(false);
+
+        org.json.JSONObject asFound = session.snapshotSetup();
+
+        final AutonomyEditorPanel panel = editor.getAutonomyPanel();
+        // A captioned square away from a train, and a square its name may be dropped on
+        TileKey[] found = onTheEventThreadValue(() ->
+        {
+            for (TileKey from : session.getReducer().getPoints().keySet())
+            {
+                if (!PAGE.equals(from.getPage()) || session.getCaptionTarget(from) == null
+                    || session.getLocomotiveNameAt(from) != null || drawnLabel(gridOf(), from) == null) continue;
+
+                for (TileKey to : session.getGraph().getTiles().keySet())
+                {
+                    LayoutLabel over = PAGE.equals(to.getPage()) ? drawnLabel(gridOf(), to) : null;
+
+                    if (over != null && panel.canDropCaption(from, to, over.getComponent())) return new TileKey[] {from, to};
+                }
+            }
+
+            return null;
+        });
+
+        assertNotNull(found, "precondition: no station caption on " + PAGE + " with a square that takes it");
+
+        LayoutLabel captioned = labelOf(found[0]), free = labelOf(found[1]);
+
+        try
+        {
+            for (String pick : new String[] {"signalFor", "tailFor"})
+            {
+                onTheEventThread(() -> Reflect.set(AutonomyEditorPanel.class, panel, pick, f.to));
+
+                Mouse.press(captioned, MouseEvent.BUTTON1);
+                carryTo(captioned, free);
+                post(captioned, MouseEvent.MOUSE_RELEASED, pointOn(free, captioned), 0, 1, MouseEvent.BUTTON1);
+                Components.drain(8);
+
+                onTheEventThread(() -> Reflect.set(AutonomyEditorPanel.class, panel, pick, null));
+
+                assertUnchanged(asFound, "a station's name moved while the " + pick + " pick waited");
+            }
+        }
+        finally
+        {
+            onTheEventThread(() ->
+            {
+                Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
+                Reflect.set(AutonomyEditorPanel.class, panel, "tailFor", null);
+            });
+
+            putBack(asFound);
+        }
     }
 
     /**

@@ -120,8 +120,11 @@ public class LayoutGrid
             @Override
             public void mousePressed(MouseEvent e)
             {
-                // Left button only: a right-press asks about the square (menu from `mouseClicked`).
-                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e))
+                // Left button only: a right-press asks about the square (menu from `mouseClicked`).  A pick, or its
+                // window on its way back, keeps the name where it is.
+                AutonomyEditorPanel panel = editor.getAutonomyPanel();
+                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e) || panel != null
+                    && (panel.pickOrReturnInProgress() || panel.tailPickFor() != null))
                 {
                 // Clear both: clearing only `began` would leave `dragging` true and freeze the ghost.
                     began[0] = null;

@@ -905,6 +905,12 @@ public class AutonomyEditorPanel extends JPanel
         return holder;
     }
 
+    /** Puts One-Way Run down, half-made run included, and leaves every other tool as it is. */
+    void putOneWayRunDown()
+    {
+        if (tool == Tool.ONE_WAY || oneWayFrom != null) cancelPendingGesture();
+    }
+
     /** Drops any half-made multi-click gesture and un-presses its tool, silently (the right-click menu follows). */
     void cancelPendingGesture()
     {
@@ -3381,8 +3387,9 @@ public class AutonomyEditorPanel extends JPanel
         // In the deep menu, needsTheGrid jumps to the page instead.
         if (needsTheGrid(station)) return;
 
+        // One-Way Run down first, or it would take the pick's clicks
+        putOneWayRunDown();
         blockingFor = station;
-
         waitFor(I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)));
 
         refresh();

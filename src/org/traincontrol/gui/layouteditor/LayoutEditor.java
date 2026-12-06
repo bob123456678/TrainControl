@@ -4521,7 +4521,9 @@ public class LayoutEditor extends PositionAwareJFrame
      */
     private boolean letGoOfWhateverIsHeld()
     {
-        if (isAutonomyMode()) return this.trainDrag.cancel() || autonomyPanel.putToolsDown();
+        // A pick's window on its way back holds Escape too, or a second one queued would reach confirmExit
+        if (isAutonomyMode()) return this.trainDrag.cancel() || autonomyPanel.putToolsDown()
+            || autonomyPanel.pickOrReturnInProgress();
 
         // A tile being dragged on its own stays where it was, and the release that follows drops nothing (OB-478)
         if (this.dragWindow != null && !this.groupDragging)
