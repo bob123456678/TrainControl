@@ -224,6 +224,25 @@ public class testCS2Message
     }
 
     /**
+     * `forUid` builds the bytes every sender once spelled out by hand: the UID high byte first, then the tail, each cut
+     * to a byte, under the v2 hash.
+     *
+     * MUTATION: shift by `8 * i` in `CS2Message.forUid` (low byte first), or drop its tail, and this fails.
+     */
+    @Test
+    public void testForUidBuildsTheBytesEverySenderSpelledOut()
+    {
+        int v = CS2Message.CMD_LOCO_VELOCITY;
+
+        assertEquals(CS2Message.forUid(v, 0xFFFFFFFF).getData(), new byte[] {-1, -1, -1, -1});
+        assertEquals(CS2Message.forUid(v, 0xFFFFFFFF, 3).getData(), new byte[] {-1, -1, -1, -1, 3});
+        assertEquals(CS2Message.forUid(v, 0x12345678, 400 >> 8, 400).getData(), new byte[] {0x12, 0x34, 0x56, 0x78, 1, (byte) 0x90});
+        assertEquals(CS2Message.forUid(v, 0x80000001, 0xFF, -1, 0x1FF).getData(), new byte[] {(byte) 0x80, 0, 0, 1, -1, -1, -1});
+        assertEquals(CS2Message.forUid(v, 0x4005, 2).getRawMessage(),
+            new CS2Message(v, new byte[] {0, 0, 0x40, 5, 2}).getRawMessage(), "the whole frame, header included");
+    }
+
+    /**
      * The log prints a message's bytes as two-digit hex and as eight-bit binary, "|" between bytes and none after the
      * last; `support.WireRecorder` reads the hex back.
      *

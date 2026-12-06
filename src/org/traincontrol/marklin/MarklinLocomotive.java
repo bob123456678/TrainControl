@@ -576,17 +576,7 @@ public class MarklinLocomotive extends Locomotive
         }
         
         // Send stop command
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_TRAINSTOP
-            }
-        ));
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_TRAINSTOP));
         
         // Added code to guarantee state sync
         if (this.getSpeed() > 0)
@@ -607,44 +597,16 @@ public class MarklinLocomotive extends Locomotive
         }
         
         // Query speed
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_LOCO_VELOCITY,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID
-            }
-        ));
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_LOCO_VELOCITY, UID));
                 
         // Query functions
         for (byte i = 0; i < this.getNumF(); i++)
         {
-            this.network.exec(new CS2Message(
-                CS2Message.CMD_LOCO_FUNCTION,
-                new byte[]
-                {
-                  (byte) (UID >> 24), 
-                  (byte) (UID >> 16), 
-                  (byte) (UID >> 8), 
-                  (byte) UID,
-                  i
-                }
-            ));
+            this.network.exec(CS2Message.forUid(CS2Message.CMD_LOCO_FUNCTION, UID, i));
         }
                 
         // Query direction
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_LOCO_DIRECTION,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID
-            }
-        ));
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_LOCO_DIRECTION, UID));
         
         return this;
     }
@@ -753,18 +715,7 @@ public class MarklinLocomotive extends Locomotive
         
         int newSpeed = this.getSpeed() * 10;
      
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_LOCO_VELOCITY,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              (byte) (newSpeed >> 8),
-              (byte) newSpeed
-            }
-        ));	
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_LOCO_VELOCITY, UID, newSpeed >> 8, newSpeed));	
         
         return this;
     }
@@ -795,17 +746,7 @@ public class MarklinLocomotive extends Locomotive
         
         int newDirection = (direction == locDirection.DIR_FORWARD ? 1 : 2);
         
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_LOCO_DIRECTION,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              (byte) newDirection
-            }
-        ));
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_LOCO_DIRECTION, UID, newDirection));
         
         return this;
     }
@@ -818,18 +759,7 @@ public class MarklinLocomotive extends Locomotive
     {
         super._setF(fNumber, state);
 
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_LOCO_FUNCTION,
-            new byte[]
-            {
-              (byte) (UID >> 24),
-              (byte) (UID >> 16),
-              (byte) (UID >> 8),
-              (byte) UID,
-              (byte) fNumber,
-              (byte) (state ? 1 : 0)
-            }
-        ));
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_LOCO_FUNCTION, UID, fNumber, state ? 1 : 0));
     }
 
     @Override

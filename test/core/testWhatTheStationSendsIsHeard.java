@@ -732,6 +732,74 @@ public class testWhatTheStationSendsIsHeard
         return new Object[][] {{Accessory.accessoryDecoderType.MM2}, {Accessory.accessoryDecoderType.DCC}};
     }
 
+    /**
+     * Every command addressed to a UID goes out in the bytes it always had: the UID high byte first, then the command's
+     * own bytes.  The station's UID is set to one with all four bytes different for the system commands.
+     *
+     * MUTATION: in `MarklinLocomotive.syncFromNetwork`, ask the function query with `i + 1`; or send `CMD_SYSSUB_STOP` from
+     * `MarklinControlStation.go`; and this fails.
+     */
+    @Test
+    public void testEveryCommandToAUidGoesOutInItsOldBytes() throws Exception
+    {
+        MarklinLocomotive train = model.newMFXLocomotive(PREFIX + "bytes", 77);
+        MarklinAccessory turnout = straightTurnout(SWITCH + 9);
+        Object station = support.Reflect.get(MarklinControlStation.class, model, "UID");
+        int stationUid = 0x9A8B7C6D, uid = train.getIntUID(), acc = turnout.getUID();
+
+        support.Reflect.set(MarklinControlStation.class, model, "UID", stationUid);
+
+        try
+        {
+            List<CS2Message> sync = new ArrayList<>(Arrays.asList(old(CS2Message.CMD_LOCO_VELOCITY, uid)));
+            for (int i = 0; i < train.getNumF(); i++) sync.add(old(CS2Message.CMD_LOCO_FUNCTION, uid, i));
+            sync.add(old(CS2Message.CMD_LOCO_DIRECTION, uid));
+
+            assertSentFirst(train::syncFromNetwork, sync.toArray(new CS2Message[0]));
+            assertSentFirst(() -> train.setSpeed(40),
+                old(CS2Message.CMD_LOCO_DIRECTION, uid, 1), old(CS2Message.CMD_LOCO_VELOCITY, uid, 400 >> 8, 400));
+            assertSentFirst(() -> train.setDirection(Locomotive.locDirection.DIR_BACKWARD),
+                old(CS2Message.CMD_LOCO_DIRECTION, uid, 2));
+            assertSentFirst(() -> train.setF(1, true), old(CS2Message.CMD_LOCO_FUNCTION, uid, 1, 1));
+            assertSentFirst(train::stop, old(CS2Message.CMD_SYSTEM, uid, CS2Message.CMD_SYSSUB_TRAINSTOP));
+            assertSentFirst(() -> turnout.setSwitched(true), old(CS2Message.CMD_ACC_SWITCH, acc, 0, 1));
+            assertSentFirst(model::stopAllLocs, old(CS2Message.CMD_SYSTEM, stationUid, CS2Message.CMD_SYSSUB_HALT));
+            assertSentFirst(model::stop, old(CS2Message.CMD_SYSTEM, stationUid, CS2Message.CMD_SYSSUB_STOP));
+            assertSentFirst(model::go, old(CS2Message.CMD_SYSTEM, stationUid, CS2Message.CMD_SYSSUB_GO));
+        }
+        finally
+        {
+            support.Reflect.set(MarklinControlStation.class, model, "UID", station);
+        }
+    }
+
+    /** A command to a UID with its bytes spelled out by hand, as every sender once did. */
+    private static CS2Message old(int command, int uid, int... tail)
+    {
+        byte[] data = new byte[4 + tail.length];
+        data[0] = (byte) (uid >> 24);
+        data[1] = (byte) (uid >> 16);
+        data[2] = (byte) (uid >> 8);
+        data[3] = (byte) uid;
+        for (int i = 0; i < tail.length; i++) data[4 + i] = (byte) tail[i];
+        return new CS2Message(command, data);
+    }
+
+    /** The first commands `act` sends are `expected`, header and bytes alike. */
+    private static void assertSentFirst(Runnable act, CS2Message... expected)
+    {
+        int mark = SENT.size();
+        act.run();
+        List<CS2Message> sent = new ArrayList<>(SENT.subList(mark, SENT.size()));
+
+        assertTrue(sent.size() >= expected.length, "sent only " + sent + ", expected " + Arrays.asList(expected));
+        for (int i = 0; i < expected.length; i++)
+        {
+            assertEquals(Arrays.toString(sent.get(i).getRawMessage()), Arrays.toString(expected[i].getRawMessage()),
+                "command " + i + " of " + sent);
+        }
+    }
+
     private static MarklinAccessory straightTurnout(int address)
     {
         return straightTurnout(address, Accessory.accessoryDecoderType.MM2);

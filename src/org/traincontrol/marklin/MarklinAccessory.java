@@ -222,18 +222,7 @@ public class MarklinAccessory extends Accessory
 
         // A forgotten accessory counts only echoes after this command, which this monitor orders (OB-567)
         if (this.confirmAfterNextCommand) this.confirmAfterNextCommand = this.actuationConfirmed = false;
-        this.network.exec(new CS2Message(
-            CS2Message.CMD_ACC_SWITCH,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              (byte) (this.switched ? 0 : 1), // The state of the accessory
-              1                               // 1 means power on
-            }
-        ));
+        this.network.exec(CS2Message.forUid(CS2Message.CMD_ACC_SWITCH, UID, this.switched ? 0 : 1, 1)); // position, then 1 for power on
                 
         return this;
     }
