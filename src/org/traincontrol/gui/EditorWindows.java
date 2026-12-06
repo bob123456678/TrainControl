@@ -343,7 +343,6 @@ public final class EditorWindows
                         SwingUtilities.invokeLater(() ->
                         {
                             editor.reveal(reveal);
-
                             // Outline what the finding names beside it (OB-352), if any
                             if (outline != null && editor.getAutonomyPanel() != null)
                             {
