@@ -332,10 +332,10 @@ public class LayoutEditor extends PositionAwareJFrame
      * The group and single-tile operations (FR-136): clipboard, paste, move, fill, delete, rotate.  Several fields and
      * methods here are package-private for it.
      */
-    private final LayoutEditorSelection selectionOps = new LayoutEditorSelection(this);
+    final LayoutEditorSelection selectionOps = new LayoutEditorSelection(this);
 
     /** Shifting the page's contents and resizing it (FR-136); reads the hovered square at the moment of a gesture. */
-    private final LayoutEditorReshape reshapeOps = new LayoutEditorReshape(this);
+    final LayoutEditorReshape reshapeOps = new LayoutEditorReshape(this);
 
     // When true, the diagram does not get repainted, i.e. during bulk operations
     boolean pauseRepaint = false;
@@ -353,7 +353,7 @@ public class LayoutEditor extends PositionAwareJFrame
     Deque<Map<String, Object>> previousCaptionsRedo = new ConcurrentLinkedDeque<>();
 
     /** Undo and redo (FR-136). */
-    private final LayoutEditorUndo undoOps = new LayoutEditorUndo(this);
+    final LayoutEditorUndo undoOps = new LayoutEditorUndo(this);
 
     /** The setup as this window opened, for Cancel; null with no session, cleared once the edits are kept. */
     private JSONObject autonomyAsOpened;
@@ -1212,21 +1212,11 @@ public class LayoutEditor extends PositionAwareJFrame
      */
     private boolean pointerOnGrid = false;
 
-    /**
-     * The grip that drags the whole selection: the top right corner of its bounding box, where a left-to-right drag
-     * leaves the pointer; with picking on, every other drag draws a new box.
-     * @return the square, or null when nothing is picked
-     */
-    private int[] selectionHandle()
-    {
-        return this.selection.handle();
-    }
-
     private boolean isSelectionHandle(LayoutLabel label)
     {
         if (label == null) return false;
 
-        int[] handle = selectionHandle();
+        int[] handle = this.selection.handle();
 
         return handle != null && getX(label) == handle[0] && getY(label) == handle[1];
     }
@@ -2478,7 +2468,7 @@ public class LayoutEditor extends PositionAwareJFrame
         }
 
         // The grip last of all, visible even on a picked square.
-        int[] handle = selectionHandle();
+        int[] handle = this.selection.handle();
 
         LayoutLabel grip = handle == null || !this.landingSelection.isEmpty()
             ? null : this.grid.getValueAt(handle[0], handle[1]);
@@ -2638,16 +2628,6 @@ public class LayoutEditor extends PositionAwareJFrame
     public void selectColumn(int x)
     {
         this.selectionOps.selectColumn(x);
-    }
-
-    /**
-     * Picks out everything on the page.
-     *
-     * Delegates to `LayoutEditorSelection.selectAll`.
-     */
-    public void selectAll()
-    {
-        this.selectionOps.selectAll();
     }
 
     /**
@@ -3402,22 +3382,10 @@ public class LayoutEditor extends PositionAwareJFrame
             }
         }
     }
-    /** Whether shiftUp would do anything (`LayoutEditorReshape.canShiftUp`). */
-    public boolean canShiftUp()
-    {
-        return this.reshapeOps.canShiftUp();
-    }
-
     /** Whether the page can grow by this much within MAX_SIZE (`LayoutEditorReshape.roomToGrow`). */
     public boolean roomToGrow(int rows, int columns)
     {
         return this.reshapeOps.roomToGrow(rows, columns);
-    }
-
-    /** Whether shiftLeft would do anything (`LayoutEditorReshape.canShiftLeft`). */
-    public boolean canShiftLeft()
-    {
-        return this.reshapeOps.canShiftLeft();
     }
 
     /** Whether shiftDown would do anything (`LayoutEditorReshape.canShiftDown`). */
@@ -3774,16 +3742,6 @@ public class LayoutEditor extends PositionAwareJFrame
     public boolean canUndo()
     {
         return this.undoOps.canUndo();
-    }
-    
-    /**
-     * Checks if there is any history to redo
-     *
-     * Delegates to `LayoutEditorUndo.canRedo`.
-     */
-    public boolean canRedo()
-    {
-        return this.undoOps.canRedo();
     }
     
     synchronized void snapshotLayout()

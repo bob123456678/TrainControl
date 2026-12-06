@@ -221,7 +221,7 @@ public class testTheEditorTellsAutonomy
 
             assertTrue(ends > at, "the " + method + " item's addShift call does not close");
 
-            assertTrue(menu.substring(at, ends).contains("edit." + predicate + "()"),
+            assertTrue(menu.substring(at, ends).contains("." + predicate + "()"),
                 "the " + method + " item is not greyed by " + predicate + " - a shift greyed by "
                 + "another shift's predicate is offered where it refuses in silence (LE-C1, LE-C9)");
         }
