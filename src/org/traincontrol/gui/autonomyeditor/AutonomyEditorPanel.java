@@ -3063,19 +3063,15 @@ public class AutonomyEditorPanel extends JPanel
     boolean setUsage(TileKey tile, boolean stops, boolean runsThrough)
     {
         // A nameless sensor is named as it becomes a station (FR-120); Cancel or blank changes nothing.
-        if (stops && !session.getStore().isStation(tile) && !hasAName(tile))
+        if (stops && !session.getStore().isStation(tile) && !hasAName(tile) && !askTheNewStationsName(tile))
         {
-            String name = askTheNewStationsName(tile);
-
-            if (name == null) return false;
-
-            session.setPointName(tile, name);
+            return false;
         }
 
         session.setStopsAndRunsThrough(tile, stops, runsThrough);
 
-        // A new station gets its name on the diagram at once, only where it has no caption (OB-310).
-        if (stops && !session.getLabelledStationTiles().contains(tile)) placeLabelFor(tile);
+        // A new station gets its name on the diagram at once (OB-310).
+        if (stops) captionIfNone(tile);
 
         // A demoted sensor keeps its "terminus" flag, read only of stations, and its active state.
 
@@ -3098,10 +3094,10 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Asks a sensor becoming a station for its name (FR-120), again with the reason for an unusable or taken name.
-     * Writes nothing; null for Cancel or a blank name.
+     * Asks a sensor becoming a station for its name (FR-120), again with the reason for an unusable or taken name, and
+     * names it; false for Cancel or a blank name.
      */
-    private String askTheNewStationsName(TileKey tile)
+    private boolean askTheNewStationsName(TileKey tile)
     {
         String prompt = oneOfSeveral ? I18n.f("autosetup.ui.promptNewStationNameAt", describeTile(tile))
             : I18n.t("autosetup.ui.promptNewStationName");
@@ -3112,19 +3108,14 @@ public class AutonomyEditorPanel extends JPanel
         {
             String answer = askForAName.apply(message, typed);
 
-            if (answer == null) return null;
+            if (answer == null || asAName(answer).isEmpty()) return false;
 
-            // No quotes, as `promptName` takes them out
-            String name = answer.replace("\"", "").trim();
+            String refused = nameTheSquare(tile, answer);
 
-            if (name.isEmpty()) return null;
-
-            String refused = whyNotNamed(tile, name);
-
-            if (refused == null) return name;
+            if (refused == null) return true;
 
             message = refused + "  " + prompt;
-            typed = name;
+            typed = asAName(answer);
         }
     }
 
@@ -4218,7 +4209,6 @@ public class AutonomyEditorPanel extends JPanel
         if (name.contains("\""))
         {
             JOptionPane.showMessageDialog(owner(), I18n.t("autosetup.ui.warnQuotesStrippedFromName"));
-            name = name.replace("\"", "");
         }
 
         // A name ending like a builder copy's, or another square's, is refused, and said.
@@ -4233,25 +4223,43 @@ public class AutonomyEditorPanel extends JPanel
      */
     String applyName(TileKey tile, String name)
     {
+        String refused = nameTheSquare(tile, name);
+
+        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
+        // too (MT-246).
+        if (refused == null) setupChanged();
+
+        return refused;
+    }
+
+    /**
+     * Names the square as typed, the one path of every door that names one (OB-578): `asAName`, then `whyNotNamed`.
+     * @return why the name is refused, with nothing written, or null
+     */
+    private String nameTheSquare(TileKey tile, String typed)
+    {
+        String name = asAName(typed);
         String refused = whyNotNamed(tile, name);
 
         if (refused != null) return refused;
 
         // Cannot fail: captions point at the square.
-        session.setPointName(tile, name.trim());
-
-        // A new name goes on the diagram only where the station has no caption (MT-116); `placeCaption` would move one.
-        if (session.getStore().isStation(tile)
-            && !session.getLabelledStationTiles().contains(tile))
-        {
-            placeLabelFor(tile);
-        }
-
-        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
-        // too (MT-246).
-        setupChanged();
+        session.setPointName(tile, name);
+        captionIfNone(tile);
 
         return null;
+    }
+
+    /** A typed name as stored: trimmed, without quotation marks, which the running layout drops. */
+    private static String asAName(String typed)
+    {
+        return typed.replace("\"", "").trim();
+    }
+
+    /** A station's name goes on the diagram only where it has no caption (MT-116): `placeCaption` would move one. */
+    private void captionIfNone(TileKey tile)
+    {
+        if (session.getStore().isStation(tile) && !session.getLabelledStationTiles().contains(tile)) placeLabelFor(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
@@ -6662,8 +6670,8 @@ public class AutonomyEditorPanel extends JPanel
             String name = askForName(question);
             String refused;
 
-            // Asked again on a refusal; a name given earlier in this walk is already stored, so it counts as taken.
-            while (name != null && !name.trim().isEmpty() && (refused = whyNotNamed(tile, name)) != null)
+            // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
+            while (name != null && !asAName(name).isEmpty() && (refused = nameTheSquare(tile, name)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
@@ -6672,17 +6680,6 @@ public class AutonomyEditorPanel extends JPanel
 
             // Cancel stops the walk; Skip skips.
             if (name == null) break;
-
-            if (name.trim().isEmpty()) continue;
-
-            session.setPointName(tile, name.trim());
-
-            // A caption only where it has none (MT-116), as the single rename does.
-            if (session.getStore().isStation(tile)
-                && !session.getLabelledStationTiles().contains(tile))
-            {
-                placeLabelFor(tile);
-            }
         }
 
         selection.clear();
