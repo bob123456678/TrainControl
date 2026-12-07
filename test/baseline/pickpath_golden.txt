@@ -1011,6 +1011,80 @@ Approach (eastbound) > MainPlatform: Edge is occupied: Approach -> MainPlatform
 pick RANDOM: none said PJ mover has no free paths at the moment
 pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
 MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: MainPlatform -> Approach
+== saved-by-3-1-6
+stations 4
+-- alone, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: clear
+Approach (eastbound) > MainPlatform: clear
+-- alone, from MainPlatform
+pick RANDOM: Approach (westbound)
+pick SHORTEST_LENGTH: Approach (westbound) length 0
+MainPlatform > Approach (westbound) > WestEnd: clear
+-- standing, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: clear
+-- standing, from MainPlatform
+pick RANDOM: Approach (westbound)
+pick SHORTEST_LENGTH: Approach (westbound) length 0
+MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: Approach -> WestEnd
+-- long tails, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: clear
+-- long tails, from MainPlatform
+pick RANDOM: Approach (westbound)
+pick SHORTEST_LENGTH: Approach (westbound) length 0
+MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: Approach -> WestEnd
+-- lit, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: clear
+-- lit, from MainPlatform
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+MainPlatform > Approach (westbound) > WestEnd: Expects feedback 16 to be clear
+-- route held, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: clear
+-- route held, from MainPlatform
+pick RANDOM: Approach (westbound)
+pick SHORTEST_LENGTH: Approach (westbound) length 0
+MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: Approach -> WestEnd
+-- fits nowhere, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: trainLength is too long to stop at MainPlatform
+-- fits nowhere, from MainPlatform
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: Approach -> WestEnd
+-- own tail, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: clear
+-- own tail, from MainPlatform
+pick RANDOM: Approach (westbound)
+pick SHORTEST_LENGTH: Approach (westbound) length 0
+MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: Approach -> WestEnd
+-- locked edges, from Approach (eastbound)
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+Approach (eastbound) > BranchPlatform: Edge is occupied: Approach -> BranchPlatform
+Approach (eastbound) > MainPlatform: Edge is occupied: Approach -> MainPlatform
+-- locked edges, from MainPlatform
+pick RANDOM: none said PJ mover has no free paths at the moment
+pick SHORTEST_LENGTH: none said PJ mover has no free paths at the moment
+MainPlatform > Approach (westbound) > WestEnd: Edge is occupied: MainPlatform -> Approach
 == single-switch
 stations 4
 -- alone, from Approach (eastbound)

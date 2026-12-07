@@ -1701,7 +1701,7 @@ public class LayoutEditor extends PositionAwareJFrame
 
             // And the light door (OB-185): only the arrows re-set, no flashing rebuild.
             autonomyPanel.setOnAnnotationsChanged(() -> refreshAutonomyAnnotations());
-
+            autonomyPanel.setOnShowAboveTheNotice(this::showAboveTheNotice);
             autonomyPanel.setOnReveal(new Consumer<
                 TileGraph.TileKey>()
             {
@@ -1987,6 +1987,26 @@ public class LayoutEditor extends PositionAwareJFrame
     public void reveal(TileGraph.TileKey tile)
     {
         reveal(tile, 0);
+    }
+
+    /** Scrolls these squares of the page into view above the notice floating over the diagram, laid out as it is now. */
+    public void showAboveTheNotice(Collection<TileGraph.TileKey> tiles)
+    {
+        validate();
+        sizeTheDiagram();
+        validate();
+        JComponent view = (JComponent) jScrollPane1.getViewport().getView();
+        Rectangle all = null;
+        for (TileGraph.TileKey tile : tiles)
+        {
+            LayoutLabel label = grid != null && layout.getName().equals(tile.getPage()) ? grid.getValueAt(tile.getX(), tile.getY()) : null;
+            if (label == null) continue;
+            Rectangle at = SwingUtilities.convertRectangle(label, new Rectangle(label.getSize()), view);
+            all = all == null ? at : all.union(at);
+        }
+        if (all == null) return;
+        if (autonomyBanner != null && autonomyBanner.isVisible()) all.height += autonomyBanner.getHeight();
+        view.scrollRectToVisible(all);
     }
 
     /** How many times a reveal waits for a freshly opened editor to draw the square, and how long between tries. */

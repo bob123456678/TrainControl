@@ -157,6 +157,13 @@ public class AutonomyEditorPanel extends JPanel
     /** What to do about a finding on another page: open an editor that shows it. */
     private Consumer<TileKey> onJumpToPage;
 
+    private Consumer<Collection<TileKey>> onShowAboveTheNotice;
+    /** @param action scrolls the squares a pick waits for into view above the notice that asks for them */
+    public void setOnShowAboveTheNotice(Consumer<Collection<TileKey>> action)
+    {
+        this.onShowAboveTheNotice = action;
+    }
+
     /** @param action given the square of a finding on another page */
     public void setOnJumpToPage(Consumer<TileKey> action)
     {
@@ -2862,8 +2869,10 @@ public class AutonomyEditorPanel extends JPanel
         highlightedSignals.addAll(tailPicks.keySet());
 
         waitFor(I18n.f("autosetup.ui.promptClickTailCrossed", describeTile(target)));
-
         refresh();
+        // After this turn, once the prompt has its lines (two in German)
+        final List<TileKey> outlined = new ArrayList<>(tailPicks.keySet());
+        if (onShowAboveTheNotice != null) SwingUtilities.invokeLater(() -> onShowAboveTheNotice.accept(outlined));
     }
 
     /**

@@ -453,6 +453,78 @@ public class testTheTailCanBeGivenInTheEditor
     }
 
     /**
+     * The pick scrolls its outlined sensors into view above the prompt floating over the diagram's bottom, however many
+     * lines the prompt takes (two in German at the editor's opening size).
+     *
+     * MUTATION: drop the `onShowAboveTheNotice` call in `AutonomyEditorPanel.armTailPick`, and this fails.
+     */
+    @Test
+    public void testThePickShowsItsSensorsAboveThePrompt() throws Exception
+    {
+        Fixture f = Fixture.open();
+
+        try
+        {
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.openTrain(f.panel, f.tile);
+            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) support.Reflect.get(LayoutEditor.class, f.editor, "jScrollPane1");
+            javax.swing.JComponent band = (javax.swing.JComponent) support.Reflect.get(LayoutEditor.class, f.editor, "autonomyBanner");
+
+            // Short, so the diagram scrolls under the prompt
+            Components.onTheEventThread(() ->
+            {
+                f.editor.setSize(f.editor.getWidth(), 480);
+                f.editor.validate();
+                return null;
+            });
+            pressPick(f, window);
+            List<TileKey> outlined = new ArrayList<>(f.panel.tailPickSquares());
+            pressPick(f, window);
+
+            // The lowest outlined sensor at the diagram's bottom edge, where the prompt floats
+            Components.onTheEventThread(() ->
+            {
+                int bottom = 0;
+                for (TileKey each : outlined)
+                {
+                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class,
+                        f.editor, "grid")).getValueAt(each.getX(), each.getY());
+                    java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
+                        new java.awt.Rectangle(label.getSize()), scroll.getViewport().getView());
+                    bottom = Math.max(bottom, at.y + at.height);
+                }
+                scroll.getViewport().setViewPosition(new java.awt.Point(scroll.getViewport().getViewPosition().x,
+                    Math.max(0, bottom - scroll.getViewport().getHeight())));
+                return null;
+            });
+            pressPick(f, window);
+            Components.drain(8);
+
+            List<String> hidden = Components.onTheEventThread(() ->
+            {
+                List<String> out = new ArrayList<>();
+                java.awt.Rectangle clear = new java.awt.Rectangle(scroll.getViewport().getSize());
+                if (band.isVisible()) clear.height -= band.getHeight();
+                for (TileKey each : f.panel.tailPickSquares())
+                {
+                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class, f.editor, "grid")).getValueAt(each.getX(), each.getY());
+                    java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
+                        new java.awt.Rectangle(label.getSize()), scroll.getViewport());
+                    if (!clear.contains(at)) out.add(each + " at " + at + " outside " + clear);
+                }
+                return out;
+            });
+
+            assertEquals(hidden, new ArrayList<String>(), "outlined sensors not in view above the prompt, view "
+                + Components.onTheEventThread(() -> scroll.getViewport().getViewRect() + " of " + scroll.getViewport().getViewSize()));
+            support.StationDoors.close(window);
+        }
+        finally
+        {
+            f.close();
+        }
+    }
+
+    /**
      * Pick on the Diagram stays pressed in while the pick waits; pressing it again ends the pick and takes the outlines
      * down, and the window stays open (MT-959).
      *

@@ -480,15 +480,18 @@ Tab icons provided by Freepik.
             - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
             - `Station Settings` can now show what's allowed for the locomotives you pick: click the pencil beside `Information for`, over the table, to tick one or more.
             - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
-            - From the track diagram's right-click menu, or the `Train Placement` tab of its `Station Settings`, `Pick on the diagram...` for where a train's tail reaches back to now opens the autonomy editor on that station and waits for your click there.
+            - From the track diagram's right-click menu, or the `Train Placement` tab of its `Station Settings`, `Pick on the Diagram...` for where a train's tail reaches back to now opens the autonomy editor on that station and waits for your click there.
             - `Start Autonomous Operation`, `Execute Timetable`, `Return Home` and sending a train by hand now ask you to close the track diagram's `Station Settings` first, so no run starts while you are changing the setup.
             - The `Maximum train length` box in `Station Settings` and the `Train Length` box on the `Autonomy` tab of `Locomotive Settings` now take only digits, up to five, so a minus sign, a letter or a sixth digit can no longer be typed or pasted, and the `Maximum train length` question from `Ctrl+B` and the right-click menu does the same.
             - The `Home locomotive` list in `Station Settings`, and the list for choosing a station's home, now show the locomotives in alphabetical order.
+            - The message when you add or remove a guard signal now also shows at the top of `Station Settings`, so the window no longer hides it.
+            - A grayed pencil in `Station Settings` now says on its tooltip why it can't be used.
         - Interface
             - The tooltips of `Start Autonomous Operation` and `Graceful Stop` now name their shortcuts, Ctrl+G and Ctrl+Q.
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
             - The address ranges at the top of the `Keyboard` tab now look like one bar, with the chosen range filled in blue, so they no longer look like the keys you press.
+            - `Station Settings` can no longer be made so narrow that its settings are cut off.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the trains did not stop when you pressed `Graceful Stop` right after pressing `Start Autonomous Operation`.

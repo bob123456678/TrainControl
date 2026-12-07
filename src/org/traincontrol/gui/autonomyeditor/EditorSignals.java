@@ -455,7 +455,7 @@ final class EditorSignals
         if (refused != null) return refused;
         String also = alsoGuards(signal, station);
         String name = named(signal, station);
-        editor.say(editor.hint, opening(I18n.f(signalsOf(guard, station).size() == 1 ? guard.set : guard.added,
+        sayAbout(station, opening(I18n.f(signalsOf(guard, station).size() == 1 ? guard.set : guard.added,
             editor.describeTile(station), name), name) + (also == null ? "" : "  " + also));
         if (redraw) editor.refresh();
         // The running layout is what throws a protecting signal.
@@ -472,12 +472,20 @@ final class EditorSignals
     private void removeGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal)
     {
         if (!editor.session.removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
-        editor.say(editor.hint, signalsOf(guard, station).isEmpty()
+        sayAbout(station, signalsOf(guard, station).isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
             : opening(I18n.f(guard.removed, named(signal, station), editor.describeTile(station)), named(signal, station)));
         editor.refresh();
         // The running layout is what throws a protecting signal.
         editor.setupChanged();
+    }
+
+    /** On the editor's line, and on the strip of the station's Station Settings, which covers that line (D399). */
+    private void sayAbout(TileKey station, String notice)
+    {
+        editor.say(editor.hint, notice);
+        StationSettingsWindow settings = editor.stationWindows.openOn(station);
+        if (settings != null) settings.sayOnTheStrip(notice);
     }
 
     /** Which other stations a guard also guards, which it may (red while any of them is claimed); null for none. */

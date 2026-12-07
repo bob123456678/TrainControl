@@ -22,8 +22,9 @@
 # schedule it with whoever owns the test slots; TC_OLD_SETUPS_TRIPS=30 is the full sample, about 50 minutes a build.
 # TC_OLD_SETUPS_ONLY=<part of a setup's name> dumps only the setups it names, and is the way to look again at one.
 #
-# --opens-in: the same worktree trick for core.testASetupFromANewerBuildOpens over test/layouts/saved-by-3-1-0, then the
-# files that build saved are read back by this one.  The 3.0.8 build is the tag `v3_0_8` (it is only renumbered).
+# --opens-in: the same worktree trick for core.testASetupFromANewerBuildOpens over test/layouts/saved-by-3-1-0, and for
+# core.testAGuardSavedByAddressOpensInAnOlderBuild over saved-by-3-1-6, then the files that build saved are read back
+# by this one.  The 3.0.8 build is the tag `v3_0_8` (it is only renumbered).
 
 set -u
 
@@ -89,18 +90,23 @@ status=0
 if [ "$1" = "--opens-in" ]
 then
     copy_in support/Scenario.java
-    copy_in core/testASetupFromANewerBuildOpens.java
 
-    rm -rf "$OTHER/test/layouts/saved-by-3-1-0"
-    cp -r test/layouts/saved-by-3-1-0 "$OTHER/test/layouts/saved-by-3-1-0" || exit 2
+    # Each fixture with the class that opens it
+    for pair in saved-by-3-1-0:testASetupFromANewerBuildOpens saved-by-3-1-6:testAGuardSavedByAddressOpensInAnOlderBuild
+    do
+        fixture="${pair%%:*}"
+        claim="core.${pair#*:}"
+        copy_in "core/${pair#*:}.java"
 
-    rm -rf "$OUT/older-saved"
-    cp -r test/layouts/saved-by-3-1-0 "$OUT/older-saved" || exit 2
+        rm -rf "$OTHER/test/layouts/$fixture" "$OUT/older-$fixture"
+        cp -r "test/layouts/$fixture" "$OTHER/test/layouts/$fixture" || exit 2
+        cp -r "test/layouts/$fixture" "$OUT/older-$fixture" || exit 2
 
-    (cd "$OTHER" && TC_OLDER_SAVES_TO="$OUT/older-saved" TC_SCRATCH="$OTHER_SCRATCH" \
-        sh docs/tools/one.sh core.testASetupFromANewerBuildOpens) || status=1
+        (cd "$OTHER" && TC_OLDER_SAVES_TO="$OUT/older-$fixture" TC_SCRATCH="$OTHER_SCRATCH" \
+            sh docs/tools/one.sh "$claim") || status=1
 
-    TC_OLDER_SAVED="$OUT/older-saved" TC_SCRATCH="$S" sh docs/tools/one.sh core.testASetupFromANewerBuildOpens || status=1
+        TC_OLDER_SAVED="$OUT/older-$fixture" TC_SCRATCH="$S" sh docs/tools/one.sh "$claim" || status=1
+    done
 else
     copy_in support/Scenario.java
     copy_in support/SetupDump.java

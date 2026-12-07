@@ -65,8 +65,8 @@ abstract class StationWindowBase extends JDialog
     /** True while controls are being set from the setup, when their listeners must not act. */
     boolean reading;
 
-    /** What holds the setup now, in words, or null. */
-    private String held;
+    /** What holds the setup now, in words, or null: the strip's text, and a grayed pencil's tooltip. */
+    String held;
 
     /** The width the reason at the top wraps at, for a window that keeps its width; 0 leaves it on one line. */
     int stripWrapsAt;

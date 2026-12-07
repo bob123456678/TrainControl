@@ -1420,7 +1420,7 @@ public class testStationSettingsWindow
 
         assertTrue(heights[1] <= heights[2], "precondition: " + state + ", the least height passes the screen's");
         assertEquals(heights[0], heights[1], state + ": the minimum height a drag stops at (-1 for none)");
-        assertEquals(heights[3], 0, state + ": the width stays free, as before");
+        assertTrue(heights[3] > 0, state + ": no least width (D400)");
 
         return heights[0];
     }
@@ -3256,10 +3256,11 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164).
+     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164), and the pencil
+     * keeps its place as the X shows.
      *
-     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, and this
-     * fails.
+     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, or add the
+     * X to `tools` itself rather than to its `room`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheInformationLinesPencilAndXMatchTheGuardRows() throws Exception
@@ -3272,6 +3273,8 @@ public class testStationSettingsWindow
             Object matrix = support.Reflect.get(StationSettingsWindow.class, window, "matrix");
             java.lang.reflect.Method choose = matrix.getClass().getDeclaredMethod("choose", List.class);
             choose.setAccessible(true);
+            JComponent pick = StationDoors.part(window, "station.trainsForPick", JComponent.class);
+            int before = Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x);
             List<String> measured = Components.onTheEventThread(() ->
             {
                 choose.invoke(matrix, java.util.Collections.singletonList("A"));
@@ -3289,6 +3292,8 @@ public class testStationSettingsWindow
             });
 
             assertEquals(measured.get(0), measured.get(1), "the Information for line against the Exit guard row");
+            assertEquals((int) Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x),
+                before, "the pencil moved as the X showed");
         }
         finally
         {
@@ -8580,6 +8585,149 @@ public class testStationSettingsWindow
             aRunHolds(false);
             support.AskingWindows.closeEveryDialog();
             frozen.putBack();
+        }
+    }
+
+    /**
+     * A guard added or removed in the guard window is said on Station Settings' strip too, "also guards" and all, since the
+     * window covers the editor's line unless the editor is maximized (D399).  By address and the X here; a pick on the
+     * diagram says it through the same `EditorSignals.addGuardSignal`.
+     *
+     * MUTATION: drop the strip's line from `EditorSignals.sayAbout`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardsNoticeShowsInStationSettings() throws Exception
+    {
+        TileKey square = aStation();
+        TileKey other = Components.onTheEventThread(() -> session.getReducer().getPoints().keySet().stream().filter(k ->
+            !k.equals(square) && session.getStore().isStation(k) && session.getStore().getPointName(k) != null).findFirst().get());
+        Components.onTheEventThread(() -> session.addGuard(other, false, session.typedGuard(97, null)));
+        StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
+        String also = Components.onTheEventThread(() -> I18n.f("autosetup.ui.signalAlsoGuards",
+            session.typedGuard(97, null).label(), session.describeTile(other)));
+
+        try (Answering answering = Answering.start(message -> Answering.type("97")))
+        {
+            Components.press(StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            javax.swing.JDialog window = StationDoors.guardWindow();
+            Components.press(Components.onTheEventThread(() ->
+                Components.withText(window, I18n.t("autosetup.ui.optionSignalAddress"))));
+            assertTrue(answering.awaitAsked(1, 10000), "Enter Its Address... asked nothing");
+            Components.settle();
+            String added = StationDoors.said(settings, "station.strip");
+
+            assertTrue(added.endsWith(also), "the strip after the add by address: " + added);
+
+            JList<?> list = Components.onTheEventThread(() -> Components.inside(window.getContentPane(), JList.class));
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                for (int i = 0; i < list.getModel().getSize(); i++)
+                {
+                    if (String.valueOf(list.getModel().getElementAt(i)).contains("97")) list.setSelectedIndex(i);
+                }
+                list.getActionMap().get("removeChosen").actionPerformed(null);
+            });
+            assertTrue(Components.waitFor(() -> !added.equals(StationDoors.said(settings, "station.strip")), 10000),
+                "the strip did not follow the X");
+            assertTrue(StationDoors.said(settings, "station.strip").contains(session.describeTile(square)),
+                "the strip after the X: " + StationDoors.said(settings, "station.strip"));
+            assertTrue(Components.onTheEventThread(() -> Components.named(settings, "station.strip", JComponent.class)
+                .isShowing()), "the strip is not on show");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A pencil grayed by a run says why on its hover, the strip's words (FR-111), and its own once the run ends.
+     *
+     * MUTATION: drop the `getToolTipText` override in `StationSettingsWindow.flat`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAGrayedPencilSaysWhyOnItsHover() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+        String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+
+        try
+        {
+            aRunHolds(true);
+            assertTrue(Components.waitFor(() -> !Components.onTheEventThread(pencil::isEnabled), 10000), "precondition: not gray");
+            assertEquals(Components.onTheEventThread(() -> pencil.getToolTipText()), why, "a grayed pencil's hover");
+            aRunHolds(false);
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(pencil::isEnabled), 10000), "still gray");
+            assertEquals(Components.onTheEventThread(() -> pencil.getToolTipText()), I18n.t("autosetup.ui.stationChange"),
+                "the pencil's hover after the run");
+        }
+        finally
+        {
+            aRunHolds(false);
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * A narrowed window stops at the width it fitted at, so the form keeps its values in view (D400).
+     *
+     * MUTATION: leave the width out of `StationSettingsWindow.holdTheHeight`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testANarrowedWindowKeepsTheWidthItFitted() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+
+        try
+        {
+            int[] widths = Components.onTheEventThread(() ->
+            {
+                int fitted = window.getWidth();
+                window.setSize(fitted - 300, window.getHeight());
+                return new int[] {fitted, window.getWidth(), window.getLayout().preferredLayoutSize(window).width};
+            });
+
+            assertEquals(widths[1], widths[0], "narrowed by 300 px");
+            assertEquals(widths[0], widths[2], "the width it fitted at is not the width it asks");
+        }
+        finally
+        {
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * A locomotive picked under Information for and then renamed leaves the line, so the line and its hover do not name
+     * a train the table no longer answers for.
+     *
+     * MUTATION: drop the `matrix.choose(named)` line in `StationSettingsWindow.askTheRailway`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARenamedLocomotiveLeavesInformationFor() throws Exception
+    {
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        String name = two.get(1).getName();
+
+        try
+        {
+            StationSettingsWindow window = openListing(aStation(), two);
+            pick(window, name);
+            assertTrue(Components.onTheEventThread(() -> model.renameLoc(name, name + " renamed")), "precondition: no rename");
+            StationDoors.press(window, "station.preset." + StationPreset.STATION.name(), message -> Answering.pressAt(0));
+            StationDoors.current(window);
+
+            assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line after the rename");
+            assertNull(lineHover(window), "the hover after the rename");
+            StationDoors.close(window);
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> model.renameLoc(name + " renamed", name));
+            putBackLengths();
         }
     }
 
