@@ -1010,14 +1010,18 @@ public class testTheTailCanBeGivenInTheEditor
 
         static Fixture open(boolean needsAJunction) throws Exception
         {
-            final org.json.JSONObject asFound = session.snapshotSetup();
+            final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.snapshotSetup());
 
-            for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
+            // On the event thread: a findings refresh still posted there reads the lengths
+            SwingUtilities.invokeAndWait(() ->
             {
-                session.setTileLength(square, 1);
-            }
+                for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
+                {
+                    session.setTileLength(square, 1);
+                }
 
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+                ui.rebuildRunningLayoutFromSetup();
+            });
 
             Components.drain(8);
 
