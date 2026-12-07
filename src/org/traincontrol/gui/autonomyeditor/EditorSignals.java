@@ -147,8 +147,9 @@ final class EditorSignals
         {
             List<GuardSignal> paired = signalsOf(guard, station);
 
-            if (at < paired.size()) removeGuardSignal(guard, station, paired.get(at));
-
+            // Asked again at the press: a run may have begun while the window was open
+            if (at >= paired.size() || editor.refusedWhileRunning(dialog)) return;
+            removeGuardSignal(guard, station, paired.get(at));
             show.run();
         });
 
@@ -386,7 +387,7 @@ final class EditorSignals
         String typed = JOptionPane.showInputDialog(window, I18n.t("autosetup.ui.promptSignalAddress"), titleOf(window),
             JOptionPane.PLAIN_MESSAGE);
 
-        if (typed == null) return;
+        if (typed == null || editor.refusedWhileRunning(window)) return;
 
         List<String> notNumbers = new ArrayList<>();
         List<Integer> addresses = new ArrayList<>();

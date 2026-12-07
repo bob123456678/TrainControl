@@ -489,6 +489,78 @@ public class testTheTailCanBeGivenInTheEditor
     }
 
     /**
+     * From the track diagram's Station Settings, the Train tab's Pick on the Diagram hands the pick to the editor as
+     * Unavailable while's does (Adam: "yes, same flow for tail crossed"): the editor opens on the station with the tail
+     * pick waiting, and the track diagram's window closes; a second press meanwhile says nothing.  During a run it
+     * opens nothing and says why.
+     *
+     * MUTATION: have `AutonomyEditorPanel.armTailPick` only jump to the editor (`needsTheGrid`), or the Train tab's
+     * press call `actAlone` rather than `pressPencil`, and this fails.
+     */
+    @Test
+    public void testPickOnTheDiagramFromTheTrackDiagramGoesOnInTheEditor() throws Exception
+    {
+        Fixture f = Fixture.open();
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+
+        try
+        {
+            f.closeTheEditorForTheDiagram();
+            // A bare dispose does not give Edit back as closing the editor does
+            SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+            // The track diagram menu's item for the train
+            Components.onTheEventThread(() ->
+            {
+                ui.trainWindowItem(f.tile).doClick();
+                return null;
+            });
+            window = support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+            javax.swing.AbstractButton pick = support.StationDoors.part(window, "train.tailPick", javax.swing.AbstractButton.class);
+            assertNotNull(pick, "the track diagram's Train tab offers no Pick on the Diagram");
+
+            staging.set(ui, true);
+            List<String> said = support.StationDoors.pressThoughGrayed(pick);
+            Components.drain(8);
+            assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                "Pick on the Diagram during a run did not say why: " + said);
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
+            staging.set(ui, false);
+            final org.traincontrol.gui.autonomyeditor.StationSettingsWindow diagrams = window;
+            assertTrue(Components.waitFor(() -> support.StationDoors.live(diagrams, "train.tailPick"), 10000),
+                "Pick on the Diagram stayed gray after the run");
+
+            // Pressed twice quickly: the second press, with the editor on its way, says nothing
+            javax.swing.AbstractButton live = support.StationDoors.part(window, "train.tailPick", javax.swing.AbstractButton.class);
+            final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    live.doClick();
+                    live.doClick();
+                });
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                {
+                    LayoutEditor opened = (LayoutEditor) open.get(ui);
+                    return opened != null && f.tile.equals(opened.getAutonomyPanel().tailPickFor());
+                }), 15000), "no tail pick waits in an editor");
+                Components.drain(8);
+                assertEquals(answering.asked(), new ArrayList<String>(), "a second press during the hand-over said something");
+            }
+            assertFalse(Components.onTheEventThread(diagrams::isDisplayable), "the track diagram's Station Settings stayed open");
+        }
+        finally
+        {
+            staging.set(ui, false);
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            if (window != null) support.StationDoors.close(window);
+            f.close();
+        }
+    }
+
+    /**
      * Escape in the editor (`putToolsDown`, what its Escape runs) ends the tail pick, and Station Settings, hidden
      * meanwhile, is back with its button up (MT-959, OB-486).
      */

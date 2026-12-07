@@ -1,24 +1,28 @@
 package ui;
 
+import javax.swing.AbstractButton;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
+import support.Answering;
 import support.Components;
 import support.StationDoors;
 
 /**
- * Station Settings' length box and the keyboard (FR-234): its focus ring, a field still being typed in, and Control+Enter
- * (FR-200).  They ask which component has the keyboard, which belongs to the whole desktop, so the class runs in the
+ * Station Settings' length box and the keyboard (FR-234): its focus ring, a field still being typed in, Control+Enter
+ * (FR-200), and a refused length that stops a hand-over to the editor (OB-571).  They ask which component has the keyboard, which belongs to the whole desktop, so the class runs in the
  * serial lane.
  *
  * @author Adam
@@ -133,6 +137,78 @@ public class testTheLengthBoxAndTheKeyboard
         assertFalse(Components.onTheEventThread(window::isShowing), "Control+Enter left the window open");
 
         window = null;
+    }
+
+    /**
+     * From the track diagram, a guard pencil pressed while the length box shows a refused value does not hand over to the
+     * editor: no editor, no "Close the editor first" box, and the value stays to be corrected, keyboard in the box or not.
+     *
+     * MUTATION: drop the `refusesAValue` stop from `AutonomyEditorPanel.handedToTheEditor`, and this fails.
+     */
+    @Test(timeOut = 180000, priority = 2)
+    public void testARefusedLengthStopsAGuardPencilsHandOver() throws Exception
+    {
+        aRefusedLengthStopsTheHandOver("station.exitGuardChange", true);
+        aRefusedLengthStopsTheHandOver("station.exitGuardChange", false);
+    }
+
+    /**
+     * The same for `Pick on the Diagram...` in the Unavailable while list.
+     *
+     * MUTATION: drop the `refusesAValue` stop from `AutonomyEditorPanel.handedToTheEditor`, and this fails.
+     */
+    @Test(timeOut = 180000, priority = 2)
+    public void testARefusedLengthStopsPickOnTheDiagramsHandOver() throws Exception
+    {
+        aRefusedLengthStopsTheHandOver("station.unavailableChoose", true);
+        aRefusedLengthStopsTheHandOver("station.unavailableChoose", false);
+    }
+
+    /** Station Settings from the track diagram, a refused length typed and Enter, then the pencil pressed. */
+    private static void aRefusedLengthStopsTheHandOver(String pencil, boolean withTheKeyboard) throws Exception
+    {
+        final TrainControlUI ui = frozen.ui;
+        final String how = pencil + (withTheKeyboard ? " with the keyboard in the length box" : "");
+        final String editorOpen = I18n.t("autosetup.ui.menuEditorOpen");
+
+        if (window != null) StationDoors.close(window);
+        support.FrozenEditor.dispose(editor);
+        editor = null;
+        // A bare dispose does not give Edit back as closing an editor does
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        Components.onTheEventThread(() ->
+        {
+            Components.withText(ui.buildAutonomyTileMenu(station), I18n.t("autosetup.ui.menuStationSettings")).doClick();
+            return null;
+        });
+        window = StationDoors.showing(StationSettingsWindow.class);
+        StationDoors.current(window);
+
+        try (Answering answering = Answering.start(message -> message.contains(editorOpen) ? Answering.pressAt(0)
+            : Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"))))
+        {
+            if (withTheKeyboard) giveTheKeyboard("station.maxLength");
+            StationDoors.typeAndEnter(window, "station.maxLength", "-5");
+            Components.press(StationDoors.part(window, pencil, AbstractButton.class));
+            // Time for the editor's posted build and the hand-over's callback, had it gone ahead
+            Components.waitFor(() -> Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), 3000);
+            Components.settle();
+
+            assertFalse(answering.asked().stream().anyMatch(each -> each.contains(editorOpen)), how + " showed " + answering.asked());
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), how + " opened the editor");
+            assertNull(StationDoors.guardWindow(), how + " opened the guard window");
+            assertTrue(Components.onTheEventThread(window::isDisplayable), how + " closed the window");
+            assertEquals(Components.onTheEventThread(() -> StationDoors.part(window, "station.maxLength", JTextField.class).getText()),
+                "-5", how + " lost the refused value");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) support.Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            if (window != null) StationDoors.close(window);
+            window = null;
+            frozen.putBack();
+        }
     }
 
     /** Hands a named field the keyboard, the window brought to the front for it; the field. */

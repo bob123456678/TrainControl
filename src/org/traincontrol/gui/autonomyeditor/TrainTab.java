@@ -43,7 +43,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** The widest the train list grows for a long name. */
     static final int TRAIN_WIDTH = 240;
 
-    private final StationWindowBase window;
+    private final StationSettingsWindow window;
     private final AutonomyEditorPanel editor;
 
     private final StationWindowBase.Choice train;
@@ -69,7 +69,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** What the tab last showed, so the watch redraws only when a train moved. */
     private String shown;
 
-    TrainTab(StationWindowBase window)
+    TrainTab(StationSettingsWindow window)
     {
         super(new BorderLayout());
 
@@ -314,9 +314,6 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         tail.add(choice("train.tail.unknown", I18n.t("autosetup.ui.tailCrossedNotKnown"), group, facts.ticked == null,
             !readOnly, () -> editor.recordTailRoad(window.tile, null)));
 
-        // Clicking is the editor's: the track diagram's panel has no grid to be clicked on
-        if (editor.menuOnly) return;
-
         // Pressed in while the pick waits; pressing it again ends the pick (MT-959)
         JToggleButton pick = new JToggleButton(I18n.t("autosetup.ui.menuPickTailCrossed"), RowIcons.pencil(16),
             window.tile.equals(editor.tailPickFor()));
@@ -328,7 +325,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         pick.setEnabled(!readOnly);
         pick.addActionListener(e ->
         {
-            if (!editor.endTailPick(window.tile)) window.actAlone(() -> editor.armTailPick(window.tile));
+            // From the track diagram, the editor opens on this station for the click (`handedToTheEditor`)
+            if (!editor.endTailPick(window.tile)) window.pressPencil(() -> editor.armTailPick(window.tile));
         });
 
         tail.add(pick);

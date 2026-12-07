@@ -18,6 +18,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -416,10 +417,10 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Two quick presses on the guard pencils (a double-click) from the track diagram open the editor once and leave no
-     * message behind it: no modal dialog but the guard window stands over the editor.
+     * Two quick presses on the guard pencils (a double-click) from the track diagram open the editor once and show no
+     * message: no modal dialog but the guard window opens, not even one closed with the track diagram's Station Settings.
      *
-     * MUTATION: drop the `handedOver` return at the top of `StationSettingsWindow.pressGuard`, and this fails.
+     * MUTATION: drop the `handedOver` test from `StationSettingsWindow.pressPencil`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testTwoQuickGuardPencilPressesLeaveNoMessage() throws Exception
@@ -428,20 +429,15 @@ public class testStationSettingsWindow
         TileKey square = aStation();
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
         StationSettingsWindow window = openedFromTheDiagramsMenu(square);
-        try
+        try (ModalsOpened modals = new ModalsOpened())
         {
             Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
             Components.press(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
             assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            Components.settle();
 
-            final StringBuilder wrong = new StringBuilder();
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.awt.Window each : java.awt.Window.getWindows())
-                    if (each.isShowing() && each instanceof javax.swing.JDialog && each != StationDoors.guardWindow()
-                        && ((javax.swing.JDialog) each).isModal()) wrong.append("a modal dialog stands over the editor; ");
-            });
-            assertEquals(wrong.toString(), "", "the second press left a message behind the editor");
+            modals.titles.remove(I18n.t("autosetup.ui.menuPairSignal"));
+            assertEquals(modals.titles.toString(), "[]", "the second press showed a message");
         }
         finally
         {
@@ -476,7 +472,7 @@ public class testStationSettingsWindow
         {
             window = openedFromTheDiagramsMenu(square);
 
-            for (String pencil : new String[] {"station.exitGuardChange", "station.entryGuardChange"})
+            for (String pencil : new String[] {"station.exitGuardChange", "station.entryGuardChange", "station.unavailableChoose"})
             {
                 StationDoors.current(window);
 
@@ -489,6 +485,7 @@ public class testStationSettingsWindow
                 assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
                     pencil + " did not say why during a run: " + said);
                 assertNull(StationDoors.guardWindow(), pencil + " opened the guard window during a run");
+                assertNull(dialogTitled(BLOCKERS), pencil + " opened the Unavailable while list during a run");
                 assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
                     pencil + " opened the editor during a run");
             }
@@ -499,6 +496,319 @@ public class testStationSettingsWindow
             support.AskingWindows.closeEveryDialog();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             if (window != null) StationDoors.close(window);
+        }
+    }
+
+    private static final String BLOCKERS = "autosetup.ui.menuBlockedByPointsTitle";
+
+    /** The titles of the modal dialogs opened while it is open, also one closed again with its owner. */
+    private static final class ModalsOpened implements AutoCloseable
+    {
+        final List<String> titles = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        private final java.awt.event.AWTEventListener seen = event ->
+        {
+            Object source = event.getSource();
+            if (event.getID() == java.awt.event.WindowEvent.WINDOW_OPENED && source instanceof javax.swing.JDialog
+                && ((javax.swing.JDialog) source).isModal()) titles.add(String.valueOf(((javax.swing.JDialog) source).getTitle()));
+        };
+
+        ModalsOpened()
+        {
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(seen, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+        }
+
+        @Override
+        public void close()
+        {
+            java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(seen);
+        }
+    }
+
+    /** Station Settings through the track diagram's menu, with no editor open. */
+    private StationSettingsWindow fromTheDiagramWithNoEditor() throws Exception
+    {
+        closeTheEditor();
+        // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        return openedFromTheDiagramsMenu(aStation());
+    }
+
+    /** The editor a hand-over opened, once its panel has a pick waiting for a click on its grid; else null. */
+    private static AutonomyEditorPanel awaitingAPick() throws Exception
+    {
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        final AutonomyEditorPanel[] waiting = new AutonomyEditorPanel[1];
+        Components.waitFor(() -> (waiting[0] = Components.onTheEventThread(() ->
+        {
+            LayoutEditor opened = (LayoutEditor) open.get(ui);
+            return opened != null && opened.getAutonomyPanel().awaitsAPick() ? opened.getAutonomyPanel() : null;
+        })) != null, 15000);
+        return waiting[0];
+    }
+
+    /**
+     * Opened from the track diagram, Unavailable while's Pick on the Diagram goes on in the editor: it opens on the
+     * station with its Station Settings and waits for the click there, after which the list comes back over that Station
+     * Settings with the square ticked; the track diagram's Station Settings closes (Adam: "finish it for the other
+     * flows").
+     *
+     * MUTATION: have `AutonomyEditorPanel.armBlockerPick` only jump to the editor (`needsTheGrid`), and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickGoesOnInTheEditor() throws Exception
+    {
+        closeTheEditor();
+        TileKey square = aStation();
+        TileKey other = aSecondStation(square);
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(square);
+        final java.util.concurrent.atomic.AtomicInteger lists = new java.util.concurrent.atomic.AtomicInteger();
+
+        try (Answering answering = Answering.start(message -> lists.getAndIncrement() == 0
+            ? Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"))
+            : Answering.press(javax.swing.UIManager.getString("OptionPane.cancelButtonText"))))
+        {
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+            AutonomyEditorPanel own = awaitingAPick();
+
+            assertNotNull(own, "Pick on the Diagram from the track diagram left no pick waiting in an editor");
+            assertFalse(Components.onTheEventThread(() -> own.isFocusedOnSignals()), "the editor waits for a signal instead");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
+
+            javax.swing.SwingUtilities.invokeLater(() -> own.tileClicked(other, session.getGraph().getTiles().get(other), false));
+
+            assertTrue(answering.awaitAsked(2, 10000), "the list did not come back after the pick: " + answering.asked());
+            java.awt.Window over = answering.questions().get(1).owner;
+            assertTrue(over instanceof StationSettingsWindow && over.getOwner() instanceof LayoutEditor,
+                "the list came back over " + over + ", not the editor's Station Settings");
+            assertTrue(Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getBlockingPoints(square).contains(other)),
+                "the click in the editor did not tick the square");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A pencil handing over to the editor closes the track diagram's Station Settings, so only the editor's shows (Adam:
+     * "3 yes").
+     *
+     * MUTATION: drop `here.goAway()` from `AutonomyEditorPanel.handedToTheEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAHandOverClosesTheTrackDiagramsStationSettings() throws Exception
+    {
+        closeTheEditor();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+
+        try
+        {
+            Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            assertNotSame(StationDoors.guardWindow().getOwner(), window, "the guard window is over the track diagram's Station Settings");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * A run that begins inside the editor's posted build refuses the track diagram's hand-over and keeps the window; once
+     * the run ends, the same pencil hands over.
+     *
+     * MUTATION: drop `!editor.parentWindow().anEditorIsOpenOrOnItsWay()` from `StationSettingsWindow.pressPencil`, and
+     * this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARunBegunInsideTheHandOversBuildLeavesThePencilWorking() throws Exception
+    {
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+
+        try
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                Components.onTheEventThread(() ->
+                {
+                    pencil.doClick();
+                    staging.set(ui, true);
+                    return null;
+                });
+                assertTrue(answering.awaitAsked(1, 15000), "the refusal said nothing");
+                Components.settle();
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened");
+                assertTrue(answering.asked().get(0).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    "the refusal did not say why: " + answering.asked());
+                assertNull(StationDoors.guardWindow(), "the guard window opened during a run");
+                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed on a refusal");
+            }
+            Components.onTheEventThread(() ->
+            {
+                staging.set(ui, false);
+                return null;
+            });
+            Components.settle();
+            Components.press(pencil);
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000),
+                "after the run, the pencil of a refused hand-over did nothing");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's window stayed");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                staging.set(ui, false);
+                return null;
+            });
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * An editor closed after it shows but before the hand-over's posted callback runs gets no Station Settings or guard
+     * window over it, and the track diagram's Station Settings stays.
+     *
+     * MUTATION: drop `editor.isDisplayable() && ui.openEditor == editor` from the callback in
+     * `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAnEditorClosedBeforeTheHandOverEndsGetsNoWindow() throws Exception
+    {
+        final StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+        final java.util.concurrent.atomic.AtomicReference<LayoutEditor> closed = new java.util.concurrent.atomic.AtomicReference<>();
+
+        try
+        {
+            // Closed after the editor shows, ahead of its doubly posted reveal, as a close click queued while it builds
+            Components.onTheEventThread(() ->
+            {
+                pencil.doClick();
+                javax.swing.SwingUtilities.invokeLater(() -> javax.swing.SwingUtilities.invokeLater(() ->
+                {
+                    try
+                    {
+                        closed.set((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+                    }
+                    catch (ReflectiveOperationException e)
+                    {
+                        throw new AssertionError(e);
+                    }
+                    if (closed.get() != null) closed.get().dispatchEvent(new java.awt.event.WindowEvent(closed.get(), java.awt.event.WindowEvent.WINDOW_CLOSING));
+                }));
+                return null;
+            });
+            Components.waitFor(() -> StationDoors.guardWindow() != null, 5000);
+            Components.settle();
+            assertNotNull(closed.get(), "no editor was built to close");
+            assertFalse(Components.onTheEventThread(() -> closed.get().isDisplayable() && closed.get().isVisible()), "the editor did not close");
+            javax.swing.JDialog guard = StationDoors.guardWindow();
+            assertNull(guard, "a guard window opened over the closed editor, owner " + (guard == null ? null : guard.getOwner()));
+            assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's window closed though the editor is gone");
+        }
+        finally
+        {
+            if (closed.get() != null) support.FrozenEditor.dispose(closed.get());
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * A second press on Unavailable while's pencil while its pick has the editor on its way from the track diagram does
+     * nothing, leaving no message behind the editor.
+     *
+     * MUTATION: have the Unavailable while pencil call `actAlone` rather than `pressPencil`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testASecondUnavailableWhilePressDuringTheHandOverLeavesNoMessage() throws Exception
+    {
+        closeTheEditor();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        AbstractButton pencil = StationDoors.part(window, "station.unavailableChoose", AbstractButton.class);
+
+        try
+        {
+            Components.press(pencil);
+            assertTrue(Components.waitFor(() -> dialogTitled(BLOCKERS) != null, 10000), "the list did not open");
+            javax.swing.JDialog list = dialogTitled(BLOCKERS);
+
+            try (ModalsOpened modals = new ModalsOpened())
+            {
+                // Pressed again before the editor's posted build runs: queued while the list's own press is still going
+                Components.onTheEventThread(() ->
+                {
+                    Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
+                    javax.swing.SwingUtilities.invokeLater(pencil::doClick);
+                    return null;
+                });
+                assertNotNull(awaitingAPick(), "the pick did not go on in the editor");
+                Components.settle();
+                assertEquals(modals.titles.toString(), "[]", "the second press showed a message");
+            }
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A run begun while the track diagram's Unavailable while list is open: Pick on the Diagram stores none of the ticks,
+     * opens no editor and says why, and the track diagram's Station Settings stays (OB-047; Adam: "it should never be
+     * possible to edit during a run or start a run while editing").  OK takes the same path.
+     *
+     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptBlockingPoints`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickOpensNoEditorOnceARunBegins() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+
+        try (Answering answering = Answering.start(message -> asked.getAndIncrement() == 0
+            ? Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram")) : Answering.pressAt(0)))
+        {
+            // The run begins while the list is up, a square ticked, before Pick on the Diagram is pressed
+            answering.looking(dialog ->
+            {
+                if (!I18n.t(BLOCKERS).equals(dialog.getTitle())) return;
+                aRunHolds(true);
+                Components.inside(dialog.getContentPane(), javax.swing.JCheckBox.class).setSelected(true);
+            });
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+
+            assertTrue(answering.awaitAsked(2, 15000), "Pick on the Diagram during a run said nothing: " + answering.asked());
+            Components.settle();
+            assertTrue(answering.asked().get(1).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                "the refusal did not say why: " + answering.asked());
+            assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getBlockingPoints(aStation())),
+                new java.util.ArrayList<TileKey>(), "a square ticked while the run began was stored");
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
+            assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings closed");
+        }
+        finally
+        {
+            aRunHolds(false);
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+            frozen.putBack();
         }
     }
 
@@ -8160,6 +8470,167 @@ public class testStationSettingsWindow
 
             throw new AssertionError("precondition: no nameless sensor on " + PAGE);
         });
+    }
+
+    /**
+     * A run begun while the editor's guard window is open: its red X and Enter Its Address... change no guard, and the
+     * X says why over the guard window (Adam: "it should never be possible to edit during a run or start a run while
+     * editing").
+     *
+     * MUTATION: drop the run check from the guard window's remove, or from `EditorSignals.pairSignalsByAddress`, and
+     * this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheGuardWindowStoresNothingOnceARunBegins() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() -> session.addGuard(square, false, session.typedGuard(97, null)));
+        final int guards = Components.onTheEventThread(() -> session.getGuards(square, false).size());
+        StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
+        String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+
+        try (Answering answering = Answering.start(message -> message.equals(I18n.t("autosetup.ui.promptSignalAddress"))
+            ? Answering.type("98") : Answering.pressAt(0)))
+        {
+            Components.press(StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            javax.swing.JDialog window = StationDoors.guardWindow();
+            aRunHolds(true);
+
+            // The X from the keyboard, on the chosen row, as a click on it does
+            JList<?> list = Components.onTheEventThread(() -> Components.inside(window.getContentPane(), JList.class));
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                list.setSelectedIndex(0);
+                list.getActionMap().get("removeChosen").actionPerformed(null);
+            });
+            assertTrue(answering.awaitAsked(1, 10000), "the X during a run said nothing");
+            Components.press(Components.onTheEventThread(() ->
+                Components.withText(window, I18n.t("autosetup.ui.optionSignalAddress"))));
+            assertTrue(answering.awaitAsked(3, 10000), "Enter Its Address... during a run said nothing: " + answering.asked());
+            Components.settle();
+
+            assertEquals(answering.asked().get(0), why, "the X during a run did not say why");
+            assertSame(answering.questions().get(0).owner, window, "the X's refusal does not hang off the guard window");
+            assertEquals(answering.asked().get(2), why, "Enter Its Address... during a run did not say why");
+            assertEquals(Components.onTheEventThread(() -> session.getGuards(square, false).size()), Integer.valueOf(guards),
+                "a guard was added or removed during a run");
+        }
+        finally
+        {
+            aRunHolds(false);
+            support.AskingWindows.closeEveryDialog();
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A run begun while a Kept out list of the track diagram's Station Settings is open: OK keeps the list as it was and
+     * says why.
+     *
+     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptTrainList`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrainListStoresNothingOnceARunBegins() throws Exception
+    {
+        TileKey square = aStation();
+        final List<String> kept = java.util.Collections.singletonList(model.getLocList().get(0));
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().setWhichTrains(square, WhichTrains.BLACKLIST, kept);
+            return null;
+        });
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+
+        // The run begins while the list is up, every locomotive chosen, before OK is pressed
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+        {
+            JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
+            if (names == null) return;
+            aRunHolds(true);
+            names.setSelectionInterval(0, names.getModel().getSize() - 1);
+        }))
+        {
+            Components.press(StationDoors.part(window, "station.whichChoose", AbstractButton.class));
+
+            assertTrue(answering.awaitAsked(2, 15000), "OK during a run said nothing: " + answering.asked());
+            Components.settle();
+            assertEquals(answering.asked().get(1), I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING),
+                "OK during a run did not say why");
+            assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getTrainList(square)), kept,
+                "the list chosen while the run began was stored");
+        }
+        finally
+        {
+            aRunHolds(false);
+            putAwayAHandOver(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * No run starts while the track diagram's Station Settings is open (Adam: "it should never be possible to edit
+     * during a run or start a run while editing"): Start Autonomous Operation, Execute Timetable and Return Home each
+     * say to close it, as does the look Start takes again once its worker comes back.
+     *
+     * MUTATION: drop the Station Settings half of `RunGates.whyEditingHoldsARun`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testNoRunStartsWhileTheTrackDiagramsStationSettingsIsOpen() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        String close = I18n.t("autosetup.ui.errorStationSettingsOpen");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            for (String door : new String[] {"startAutonomyActionPerformed", "executeTimetableActionPerformed"})
+            {
+                java.lang.reflect.Method press = Reflect.method(TrainControlUI.class, door, java.awt.event.ActionEvent.class);
+                javax.swing.SwingUtilities.invokeLater(() ->
+                {
+                    try
+                    {
+                        press.invoke(ui, (Object) null);
+                    }
+                    catch (ReflectiveOperationException e)
+                    {
+                        throw new AssertionError(e);
+                    }
+                });
+            }
+            javax.swing.SwingUtilities.invokeLater(ui::requestReturnToHome);
+
+            assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
+            assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(window)),
+                "Start's second look let a run begin with Station Settings open");
+            assertEquals(answering.asked(), Arrays.asList(close, close, close, close), "a start door did not say why");
+            assertFalse(Components.onTheEventThread(() -> model.getAutoLayout().isRunning()), "a run began");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+        }
+    }
+
+    /** A run holding the setup, or none, as a timetable starting does (`stagingFlowActive`). */
+    private static void aRunHolds(boolean holds)
+    {
+        try
+        {
+            Reflect.field(TrainControlUI.class, "stagingFlowActive").set(ui, holds);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Closes what a hand-over from the track diagram may have left open: dialogs, the editor and this window. */
+    private static void putAwayAHandOver(StationSettingsWindow window) throws Exception
+    {
+        support.AskingWindows.closeEveryDialog();
+        support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+        StationDoors.close(window);
     }
 
     /** The window through the Station Settings... item of the menu the diagram builds. */

@@ -1971,8 +1971,14 @@ public class AutonomyEditorPanel extends JPanel
      */
     boolean refusedWhileRunning()
     {
+        return refusedWhileRunning(owner());
+    }
+
+    /** The same, said over the window whose answer is about to be stored. */
+    boolean refusedWhileRunning(Component over)
+    {
         TrainControlUI window = parentWindow();
-        return window != null && window.refuseWhileARunHoldsTheSetup(owner());
+        return window != null && window.refuseWhileARunHoldsTheSetup(over);
     }
 
     /**
@@ -2819,7 +2825,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     void armTailPick(TileKey target)
     {
-        if (needsTheGrid(target)) return;
+        if (handedToTheEditor(target, panel -> panel.armTailPick(target))) return;
 
         Layout running = runningLayout == null ? null : runningLayout.get();
 
@@ -2958,6 +2964,31 @@ public class AutonomyEditorPanel extends JPanel
 
         if (onJumpToPage != null) onJumpToPage.accept(tile);
 
+        return true;
+    }
+
+    /**
+     * Hands a pick to the editor from the track diagram (OB-571), opened on the station with its Station Settings.
+     */
+    boolean handedToTheEditor(TileKey station, Consumer<AutonomyEditorPanel> then)
+    {
+        if (!menuOnly) return false;
+        final TrainControlUI main = parentWindow();
+        final StationSettingsWindow here = stationWindows.openOn(station);
+        if (main == null) return true;
+        // A refused typed value stops it, as Done Editing does, and stays to be corrected
+        if (here != null && here.refusesAValue())
+        {
+            here.showTheRefusal();
+            return true;
+        }
+        if (here != null) here.handedOver = true;
+        main.editorWindows().openAutonomyEditor(station, null, panel ->
+        {
+            if (here != null) here.goAway();
+            panel.openStationSettings(station);
+            then.accept(panel);
+        });
         return true;
     }
 
@@ -3313,9 +3344,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Hands the next click to this station's blocking list (FR-025): one method for both doors into the gesture. */
     void armBlockerPick(TileKey station)
     {
-        // In the deep menu, needsTheGrid jumps to the page instead.
-        if (needsTheGrid(station)) return;
-
+        if (handedToTheEditor(station, panel -> panel.armBlockerPick(station))) return;
         // One-Way Run down first, or it would take the pick's clicks
         putOneWayRunDown();
         blockingFor = station;
