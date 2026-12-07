@@ -450,28 +450,20 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testATwoSidedStationsExitGuardsAreNotNamedForTheEntryGuard() throws Exception
     {
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
+        // The guarded line, its far station now in the middle with a signal and a station beyond it
+        LayoutDiagram page = pageWithTwoSignals();
 
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.put(page, componentType.SIGNAL, 2, 1, 0, 21, 0);
-        Diagrams.feedback(page, 3, 1, 6, 12);
-        Diagrams.put(page, componentType.SIGNAL, 4, 1, 0, 22, 0);
-        Diagrams.feedback(page, 5, 1, 7, 13);
-        wire(page, 2, 1, 21);
-        wire(page, 4, 1, 22);
-        page.setPageId("1");
+        Diagrams.put(page, componentType.SIGNAL, 5, 1, 0, 23, 0);
+        Diagrams.feedback(page, 6, 1, 7, 13);
+        wire(page, 5, 1, 23);
 
-        TileKey station = onMain(3, 1);
+        TileKey station = onMain(4, 1);
 
-        session.open(Arrays.asList(page));
-
-        for (TileKey stop : Arrays.asList(onMain(1, 1), station, onMain(5, 1))) session.setStation(stop, true);
-
-        session.initialize("Guards");
-        session.setPointFlag(onMain(1, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
-        session.setPointFlag(onMain(5, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        openTheGuardedLine(page);
+        session.setStation(onMain(6, 1), true);
+        session.setPointFlag(onMain(6, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
-        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1), onMain(4, 1)));
+        session.setProtectingSignals(station, Arrays.asList(onMain(3, 1), onMain(5, 1)));
 
         assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
 
