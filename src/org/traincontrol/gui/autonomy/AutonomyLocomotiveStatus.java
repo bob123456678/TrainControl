@@ -145,7 +145,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     }
 
     /** Whether findPaths would search now: the layout standing by, with this train on it.  Takes no lock. */
-    public boolean wouldSearch()
+    private boolean wouldSearch()
     {
         return layout != null && locomotive != null && !layout.isAutoRunning()
             && layout.getLocomotiveLocation(locomotive) != null;
@@ -161,10 +161,16 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         return this.layout;
     }
 
-    /** A search's answer, dropped when this card has gone to another running layout since the search began. */
-    public void updateState(Locomotive someLoc, List<List<Edge>> found, Layout searchedOn)
+    /**
+     * A search's answer, dropped when this card has gone to another running layout since the search began; whether the
+     * card wants another: no answer, and findPaths would search now.
+     */
+    public boolean updateState(Locomotive someLoc, List<List<Edge>> found, Layout searchedOn)
     {
-        if (searchedOn == this.layout) updateState(someLoc, found);
+        if (searchedOn != this.layout) return false;
+
+        updateState(someLoc, found);
+        return found == null && wouldSearch();
     }
 
     /** Shows the train on this running layout as a new card would (OB-460); the caller's search fills the routes. */

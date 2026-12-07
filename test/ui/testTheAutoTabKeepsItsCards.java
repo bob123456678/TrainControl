@@ -262,6 +262,57 @@ public class testTheAutoTabKeepsItsCards
     }
 
     /**
+     * A card that never gets an answer, though it would search each time one lands, is asked again only once: its
+     * railway reads as running on the worker and standing by on the event thread, so every search answers null.
+     *
+     * MUTATION: in `searchThenDraw`, pass `again` for `false` on the second pass, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testACardWithNoAnswerIsAskedAgainOnce() throws Exception
+    {
+        AutonomyLocomotiveStatus card = card(alpha);
+        org.traincontrol.automation.Point at = railway().getLocomotiveLocation(alpha);
+        java.util.concurrent.atomic.AtomicInteger searches = new java.util.concurrent.atomic.AtomicInteger();
+
+        Layout split = new Layout(model)
+        {
+            @Override
+            public boolean isAutoRunning()
+            {
+                if (SwingUtilities.isEventDispatchThread()) return false;
+
+                searches.incrementAndGet();
+                return true;
+            }
+
+            @Override
+            public org.traincontrol.automation.Point getLocomotiveLocation(Locomotive loc)
+            {
+                return loc == alpha ? at : null;
+            }
+        };
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                Reflect.set(AutonomyLocomotiveStatus.class, card, "layout", split);
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        ui.repaintAutoLocListLite();
+        quiesce();
+
+        assertTrue(searches.get() >= 2, "precondition: the card was not asked again (" + searches.get() + " searches)");
+        assertFalse(Components.waitFor(() -> searches.get() > 2, 2000), "the card with no answer was asked again "
+            + searches.get() + " times");
+    }
+
+    /**
      * A kept card shows its routes from the top, as a new card does, though it was scrolled down before.
      *
      * MUTATION: in `AutonomyLocomotiveStatus.showOn`, leave out the scroll reset, and this fails.

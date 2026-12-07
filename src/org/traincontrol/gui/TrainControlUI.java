@@ -18102,8 +18102,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     : found.entrySet())
                 {
                     AutonomyLocomotiveStatus card = entry.getKey();
-                    card.updateState(full ? card.getLocomotive() : null, entry.getValue(), searchedOn.get(card));
-                    if (entry.getValue() == null && card.wouldSearch()) unanswered.add(card);
+                    Locomotive train = full ? card.getLocomotive() : null;
+                    if (card.updateState(train, entry.getValue(), searchedOn.get(card))) unanswered.add(card);
                 }
 
                 if (again && !unanswered.isEmpty()) searchThenDraw(unanswered, full, false);
