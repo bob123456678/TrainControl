@@ -1827,7 +1827,7 @@ public class Layout
         return (least + Math.round(Math.random() * (most - least))) * 1000L;
     }
     
-    /** Run claims made, the latest numbering the one that can stand; guarded by stopLock. */
+    /** Run claims made; guarded by stopLock. */
     private int claims;
 
     /**
@@ -1838,10 +1838,7 @@ public class Layout
     {
         return this.claimTheRun(staging) != 0;
     }
-    /**
-     * claimRun's claim, numbered for the door's run to take up: 0 where refused, -1 for a staging flow's claim to plan.
-     * Only that number takes it up, and only while it stands, so a stop before the run starts nothing (OB-576).
-     */
+    /** claimRun's claim, numbered for the door's run to take up (OB-576); 0 where refused, -1 for a staging plan. */
     public int claimTheRun(boolean staging)
     {
         synchronized (this.stopLock)
@@ -1857,10 +1854,7 @@ public class Layout
         }
     }
 
-    /**
-     * Takes up the door's claim `claim` while it stands (no stop and no newer claim since), or for 0 claims now; false
-     * if not, said where the railway is busy.
-     */
+    /** Takes up the door's claim `claim` while no stop or newer claim came since, or for 0 claims now; false if not. */
     private boolean takeTheClaim(int claim)
     {
         final boolean now;

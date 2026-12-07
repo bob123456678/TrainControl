@@ -1673,30 +1673,19 @@ public class testNoSetupEditDuringARun
     @Test
     public void testAStopInStartsGapLeavesItsRunNothingToTakeUp() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        onAPoweredWindow(ui ->
+        onAnAnsweredWindow(ui ->
         {
             final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
             final boolean[] claimed = new boolean[1];
 
-            answeringAll(ui, going);
-            try
-            {
-                inStartsGap(ui, railway::stopGracefully);
-                assertFalse(railway.isRunning(), "Start's run started after a stop made before it took up its claim");
+            inStartsGap(ui, railway::stopGracefully);
+            assertFalse(railway.isRunning(), "Start's run started after a stop made before it took up its claim");
 
-                inStartsGap(ui, () ->
-                {
-                    railway.stopGracefully();
-                    claimed[0] = railway.claimRun(false);
-                });
-            }
-            finally
+            inStartsGap(ui, () ->
             {
-                going.set(false);
-            }
-
+                railway.stopGracefully();
+                claimed[0] = railway.claimRun(false);
+            });
             assertTrue(claimed[0], "precondition: another door could not claim the railway after the stop");
             assertEquals(((java.util.concurrent.atomic.AtomicInteger) Reflect.get(
                 org.traincontrol.automation.Layout.class, railway, "locomotiveThreads")).get(), 0,
@@ -1714,62 +1703,62 @@ public class testNoSetupEditDuringARun
     @Test
     public void testAProgramsRunAfterAStopInStartsGapIsItsOwn() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        onAPoweredWindow(ui ->
+        onAnAnsweredWindow(ui ->
         {
             final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
             final boolean[] ran = new boolean[1];
 
+            inStartsGap(ui, () ->
+            {
+                railway.stopGracefully();
+                railway.runLocomotives();
+                ran[0] = railway.isAutoRunning();
+            });
+            assertTrue(ran[0], "a program's run after the stop took up Start's stopped claim and started nothing");
+        });
+    }
+
+    /** Runs `claim` on a powered window that answers every dialog meanwhile. */
+    private static void onAnAnsweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+        onAPoweredWindow(ui ->
+        {
             answeringAll(ui, going);
             try
             {
-                inStartsGap(ui, () ->
-                {
-                    railway.stopGracefully();
-                    railway.runLocomotives();
-                    ran[0] = railway.isAutoRunning();
-                });
+                claim.run(ui);
             }
             finally
             {
                 going.set(false);
             }
-
-            assertTrue(ran[0], "a program's run after the stop took up Start's stopped claim and started nothing");
         });
     }
 
     /** Presses Start, runs `inTheGap` while its run is held before taking up its claim, then waits for that run. */
     private static void inStartsGap(TrainControlUI ui, Held inTheGap) throws Exception
     {
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
 
         TrainControlUI.beforeStartsRunTakesItsClaim = () ->
         {
-            held.countDown();
-            try
-            {
-                go.await(10, java.util.concurrent.TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            held.set(true);
+            Settle.until(go::get, 10000);
         };
 
         try
         {
             SwingUtilities.invokeAndWait(() -> press(ui, "startAutonomyActionPerformed"));
-            assertTrue(held.await(10, java.util.concurrent.TimeUnit.SECONDS), "precondition: Start's run did not come"
-                + " to take up its claim");
+            assertTrue(Settle.until(held::get, 10000), "precondition: Start's run did not come to take up its claim");
             inTheGap.run();
         }
         finally
         {
             TrainControlUI.beforeStartsRunTakesItsClaim = null;
-            go.countDown();
+            go.set(true);
         }
 
         assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays
