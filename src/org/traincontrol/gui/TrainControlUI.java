@@ -17038,7 +17038,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 final Layout running = this.model.getAutoLayout();
                 final int stopsAtPress = running.stopsOrdered();
                 final int gracefulAtPress = running.gracefulStops();
-                if (!running.claimRun(false))
+                final int claim = running.claimTheRun(false);
+                if (claim == 0)
                 {
                     JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
                     this.executeTimetable.setEnabled(true);
@@ -17055,7 +17056,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             // graceful stop is not a failure and is not reported.
                             final Runnable hook = beforeATimetableRuns;
                             if (hook != null) hook.run();
-                            final boolean completed = running.executeTimetable(stopsAtPress, gracefulAtPress);
+                            final boolean completed = running.executeTimetable(stopsAtPress, gracefulAtPress, claim);
                             final int stoppedAt = running.getUnfinishedTimetablePathIndex();
 
                             if (!completed && !this.gracefulStopRequested)
@@ -17162,7 +17163,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         if (editorCame[0]) return;
 
                         // Claimed in one step with the railway's own check: another door may have claimed it since.
-                        if (!starting.claimRun(false))
+                        final int claim = starting.claimTheRun(false);
+                        if (claim == 0)
                         {
                             sayWhyStartIsRefused(asked, starting);
                             return;
@@ -17185,7 +17187,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 try
                                 {
                                     if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
-                                    starting.runLocomotives();
+                                    starting.runLocomotives(claim);
                                 }
                                 finally
                                 {
