@@ -14908,8 +14908,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // Settled here: the loop counter is not effectively final.
                 final String newName = String.format(proposedName, i);
 
-                if (refuseWhileEditorOpen()) return;
-
                 javax.swing.SwingUtilities.invokeLater(() ->
                 {
                     // Checked on the EDT right before constructing: on the worker, two quick clicks opened two editors.

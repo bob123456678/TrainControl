@@ -203,11 +203,8 @@ public class testTheRefusalsAreAskedAtTheDoors
             "renaming, duplicating, adding and moving pages move what the setup and the editor both point at"},
         {"    void combineLinkedPages(", SETUP + "|" + EDITOR,
             "combining rewrites several pages into one"},
-        {"private void AddRouteButtonActionPerformed(", EDITOR,
-            "a route is part of the diagram the editor holds"},
-        {"    public void editRoute(String routeName)", EDITOR + "|refuseWhileEditorOpen(askedFrom)",
-            "the same, from the other door - and this one asks from a worker thread, which is why the "
-            + "refusal posts its dialog rather than showing it; first over the window it was asked from"},
+        // Not Add Route or Edit Route: routes are not the setup (Adam: "Allow the route editor while the autonomy editor
+        // is open, since the other order already works").
         {"public void doSync(", AUTONOMY,
             "a Central Station sync replaces the databases underneath a running railway"},
         {"    boolean writeNameAndAddress(Component source, Locomotive l,", AUTONOMY,
