@@ -525,6 +525,15 @@ public class testStationSettingsWindow
         }
     }
 
+    /** Station Settings through the track diagram's menu, with no editor open. */
+    private StationSettingsWindow fromTheDiagramWithNoEditor() throws Exception
+    {
+        closeTheEditor();
+        // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        return openedFromTheDiagramsMenu(aStation());
+    }
+
     /** The editor a hand-over opened, once its panel has a pick waiting for a click on its grid; else null. */
     private static AutonomyEditorPanel awaitingAPick() throws Exception
     {
@@ -623,10 +632,8 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testARunBegunInsideTheHandOversBuildLeavesThePencilWorking() throws Exception
     {
-        closeTheEditor();
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
         final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
-        final StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        final StationSettingsWindow window = fromTheDiagramWithNoEditor();
         final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
 
         try
@@ -641,11 +648,11 @@ public class testStationSettingsWindow
                 });
                 assertTrue(answering.awaitAsked(1, 15000), "the refusal said nothing");
                 Components.settle();
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened");
                 assertTrue(answering.asked().get(0).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
                     "the refusal did not say why: " + answering.asked());
-                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened");
-                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed on a refusal");
                 assertNull(StationDoors.guardWindow(), "the guard window opened during a run");
+                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed on a refusal");
             }
             Components.onTheEventThread(() ->
             {
@@ -665,9 +672,7 @@ public class testStationSettingsWindow
                 staging.set(ui, false);
                 return null;
             });
-            support.AskingWindows.closeEveryDialog();
-            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
-            StationDoors.close(window);
+            putAwayAHandOver(window);
         }
     }
 
@@ -681,9 +686,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testAnEditorClosedBeforeTheHandOverEndsGetsNoWindow() throws Exception
     {
-        closeTheEditor();
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
-        final StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        final StationSettingsWindow window = fromTheDiagramWithNoEditor();
         final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
         final java.util.concurrent.atomic.AtomicReference<LayoutEditor> closed = new java.util.concurrent.atomic.AtomicReference<>();
 
@@ -717,10 +720,8 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
             if (closed.get() != null) support.FrozenEditor.dispose(closed.get());
-            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
-            StationDoors.close(window);
+            putAwayAHandOver(window);
         }
     }
 
@@ -8475,6 +8476,14 @@ public class testStationSettingsWindow
 
             throw new AssertionError("precondition: no nameless sensor on " + PAGE);
         });
+    }
+
+    /** Closes what a hand-over from the track diagram may have left open: dialogs, the editor and this window. */
+    private static void putAwayAHandOver(StationSettingsWindow window) throws Exception
+    {
+        support.AskingWindows.closeEveryDialog();
+        support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+        StationDoors.close(window);
     }
 
     /** The window through the Station Settings... item of the menu the diagram builds. */
