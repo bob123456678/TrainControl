@@ -69,6 +69,9 @@ public class testTheAutonomyEditorsTriageNotes
         support.FrozenEditor.dispose(editor);
 
         editor = null;
+        java.util.Set<String> pages = excluded();
+        pages.clear();
+        pages.addAll(asLoaded);
     }
 
     @AfterClass(alwaysRun = true)
@@ -1395,6 +1398,8 @@ public class testTheAutonomyEditorsTriageNotes
     @Test(timeOut = 120000)
     public void testAGuardOnAnotherPageNamesItsPage() throws Exception
     {
+        // Its copies are on pages the snapshot excludes, which a row leaves out (MT-1156)
+        excluded().clear();
         TileKey station = stations().get(0);
         TileKey here = signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) == 1).findFirst().orElse(null);
         TileKey there = aSignalOnAnotherPage();
@@ -1403,17 +1408,7 @@ public class testTheAutonomyEditorsTriageNotes
         assertNotNull(there, "precondition: no signal with an address on another page");
         Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
 
-        StationSettingsWindow window = StationDoors.open(panel, station);
-        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-        javax.swing.JList<?> list = Components.inside(guard, javax.swing.JList.class);
-        List<String> rows = Components.onTheEventThread(() ->
-        {
-            List<String> out = new ArrayList<>();
-
-            for (int i = 0; i < list.getModel().getSize(); i++) out.add(String.valueOf(list.getModel().getElementAt(i)));
-
-            return out;
-        });
+        List<String> rows = guardRows(station);
 
         int address = drawnAt(here).getAddress();
         assertEquals(rows, java.util.Arrays.asList(more == 0 ? row(here, session.describeTile(here))
@@ -1430,11 +1425,10 @@ public class testTheAutonomyEditorsTriageNotes
     @Test(timeOut = 180000)
     public void testAGuardOnSeveralPagesNamesItsOwnPageAndCountsTheRest() throws Exception
     {
+        // Its copies are on pages the snapshot excludes, which a row leaves out (MT-1156)
+        excluded().clear();
         TileKey station = stations().get(0);
-        // The signal on the most squares, two or more on this page: Signal 81 on the live layout
-        TileKey signal = signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) > 1)
-            .max(java.util.Comparator.comparingLong(k -> carrying(drawnAt(k), null)))
-            .orElseThrow(() -> new AssertionError("precondition: no signal is on two squares of " + PAGE));
+        TileKey signal = mostCopied();
         List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
         java.util.Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
         pages.put(PAGE, new ArrayList<>());
@@ -1463,6 +1457,76 @@ public class testTheAutonomyEditorsTriageNotes
         {
             assertTrue(Components.onTheEventThread(() -> panel.isOutlined(one)), one + " is not outlined as the guard's");
         }
+    }
+
+    /**
+     * A guard's row names and counts only squares on pages in autonomy (Adam: "only name pages with active autonomy
+     * (i.e. not excluded)"); one only on excluded pages reads as not on the diagram (MT-1156).
+     *
+     * MUTATION: drop the `removeIf` over the excluded pages in `EditorSignals.describe`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardRowLeavesOutPagesExcludedFromAutonomy() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey signal = mostCopied();
+        TileKey there = aSignalOnAnotherPage();
+        List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
+        java.util.Set<String> left = new java.util.LinkedHashSet<>();
+        List<String> here = new ArrayList<>();
+        for (TileKey one : all)
+        {
+            if (PAGE.equals(one.getPage())) here.add(session.describeTile(one));
+            else left.add(one.getPage());
+        }
+
+        assertNotNull(there, "precondition: no signal with an address on another page");
+        assertFalse(left.isEmpty(), "precondition: the signal is on no other page");
+        left.add(there.getPage());
+        Components.onTheEventThread(() ->
+        {
+            session.setProtectingSignals(station, java.util.Arrays.asList(signal, there));
+            excluded().addAll(left);
+            return null;
+        });
+
+        assertEquals(guardRows(station), java.util.Arrays.asList(row(signal, I18n.andJoined(here)),
+            I18n.f("autosetup.ui.signalListEntryOffDiagram", drawnAt(there).getAddress())), "the guard rows");
+    }
+
+    /** The store's excluded pages, changed in place: un-excluding through the store marks a page kept despite repeats. */
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<String> excluded() throws Exception
+    {
+        java.util.Set<String> pages = (java.util.Set<String>) support.Reflect.get(
+            org.traincontrol.automationui.AutonomyCompanionStore.class, session.getStore(), "excludedPages");
+        if (asLoaded == null) asLoaded = new java.util.LinkedHashSet<>(pages);
+        return pages;
+    }
+
+    /** The snapshot's excluded pages (2, 3 and 4), put back after every claim. */
+    private static java.util.Set<String> asLoaded;
+
+    /** The signal on the most squares, two or more on this page: Signal 81 on the live layout. */
+    private static TileKey mostCopied()
+    {
+        return signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) > 1)
+            .max(java.util.Comparator.comparingLong(k -> carrying(drawnAt(k), null)))
+            .orElseThrow(() -> new AssertionError("precondition: no signal is on two squares of " + PAGE));
+    }
+
+    /** The rows of the station's Exit Guard Signal window, opened from its Station Settings. */
+    private List<String> guardRows(TileKey station) throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, station);
+        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+        javax.swing.JList<?> list = Components.inside(guard, javax.swing.JList.class);
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < list.getModel().getSize(); i++) out.add(String.valueOf(list.getModel().getElementAt(i)));
+            return out;
+        });
     }
 
     private static String row(TileKey signal, String where)

@@ -75,13 +75,12 @@ final class StationMatrixPanel extends JPanel
         heading.add(Box.createHorizontalStrut(4));
         heading.add(mark(I18n.t("autosetup.ui.stationMatrixHelp")));
         heading.setAlignmentX(LEFT_ALIGNMENT);
-        // The last icon flush with the table's right edge: the pencil while General shows, else the X (D385)
+        // The pencil and X padded and spaced as the guard rows' (MT-1164)
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         tools.setOpaque(false);
         tools.add(pick);
         tools.add(gap);
         tools.add(back);
-        for (JButton each : new JButton[] {pick, back}) each.setMargin(new Insets(3, 3, 3, 0));
         chosenLine.setName("station.trainsFor");
         chosenLine.setFont(UiStyle.TEXT_FONT);
         chosenLine.setHorizontalAlignment(JLabel.RIGHT);

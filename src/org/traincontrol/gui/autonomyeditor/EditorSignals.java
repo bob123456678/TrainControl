@@ -509,6 +509,8 @@ final class EditorSignals
         Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
         pages.put(station.getPage(), new ArrayList<>());
         List<TileKey> all = editor.session.squaresOf(signal);
+        // Pages left out of autonomy are neither named nor counted (MT-1156)
+        all.removeIf(one -> editor.session.getStore().getExcludedPages().contains(one.getPage()));
         for (TileKey one : all) pages.computeIfAbsent(one.getPage(), page -> new ArrayList<>()).add(editor.describeTile(one));
         pages.values().removeIf(List::isEmpty);
         String row = I18n.f("autosetup.ui.signalListEntryOffDiagram", signal.label());

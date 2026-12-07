@@ -3238,6 +3238,47 @@ public class testStationSettingsWindow
     }
 
     /**
+     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164).
+     *
+     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheInformationLinesPencilAndXMatchTheGuardRows() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+
+        try
+        {
+            // A train chosen, so the X shows
+            Object matrix = support.Reflect.get(StationSettingsWindow.class, window, "matrix");
+            java.lang.reflect.Method choose = matrix.getClass().getDeclaredMethod("choose", List.class);
+            choose.setAccessible(true);
+            List<String> measured = Components.onTheEventThread(() ->
+            {
+                choose.invoke(matrix, java.util.Collections.singletonList("A"));
+                window.validate();
+                List<String> out = new java.util.ArrayList<>();
+                for (String[] pair : new String[][] {{"station.trainsForPick", "station.trainsForBack"},
+                    {"station.exitGuardChange", "station.exitGuardReset"}})
+                {
+                    JComponent pencil = Components.named(window, pair[0], JComponent.class);
+                    JComponent x = Components.named(window, pair[1], JComponent.class);
+                    int gap = javax.swing.SwingUtilities.convertPoint(x, 0, 0, pencil).x - pencil.getWidth();
+                    out.add(pencil.getInsets() + " " + x.getInsets() + " gap " + gap);
+                }
+                return out;
+            });
+
+            assertEquals(measured.get(0), measured.get(1), "the Information for line against the Exit guard row");
+        }
+        finally
+        {
+            StationDoors.close(window);
+        }
+    }
+
+    /**
      * The station's picture always shows what any train may do (D339), the X puts the table back to General, and so
      * does closing the window (D338).
      *
