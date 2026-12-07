@@ -1555,6 +1555,35 @@ public class testRoutes
     }
 
     /**
+     * A program using the Java API reads the locomotive lines typed in capitals, and an autoloc condition typed in
+     * capitals, in the default language and under Turkish (D387, MT-1184).
+     *
+     * MUTATION: match `locspeed,` without lowercasing in `RouteCommand.parseLine`, and this fails in the default
+     * language.
+     */
+    @Test
+    public void testTheApiReadsCapitalizedLocomotiveLinesInAnyLanguage() throws Exception
+    {
+        Callable<Object> check = () ->
+        {
+            for (String line : new String[] {"locspeed,Big Boy,40,2", "locfunc,Big Boy,3,1", "autoloc,Big Boy,5,0",
+                "locdir,Big Boy,backward"})
+            {
+                int comma = line.indexOf(',');
+                String typed = line.substring(0, comma).toUpperCase(java.util.Locale.ROOT) + line.substring(comma);
+                assertEquals(RouteCommand.fromLine(typed, false), RouteCommand.fromLine(line, false), typed);
+            }
+
+            assertEquals(NodeExpression.toTextRepresentation(NodeExpression.fromTextRepresentation(
+                "AUTOLOC,Big Boy,5,0\nAND\nAutoLoc,Big Boy,6", null), null), "autoloc,Big Boy,5,0\nAND\nautoloc,Big Boy,6");
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /**
      * The accessory names and lines the program builds read back under a Turkish language setting (D384, FR-328).
      *
      * MUTATION: lowercase with the default locale in `Accessory.accessoryTypeToPrettyString`, and this fails;
