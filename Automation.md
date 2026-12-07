@@ -108,7 +108,7 @@ A layout is ready to run once three things are done: the diagram matches the tra
 
 **Optional, when you want them:**
 
-- **Guard signals.** In a station's `Station Settings`, `Exit guard signal` keeps signals at red while a train stands there or is on its way, and turns them green as a train leaves; `Entry guard signal` turns them red when a train arrives. The pencil beside each picks the signals. Guard signals are for looks and an extra layer of safety: autonomy stops trains on their sensors either way.
+- **Guard signals.** In a station's `Station Settings`, `Exit guard signal` keeps signals at red while a train stands there or is on its way, and turns them green as a train leaves; `Entry guard signal` turns them red when a train arrives. A station trains reach from both ends can have an exit guard signal at each end: an arriving train passes the one it comes in by at green, and that signal turns red once the train has stopped. The pencil beside each picks the signals. Guard signals are for looks and an extra layer of safety: autonomy stops trains on their sensors either way.
 - **Exclusions.** Keep trains off what they should not use:
     - Click track to make it one way or close it (or use `Trains May Depart...`).
     - Leave a whole page out with `Exclude Page`.

@@ -491,6 +491,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Station Settings` could still grow one line taller after it appeared when a table cell answered differently for the two sides.
             - Fixed a bug where TrainControl could stop responding for a moment when the locomotive list on the `Autonomy` tab refreshed while routes were being worked out or set.
             - Fixed a bug where the pencil beside `Exit guard signal` or `Entry guard signal` opened only the autonomy editor, without the guard signal window, when you opened `Station Settings` from the track diagram.
+            - Fixed a bug where an `Exit guard signal` stayed green over a train that had come into its station past it, when trains arrived at that station from both ends in autonomy.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
         - Interface

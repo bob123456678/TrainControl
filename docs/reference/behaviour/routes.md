@@ -100,8 +100,9 @@ stays red while either is claimed. Only while trains are being run, so arranging
 claimed edge by edge. So a train leaving by its station's exit signal turns it green as it goes (OB-315), and it stays
 green while that edge is held. A guard that routes to other stations cross is turned green the same way, over a train
 standing at its station. A guard on a way INTO its station (a home signal) is turned green by the arriving route on its
-last edge and stays green over the train once it stands there; one an edge further out is turned green by its edge and
-stays green through the approach (OB-340). Adam's ruling is that a signal a path crosses and a signal protecting a
+last edge; one an edge further out is turned green by its edge and stays green through the approach (OB-340). Once the
+arrival gives its route back its station's guards are asked again, so a guard the train came in past turns RED over it;
+a station taking arrivals from both sides can so have an exit guard at each end, and a departure greens both (OB-340). Adam's ruling is that a signal a path crosses and a signal protecting a
 station are two different signals on a railway wired as he intends; the signal on the way in is the entry guard's. The
 runtime does not choose between a route and protection; the editor's notices say which case a guard is in.
 
@@ -122,7 +123,7 @@ commands one of them itself its own setting stands.
   and its guards are asked again at once; with them on, at the next change of occupancy at a platform they guard, or
   when the run's track is given back, so a shared guard can stay GREEN over a train at its other platform until then.
 - The rule is general: a signal any active path holds GREEN is not turned red under it, so a home signal an edge further
-  out stays GREEN through the approach, and over the train once it stands there until that station next changes.
+  out stays GREEN through the approach, until the arrival gives its route back.
 - The guards are set GREEN before the train is given its speed, commanded, not confirmed: they are not among the
   accessories `Layout.validatePathActuation` waits for, so a departure that fails that check leaves them green while it
   waits and red once its route is given back.

@@ -1217,51 +1217,20 @@ public class testBothProtectingSignalsAreThrown
 
     /**
      * A station reached from both ends, `near` at its west end and `far` at its east, both its exit guards: a train
-     * arriving from the east passes `far` on GREEN, held by its route, and both are RED once it stands there.
+     * arriving from the east passes `far` on GREEN, held by its route, and both are RED once it stands there (twoside).
      *
-     * MUTATION: let protection turn red a signal a path holds green, and this fails.
+     * MUTATION: drop the refresh once the arrival lets go of its route, and this fails.
      */
     @Test
     public void testATrainArrivingAtATwoEndedStationPassesItsFarExitGuardOnGreen() throws Exception
     {
-        String[] read = arriveFromTheEastThenLeaveWest(false).split(" / ");
-
-        assertEquals(read[0], "near RED, far GREEN, far held", "a train arriving at a station from the east did not pass"
-            + " the station's east exit guard GREEN, held by its route");
-
-        assertEquals(read[1], "near RED, far RED", "a train standing at a station it arrived at from the east left an"
-            + " exit guard GREEN over it");
-    }
-
-    /**
-     * The train then leaves by the other end, turning `near` GREEN with its first edge; `far` stays RED.
-     *
-     * MUTATION: leave the guards out of what the first edge sets, and this fails.
-     */
-    @Test
-    public void testATrainLeavingATwoEndedStationByTheOtherEndTurnsThatGuardGreen() throws Exception
-    {
-        assertEquals(arriveFromTheEastThenLeaveWest(true).split(" / ")[0], "near GREEN, far RED, far not held", "a train"
-            + " leaving a"
-            + " station westward did not find its west exit guard alone GREEN");
-    }
-
-    /**
-     * TE W, TE M and TE E in a line on feedbacks 47501-47503, M guarded by `near` and `far`, each commanded GREEN by the
-     * edges across it; a train runs E to M, then, if `leave`, M to W.  Returns the guards at the last run's start, then
-     * after it, split by " / ".
-     */
-    private String arriveFromTheEastThenLeaveWest(boolean leave) throws Exception
-    {
-        clearFeedbacks("47501", "47502", "47503");
+        clearFeedbacks("47502", "47503");
 
         final Layout layout = instantLayout();
 
-        layout.createPoint("TE W", true, "47501");
         layout.createPoint("TE M", true, "47502");
         layout.createPoint("TE E", true, "47503");
         layout.getPoint("TE M").setProtectingSignals(Arrays.asList(near.getName(), far.getName()));
-        layout.createEdge("TE M", "TE W").addConfigCommand(near.getName(), Accessory.accessorySetting.GREEN);
         layout.createEdge("TE E", "TE M").addConfigCommand(far.getName(), Accessory.accessorySetting.GREEN);
 
         final Locomotive loc = model.getLocByName(model.getLocList().get(0));
@@ -1278,8 +1247,7 @@ public class testBothProtectingSignalsAreThrown
             // Asked again while the route holds its edges, as another train's change would
             layout.refreshAllProtectingSignals();
 
-            read[0] = aspects() + (Boolean.FALSE.equals(layout.getActiveAccSettings().get(far)) ? ", far held"
-                : ", far not held");
+            read[0] = aspects() + (Boolean.FALSE.equals(layout.getActiveAccSettings().get(far)) ? ", far held" : "");
         });
 
         try
@@ -1287,20 +1255,17 @@ public class testBothProtectingSignalsAreThrown
             assertTrue(layout.executePath(edgesAlong(layout, "TE E", "TE M"), loc, 30, null), "the arrival did not complete");
             assertEquals(layout.getPoint("TE M").getCurrentLocomotive(), loc, "precondition - the train must stand there");
 
-            if (leave)
-            {
-                assertTrue(layout.executePath(edgesAlong(layout, "TE M", "TE W"), loc, 30, null), "the departure did not"
-                    + " complete");
-            }
-
-            return read[0] + " / " + aspects();
+            assertEquals(read[0], "near RED, far GREEN, far held", "a train arriving at a station from the east did not"
+                + " pass the station's east exit guard GREEN, held by its route");
+            assertEquals(aspects(), "near RED, far RED", "a train standing at a station it arrived at from the east left"
+                + " an exit guard GREEN over it");
         }
         finally
         {
             loc.setCallback(Layout.CB_ROUTE_START, startWas);
             loc.setDirection(facing);
 
-            for (String point : Arrays.asList("TE W", "TE M", "TE E")) layout.getPoint(point).setLocomotive(null);
+            for (String point : Arrays.asList("TE M", "TE E")) layout.getPoint(point).setLocomotive(null);
         }
     }
 

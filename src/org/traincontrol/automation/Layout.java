@@ -6900,6 +6900,8 @@ public class Layout
             this.turnedPartWay.remove(loc);
             this.clearedEdges.remove(loc);
             this.releasedEarly.remove(loc);
+            // Its route no longer holds the station's guards, so one it came in past turns RED over the train.
+            this.refreshProtectingSignal(arrived);
 
             // Now the train may be moved onto the copy it faces: after the unlock, inside the monitor.
             if (restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
