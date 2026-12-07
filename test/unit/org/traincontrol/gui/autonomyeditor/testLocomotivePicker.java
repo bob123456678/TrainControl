@@ -333,7 +333,7 @@ public class testLocomotivePicker
     /**
      * Tab and Shift+Tab on a row leave the list (to what follows it, or back to Find) instead of walking every row.
      *
-     * MUTATION: drop `setFocusTraversalKeysEnabled(false)` or either binding from `rows`, and this fails.
+     * MUTATION: drop either `setFocusTraversalKeys` or either binding from `rows`, and this fails.
      */
     @Test
     public void testTabLeavesTheList()
@@ -343,7 +343,10 @@ public class testLocomotivePicker
             AbstractButton row = on(() -> Components.find(picker, AbstractButton.class,
                 b -> b.getName() != null && b.getName().contains(".train.")));
 
-            assertFalse(on(row::getFocusTraversalKeysEnabled), "Tab walks the rows");
+            assertTrue(on(() -> row.getFocusTraversalKeys(java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS)).isEmpty(),
+                "Tab walks the rows");
+            assertTrue(on(() -> row.getFocusTraversalKeys(java.awt.KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS))
+                .isEmpty(), "Shift+Tab walks the rows");
             assertNotNull(on(() -> row.getActionMap().get("picker.TAB")), "Tab does nothing on a row");
             assertNotNull(on(() -> row.getActionMap().get("picker.shift TAB")), "Shift+Tab does nothing on a row");
         }

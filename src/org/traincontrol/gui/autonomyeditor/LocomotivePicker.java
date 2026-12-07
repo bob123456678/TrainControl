@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Window;
 import java.util.ArrayList;
@@ -313,8 +314,9 @@ final class LocomotivePicker extends JPanel
                 bind(row, "DOWN", () -> move(row, 1));
                 bind(row, "UP", () -> move(row, -1));
                 // Tab leaves the list rather than walking its rows; Space ticks the row with the keyboard
-                row.setFocusTraversalKeysEnabled(false);
-                bind(row, "TAB", () -> java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                row.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, Collections.emptySet());
+                row.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, Collections.emptySet());
+                bind(row, "TAB", () -> KeyboardFocusManager.getCurrentKeyboardFocusManager()
                     .focusNextComponent(rows().get(rows().size() - 1)));
                 bind(row, "shift TAB", find::requestFocusInWindow);
                 if (!single) bind(row, "ctrl A", () ->
