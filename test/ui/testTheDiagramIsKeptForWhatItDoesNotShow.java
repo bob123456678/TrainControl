@@ -197,7 +197,8 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             kept.assertKept("renumbering " + route.getName());
 
-            assertSame(square.getRoute(), route, "precondition: the model did not keep the square on the renumbered route");
+            assertSame(square.getRoute(), route,
+                "precondition: the model did not keep the square on the renumbered route");
 
             assertTrue(String.valueOf(tipOf(square)).contains(route.getName()), "the square of route " + id
                 + " says " + tipOf(square) + " after the route became " + free);

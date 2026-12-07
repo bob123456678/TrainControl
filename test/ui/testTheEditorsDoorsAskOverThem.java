@@ -402,7 +402,8 @@ public class testTheEditorsDoorsAskOverThem
             assertEquals(model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(to), door
                 + " put another list on the railway");
             assertEquals(activatedOnDisk(), Collections.singletonList(to), door + " left another list on disk");
-            assertEquals(activatedOnDisk("Second"), Collections.singletonList(to), door + " left another list in Second");
+            assertEquals(activatedOnDisk("Second"), Collections.singletonList(to),
+                door + " left another list in Second");
             assertEquals(squaresOf(to), squares, door + " lost the route's squares at " + to);
         }
     }
@@ -500,8 +501,10 @@ public class testTheEditorsDoorsAskOverThem
 
     private org.json.JSONObject read(String file) throws IOException
     {
-        return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(
-            new File(sandbox.getFolder(), "config/autonomy/" + file).toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        File in = new File(sandbox.getFolder(), "config/autonomy/" + file);
+
+        return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(in.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static List<Integer> idsIn(org.json.JSONObject configuration)
