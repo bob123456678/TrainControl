@@ -662,14 +662,11 @@ public class testTheEditorsDoorsAskOverThem
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
         int other = aFreeLocalRouteId();
-
-        aListedRoute("OB-577 other", other, 39);
-
         String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
 
         try
         {
-            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-577 other");
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-577 other", other);
             int to = aFreeLocalRouteId();
 
             renumber(name, to);
@@ -699,22 +696,19 @@ public class testTheEditorsDoorsAskOverThem
     {
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
-        int other = aFreeLocalRouteId();
-
-        aListedRoute("OB-577 doomed", other, 41);
-
-        String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
+        int doomed = aFreeLocalRouteId();
 
         try
         {
-            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-577 doomed");
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-577 doomed", doomed);
+            String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
 
             Components.onTheEventThread(() ->
             {
                 model.deleteRoute("OB-577 doomed");
                 return null;
             });
-            renumber(name, other);
+            renumber(name, doomed);
 
             String asked;
 
@@ -781,6 +775,14 @@ public class testTheEditorsDoorsAskOverThem
         if (model.getRoute(id) == null) aListedRoute(ROUTE, id, 39);
 
         return id;
+    }
+
+    /** The route editor open on a new route of this name and id. */
+    private RouteEditorWindow anEditorOnANewRoute(String name, int id) throws Exception
+    {
+        aListedRoute(name, id, 41);
+
+        return (RouteEditorWindow) RouteListDoors.edit(ui, name);
     }
 
     /** A route of this name and id that throws one accessory, shown in the route list. */
