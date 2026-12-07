@@ -2224,6 +2224,98 @@ public class testStationSettingsWindow
     }
 
     /**
+     * The list of trains is the locomotive picker (OB-574) over the Station Settings that asked: check boxes, the
+     * layout's trains first under their heading, then the rest; Find narrows it, and OK stores what is ticked.
+     *
+     * MUTATION: open the list over `editor.ownerWindow()` alone, or drop its layout group, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheListOfTrainsIsThePickerOverTheWindow() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        assertEquals(session.getWhichTrains(square), WhichTrains.ALL, "precondition: the square has a list");
+        StationSettingsWindow window = StationDoors.open(panel, square);
+        List<String> placed = placedTrains();
+        assertFalse(placed.isEmpty(), "precondition: no train on the layout");
+
+        javax.swing.JDialog dialog = pressFor(window, "station.whichBlack", "autosetup.ui.labelLocomotiveExclusions");
+        try
+        {
+            assertSame(dialog.getOwner(), window, "the list hangs off another window than the Station Settings that asked");
+            assertEquals(dialog.getLocation(), Components.onTheEventThread(() ->
+                org.traincontrol.gui.locomotive.LocomotivePicker.over(window).apply(dialog.getSize())),
+                "the list is not centered over the Station Settings that asked");
+
+            List<String> rows = rowsOf(dialog);
+            List<String> layoutFirst = new java.util.ArrayList<>(placed);
+            layoutFirst.sort(org.traincontrol.util.Util::compareAsRead);
+            layoutFirst.add(0, "# " + I18n.t("autosetup.ui.trainsForPlaced"));
+            layoutFirst.add("# " + I18n.t("autosetup.ui.trainsForOthers"));
+            assertEquals(rows.subList(0, layoutFirst.size()), layoutFirst, "the layout's trains are not first, as read");
+            assertTrue(Components.onTheEventThread(() -> Components.named(dialog, "trains.train." + placed.get(0),
+                AbstractButton.class)) instanceof javax.swing.JCheckBox, "the list's rows are not check boxes");
+
+            Components.onTheEventThread(() ->
+            {
+                Components.named(dialog, "trains.find", JTextField.class).setText(placed.get(0));
+                return null;
+            });
+            for (String row : rowsOf(dialog))
+            {
+                assertTrue(row.startsWith("# ") || row.toLowerCase().contains(placed.get(0).toLowerCase()),
+                    "Find left " + row + " in the list");
+            }
+
+            Components.onTheEventThread(() ->
+            {
+                Components.named(dialog, "trains.train." + placed.get(0), AbstractButton.class).doClick();
+                Components.named(dialog, "trains.ok", AbstractButton.class).doClick();
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(session.getWhichTrains(square), WhichTrains.BLACKLIST, "OK did not put the list in force");
+            assertEquals(session.getTrainList(square), Arrays.asList(placed.get(0)), "OK did not store the tick");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (dialog.isShowing()) dialog.dispose();
+                session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.<String>emptyList());
+                return null;
+            });
+            StationDoors.close(window);
+        }
+    }
+
+    /** The trains on the layout, as the editor lists them. */
+    @SuppressWarnings("unchecked")
+    private List<String> placedTrains()
+    {
+        return Components.onTheEventThread(() -> (List<String>) Reflect.method(AutonomyEditorPanel.class,
+            "placedLocomotives").invoke(panel));
+    }
+
+    /** A picker window's list as shown: each heading as "# heading", each row its text. */
+    private static List<String> rowsOf(javax.swing.JDialog dialog)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new java.util.ArrayList<>();
+            javax.swing.JScrollPane scroll = Components.inside(Components.inside(dialog.getContentPane(),
+                org.traincontrol.gui.locomotive.LocomotivePicker.class), javax.swing.JScrollPane.class);
+            for (java.awt.Component each : ((java.awt.Container) scroll.getViewport().getView()).getComponents())
+            {
+                if (each instanceof AbstractButton) out.add(((AbstractButton) each).getText());
+                else if (each instanceof javax.swing.JLabel) out.add("# " + ((javax.swing.JLabel) each).getText());
+            }
+            return out;
+        });
+    }
+
+    /**
      * The two share one list, and All keeps it: Blacklist after All asks nothing and finds the same names.
      *
      * MUTATION: have `setWhichTrains(ALL)` clear the list, and this fails.
@@ -9037,8 +9129,9 @@ public class testStationSettingsWindow
         // Every locomotive chosen; the run begins while the list is up, or while the home warning is
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
         {
-            JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
-            if (names != null) names.setSelectionInterval(0, names.getModel().getSize() - 1);
+            java.awt.Component names = Components.inside(dialog.getContentPane(),
+                org.traincontrol.gui.locomotive.LocomotivePicker.class);
+            if (names != null) StationDoors.tickRows(names, train -> true);
             if (names != null != atTheHomeWarning) aRunHolds(true);
         }))
         {

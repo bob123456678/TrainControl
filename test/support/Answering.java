@@ -123,6 +123,13 @@ public final class Answering implements AutoCloseable
 
         private Question(JDialog dialog, JOptionPane pane, String message)
         {
+            this(dialog, message, pane == null ? -1 : pane.getMessageType(),
+                pane == null ? Collections.<JButton>emptyList() : buttonsOf(pane),
+                pane == null || pane.getInitialValue() == null ? null : String.valueOf(pane.getInitialValue()));
+        }
+
+        private Question(JDialog dialog, String message, int type, List<JButton> buttons, String startsOn)
+        {
             this.owner = dialog.getOwner();
             this.fault = FaultWatch.faultOf(dialog);
             this.alwaysOnTop = dialog.isAlwaysOnTop();
@@ -131,12 +138,12 @@ public final class Answering implements AutoCloseable
                 && (((java.awt.Frame) this.owner).getExtendedState() & java.awt.Frame.ICONIFIED) != 0;
             this.title = dialog.getTitle();
             this.message = message;
-            this.type = pane == null ? -1 : pane.getMessageType();
+            this.type = type;
             this.buttons = new ArrayList<>();
 
-            if (pane != null) for (JButton button : buttonsOf(pane)) this.buttons.add(button.getText());
+            for (JButton button : buttons) this.buttons.add(button.getText());
 
-            this.startsOn = pane == null || pane.getInitialValue() == null ? null : String.valueOf(pane.getInitialValue());
+            this.startsOn = startsOn;
         }
     }
 
@@ -186,6 +193,24 @@ public final class Answering implements AutoCloseable
                         if (answering.look != null) lookAt(answering.look, (JDialog) window);
 
                         answer(pane, rule.apply(message), answering.asked);
+                    }
+
+                    // The locomotive picker (OB-574) is a question too: its words, OK and Cancel
+                    org.traincontrol.gui.locomotive.LocomotivePicker picker =
+                        first(content, org.traincontrol.gui.locomotive.LocomotivePicker.class);
+
+                    if (picker != null && handled.add(picker))
+                    {
+                        List<JButton> buttons = pickerButtons(content);
+                        String message = pickerSays(picker);
+
+                        answering.questions.add(new Question((JDialog) window, message, JOptionPane.PLAIN_MESSAGE,
+                            buttons, null));
+                        answering.asked.add(message);
+
+                        if (answering.look != null) lookAt(answering.look, (JDialog) window);
+
+                        answer((JDialog) window, buttons, rule.apply(message), answering.asked);
                     }
 
                     JFileChooser chooser = first(content, JFileChooser.class);
@@ -377,10 +402,73 @@ public final class Answering implements AutoCloseable
         });
     }
 
+    /** A picker's answer: the row named as typed pressed, then the button. */
+    private static void answer(final JDialog dialog, final List<JButton> buttons, final Answer answer,
+        final List<String> asked)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                if (answer != null && answer.typed != null)
+                {
+                    AbstractButton row = null;
+                    for (Component c : all(dialog.getContentPane()))
+                    {
+                        if (c instanceof AbstractButton && String.valueOf(c.getName()).endsWith(".train." + answer.typed))
+                        {
+                            row = (AbstractButton) c;
+                        }
+                    }
+                    if (row == null) throw new IllegalStateException("the picker offers no \"" + answer.typed + "\"");
+                    row.doClick();
+                }
+                pressed(buttons, answer, pickerSays(dialog.getContentPane())).doClick();
+            }
+            catch (RuntimeException cannot)
+            {
+                asked.add("UNANSWERED: " + cannot.getMessage());
+
+                dialog.dispose();
+            }
+        });
+    }
+
+    /** The picker's words (its `.prompt` label), or none. */
+    private static String pickerSays(Component picker)
+    {
+        for (Component c : all(picker))
+        {
+            if (c instanceof javax.swing.JLabel && String.valueOf(c.getName()).endsWith(".prompt"))
+            {
+                return ((javax.swing.JLabel) c).getText();
+            }
+        }
+        return "";
+    }
+
+    /** The picker window's OK and Cancel, in that order. */
+    private static List<JButton> pickerButtons(Component content)
+    {
+        List<JButton> out = new ArrayList<>();
+        for (String end : new String[] {".ok", ".cancel"})
+        {
+            for (Component c : all(content))
+            {
+                if (c instanceof JButton && String.valueOf(c.getName()).endsWith(end)) out.add((JButton) c);
+            }
+        }
+        return out;
+    }
+
     /** The button an answer presses. */
     private static AbstractButton pressed(JOptionPane pane, Answer answer)
     {
-        List<JButton> buttons = buttonsOf(pane);
+        return pressed(buttonsOf(pane), answer, textOf(pane.getMessage()));
+    }
+
+    private static AbstractButton pressed(List<JButton> buttons, Answer answer, String question)
+    {
 
         if (answer != null && answer.button != null)
         {
@@ -390,14 +478,14 @@ public final class Answering implements AutoCloseable
             }
 
             throw new IllegalStateException("no button says \"" + answer.button + "\" on the question \""
-                + textOf(pane.getMessage()) + "\"");
+                + question + "\"");
         }
 
         int at = answer == null ? 0 : answer.index;
 
         if (at >= buttons.size())
         {
-            throw new IllegalStateException("the question \"" + textOf(pane.getMessage()) + "\" has " + buttons.size()
+            throw new IllegalStateException("the question \"" + question + "\" has " + buttons.size()
                 + " buttons, not " + (at + 1));
         }
 

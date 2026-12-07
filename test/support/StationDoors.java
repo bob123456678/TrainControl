@@ -378,7 +378,17 @@ public final class StationDoors
         return choosingRows(wanted::contains);
     }
 
-    /** Selects every row of the list of the question on screen that `row` takes, and presses OK. */
+    /** Ticks the locomotive picker's rows (OB-574) that `row` takes, by name, and unticks the rest. */
+    public static void tickRows(Component picker, java.util.function.Predicate<String> row)
+    {
+        for (AbstractButton each : support.Components.all(picker, AbstractButton.class,
+            b -> b.getName() != null && b.getName().contains(".train.")))
+        {
+            if (each.isSelected() != row.test(each.getName().substring(each.getName().indexOf(".train.") + 7))) each.doClick();
+        }
+    }
+
+    /** Selects every row of the list of the question on screen, or ticks the picker's, that `row` takes; presses OK. */
     public static Answering.Answer choosingRows(final java.util.function.Predicate<String> row)
     {
         Components.onTheEventThread(() ->
@@ -386,6 +396,10 @@ public final class StationDoors
             for (java.awt.Window w : java.awt.Window.getWindows())
             {
                 if (!w.isShowing()) continue;
+
+                Component picker = Components.find(w, org.traincontrol.gui.locomotive.LocomotivePicker.class, null);
+
+                if (picker != null) tickRows(picker, row);
 
                 JOptionPane pane = Components.find(w, JOptionPane.class, null);
 

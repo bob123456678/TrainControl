@@ -416,6 +416,12 @@ public final class LocomotivePicker extends JPanel
         return answer;
     }
 
+    /** `ask` centered over `owner`. */
+    public List<String> askOver(Window owner, String title)
+    {
+        return ask(owner, title, over(owner));
+    }
+
     /** Centered over `owner`, on its screen's usable area. */
     public static Function<Dimension, Point> over(Window owner)
     {
