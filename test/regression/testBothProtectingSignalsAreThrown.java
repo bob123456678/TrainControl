@@ -1216,6 +1216,60 @@ public class testBothProtectingSignalsAreThrown
     }
 
     /**
+     * A station reached from both ends, `near` at its west end and `far` at its east, both its exit guards: a train
+     * arriving from the east passes `far` on GREEN, held by its route, and both are RED once it stands there (twoside).
+     *
+     * MUTATION: drop the refresh once the arrival lets go of its route, and this fails.
+     */
+    @Test
+    public void testATrainArrivingAtATwoEndedStationPassesItsFarExitGuardOnGreen() throws Exception
+    {
+        clearFeedbacks("47502", "47503");
+
+        final Layout layout = instantLayout();
+
+        layout.createPoint("TE M", true, "47502");
+        layout.createPoint("TE E", true, "47503");
+        layout.getPoint("TE M").setProtectingSignals(Arrays.asList(near.getName(), far.getName()));
+        layout.createEdge("TE E", "TE M").addConfigCommand(far.getName(), Accessory.accessorySetting.GREEN);
+
+        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive.locDirection facing = loc.getDirection();
+        final String[] read = {"not read"};
+
+        assertTrue(layout.moveLocomotive(loc.getName(), "TE E", false), "precondition - the train must start east");
+
+        near.setState(Accessory.accessorySetting.RED);
+        far.setState(Accessory.accessorySetting.RED);
+
+        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        {
+            // Asked again while the route holds its edges, as another train's change would
+            layout.refreshAllProtectingSignals();
+
+            read[0] = aspects() + (Boolean.FALSE.equals(layout.getActiveAccSettings().get(far)) ? ", far held" : "");
+        });
+
+        try
+        {
+            assertTrue(layout.executePath(edgesAlong(layout, "TE E", "TE M"), loc, 30, null), "the arrival did not complete");
+            assertEquals(layout.getPoint("TE M").getCurrentLocomotive(), loc, "precondition - the train must stand there");
+
+            assertEquals(read[0], "near RED, far GREEN, far held", "a train arriving at a station from the east did not"
+                + " pass the station's east exit guard GREEN, held by its route");
+            assertEquals(aspects(), "near RED, far RED", "a train standing at a station it arrived at from the east left"
+                + " an exit guard GREEN over it");
+        }
+        finally
+        {
+            loc.setCallback(Layout.CB_ROUTE_START, startWas);
+            loc.setDirection(facing);
+
+            for (String point : Arrays.asList("TE M", "TE E")) layout.getPoint(point).setLocomotive(null);
+        }
+    }
+
+    /**
      * A train leaving a station trains MAY turn at, forward from its plain copy, turns the station's exit guard green
      * (OB-340): the rule is the departure's, from any station, whichever copy the train stands on.
      *
