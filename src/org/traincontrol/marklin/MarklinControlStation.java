@@ -4213,7 +4213,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public final void deleteRoute(String name)
     {
         // Make sure automatic execution gets disabled
-        
         MarklinRoute r = this.routeDB.getByName(name);
         if (r != null)
         {
@@ -4321,17 +4320,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public boolean changeRouteId(String name, int newId)
     {
         MarklinRoute r = this.getRoute(name);
-        
         // Route to clone does not exist, 
         if (r == null || this.routeDB.getById(newId) != null) return false;
-        
         Integer oldId = r.getId();
-        
         this.routeDB.delete(name);
-        
         r.setId(newId);
         this.routeDB.add(r, name, newId);
-
         // AND THE SQUARES FOLLOW: a route square is bound by ADDRESS, which is the id (OB-577).
         synchronized (this.layoutRefreshLock)
         {
@@ -4347,12 +4341,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 }
             }
         }
-
         rebindRouteTiles();
-        
         // Update auto layout route selections - asked once, not built
         final Layout layout = this.getAutoLayoutIfLoaded();
-
         if (layout != null)
         {
             if (layout.getActivateRouteIDs().contains(oldId))
@@ -4361,10 +4352,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 layout.getActivateRouteIDs().add(newId);
             }
         }
-
         // And the setup, which the window holds
         if (this.view != null) this.view.autonomyRouteRenumbered(oldId, newId);
-
         return true;
     }
     

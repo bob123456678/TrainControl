@@ -707,21 +707,16 @@ public class LayoutDiagram
         {
             if (c != null && c.isRoute() && c.getAddress() == from) c.setLogicalAddress(to, null, false);
         }
-
         boolean local = !this.unreadable && this.url != null && this.url.startsWith("file:");
-
         if (!local || !Files.isRegularFile(getFilePath())) return;
-
         String[] lines = new String(Files.readAllBytes(getFilePath()), java.nio.charset.StandardCharsets.UTF_8)
             .split("(?<=\n)", -1);
         boolean route = false;
         int named = -1;
         boolean changed = false;
-
         for (int i = 0; i <= lines.length; i++)
         {
             String key = i < lines.length ? lines[i].trim() : "";
-
             // A line that is not a key ends the block before it
             if (!key.startsWith("."))
             {
@@ -733,11 +728,8 @@ public class LayoutDiagram
             else if (".typ=fahrstrasse".equals(key)) route = true;
             else if ((".artikel=" + from).equals(key)) named = i;
         }
-
         if (!changed) return;
-
         final byte[] bytes = String.join("", lines).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-
         backUpOnce(getFilePath());
         Util.writeAtomically(getFilePath().toFile(), out -> out.write(bytes));
     }

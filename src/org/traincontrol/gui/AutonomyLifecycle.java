@@ -593,7 +593,6 @@ public final class AutonomyLifecycle
     void repairAutonomyRoute(int from, int to)
     {
         AutonomySession session = ui.autonomySession;
-
         if (session == null || !session.exists() || !session.getStore().routeRenumbered(from, to)) return;
 
         try
@@ -604,7 +603,6 @@ public final class AutonomyLifecycle
         {
             ui.getModel().log(e);
         }
-
         if (ui.openEditor != null && ui.openEditor.isDisplayable()) ui.openEditor.autonomyRouteRenumbered(from, to);
     }
 
