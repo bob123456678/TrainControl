@@ -4231,7 +4231,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     layout.getActivateRouteIDs().remove((Integer) r.getId());
                 }
             }
-            
             this.routeDB.delete(r.getName());
 
             // And the tiles follow the database: see newRoute(MarklinRoute).
