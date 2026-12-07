@@ -1657,17 +1657,39 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testANewStationsNameLosesItsQuotes() throws Exception
     {
+        final TileKey station = aSensorMadeAStationNamed(" \"Far\" Yard ");
+
+        assertEquals(session.getStore().getPointName(station), "Far Yard", "the new station's name kept its quotes");
+    }
+
+    /**
+     * An unnamed sensor made a station shows its new name on the diagram at once (OB-310).
+     *
+     * MUTATION: drop `captionIfNone` from `setUsage`: red, the new station has no caption.
+     */
+    @Test
+    public void testANewStationIsCaptionedAtOnce() throws Exception
+    {
+        final TileKey station = aSensorMadeAStationNamed("Far Yard");
+
+        assertTrue(session.getLabelledStationTiles().contains(station), "the new station's name is not on the diagram");
+    }
+
+    /** An unnamed sensor of `anEditorOverATwoEndedStation` made a station through `setUsage`, answering its name. */
+    private TileKey aSensorMadeAStationNamed(final String answer) throws Exception
+    {
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = anEditorOverATwoEndedStation();
 
         final TileKey unnamed = onMain(5, 1);
 
         Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "askForAName").set(panel,
-            (java.util.function.BiFunction<String, String, String>) (message, typed) -> " \"Far\" Yard ");
+            (java.util.function.BiFunction<String, String, String>) (message, typed) -> answer);
 
         answerTheStationMenu(panel, unnamed, true);
 
         assertTrue(session.getStore().isStation(unnamed), "the named sensor was not made a station");
-        assertEquals(session.getStore().getPointName(unnamed), "Far Yard", "the new station's name kept its quotes");
+
+        return unnamed;
     }
 
     /** The editor over `pageWithATwoEndedStation`, its three sensors plain points. */
