@@ -2912,7 +2912,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             NodeExpression conditions)
     {
         name = name.trim();
-        
         if (!this.routeDB.hasId(id) && !this.routeDB.hasName(name))
         {
             this.routeDB.add(new MarklinRoute(this, name, id, route, s88, s88Trigger, routeEnabled, conditions), name, id);
@@ -2944,7 +2943,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         int newId = ROUTE_STARTING_ID;
-        
         if (this.routeDB.hasId(newId))
         {
             newId = Collections.max(this.routeDB.getItemIds()) + 1;
