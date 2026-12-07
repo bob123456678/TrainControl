@@ -4330,7 +4330,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             if (this.layoutFolderHeld != null)
             {
                 this.renumbersOwed.computeIfAbsent(this.layoutFolderHeld, k -> new ArrayList<>())
-                    .add(new int[] {oldId, newId, 0});
+                    .add(new int[] {oldId, newId});
             }
             for (String page : this.getLayoutList())
             {
@@ -4360,28 +4360,27 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return true;
     }
     
-    /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to, setup written}. */
+    /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to}, in order. */
     private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
 
-    /** Writes the renumbers owed into a folder about to be read, in order and each file on its own. */
+    /** Writes the renumbers owed into a folder about to be read, once, in order and each file on its own. */
     private void payTheRenumbersOwed(String folder)
     {
         List<int[]> owed = this.renumbersOwed.get(folder);
         if (owed == null || !CS2File.holdsALayout(new File(folder))) return;
+        // Once: a file not written keeps the old id, as logged, since a replay would undo what the user did since
+        this.renumbersOwed.remove(folder);
         File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
-        while (!owed.isEmpty())
+        for (int[] r : owed)
         {
-            int[] r = owed.get(0);
-            boolean paid = true;
             try
             {
-                if (r[2] == 0) AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), r[0], r[1]);
+                AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), r[0], r[1]);
             }
             catch (IOException e)
             {
                 this.logf("error.savingFileChanges", new File(folder, "config/autonomy").getPath());
             }
-            r[2] = 1;
             for (File page : pages == null ? new File[0] : pages)
             {
                 try
@@ -4390,15 +4389,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 }
                 catch (IOException e)
                 {
-                    paid = false;
                     this.logf("error.savingFileChanges", page.getPath());
                 }
             }
-            // A page not written keeps it owed, with those after it; its setup part is written once
-            if (!paid) return;
-            owed.remove(0);
         }
-        this.renumbersOwed.remove(folder);
     }
 
     /**
