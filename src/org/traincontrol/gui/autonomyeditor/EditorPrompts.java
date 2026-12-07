@@ -8,10 +8,12 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JDialog;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.UIManager;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -39,16 +41,35 @@ final class EditorPrompts
     {
         Object current = editor.session.getPointProperty(tile, key);
 
+        // An input dialog whose field takes at most 5 digits or Any, so a "-" or a letter cannot be typed (MT-1178).
         // I18n.f, not t: two of these prompts name the point they are about, and I18n.t does no substitution.
-        String entered = JOptionPane.showInputDialog(editor.owner(),
-            I18n.f(promptKey, editor.describeTile(tile)),
-            current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        JOptionPane pane = new JOptionPane(I18n.f(promptKey, editor.describeTile(tile)), JOptionPane.QUESTION_MESSAGE,
+            JOptionPane.OK_CANCEL_OPTION);
+        pane.setWantsInput(true);
+        JTextField field = fieldOf(pane);
+        field.setDocument(AutonomyEditorPanel.digitsOnlyDocument(I18n.t(ANY)));
+        field.setText(current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        pane.selectInitialValue();
+        JDialog dialog = pane.createDialog(editor.owner(), UIManager.getString("OptionPane.inputDialogTitle"));
+        dialog.setVisible(true);
+        dialog.dispose();
+        if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(pane.getValue())) return;
 
-        if (entered == null) return;
-
-        String refused = applyNumber(tile, key, entered, unset);
+        String refused = applyNumber(tile, key, String.valueOf(pane.getInputValue()), unset);
 
         if (refused != null) JOptionPane.showMessageDialog(editor.owner(), refused);
+    }
+
+    /** The text field an input dialog made. */
+    private static JTextField fieldOf(java.awt.Container parent)
+    {
+        for (java.awt.Component c : parent.getComponents())
+        {
+            if (c instanceof JTextField) return (JTextField) c;
+            JTextField inside = c instanceof java.awt.Container ? fieldOf((java.awt.Container) c) : null;
+            if (inside != null) return inside;
+        }
+        return null;
     }
 
     /**

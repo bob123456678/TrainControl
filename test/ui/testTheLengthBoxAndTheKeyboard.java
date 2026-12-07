@@ -193,6 +193,39 @@ public class testTheLengthBoxAndTheKeyboard
     }
 
     /**
+     * The Control+B and right-click Maximum Train Length prompt takes digits and Any only (MT-1178, D395): a "-" or a
+     * letter typed into it is not taken, so no "not a number" message follows, and a number is stored, and Any clears it.
+     *
+     * MUTATION: ask `EditorPrompts.promptNumber` with a plain `JOptionPane.showInputDialog` again, and a typed "-5" or
+     * "abc" is taken and refused by a second box.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMaximumPromptTakesDigitsOnly() throws Exception
+    {
+        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        Object was = frozen.session.getPointProperty(station, "maxTrainLength");
+
+        for (String[] typed : new String[][] { { "-5", null }, { "abc", null }, { "37", "37" }, { "Any", "null" } })
+        {
+            try (Answering answering = Answering.start(message -> Answering.type(typed[0])))
+            {
+                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+
+                assertEquals(answering.asked().size(), 1, "\"" + typed[0] + "\" was taken by the prompt, and refused after: "
+                    + answering.asked());
+            }
+
+            if (typed[1] != null)
+            {
+                assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), typed[1],
+                    "\"" + typed[0] + "\" was not stored");
+            }
+        }
+
+        frozen.session.setPointProperty(station, "maxTrainLength", was);
+    }
+
+    /**
      * From the track diagram, a guard pencil pressed while the length box shows a refused value does not hand over to the
      * editor: no editor, no "Close the editor first" box, and the value stays to be corrected, keyboard in the box or not.
      *
