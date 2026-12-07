@@ -471,7 +471,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
-* v3.1.6
+* v3.1.6 [12/07/2026]
     - New Features
         - Autonomy
             - Guard signals are now kept by their signal's address, so a guard stays when you delete or move its square on the diagram, and each guard's row shows where that signal is on the track diagram pages.
