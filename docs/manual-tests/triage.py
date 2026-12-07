@@ -1108,6 +1108,7 @@ LANGUAGES = [
     ("it", "IT", "Italiano"),
     ("nl", "NL", "Nederlands"),
     ("pl", "PL", "Polski"),
+    ("sv", "SE", "Svenska"),
 ]
 
 # What the Show menu offers.  The first is the default, and what an unknown saved value falls back to.

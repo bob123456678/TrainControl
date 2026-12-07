@@ -62,47 +62,47 @@ public class testTranslationsKeepTheirShape
      * caps, units, shared words.  A key is licensed only in the languages listed for it.
      */
     private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
-        "app.title = da de es fr it nl pl; autolayout.ui.reversible = es; "
-        + "autolayout.ui.tailCrossedVia = da it nl; autolayout.ui.whyColumnStation = da de nl; "
-        + "autosetup.ui.captionFilterFindings = da de nl; autosetup.ui.countErrorsOne = es; "
+        "app.title = da de es fr it nl pl sv; autolayout.ui.reversible = es; "
+        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da de nl sv; "
+        + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
         + "autosetup.ui.findingOnPage = fr; autosetup.ui.labelLocomotiveRoster = fr; "
-        + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl; "
+        + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
         + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
         + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationInfoGeneral = es; "
         + "autosetup.ui.stationInfoTrains = fr; autosetup.ui.stationName = de; "
         + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "
-        + "autosetup.ui.testVia = da fr it nl; "
-        + "autosetup.ui.tooltipMaxTrainLengthKey = da de es fr it nl pl; autosetup.ui.trainTrain = fr; "
+        + "autosetup.ui.testVia = da fr it nl sv; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = da de es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
         + "autosetup.ui.whyStationOnPage = fr; error.generic = es; layout.dimensions = da de; "
-        + "layout.route = nl; layout.signal = da de fr; layout.signalAddr = da de fr; "
-        + "layout.tunnel = da de fr nl; layout.ui.errorDownloadFailedWithMessage = es; "
+        + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
+        + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "
         + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
-        + "loc.multiUnitLinked = da de es fr it nl pl; loc.ui.cropZoom = da de es fr it nl; "
+        + "loc.multiUnitLinked = da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
         + "loc.ui.errorLocomotiveEditException = es; "
-        + "loc.ui.settingsColumnFn = da de es fr it nl pl; loc.ui.settingsColumnTest = nl; "
+        + "loc.ui.settingsColumnFn = da de es fr it nl pl sv; loc.ui.settingsColumnTest = nl sv; "
         + "loc.ui.settingsColumnPreset = de; " // German says Preset throughout the Functions tab
-        + "loc.ui.settingsMetadata = da nl; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
-        + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da; page.ui.labelDefaultPageName = fr; "
-        + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr; "
-        + "route.reads.route = nl; route.reads.signal = da de fr; route.ui.frameColProtocol = nl; "
-        + "route.ui.frameName = de; route.ui.id = da de es fr it nl pl; route.ui.route = nl; "
+        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
+        + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da sv; page.ui.labelDefaultPageName = fr; "
+        + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr sv; "
+        + "route.reads.route = nl; route.reads.signal = da de fr sv; route.ui.frameColProtocol = nl; "
+        + "route.ui.frameName = de; route.ui.id = da de es fr it nl pl sv; route.ui.route = nl; "
         + "stats.ui.columnLocomotive = fr; stats.ui.labelLocomotivePlural = fr; "
         + "stats.ui.labelLocomotiveSingular = fr; swing.fileChooser.details = de nl; "
         + "swing.fileChooser.detailsTip = de nl; swing.fileChooser.help = nl; "
         + "swing.fileChooser.homeFolder = it; swing.fileChooser.nameHeader = de; "
         + "swing.fileChooser.typeHeader = da fr nl; swing.optionPane.inputTitle = it; "
-        + "swing.optionPane.messageTitle = fr; sync.ui.centralStation = nl; sync.ui.name = de; "
-        + "timetable.ui.columnDestination = da fr; timetable.ui.columnIndex = de fr; "
-        + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = da de; ui.debug = da de it; "
+        + "swing.optionPane.messageTitle = fr; sync.ui.centralStation = nl sv; sync.ui.name = de; "
+        + "timetable.ui.columnDestination = da fr; timetable.ui.columnIndex = de fr sv; "
+        + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = da de sv; ui.debug = da de it; "
         + "ui.details = de nl; ui.help = nl; ui.images = fr; ui.log.markError = es; "
-        + "ui.log.showInfo = da de es it nl pl; ui.main.enterButton = da nl pl; "
-        + "ui.main.layoutLabel = da de; ui.main.pageLabel = fr; ui.main.shiftButton = da nl pl; "
-        + "ui.main.sortByName = de; ui.main.station = da de es fr it nl pl; "
-        + "ui.main.toolbar.azertyKeyboard = da de es fr it nl pl; ui.main.toolbar.debug = de it; "
+        + "ui.log.showInfo = da de es it nl pl sv; ui.main.enterButton = da nl pl sv; "
+        + "ui.main.layoutLabel = da de; ui.main.pageLabel = fr; ui.main.shiftButton = da nl pl sv; "
+        + "ui.main.sortByName = de; ui.main.station = da de es fr it nl pl sv; "
+        + "ui.main.toolbar.azertyKeyboard = da de es fr it nl pl sv; ui.main.toolbar.debug = de it; "
         + "ui.main.toolbar.file = it; ui.main.toolbar.help = nl; ui.main.toolbar.layouts = da de; "
-        + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = da de es fr it nl pl; "
-        + "ui.main.toolbar.qwertzKeyboard = da de es fr it nl pl; ui.main.toolbar.routes = nl; "
-        + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = da de fr it nl pl; "
+        + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = da de es fr it nl pl sv; "
+        + "ui.main.toolbar.qwertzKeyboard = da de es fr it nl pl sv; ui.main.toolbar.routes = nl; "
+        + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = da de fr it nl pl sv; "
         + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
         + "ui.update.download = da;"); // Danish says Download throughout the update dialog
 
@@ -119,6 +119,7 @@ public class testTranslationsKeepTheirShape
         "it :: [Aa]utomazione :: autonomy is autonomia, not automazione :: ",
         "nl :: [Aa]utomatisering :: autonomy is autonomie, not automatisering :: ",
         "pl :: [Aa]utomatyk :: autonomy is autonomia, not automatyka :: ",
+        "sv :: [Aa]utomatik :: autonomy is autonomi, not automatik :: ",
 
         // German: Sie, Fahrstra\u00dfe on the Routes tab, Synchronisierung, Schaltfl\u00e4che
         "de :: \\b(?:[Dd]u|[Dd]ich|[Dd]ir|[Dd]eine?[mnrs]?)\\b :: German says Sie, never du :: ",
@@ -433,7 +434,7 @@ public class testTranslationsKeepTheirShape
         return out;
     }
 
-    /** The eight bundles by language, English as `en`, read as the application reads them. */
+    /** The bundles by language, English as `en`, read as the application reads them. */
     private static Map<String, Properties> bundlesByLanguage() throws Exception
     {
         Map<String, Properties> out = new TreeMap<>();
@@ -445,7 +446,7 @@ public class testTranslationsKeepTheirShape
                 testMessageBundles.valuesOf(bundle));
         }
 
-        assertEquals(out.keySet(), new TreeSet<>(Arrays.asList("da", "de", "en", "es", "fr", "it", "nl", "pl")),
+        assertEquals(out.keySet(), new TreeSet<>(Arrays.asList(support.LanguageFit.BUNDLED)),
             "precondition: the bundles found");
 
         return out;

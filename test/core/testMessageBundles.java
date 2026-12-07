@@ -1174,6 +1174,7 @@ public class testMessageBundles
         nouns.put("messages_it.properties", new String[] {"locomotive", "tratti"});
         nouns.put("messages_nl.properties", new String[] {"locomotieven", "spoorstukken"});
         nouns.put("messages_pl.properties", new String[] {"lokomotyw", "odcink"});
+        nouns.put("messages_sv.properties", new String[] {"lok", "sp\u00e5r"});
 
         List<String> wrong = new ArrayList<>();
 
@@ -1279,7 +1280,8 @@ public class testMessageBundles
         File[] files = new File("src" + BUNDLE_DIR).listFiles((folder, name) -> name.matches("messages.*\\.properties"));
         List<String> over = new ArrayList<>();
 
-        assertEquals(files == null ? 0 : files.length, 8, "precondition: the eight bundles");
+        assertEquals(files == null ? 0 : files.length, support.LanguageFit.BUNDLED.length,
+            "precondition: a bundle for each of LanguageFit.BUNDLED");
 
         for (File file : files)
         {

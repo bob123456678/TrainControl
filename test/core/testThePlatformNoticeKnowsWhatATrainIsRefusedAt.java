@@ -582,7 +582,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         java.io.File[] bundles = new java.io.File("src/org/traincontrol/resources").listFiles(
             (dir, name) -> name.startsWith("messages") && name.endsWith(".properties"));
 
-        assertTrue(bundles != null && bundles.length == 8, "precondition: the eight message bundles are not where"
+        assertTrue(bundles != null && bundles.length == support.LanguageFit.BUNDLED.length, "precondition: the message"
+            + " bundles of LanguageFit.BUNDLED are not where"
             + " this looks for them");
 
         for (java.io.File bundle : bundles)
@@ -647,7 +648,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         java.io.File[] bundles = new java.io.File("src/org/traincontrol/resources").listFiles(
             (dir, name) -> name.startsWith("messages") && name.endsWith(".properties"));
 
-        assertTrue(bundles != null && bundles.length == 8, "precondition: the eight message bundles are not where"
+        assertTrue(bundles != null && bundles.length == support.LanguageFit.BUNDLED.length, "precondition: the message"
+            + " bundles of LanguageFit.BUNDLED are not where"
             + " this looks for them");
 
         for (java.io.File bundle : bundles)

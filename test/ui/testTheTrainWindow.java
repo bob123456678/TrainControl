@@ -2426,7 +2426,7 @@ public class testTheTrainWindow
     @Test(timeOut = 120000)
     public void testTheArrivedRowDoesNotSayFromTwice() throws Exception
     {
-        for (String language : new String[] {"en", "da", "de", "es", "fr", "it", "nl", "pl"})
+        for (String language : support.LanguageFit.BUNDLED)
         {
             java.util.ResourceBundle bundle = java.util.ResourceBundle.getBundle("org.traincontrol.resources.messages",
                 new java.util.Locale(language));

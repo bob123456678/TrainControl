@@ -1388,7 +1388,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             assertTrue(kinds.size() > 100, "precondition: the frozen railway has only " + kinds.size() + " kinds of square");
 
-            for (String language : new String[] {"en", "de", "fr", "nl", "it", "es", "da", "pl"})
+            for (String language : support.LanguageFit.BUNDLED)
             {
                 I18n.setLocale(new java.util.Locale(language));
 
