@@ -278,7 +278,7 @@ final class LocomotivePicker extends JPanel
             java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
         for (Component row : rows(find.getText()).getComponents()) list.add(row);
         List<AbstractButton> shown = rows();
-        // None stays while Find leaves it in sight, as the old list's None row did (V317-C)
+        // None stays while Find leaves it in sight, as a None row in a filtered list would
         boolean noneShown = ticked.isEmpty() && none != null && matches(none.getText(), find.getText());
         if (single && !noneShown && !shown.isEmpty() && !shown.stream().anyMatch(AbstractButton::isSelected))
         {

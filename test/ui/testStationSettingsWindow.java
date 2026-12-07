@@ -3587,7 +3587,7 @@ public class testStationSettingsWindow
         java.awt.Rectangle shown = Components.onTheEventThread(() ->
         {
             java.awt.Rectangle at = dialog.getBounds();
-            // Information For blocks only its own windows, as at int317: it writes no setup (V317-C round 3)
+            // Information For blocks only its own windows: it writes no setup
             assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.DOCUMENT_MODAL, "Information For's"
                 + " modality");
             Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
