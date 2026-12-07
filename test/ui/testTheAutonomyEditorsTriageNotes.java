@@ -498,6 +498,7 @@ public class testTheAutonomyEditorsTriageNotes
         StationSettingsWindow window = pick.window;
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
+        StationDoors.unfilter(window, "station.maxLength");
         Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
 
         for (int press = 1; press <= 2; press++)

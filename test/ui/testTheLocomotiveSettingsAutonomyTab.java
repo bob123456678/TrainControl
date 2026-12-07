@@ -464,6 +464,10 @@ public class testTheLocomotiveSettingsAutonomyTab
             Components.onTheEventThread(() -> { field.selectAll(); field.replaceSelection("-3"); return null; });
 
             assertEquals(Components.onTheEventThread(field::getText), "12", "Train Length took a pasted minus");
+
+            Components.onTheEventThread(() -> { field.selectAll(); field.replaceSelection("12345"); field.replaceSelection("6"); return null; });
+
+            assertEquals(Components.onTheEventThread(field::getText), "12345", "Train Length took a sixth digit");
         }
         finally
         {

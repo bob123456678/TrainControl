@@ -4456,9 +4456,18 @@ public class AutonomyEditorPanel extends JPanel
         return text == null || text.chars().allMatch(Character::isDigit);
     }
 
+    private static final int MAX_TRAIN_LENGTH_DIGITS = 5;
+
+    /** Whether `text` is `word` or the start of it in any case, as the word is typed letter by letter. */
+    private static boolean spelling(String text, String word)
+    {
+        return word != null && word.regionMatches(true, 0, text, 0, text.length()) && text.length() <= word.length();
+    }
+
     /**
-     * A document that takes only digits, typed, pasted or set, or `word` as its whole text (null for none): for a
-     * number box that shows a word, or a spinner's, whose formatter puts back its own filter (OB-575).
+     * A train length box's document: at most 5 ASCII digits, typed, pasted or set (a paste that would pass 5 is
+     * refused whole, MT-1178), or `word`, or the English Any, in any case, typed whole or letter by letter (word null for
+     * none); nothing mixed.
      */
     public static javax.swing.text.PlainDocument digitsOnlyDocument(String word)
     {
@@ -4479,7 +4488,9 @@ public class AutonomyEditorPanel extends JPanel
             private boolean takes(int offset, int length, String text) throws BadLocationException
             {
                 String now = getText(0, getLength());
-                return digits(text) || (now.substring(0, offset) + text + now.substring(offset + length)).equals(word);
+                String after = now.substring(0, offset) + (text == null ? "" : text) + now.substring(offset + length);
+                return (after.length() <= MAX_TRAIN_LENGTH_DIGITS && after.matches("[0-9]*")) || spelling(after, word)
+                    || (word != null && spelling(after, I18n.root(EditorPrompts.ANY)));
             }
         };
     }

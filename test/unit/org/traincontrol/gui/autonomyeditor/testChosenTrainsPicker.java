@@ -43,6 +43,21 @@ public class testChosenTrainsPicker
     }
 
     /**
+     * No box shows the focus outline, General or a train (MT-1163); the keyboard still reaches them.
+     *
+     * MUTATION: drop `setFocusPainted(false)` from `box`, and this fails.
+     */
+    @Test
+    public void testNoBoxShowsTheFocusOutline()
+    {
+        ChosenTrainsPicker picker = picker(Collections.<String>emptyList());
+
+        assertFalse(Components.onTheEventThread(() -> box(picker, "trainsFor.general").isFocusPainted()), "General paints focus");
+        assertFalse(Components.onTheEventThread(() -> box(picker, "trainsFor.train.ICE 3").isFocusPainted()), "a train paints focus");
+        assertTrue(Components.onTheEventThread(() -> box(picker, "trainsFor.train.ICE 3").isFocusable()), "a box left the keyboard");
+    }
+
+    /**
      * Ticking a train keeps its box, so the keyboard stays on it rather than moving to General (MT-1163).
      *
      * MUTATION: have `tick` call `fill` for a train's box too, and the list is rebuilt under it.

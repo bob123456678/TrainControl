@@ -1207,6 +1207,7 @@ public class testStationSettingsWindow
 
         StationSettingsWindow window = StationDoors.open(panel, first);
 
+        StationDoors.unfilter(window, "station.maxLength");
         StationDoors.typeAndEnter(window, "station.maxLength", "99999999999");
 
         assertTrue(visible(window, "station.maxLengthProblem"), "precondition: a length past the largest number was not refused");
@@ -1296,6 +1297,7 @@ public class testStationSettingsWindow
     {
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
+        StationDoors.unfilter(window, "station.maxLength");
         Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
 
         StationDoors.close(window);
@@ -1483,6 +1485,7 @@ public class testStationSettingsWindow
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
         javax.swing.JTabbedPane tabs = StationDoors.part(window, "station.tabs", javax.swing.JTabbedPane.class);
 
+        StationDoors.unfilter(window, "station.maxLength");
         Components.onTheEventThread(() -> { field.setText("99999999999"); tabs.setSelectedIndex(tabs.getTabCount() - 1); return null; });
 
         Components.settle();
@@ -1688,15 +1691,15 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The up arrow stops at the largest length a number can hold, rather than turning it negative (FR-234).
+     * The up arrow stops at the largest length the box holds, 5 digits (FR-234, MT-1178), rather than going past it.
      *
-     * MUTATION: have `StationSettingsWindow.lengthStep` add in int, and the step wraps past the largest length to Any.
+     * MUTATION: drop the 5-digit cap from `AutonomyEditorPanel.digitsOnlyDocument`, and the step goes on to 100000.
      */
     @Test(timeOut = 120000)
     public void testTheUpArrowStopsAtTheLargestLength() throws Exception
     {
-        String largest = String.valueOf(Integer.MAX_VALUE);
-        StationSettingsWindow window = openAtALength(aStation(), Integer.MAX_VALUE);
+        String largest = String.valueOf(99999);
+        StationSettingsWindow window = openAtALength(aStation(), 99999);
 
         lengthArrow(window, true);
 

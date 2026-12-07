@@ -140,7 +140,8 @@ public class testTheLengthBoxAndTheKeyboard
     }
 
     /**
-     * The length box takes digits only, typed or pasted, and still shows Any (OB-575, MT-1178): "-5" typed is 5.
+     * The length box takes digits only, typed or pasted, at most 5 of them, and still shows Any (OB-575, MT-1178): "-5" typed
+     * is 5.
      *
      * MUTATION: build `StationSettingsWindow.maxLength` without `AutonomyEditorPanel.digitsOnlyDocument`, and this fails.
      */
@@ -166,6 +167,22 @@ public class testTheLengthBoxAndTheKeyboard
         Components.onTheEventThread(() -> { length.selectAll(); length.replaceSelection("-7a"); return null; });
 
         assertEquals(Components.onTheEventThread(length::getText), "5", "the length box took a pasted minus or letter");
+
+        Components.onTheEventThread(() -> { length.setText("12345"); length.replaceSelection("6"); return null; });
+
+        assertEquals(Components.onTheEventThread(length::getText), "12345", "the length box took a sixth digit");
+
+        for (String[] mixed : new String[][] { { "Any", "8" }, { "An", "1" }, { "12", "\u0664" } })
+        {
+            Components.onTheEventThread(() ->
+            {
+                length.setText(mixed[0]);
+                length.replaceSelection(mixed[1]);
+                return null;
+            });
+
+            assertEquals(Components.onTheEventThread(length::getText), mixed[0], "the length box took the mixed text " + mixed[0] + mixed[1]);
+        }
 
         Components.onTheEventThread(() -> { length.setText(I18n.t("autosetup.ui.stationLengthAny")); return null; });
 
@@ -224,6 +241,7 @@ public class testTheLengthBoxAndTheKeyboard
             : Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"))))
         {
             if (withTheKeyboard) giveTheKeyboard("station.maxLength");
+            StationDoors.unfilter(window, "station.maxLength");
             StationDoors.typeAndEnter(window, "station.maxLength", "99999999999");
             Components.press(StationDoors.part(window, pencil, AbstractButton.class));
             // Time for the editor's posted build and the hand-over's callback, had it gone ahead
