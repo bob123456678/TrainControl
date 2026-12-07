@@ -458,10 +458,17 @@ abstract class StationWindowBase extends JDialog
     /** Done Editing: closes as the user does, but stays open while a typed value is refused, saying why. */
     private void done()
     {
-        commitFields();
+        if (settled()) goAway();
+    }
 
-        if (!refusesAValue()) goAway();
-        else showTheRefusal();
+    /** Applies what is typed or chosen; false while a typed value is refused, its reason brought into view. */
+    final boolean settled()
+    {
+        commitFields();
+        if (!refusesAValue()) return true;
+
+        showTheRefusal();
+        return false;
     }
 
     /** Whether a typed value is refused, its reason showing; the base types nothing. */

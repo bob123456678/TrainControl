@@ -2630,6 +2630,16 @@ public class AutonomyEditorPanel extends JPanel
         refresh();
     }
 
+    /**
+     * Whether an editor may open over this surface's Station Settings: what it holds typed applies first, and a refused
+     * value keeps it open, saying why.
+     */
+    public boolean stationSettingsLetGo()
+    {
+        StationSettingsWindow open = stationWindows.stationWindow();
+        return open == null || open.settled();
+    }
+
     /** Closes this surface's windows, whose square may be about to move. */
     public void closeStationWindows()
     {
@@ -2990,16 +3000,10 @@ public class AutonomyEditorPanel extends JPanel
         final TrainControlUI main = parentWindow();
         final StationSettingsWindow here = stationWindows.openOn(station);
         if (main == null) return true;
-        // A refused typed value stops it, as Done Editing does, and stays to be corrected
-        if (here != null && here.refusesAValue())
-        {
-            here.showTheRefusal();
-            return true;
-        }
         if (here != null) here.handedOver = true;
+        // The opening settles and closes this window, as every door into the editor does
         main.editorWindows().openAutonomyEditor(station, null, panel ->
         {
-            if (here != null) here.goAway();
             panel.openStationSettings(station);
             then.accept(panel);
         });
