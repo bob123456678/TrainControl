@@ -355,31 +355,8 @@ public class testTheLocomotiveSettingsAutonomyTab
             openTheTab();
             setTheTab(5, false, -1, -1, null);
 
-            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
-            {
-                for (String door : new String[] {"startAutonomyActionPerformed", "executeTimetableActionPerformed"})
-                {
-                    java.lang.reflect.Method press = support.Reflect.method(TrainControlUI.class, door, java.awt.event.ActionEvent.class);
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        try
-                        {
-                            press.invoke(ui, (Object) null);
-                        }
-                        catch (ReflectiveOperationException e)
-                        {
-                            throw new AssertionError(e);
-                        }
-                    });
-                }
-                SwingUtilities.invokeLater(ui::requestReturnToHome);
-
-                assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
-                assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(SettingsWindow.showing())),
-                    "Start's second look let a run begin over unsaved Autonomy tab typing");
-                assertEquals(answering.asked(), java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst),
-                    "a start door did not say why");
-            }
+            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
+                java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
 
             SettingsWindow.cancelDiscarding();
             assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");

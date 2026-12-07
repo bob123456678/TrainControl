@@ -48,6 +48,22 @@ public final class Reflect
         return method;
     }
 
+    /** Posts `owner`'s handler `name(ActionEvent)` on `target` to the event thread with no event, as its press runs it. */
+    public static void pressLater(Class<?> owner, Object target, String name)
+    {
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                method(owner, name, java.awt.event.ActionEvent.class).invoke(target, (Object) null);
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
     /**
      * Sets the static field `owner` declares, final or not, through Unsafe: Java 12 and later refuse every reflective
      * way to write a static final.  Code that read a final as a constant at compile time keeps the old value.

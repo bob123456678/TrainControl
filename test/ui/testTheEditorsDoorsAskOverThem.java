@@ -284,23 +284,10 @@ public class testTheEditorsDoorsAskOverThem
                 called = renamed;
 
                 final LayoutEditor closing = editor;
-                final java.lang.reflect.Method button = save
-                    ? Reflect.method(LayoutEditor.class, "saveButtonActionPerformed", java.awt.event.ActionEvent.class)
-                    : Reflect.method(LayoutEditor.class, "confirmExit");
-
                 try (Answering answering = Answering.start(message -> null))
                 {
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        try
-                        {
-                            button.invoke(closing, save ? new Object[] {null} : new Object[0]);
-                        }
-                        catch (ReflectiveOperationException e)
-                        {
-                            throw new AssertionError(e);
-                        }
-                    });
+                    Reflect.pressLater(LayoutEditor.class, closing,
+                        save ? "saveButtonActionPerformed" : "cancelButtonActionPerformed");
                     assertTrue(Components.waitFor(() -> !closing.isDisplayable(), PATIENCE_MS), (save ? "Save" : "Cancel")
                         + " did not close the autonomy editor: " + answering.asked());
                     Components.settle();

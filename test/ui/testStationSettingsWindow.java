@@ -730,10 +730,10 @@ public class testStationSettingsWindow
     {
         return Arrays.asList(
             () -> pressLater(Components.withText(diagramMenu(square), I18n.t("autosetup.ui.menuOpenFullEditor"))),
-            () -> pressOnTheMainWindow("editLayoutButtonActionPerformed"),
+            () -> Reflect.pressLater(TrainControlUI.class, ui, "editLayoutButtonActionPerformed"),
             () -> pressLater(Components.withText(Components.withText(theAutonomyMenu(),
                 I18n.t("autosetup.ui.menuEditAutonomy")), PAGE)),
-            () -> pressOnTheMainWindow("editAutonomyFromSettingsActionPerformed"));
+            () -> Reflect.pressLater(TrainControlUI.class, ui, "editAutonomyFromSettingsActionPerformed"));
     }
 
     private static javax.swing.JPopupMenu diagramMenu(TileKey square)
@@ -752,21 +752,6 @@ public class testStationSettingsWindow
     {
         assertNotNull(item, "precondition: the door is not there");
         javax.swing.SwingUtilities.invokeLater(item::doClick);
-    }
-
-    private static void pressOnTheMainWindow(String door)
-    {
-        javax.swing.SwingUtilities.invokeLater(() ->
-        {
-            try
-            {
-                Reflect.method(TrainControlUI.class, door, java.awt.event.ActionEvent.class).invoke(ui, (Object) null);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new AssertionError(e);
-            }
-        });
     }
 
     /** The Autonomy menu of the main window's menu bar, opened as the user opens it, so its items are built. */
@@ -9034,29 +9019,10 @@ public class testStationSettingsWindow
         StationSettingsWindow window = fromTheDiagramWithNoEditor();
         String close = I18n.t("autosetup.ui.errorStationSettingsOpen");
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        try
         {
-            for (String door : new String[] {"startAutonomyActionPerformed", "executeTimetableActionPerformed"})
-            {
-                java.lang.reflect.Method press = Reflect.method(TrainControlUI.class, door, java.awt.event.ActionEvent.class);
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    try
-                    {
-                        press.invoke(ui, (Object) null);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new AssertionError(e);
-                    }
-                });
-            }
-            javax.swing.SwingUtilities.invokeLater(ui::requestReturnToHome);
-
-            assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
-            assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(window)),
-                "Start's second look let a run begin with Station Settings open");
-            assertEquals(answering.asked(), Arrays.asList(close, close, close, close), "a start door did not say why");
+            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, window), Arrays.asList(close, close, close, close),
+                "a start door did not say why");
             assertFalse(Components.onTheEventThread(() -> model.getAutoLayout().isRunning()), "a run began");
         }
         finally
