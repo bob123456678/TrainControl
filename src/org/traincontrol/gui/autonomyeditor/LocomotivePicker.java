@@ -42,8 +42,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
 /**
- * The one locomotive picker (OB-574): one name or several from headed groups, with Find, a none row, shortcuts and an
- * extra button as asked; OK answers the names (none for the none row), Cancel null.  Parts are named `prefix.*`.
+ * The one locomotive picker (OB-574): one name or several from headed groups, with Find, a none row and shortcuts.
  */
 final class LocomotivePicker extends JPanel
 {
