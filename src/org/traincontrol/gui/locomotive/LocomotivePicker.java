@@ -10,11 +10,9 @@ import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import javax.swing.AbstractAction;
@@ -59,7 +57,6 @@ public final class LocomotivePicker extends JPanel
     private final boolean single;
     private final List<String> headings = new ArrayList<>();
     private final List<List<String>> groups = new ArrayList<>();
-    private final Map<String, String> marks = new HashMap<>();
     private final Set<String> ticked = new LinkedHashSet<>();
     private final List<String[]> shortcuts = new ArrayList<>();
     private final JTextField find = new JTextField(12);
@@ -68,7 +65,6 @@ public final class LocomotivePicker extends JPanel
     private String prompt;
     private AbstractButton none;
     private JButton extra;
-    private Function<String, String> address;
     private boolean caretInFind;
     private JDialog dialog;
     private List<String> answer;
@@ -111,24 +107,10 @@ public final class LocomotivePicker extends JPanel
         return this;
     }
 
-    /** What the row for `name` reads, in place of the name. */
-    LocomotivePicker mark(String name, String text)
-    {
-        marks.put(name, text);
-        return this;
-    }
-
     /** Each group in the order a person reads names, numbers by their value (OB-450). */
     public LocomotivePicker sortedAsRead()
     {
         for (List<String> group : groups) group.sort(Util::compareAsRead);
-        return this;
-    }
-
-    /** Find also matches each name's address, as `address` gives it. */
-    LocomotivePicker findingAddresses(Function<String, String> address)
-    {
-        this.address = address;
         return this;
     }
 
@@ -315,8 +297,8 @@ public final class LocomotivePicker extends JPanel
             }
             for (String name : groups.get(at))
             {
-                if (!matches(name, typed) && (address == null || !matches(address.apply(name), typed))) continue;
-                AbstractButton row = row(prefix + ".train." + name, marks.getOrDefault(name, name),
+                if (!matches(name, typed)) continue;
+                AbstractButton row = row(prefix + ".train." + name, name,
                     ticked.contains(name));
                 row.addActionListener(e -> tick(name, row.isSelected()));
                 if (single) row.addMouseListener(OnMouse.clicked(e ->
@@ -376,12 +358,6 @@ public final class LocomotivePicker extends JPanel
         List<String> out = new ArrayList<>();
         for (List<String> group : groups) for (String name : group) if (ticked.contains(name)) out.add(name);
         return out;
-    }
-
-    /** What the window answered: the names chosen, or null while none was (Cancel). */
-    List<String> answer()
-    {
-        return answer;
     }
 
     private void answer(List<String> names)

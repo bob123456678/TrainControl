@@ -16,7 +16,7 @@ import support.Components;
 
 /**
  * `LocomotivePicker` on its own (OB-574), with no window: the none row and the ticks, a single choice, Find, groups,
- * marks, order, the shortcut and extra buttons, the keys and the placement.  Its integration tests are in
+ * order, the shortcut and extra buttons, the keys and the placement.  Its integration tests are in
  * `ui.testStationSettingsWindow`: Information For, the lists of trains and the home key, each through its door.
  */
 public class testLocomotivePicker
@@ -85,6 +85,20 @@ public class testLocomotivePicker
             }
             return out;
         });
+    }
+
+    /** What the picker's window answered, read off its field: no window is shown here. */
+    @SuppressWarnings("unchecked")
+    private static List<String> answered(LocomotivePicker picker)
+    {
+        try
+        {
+            return (List<String>) support.Reflect.get(LocomotivePicker.class, picker, "answer");
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(missing);
+        }
     }
 
     private static void key(JComponent on, String action)
@@ -254,28 +268,6 @@ public class testLocomotivePicker
     }
 
     /**
-     * Find matches a name's address where the caller gives one, and the name alone otherwise.
-     *
-     * MUTATION: drop the address test from `rows`, and this fails.
-     */
-    @Test
-    public void testFindMatchesTheAddressWhereAsked()
-    {
-        LocomotivePicker by = on(() -> new LocomotivePicker("db", false).group(null, PLACED)
-            .findingAddresses(name -> name.equals("ICE 3") ? "78" : null).laidOut());
-
-        type(by, "78");
-
-        assertEquals(shown(by), Arrays.asList("ICE 3"), "Find did not match the address");
-
-        LocomotivePicker plain = on(() -> new LocomotivePicker("db", false).group(null, PLACED).laidOut());
-
-        type(plain, "78");
-
-        assertEquals(shown(plain), Collections.emptyList(), "Find matched an address it was not given");
-    }
-
-    /**
      * Groups keep apart, each under its heading; a later group's heading shows only over rows, the first's always.
      * Asked to, each group is in the order a person reads (OB-450), else as given.
      *
@@ -293,24 +285,6 @@ public class testLocomotivePicker
         assertEquals(shown(on(() -> new LocomotivePicker("x", false).group("Here", Arrays.asList("ICE 3", "BR 01"))
             .group("Rest", numbered).sortedAsRead().laidOut())),
             Arrays.asList("# Here", "BR 01", "ICE 3", "# Rest", "Alpha", "br 9", "BR 10"), "the groups as read");
-    }
-
-    /**
-     * A row reads its mark where the caller gives one, and answers its plain name.
-     *
-     * MUTATION: show the name whatever the mark in `rows`, and this fails.
-     */
-    @Test
-    public void testAMarkIsWhatTheRowReads()
-    {
-        LocomotivePicker picker = on(() -> new LocomotivePicker("x", true).group(null, PLACED)
-            .mark("ICE 3", "ICE 3 (elsewhere)").laidOut());
-
-        assertEquals(shown(picker), Arrays.asList("BR 01", "EN57-947", "ICE 3 (elsewhere)"), "the rows");
-
-        press(picker, "x.train.ICE 3");
-
-        assertEquals(picker.chosen(), Arrays.asList("ICE 3"), "a marked row answered its mark");
     }
 
     /**
@@ -357,11 +331,11 @@ public class testLocomotivePicker
             && b.getName().startsWith("home.use.")).size()), Integer.valueOf(1), "the shortcut buttons");
         assertEquals(on(() -> Components.named(picker, "home.use.ICE 3", javax.swing.JButton.class).getText()),
             "Use current (ICE 3)", "the button kept");
-        assertNull(picker.answer(), "answered before anything was pressed");
+        assertNull(answered(picker), "answered before anything was pressed");
 
         press(picker, "home.use.ICE 3");
 
-        assertEquals(picker.answer(), Arrays.asList("ICE 3"), "the shortcut's answer");
+        assertEquals(answered(picker), Arrays.asList("ICE 3"), "the shortcut's answer");
 
         assertEquals(on(() -> Components.all(single(null), javax.swing.JPanel.class, strip -> strip.getLayout()
             instanceof java.awt.FlowLayout && ((java.awt.FlowLayout) strip.getLayout()).getHgap() == 8).size()),
@@ -389,14 +363,14 @@ public class testLocomotivePicker
                 {
                     row.dispatchEvent(new java.awt.event.MouseEvent(row, java.awt.event.MouseEvent.MOUSE_CLICKED,
                         System.currentTimeMillis(), 0, 2, 2, count, false, java.awt.event.MouseEvent.BUTTON1));
-                    if (count == 1) assertNull(picker.answer(), "one click answered");
+                    if (count == 1) assertNull(answered(picker), "one click answered");
                 }
                 return null;
             });
         }
 
-        assertEquals(one.answer(), Arrays.asList("ICE 3"), "a double-click did not answer a single choice");
-        assertNull(several.answer(), "a double-click answered a choice of several");
+        assertEquals(answered(one), Arrays.asList("ICE 3"), "a double-click did not answer a single choice");
+        assertNull(answered(several), "a double-click answered a choice of several");
     }
 
     /**
