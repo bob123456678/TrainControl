@@ -1463,6 +1463,97 @@ public class testNoSetupEditDuringARun
     }
 
     /**
+     * The Autonomy tab's other run buttons gray in the turn a run is decided, so a click meanwhile does nothing
+     * (MT-1168): Return Home at Start's press, before Start's worker claims, and Start once Execute Timetable claims.
+     * Return Home stays grayed while Start's worker waits to claim, a refresh landing meanwhile included, and a Start
+     * refused after its press (a diagram refresh came) gives it back.
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, gray Return Home after the run's thread starts again, or drop the
+     * `refreshReturnHomeButton` its refusal posts, the `startPending = false` before it, or `startPending` from
+     * `paintReturnHomeFromTheAnswer`; or in `executeTimetableActionPerformed`, gray Start in the timetable thread's
+     * posted turn again.
+     */
+    @Test
+    public void testTheOtherRunButtonsGrayWhenARunIsDecided() throws Exception
+    {
+        final boolean[] seen = new boolean[6];
+
+        onAPoweredWindow(ui ->
+        {
+            final javax.swing.AbstractButton home = (javax.swing.AbstractButton) control(ui, "returnHomeButton");
+            final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+            answeringAll(ui, going);
+            aTrainAwayFromHome(ui);
+            assertTrue(Settle.until(home::isEnabled, 10000), "precondition: Return Home is grayed");
+            final java.util.concurrent.atomic.AtomicInteger refreshes = (java.util.concurrent.atomic.AtomicInteger)
+                Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
+
+            try
+            {
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    press(ui, "startAutonomyActionPerformed");
+                    refreshes.incrementAndGet();
+                });
+                assertTrue(Settle.until(control(ui, "startAutonomy")::isEnabled, 10000), "precondition: Start was not"
+                    + " refused");
+                refreshes.decrementAndGet();
+                seen[4] = Settle.until(home::isEnabled, 5000);
+                final Object controller = Reflect.get(TrainControlUI.class, ui, "returnHomeController");
+                final java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+                holding(ui.getModel().getAutoLayout(), () ->
+                {
+                    try
+                    {
+                        Settle.until(() -> waitingAtTheClaim() != null, 10000);
+                        SwingUtilities.invokeAndWait(() -> invoke(controller, "refreshReturnHomeButton"));
+                        seen[5] = Settle.until(home::isEnabled, 2000);
+                    }
+                    finally
+                    {
+                        released.countDown();
+                    }
+                });
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    press(ui, "startAutonomyActionPerformed");
+                    seen[0] = home.isEnabled();
+                    home.doClick(0);
+                    seen[1] = ui.getModel().getAutoLayout().isStagingInProgress();
+                });
+                assertTrue(released.await(30, java.util.concurrent.TimeUnit.SECONDS), "precondition: the hold did not end");
+            }
+            finally
+            {
+                going.set(false);
+            }
+        });
+        onAPoweredWindow(ui ->
+        {
+            final javax.swing.AbstractButton start = (javax.swing.AbstractButton) control(ui, "startAutonomy");
+            Reflect.field(TrainControlUI.class, "conditionalRouteWarningShown").set(ui, true);
+            assertTrue(Settle.until(start::isEnabled, 10000), "precondition: Start is grayed");
+            SwingUtilities.invokeAndWait(() ->
+            {
+                press(ui, "executeTimetableActionPerformed");
+                SwingUtilities.invokeLater(() ->
+                {
+                    seen[2] = ui.getModel().getAutoLayout().isAutoRunning();
+                    seen[3] = start.isEnabled();
+                });
+            });
+            SwingUtilities.invokeAndWait(() -> { });
+        });
+
+        assertTrue(seen[2], "precondition: Execute Timetable did not claim its run in its first turn");
+        assertFalse(seen[0] || seen[1], "Return Home was still offered as Start was pressed (lit, started): "
+            + Arrays.toString(seen));
+        assertFalse(seen[3], "Start was still offered once Execute Timetable had claimed its run");
+        assertTrue(seen[4], "Return Home stayed grayed after Start was refused");
+        assertFalse(seen[5], "a refresh lit Return Home while Start's worker waited to claim");
+    }
+
+    /**
      * A Graceful Stop pressed as soon as Start offers it is obeyed: the run is claimed before the stop is offered, so
      * the stop counts.
      *
@@ -1784,6 +1875,19 @@ public class testNoSetupEditDuringARun
         holder.setDaemon(true);
         holder.start();
         assertTrue(held.await(5, java.util.concurrent.TimeUnit.SECONDS), "precondition: the stop lock was not taken");
+    }
+
+    /** Calls `target`'s no-argument method `name` on this thread. */
+    private static void invoke(Object target, String name)
+    {
+        try
+        {
+            Reflect.method(target.getClass(), name).invoke(target);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Calls the window's action handler `name` on this thread, as its button does. */
