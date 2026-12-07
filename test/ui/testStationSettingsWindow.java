@@ -2290,6 +2290,81 @@ public class testStationSettingsWindow
         }
     }
 
+    /**
+     * Control+H is the locomotive picker (OB-574) over the editor: None chosen for no home, Find choosing its first
+     * match, OK setting it, Cancel nothing, and Use current answering the train standing there at once.
+     *
+     * MUTATION: drop `.none(` or the parked `.shortcut(` from `promptHome`, or apply the picker's first row for None,
+     * and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheHomeKeyIsThePicker() throws Exception
+    {
+        TileKey square = aStation();
+        List<String> placed = placedTrains();
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        java.awt.Window editor = Components.onTheEventThread(() ->
+            (java.awt.Window) Reflect.method(AutonomyEditorPanel.class, "ownerWindow").invoke(panel));
+
+        try
+        {
+            // CANCEL: nothing set
+            javax.swing.JDialog dialog = homeKey(square);
+            assertSame(dialog.getOwner(), editor, "Control+H's picker hangs off another window than the editor");
+            assertTrue(Components.onTheEventThread(() -> Components.named(dialog, "home.none", AbstractButton.class)
+                .isSelected()), "None is not chosen for a square with no home");
+            Components.press(Components.onTheEventThread(() -> Components.named(dialog, "home.cancel", AbstractButton.class)));
+            assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), "Cancel left the picker open");
+            assertNull(session.getHome(square), "Cancel set a home");
+
+            // FIND, THEN OK: the first row Find shows
+            String typed = placed.get(placed.size() - 1);
+            javax.swing.JDialog finding = homeKey(square);
+            Components.onTheEventThread(() ->
+            {
+                Components.named(finding, "home.find", JTextField.class).setText(typed);
+                return null;
+            });
+            String first = rowsOf(finding).get(0);
+            assertTrue(Components.onTheEventThread(() -> Components.named(finding, "home.train." + first,
+                AbstractButton.class).isSelected()), "Find did not choose its first row, " + first);
+            Components.press(Components.onTheEventThread(() -> finding.getRootPane().getDefaultButton()));
+            // The warnings a home can raise, once the picker has gone, answered yes
+            try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+            {
+                assertTrue(Components.waitFor(() -> first.equals(session.getHome(square)), 10000), "OK after Find set "
+                    + session.getHome(square) + ", not " + first + "; asked " + yes.asked());
+            }
+
+            // USE CURRENT: the train standing there, at once
+            String parked = Components.onTheEventThread(() -> session.getLocomotiveNameAt(square));
+            if (parked != null && placed.contains(parked) && !parked.equals(first))
+            {
+                javax.swing.JDialog shortcut = homeKey(square);
+                Components.press(Components.onTheEventThread(() -> Components.named(shortcut, "home.use." + parked,
+                    AbstractButton.class)));
+                try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+                {
+                    assertTrue(Components.waitFor(() -> parked.equals(session.getHome(square)), 10000), "Use current"
+                        + " set " + session.getHome(square) + ", not " + parked + "; asked " + yes.asked());
+                }
+            }
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        }
+    }
+
+    /** Control+H on a square, once its picker shows. */
+    private javax.swing.JDialog homeKey(TileKey square)
+    {
+        javax.swing.SwingUtilities.invokeLater(() -> panel.promptHomeFor(square));
+        assertTrue(Components.waitFor(() -> dialogTitled("autosetup.ui.menuHomeNone") != null, 10000),
+            "Control+H opened no picker");
+        return dialogTitled("autosetup.ui.menuHomeNone");
+    }
+
     /** The trains on the layout, as the editor lists them. */
     @SuppressWarnings("unchecked")
     private List<String> placedTrains()

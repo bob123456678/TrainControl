@@ -1094,14 +1094,15 @@ public class testEditorSurfaceRules
      * The home picker offers the train in your hand AND the one on the platform.  Adam: *"in the home locomotive
      * assignment box, 'use current' should be the train currently parked at the station.  Rename the current behavior
      * to 'use active', and add a second button for 'use current' if a train is parked there."*  Each only when its
-     * locomotive is in the list, not twice for one train.  Source-level: the picker is modal.
+     * locomotive is in the list, not twice for one train (`LocomotivePicker.shortcut`, held by the unit
+     * `testLocomotivePicker.testShortcutsAnswerARowAtOnce`).  Source-level: the picker is modal.
      *
-     * MUTATION: dropping the `names.contains` guard on either button; dropping `!useActive.equals(useParked)`.
+     * MUTATION: drop either `.shortcut(` from `promptHome`, or ask it nothing about the parked train.
      */
     @Test
     public void testTheHomePickerOffersBothTrains() throws Exception
     {
-        String picker = codeOf("static String pickLocomotive(java.awt.Component owner,");
+        String picker = codeOf("    void promptHome(TileKey tile)");
 
         assertTrue(picker.contains("btnUseParkedLocomotive"),
             "the picker offers no way to choose the train parked at the station, which is the button"
@@ -1115,21 +1116,14 @@ public class testEditorSurfaceRules
             "the old \"use current\" label is still used for the ACTIVE locomotive, which is the"
             + " naming Adam asked to have corrected - current is the train on the platform");
 
-        // NEITHER BUTTON CAN PICK WHAT THE LIST WOULD REFUSE.
-        assertTrue(picker.contains("useParked != null && names.contains(useParked)"),
-            "the parked shortcut is offered without checking the list contains that locomotive, so it"
-            + " can choose something the picker itself refuses");
-
-        assertTrue(picker.contains("useActive != null && names.contains(useActive)"),
-            "the active shortcut lost the list check it has always had");
-
-        // AND NOT TWICE FOR ONE TRAIN.
-        assertTrue(picker.contains("!useActive.equals(useParked)"),
-            "driving the locomotive you are standing at offers two buttons that do the same thing,"
-            + " which is the ordinary case rather than an edge one");
+        // BOTH ARE SHORTCUTS OF THE ONE PICKER, which offers a shortcut only for a row, once per train.
+        assertTrue(picker.contains(".shortcut(I18n.f(\"autosetup.ui.btnUseParkedLocomotive\", parked), parked)")
+            && picker.contains(".shortcut(I18n.f(\"autosetup.ui.btnUseActiveLocomotive\", driving), driving)"),
+            "the home picker's buttons are no longer the picker's shortcuts, which offer only a train in the list and"
+            + " one button for the train both driven and parked");
 
         // THE HOME DOOR SUPPLIES BOTH.
-        String home = codeOf("    void promptHome(TileKey tile)");
+        String home = picker;
 
         assertTrue(home.contains("locomotiveAt(tile)"),
             "the home dialog does not ask what is parked at this square, so its new button can never"

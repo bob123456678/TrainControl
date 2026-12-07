@@ -2,7 +2,7 @@ package regression;
 
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.locomotive.LocomotivePicker;
 import support.SourceOf;
 
 /**
@@ -12,7 +12,7 @@ import support.SourceOf;
  * Measured rather than read: the defect is a distance in pixels, and a test that looked for a number in the source
  * would pass for a gap written into a layout nothing uses.
  *
- * MUTATION: put the horizontal gap in `AutonomyEditorPanel.shortcutRow` back to 0, or stack the
+ * MUTATION: put the horizontal gap in `LocomotivePicker.shortcutRow` back to 0, or stack the
  * buttons instead of spacing them, and this fails.
  *
  * @author Adam
@@ -54,7 +54,7 @@ public class testTheHomeShortcutsDoNotTouch
         javax.swing.JButton parked = new javax.swing.JButton("Use current: BR 218");
         javax.swing.JButton active = new javax.swing.JButton("Use active: V 200");
 
-        javax.swing.JPanel row = AutonomyEditorPanel.shortcutRow();
+        javax.swing.JPanel row = LocomotivePicker.shortcutRow();
 
         row.add(parked);
         row.add(active);
@@ -79,14 +79,14 @@ public class testTheHomeShortcutsDoNotTouch
     }
 
     /**
-     * And the dialog is built from that strip: if `pickLocomotive` went back to making its own panel, the spacing
+     * And the dialog is built from that strip: if the picker went back to making its own panel, the spacing
      * would be correct in a method nothing calls.
      */
     @Test
     public void testThePickerBuildsItsShortcutStripFromThatRow() throws Exception
     {
         assertTrue(SourceOf.allCode().contains("JPanel row = shortcutRow();"),
-            "pickLocomotive no longer builds its shortcut strip with shortcutRow, so the spacing "
+            "the locomotive picker no longer builds its shortcut strip with shortcutRow, so the spacing "
             + "measured above belongs to a panel the dialog does not use (OB-188)");
     }
 }
