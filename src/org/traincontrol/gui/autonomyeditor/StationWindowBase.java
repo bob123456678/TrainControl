@@ -340,7 +340,6 @@ abstract class StationWindowBase extends JDialog
 
         showTheStrip();
 
-        // Stepped aside, it would lose the width it was given; it is laid out again when it comes back
         if (isVisible() && getHeight() > 0 && getPreferredSize().height > getHeight()) pack();
     }
 
