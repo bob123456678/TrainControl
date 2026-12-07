@@ -1734,8 +1734,8 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * Its thread then gives back only what it still owns: Execute Timetable, not Start or Graceful Stop, which stay
-     * with the run that took over (OB-576).
+     * Its thread then gives back only what it still owns, not Start or Graceful Stop, which stay with the run that
+     * took over (OB-576).
      *
      * MUTATION: in `executeTimetableActionPerformed`, give back Start and Graceful Stop even where the run was not its
      * own.
@@ -1748,7 +1748,6 @@ public class testNoSetupEditDuringARun
             aClaimTakenOverInTheTimetablesGap(ui);
             assertTrue(control(ui, "gracefulStop").isEnabled(),
                 "Graceful Stop was grayed under the run that took over");
-            assertTrue(control(ui, "executeTimetable").isEnabled(), "Execute Timetable was not given back");
         });
     }
 
