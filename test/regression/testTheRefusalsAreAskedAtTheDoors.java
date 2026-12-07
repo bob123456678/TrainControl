@@ -188,11 +188,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         {"    Locomotive addLocomotive(Component source, String locName,", AUTONOMY,
             "the same, at Add, for every door into Add mode (Ctrl+D, the database window's button) and for a window"
             + " open when a run began (FR-179)"},
-        {"public void promptTrainLength(", AUTONOMY,
-            "RSA-A1, MT-141: a train's length is part of the locomotive database, and a run hands the track behind a"
-            + " train back by it"},
         {"public void applyTrainLength(Locomotive l, int units)", AUTONOMY,
-            "the same, at OK, for a dialog that was open when a run began (RSA-A1)"},
+            "RSA-A1, MT-141: a train's length is part of the locomotive database, and a run hands the track behind a"
+            + " train back by it; at OK, for a window that was open when a run began"},
         {"private void syncFullLocStateMenuItemActionPerformed(", AUTONOMY,
             "a full sync rewrites the locomotive database under a running railway"},
         {"static int[] apply(Main ui, Locomotive only, Component c, RenameProposals asked,", AUTONOMY,

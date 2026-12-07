@@ -3638,17 +3638,6 @@ public class AutonomyEditorPanel extends JPanel
         return session == null ? null : session.getLocomotiveNameAt(tile);
     }
 
-    /**
-     * Puts a locomotive on a square, chosen from the whole roster with those autonomy runs marked first; choosing one
-     * moves it (OB-009).  A train dragged here (FR-160) is the choice already made.
-     */
-    void placeLocomotive(TileKey tile)
-    {
-        String name = trainBeingDropped != null ? trainBeingDropped : askWhichTrain(tile);
-
-        if (name != null) placeLocomotive(tile, name);
-    }
-
     /** Puts this locomotive on the square: the one placement door, whichever control chose it (OB-373). */
     void placeLocomotive(TileKey tile, String name)
     {
@@ -3860,27 +3849,6 @@ public class AutonomyEditorPanel extends JPanel
         return unmark(chosen, placedLocomotives());
     }
 
-    /** The picker: which train goes on the square, or null when none was chosen. */
-    private String askWhichTrain(TileKey tile)
-    {
-        List<String> placed = placedLocomotives();
-
-        List<String> names = trainsToChooseFrom(tile);
-
-        if (names.isEmpty())
-        {
-            JOptionPane.showMessageDialog(owner(),
-                I18n.t("autosetup.ui.infoAllLocomotivesInAutonomy"));
-            return null;
-        }
-
-        // FR-011: without "use current", as the driven train is rarely in this list.
-        String chosen = pickLocomotive(owner(), I18n.t("autosetup.ui.menuAddToAutonomy"),
-            I18n.t("autosetup.ui.promptAddToAutonomy"), names, names.get(0), null, null);
-
-        return chosen == null ? null : unmark(chosen, placed);
-    }
-
     /**
      * Whether a train may be dragged from one square to another (FR-160): a square autonomy does not ignore, a station,
      * nothing running or armed, and what the window's paste asks (`canTrainLandOn`), so a green mark means the train
@@ -3899,7 +3867,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (anythingIsArmed() || setupIsHeldByARun()) return false;
 
-        // Without a railway to paste onto the picker's door does the placing, and asks the railway nothing
+        // Without a railway to paste onto the editor's Place does the placing, and asks the railway nothing
         TrainControlUI window = parentWindow();
 
         return window == null || window.getModel() == null || !window.getModel().hasAutoLayout()
@@ -3922,8 +3890,8 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * Moves the train standing on a square to another station as a copy and paste of it does (FR-160): through the
      * window's paste, which walks the road, picks the copy and records the facing and the tail.  Where no railway is
-     * loaded to paste onto, through `placeLocomotive`, which the menu's Add to Autonomy uses.  Nothing happens, and
-     * nothing is said, where `canDropTrain` says no, and the drag never waits on a question a paste would ask.
+     * loaded to paste onto, through the editor's Place, with no tail question.  Nothing happens, and nothing is said,
+     * where `canDropTrain` says no, and the drag never waits on a question a paste would ask.
      */
     public boolean dropTrain(TileKey from, TileKey to)
     {
@@ -3947,7 +3915,7 @@ public class AutonomyEditorPanel extends JPanel
 
         try
         {
-            placeLocomotive(to);
+            placeLocomotive(to, name);
         }
         finally
         {

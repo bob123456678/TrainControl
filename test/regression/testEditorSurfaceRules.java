@@ -3503,9 +3503,8 @@ public class testEditorSurfaceRules
      * Adam: *"yes, this greyout should appear at idle and be regenerated if a placement or
      * train/track length is changed."*
      *
-     * Two gestures are driven in `ui.testTheGreyAppearsAtIdleToo`; the third, `promptTrainLength`, opens a modal, so
-     * its second half is `applyTrainLength`, driven there.  The call is read here, and the fence too, so a merge
-     * cannot bring it back.
+     * Two gestures are driven in `ui.testTheGreyAppearsAtIdleToo`; the third, a train's length, is `applyTrainLength`,
+     * driven there.  Its call is read here, and the fence too, so a merge cannot bring it back.
      */
     @Test
     public void testEveryDoorThatChangesWhatIsBlockedTellsTheDiagram() throws Exception
@@ -3526,19 +3525,6 @@ public class testEditorSurfaceRules
             + " off the locomotive every time - so the railway refuses different track the instant"
             + " this returns, with no rebuild to tell the drawing.  Adam: \"be regenerated if a"
             + " placement or train/track length is changed\"");
-
-        // AND THE DIALOG STILL GOES THROUGH IT, which is the half the behavioral test cannot see.
-        String prompt = codeOf("public void promptTrainLength(Locomotive l, MouseEvent evt)");
-
-        assertTrue(prompt.contains("applyTrainLength("),
-            "the train-length dialog no longer ends in applyTrainLength.  Everything that has to"
-            + " happen once a length is chosen lives there - the findings, the log line and the grey -"
-            + " and a door that writes the number itself gets none of it while every test of"
-            + " applyTrainLength goes on passing");
-
-        assertFalse(prompt.contains("l.setTrainLength("),
-            "promptTrainLength writes the length itself as well as calling applyTrainLength, which is"
-            + " two doors onto one field again - the shape MT-246 and OB-039 were both filed for");
 
         // AND THE PLACEMENT DOORS, which reach the marks through updateVisiblePoints.
         String gesture = codeOf("    boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)");

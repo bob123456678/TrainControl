@@ -1962,10 +1962,10 @@ public class testNoSetupEditDuringARun
 
     /**
      * A train's length is not changed while trains run (Adam, MT-141: *"Never allow any modifications to a running
-     * layout.  This includes locomotive database"*).  Refused at the click, and at OK for a dialog open when a run
-     * began; at rest it writes.
+     * layout.  This includes locomotive database"*).  Refused at OK, which every length door ends in; at rest it
+     * writes.
      *
-     * MUTATION: let the dialog's answer, or the click, through while trains run, and this fails.
+     * MUTATION: let `applyTrainLength` through while trains run, and this fails.
      */
     @Test
     public void testATrainsLengthIsNotChangedWhileTrainsRun() throws Exception
@@ -2018,16 +2018,6 @@ public class testNoSetupEditDuringARun
                     + asked);
 
                 assertTrue(asked.contains(refused), "the length was refused without saying why: asked " + asked);
-
-                // AT THE CLICK: no length is asked for at all
-                asked.clear();
-
-                SwingUtilities.invokeAndWait(() -> window.promptTrainLength(train, null));
-
-                assertFalse(asked.contains(I18n.t("autolayout.ui.trainLength")), "a train's length was asked for while"
-                    + " trains ran (RSA-A1): asked " + asked);
-
-                assertTrue(asked.contains(refused), "the click was refused without saying why: asked " + asked);
             }
             finally
             {
