@@ -408,6 +408,71 @@ public class testTheEditorsDoorsAskOverThem
         }
     }
 
+    /**
+     * Change Route ID reaches a setup no session has open, in its file, as a locomotive rename does (OB-577).
+     *
+     * MUTATION: leave out `renumberRouteOnDisk` in `AutonomyLifecycle.repairAutonomyRoute`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdReachesASetupNothingHasOpen() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+
+        activate(id);
+
+        // No setup built in the window, as before a user's first opening: a repair goes to the file
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
+        });
+
+        int to = aFreeLocalRouteId();
+
+        // The route list's refresh after the model's renumber builds a setup again, from the file
+        renumber(name, to);
+
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup nothing has open kept another list");
+    }
+
+    /**
+     * With the page editor open and an undo step pending, Change Route ID reaches that step too: Undo puts the page
+     * back with the route's squares still on the new id, running the route (OB-577).
+     *
+     * MUTATION: leave out the undo stacks in `LayoutEditor.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testAnUndoAfterChangeRouteIdKeepsTheNewId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        List<String> squares = squaresOf(id);
+
+        openTheEditor(false);
+
+        final LayoutEditor open = editor;
+
+        // The step every edit takes first, so Undo has a page to put back
+        Components.onTheEventThread(() ->
+        {
+            Reflect.method(LayoutEditor.class, "snapshotLayout").invoke(open);
+            return null;
+        });
+
+        int to = aFreeLocalRouteId();
+
+        renumber(name, to);
+        Components.onTheEventThread(() ->
+        {
+            open.undo();
+            return null;
+        });
+        Components.settle();
+
+        assertEquals(squaresOf(to), squares, "Undo put the route's squares back on " + id + ", not " + to);
+    }
+
     /** The first route square on the page, with a route for its id; that id. */
     private int aRoutedSquareId() throws Exception
     {

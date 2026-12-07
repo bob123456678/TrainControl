@@ -703,10 +703,7 @@ public class LayoutDiagram
      */
     public synchronized void renumberRouteSquares(int from, int to) throws Exception
     {
-        for (LayoutDiagramComponent c : this.getAll())
-        {
-            if (c != null && c.isRoute() && c.getAddress() == from) c.setLogicalAddress(to, null, false);
-        }
+        renumber(this.getAll(), from, to);
         boolean local = !this.unreadable && this.url != null && this.url.startsWith("file:");
         if (!local || !Files.isRegularFile(getFilePath())) return;
         String[] lines = new String(Files.readAllBytes(getFilePath()), java.nio.charset.StandardCharsets.UTF_8)
@@ -732,6 +729,15 @@ public class LayoutDiagram
         final byte[] bytes = String.join("", lines).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         backUpOnce(getFilePath());
         Util.writeAtomically(getFilePath().toFile(), out -> out.write(bytes));
+    }
+
+    /** Gives these squares naming route `from` the id `to`: a page's, or an editor's undo step. */
+    public static void renumber(Iterable<LayoutDiagramComponent> squares, int from, int to) throws Exception
+    {
+        for (LayoutDiagramComponent c : squares)
+        {
+            if (c != null && c.isRoute() && c.getAddress() == from) c.setLogicalAddress(to, null, false);
+        }
     }
 
     /** Copies a page file beside itself as `.bak` the first time it is rewritten. */

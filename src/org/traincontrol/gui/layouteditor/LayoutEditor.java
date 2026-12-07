@@ -386,13 +386,23 @@ public class LayoutEditor extends PositionAwareJFrame
     private AutonomySession autonomySessionForTheNote;
 
     /**
-     * Follows a route's new id into the snapshot Cancel would put back (OB-577).
+     * Follows a route's new id into the snapshots Cancel and Ctrl+Z put back (OB-577).
      * @param from the old id
      * @param to the new id
      */
-    public void autonomyRouteRenumbered(int from, int to)
+    public void routeRenumbered(int from, int to)
     {
         AutonomyCompanionStore.renumberRouteInSetup(this.autonomyAsOpened, from, to);
+        try
+        {
+            List<List<LayoutDiagramComponent>> steps = new ArrayList<>(this.previousLayoutComponents);
+            steps.addAll(this.previousLayoutComponentsRedo);
+            for (List<LayoutDiagramComponent> was : steps) LayoutDiagram.renumber(was, from, to);
+        }
+        catch (Exception e)
+        {
+            parent.getModel().log(e);
+        }
     }
 
     /**

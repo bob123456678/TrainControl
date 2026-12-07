@@ -1270,6 +1270,12 @@ public class AutonomyCompanionStore
         return repairOnDisk(layoutFolder, null, store -> store.renamePage(from, to));
     }
 
+    /** Carries a route's new id into a setup nothing has open (see renamePageOnDisk). */
+    public static boolean renumberRouteOnDisk(File layoutFolder, int from, int to) throws IOException
+    {
+        return repairOnDisk(layoutFolder, null, store -> store.routeRenumbered(from, to));
+    }
+
     /** Forgets a deleted page in a setup nothing has open (see renamePageOnDisk). */
     public static boolean deletePageOnDisk(File layoutFolder, String page) throws IOException
     {

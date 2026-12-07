@@ -586,17 +586,23 @@ public final class AutonomyLifecycle
         });
     }
 
-    /** A route's new id into the setup's activation lists, on disk, and an open editor's Cancel snapshot (OB-577). */
+    /** A route's new id into an open editor's snapshots and the setup's activation lists, open or not (OB-577). */
     void repairAutonomyRoute(int from, int to)
     {
         AutonomySession session = ui.autonomySession;
-        if (session == null || !session.exists()) return;
-        if (ui.openEditor != null && ui.openEditor.isDisplayable()) ui.openEditor.autonomyRouteRenumbered(from, to);
-        if (!session.getStore().routeRenumbered(from, to)) return;
-
+        String path = ui.localLayoutPath();
+        if (ui.openEditor != null && ui.openEditor.isDisplayable()) ui.openEditor.routeRenumbered(from, to);
         try
         {
-            session.getStore().save();
+            // No session: the file, without building one (OB-062)
+            if (session == null && path != null && !path.isEmpty())
+            {
+                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to);
+            }
+            else if (session != null && session.exists() && session.getStore().routeRenumbered(from, to))
+            {
+                session.getStore().save();
+            }
         }
         catch (Exception e)
         {
