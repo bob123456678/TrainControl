@@ -150,7 +150,7 @@ public class testTheAutoTabKeepsItsCards
         assertFalse(((JList<?>) field(card, "locAvailPaths")).getModel().getSize() == 0, "precondition: the card"
             + " offers no routes, so an answer of none would change nothing");
 
-        SwingUtilities.invokeAndWait(() -> card.updateState(alpha, new ArrayList<>(), true, before));
+        SwingUtilities.invokeAndWait(() -> card.updateState(alpha, new ArrayList<>(), before));
 
         assertEveryCardIsAsNew();
     }
@@ -207,6 +207,59 @@ public class testTheAutoTabKeepsItsCards
     }
 
     /**
+     * A card that did not search, the railway running then, lands on the railway standing by without a search on the
+     * event thread (OB-572): with another thread holding the railway's monitor, the event thread keeps answering.  The
+     * cards' worker is asked again, and the card then says what a new card says.
+     *
+     * MUTATION: in `searchThenDraw`, leave out asking again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testANullAnswerLandsWithoutASearch() throws Exception
+    {
+        ExecutorService renderer = ui.autonomyRenderer();
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Future<?> held = renderer.submit(() -> { hold.await(); return null; });
+        boolean answered;
+
+        // The arrival's pass waits behind the hold; its search runs with the railway running, so it answers null
+        try
+        {
+            ui.repaintAutoLocListLite();
+            Components.drain(2);
+            Reflect.set(Layout.class, railway(), "running", true);
+
+            answered = Components.withTheMonitorHeld(railway(), () ->
+            {
+                // The answer lands only once the railway stands by again
+                Components.withTheEventThreadHeld(() -> null, () ->
+                {
+                    hold.countDown();
+                    renderer.submit(() -> { }).get();
+                    Reflect.set(Layout.class, railway(), "running", false);
+                    return null;
+                });
+
+                java.util.concurrent.CountDownLatch turn = new java.util.concurrent.CountDownLatch(1);
+
+                SwingUtilities.invokeLater(turn::countDown);
+
+                return turn.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            });
+        }
+        finally
+        {
+            hold.countDown();
+            Reflect.set(Layout.class, railway(), "running", false);
+        }
+
+        held.get();
+        assertTrue(answered, "the event thread waited for the railway's monitor when a card's empty answer landed");
+
+        quiesce();
+        assertEveryCardIsAsNew();
+    }
+
+    /**
      * A kept card shows its routes from the top, as a new card does, though it was scrolled down before.
      *
      * MUTATION: in `AutonomyLocomotiveStatus.showOn`, leave out the scroll reset, and this fails.
@@ -254,15 +307,16 @@ public class testTheAutoTabKeepsItsCards
         Object blue = Components.onTheEventThread(badge::getBorder);
         Color tab = Components.onTheEventThread(badge::getBackground);
         org.traincontrol.automation.Point at = railway().getLocomotiveLocation(alpha);
+        List<List<Edge>> routes = card.findPaths();
 
-        SwingUtilities.invokeAndWait(() -> card.updateState(alpha));
+        SwingUtilities.invokeAndWait(() -> card.updateState(alpha, routes));
 
         assertSame(Components.onTheEventThread(badge::getBorder), blue, "an unchanged refresh set a new border");
 
         for (boolean active : new boolean[] {false, true})
         {
             at.setActive(active);
-            SwingUtilities.invokeAndWait(() -> card.updateState(alpha));
+            SwingUtilities.invokeAndWait(() -> card.updateState(alpha, routes));
 
             String border = Components.onTheEventThread(() -> ((FlatLineBorder) badge.getBorder()).getLineColor() + " on "
                 + badge.getBackground());
@@ -596,11 +650,11 @@ public class testTheAutoTabKeepsItsCards
 
             AutonomyLocomotiveStatus[] fresh = new AutonomyLocomotiveStatus[1];
 
-            SwingUtilities.invokeAndWait(() -> fresh[0] = new AutonomyLocomotiveStatus(train, ui, true));
+            SwingUtilities.invokeAndWait(() -> fresh[0] = new AutonomyLocomotiveStatus(train, ui));
 
             List<List<Edge>> found = fresh[0].findPaths();
 
-            SwingUtilities.invokeAndWait(() -> fresh[0].updateState(train, found, found != null));
+            SwingUtilities.invokeAndWait(() -> fresh[0].updateState(train, found));
 
             assertEquals(Components.onTheEventThread(() -> look(card)),
                 Components.onTheEventThread(() -> look(fresh[0])), "the card of " + train.getName()
@@ -622,7 +676,7 @@ public class testTheAutoTabKeepsItsCards
             before.accept(card);
             card.showOn(railway());
 
-            AutonomyLocomotiveStatus fresh = new AutonomyLocomotiveStatus(card.getLocomotive(), ui, true);
+            AutonomyLocomotiveStatus fresh = new AutonomyLocomotiveStatus(card.getLocomotive(), ui);
 
             looks[0] = look(card) + " at " + scroller(card).getViewport().getViewPosition();
             looks[1] = look(fresh) + " at " + scroller(fresh).getViewport().getViewPosition();

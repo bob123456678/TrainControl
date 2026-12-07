@@ -18059,12 +18059,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
-            searchThenDraw(panels, false);
+            searchThenDraw(panels, false, true);
         });
     }
 
     /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */
-    private void searchThenDraw(java.util.List<AutonomyLocomotiveStatus> panels, boolean full)
+    private void searchThenDraw(java.util.List<AutonomyLocomotiveStatus> panels, boolean full, boolean again)
     {
         AutonomyRenderer.submit(() ->
         {
@@ -18094,15 +18094,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             javax.swing.SwingUtilities.invokeLater(() ->
             {
-                // null is "did not search", not "searched and found nothing": findPaths bails while the layout runs,
-                // and the run can have ended by now, so the card would print "no available paths" with nothing to
-                // correct it.
+                // null is "did not search": the card waits, and one that would search now (the run has ended since)
+                // is searched again on the worker, once (`again`), never here (OB-572).
+                final java.util.List<AutonomyLocomotiveStatus> unanswered = new java.util.ArrayList<>();
+
                 for (java.util.Map.Entry<AutonomyLocomotiveStatus, java.util.List<java.util.List<Edge>>> entry
                     : found.entrySet())
                 {
-                    entry.getKey().updateState(full ? entry.getKey().getLocomotive() : null, entry.getValue(),
-                        entry.getValue() != null, searchedOn.get(entry.getKey()));
+                    AutonomyLocomotiveStatus card = entry.getKey();
+                    card.updateState(full ? card.getLocomotive() : null, entry.getValue(), searchedOn.get(card));
+                    if (entry.getValue() == null && card.wouldSearch()) unanswered.add(card);
                 }
+
+                if (again && !unanswered.isEmpty()) searchThenDraw(unanswered, full, false);
             });
         });
     }
@@ -18168,13 +18172,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 for (Locomotive loc : locs)
                 {
-                    AutonomyLocomotiveStatus panel = new AutonomyLocomotiveStatus(loc, this, true);
+                    AutonomyLocomotiveStatus panel = new AutonomyLocomotiveStatus(loc, this);
                     panels.add(panel);
                     this.autoLocPanel.add(panel);
                 }
             }
 
-            searchThenDraw(panels, true);
+            searchThenDraw(panels, true, true);
 
             // Speed up scrolling
             autoLocScroll.getVerticalScrollBar().setUnitIncrement(16);
