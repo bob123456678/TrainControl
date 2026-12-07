@@ -112,7 +112,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** What the row for `name` reads, in place of the name. */
-    public LocomotivePicker mark(String name, String text)
+    LocomotivePicker mark(String name, String text)
     {
         marks.put(name, text);
         return this;
@@ -126,7 +126,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** Find also matches each name's address, as `address` gives it. */
-    public LocomotivePicker findingAddresses(Function<String, String> address)
+    LocomotivePicker findingAddresses(Function<String, String> address)
     {
         this.address = address;
         return this;
@@ -178,7 +178,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** Lays the picker out; `ask` does it, and a test that reads the parts without a window. */
-    public LocomotivePicker laidOut()
+    LocomotivePicker laidOut()
     {
         removeAll();
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
@@ -212,8 +212,8 @@ public final class LocomotivePicker extends JPanel
         return this;
     }
 
-    /** The strip the shortcut buttons sit on, public so a test can measure the spacing. */
-    public static JPanel shortcutRow()
+    /** The strip the shortcut buttons sit on, whose spacing a test measures. */
+    static JPanel shortcutRow()
     {
         return new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
     }
@@ -279,10 +279,7 @@ public final class LocomotivePicker extends JPanel
         return row.getName().substring((prefix + ".train.").length());
     }
 
-    /**
-     * The list as Find filters it, as tall as the whole list up to MOST_ROWS (then it scrolls) so the window never
-     * jumps.  A single choice Find hides moves to the first row it shows, so Enter takes what was typed.
-     */
+    /** The list as Find filters it, never taller than MOST_ROWS; a single choice Find hides moves to its first row. */
     private void fill()
     {
         list.removeAll();
@@ -412,7 +409,7 @@ public final class LocomotivePicker extends JPanel
         });
         show(dialog, where);
         dialog = null;
-        return answer;
+        return answer == null ? null : new ArrayList<>(answer);
     }
 
     /** Wide enough to show `title` whole beside the window's icon and close box. */
@@ -429,7 +426,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** Centered over `owner`, on its screen's usable area. */
-    public static Function<Dimension, Point> over(Window owner)
+    static Function<Dimension, Point> over(Window owner)
     {
         return size ->
         {

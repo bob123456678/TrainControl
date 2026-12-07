@@ -338,10 +338,9 @@ final class EditorPrompts
             : I18n.f(allowed ? "autosetup.ui.labelLocomotivesAllowedAt" : "autosetup.ui.labelLocomotiveExclusionsAt",
                 editor.describeTile(tile));
 
-        StationSettingsWindow settings = editor.stationWindows.openOn(tile);
         List<String> ticked = new LocomotivePicker("trains", false).group(I18n.t("autosetup.ui.trainsForPlaced"), placed)
             .group(I18n.t("autosetup.ui.trainsForOthers"), rest).sortedAsRead().chosen(chosen).caretInFind()
-            .askOver(settings != null ? settings : editor.ownerWindow(), title);
+            .askOver(editor.ownerWindow(), title);
 
         if (ticked == null || editor.refusedWhileRunning()) return false;
 

@@ -2243,8 +2243,11 @@ public class testStationSettingsWindow
         try
         {
             assertSame(dialog.getOwner(), window, "the list hangs off another window than the Station Settings that asked");
-            assertEquals(dialog.getLocation(), Components.onTheEventThread(() ->
-                org.traincontrol.gui.locomotive.LocomotivePicker.over(window).apply(dialog.getSize())),
+            @SuppressWarnings("unchecked")
+            java.util.function.Function<java.awt.Dimension, java.awt.Point> over =
+                (java.util.function.Function<java.awt.Dimension, java.awt.Point>) Reflect.method(org.traincontrol.gui.locomotive.LocomotivePicker.class, "over",
+                java.awt.Window.class).invoke(null, window);
+            assertEquals(dialog.getLocation(), Components.onTheEventThread(() -> over.apply(dialog.getSize())),
                 "the list is not centered over the Station Settings that asked");
 
             List<String> rows = rowsOf(dialog);

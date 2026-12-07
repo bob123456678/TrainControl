@@ -49,12 +49,13 @@ public class testTheHomeShortcutsDoNotTouch
      * "far apart" (the wrong components, or a layout that never ran) cannot pass.
      */
     @Test
-    public void testTheTwoShortcutButtonsAreNotDrawnEdgeToEdge()
+    public void testTheTwoShortcutButtonsAreNotDrawnEdgeToEdge() throws Exception
     {
         javax.swing.JButton parked = new javax.swing.JButton("Use current: BR 218");
         javax.swing.JButton active = new javax.swing.JButton("Use active: V 200");
 
-        javax.swing.JPanel row = LocomotivePicker.shortcutRow();
+        javax.swing.JPanel row = (javax.swing.JPanel) support.Reflect.method(LocomotivePicker.class, "shortcutRow")
+            .invoke(null);
 
         row.add(parked);
         row.add(active);
