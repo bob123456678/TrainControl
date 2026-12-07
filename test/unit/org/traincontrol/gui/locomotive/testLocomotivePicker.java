@@ -343,7 +343,8 @@ public class testLocomotivePicker
      * A shortcut button shows only for a name that is a row, once per name, and answers that name at once; the strip
      * keeps its buttons apart (OB-188).
      *
-     * MUTATION: drop `listed(name)` or `!taken` from `shortcut`, or answer nothing from the button, and this fails.
+     * MUTATION: drop `listed(name)` or `!taken` from `shortcut`, answer nothing from the button, or lay the strip out
+     * with no buttons on it, and this fails.
      */
     @Test
     public void testShortcutsAnswerARowAtOnce()
@@ -361,6 +362,10 @@ public class testLocomotivePicker
         press(picker, "home.use.ICE 3");
 
         assertEquals(picker.answer(), Arrays.asList("ICE 3"), "the shortcut's answer");
+
+        assertEquals(on(() -> Components.all(single(null), javax.swing.JPanel.class, strip -> strip.getLayout()
+            instanceof java.awt.FlowLayout && ((java.awt.FlowLayout) strip.getLayout()).getHgap() == 8).size()),
+            Integer.valueOf(0), "a picker with no shortcut shows their strip");
     }
 
     /**
@@ -427,6 +432,20 @@ public class testLocomotivePicker
         key(on(() -> Components.named(several, "trainsFor.find", JTextField.class)), "picker.down");
 
         assertEquals(several.chosen(), Collections.emptyList(), "Down ticked a box in a choice of several");
+    }
+
+    /**
+     * The caller's words stand above the rows, named for `Answering`; a picker given none shows none.
+     *
+     * MUTATION: skip the words in `laidOut`, or show an empty label without them, and this fails.
+     */
+    @Test
+    public void testThePromptIsAboveTheRows()
+    {
+        assertEquals(on(() -> Components.named(picker(Collections.<String>emptyList()), "trainsFor.prompt", JLabel.class)
+            .getText()), "Tick", "the words");
+        assertNull(on(() -> Components.find(single(null), JLabel.class, label -> "home.prompt".equals(label.getName()))),
+            "words shown where none were given");
     }
 
     /**

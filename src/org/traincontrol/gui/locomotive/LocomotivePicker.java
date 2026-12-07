@@ -172,9 +172,7 @@ public final class LocomotivePicker extends JPanel
     /** Ticks these names, adding those in no group to the last: the extra button's answer. */
     void add(Collection<String> names)
     {
-        if (groups.isEmpty()) group(null, Collections.emptyList());
         for (String name : names) if (!listed(name)) groups.get(groups.size() - 1).add(name);
-        if (single) ticked.clear();
         ticked.addAll(names);
         fill();
     }

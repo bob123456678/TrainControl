@@ -2292,7 +2292,7 @@ public class testStationSettingsWindow
 
     /**
      * Control+H is the locomotive picker (OB-574) over the editor: None chosen for no home, Find choosing its first
-     * match, OK setting it, Cancel nothing, and Use current answering the train standing there at once.
+     * match, OK setting it, None and OK clearing it, Cancel nothing, and Use current answering the train standing there.
      *
      * MUTATION: drop `.none(` or the parked `.shortcut(` from `promptHome`, or apply the picker's first row for None,
      * and this fails.
@@ -2335,6 +2335,17 @@ public class testStationSettingsWindow
                 assertTrue(Components.waitFor(() -> first.equals(session.getHome(square)), 10000), "OK after Find set "
                     + session.getHome(square) + ", not " + first + "; asked " + yes.asked());
             }
+
+            // NONE, THEN OK: no home
+            javax.swing.JDialog clearing = homeKey(square);
+            Components.onTheEventThread(() ->
+            {
+                Components.named(clearing, "home.none", AbstractButton.class).doClick();
+                Components.named(clearing, "home.ok", AbstractButton.class).doClick();
+                return null;
+            });
+            assertTrue(Components.waitFor(() -> session.getHome(square) == null, 10000), "None and OK left "
+                + session.getHome(square) + " the home");
 
             // USE CURRENT: the train standing there, at once
             String parked = Components.onTheEventThread(() -> session.getLocomotiveNameAt(square));
