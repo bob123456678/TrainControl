@@ -662,16 +662,8 @@ public class testTheEditorsDoorsAskOverThem
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
         int other = aFreeLocalRouteId();
-        List<RouteCommand> commands = new ArrayList<>();
 
-        commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
-        assertTrue(model.newRoute("OB-577 other", other, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
-            false, null), "precondition: the other route was not added");
-        Components.onTheEventThread(() ->
-        {
-            ui.routeListPanel().refreshRouteList();
-            return null;
-        });
+        aListedRoute("OB-577 other", other, 39);
 
         String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
 
@@ -708,17 +700,8 @@ public class testTheEditorsDoorsAskOverThem
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
         int other = aFreeLocalRouteId();
-        List<RouteCommand> commands = new ArrayList<>();
 
-        commands.add(RouteCommand.RouteCommandAccessory(41, Accessory.accessoryDecoderType.MM2, false));
-        commands.add(RouteCommand.RouteCommandAccessory(42, Accessory.accessoryDecoderType.MM2, false));
-        assertTrue(model.newRoute("OB-577 doomed", other, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
-            false, null), "precondition: the doomed route was not added");
-        Components.onTheEventThread(() ->
-        {
-            ui.routeListPanel().refreshRouteList();
-            return null;
-        });
+        aListedRoute("OB-577 doomed", other, 41);
 
         String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
 
@@ -795,22 +778,24 @@ public class testTheEditorsDoorsAskOverThem
 
         assertTrue(id >= 0, "precondition: " + PAGE + " has no route square");
 
-        if (model.getRoute(id) == null)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
+        if (model.getRoute(id) == null) aListedRoute(ROUTE, id, 39);
 
-            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
-            assertTrue(model.newRoute(ROUTE, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
-                "precondition: the route was not added");
-        }
+        return id;
+    }
 
+    /** A route of this name and id that throws one accessory, shown in the route list. */
+    private void aListedRoute(String name, int id, int accessory) throws Exception
+    {
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandAccessory(accessory, Accessory.accessoryDecoderType.MM2, true));
+        assertTrue(model.newRoute(name, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: route " + name + " was not added");
         Components.onTheEventThread(() ->
         {
             ui.routeListPanel().refreshRouteList();
             return null;
         });
-
-        return id;
     }
 
     /** Every route square naming this id on every page, by page and place, and whether it runs that route. */

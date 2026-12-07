@@ -4363,10 +4363,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to, setup written}. */
     private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
 
-    /**
-     * Writes the renumbers owed into a folder about to be read, in order and each file on its own; one a page could
-     * not take stays owed with those after it, its setup part written once.
-     */
+    /** Writes the renumbers owed into a folder about to be read, in order and each file on its own. */
     private void payTheRenumbersOwed(String folder)
     {
         List<int[]> owed = this.renumbersOwed.get(folder);
@@ -4397,6 +4394,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     this.logf("error.savingFileChanges", page.getPath());
                 }
             }
+            // A page not written keeps it owed, with those after it; its setup part is written once
             if (!paid) return;
             owed.remove(0);
         }
