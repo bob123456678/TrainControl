@@ -707,7 +707,7 @@ Tab icons provided by Freepik.
             - When the Central Station cuts the track power after a short circuit, TrainControl shows the power as off and names the output that tripped.
             - A failed sync says what went wrong, with `Retry`, and a CS3 sync skips what it can't read instead of failing.
         - Interface
-            - `Layouts` > `Manage Pages...` is now `Edit/Add Pages...`, `Show Current Layout Folder` is under `Recent Layouts`, and the layout in use is marked `(in use)`.
+            - `Layouts` > `Manage Pages...` is now `Edit/Add Pages...` (it replaces the separate `Edit Layout Page` menu), `Show Current Layout Folder` is under `Recent Layouts`, and the layout in use is marked `(in use)`.
             - `Hide Hover Tooltips` on the `Preferences` menu hides tooltips and the shortcut keys in menus.
             - The accessory keyboard has 16 tabs of 128 addresses, each key with a red and a green half, and `Export Counts` saves how often each was used.
             - The log shows the time of each line, `File` > `Export Log...` saves it, and `File` > `Change Central Station IP Address...` sets the address for the next start.
