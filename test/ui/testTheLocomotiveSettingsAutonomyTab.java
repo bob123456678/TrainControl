@@ -476,6 +476,39 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * A train length of 1000 or more, which only a file or a script gives, shows in Train Length as its digits, and an
+     * untouched box keeps it.
+     *
+     * MUTATION: let Train Length's number format group its digits again (no `setGroupingUsed(false)`), and the box
+     * opens empty.
+     */
+    @Test
+    public void testALongTrainLengthShowsAndIsKept() throws Exception
+    {
+        startFrom(1000, false, null, null);
+
+        try
+        {
+            openTheTab();
+
+            JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
+            javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+
+            assertEquals(Components.onTheEventThread(field::getText), "1000", "Train Length does not show 1000");
+
+            Components.onTheEventThread(() -> { field.setValue(field.getValue()); return null; });
+
+            assertEquals(Components.onTheEventThread(length::getValue), 1000, "the untouched box lost 1000");
+        }
+        finally
+        {
+            SettingsWindow.closeIfOpen();
+        }
+
+        assertEquals(train.getTrainLength(), Integer.valueOf(1000), "closing the untouched tab changed the train length");
+    }
+
+    /**
      * A number typed into Train Length, or into the preset speed on Basic Settings, lights Save as it is typed, as a
      * text box does, without Enter or leaving the box.
      *

@@ -48,7 +48,7 @@ final class EditorPrompts
         pane.setWantsInput(true);
         JTextField field = fieldOf(pane);
         field.setDocument(AutonomyEditorPanel.digitsOnlyDocument(I18n.t(ANY)));
-        field.setText(current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        AutonomyEditorPanel.showAsIs(field, current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
         pane.selectInitialValue();
         JDialog dialog = pane.createDialog(editor.owner(), UIManager.getString("OptionPane.inputDialogTitle"));
         dialog.setVisible(true);

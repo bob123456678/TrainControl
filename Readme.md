@@ -482,7 +482,7 @@ Tab icons provided by Freepik.
             - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
             - From the track diagram's right-click menu, or the `Train Placement` tab of its `Station Settings`, `Pick on the diagram...` for where a train's tail reaches back to now opens the autonomy editor on that station and waits for your click there.
             - `Start Autonomous Operation`, `Execute Timetable`, `Return Home` and sending a train by hand now ask you to close the track diagram's `Station Settings` first, so no run starts while you are changing the setup.
-            - The `Maximum train length` box in `Station Settings` and the `Train Length` box on the `Autonomy` tab of `Locomotive Settings` now take only digits, up to five, so a minus sign, a letter or a sixth digit can no longer be typed or pasted, and the `Maximum train length` question from `Ctrl+B` and the right-click menu does the same.
+            - The `Maximum train length` box in `Station Settings` and the `Train Length` box on the `Autonomy` tab of `Locomotive Settings` now take only digits, up to five, so a minus sign, a letter or a sixth digit can no longer be typed or pasted, and the `Maximum train length` question from `Ctrl+B` does the same.
             - The `Home locomotive` list in `Station Settings`, and the list for choosing a station's home, now show the locomotives in alphabetical order.
         - Interface
             - The tooltips of `Start Autonomous Operation` and `Graceful Stop` now name their shortcuts, Ctrl+G and Ctrl+Q.
@@ -506,8 +506,6 @@ Tab icons provided by Freepik.
             - Fixed a bug where some track pieces showed no picture in the track diagram, and a three-way switch's straight and right settings were not translated in the route editor, when the computer language was set to Turkish.
         - Automation API
             - Fixed a bug where some route commands written in capital letters were refused when a program that uses the Java API read them.
-    - Notes
-        - If you go back to 3.1.5 or older, a guard signal set by its address alone (typed with `Enter Its Address...`, left after its square was deleted, or added through the Java API) is kept but not switched there, and works again in 3.1.6.
 * v3.1.5 [12/05/2026]
     - New Features
         - Autonomy

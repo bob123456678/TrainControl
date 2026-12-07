@@ -1264,8 +1264,7 @@ public final class StationSettingsWindow extends StationWindowBase
             // Several squares' names, shown, are not a value to put back
             if (!part.isEditable()) return;
 
-            part.setText(shown(part));
-
+            AutonomyEditorPanel.showAsIs(part, shown(part));
             showProblem(part, null);
         }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_FOCUSED);
     }
@@ -1652,7 +1651,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** A value read from the setup, except over a field showing a refusal, which keeps what was typed. */
     private void keepTyping(JTextField part, String stored)
     {
-        if (!problems.get(part).isVisible()) part.setText(stored);
+        if (!problems.get(part).isVisible()) AutonomyEditorPanel.showAsIs(part, stored);
     }
 
     private static void enable(List<JComponent> parts, boolean on)
