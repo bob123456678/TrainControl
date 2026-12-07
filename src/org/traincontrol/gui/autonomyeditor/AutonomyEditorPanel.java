@@ -2056,7 +2056,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Compass letters ("NW-SE", "N, W") as the bundle writes them; saved data and logs keep N, E, S, W. */
-    public static String compass(Object letters)
+    static String compass(Object letters)
     {
         String[] keys = {"autosetup.ui.compassN", "autosetup.ui.compassE", "autosetup.ui.compassS", "autosetup.ui.compassW"};
         StringBuilder out = new StringBuilder();
