@@ -247,8 +247,9 @@ final class EditorPrompts
 
         int chose = java.util.Arrays.asList(answers).indexOf(pane.getValue());
 
-        // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing.
-        if (chose != 0 && chose != 1) return;
+        // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing; nor do
+        // they once a run has begun while the list was open.
+        if (chose != 0 && chose != 1 || editor.refusedWhileRunning(editor.stationWindows.openOn(station))) return;
 
         List<TileKey> chosen = new ArrayList<>();
 
@@ -334,7 +335,8 @@ final class EditorPrompts
                 editor.describeTile(tile));
 
         if (JOptionPane.showConfirmDialog(editor.owner(), new JScrollPane(list), title,
-            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION
+            || editor.refusedWhileRunning())
         {
             return false;
         }

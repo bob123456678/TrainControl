@@ -3249,9 +3249,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             return true;
         }
 
-        if (!anEditorIsOpenOrOnItsWay()) return false;
+        String editing = RunGates.whyEditingHoldsARun(this);
+        if (editing == null) return false;
 
-        JOptionPane.showMessageDialog(over, I18n.t("autosetup.ui.menuEditorOpen"));
+        JOptionPane.showMessageDialog(over, editing);
 
         return true;
     }

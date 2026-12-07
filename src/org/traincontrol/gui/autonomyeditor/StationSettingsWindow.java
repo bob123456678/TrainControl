@@ -1928,7 +1928,7 @@ public final class StationSettingsWindow extends StationWindowBase
     }
 
     /** A pencil's press; a second one while this window's hand-over has the editor opening or open does nothing. */
-    private void pressPencil(Runnable door)
+    void pressPencil(Runnable door)
     {
         if (!handedOver || !editor.parentWindow().anEditorIsOpenOrOnItsWay()) actAlone(door);
     }

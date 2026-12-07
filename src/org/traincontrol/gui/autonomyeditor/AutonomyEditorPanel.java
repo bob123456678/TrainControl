@@ -1971,8 +1971,14 @@ public class AutonomyEditorPanel extends JPanel
      */
     boolean refusedWhileRunning()
     {
+        return refusedWhileRunning(owner());
+    }
+
+    /** The same, said over the window whose answer is about to be stored. */
+    boolean refusedWhileRunning(Component over)
+    {
         TrainControlUI window = parentWindow();
-        return window != null && window.refuseWhileARunHoldsTheSetup(owner());
+        return window != null && window.refuseWhileARunHoldsTheSetup(over);
     }
 
     /**
@@ -2819,7 +2825,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     void armTailPick(TileKey target)
     {
-        if (needsTheGrid(target)) return;
+        if (handedToTheEditor(target, panel -> panel.armTailPick(target))) return;
 
         Layout running = runningLayout == null ? null : runningLayout.get();
 

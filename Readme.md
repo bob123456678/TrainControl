@@ -480,6 +480,8 @@ Tab icons provided by Freepik.
             - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
             - `Station Settings` can now show what's allowed for the locomotives you pick: click the pencil beside `Information for`, over the table, to tick one or more.
             - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
+            - From the track diagram's `Station Settings`, `Pick on the diagram...` on the `Train Placement` tab, for where a train's tail reaches back to, now opens the autonomy editor on that station and waits for your click there.
+            - `Start Autonomous Operation`, `Execute Timetable` and `Return Home` now ask you to close the track diagram's `Station Settings` first, so no run starts while you are changing the setup.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
@@ -490,13 +492,15 @@ Tab icons provided by Freepik.
             - Fixed a bug where autonomy and the timetable could both run at once when you pressed `Start Autonomous Operation` and `Execute Timetable` at almost the same moment.
             - Fixed a bug where `Station Settings` could still grow one line taller after it appeared when a table cell answered differently for the two sides.
             - Fixed a bug where TrainControl could stop responding for a moment when the locomotive list on the `Autonomy` tab refreshed while routes were being worked out or set.
+            - Fixed a bug where a change was still saved when you pressed `OK` in the `Unavailable while` list or a locomotive list, or added or removed a guard signal, after a run had begun while that window was open.
             - Fixed a bug where the pencil beside `Exit guard signal` or `Entry guard signal` opened only the autonomy editor, without the guard signal window, and left the track diagram's `Station Settings` open behind it, when you opened `Station Settings` from the track diagram.
             - Fixed a bug where `Pick on the Diagram...` in the `Unavailable while` list opened only the autonomy editor, without waiting for your click, and left the track diagram's `Station Settings` open behind it, when you opened `Station Settings` from the track diagram.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
         - Interface
-            - Fixed a bug where some track pieces showed no picture in the track diagram, some route commands typed in capital letters were refused, and a three-way switch's straight and right settings were not translated in the route editor, when the computer language was set to Turkish.
-            - Fixed a bug where route commands for locomotive speed, functions and automatic running were refused when you typed them in capital letters in the route editor.
+            - Fixed a bug where some track pieces showed no picture in the track diagram, and a three-way switch's straight and right settings were not translated in the route editor, when the computer language was set to Turkish.
+        - Automation API
+            - Fixed a bug where some route commands written in capital letters were refused when a program that uses the Java API read them.
 * v3.1.5 [12/05/2026]
     - New Features
         - Autonomy
