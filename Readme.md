@@ -426,6 +426,7 @@ TrainControl uses your computer's language automatically.  To run it in a differ
 * ```java -Duser.language=it -Duser.country=IT -jar TrainControl.jar``` (Force Italian locale/language)
 * ```java -Duser.language=es -Duser.country=ES -jar TrainControl.jar``` (Force Spanish locale/language)
 * ```java -Duser.language=nl -Duser.country=NL -jar TrainControl.jar``` (Force Dutch locale/language)
+* ```java -Duser.language=sv -Duser.country=SE -jar TrainControl.jar``` (Force Swedish locale/language)
 
 **Updating TrainControl:**
 
@@ -474,7 +475,7 @@ Tab icons provided by Freepik.
 * v3.1.7
     - New Features
         - Interface
-            - TrainControl is now available in Swedish: it shows in Swedish when your computer is set to Swedish.
+            - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.

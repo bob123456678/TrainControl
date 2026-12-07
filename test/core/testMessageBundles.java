@@ -521,7 +521,7 @@ public class testMessageBundles
     {
         File[] bundles = new File("src" + BUNDLE_DIR).listFiles((d, n) -> n.startsWith("messages") && n.endsWith(".properties"));
 
-        assertTrue(bundles != null && bundles.length >= 8, "the bundles were not found");
+        assertTrue(bundles != null && bundles.length >= support.LanguageFit.BUNDLED.length, "the bundles were not found");
 
         StringBuilder wrong = new StringBuilder();
 

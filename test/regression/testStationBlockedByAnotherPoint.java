@@ -840,7 +840,7 @@ public class testStationBlockedByAnotherPoint
      * The dialog that sets Unavailable While Occupied says what the rule now shuts: routes to the square and through
      * it, for every door that sends a train, not "Autonomy will not send a train to" it (OB-295).
      *
-     * MUTATION: put back the old sentence in any of the eight languages, and this fails.
+     * MUTATION: put back the old sentence in any of the nine languages, and this fails.
      */
     @Test
     public void testTheDialogSaysWhatTheRestrictionShuts() throws IOException

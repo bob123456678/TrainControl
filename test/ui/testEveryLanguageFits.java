@@ -52,7 +52,7 @@ public class testEveryLanguageFits
     private static final int WIDEST = 1129;
 
     /**
-     * The rule can fail: the eight-language walk cannot carry its own control, so the RULE is controlled on a component
+     * The rule can fail: the nine-language walk cannot carry its own control, so the RULE is controlled on a component
      * this method owns: a short string in 80 pixels fits, the same label with a long one does not.
      *
      * MUTATION: comparing `getPreferredSize().width` against `getWidth()` again fails the second assertion
@@ -306,7 +306,7 @@ public class testEveryLanguageFits
 
         assertFalse(LanguageFit.sameBytes(new File(OUT, "window-en.png"), new File(OUT, "window-de.png")),
             "the English and German windows are byte-identical, so the locale is not reaching the "
-            + "text and all eight measurements are of the same language");
+            + "text and all nine measurements are of the same language");
 
         // And a floor under the reach, which the screenshot control cannot give: two differing pictures prove the
         // locale reached SOMETHING, this says how many of the measured components are in the language being measured. A

@@ -2938,7 +2938,7 @@ public class testMassAssignLengths
 
     private static final String BERTH_GIVEN_NO_ROOM = "autosetup.ui.checkBerthTrackGivenNoLength";
 
-    /** The berth's own sentence is in all eight languages and says the track was given no length. */
+    /** The berth's own sentence is in all nine languages and says the track was given no length. */
     @Test
     public void testTheBerthGivenNoRoomIsSaidInEveryLanguage() throws Exception
     {
