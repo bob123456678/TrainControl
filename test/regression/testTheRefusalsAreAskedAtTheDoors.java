@@ -659,7 +659,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     {
         String home = code("    void requestReturnToHome(");
 
-        assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress)"),
+        assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress, "),
             "Return Home runs its plan with the stops counted"
             + " when it starts running, not when it was pressed - a Yes while it plans does not end it (RSA2-C1)");
 
@@ -672,7 +672,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         String timetable = code("void executeTimetableActionPerformed(");
         int thread = timetable.indexOf("new Thread(");
 
-        assertTrue(timetable.contains(".executeTimetable(stopsAtPress, gracefulAtPress)")
+        assertTrue(timetable.contains(".executeTimetable(stopsAtPress, gracefulAtPress, ")
             && timetable.indexOf("stopsOrdered()") >= 0 && timetable.indexOf("stopsOrdered()") < thread
             && timetable.indexOf("gracefulStops()") >= 0 && timetable.indexOf("gracefulStops()") < thread,
             "Execute Timetable does not run with the stops and Graceful Stops counted at the press, before its thread"

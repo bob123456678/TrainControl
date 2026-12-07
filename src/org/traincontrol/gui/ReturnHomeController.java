@@ -73,7 +73,7 @@ final class ReturnHomeController extends SettledQuestion
         final Layout layout = this.ui.getModel().getAutoLayout();
 
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
-        if (this.ui.isAutonomyBusy() || !layout.claimRun(true))
+        if (this.ui.isAutonomyBusy() || layout.claimTheRun(true) == 0)
         {
             JOptionPane.showMessageDialog(asked,
                 describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
@@ -109,8 +109,8 @@ final class ReturnHomeController extends SettledQuestion
 
         new Thread(() ->
         {
-            // Whether this flow disabled those two buttons, so the finally restores exactly that; set on the event thread
-            final boolean[] tookTheButtons = {false};
+            // The run's claim, non-zero where this flow took those two buttons; set on the event thread
+            final int[] claim = {0};
 
             try
             {
@@ -144,8 +144,8 @@ final class ReturnHomeController extends SettledQuestion
                         if (this.ui.gracefulStopRequested || this.ui.refusedForAnEditorOnItsWay(asked)) return;
 
                         this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
-                        if (!layout.claimRun(true)) return;
-                        tookTheButtons[0] = true;
+                        claim[0] = layout.claimTheRun(true);
+                        if (claim[0] == 0) return;
                         this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
                         this.ui.startAutonomyButton().setEnabled(false);
                         this.ui.gracefulStopButton().setEnabled(true);
@@ -158,14 +158,14 @@ final class ReturnHomeController extends SettledQuestion
                     return;
                 }
 
-                if (!tookTheButtons[0]) return;
+                if (claim[0] == 0) return;
 
                 // So the operator sees what is about to run; from this thread, as repaintTimetable waits on the Layout
                 // monitor
                 this.ui.timetableTab().repaintTimetable();
 
                 // Blocks until every train has arrived, not merely until the last one set off
-                final boolean completed = layout.executeTimetable(stopsAtPress, gracefulAtPress);
+                final boolean completed = layout.executeTimetable(stopsAtPress, gracefulAtPress, claim[0]);
 
                 // Asked outright rather than trusting the boolean: one occupancy read; a paused train is not short
                 // (FR-117)
@@ -193,7 +193,7 @@ final class ReturnHomeController extends SettledQuestion
                 this.ui.stagingFlowActive = false;
 
                 // A run this flow claimed but never started gives the claim back with the flow's
-                if (tookTheButtons[0]) layout.stopLocomotives();
+                if (claim[0] != 0) layout.stopLocomotives();
                 layout.setStagingInProgress(false);
 
                 // Hands the timetable back, in the finally so it survives every way out; setTimetable clears the
@@ -204,7 +204,7 @@ final class ReturnHomeController extends SettledQuestion
                 // the gate's
                 SwingUtilities.invokeLater(() ->
                 {
-                    if (tookTheButtons[0])
+                    if (claim[0] != 0)
                     {
                         this.ui.startAutonomyButton().setEnabled(true);
                         this.ui.gracefulStopButton().setEnabled(false);

@@ -1827,36 +1827,40 @@ public class Layout
         return (least + Math.round(Math.random() * (most - least))) * 1000L;
     }
     
-    /** A door's claim (claimRun) no run has taken up yet; guarded by stopLock. */
-    private boolean claimed;
+    /** Run claims made; guarded by stopLock. */
+    private int claims;
 
     /**
-     * Claims the railway in one step: false while a run, a train or (unless `staging`) a staging flow holds it.  A run's
-     * claim sets `running`, so a graceful stop counts from then on; a staging flow claims to plan, then its run.
+     * Claims the railway in one step: 0 while a run, a train or (unless `staging`) a staging flow holds it.  A run's
+     * claim sets `running`, so a graceful stop counts from then on, and is numbered for the door's run to take up
+     * (OB-576); a staging flow claims to plan (-1), then its run.
      */
-    public boolean claimRun(boolean staging)
+    public int claimTheRun(boolean staging)
     {
         synchronized (this.stopLock)
         {
-            if (this.isRunning() || this.stagingInProgress && !staging) return false;
-            if (staging && !this.stagingInProgress) this.stagingInProgress = true;
-            else this.running = this.claimed = true;
-            return true;
+            if (this.isRunning() || this.stagingInProgress && !staging) return 0;
+            if (staging && !this.stagingInProgress)
+            {
+                this.stagingInProgress = true;
+                return -1;
+            }
+            this.running = true;
+            return ++this.claims;
         }
     }
 
-    /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
-    private boolean takeTheClaim()
+    /** Takes up the door's claim `claim` while no stop or newer claim came since, or for 0 claims now; false if not. */
+    private boolean takeTheClaim(int claim)
     {
-        final boolean doors;
         final boolean now;
         synchronized (this.stopLock)
         {
-            doors = this.claimed;
-            now = doors ? this.running : this.claimRun(false);
-            this.claimed = false;
+            now = claim == 0 ? this.claimTheRun(false) != 0 : this.running && claim == this.claims;
+            // Used up once taken up, so one claim runs once
+            if (now && claim != 0) this.claims++;
         }
-        if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        if (claim == 0 && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
         if (!now) return false;
         boolean applied = false;
         try
@@ -1875,11 +1879,16 @@ public class Layout
     }
 
     /**
-     * Starts locomotives as configured, on a door's claim or one made here
+     * Starts locomotives as configured, on a claim made here
      */
     public void runLocomotives()
     {
-        if (!this.takeTheClaim()) return;
+        this.runLocomotives(0);
+    }
+    /** The same, on the door's claim numbered by claimTheRun, or 0 to claim here. */
+    public void runLocomotives(int claim)
+    {
+        if (!this.takeTheClaim(claim)) return;
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -5194,7 +5203,12 @@ public class Layout
      */
     public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice)
     {
-        if (!this.takeTheClaim()) return !this.isRunning();
+        return this.executeTimetable(stopsAtChoice, gracefulAtChoice, 0);
+    }
+    /** The same, on the door's claim numbered by claimTheRun, or 0 to claim here. */
+    public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice, int claim)
+    {
+        if (!this.takeTheClaim(claim)) return !this.isRunning();
 
         // The flag is set here rather than inside, so that nothing thrown from the run can leave it
         // set - which would silently disable timetable capture for the rest of the session.

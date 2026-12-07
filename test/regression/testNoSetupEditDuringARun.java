@@ -1572,8 +1572,8 @@ public class testNoSetupEditDuringARun
      * A Graceful Stop pressed as soon as Start offers it is obeyed: the run is claimed before the stop is offered, so
      * the stop counts.
      *
-     * MUTATION: in `startAutonomyActionPerformed`, take out the `claimRun` and its refusal: `runLocomotives` then claims
-     * on the run's thread.
+     * MUTATION: in `startAutonomyActionPerformed`, take out the `claimTheRun` and its refusal: `runLocomotives` then
+     * claims on the run's thread.
      */
     @Test
     public void testAGracefulStopPressedAsTheRunStartsIsObeyed() throws Exception
@@ -1584,7 +1584,7 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Execute Timetable: its run is claimed on the event thread before the stop is offered.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal, and drop the
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimTheRun` and its refusal, and drop the
      * `gracefulStops` comparison in `executeTimetableInternal`: `executeTimetable` then claims on the timetable's thread.
      */
     @Test
@@ -1596,7 +1596,7 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Return Home: its run is claimed in the gate's turn that offers the stop, after the plan.
      *
-     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimRun(true)` to just before
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimTheRun(true)` to just before
      * `executeTimetable`, and drop the `gracefulStops` comparison in `executeTimetableInternal`.
      */
     @Test
@@ -1661,6 +1661,183 @@ public class testNoSetupEditDuringARun
             assertFalse(asked.contains(nothing), "a Graceful Stop pressed as the run started was called a failure: "
                 + asked);
         });
+    }
+
+    /**
+     * A stop between Start's claim and its run taking it up leaves no claim to take (OB-576).  Start's run, held there,
+     * starts nothing after the stop alone; after the stop and another door's claim it runs no train and leaves that
+     * claim standing for the door's own run.
+     *
+     * MUTATION: in `Layout.takeTheClaim`, take out `&& claim == this.claims`.
+     */
+    @Test
+    public void testAStopInStartsGapLeavesItsRunNothingToTakeUp() throws Exception
+    {
+        onAnAnsweredWindow(ui ->
+        {
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final boolean[] claimed = new boolean[1];
+            final java.util.concurrent.atomic.AtomicInteger out = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
+                org.traincontrol.automation.Layout.class, railway, "locomotiveThreads");
+
+            inStartsGap(ui, railway::stopGracefully);
+            assertFalse(railway.isRunning(), "Start's run started after a stop made before it took up its claim");
+
+            inStartsGap(ui, () ->
+            {
+                railway.stopGracefully();
+                claimed[0] = railway.claimTheRun(false) != 0;
+            });
+            assertTrue(claimed[0], "precondition: another door could not claim the railway after the stop");
+            // A train's thread counts itself once it runs, so one the run set off is given the time to show
+            Settle.until(() -> out.get() > 0, 3000);
+            assertEquals(out.get(), 0, "Start's stopped run took up the claim another door made after the stop");
+            assertTrue(railway.isRunning(), "the other door's claim no longer stands");
+        });
+    }
+
+    /**
+     * A program's runLocomotives() after a stop in that gap starts its own run at once, rather than taking up Start's
+     * stopped claim and leaving Start's run to claim afresh (OB-576).
+     *
+     * MUTATION: in `Layout.takeTheClaim`, take out `claim == 0 ? this.claimTheRun(false) != 0 : `.
+     */
+    @Test
+    public void testAProgramsRunAfterAStopInStartsGapIsItsOwn() throws Exception
+    {
+        onAnAnsweredWindow(ui ->
+        {
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final boolean[] ran = new boolean[1];
+
+            inStartsGap(ui, () ->
+            {
+                railway.stopGracefully();
+                railway.runLocomotives();
+                ran[0] = railway.isAutoRunning();
+            });
+            assertTrue(ran[0], "a program's run after the stop took up Start's stopped claim and started nothing");
+        });
+    }
+
+    /**
+     * Execute Timetable's run takes up only its own claim (OB-576): after a stop and another door's claim between its
+     * claim and its run, it runs no timetable over the run that holds the railway.
+     *
+     * MUTATION: in `Layout.executeTimetable(int, int, int)`, take up `this.claims` for any non-zero claim.
+     */
+    @Test
+    public void testExecuteTimetableTakesUpOnlyItsOwnClaim() throws Exception
+    {
+        onAnAnsweredWindow(ui -> assertEquals(aClaimTakenOverInTheTimetablesGap(ui), 0,
+            "Execute Timetable's stopped run took up the claim another door made after the stop"));
+    }
+
+    /**
+     * Its thread then gives back only what it still owns, not Start or Graceful Stop, which stay with the run that
+     * took over (OB-576).
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, give back Start and Graceful Stop even where the run was not its
+     * own.
+     */
+    @Test
+    public void testExecuteTimetableLeavesARunThatTookOverItsButtons() throws Exception
+    {
+        onAnAnsweredWindow(ui ->
+        {
+            aClaimTakenOverInTheTimetablesGap(ui);
+            assertTrue(control(ui, "gracefulStop").isEnabled(),
+                "Graceful Stop was grayed under the run that took over");
+        });
+    }
+
+    /**
+     * Presses Execute Timetable with a stop and another door's claim between its claim and its run; waits until its
+     * thread ends or a timetable entry starts, and gives the entries running then.
+     */
+    private static int aClaimTakenOverInTheTimetablesGap(TrainControlUI ui) throws Exception
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final java.util.concurrent.atomic.AtomicInteger entries = (java.util.concurrent.atomic.AtomicInteger) Reflect
+            .get(org.traincontrol.automation.Layout.class, railway, "timetableEntries");
+        final java.util.concurrent.atomic.AtomicInteger claimed = new java.util.concurrent.atomic.AtomicInteger(-1);
+
+        TrainControlUI.beforeATimetableRuns = () ->
+        {
+            railway.stopLocomotives();
+            claimed.set(railway.claimTheRun(false));
+        };
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() -> press(ui, "executeTimetableActionPerformed"));
+            // The hook first: a thread just started can show no frames yet
+            Settle.until(() -> claimed.get() != -1
+                && (entries.get() > 0 || noThreadIn("executeTimetableActionPerformed")), 10000);
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+        }
+
+        assertTrue(claimed.get() > 0, "precondition: another door could not claim the railway after the stop");
+        SwingUtilities.invokeAndWait(() -> { });
+        return entries.get();
+    }
+
+    /** Whether no thread is inside `method`. */
+    private static boolean noThreadIn(String method)
+    {
+        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().contains(method)));
+    }
+
+    /** Runs `claim` on a powered window that answers every dialog meanwhile. */
+    private static void onAnAnsweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+        onAPoweredWindow(ui ->
+        {
+            answeringAll(ui, going);
+            try
+            {
+                claim.run(ui);
+            }
+            finally
+            {
+                going.set(false);
+            }
+        });
+    }
+
+    /** Presses Start, runs `inTheGap` while its run is held before taking up its claim, then waits for that run. */
+    private static void inStartsGap(TrainControlUI ui, Held inTheGap) throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
+
+        TrainControlUI.beforeStartsRunTakesItsClaim = () ->
+        {
+            held.set(true);
+            Settle.until(go::get, 10000);
+        };
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() -> press(ui, "startAutonomyActionPerformed"));
+            assertTrue(Settle.until(held::get, 10000), "precondition: Start's run did not come to take up its claim");
+            inTheGap.run();
+        }
+        finally
+        {
+            TrainControlUI.beforeStartsRunTakesItsClaim = null;
+            go.set(true);
+        }
+
+        assertTrue(Settle.until(() -> noThreadIn("startAutonomyActionPerformed"), 10000),
+            "precondition: Start's run did not end");
+        SwingUtilities.invokeAndWait(() -> { });
     }
 
     /**
@@ -1739,7 +1916,7 @@ public class testNoSetupEditDuringARun
             final StackTraceElement[] trace = thread.getValue();
 
             if (thread.getKey().getState() == Thread.State.BLOCKED && trace.length > 0
-                && Arrays.asList("claimRun", "takeTheClaim").contains(trace[0].getMethodName())) return thread.getKey();
+                && Arrays.asList("claimTheRun", "takeTheClaim").contains(trace[0].getMethodName())) return thread.getKey();
         }
 
         return null;
@@ -1772,7 +1949,7 @@ public class testNoSetupEditDuringARun
      * Start is refused where another door claims the railway after Start's busy check: the check and the claim are one
      * step, in the railway, so no second run starts over the first, and Start says why as before.
      *
-     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimRun` answers.
+     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimTheRun` answers.
      */
     @Test
     public void testStartIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
@@ -1785,7 +1962,7 @@ public class testNoSetupEditDuringARun
      * The same for Return Home, refused at the press itself, before any plan is made: its busy check and its claim are
      * one step too.
      *
-     * MUTATION: in `ReturnHomeController.requestReturnToHome`, ignore what `claimRun` answers at the press.
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, ignore what `claimTheRun` answers at the press.
      */
     @Test
     public void testReturnHomeIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
@@ -1798,7 +1975,7 @@ public class testNoSetupEditDuringARun
      * The same for Execute Timetable, refused as its busy check refuses: its claim on the event thread is one step with
      * the railway's own check.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, ignore what `claimRun` answers.
+     * MUTATION: in `executeTimetableActionPerformed`, ignore what `claimTheRun` answers.
      */
     @Test
     public void testExecuteTimetableIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
@@ -1819,7 +1996,7 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * Presses `handler` with the railway's stop lock held; once the press waits for it in `claimRun`, past its busy
+     * Presses `handler` with the railway's stop lock held; once the press waits for it in `claimTheRun`, past its busy
      * check, another door claims the railway there.  The press must start no train and say `why`; `atThePress`, while
      * the press still holds the event thread, where a worker's word could only come after it.
      */
@@ -1836,7 +2013,7 @@ public class testNoSetupEditDuringARun
             holding(railway, () ->
             {
                 claimed[0] = Settle.until(() -> waitingAtTheClaim() != null, 5000);
-                claimed[1] = railway.claimRun(false);
+                claimed[1] = railway.claimTheRun(false) != 0;
             });
             SwingUtilities.invokeLater(() ->
             {
