@@ -485,7 +485,7 @@ Tab icons provided by Freepik.
             - The `Maximum train length` box in `Station Settings` and the `Train Length` box on the `Autonomy` tab of `Locomotive Settings` now take only digits, up to five, so a minus sign, a letter or a sixth digit can no longer be typed or pasted, and the `Maximum train length` question from `Ctrl+B` does the same.
             - The `Home locomotive` list in `Station Settings`, and the list for choosing a station's home, now show the locomotives in alphabetical order.
             - The message when you add or remove a guard signal now also shows at the top of `Station Settings`, so the window no longer hides it.
-            - A grayed pencil in `Station Settings` now says on its tooltip why it can't be used.
+            - A pencil in `Station Settings` grayed during a run, or while the layout editor is open, now says why on its tooltip.
         - Interface
             - The tooltips of `Start Autonomous Operation` and `Graceful Stop` now name their shortcuts, Ctrl+G and Ctrl+Q.
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
