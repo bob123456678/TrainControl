@@ -2825,7 +2825,12 @@ public class AutonomyEditorPanel extends JPanel
      */
     void armTailPick(TileKey target)
     {
-        if (handedToTheEditor(target, panel -> panel.armTailPick(target))) return;
+        // Handed over, Station Settings comes back on Train Placement, where the pick began
+        if (handedToTheEditor(target, panel ->
+        {
+            panel.openTrainTab(target);
+            panel.armTailPick(target);
+        })) return;
 
         Layout running = runningLayout == null ? null : runningLayout.get();
 

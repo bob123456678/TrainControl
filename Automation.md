@@ -287,7 +287,7 @@ The table reads the standing rules only, not who is on the track now, and none o
 - `Train`: the locomotive standing here. Pick another to put it here, or `(none)` to take it off.
 - `Locomotive Settings...`: opens the `Autonomy` tab of that locomotive's `Locomotive Settings`, with its `Train Length`, `Reversible`, `Active`, and the `Departure Function` and `Arrival Function` switched as it sets off and arrives.
 - `Active`: untick it to pause the train, as on its card on the Auto tab. On the track diagram it also works while trains are running (autonomy, a timetable, a route, a train you sent, or Return Home), and then pauses that train alone.
-- `Facing`, `Arrived` and `Tail lies`: which way the train points, which side it came in by, and where its tail lies, as `Change Direction` and `Change Arrived From` above set them. In the autonomy editor, `Pick...` lets you click the sensor on the diagram. While you pick, `Station Settings` is hidden so it does not cover the diagram, and it comes back when the pick ends.
+- `Facing`, `Arrived` and `Tail lies`: which way the train points, which side it came in by, and where its tail lies, as `Change Direction` and `Change Arrived From` above set them. In the autonomy editor, `Pick on the diagram...` lets you click the sensor on the diagram; from the track diagram's `Station Settings` or its right-click menu, it opens the autonomy editor on that station for the click. While you pick, `Station Settings` is hidden so it does not cover the diagram, and it comes back when the pick ends.
 
 Putting a train here asks which way it came in, and where its tail lies, as the other ways of placing a train do. While trains are running (autonomy, a timetable, a route, a train you sent, or Return Home), everything on the tab is read only, except `Active` when you opened the window from the track diagram.
 
@@ -817,6 +817,8 @@ The log names the train, the route, and the reason, too.
 - While the Central Station isn't answering, the main window shows a warning triangle in its lower right, past the function tabs, and the network latency names the protocol in use: `(TCP)` while a CS3 is on TCP, and `(UDP)` for a CS2 or once TrainControl has switched to UDP.
 
 **The autonomy editor is open.** No train is sent while it is open, so Save or Cancel first. Linking a multi-unit, changing an address or decoder, `Sync Database w/ Central Station`, and a locomotive CSV import that changes addresses are also refused until then, with a message; switching, creating or downloading a layout and the `Autonomy` menu's configuration items are grayed. A sync that a route edit or a function reset runs afterward waits, and runs once when the editor closes.
+
+**The track diagram's `Station Settings` is open.** No run starts while it is open: Start, Execute Timetable, Return Home and a train you send by hand say "Close Station Settings first. Trains cannot start while it is open." Close it, then try again.
 
 **A route is running.** Start, Execute Timetable, Return Home and every train you send by hand are refused until it has finished, with a message naming it: "The route ... is running.  Wait for it to finish, then try again." With several routes running, the first few are named. Routes that a sensor fires while autonomy is already running do not stop it.
 

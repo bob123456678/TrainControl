@@ -495,7 +495,7 @@ public class testTheTailCanBeGivenInTheEditor
      * opens nothing and says why.
      *
      * MUTATION: have `AutonomyEditorPanel.armTailPick` only jump to the editor (`needsTheGrid`), or the Train tab's
-     * press call `actAlone` rather than `pressPencil`, and this fails.
+     * press call `actAlone` rather than `pressPencil`, or drop `openTrainTab` from its hand-over, and this fails.
      */
     @Test
     public void testPickOnTheDiagramFromTheTrackDiagramGoesOnInTheEditor() throws Exception
@@ -549,6 +549,74 @@ public class testTheTailCanBeGivenInTheEditor
                 assertEquals(answering.asked(), new ArrayList<String>(), "a second press during the hand-over said something");
             }
             assertFalse(Components.onTheEventThread(diagrams::isDisplayable), "the track diagram's Station Settings stayed open");
+            assertThePickEndsOnTheTrainTab();
+        }
+        finally
+        {
+            staging.set(ui, false);
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            if (window != null) support.StationDoors.close(window);
+            f.close();
+        }
+    }
+
+    /**
+     * The track diagram's right-click menu offers the tail's Pick on the diagram... too, with the same hand-over: the
+     * editor opens on the station with the tail pick waiting, the track diagram's Station Settings closes, and the menu
+     * then offers nothing to press again.  During a run it opens nothing and says why.
+     *
+     * MUTATION: have `AutonomyEditorPanel.armTailPick` hand over without arming the pick (`panel.openStationSettings(target)`),
+     * and this fails.
+     */
+    @Test
+    public void testPickOnTheDiagramFromTheTrackDiagramsMenuGoesOnInTheEditor() throws Exception
+    {
+        Fixture f = Fixture.open();
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final String title = I18n.f("autosetup.ui.menuTailCrossedGroup", f.train.getName());
+
+        try
+        {
+            f.closeTheEditorForTheDiagram();
+            SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+            Components.onTheEventThread(() ->
+            {
+                ui.trainWindowItem(f.tile).doClick();
+                return null;
+            });
+            window = support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+            javax.swing.JMenu tail = Components.find(support.StationDoors.diagramMenu(ui, f.tile), javax.swing.JMenu.class,
+                m -> title.equals(m.getText()));
+            assertNotNull(tail, "precondition: the track diagram's menu does not ask how far back the tail reaches");
+            final JMenuItem pick = find(tail, I18n.t("autosetup.ui.menuPickTailCrossed"));
+            assertNotNull(pick, "the track diagram's menu does not offer picking the tail's sensor. Items: " + texts(tail));
+
+            staging.set(ui, true);
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+            {
+                SwingUtilities.invokeAndWait(pick::doClick);
+                Components.settle();
+                assertTrue(answering.asked().contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    "Pick on the diagram during a run did not say why: " + answering.asked());
+            }
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
+            staging.set(ui, false);
+
+            final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+            SwingUtilities.invokeLater(pick::doClick);
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+            {
+                LayoutEditor opened = (LayoutEditor) open.get(ui);
+                return opened != null && f.tile.equals(opened.getAutonomyPanel().tailPickFor());
+            }), 15000), "no tail pick waits in an editor");
+            Components.drain(8);
+            final org.traincontrol.gui.autonomyeditor.StationSettingsWindow diagrams = window;
+            assertFalse(Components.onTheEventThread(diagrams::isDisplayable), "the track diagram's Station Settings stayed open");
+            assertNull(Components.find(support.StationDoors.diagramMenu(ui, f.tile), javax.swing.JMenu.class,
+                m -> title.equals(m.getText())), "with the editor open, the track diagram's menu still offers the tail");
+            assertThePickEndsOnTheTrainTab();
         }
         finally
         {
@@ -625,6 +693,17 @@ public class testTheTailCanBeGivenInTheEditor
         {
             f.close();
         }
+    }
+
+    /** Ends the handed-over pick as Escape does: the editor's Station Settings is back on Train Placement. */
+    private static void assertThePickEndsOnTheTrainTab() throws Exception
+    {
+        final LayoutEditor opened = (LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor");
+        SwingUtilities.invokeAndWait(() -> opened.getAutonomyPanel().putToolsDown());
+        Components.drain(8);
+        java.awt.Window back = support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+        assertNotNull(back, "the editor's Station Settings did not come back when the pick ended");
+        assertTrue(support.StationDoors.showsTheTrainTab(back), "the handed-over tail pick came back on the Settings tab");
     }
 
     /** Presses the Train tab's Pick on the Diagram, as a click does, and waits for the window to read it back. */
@@ -931,14 +1010,18 @@ public class testTheTailCanBeGivenInTheEditor
 
         static Fixture open(boolean needsAJunction) throws Exception
         {
-            final org.json.JSONObject asFound = session.snapshotSetup();
+            final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.snapshotSetup());
 
-            for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
+            // On the event thread: a findings refresh still posted there reads the lengths
+            SwingUtilities.invokeAndWait(() ->
             {
-                session.setTileLength(square, 1);
-            }
+                for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
+                {
+                    session.setTileLength(square, 1);
+                }
 
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+                ui.rebuildRunningLayoutFromSetup();
+            });
 
             Components.drain(8);
 
