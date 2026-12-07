@@ -436,7 +436,8 @@ public class AccessoryKeyboard extends JPanel
             g.clip(outline);
             Color line = SegmentedControl.themeColor(new Color(0xB8BEC6), "Component.borderColor", "Button.borderColor");
             g.setColor(line);
-            g.drawLine(0, this.getComponent(8).getY(), this.getWidth(), this.getComponent(8).getY());
+            int middle = this.getComponent(8).getY();
+            g.drawLine(0, middle, this.getWidth(), middle);
             for (int i = 0; i < PAGES; i++)
             {
                 Component b = this.getComponent(i);
@@ -448,6 +449,8 @@ public class AccessoryKeyboard extends JPanel
                     g.setColor(fill);
                     g.fillRect(left, b.getY(), right - left, b.getHeight());
                     g.setColor(line);
+                    // A hover or press fill keeps the line between the rows (MT-1170); only the chosen range covers it
+                    if (!((JToggleButton) b).isSelected()) g.drawLine(left, middle, right, middle);
                 }
                 if (left > 0 && !((JToggleButton) b).isSelected()) g.drawLine(left, b.getY(), left, b.getY() + b.getHeight());
             }

@@ -316,7 +316,7 @@ final class ReturnHomeController extends SettledQuestion
         // Asked, not built
         if (this.ui.getModel() == null || this.ui.getModel().getAutoLayoutIfLoaded() != asked) return;
 
-        if (this.ui.isAutonomyBusy())
+        if (this.ui.isAutonomyBusy() || this.ui.startPending)
         {
             disable(describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
             return;

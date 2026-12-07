@@ -495,6 +495,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where autonomy and the timetable could both run at once when you pressed `Start Autonomous Operation` and `Execute Timetable` at almost the same moment.
             - Fixed a bug where `Station Settings` could still grow one line taller after it appeared when a table cell answered differently for the two sides.
             - Fixed a bug where TrainControl could stop responding for a moment when the locomotive list on the `Autonomy` tab refreshed while routes were being worked out or set.
+            - Fixed a bug where `Return Home` or `Start Autonomous Operation` could still be clicked for a moment, and then started something or showed a message, when you pressed `Start Autonomous Operation` or `Execute Timetable`.
             - Fixed a bug where an `Exit guard signal` stayed green over a train that had come into its station past it, when trains arrived at that station from both ends in autonomy.
             - Fixed a bug where a change was still saved when you pressed `OK` in the `Unavailable while` list or a locomotive list, or added or removed a guard signal, after a run had begun while that window was open.
             - Fixed a bug where the pencil beside `Exit guard signal` or `Entry guard signal` opened only the autonomy editor, without the guard signal window, and left the track diagram's `Station Settings` open behind it, when you opened `Station Settings` from the track diagram.

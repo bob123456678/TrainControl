@@ -393,6 +393,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // planning, so it cannot stand in: a second press would start a second worker over the first one's staging plan.
     volatile boolean stagingFlowActive = false;
 
+    // From Start's press until its worker claims or gives up: Return Home stays grayed meanwhile (MT-1168).
+    volatile boolean startPending;
+
     // Download & Update from its question to the exit (FR-125): armed by `closeForTheUpdate` before it asks for the
     // exit, disarmed whatever the exit does, taken by `WindowClosed`.
     public final SelfUpdate.HandOver updateHandOver = new SelfUpdate.HandOver();
@@ -17043,17 +17046,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     this.executeTimetable.setEnabled(true);
                     return;
                 }
+
+                // Grayed in the turn the run is claimed, so a click meanwhile does nothing (MT-1168); the tooltip says
+                // trains are moving until refreshReturnHomeButton puts the real answer back on completion.
+                this.startAutonomy.setEnabled(false);
+                this.disableReturnHome(this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
                 new Thread(() ->
                     {
-                        javax.swing.SwingUtilities.invokeLater(() ->
-                            {
-                                this.startAutonomy.setEnabled(false);
-
-                                // The tooltip must say trains are moving for the length of this run;
-                                // refreshReturnHomeButton puts the real answer back on completion.
-                                this.disableReturnHome(this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
-                            });
-
                             // Report the outcome: a timetable that gave up part way looked like one that finished. A
                             // graceful stop is not a failure and is not reported.
                             final Runnable hook = beforeATimetableRuns;
@@ -17115,8 +17114,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // nothing.
 
         // Grayed here, on the EDT, before anything is dispatched: three doors press it (this button, the diagram strip,
-        // the station right-click item), and two quick presses would each spawn a worker.
+        // the station right-click item), and two quick presses would each spawn a worker.  Return Home with it, so a
+        // click on it before the worker claims does nothing (MT-1168); its tooltip says trains are moving.
         this.startAutonomy.setEnabled(false);
+        this.startPending = true;
+        this.disableReturnHome(this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
 
         final java.util.concurrent.atomic.AtomicBoolean started =
         new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -17214,11 +17216,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     }
                                 }
                             }).start();
-
-                                // Not refreshReturnHomeButton(): runLocomotives was just dispatched to its own thread,
-                                // so isRunning() may still be false and a refresh would re-enable the button.
-                                this.disableReturnHome(
-                                    this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
                             }
                             else sayWhyStartIsRefused(asked, starting);
                         }
@@ -17226,10 +17223,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         {
                             // Given back on every path that started nothing; on the path that did, the run gives it
                             // back.
+                            this.startPending = false;
                             if (!started.get())
                             {
-                                javax.swing.SwingUtilities.invokeLater(
-                                    () -> this.startAutonomy.setEnabled(true));
+                                javax.swing.SwingUtilities.invokeLater(() ->
+                                {
+                                    this.startAutonomy.setEnabled(true);
+                                    this.returnHomeController.refreshReturnHomeButton();
+                                });
                             }
                         }
                     }).start();
