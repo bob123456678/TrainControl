@@ -339,9 +339,11 @@ public class testTheLocomotiveSettingsAutonomyTab
     /**
      * No run starts while Locomotive Settings holds unsaved Autonomy tab typing (Adam: "Refuse a run while Locomotive
      * Settings has unsaved Autonomy-tab changes"): Start Autonomous Operation, Execute Timetable, Return Home and Start's
-     * second look each say to save or cancel it.  Canceled, saved, or typed on another tab only, it holds no run.
+     * second look each say to save or cancel it.  Canceled, saved, typed on another tab only, or given up for the Add
+     * Locomotive form, it holds no run.
      *
-     * MUTATION: drop the Locomotive Settings half of `RunGates.whyEditingHoldsARun`, and this fails.
+     * MUTATION: drop the Locomotive Settings half of `RunGates.whyEditingHoldsARun`, or `!adding` from
+     * `LocomotiveSettingsWindow.holdsUnsavedAutonomyWork`, and this fails.
      */
     @Test
     public void testNoRunStartsOverUnsavedAutonomyTabTyping() throws Exception
@@ -373,9 +375,18 @@ public class testTheLocomotiveSettingsAutonomyTab
             assertEquals(whyEditingHoldsARun(), saveFirst, "precondition: the typing held no run");
             save();
             assertEquals(whyEditingHoldsARun(), null, "saved typing still holds a run");
+
+            // Add Locomotive over unsaved typing, answered Discard: the blank form holds nothing
+            openTheTab();
+            setTheTab(7, false, -1, -1, null);
+            LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+            assertTrue(Components.onTheEventThread(ui::openAddLocomotive), "the Add form did not show");
+            Components.settle();
+            assertEquals(whyEditingHoldsARun(), null, "the Add form holds a run");
         }
         finally
         {
+            LocomotiveSettingsWindow.unsavedAnswerForTest = null;
             SettingsWindow.closeIfOpen();
             startFrom(4, false, null, null);
         }
