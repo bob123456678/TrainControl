@@ -308,8 +308,10 @@ public class testTheAutoTabKeepsItsCards
         quiesce();
 
         assertTrue(searches.get() >= 2, "precondition: the card was not asked again (" + searches.get() + " searches)");
-        assertFalse(Components.waitFor(() -> searches.get() > 2, 2000), "the card with no answer was asked again "
-            + searches.get() + " times");
+
+        // Another round of both threads, in which an unbounded asking would go on searching
+        quiesce();
+        assertEquals(searches.get(), 2, "the searches of the card with no answer");
     }
 
     /**
