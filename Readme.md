@@ -482,7 +482,7 @@ Tab icons provided by Freepik.
             - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
             - From the track diagram's right-click menu, or the `Train Placement` tab of its `Station Settings`, `Pick on the diagram...` for where a train's tail reaches back to now opens the autonomy editor on that station and waits for your click there.
             - `Start Autonomous Operation`, `Execute Timetable`, `Return Home` and sending a train by hand now ask you to close the track diagram's `Station Settings` first, so no run starts while you are changing the setup.
-            - The `Maximum train length` box in `Station Settings` and the `Train Length` box on the `Autonomy` tab of `Locomotive Settings` now take only digits, up to five, so a minus sign, a letter or a sixth digit can no longer be typed or pasted.
+            - The `Maximum train length` box in `Station Settings` and the `Train Length` box on the `Autonomy` tab of `Locomotive Settings` now take only digits, up to five, so a minus sign, a letter or a sixth digit can no longer be typed or pasted, and the `Maximum train length` question from `Ctrl+B` and the right-click menu does the same.
             - The `Home locomotive` list in `Station Settings`, and the list for choosing a station's home, now show the locomotives in alphabetical order.
         - Interface
             - The tooltips of `Start Autonomous Operation` and `Graceful Stop` now name their shortcuts, Ctrl+G and Ctrl+Q.
