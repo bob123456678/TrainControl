@@ -205,6 +205,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
         {
             StationSettingsWindow settings = settingsFrom(window, station);
 
+            if (field.equals("station.maxLength")) StationDoors.unfilter(settings, field);
+
             StationDoors.typeAndEnter(settings, field, typed);
 
             assertTrue(!StationDoors.said(settings, problem).isEmpty(), "\"" + typed + "\" was not refused");

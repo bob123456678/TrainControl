@@ -100,6 +100,7 @@ final class ChosenTrainsPicker extends JPanel
         out.setName(name);
         out.setFont(UiStyle.TEXT_FONT);
         out.setOpaque(false);
+        out.setFocusPainted(false);
         return out;
     }
 
