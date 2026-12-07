@@ -2049,11 +2049,20 @@ public class AutonomyEditorPanel extends JPanel
     public static String menuSide(String side)
     {
         String word = I18n.t("autosetup.ui.side" + ArrivalSidePrompt.recognized(side));
-
         String language = I18n.getLocale().getLanguage();
 
         return (language.isEmpty() || "en".equals(language)) && !word.isEmpty()
             ? Character.toUpperCase(word.charAt(0)) + word.substring(1) : word;
+    }
+
+    /** Compass letters ("NW-SE", "N, W") as the bundle writes them; saved data and logs keep N, E, S, W. */
+    static String compass(Object letters)
+    {
+        String[] keys = {"autosetup.ui.compassN", "autosetup.ui.compassE", "autosetup.ui.compassS", "autosetup.ui.compassW"};
+        StringBuilder out = new StringBuilder();
+        for (char c : String.valueOf(letters).toCharArray())
+            out.append("NESW".indexOf(c) < 0 ? String.valueOf(c) : I18n.t(keys["NESW".indexOf(c)]));
+        return out.toString();
     }
 
     /**
@@ -5238,11 +5247,11 @@ public class AutonomyEditorPanel extends JPanel
 
             boolean nearFirst = near.contains("N") || !far.contains("N") && near.contains("W");
 
-            said[2 * i] = nearFirst ? near + "-" + far : far + "-" + near;
+            said[2 * i] = compass(nearFirst ? near + "-" + far : far + "-" + near);
 
             said[2 * i + 1] = next[i] == Direction.BOTH ? I18n.t("autosetup.ui.dirBoth")
                 : next[i] == Direction.NONE ? I18n.t("autosetup.ui.dirNone")
-                : I18n.f("autosetup.ui.dirToward", next[i] == onto[i] ? far : near);
+                : I18n.f("autosetup.ui.dirToward", compass(next[i] == onto[i] ? far : near));
         }
 
         say(hint, I18n.f("autosetup.ui.cycledCrossing", describeTile(clicked), said[0], said[1], said[2], said[3]));
@@ -5384,7 +5393,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (mask == (1 << sides.size()) - 1) return I18n.t("autosetup.ui.dirBoth");
 
-        return I18n.f("autosetup.ui.dirOpenArms", TileGraph.armsInWords(mask, sides));
+        return I18n.f("autosetup.ui.dirOpenArms", compass(TileGraph.armsInWords(mask, sides)));
     }
 
     /** The next state: both ways, one way, the other way, closed. */
@@ -5404,8 +5413,8 @@ public class AutonomyEditorPanel extends JPanel
     {
         switch (direction)
         {
-            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", String.valueOf(route.getA()));
-            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", String.valueOf(route.getB()));
+            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", compass(route.getA()));
+            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", compass(route.getB()));
             case NONE: return I18n.t("autosetup.ui.dirNone");
             default: return I18n.t("autosetup.ui.dirBoth");
         }
@@ -6033,13 +6042,13 @@ public class AutonomyEditorPanel extends JPanel
         if (TileGraph.directionIsPossible(Direction.TOWARD_A, route))
         {
             items.add(directionItem(tile, routeId, Direction.TOWARD_A,
-                I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getA())), current));
+                I18n.f("autosetup.ui.menuRouteToward", compass(route.getA())), current));
         }
 
         if (TileGraph.directionIsPossible(Direction.TOWARD_B, route))
         {
             items.add(directionItem(tile, routeId, Direction.TOWARD_B,
-                I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getB())), current));
+                I18n.f("autosetup.ui.menuRouteToward", compass(route.getB())), current));
         }
 
         items.add(directionItem(tile, routeId, Direction.NONE,

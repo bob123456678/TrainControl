@@ -922,6 +922,93 @@ public class testTheArrowsTellTheWholeStory
 
     // ---------------------------------------------------------------- every other kind, drawn here
 
+    /**
+     * The editor names sides and corners in the language on show at every door that shows one: the arm boxes, the
+     * branch submenus and One Way Toward on the menus, a switch's open arms and a plain square's way after a click.
+     * Swedish writes E as \u00d6 and W as V, so an English letter left anywhere shows.
+     *
+     * MUTATION: pass `String.valueOf(arm)` to menuArm again, or drop compass() at any other of these doors, and this
+     * fails.
+     */
+    @Test
+    public void testTheEditorNamesSidesInTheLanguageOnShow() throws Exception
+    {
+        Map<Side, String> swedish = new LinkedHashMap<>();
+        swedish.put(Side.N, "N");
+        swedish.put(Side.E, String.valueOf((char) 0xD6));
+        swedish.put(Side.S, "S");
+        swedish.put(Side.W, "V");
+
+        java.util.Locale was = I18n.getLocale();
+        Kinds kinds = new Kinds();
+        List<String> wrong = new ArrayList<>();
+
+        try
+        {
+            I18n.setLocale(new java.util.Locale("sv"));
+            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel editor = panelOn(kinds.session, "main");
+
+            Set<String> menus = menuTexts(editor.buildTileMenu(kinds.threeWay, null));
+            menus.addAll(menuTexts(editor.buildTileMenu(kinds.crossing, null)));
+
+            List<String> wanted = new ArrayList<>();
+            for (Side arm : kinds.session.getGraph().armsOf(kinds.threeWay))
+                wanted.add(I18n.f("autosetup.ui.menuArm", swedish.get(arm)));
+
+            for (Route road : kinds.session.getGraph().getRoutes(kinds.crossing).values())
+            {
+                wanted.add(I18n.f("autosetup.ui.menuBranch", swedish.get(road.getA()), swedish.get(road.getB())));
+                wanted.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(road.getA())));
+                wanted.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(road.getB())));
+            }
+
+            for (String item : wanted) if (!menus.contains(item)) wrong.add("no menu item " + item);
+
+            // A switch's open arms (dirOpenArms), and the plain straight between WestEnd and Approach (dirToward)
+            allOpen();
+            clicksNameSides(editor, kinds.threeWay, wrong);
+            clicksNameSides(panel(), scenario.tile(2, 3), wrong);
+        }
+        finally
+        {
+            I18n.setLocale(was);
+            kinds.close();
+        }
+
+        assertTrue(wrong.isEmpty(), "the editor names a side in English letters while it speaks Swedish: " + wrong);
+    }
+
+    /** Clicks a square through four states and notes any hint naming a side in English, or none naming east or west. */
+    private static void clicksNameSides(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel editor, TileKey square,
+        List<String> wrong) throws Exception
+    {
+        boolean named = false;
+
+        for (int click = 0; click < 4; click++)
+        {
+            cycle(editor, square);
+            String said = ((javax.swing.JLabel) Reflect.field(
+                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint").get(editor)).getText();
+
+            if (alone(said, 'E') || alone(said, 'W')) wrong.add("an English side in " + said);
+            named |= alone(said, (char) 0xD6) || alone(said, 'V');
+        }
+
+        if (!named) wrong.add("no click on " + square + " named an east or west side");
+    }
+
+    /** Whether a text holds the letter as a word of its own. */
+    private static boolean alone(String text, char letter)
+    {
+        for (int i = 0; i < text.length(); i++)
+        {
+            if (text.charAt(i) == letter && (i == 0 || !Character.isLetter(text.charAt(i - 1)))
+                && (i + 1 == text.length() || !Character.isLetter(text.charAt(i + 1)))) return true;
+        }
+
+        return false;
+    }
+
     /** One page holding each kind of square with more than one road, each with track off every arm. */
     private static final class Kinds
     {

@@ -14,7 +14,7 @@ import org.traincontrol.gui.AutonomyOverlayToggle;
 import org.traincontrol.util.I18n;
 
 /**
- * The words say what is there, in all eight languages: a count agrees with its number, and no message names a button, a
+ * The words say what is there, in all nine languages: a count agrees with its number, and no message names a button, a
  * key or a step that is not where it is read.
  *
  * @author Adam

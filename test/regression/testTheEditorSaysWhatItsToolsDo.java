@@ -1388,7 +1388,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             assertTrue(kinds.size() > 100, "precondition: the frozen railway has only " + kinds.size() + " kinds of square");
 
-            for (String language : new String[] {"en", "de", "fr", "nl", "it", "es", "da", "pl"})
+            for (String language : support.LanguageFit.BUNDLED)
             {
                 I18n.setLocale(new java.util.Locale(language));
 
@@ -1428,8 +1428,9 @@ public class testTheEditorSaysWhatItsToolsDo
                     }
                 });
             }
-            assertTrue(seen[0] > 8 * 20, "precondition: the menus over the frozen railway carried only " + seen[0]
-                + " tooltips in eight languages, so the walk did not reach them");
+            assertTrue(seen[0] > support.LanguageFit.BUNDLED.length * 20, "precondition: the menus over the frozen"
+                + " railway carried only " + seen[0] + " tooltips in " + support.LanguageFit.BUNDLED.length
+                + " languages, so the walk did not reach them");
 
             assertTrue(tooLong.isEmpty(), tooLong.size() + " tooltips on the autonomy right-click menus are too long or too"
                 + " wide (FR-112): " + tooLong);

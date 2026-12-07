@@ -27,7 +27,7 @@ import support.Teardown;
  *
  * Asserted by asking the editor, not by reading its source: the panel is stood up over the frozen railway (never
  * `cs2_sample_layout`, OB-111).  Two claims are not about English: the warning must name every locomotive it is about
- * to lift, and it must name Cancel, asked as `I18n.t("ui.cancel")`, so it holds in all eight languages.  On the track
+ * to lift, and it must name Cancel, asked as `I18n.t("ui.cancel")`, so it holds in all nine languages.  On the track
  * diagram's own menu, where there is no Cancel, it must not name one.
  *
  * MUTATION: take `{1}` out of the message and the naming claim fails; take the Cancel sentence out and

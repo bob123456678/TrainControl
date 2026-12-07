@@ -4699,15 +4699,7 @@ public class testStationSettingsWindow
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
-        java.util.List<String> offered = Components.onTheEventThread(() ->
-        {
-            javax.swing.JComboBox<?> list = StationDoors.part(window, "station.depart.0", javax.swing.JComboBox.class);
-            java.util.List<String> out = new java.util.ArrayList<>();
-
-            for (int i = 0; i < list.getItemCount(); i++) out.add(String.valueOf(list.getItemAt(i)));
-
-            return out;
-        });
+        java.util.List<String> offered = departOffers(window);
 
         org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
             session.getRoutes(square).get(road));
@@ -4769,6 +4761,59 @@ public class testStationSettingsWindow
             + "run through: " + said);
 
         StationDoors.close(window);
+    }
+
+    /**
+     * May depart names its ways in the language on show: Swedish says One Way toward V or \u00d6, never W or E.
+     *
+     * MUTATION: pass `String.valueOf(route.getA())` to menuRouteToward in StationSettingsWindow again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testMayDepartNamesItsWaysInTheLanguageOnShow() throws Exception
+    {
+        TileKey square = aPlainStationWhere(each -> session.getRoutes(each).values().iterator().next()
+            .touches(org.traincontrol.automationui.TilePorts.Side.W), "with a way west");
+        java.util.Locale was = I18n.getLocale();
+        java.util.List<String> offered;
+        java.util.List<String> expected = new java.util.ArrayList<>();
+        org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
+            session.getRoutes(square).values().iterator().next());
+        java.util.Map<String, String> swedish = new java.util.HashMap<>();
+        swedish.put("N", "N");
+        swedish.put("E", String.valueOf((char) 0xD6));
+        swedish.put("S", "S");
+        swedish.put("W", "V");
+
+        try
+        {
+            I18n.setLocale(new java.util.Locale("sv"));
+            StationSettingsWindow window = StationDoors.open(panel, square);
+            offered = departOffers(window);
+            StationDoors.close(window);
+            expected.add(I18n.t("autosetup.ui.menuRouteBoth"));
+            expected.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(String.valueOf(route.getA()))));
+            expected.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(String.valueOf(route.getB()))));
+        }
+        finally
+        {
+            I18n.setLocale(was);
+        }
+
+        assertEquals(offered, expected, "May depart names its ways in English letters while the window speaks Swedish");
+    }
+
+    /** The answers May depart offers, as shown. */
+    private static java.util.List<String> departOffers(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.JComboBox<?> list = StationDoors.part(window, "station.depart.0", javax.swing.JComboBox.class);
+            java.util.List<String> out = new java.util.ArrayList<>();
+
+            for (int i = 0; i < list.getItemCount(); i++) out.add(String.valueOf(list.getItemAt(i)));
+
+            return out;
+        });
     }
 
     /** A plain station of the page with one road, running both ways, that the railway sends trains out of both ways. */

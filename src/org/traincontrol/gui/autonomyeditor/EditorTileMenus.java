@@ -253,7 +253,7 @@ final class EditorTileMenus
                 {
                     final TilePorts.Side arm = arms.get(i);
 
-                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", String.valueOf(arm)),
+                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", AutonomyEditorPanel.compass(arm)),
                         "autosetup.ui.hintArms", (mask & (1 << i)) != 0,
                         on -> editor.setArm(target, arm, on)));
                 }
@@ -279,7 +279,7 @@ final class EditorTileMenus
                     // no font set: submenus inherit the look and feel's, as the editor's own do
                     JMenu branch = new JMenu(
                         I18n.f("autosetup.ui.menuBranch",
-                            String.valueOf(route.getA()), String.valueOf(route.getB())));
+                            AutonomyEditorPanel.compass(route.getA()), AutonomyEditorPanel.compass(route.getB())));
 
                     for (JMenuItem option : editor.directionItems(target, entry.getKey(), route))
                     {

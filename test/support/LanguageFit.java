@@ -34,9 +34,12 @@ import org.traincontrol.util.I18n;
  */
 public final class LanguageFit
 {
-    /** The eight the bundles carry, or those TC_LANGUAGES lists (`en,de` for docs/tools/linuxvis.sh). */
+    /** Every language the bundles carry: a test that walks them all reads this, never a count. */
+    public static final String[] BUNDLED = {"en", "de", "fr", "es", "it", "nl", "da", "pl", "sv"};
+
+    /** BUNDLED, or those TC_LANGUAGES lists (`en,de` for docs/tools/linuxvis.sh). */
     public static final String[] LANGUAGES = System.getenv("TC_LANGUAGES") != null ? System.getenv("TC_LANGUAGES").split(",")
-        : new String[] {"en", "de", "fr", "es", "it", "nl", "da", "pl"};
+        : BUNDLED;
 
     /** TC_TREE_DUMP set: every picture gets its component tree beside it, which docs/tools/linuxvis.sh compares. */
     private static final boolean TREE = System.getenv("TC_TREE_DUMP") != null;
@@ -77,7 +80,7 @@ public final class LanguageFit
         List<String> measureIn(String language) throws Exception;
     }
 
-    /** Runs the door in each of the eight languages, putting the language back after; what each found, by language. */
+    /** Runs the door in each of the LANGUAGES, putting the language back after; what each found, by language. */
     public static Map<String, List<String>> everyLanguage(Door door) throws Exception
     {
         Locale was = Locale.getDefault();
