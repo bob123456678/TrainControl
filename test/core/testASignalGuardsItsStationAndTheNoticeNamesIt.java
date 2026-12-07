@@ -451,18 +451,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     public void testATwoSidedStationsExitGuardsAreNotNamedForTheEntryGuard() throws Exception
     {
         // The guarded line, its far station now in the middle with a signal and a station beyond it
-        LayoutDiagram page = pageWithTwoSignals();
-
-        Diagrams.put(page, componentType.SIGNAL, 5, 1, 0, 23, 0);
-        Diagrams.feedback(page, 6, 1, 7, 13);
-        wire(page, 5, 1, 23);
-
-        TileKey station = onMain(4, 1);
-
-        openTheGuardedLine(page);
-        session.setStation(onMain(6, 1), true);
-        session.setPointFlag(onMain(6, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
-        session.rebuild();
+        TileKey station = aTwoSidedStation();
         session.setProtectingSignals(station, Arrays.asList(onMain(3, 1), onMain(5, 1)));
 
         assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
@@ -471,14 +460,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             + " sides, a signal at each end its exit guard, is told the signal an arrival passes belongs to the entry guard");
     }
 
-    /**
-     * A station taking arrivals from both sides but sending trains to one side only, its exit guard on the side only
-     * arrivals use: a way in commands it, so it is named for the entry guard, and "no route passes it" is untrue.
-     *
-     * MUTATION: let a two-sided station's guard fall through the way-in test whatever commands it, and this fails.
-     */
-    @Test
-    public void testATwoSidedStationsExitGuardOnTheArrivalOnlySideIsNotSaidToHaveNoRoute() throws Exception
+    /** The guarded line's far station made a middle one, with a signal and a station beyond it: this station takes arrivals from both sides. */
+    private TileKey aTwoSidedStation() throws IOException
     {
         LayoutDiagram page = pageWithTwoSignals();
 
@@ -492,6 +475,20 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setStation(onMain(6, 1), true);
         session.setPointFlag(onMain(6, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
+
+        return station;
+    }
+
+    /**
+     * A station taking arrivals from both sides but sending trains to one side only, its exit guard on the side only
+     * arrivals use: a way in commands it, so it is named for the entry guard, and "no route passes it" is untrue.
+     *
+     * MUTATION: let a two-sided station's guard fall through the way-in test whatever commands it, and this fails.
+     */
+    @Test
+    public void testATwoSidedStationsExitGuardOnTheArrivalOnlySideIsNotSaidToHaveNoRoute() throws Exception
+    {
+        TileKey station = aTwoSidedStation();
 
         // The left-hand neighbor reaches the station, and nothing leaves toward it
         session.setStation(onMain(1, 1), true);

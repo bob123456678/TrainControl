@@ -8540,56 +8540,20 @@ public class testStationSettingsWindow
     }
 
     /**
-     * A run begun while a Kept out list of the track diagram's Station Settings is open: OK keeps the list as it was and
-     * says why.
+     * A run begun while a Kept out list of the track diagram's Station Settings is open, or while the home warning after
+     * it is: the list keeps as it was, and a refusal says why.
      *
-     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptTrainList`, and this fails.
+     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptTrainList`, or the one after the home
+     * warning, and this fails.
      */
     @Test(timeOut = 180000)
     public void testATrainListStoresNothingOnceARunBegins() throws Exception
     {
-        TileKey square = aStation();
-        final List<String> kept = java.util.Collections.singletonList(model.getLocList().get(0));
-        Components.onTheEventThread(() ->
-        {
-            ui.getAutonomySession().setWhichTrains(square, WhichTrains.BLACKLIST, kept);
-            return null;
-        });
-        StationSettingsWindow window = fromTheDiagramWithNoEditor();
-
-        // The run begins while the list is up, every locomotive chosen, before OK is pressed
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
-        {
-            JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
-            if (names == null) return;
-            aRunHolds(true);
-            names.setSelectionInterval(0, names.getModel().getSize() - 1);
-        }))
-        {
-            Components.press(StationDoors.part(window, "station.whichChoose", AbstractButton.class));
-
-            assertTrue(answering.awaitAsked(2, 15000), "OK during a run said nothing: " + answering.asked());
-            Components.settle();
-            assertEquals(answering.asked().get(1), I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING),
-                "OK during a run did not say why");
-            assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getTrainList(square)), kept,
-                "the list chosen while the run began was stored");
-        }
-        finally
-        {
-            aRunHolds(false);
-            putAwayAHandOver(window);
-            frozen.putBack();
-        }
+        trainListStoresNothingOnceARunBegins(false);
+        trainListStoresNothingOnceARunBegins(true);
     }
 
-    /**
-     * A run begun while the home warning after a Kept out list is open: Yes stores nothing.
-     *
-     * MUTATION: drop the run check after the home warning in `EditorPrompts.promptTrainList`, and this fails.
-     */
-    @Test(timeOut = 180000)
-    public void testAHomeWarningStoresNothingOnceARunBegins() throws Exception
+    private void trainListStoresNothingOnceARunBegins(boolean atTheHomeWarning) throws Exception
     {
         TileKey square = aStation();
         final String home = model.getLocList().get(0);
@@ -8602,24 +8566,22 @@ public class testStationSettingsWindow
         });
         StationSettingsWindow window = fromTheDiagramWithNoEditor();
 
+        // Every locomotive chosen; the run begins while the list is up, or while the home warning is
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
         {
             JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
-            if (names != null)
-            {
-                names.setSelectionInterval(0, names.getModel().getSize() - 1);
-                return;
-            }
-            if (I18n.t("autosetup.ui.labelExcludedLocs").equals(dialog.getTitle())) aRunHolds(true);
+            if (names != null) names.setSelectionInterval(0, names.getModel().getSize() - 1);
+            if (names != null != atTheHomeWarning) aRunHolds(true);
         }))
         {
             Components.press(StationDoors.part(window, "station.whichChoose", AbstractButton.class));
 
-            assertTrue(answering.awaitAsked(2, 15000), "the list and the home warning were not asked: " + answering.asked());
-            answering.awaitAsked(3, 3000);
+            assertTrue(answering.awaitAsked(2, 15000), "OK during a run said nothing: " + answering.asked());
             Components.settle();
+            assertTrue(answering.asked().contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)) || atTheHomeWarning,
+                "OK during a run did not say why: " + answering.asked());
             assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getTrainList(square)), kept,
-                "the list chosen while the run began behind the home warning was stored; asked " + answering.asked());
+                "the list chosen while the run began was stored; asked " + answering.asked());
         }
         finally
         {
