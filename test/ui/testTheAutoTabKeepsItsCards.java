@@ -257,6 +257,8 @@ public class testTheAutoTabKeepsItsCards
 
         quiesce();
         assertEveryCardIsAsNew();
+        assertTrue(Components.onTheEventThread(() -> ((JList<?>) field(card(alpha), "locAvailPaths")).getModel()
+            .getSize()) > 0, "the card, asked again, offers no routes");
     }
 
     /**
