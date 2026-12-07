@@ -410,7 +410,7 @@ public class testEditorSurfaceRules
         // Every line of the program's code, so a rename door in another file is asked as well
         String[] lines = SourceOf.allCode().split("\n");
 
-        // The one place that names a square and labels it, `nameTheSquare`, which every naming door calls (OB-578).
+        // The one place that names a square and labels it, `applyName`, which every naming door calls (OB-578).
         int renames = 0;
 
         for (int i = 0; i < lines.length; i++)
@@ -435,7 +435,7 @@ public class testEditorSurfaceRules
                 + "(MT-116)");
         }
 
-        assertEquals(renames, 1, "expected the one rename path, `nameTheSquare`, that every door naming a square calls"
+        assertEquals(renames, 1, "expected the one rename path, `applyName`, that every door naming a square calls"
             + " (OB-578), and found " + renames + ". A second door that names a square goes through it");
     }
 

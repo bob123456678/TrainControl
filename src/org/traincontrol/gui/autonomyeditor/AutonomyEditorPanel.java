@@ -3110,7 +3110,7 @@ public class AutonomyEditorPanel extends JPanel
 
             if (answer == null || asAName(answer).isEmpty()) return false;
 
-            String refused = nameTheSquare(tile, answer);
+            String refused = applyName(tile, answer);
 
             if (refused == null) return true;
 
@@ -4218,25 +4218,10 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Names the square.
-     * @return why the name is refused, with nothing written, or null
-     */
-    String applyName(TileKey tile, String name)
-    {
-        String refused = nameTheSquare(tile, name);
-
-        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
-        // too (MT-246).
-        if (refused == null) setupChanged();
-
-        return refused;
-    }
-
-    /**
      * Names the square as typed, the one path of every door that names one (OB-578): `asAName`, then `whyNotNamed`.
      * @return why the name is refused, with nothing written, or null
      */
-    private String nameTheSquare(TileKey tile, String typed)
+    String applyName(TileKey tile, String typed)
     {
         String name = asAName(typed);
         String refused = whyNotNamed(tile, name);
@@ -4246,6 +4231,10 @@ public class AutonomyEditorPanel extends JPanel
         // Cannot fail: captions point at the square.
         session.setPointName(tile, name);
         captionIfNone(tile);
+
+        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
+        // too (MT-246).
+        setupChanged();
 
         return null;
     }
@@ -6671,7 +6660,7 @@ public class AutonomyEditorPanel extends JPanel
             String refused;
 
             // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
-            while (name != null && !asAName(name).isEmpty() && (refused = nameTheSquare(tile, name)) != null)
+            while (name != null && !asAName(name).isEmpty() && (refused = applyName(tile, name)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
@@ -6685,9 +6674,6 @@ public class AutonomyEditorPanel extends JPanel
         selection.clear();
 
         refresh();
-
-        // OB-034, in bulk.
-        setupChanged();
     }
 
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";

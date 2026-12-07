@@ -1652,7 +1652,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
      * A name with quotation marks typed as an unnamed sensor becomes a station is stored without them, as every door
      * that names a square stores it (OB-578).
      *
-     * MUTATION: in `nameTheSquare` write `typed` instead of `asAName(typed)`: red, the quotes are stored.
+     * MUTATION: in `asAName` keep the quotes: red, the quotes are stored.
      */
     @Test
     public void testANewStationsNameLosesItsQuotes() throws Exception

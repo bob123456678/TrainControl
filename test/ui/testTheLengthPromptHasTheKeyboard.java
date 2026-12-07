@@ -465,7 +465,7 @@ public class testTheLengthPromptHasTheKeyboard
      * A name with quotation marks typed into Name Everything is stored without them, as every door that names a square
      * stores it (OB-578): the running layout drops them, so a quoted name in the setup matches nothing there.
      *
-     * MUTATION: in `nameTheSquare` write `typed` instead of `asAName(typed)`: red, the quotes are stored.
+     * MUTATION: in `asAName` keep the quotes: red, the quotes are stored.
      */
     @Test
     public void testNameEverythingTakesOutQuotes() throws Exception
