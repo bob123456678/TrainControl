@@ -4157,7 +4157,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public final void execRoute(String name)
     {
         MarklinRoute r = this.routeDB.getByName(name);
-
         // The programmatic API reaches this directly with caller-supplied names, so an unknown one is logged
         // and ignored rather than an NPE (as getLocAddress does).
         if (r == null)
@@ -4308,7 +4307,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             return this.routeDB.getByName(name).getId();
         }
-        
         return 0;
     }
     
