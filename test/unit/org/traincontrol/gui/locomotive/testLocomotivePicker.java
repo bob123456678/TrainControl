@@ -87,13 +87,15 @@ public class testLocomotivePicker
         });
     }
 
-    /** What the picker's window answered, read off its field: no window is shown here. */
+    /** What the picker's window answered, read off its field: no window is shown here, and no support.Reflect in unit. */
     @SuppressWarnings("unchecked")
     private static List<String> answered(LocomotivePicker picker)
     {
         try
         {
-            return (List<String>) support.Reflect.get(LocomotivePicker.class, picker, "answer");
+            java.lang.reflect.Field answer = LocomotivePicker.class.getDeclaredField("answer");
+            answer.setAccessible(true);
+            return (List<String>) answer.get(picker);
         }
         catch (ReflectiveOperationException missing)
         {
