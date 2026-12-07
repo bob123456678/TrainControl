@@ -280,10 +280,10 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
      * The 16 ranges are one bar: no button paints its own border or fill, the chosen one is filled with the accent
      * blue, a divider (not the white background) sits between two ranges, one range is chosen at a time and clicking
      * one still switches the page; the bar is under the old 55 pixels and the bottom row stays the heading's gap above
-     * the page's bottom (FR-318).
+     * the page's bottom (FR-318); a hovered or pressed range on the lower row keeps the line above it (MT-1170).
      *
      * MUTATION: give `AccessoryKeyboard`'s range buttons their content area and border back, or drop the strip's
-     * painting, and this fails.
+     * painting, or the line `RangeBar` draws again after a hover fill, and this fails.
      */
     @Test
     public void testTheRangesAreOneBarWithTheChosenOneFilled() throws Exception
@@ -344,21 +344,24 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
             {
                 int[] px = Components.onTheEventThread(() ->
                 {
-                    javax.swing.AbstractButton b = keys.tab(5);
+                    javax.swing.AbstractButton b = keys.tab(13);
 
                     if (pressed) b.getModel().setPressed(true);
                     else b.getModel().setRollover(true);
 
-                    int rgb = paintBar(b.getParent()).getRGB(b.getX() + 4, b.getY() + 3) & 0xFFFFFF;
+                    BufferedImage img = paintBar(b.getParent());
+                    int rgb = img.getRGB(b.getX() + 4, b.getY() + 3) & 0xFFFFFF;
+                    int edge = img.getRGB(b.getX() + 4, b.getY()) & 0xFFFFFF;
 
                     b.getModel().setPressed(false);
                     b.getModel().setRollover(false);
 
-                    return new int[] {rgb, SegmentedControl.themeColor(java.awt.Color.WHITE, pressed ? "Button.pressedBackground" : "Button.hoverBackground").getRGB() & 0xFFFFFF};
+                    return new int[] {rgb, SegmentedControl.themeColor(java.awt.Color.WHITE, pressed ? "Button.pressedBackground" : "Button.hoverBackground").getRGB() & 0xFFFFFF, edge};
                 });
 
                 assertTrue(px[0] != 0xFFFFFF, "an unchosen range shows no " + (pressed ? "pressed" : "hover") + " fill");
                 assertEquals(px[0], px[1], "an unchosen range's " + (pressed ? "pressed" : "hover") + " fill is not the Presets pills' one");
+                assertEquals(px[2], SegmentedControl.themeColor(java.awt.Color.GRAY, "Component.borderColor").getRGB() & 0xFFFFFF, "a " + (pressed ? "pressed" : "hovered") + " range's top line is not the outline color (MT-1170)");
             }
 
             return null;
