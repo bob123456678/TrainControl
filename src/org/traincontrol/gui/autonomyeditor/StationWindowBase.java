@@ -340,7 +340,7 @@ abstract class StationWindowBase extends JDialog
 
         showTheStrip();
 
-        if (getHeight() > 0 && getPreferredSize().height > getHeight()) pack();
+        if (isVisible() && getHeight() > 0 && getPreferredSize().height > getHeight()) pack();
     }
 
     /** Names the stations picked together in the green banner at the top, `tip` on hover; null takes it down. */

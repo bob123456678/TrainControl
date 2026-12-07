@@ -8639,7 +8639,8 @@ public class testStationSettingsWindow
      * window covers the editor's line unless the editor is maximized (D399).  By address and the X here; a pick on the
      * diagram says it through the same `EditorSignals.addGuardSignal`.
      *
-     * MUTATION: drop the strip's line from `EditorSignals.sayAbout`, and this fails.
+     * MUTATION: drop the strip's line from `EditorSignals.sayAbout`, or the square check in `StationWindows.openOn`, and
+     * this fails.
      */
     @Test(timeOut = 180000)
     public void testAGuardsNoticeShowsInStationSettings() throws Exception
@@ -8654,6 +8655,14 @@ public class testStationSettingsWindow
 
         try (Answering answering = Answering.start(message -> Answering.type("97")))
         {
+            // One added for another station is not said here
+            Object pairing = Reflect.get(AutonomyEditorPanel.class, panel, "signalPairing");
+            Class<?> guard = Class.forName(AutonomyEditorPanel.class.getName() + "$Guard");
+            Components.onTheEventThread(() -> Reflect.method(pairing.getClass(), "addGuardSignal", guard, TileKey.class,
+                session.typedGuard(96, null).getClass(), boolean.class).invoke(pairing, guard.getEnumConstants()[0], other,
+                session.typedGuard(96, null), true));
+            assertEquals(StationDoors.said(settings, "station.strip"), "", "the strip after another station's add");
+
             Components.press(StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
             assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
             javax.swing.JDialog window = StationDoors.guardWindow();
@@ -8689,9 +8698,10 @@ public class testStationSettingsWindow
     }
 
     /**
-     * A pencil grayed by a run says why on its hover, the strip's words (FR-111), and its own once the run ends.
+     * A pencil grayed by a run says why on its hover, the strip's words (FR-111), and its own once the run ends; one
+     * grayed by All trains keeps its own.
      *
-     * MUTATION: drop the `getToolTipText` override in `StationSettingsWindow.flat`, and this fails.
+     * MUTATION: drop the `getToolTipText` override in `StationSettingsWindow.flat`, or its `held == null`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAGrayedPencilSaysWhyOnItsHover() throws Exception
@@ -8699,9 +8709,13 @@ public class testStationSettingsWindow
         StationSettingsWindow window = StationDoors.open(panel, aStation());
         AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
         String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+        AbstractButton choose = StationDoors.part(window, "station.whichChoose", AbstractButton.class);
 
         try
         {
+            assertFalse(Components.onTheEventThread(choose::isEnabled), "precondition: All trains does not gray Choose...");
+            assertEquals(Components.onTheEventThread(() -> choose.getToolTipText()), I18n.t("autosetup.ui.stationChoose"),
+                "the hover of a pencil grayed by All trains");
             aRunHolds(true);
             assertTrue(Components.waitFor(() -> !Components.onTheEventThread(pencil::isEnabled), 10000), "precondition: not gray");
             assertEquals(Components.onTheEventThread(() -> pencil.getToolTipText()), why, "a grayed pencil's hover");
@@ -8746,33 +8760,42 @@ public class testStationSettingsWindow
     }
 
     /**
-     * A locomotive picked under Information for and then renamed leaves the line, so the line and its hover do not name
-     * a train the table no longer answers for.
+     * Locomotives picked under Information for and then renamed leave the line, one at a time, so the line and its hover
+     * do not name a train the table no longer answers for.
      *
-     * MUTATION: drop the `matrix.choose(named)` line in `StationSettingsWindow.askTheRailway`, and this fails.
+     * MUTATION: drop the `matrix.choose(named)` line in `StationSettingsWindow.askTheRailway`, or run it only once every
+     * pick is gone, and this fails.
      */
     @Test(timeOut = 180000)
     public void testARenamedLocomotiveLeavesInformationFor() throws Exception
     {
         List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        String kept = two.get(0).getName();
         String name = two.get(1).getName();
 
         try
         {
             StationSettingsWindow window = openListing(aStation(), two);
-            pick(window, name);
-            assertTrue(Components.onTheEventThread(() -> model.renameLoc(name, name + " renamed")), "precondition: no rename");
-            StationDoors.press(window, "station.preset." + StationPreset.STATION.name(), message -> Answering.pressAt(0));
-            StationDoors.current(window);
+            pick(window, kept, name);
 
-            assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
-                "the line after the rename");
-            assertNull(lineHover(window), "the hover after the rename");
+            for (String each : new String[] {name, kept})
+            {
+                assertTrue(Components.onTheEventThread(() -> model.renameLoc(each, each + " renamed")),
+                    "precondition: no rename");
+                StationDoors.press(window, "station.preset." + StationPreset.STATION.name(), message -> Answering.pressAt(0));
+                StationDoors.current(window);
+                assertEquals(StationDoors.text(window, "station.trainsFor"), each.equals(name) ? kept
+                    : I18n.t("autosetup.ui.stationInfoGeneral"), "the line after renaming " + each);
+            }
+            assertNull(lineHover(window), "the hover after the renames");
             StationDoors.close(window);
         }
         finally
         {
-            Components.onTheEventThread(() -> model.renameLoc(name + " renamed", name));
+            for (String each : new String[] {name, kept})
+            {
+                Components.onTheEventThread(() -> model.renameLoc(each + " renamed", each));
+            }
             putBackLengths();
         }
     }

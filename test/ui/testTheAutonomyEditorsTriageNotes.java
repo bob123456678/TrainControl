@@ -1108,9 +1108,10 @@ public class testTheAutonomyEditorsTriageNotes
     /**
      * Station Settings stays up behind the guard window, steps aside only while a click on the diagram is awaited, and
      * comes back where it was with the guard window, showing the signal picked; Done, Escape or the close box then
-     * leave it where it was (MT-956, FR-283).
+     * leave it where it was (MT-956, FR-283), at the width it was given, the pick's notice in full.
      *
-     * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), and this fails.
+     * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), or drop
+     * `isVisible()` from `StationWindowBase.sayOnTheStrip`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testStationSettingsStepsAsideWhileItsGuardsArePicked() throws Exception
@@ -1122,6 +1123,11 @@ public class testTheAutonomyEditorsTriageNotes
         {
             StationSettingsWindow window = StationDoors.open(panel, station);
             java.awt.Point where = Components.onTheEventThread(window::getLocation);
+            int width = Components.onTheEventThread(() ->
+            {
+                window.setSize(window.getWidth() + 160, window.getHeight());
+                return window.getWidth();
+            });
             String before = StationDoors.said(window, "station.exitGuard");
 
             JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -1171,11 +1177,15 @@ public class testTheAutonomyEditorsTriageNotes
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isShowing), 10000),
                 route + ": Station Settings went when the guard window closed");
             assertEquals(Components.onTheEventThread(window::getLocation), where, route + ": Station Settings came back elsewhere");
+            assertEquals(Components.onTheEventThread(window::getWidth), Integer.valueOf(width), route + ": the width given");
 
             if (route.equals("Done"))
             {
                 assertTrue(Components.onTheEventThread(() -> session.getProtectingSignals(station).contains(signal)),
                     "precondition: the click did not pair the signal");
+                assertFalse(StationDoors.said(window, "station.strip").isEmpty(), "the pick's notice is not on the strip");
+                assertTrue(Components.onTheEventThread(() -> window.getHeight() >= window.getPreferredSize().height),
+                    "the strip's notice is cut");
                 StationDoors.current(window);
                 assertFalse(StationDoors.said(window, "station.exitGuard").equals(before),
                     "Station Settings came back without the guard picked: " + before);
