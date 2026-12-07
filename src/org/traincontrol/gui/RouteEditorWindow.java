@@ -663,6 +663,8 @@ public class RouteEditorWindow extends JFrame
     void routeRenumbered(int from, int to)
     {
         if (loadedId != null && loadedId == from) loadedId = to;
+        // On a deleted route whose id another route now takes: forgotten, so Save offers a new route
+        else if (loadedId != null && loadedId == to) loadedId = null;
     }
 
     /**

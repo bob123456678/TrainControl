@@ -473,8 +473,8 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
-     * Change Route ID changes only the route's lines in a page file kept in Latin-1: a caption's accented letter and a
-     * signal at the same number keep their bytes (OB-577).
+     * Change Route ID changes only the route's lines in a page file: a Latin-1 caption, a UTF-8 one whose euro sign
+     * holds 0x82 (which windows-1252 cannot write back) and a signal at the same number keep their bytes (OB-577).
      *
      * MUTATION: read and write as UTF-8 in `LayoutDiagram.renumberRouteSquaresIn`, and this fails.
      */
@@ -487,7 +487,9 @@ public class testTheEditorsDoorsAskOverThem
         byte[] was = java.nio.file.Files.readAllBytes(file);
         String eol = "\r\n";
         byte[] tail = (eol + "element" + eol + " .id=0x7f7f" + eol + " .typ=signal" + eol + " .artikel=" + id + eol
-            + "element" + eol + " .id=0x7f7e" + eol + " .typ=text" + eol + " .text=Bahnhof S\u00fcd" + eol)
+            + "element" + eol + " .id=0x7f7e" + eol + " .typ=text" + eol + " .text=Bahnhof S\u00fcd" + eol
+            + new String(("element" + eol + " .id=0x7f7d" + eol + " .typ=text" + eol + " .text=5 \u20ac" + eol)
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.charset.StandardCharsets.ISO_8859_1))
             .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
         byte[] written = Arrays.copyOf(was, was.length + tail.length);
 
@@ -545,10 +547,11 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
-     * Change Route ID reaches a layout folder held at the start (D224), whose pages are not loaded: its setup and a
-     * page file of it take the new id (OB-577).
+     * Change Route ID while the layout folder is held at the start (D224) is owed to it: as the folder reads again its
+     * setup and its pages take the new id, each file on its own, and a page that cannot be written then is paid at
+     * the next read (OB-577).
      *
-     * MUTATION: leave out the held folder's pages in `AutonomyLifecycle.repairAutonomyRoute`, and this fails.
+     * MUTATION: in `MarklinControlStation.payTheRenumbersOwed`, drop a renumber whose page failed, and this fails.
      */
     @Test
     public void testChangeRouteIdReachesAFolderHeldAtTheStart() throws Exception
@@ -582,14 +585,176 @@ public class testTheEditorsDoorsAskOverThem
             Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
         }
 
-        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the held folder's setup kept another list");
+        // The folder reads again with one page held open by another program
+        try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(page.toFile(), "r"))
+        {
+            model.refreshLayouts();
+            Components.settle();
+
+            assertEquals(activatedOnDisk(), Collections.singletonList(to), "the held folder's setup kept another list");
+            assertEquals(squaresOf(id), Collections.<String>emptyList(), "squares read again at the old id " + id);
+        }
+
+        assertTrue(!new String(java.nio.file.Files.readAllBytes(page), java.nio.charset.StandardCharsets.ISO_8859_1)
+            .contains(".artikel=" + to + "\r\n"), "precondition: the page held open was written");
+
+        model.refreshLayouts();
+
         assertTrue(new String(java.nio.file.Files.readAllBytes(page), java.nio.charset.StandardCharsets.ISO_8859_1)
-            .contains(".artikel=" + to + "\r\n"), "the held folder's page kept the old id");
+            .contains(".artikel=" + to + "\r\n"), "the page held open at the first read kept the old id");
     }
 
     /**
-     * Change Route ID onto an id a deleted route left in a configuration's list takes it out, rather than activating
-     * the renumbered route there (OB-577).
+     * Change Route ID while the held folder is still out of reach is paid when it reads again: the squares and the
+     * setup take the new id then (OB-577).
+     *
+     * MUTATION: leave out `payTheRenumbersOwed(overrideLayoutPath)` in `syncLayoutsFromConfiguredSource`, and this
+     * fails.
+     */
+    @Test
+    public void testChangeRouteIdWhileTheHeldFolderIsOutOfReachIsPaidAsItReads() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        String path = ui.localLayoutPath();
+
+        activate(id);
+
+        int to = aFreeLocalRouteId();
+        File config = new File(path, "config");
+        File away = new File(path, "config-away");
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                return null;
+            });
+            Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            assertTrue(config.renameTo(away), "precondition: the folder could not be taken out of reach");
+            Components.onTheEventThread(() -> model.changeRouteId(name, to));
+        }
+        finally
+        {
+            if (away.exists()) assertTrue(away.renameTo(config), "the folder could not be put back");
+
+            Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+        }
+
+        model.refreshLayouts();
+        Components.settle();
+
+        assertEquals(squaresOf(id), Collections.<String>emptyList(), "squares read again at the old id " + id);
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup read again activates another list");
+    }
+
+    /**
+     * An editor open on another route saves it at its own id after Change Route ID, and leaves the renumbered route
+     * as it was (OB-577).
+     *
+     * MUTATION: in `RouteEditorWindow.routeRenumbered`, follow whatever id the editor holds, and this fails.
+     */
+    @Test
+    public void testAnotherRoutesEditorSavesItAfterChangeRouteId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int other = aFreeLocalRouteId();
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+        assertTrue(model.newRoute("OB-577 other", other, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the other route was not added");
+        Components.onTheEventThread(() ->
+        {
+            ui.routeListPanel().refreshRouteList();
+            return null;
+        });
+
+        String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
+
+        try
+        {
+            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-577 other");
+            int to = aFreeLocalRouteId();
+
+            renumber(name, to);
+            RouteEditing.typeInto(RouteEditing.beside(frame, "route.ui.frameName", JTextField.class),
+                "OB-577 other saved");
+
+            assertEquals(RouteEditing.save(frame), "[]", "Save of another route asked something");
+            assertEquals(model.getRouteId("OB-577 other saved"), other, "the other route moved");
+            assertEquals(model.getRouteId(name), to, "the renumbered route moved again");
+            assertEquals(RouteEditing.commandsOf(model.getRoute(name)), renumberedWas,
+                "the renumbered route was overwritten");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor left open on a deleted route, whose id Change Route ID then gives another route, does not save
+     * onto that route: the renumbered route keeps its commands (OB-577).
+     *
+     * MUTATION: leave out the `loadedId == to` branch of `RouteEditorWindow.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testAnEditorOnADeletedRouteDoesNotSaveOntoTheRouteTakingItsId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int other = aFreeLocalRouteId();
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandAccessory(41, Accessory.accessoryDecoderType.MM2, false));
+        commands.add(RouteCommand.RouteCommandAccessory(42, Accessory.accessoryDecoderType.MM2, false));
+        assertTrue(model.newRoute("OB-577 doomed", other, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null), "precondition: the doomed route was not added");
+        Components.onTheEventThread(() ->
+        {
+            ui.routeListPanel().refreshRouteList();
+            return null;
+        });
+
+        String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
+
+        try
+        {
+            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-577 doomed");
+
+            Components.onTheEventThread(() ->
+            {
+                model.deleteRoute("OB-577 doomed");
+                return null;
+            });
+            renumber(name, other);
+
+            String asked;
+
+            // Yes to whatever Save asks: onto the route, or as a new one
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                Components.press(Components.withText(frame, I18n.t("route.ui.frameSave")));
+                Components.waitFor(() -> !frame.isDisplayable(), PATIENCE_MS);
+                Components.settle();
+                asked = answering.asked().toString();
+            }
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute(name)), renumberedWas,
+                "the renumbered route took the deleted route's commands; asked " + asked);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * Change Route ID onto an id a deleted route left in a configuration's list, ahead of the renumbered route, takes
+     * the stale entry out and keeps the route (OB-577).
      *
      * MUTATION: in `AutonomyCompanionStore.renumberRouteIn`, keep an entry naming `to`, and this fails.
      */
@@ -605,15 +770,15 @@ public class testTheEditorsDoorsAskOverThem
         {
             ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
-                .put("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(to)));
+                .put("activateRouteIDs", new org.json.JSONArray(Arrays.asList(to, id)));
             ui.getAutonomySession().getStore().save();
             return null;
         });
 
         renumber(name, to);
 
-        assertEquals(activatedOnDisk("Second"), Collections.<Integer>emptyList(),
-            "Second activates the renumbered route");
+        assertEquals(activatedOnDisk("Second"), Collections.singletonList(to),
+            "Second's list, the stale entry ahead of the renumbered route, came out otherwise");
         assertEquals(activatedOnDisk(), Collections.singletonList(to), "Main lost the renumbered route");
     }
 

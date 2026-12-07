@@ -51,6 +51,7 @@ import javax.swing.JTextField;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.Accessory;
@@ -595,6 +596,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 try
                 {
                     // syncLayouts clears for itself, once it has something to put back
+                    payTheRenumbersOwed(overrideLayoutPath);
                     syncLayouts();
                     this.layoutFolderRead = overrideLayoutPath;
                     this.layoutFolderHeld = null;
@@ -4326,6 +4328,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // AND THE SQUARES FOLLOW: a route square is bound by ADDRESS, which is the id (OB-577).
         synchronized (this.layoutRefreshLock)
         {
+            // A folder held at the start is owed it, paid as it reads again
+            if (this.layoutFolderHeld != null)
+            {
+                this.renumbersOwed.computeIfAbsent(this.layoutFolderHeld, k -> new ArrayList<>())
+                    .add(new int[] {oldId, newId, 0});
+            }
             for (String page : this.getLayoutList())
             {
                 try
@@ -4354,6 +4362,49 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return true;
     }
     
+    /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to, setup written}. */
+    private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
+
+    /**
+     * Writes the renumbers owed into a folder about to be read, in order and each file on its own; one a page could
+     * not take stays owed with those after it, its setup part written once.
+     */
+    private void payTheRenumbersOwed(String folder)
+    {
+        List<int[]> owed = this.renumbersOwed.get(folder);
+        if (owed == null || !CS2File.holdsALayout(new File(folder))) return;
+        File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
+        while (!owed.isEmpty())
+        {
+            int[] r = owed.get(0);
+            boolean paid = true;
+            try
+            {
+                if (r[2] == 0) AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), r[0], r[1]);
+            }
+            catch (IOException e)
+            {
+                this.logf("error.savingFileChanges", new File(folder, "config/autonomy").getPath());
+            }
+            r[2] = 1;
+            for (File page : pages == null ? new File[0] : pages)
+            {
+                try
+                {
+                    LayoutDiagram.renumberRouteSquaresIn(page.toPath(), r[0], r[1]);
+                }
+                catch (IOException e)
+                {
+                    paid = false;
+                    this.logf("error.savingFileChanges", page.getPath());
+                }
+            }
+            if (!paid) return;
+            owed.remove(0);
+        }
+        this.renumbersOwed.remove(folder);
+    }
+
     /**
      * Whether autonomy is set to activate this route, asked BEFORE something deletes it: `deleteRoute` strips the id
      * out of `activateRouteIDs` (ids are reused), which is collateral for the doors that delete and re-add the SAME
