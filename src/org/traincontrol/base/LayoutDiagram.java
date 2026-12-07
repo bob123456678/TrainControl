@@ -697,6 +697,51 @@ public class LayoutDiagram
         }
     }
 
+    /**
+     * Gives the route squares naming route `from` the id `to`, here and in the page's local file (OB-577).  The file is
+     * changed line by line, not saved from here, so an open editor's unsaved changes to the page are not written.
+     */
+    public synchronized void renumberRouteSquares(int from, int to) throws Exception
+    {
+        for (LayoutDiagramComponent c : this.getAll())
+        {
+            if (c != null && c.isRoute() && c.getAddress() == from) c.setLogicalAddress(to, null, false);
+        }
+
+        boolean local = !this.unreadable && this.url != null && this.url.startsWith("file:");
+
+        if (!local || !Files.isRegularFile(getFilePath())) return;
+
+        String[] lines = new String(Files.readAllBytes(getFilePath()), java.nio.charset.StandardCharsets.UTF_8)
+            .split("(?<=\n)", -1);
+        boolean route = false;
+        int named = -1;
+        boolean changed = false;
+
+        for (int i = 0; i <= lines.length; i++)
+        {
+            String key = i < lines.length ? lines[i].trim() : "";
+
+            // A line that is not a key ends the block before it
+            if (!key.startsWith("."))
+            {
+                if (route && named >= 0) lines[named] = lines[named].replace("=" + from, "=" + to);
+                changed |= route && named >= 0;
+                route = false;
+                named = -1;
+            }
+            else if (".typ=fahrstrasse".equals(key)) route = true;
+            else if ((".artikel=" + from).equals(key)) named = i;
+        }
+
+        if (!changed) return;
+
+        final byte[] bytes = String.join("", lines).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        backUpOnce(getFilePath());
+        Util.writeAtomically(getFilePath().toFile(), out -> out.write(bytes));
+    }
+
     /** Copies a page file beside itself as `.bak` the first time it is rewritten. */
     private static void backUpOnce(Path file)
     {

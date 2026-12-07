@@ -4,6 +4,8 @@ import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JPopupMenu;
@@ -305,6 +307,234 @@ public class testTheEditorsDoorsAskOverThem
         {
             RouteEditing.closeEditors();
         }
+    }
+
+    /**
+     * Change Route ID takes the route's squares on every page and the setup's activation list along, in memory and in
+     * the files: the pages read again from their files still run the route (OB-577).
+     *
+     * MUTATION: leave out the `renumberRouteSquares` loop in `MarklinControlStation.changeRouteId`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdTakesTheSquaresAndTheSetupAlong() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        List<String> squares = squaresOf(id);
+
+        activate(id);
+
+        int to = aFreeLocalRouteId();
+
+        renumber(name, to);
+
+        assertEquals(model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(to), "the railway's list");
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup on disk does not activate " + to);
+        assertEquals(squaresOf(to), squares, "the route's squares did not follow it from " + id + " to " + to);
+
+        model.refreshLayouts();
+
+        assertEquals(squaresOf(to), squares, "the pages read again from their files lost the route at " + to);
+    }
+
+    /**
+     * With the autonomy editor open, Change Route ID's new id survives that editor's Save and its Cancel of a setup
+     * change: in the railway's activation list, every configuration on disk, the note a crash would revert to, and the
+     * squares (OB-577).
+     *
+     * MUTATION: leave out `ui.openEditor.autonomyRouteRenumbered` in `AutonomyLifecycle.repairAutonomyRoute`, and this
+     * fails.
+     */
+    @Test
+    public void testChangeRouteIdWithTheAutonomyEditorOpenSurvivesItsSaveAndCancel() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        List<String> squares = squaresOf(id);
+
+        activate(id);
+
+        // A second configuration activating it, which no fold of the railway reaches
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().save();
+            return null;
+        });
+
+        assertEquals(activatedOnDisk("Second"), Collections.singletonList(id), "precondition: the second configuration");
+
+        for (boolean save : new boolean[] {true, false})
+        {
+            String door = save ? "Save" : "Cancel";
+
+            openTheEditor(true);
+            Components.onTheEventThread(() ->
+            {
+                org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
+                setup.setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength",
+                    save ? 7 : 8);
+                return null;
+            });
+
+            final int to = aFreeLocalRouteId();
+
+            renumber(name, to);
+
+            assertEquals(activatedInTheNote(), Arrays.asList(to, to), "the note a crash would revert to");
+
+            final LayoutEditor closing = editor;
+            try (Answering answering = Answering.start(message -> null))
+            {
+                Reflect.pressLater(LayoutEditor.class, closing,
+                    save ? "saveButtonActionPerformed" : "cancelButtonActionPerformed");
+                assertTrue(Components.waitFor(() -> !closing.isDisplayable(), PATIENCE_MS), door
+                    + " did not close the autonomy editor: " + answering.asked());
+                Components.settle();
+            }
+
+            editor = null;
+
+            Components.waitFor(() -> model.hasAutoLayout()
+                && model.getAutoLayout().getActivateRouteIDs().equals(Collections.singletonList(to))
+                && squaresOf(to).equals(squares), PATIENCE_MS);
+
+            assertEquals(model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(to), door
+                + " put another list on the railway");
+            assertEquals(activatedOnDisk(), Collections.singletonList(to), door + " left another list on disk");
+            assertEquals(activatedOnDisk("Second"), Collections.singletonList(to), door + " left another list in Second");
+            assertEquals(squaresOf(to), squares, door + " lost the route's squares at " + to);
+        }
+    }
+
+    /** The first route square on the page, with a route for its id; that id. */
+    private int aRoutedSquareId() throws Exception
+    {
+        int id = -1;
+
+        for (org.traincontrol.base.LayoutDiagramComponent c : model.getLayout(PAGE).getAll())
+        {
+            if (id < 0 && c != null && c.isRoute()) id = c.getAddress();
+        }
+
+        assertTrue(id >= 0, "precondition: " + PAGE + " has no route square");
+
+        if (model.getRoute(id) == null)
+        {
+            List<RouteCommand> commands = new ArrayList<>();
+
+            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+            assertTrue(model.newRoute(ROUTE, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+                "precondition: the route was not added");
+        }
+
+        Components.onTheEventThread(() ->
+        {
+            ui.routeListPanel().refreshRouteList();
+            return null;
+        });
+
+        return id;
+    }
+
+    /** Every route square naming this id on every page, by page and place, and whether it runs that route. */
+    private List<String> squaresOf(int id)
+    {
+        List<String> out = new ArrayList<>();
+
+        for (String page : model.getLayoutList())
+        {
+            LayoutDiagram diagram = model.getLayout(page);
+
+            for (org.traincontrol.base.LayoutDiagramComponent c : diagram == null
+                ? new ArrayList<org.traincontrol.base.LayoutDiagramComponent>() : diagram.getAll())
+            {
+                if (c == null || !c.isRoute() || c.getAddress() != id) continue;
+
+                out.add(page + " " + c.getX() + "," + c.getY()
+                    + (c.getRoute() != null && c.getRoute() == model.getRoute(id) ? "" : " without its route"));
+            }
+        }
+
+        return out;
+    }
+
+    /** The setup and the railway both activate this route alone. */
+    private void activate(int id) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().setGlobal("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(id)));
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> model.hasAutoLayout()
+            && model.getAutoLayout().getActivateRouteIDs().equals(Collections.singletonList(id)), PATIENCE_MS),
+            "precondition: the railway does not activate " + id);
+        assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup on disk");
+    }
+
+    /** The activation list in the setup's file. */
+    private List<Integer> activatedOnDisk() throws IOException
+    {
+        return activatedOnDisk("Main");
+    }
+
+    /** The activation list in that configuration's file. */
+    private List<Integer> activatedOnDisk(String configuration) throws IOException
+    {
+        return idsIn(read("configuration-" + configuration + ".json"));
+    }
+
+    /** The activation lists of every configuration in the pre-edit note, one after the other. */
+    private List<Integer> activatedInTheNote() throws IOException
+    {
+        org.json.JSONObject copies = read("setup-before-edit.json").getJSONObject("configurations");
+        List<Integer> ids = new ArrayList<>();
+
+        for (String name : new java.util.TreeSet<>(copies.keySet())) ids.addAll(idsIn(copies.getJSONObject(name)));
+
+        return ids;
+    }
+
+    private org.json.JSONObject read(String file) throws IOException
+    {
+        return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(
+            new File(sandbox.getFolder(), "config/autonomy/" + file).toPath()), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static List<Integer> idsIn(org.json.JSONObject configuration)
+    {
+        org.json.JSONArray list = configuration.getJSONObject("globals").optJSONArray("activateRouteIDs");
+        List<Integer> ids = new ArrayList<>();
+
+        for (int i = 0; list != null && i < list.length(); i++) ids.add(list.getInt(i));
+
+        return ids;
+    }
+
+    /** An id no route has, in the range this application allocates, so no sync follows. */
+    private int aFreeLocalRouteId()
+    {
+        int id = 1500;
+
+        while (model.getRoute(id) != null) id++;
+
+        return id;
+    }
+
+    /** The route list's Change Route ID, answered with the new id. */
+    private void renumber(String name, int to) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(to))))
+        {
+            SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(name));
+        }
+
+        Components.settle();
+
+        assertEquals(model.getRouteId(name), to, "precondition: Change Route ID did not renumber " + name);
     }
 
     /** A page door on the strip under the Page heading, by what its icon says. */

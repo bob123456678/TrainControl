@@ -586,6 +586,28 @@ public final class AutonomyLifecycle
         });
     }
 
+    /**
+     * A route's new id in the setup's activation lists, on disk, and in an open editor's Cancel snapshot (OB-577).
+     * A setup no session has open is left as it is.
+     */
+    void repairAutonomyRoute(int from, int to)
+    {
+        AutonomySession session = ui.autonomySession;
+
+        if (session == null || !session.exists() || !session.getStore().routeRenumbered(from, to)) return;
+
+        try
+        {
+            session.getStore().save();
+        }
+        catch (Exception e)
+        {
+            ui.getModel().log(e);
+        }
+
+        if (ui.openEditor != null && ui.openEditor.isDisplayable()) ui.openEditor.autonomyRouteRenumbered(from, to);
+    }
+
     /** A locomotive repair in a store's memory: a rename, or a deletion when `to` is null. */
     private static void repairIn(AutonomyCompanionStore store, String from, String to)
     {

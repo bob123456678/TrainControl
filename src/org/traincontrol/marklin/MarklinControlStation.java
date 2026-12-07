@@ -4332,8 +4332,22 @@ public class MarklinControlStation implements ViewListener, ModelListener
         r.setId(newId);
         this.routeDB.add(r, name, newId);
 
-        // AND THE TILES FOLLOW.  A route tile is bound by ADDRESS, which is the id, so a route whose
-        // id changes leaves its old tile pointing at it and its new tile pointing at nothing.
+        // AND THE SQUARES FOLLOW: a route square is bound by ADDRESS, which is the id (OB-577).
+        synchronized (this.layoutRefreshLock)
+        {
+            for (String page : this.getLayoutList())
+            {
+                try
+                {
+                    if (this.getLayout(page) != null) this.getLayout(page).renumberRouteSquares(oldId, newId);
+                }
+                catch (Exception e)
+                {
+                    this.log(e);
+                }
+            }
+        }
+
         rebindRouteTiles();
         
         // Update auto layout route selections - asked once, not built
@@ -4347,7 +4361,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 layout.getActivateRouteIDs().add(newId);
             }
         }
-        
+
+        // And the setup, which the window holds
+        if (this.view != null) this.view.autonomyRouteRenumbered(oldId, newId);
+
         return true;
     }
     

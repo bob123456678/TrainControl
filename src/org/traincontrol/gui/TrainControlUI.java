@@ -2716,6 +2716,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         turnsHeldByARoute.remove(name);
     }
 
+    @Override
+    public void autonomyRouteRenumbered(int from, int to)
+    {
+        this.autonomyLifecycle.repairAutonomyRoute(from, to);
+    }
+
     /** A sensor changed while the route editor may be capturing a CONDITION; throttled as repaintSwitch is. */
     @Override
     public void feedbackChanged(String name, boolean state)

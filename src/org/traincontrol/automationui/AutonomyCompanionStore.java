@@ -1377,6 +1377,53 @@ public class AutonomyCompanionStore
     }
 
     /**
+     * Follows a route's new id into every configuration's activation list and the pre-edit note (OB-577).
+     *
+     * @return whether a configuration here named the route
+     */
+    public boolean routeRenumbered(int from, int to)
+    {
+        boolean named = false;
+
+        for (JSONObject configuration : configurations.values()) named |= renumberRouteIn(configuration, from, to);
+
+        rewriteTheUnfinishedEditNote(note -> renumberRouteInSetup(note, from, to));
+
+        return named;
+    }
+
+    /** The same over a setup in snapshotSetup's shape: an editor's Cancel snapshot, the pre-edit note. */
+    public static boolean renumberRouteInSetup(JSONObject setup, int from, int to)
+    {
+        JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");
+        boolean named = false;
+
+        for (String name : copies == null ? Collections.<String>emptySet() : copies.keySet())
+        {
+            named |= renumberRouteIn(copies.optJSONObject(name), from, to);
+        }
+
+        return named;
+    }
+
+    private static boolean renumberRouteIn(JSONObject configuration, int from, int to)
+    {
+        JSONObject globals = configuration == null ? null : configuration.optJSONObject("globals");
+        JSONArray ids = globals == null ? null : globals.optJSONArray("activateRouteIDs");
+        boolean named = false;
+
+        for (int i = 0; ids != null && i < ids.length(); i++)
+        {
+            if (ids.optInt(i, -1) != from) continue;
+
+            ids.put(i, to);
+            named = true;
+        }
+
+        return named;
+    }
+
+    /**
      * Whether the last rename or deletion missed the pre-edit note, so a later revert would restore a stale name; no
      * logger here.
      */

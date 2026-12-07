@@ -386,6 +386,16 @@ public class LayoutEditor extends PositionAwareJFrame
     private AutonomySession autonomySessionForTheNote;
 
     /**
+     * Follows a route's new id into the snapshot Cancel would put back (OB-577).
+     * @param from the old id
+     * @param to the new id
+     */
+    public void autonomyRouteRenumbered(int from, int to)
+    {
+        AutonomyCompanionStore.renumberRouteInSetup(this.autonomyAsOpened, from, to);
+    }
+
+    /**
      * Follows a locomotive's rename into the snapshot Cancel would put back, or a restored name missing from the
      * database would invalidate the whole layout.
      * @param from the old name
