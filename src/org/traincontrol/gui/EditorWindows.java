@@ -275,6 +275,12 @@ public final class EditorWindows
             return;
         }
 
+        // Folds where the trains are into the setup before the editor snapshots it (OB-144), and before the settle
+        // below, whose typing a fold of the railway not yet rebuilt would undo.  A no-op with no session or a run going.
+        ui.captureRunningLayout();
+
+        // Every door settles the track diagram's Station Settings first, and the editor closes it once open
+        if (ui.autonomyTileMenus != null && !ui.autonomyTileMenus.stationSettingsLetGo()) return;
         setEditLayoutEnabled(false);
 
         // the editor edits one page, so the page has to be selected before it is opened
@@ -285,10 +291,6 @@ public final class EditorWindows
         {
             TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, wantsAutonomy);
         }
-
-        // Folds where the trains are into the setup before the editor snapshots it (OB-144), or Save would write back
-        // where they STARTED.  Before the constructor takes the undo point; a no-op with no session or a run going.
-        ui.captureRunningLayout();
 
         final AutonomySession opening = wantsAutonomy ? session : null;
 
@@ -335,6 +337,15 @@ public final class EditorWindows
 
                 // Runs after render()'s own posted task shows the editor
                 SwingUtilities.invokeLater(() -> ui.editorOnItsWay = false);
+
+                // Once the editor shows, the track diagram's Station Settings goes; not under an editor closed since
+                SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
+                {
+                    if (editor.isDisplayable() && ui.openEditor == editor && ui.autonomyTileMenus != null)
+                    {
+                        ui.autonomyTileMenus.closeStationWindows();
+                    }
+                }));
 
                 // Posted twice: render() only queues the work that builds the grid, so reveal must wait
                 if (reveal != null)

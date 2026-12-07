@@ -594,6 +594,12 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             || multiUnitTab.isDirty() || autonomyTab.isDirty());
     }
 
+    /** Whether the open window holds Autonomy tab typing not saved, which no run may start under. */
+    boolean holdsUnsavedAutonomyWork()
+    {
+        return !adding && autonomyTab != null && isDisplayable() && autonomyTab.isDirty();
+    }
+
     private void changed()
     {
         // Add is always pressable: it refuses a blank name and says why

@@ -598,7 +598,7 @@ public class testStationSettingsWindow
      * A pencil handing over to the editor closes the track diagram's Station Settings, so only the editor's shows (Adam:
      * "3 yes").
      *
-     * MUTATION: drop `here.goAway()` from `AutonomyEditorPanel.handedToTheEditor`, and this fails.
+     * MUTATION: drop the posted `closeStationWindows()` from `EditorWindows.openLayoutEditor`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testAHandOverClosesTheTrackDiagramsStationSettings() throws Exception
@@ -620,6 +620,213 @@ public class testStationSettingsWindow
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
         }
+    }
+
+    /**
+     * Open the Full Editor... in the track diagram's menu closes the track diagram's Station Settings once the editor
+     * shows, so only the editor's own can show (Adam: "Every way of opening the editor closes the track diagram's Station
+     * Settings first, as the pencils do").
+     *
+     * MUTATION: drop the posted `closeStationWindows()` from `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testOpenTheFullEditorClosesTheTrackDiagramsStationSettings() throws Exception
+    {
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(0));
+    }
+
+    /** The same through Edit on the Layout tab. */
+    @Test(timeOut = 180000)
+    public void testTheLayoutTabsEditClosesTheTrackDiagramsStationSettings() throws Exception
+    {
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(1));
+    }
+
+    /** The same through the Autonomy menu's page under Edit Autonomy, and the Autonomy tab's Edit. */
+    @Test(timeOut = 180000)
+    public void testTheAutonomyDoorsCloseTheTrackDiagramsStationSettings() throws Exception
+    {
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(2));
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(3));
+    }
+
+    /**
+     * A refused value typed in the track diagram's Station Settings stops every door into the editor, as it stops a
+     * pencil: the window stays, says why, and the value is not stored.
+     *
+     * MUTATION: drop the `stationSettingsLetGo` check from `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARefusedValueStopsEveryDoorIntoTheEditor() throws Exception
+    {
+        TileKey square = aStation();
+        Object had = Components.onTheEventThread(() -> session.getPointProperty(square, "maxTrainLength"));
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+
+        try
+        {
+            StationDoors.unfilter(window, "station.maxLength");
+            for (java.util.function.Supplier<Runnable> door : doorsIntoTheEditor(square))
+            {
+                Runnable press = door.get();
+                Components.onTheEventThread(() -> { field.setText("99999999999"); press.run(); return null; });
+                Components.settle();
+
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
+                    "a door opened the editor over a refused value");
+                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed over a refused value");
+                assertTrue(visible(window, "station.maxLengthProblem"), "the window did not say why");
+            }
+            assertEquals(Components.onTheEventThread(() -> session.getPointProperty(square, "maxTrainLength")), had,
+                "the refused length was written");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * A valid value typed in the track diagram's Station Settings, not yet applied, is stored by each door into the
+     * editor and stays stored after the editor's Cancel: the door's fold of the railway does not put the old one back.
+     *
+     * MUTATION: move `ui.captureRunningLayout()` in `EditorWindows.openLayoutEditor` back below the settle, and this
+     * fails.
+     */
+    @Test(timeOut = 240000)
+    public void testAValidValueTypedIsKeptByEveryDoorIntoTheEditor() throws Exception
+    {
+        TileKey square = aStation();
+        List<java.util.function.Supplier<Runnable>> doors = doorsIntoTheEditor(square);
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        String opensAutonomy = org.traincontrol.gui.Preference.EDIT_OPENS_AUTONOMY.key;
+        boolean had = TrainControlUI.getPrefs().getBoolean(opensAutonomy, false);
+
+        // Edit opens the autonomy editor here: the track editor's Cancel loads a new setup under the class's session
+        TrainControlUI.getPrefs().putBoolean(opensAutonomy, true);
+
+        try
+        {
+            for (int i = 0; i < doors.size(); i++)
+            {
+                String typed = String.valueOf(40 + i);
+                StationSettingsWindow window = fromTheDiagramWithNoEditor();
+
+                try (Answering answering = Answering.start(message -> null))
+                {
+                    StationDoors.unfilter(window, "station.maxLength");
+                    JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+                    Runnable press = doors.get(i).get();
+                    Components.onTheEventThread(() -> { field.setText(typed); press.run(); return null; });
+                    assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                        open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "door " + i + " opened no editor");
+                    Components.settle();
+                    assertEquals(numberOf(session.getPointProperty(square, "maxTrainLength")), 40.0 + i,
+                        "door " + i + " lost the length typed");
+
+                    LayoutEditor opened = (LayoutEditor) Components.onTheEventThread(() -> open.get(ui));
+                    Reflect.pressLater(LayoutEditor.class, opened, "cancelButtonActionPerformed");
+                    assertTrue(Components.waitFor(() -> !opened.isDisplayable(), 15000), "Cancel did not close the editor");
+                    Components.settle();
+                    assertEquals(numberOf(session.getPointProperty(square, "maxTrainLength")), 40.0 + i,
+                        "the editor's Cancel after door " + i + " lost the length typed");
+                }
+                finally
+                {
+                    putAwayAHandOver(window);
+                }
+            }
+        }
+        finally
+        {
+            TrainControlUI.getPrefs().putBoolean(opensAutonomy, had);
+        }
+    }
+
+    /** Opens the editor by `door` over the track diagram's Station Settings: once it shows, only its own can show. */
+    private void aDoorClosesTheTrackDiagramsStationSettings(java.util.function.Supplier<Runnable> door) throws Exception
+    {
+        TileKey square = aStation();
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+
+        try
+        {
+            javax.swing.SwingUtilities.invokeLater(door.get());
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "the door opened no editor");
+            Components.settle();
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
+
+            AutonomyEditorPanel own = Components.onTheEventThread(() -> ((LayoutEditor) open.get(ui)).getAutonomyPanel());
+            if (own != null) StationDoors.open(own, square);
+            List<java.awt.Window> showing = Components.onTheEventThread(() ->
+            {
+                List<java.awt.Window> out = new java.util.ArrayList<>();
+                for (java.awt.Window each : java.awt.Window.getWindows())
+                {
+                    if (each instanceof StationSettingsWindow && each.isShowing()) out.add(each);
+                }
+                return out;
+            });
+            assertEquals(showing.size(), own == null ? 0 : 1, "Station Settings windows showing: " + showing);
+            if (own != null) assertTrue(showing.get(0).getOwner() instanceof LayoutEditor, "the one showing is not the editor's");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * The doors into the editor from the main window, each pressed as the user does: the track diagram's Open the Full
+     * Editor..., the Layout tab's Edit, the Autonomy menu's page under Edit Autonomy, and the Autonomy tab's Edit.
+     */
+    private static List<java.util.function.Supplier<Runnable>> doorsIntoTheEditor(TileKey square)
+    {
+        return Arrays.asList(
+            () -> found(Components.withText(diagramMenu(square), I18n.t("autosetup.ui.menuOpenFullEditor"))),
+            () -> Reflect.press(TrainControlUI.class, ui, "editLayoutButtonActionPerformed"),
+            () -> found(Components.withText(Components.withText(theAutonomyMenu(),
+                I18n.t("autosetup.ui.menuEditAutonomy")), PAGE)),
+            () -> Reflect.press(TrainControlUI.class, ui, "editAutonomyFromSettingsActionPerformed"));
+    }
+
+    private static javax.swing.JPopupMenu diagramMenu(TileKey square)
+    {
+        try
+        {
+            return StationDoors.diagramMenu(ui, square);
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** The press of a door found, to run on the event thread. */
+    private static Runnable found(AbstractButton item)
+    {
+        assertNotNull(item, "precondition: the door is not there");
+        return item::doClick;
+    }
+
+    /** The Autonomy menu of the main window's menu bar, opened as the user opens it, so its items are built. */
+    private static javax.swing.JMenu theAutonomyMenu()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.JMenuBar bar = (javax.swing.JMenuBar) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
+            for (int i = 0; i < bar.getMenuCount(); i++)
+            {
+                javax.swing.JMenu menu = bar.getMenu(i);
+                if (menu == null || !I18n.t("autosetup.ui.menuAutonomy").equals(menu.getText())) continue;
+                for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+                return menu;
+            }
+            throw new AssertionError("precondition: the menu bar has no Autonomy menu");
+        });
     }
 
     /**
@@ -8870,29 +9077,10 @@ public class testStationSettingsWindow
         StationSettingsWindow window = fromTheDiagramWithNoEditor();
         String close = I18n.t("autosetup.ui.errorStationSettingsOpen");
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        try
         {
-            for (String door : new String[] {"startAutonomyActionPerformed", "executeTimetableActionPerformed"})
-            {
-                java.lang.reflect.Method press = Reflect.method(TrainControlUI.class, door, java.awt.event.ActionEvent.class);
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    try
-                    {
-                        press.invoke(ui, (Object) null);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new AssertionError(e);
-                    }
-                });
-            }
-            javax.swing.SwingUtilities.invokeLater(ui::requestReturnToHome);
-
-            assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
-            assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(window)),
-                "Start's second look let a run begin with Station Settings open");
-            assertEquals(answering.asked(), Arrays.asList(close, close, close, close), "a start door did not say why");
+            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, window), Arrays.asList(close, close, close, close),
+                "a start door did not say why");
             assertFalse(Components.onTheEventThread(() -> model.getAutoLayout().isRunning()), "a run began");
         }
         finally

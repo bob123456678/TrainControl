@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
@@ -16,6 +17,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -26,11 +28,13 @@ import support.AskingWindows;
 import support.Components;
 import support.Mouse;
 import support.Reflect;
+import support.RouteEditing;
 import support.RouteListDoors;
 
 /**
- * What the track editor's doors have the main window say, said over the editor (OB-324): Open in Route Editor, and a
- * layout index that cannot be read at a page door.  The same doors in the main window say it over the main window.
+ * What the track editor's doors have the main window say, said over the editor (OB-324): a layout index that cannot be
+ * read at a page door; the same doors in the main window say it over the main window.  And the route editor opens over
+ * an open editor, from its Open in Route Editor and from the Routes tab.
  */
 public class testTheEditorsDoorsAskOverThem
 {
@@ -113,9 +117,14 @@ public class testTheEditorsDoorsAskOverThem
 
     private void openTheEditor() throws Exception
     {
+        openTheEditor(false);
+    }
+
+    private void openTheEditor(boolean autonomy) throws Exception
+    {
         Components.onTheEventThread(() ->
         {
-            ui.openLayoutEditor(PAGE, false, null);
+            ui.openLayoutEditor(PAGE, autonomy, null);
 
             return null;
         });
@@ -163,66 +172,138 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
-     * Open in Route Editor, refused while the track editor holds the diagram, says so over the track editor, with the
-     * main window minimized too, and opens no route editor.
+     * Open in Route Editor opens the route over the open track editor, with nothing said (Adam: "Allow the route editor
+     * while the autonomy editor is open, since the other order already works; Open in Route Editor... then works
+     * too.").  Renamed and saved there, the square's menu then opens it under its new name: the editor's square follows.
      *
-     * MUTATION: `ui.routeListPanel().editRoute(...)` alone in `LayoutEditorContextMenu`, and it hangs off the main window.
+     * MUTATION: put `refuseWhileEditorOpen(askedFrom)` back at the top of `RouteListPanel.editRoute`, and this fails.
      */
     @Test
-    public void testOpenInRouteEditorIsRefusedOverTheEditor() throws Exception
+    public void testOpenInRouteEditorOpensOverTheEditor() throws Exception
     {
-        openTheEditor();
+        openTheEditor(false);
 
         LayoutLabel tile = aRouteTileInTheEditor();
-
-        for (boolean minimized : new boolean[] {false, true})
-        {
-            AskingWindows.minimize(ui, minimized);
-
-            JPopupMenu menu = Mouse.rightClick(tile, PATIENCE_MS);
-
-            assertNotNull(menu, "the square's menu did not open");
-
-            try (Answering answering = Answering.start(message -> null))
-            {
-                Mouse.choose(AskingWindows.itemOf(menu, I18n.t("layout.ui.openInRouteEditor")));
-
-                AskingWindows.assertSaid(AskingWindows.onlyQuestion(answering, "Open in Route Editor said nothing"), editor,
-                    I18n.t("autosetup.ui.menuEditorOpen"));
-            }
-
-            Components.settle();
-
-            assertTrue(RouteListDoors.editorsShowing().isEmpty(), "a route editor opened over the open track editor");
-        }
-
-        AskingWindows.minimize(ui, false);
-    }
-
-    /**
-     * Edit Route on the Routes tab, with the track editor open, says so over the main window.
-     *
-     * MUTATION: in `RunGates.refuseWhileEditorOpen`, the open editor whoever asked, and it hangs off the editor.
-     */
-    @Test
-    public void testEditRouteFromTheMainWindowIsRefusedOverTheMainWindow() throws Exception
-    {
-        openTheEditor();
-
-        String name = model.getRoute(aRouteTileInTheEditor().getComponent().getAddress()).getName();
-
-        JPopupMenu menu = RouteListDoors.rightClick(ui, name);
-
-        AbstractButton edit = Components.withText(menu, I18n.t("route.ui.menuEditRoute"));
-
-        assertNotNull(edit, "precondition: the route's menu has no Edit Route");
+        String name = model.getRoute(tile.getComponent().getAddress()).getName();
+        String renamed = name + " renamed";
 
         try (Answering answering = Answering.start(message -> null))
         {
-            Mouse.choose((javax.swing.JMenuItem) edit);
+            for (String called : new String[] {name, renamed})
+            {
+                JPopupMenu menu = Mouse.rightClick(tile, PATIENCE_MS);
 
-            AskingWindows.assertSaid(AskingWindows.onlyQuestion(answering, "Edit Route said nothing"), ui,
-                I18n.t("autosetup.ui.menuEditorOpen"));
+                assertNotNull(menu, "the square's menu did not open");
+                Mouse.choose(AskingWindows.itemOf(menu, I18n.t("layout.ui.openInRouteEditor")));
+                assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(I18n.f("route.ui.dialogEditRouteWithId",
+                    called, model.getRouteId(called))) == 1, PATIENCE_MS), "Open in Route Editor opened no editor on " + called);
+                assertEquals(answering.asked().toString(), "[]", "Open in Route Editor said something over the track editor");
+
+                RouteEditorWindow frame = RouteEditing.editorShowing();
+
+                if (called.equals(name))
+                {
+                    RouteEditing.typeInto(RouteEditing.beside(frame, "route.ui.frameName", JTextField.class), renamed);
+                    assertEquals(RouteEditing.save(frame), "[]", "Save asked something");
+                }
+            }
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * Edit Route on the Routes tab opens the route editor with the track editor open, saying nothing.
+     *
+     * MUTATION: put `if (this.ui.refuseWhileEditorOpen()) return;` back in `RouteListPanel.editRoute`'s worker, and this
+     * fails.
+     */
+    @Test
+    public void testEditRouteFromTheMainWindowOpensWithTheEditorOpen() throws Exception
+    {
+        openTheEditor(false);
+
+        String name = model.getRoute(aRouteTileInTheEditor().getComponent().getAddress()).getName();
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            RouteListDoors.edit(ui, name);
+            Components.settle();
+
+            assertEquals(answering.asked().toString(), "[]", "Edit Route said something with the track editor open");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route renamed and saved in the route editor while the autonomy editor is open keeps its new name, id and
+     * commands through that editor's Save, and through its Cancel of a setup change: neither writes routes back.
+     *
+     * MUTATION: put `if (this.ui.refuseWhileEditorOpen()) return;` back in `RouteListPanel.editRoute`'s worker, and this
+     * fails.
+     */
+    @Test
+    public void testARouteSavedWhileTheAutonomyEditorIsOpenSurvivesItsSaveAndCancel() throws Exception
+    {
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+        assertTrue(model.newRoute(ROUTE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: the route was not added");
+        Components.onTheEventThread(() -> { ui.routeListPanel().refreshRouteList(); return null; });
+        Components.settle();
+
+        int id = model.getRouteId(ROUTE);
+        String called = ROUTE;
+
+        try
+        {
+            for (boolean save : new boolean[] {true, false})
+            {
+                String renamed = ROUTE + (save ? " saved" : " canceled");
+
+                openTheEditor(true);
+                Components.onTheEventThread(() ->
+                {
+                    org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
+                    setup.setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength", 7);
+                    return null;
+                });
+
+                RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, called);
+
+                RouteEditing.typeInto(RouteEditing.beside(frame, "route.ui.frameName", JTextField.class), renamed);
+                assertEquals(RouteEditing.save(frame), "[]", "Save asked something");
+                assertNotNull(model.getRoute(renamed), "precondition: the route editor did not save");
+                List<RouteCommand> saved = new ArrayList<>(model.getRoute(renamed).getRoute());
+                called = renamed;
+
+                final LayoutEditor closing = editor;
+                try (Answering answering = Answering.start(message -> null))
+                {
+                    Reflect.pressLater(LayoutEditor.class, closing,
+                        save ? "saveButtonActionPerformed" : "cancelButtonActionPerformed");
+                    assertTrue(Components.waitFor(() -> !closing.isDisplayable(), PATIENCE_MS), (save ? "Save" : "Cancel")
+                        + " did not close the autonomy editor: " + answering.asked());
+                    Components.settle();
+                }
+
+                editor = null;
+
+                assertNotNull(model.getRoute(renamed), (save ? "Save" : "Cancel") + " lost the route's new name");
+                assertEquals(model.getRouteId(renamed), id, (save ? "Save" : "Cancel") + " changed the route's id");
+                assertEquals(model.getRoute(renamed).getRoute(), saved, (save ? "Save" : "Cancel") + " changed its commands");
+                assertNull(model.getRoute(save ? ROUTE : ROUTE + " saved"), (save ? "Save" : "Cancel") + " put the old name back");
+            }
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
         }
     }
 

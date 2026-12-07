@@ -206,13 +206,18 @@ public final class RunGates
     }
 
     /**
-     * Why no run may start during a setup edit, or null: an editor open or coming, or the diagram's Station Settings.
+     * Why no run may start during a setup edit, or null: an editor, Station Settings, or unsaved Autonomy tab typing.
      */
     static String whyEditingHoldsARun(TrainControlUI ui)
     {
         if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
-        return ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null
-            ? I18n.t("autosetup.ui.errorStationSettingsOpen") : null;
+        if (ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null)
+        {
+            return I18n.t("autosetup.ui.errorStationSettingsOpen");
+        }
+        LocomotiveSettingsWindow settings = ui.locomotiveSettings;
+        return settings != null && settings.holdsUnsavedAutonomyWork()
+            ? I18n.t("autosetup.ui.errorLocomotiveSettingsUnsaved") : null;
     }
 
     /**
