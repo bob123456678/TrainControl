@@ -586,10 +586,7 @@ public final class AutonomyLifecycle
         });
     }
 
-    /**
-     * A route's new id in the setup's activation lists, on disk, and in an open editor's Cancel snapshot (OB-577).
-     * A setup no session has open is left as it is.
-     */
+    /** A route's new id into the setup's activation lists, on disk, and an open editor's Cancel snapshot (OB-577). */
     void repairAutonomyRoute(int from, int to)
     {
         AutonomySession session = ui.autonomySession;
