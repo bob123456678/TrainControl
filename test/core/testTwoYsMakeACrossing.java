@@ -598,6 +598,43 @@ public class testTwoYsMakeACrossing
     @Test
     public void testTheClickNamesAStraightTrackByItsSides() throws Exception
     {
+        String said = crossingClickSays();
+
+        // WHOLE NAMES: "WW-EE" holds "W-E"
+        assertTrue(said != null && java.util.regex.Pattern.compile("(?<![A-Z])W-E(?![A-Z])").matcher(said).find()
+            && java.util.regex.Pattern.compile("(?<![A-Z])NW-SE(?![A-Z])").matcher(said).find(), "the click does not"
+            + " name the straight track W-E and the diagonal NW-SE: " + said);
+    }
+
+    /**
+     * The crossing's ends are named in the language on show: Swedish reads the same two tracks V-\u00d6 and NV-S\u00d6,
+     * and the user never sees the English W or E there.
+     *
+     * MUTATION: pass the raw side letters to the hint again, and this fails with "W-E".
+     */
+    @Test
+    public void testTheClickNamesTheEndsInTheLanguageOnShow() throws Exception
+    {
+        java.util.Locale was = org.traincontrol.util.I18n.getLocale();
+        String said;
+
+        try
+        {
+            org.traincontrol.util.I18n.setLocale(new java.util.Locale("sv"));
+            said = crossingClickSays();
+        }
+        finally
+        {
+            org.traincontrol.util.I18n.setLocale(was);
+        }
+
+        assertTrue(said != null && said.contains("V-\u00d6") && said.contains("NV-S\u00d6") && !said.contains("W-E"),
+            "the click names the crossing's ends in English letters while the editor speaks Swedish: " + said);
+    }
+
+    /** Builds two rights toe to toe, clicks one, and returns what the hint then says. */
+    private String crossingClickSays() throws Exception
+    {
         LayoutDiagram page = page();
 
         turnout(page, componentType.CUSTOM_PERM_RIGHT, 5, 5, 1);
@@ -631,10 +668,7 @@ public class testTwoYsMakeACrossing
             }
         });
 
-        // WHOLE NAMES: "WW-EE" holds "W-E"
-        assertTrue(said[0] != null && java.util.regex.Pattern.compile("(?<![A-Z])W-E(?![A-Z])").matcher(said[0]).find()
-            && java.util.regex.Pattern.compile("(?<![A-Z])NW-SE(?![A-Z])").matcher(said[0]).find(), "the click does not"
-            + " name the straight track W-E and the diagonal NW-SE: " + said[0]);
+        return said[0];
     }
 
     /**

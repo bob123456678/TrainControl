@@ -475,6 +475,10 @@ Tab icons provided by Freepik.
     - New Features
         - Interface
             - TrainControl is now available in Swedish: it shows in Swedish when your computer is set to Swedish.
+    - Bug Fixes
+        - Autonomy
+            - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.
+            - Fixed a bug where sides and corners showed as English letters, such as E or NW-SE, in other languages when you clicked a crossing or opened a square's menu in the autonomy editor.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy

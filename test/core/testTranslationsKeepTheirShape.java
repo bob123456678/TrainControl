@@ -64,6 +64,8 @@ public class testTranslationsKeepTheirShape
     private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
         "app.title = da de es fr it nl pl sv; autolayout.ui.reversible = es; "
         + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da de nl sv; "
+        + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
+        + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
         + "autosetup.ui.findingOnPage = fr; autosetup.ui.labelLocomotiveRoster = fr; "
         + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
