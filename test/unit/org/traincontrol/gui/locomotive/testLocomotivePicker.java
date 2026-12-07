@@ -449,6 +449,36 @@ public class testLocomotivePicker
     }
 
     /**
+     * The window is wide enough for its title (a narrow list cut "Locomotive Exclusions" short), and never narrower.
+     *
+     * MUTATION: drop the widening from `fitTitle`, or have it set the width whatever it was, and this fails.
+     */
+    @Test
+    public void testTheTitleFits()
+    {
+        LocomotivePicker narrow = on(() -> new LocomotivePicker("x", false).group(null, Arrays.asList("A")).laidOut());
+        String title = "Locomotive Exclusions Locomotive Exclusions";
+        int before = on(() -> narrow.getPreferredSize().width);
+        on(() ->
+        {
+            narrow.fitTitle(title);
+            return null;
+        });
+        int need = on(() -> narrow.getFontMetrics(org.traincontrol.gui.widgets.UiStyle.TEXT_FONT).stringWidth(title) + 110);
+        assertTrue(need > before, "precondition: the picker is already as wide as the title");
+        assertEquals(on(() -> narrow.getPreferredSize().width), Integer.valueOf(need), "the picker is not as wide as its title");
+
+        LocomotivePicker roomy = picker(Collections.<String>emptyList());
+        int was = on(() -> roomy.getPreferredSize().width);
+        on(() ->
+        {
+            roomy.fitTitle("X");
+            return null;
+        });
+        assertEquals(on(() -> roomy.getPreferredSize().width), Integer.valueOf(was), "a short title narrowed the picker");
+    }
+
+    /**
      * The list scrolls 16 pixels a step, as the program's other lists do, so the mouse wheel moves it normally.
      *
      * MUTATION: drop the unit increment in the `LocomotivePicker` constructor, and this fails.

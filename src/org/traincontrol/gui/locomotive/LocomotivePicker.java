@@ -397,6 +397,7 @@ public final class LocomotivePicker extends JPanel
     public List<String> ask(Window owner, String title, Function<Dimension, Point> where)
     {
         laidOut();
+        fitTitle(title);
         dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
         TrainControlUI.applyWindowIcon(dialog);
         dialog.getContentPane().add(this, BorderLayout.CENTER);
@@ -412,6 +413,13 @@ public final class LocomotivePicker extends JPanel
         show(dialog, where);
         dialog = null;
         return answer;
+    }
+
+    /** Wide enough to show `title` whole beside the window's icon and close box. */
+    void fitTitle(String title)
+    {
+        int wide = getFontMetrics(UiStyle.TEXT_FONT).stringWidth(title) + 110;
+        if (getPreferredSize().width < wide) setPreferredSize(new Dimension(wide, getPreferredSize().height));
     }
 
     /** `ask` centered over `owner`. */
