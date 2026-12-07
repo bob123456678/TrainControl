@@ -136,6 +136,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
     /** Whether the last pack was for several squares; the width is kept only while that stays so. */
     private Boolean packedSeveral;
+    /** The width the window fitted at, the least a drag may leave it, so the form is never cut (D400). */
+    private volatile int leastWidth;
 
     /** Each row's (i), by the row's name, whose flyover follows the value. */
     private final Map<String, JLabel> marks = new LinkedHashMap<>();
@@ -463,13 +465,17 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         int kept = isVisible() && Boolean.valueOf(isSeveral()).equals(packedSeveral) ? getWidth() : 0;
 
-        // A stale least height would hold the window taller than it now asks
+        // A stale least size would hold the window taller or wider than it now asks
+        if (kept == 0) leastWidth = 0;
         holdTheHeight(AutonomyEditorPanel.screenOf(this));
         super.pack();
-
         packedSeveral = isSeveral();
-
         if (kept > 0) setSize(kept, getHeight());
+        else
+        {
+            leastWidth = getWidth();
+            holdTheHeight(AutonomyEditorPanel.screenOf(this));
+        }
     }
 
     /** Re-measured on every layout, so the least height follows whatever comes or goes. */
@@ -489,11 +495,12 @@ public final class StationSettingsWindow extends StationWindowBase
         return pane;
     }
 
-    /** A drag stops at the layout's least height, so the picture is never cut, but `usable` caps it (D262). */
+    /** A drag stops at the least width and the layout's least height, so nothing is cut, but `usable` caps both (D262). */
     void holdTheHeight(java.awt.Rectangle usable)
     {
-        int least = Math.min(getLayout().minimumLayoutSize(this).height, usable.height);
-        if (!isMinimumSizeSet() || getMinimumSize().height != least) setMinimumSize(new Dimension(0, least));
+        Dimension least = new Dimension(Math.min(leastWidth, usable.width),
+            Math.min(getLayout().minimumLayoutSize(this).height, usable.height));
+        if (!isMinimumSizeSet() || !getMinimumSize().equals(least)) setMinimumSize(least);
     }
 
     /** A picked square that has gone (its page left out, say) is dropped from the picks; the window goes with the last. */
@@ -1150,21 +1157,29 @@ public final class StationSettingsWindow extends StationWindowBase
     }
 
     /** A pencil with no border until hovered, as the route editor's strip; what it does is in its tooltip. */
-    private static JButton flat(String partName, String tipKey)
+    private JButton flat(String partName, String tipKey)
     {
         return flat(partName, tipKey, RowIcons.pencil(16), RowIcons.pencil(16, GRAY_ICON));
     }
 
     /** The X that resets a pencil's choice, drawn as the pencil is. */
-    private static JButton cross(String partName)
+    private JButton cross(String partName)
     {
         return flat(partName, "autosetup.ui.stationReset", RowIcons.cross(16),
             new javax.swing.ImageIcon(grayed(RowIcons.cross(16), 16, 16)));
     }
 
-    private static JButton flat(String partName, String tipKey, javax.swing.Icon icon, javax.swing.Icon grayIcon)
+    private JButton flat(String partName, String tipKey, javax.swing.Icon icon, javax.swing.Icon grayIcon)
     {
-        JButton out = new JButton(icon);
+        JButton out = new JButton(icon)
+        {
+            // Grayed by a run or an open editor, it says why, as the strip does
+            @Override
+            public String getToolTipText()
+            {
+                return isEnabled() || held == null ? super.getToolTipText() : held;
+            }
+        };
 
         out.setDisabledIcon(grayIcon);
         out.setCursor(HandPointer.cursor());
@@ -2237,10 +2252,14 @@ public final class StationSettingsWindow extends StationWindowBase
         matrix.keepRoomFor(error != null || railway == null ? Collections.<StandingRules.Row, Integer>emptyMap() : railway.standingLinesAt(copies));
         final String stuck = editor.whyTrainsCannotLeave(tile);
         final List<org.traincontrol.base.Locomotive> trains = new ArrayList<>();
+        final List<String> named = new ArrayList<>();
         for (String name : matrix.chosen())
         {
             if (editor.modelTrain(name) != null) trains.add(editor.modelTrain(name));
+            if (editor.modelTrain(name) != null) named.add(name);
         }
+        // A train renamed or deleted meanwhile leaves the line, which says whom the table answers for
+        if (named.size() < matrix.chosen().size()) matrix.choose(named);
 
         editor.offTheEventThread(() ->
         {

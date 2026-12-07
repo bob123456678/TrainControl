@@ -57,7 +57,6 @@ final class StationMatrixPanel extends JPanel
     /** Information for (FR-325): the trains the table answers for, cut to the room left; none is General. */
     private final JLabel chosenLine = new StationWindowBase.RoomyLabel();
     private final JPanel line = new JPanel(new BorderLayout(8, 0));
-    private final Component gap = Box.createHorizontalStrut(10);
     private final JButton back;
     private List<String> chosen = new ArrayList<>();
 
@@ -75,12 +74,16 @@ final class StationMatrixPanel extends JPanel
         heading.add(Box.createHorizontalStrut(4));
         heading.add(mark(I18n.t("autosetup.ui.stationMatrixHelp")));
         heading.setAlignmentX(LEFT_ALIGNMENT);
-        // The pencil and X padded and spaced as the guard rows' (MT-1164)
+        // The pencil and X padded and spaced as the guard rows' (MT-1164); the X's room kept while hidden, so the pencil stays
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        JPanel room = new JPanel(new BorderLayout());
         tools.setOpaque(false);
+        room.setOpaque(false);
+        room.setPreferredSize(back.getPreferredSize());
+        room.add(back);
         tools.add(pick);
-        tools.add(gap);
-        tools.add(back);
+        tools.add(Box.createHorizontalStrut(10));
+        tools.add(room);
         chosenLine.setName("station.trainsFor");
         chosenLine.setFont(UiStyle.TEXT_FONT);
         chosenLine.setHorizontalAlignment(JLabel.RIGHT);
@@ -239,7 +242,6 @@ final class StationMatrixPanel extends JPanel
         chosenLine.setText(trains.isEmpty() ? I18n.t("autosetup.ui.stationInfoGeneral") : trains.size() == 1
             ? trains.get(0) : I18n.f("autosetup.ui.stationInfoTrains", trains.size()));
         chosenLine.setToolTipText(trains.isEmpty() ? null : I18n.andJoined(trains));
-        gap.setVisible(!trains.isEmpty());
         back.setVisible(!trains.isEmpty());
     }
 

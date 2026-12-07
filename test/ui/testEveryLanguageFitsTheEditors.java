@@ -274,6 +274,13 @@ public class testEveryLanguageFitsTheEditors
 
         String language = I18n.getLocale().getLanguage().isEmpty() ? "en" : I18n.getLocale().getLanguage();
 
+        // The Autonomy tab's cards fill their paths from a search off the event thread, each queuing work on the other
+        for (int turn = 0; turn < 4; turn++)
+        {
+            Components.drain(1);
+            railway.ui.autonomyRenderer().submit(() -> { }).get();
+        }
+
         LanguageFit.assertNothingClipped("main-window", java.util.Collections.singletonMap(language,
             LanguageFit.measureNow(LEDGER, "main-window", language, railway.ui, 30)));
     }
