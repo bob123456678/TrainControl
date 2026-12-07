@@ -503,12 +503,12 @@ Tab icons provided by Freepik.
             - Fixed a bug where a change was still saved when you pressed `OK` in the `Unavailable while` list or a locomotive list, or added or removed a guard signal, after a run had begun while that window was open.
             - Fixed a bug where the pencil beside `Exit guard signal` or `Entry guard signal` opened only the autonomy editor, without the guard signal window, and left the track diagram's `Station Settings` open behind it, when you opened `Station Settings` from the track diagram.
             - Fixed a bug where `Pick on the Diagram...` in the `Unavailable while` list opened only the autonomy editor, without waiting for your click, and left the track diagram's `Station Settings` open behind it, when you opened `Station Settings` from the track diagram.
-            - Fixed a bug where the track diagram's `Station Settings` stayed open and grayed beside the editor's own when you opened the editor with `Open the Full Editor...`, `Edit` on the `Layout` tab or the `Autonomy` menu while it was open.
+            - Fixed a bug where the track diagram's `Station Settings` stayed open and grayed beside the editor's own when you opened the editor with `Open the Full Editor...`, `Edit` on the `Layout` tab or the `Autonomy` menu while that `Station Settings` was open.
             - Fixed a bug where autonomy, a timetable or `Return Home` could start, or a train be sent by hand, when `Locomotive Settings` had changes on its `Autonomy` tab that were not saved.
         - Central Station
             - Fixed a bug where a route could fire by itself on an old sensor change when TrainControl connected to a Central Station 3 at startup.
         - Routes
-            - Fixed a bug where the route editor would not open, saying to close the editor first, when you used `Open in Route Editor...` in the layout editor, or `Edit Route` or `Add Route` while the layout editor was open.
+            - Fixed a bug where the route editor would not open, saying to close the editor first, when you used `Open in Route Editor...` in the layout editor, or `Edit Route`, `Add Route`, `New Route...` or a right-click on a route square while the layout editor was open.
         - Interface
             - Fixed a bug where some track pieces showed no picture in the track diagram, and a three-way switch's straight and right settings were not translated in the route editor, when the computer language was set to Turkish.
         - Automation API
