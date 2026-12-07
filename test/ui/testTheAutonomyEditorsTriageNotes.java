@@ -495,7 +495,7 @@ public class testTheAutonomyEditorsTriageNotes
         StationSettingsWindow window = pick.window;
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
-        Components.onTheEventThread(() -> { field.setText("abc"); return null; });
+        Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
 
         for (int press = 1; press <= 2; press++)
         {
@@ -508,7 +508,7 @@ public class testTheAutonomyEditorsTriageNotes
             assertEquals(barred(at, side), !barred, "press " + press + " on the arrive-from box was lost");
         }
 
-        assertEquals(Components.onTheEventThread(field::getText), "abc", "the refused length lost its text");
+        assertEquals(Components.onTheEventThread(field::getText), "99999999999", "the refused length lost its text");
     }
 
     /**

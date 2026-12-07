@@ -140,6 +140,42 @@ public class testTheLengthBoxAndTheKeyboard
     }
 
     /**
+     * The length box takes digits only, typed or pasted, and still shows Any (OB-575, MT-1178): "-5" typed is 5.
+     *
+     * MUTATION: build `StationSettingsWindow.maxLength` without `AutonomyEditorPanel.digitsOnlyDocument`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLengthBoxTakesDigitsOnly() throws Exception
+    {
+        JTextField length = StationDoors.part(window, "station.maxLength", JTextField.class);
+        String was = Components.onTheEventThread(length::getText);
+
+        Components.onTheEventThread(() ->
+        {
+            length.selectAll();
+            for (char c : "-5".toCharArray())
+            {
+                length.dispatchEvent(new java.awt.event.KeyEvent(length, java.awt.event.KeyEvent.KEY_TYPED,
+                    System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
+            }
+            return null;
+        });
+
+        assertEquals(Components.onTheEventThread(length::getText), "5", "the length box took a typed minus");
+
+        Components.onTheEventThread(() -> { length.selectAll(); length.replaceSelection("-7a"); return null; });
+
+        assertEquals(Components.onTheEventThread(length::getText), "5", "the length box took a pasted minus or letter");
+
+        Components.onTheEventThread(() -> { length.setText(I18n.t("autosetup.ui.stationLengthAny")); return null; });
+
+        assertEquals(Components.onTheEventThread(length::getText), I18n.t("autosetup.ui.stationLengthAny"),
+            "the length box no longer shows Any");
+
+        Components.onTheEventThread(() -> { length.setText(was); return null; });
+    }
+
+    /**
      * From the track diagram, a guard pencil pressed while the length box shows a refused value does not hand over to the
      * editor: no editor, no "Close the editor first" box, and the value stays to be corrected, keyboard in the box or not.
      *
@@ -188,7 +224,7 @@ public class testTheLengthBoxAndTheKeyboard
             : Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"))))
         {
             if (withTheKeyboard) giveTheKeyboard("station.maxLength");
-            StationDoors.typeAndEnter(window, "station.maxLength", "-5");
+            StationDoors.typeAndEnter(window, "station.maxLength", "99999999999");
             Components.press(StationDoors.part(window, pencil, AbstractButton.class));
             // Time for the editor's posted build and the hand-over's callback, had it gone ahead
             Components.waitFor(() -> Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), 3000);
@@ -199,7 +235,7 @@ public class testTheLengthBoxAndTheKeyboard
             assertNull(StationDoors.guardWindow(), how + " opened the guard window");
             assertTrue(Components.onTheEventThread(window::isDisplayable), how + " closed the window");
             assertEquals(Components.onTheEventThread(() -> StationDoors.part(window, "station.maxLength", JTextField.class).getText()),
-                "-5", how + " lost the refused value");
+                "99999999999", how + " lost the refused value");
         }
         finally
         {

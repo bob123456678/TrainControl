@@ -430,6 +430,48 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * Train Length takes digits only, typed or pasted (OB-575), and what it takes is still applied as it is typed.
+     *
+     * MUTATION: drop the `digitsOnlyDocument` from Train Length in `LocomotiveSettingsWindow.AutonomyTab`, and this fails.
+     */
+    @Test
+    public void testTrainLengthTakesDigitsOnly() throws Exception
+    {
+        startFrom(5, false, null, null);
+
+        try
+        {
+            openTheTab();
+
+            JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
+            javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+
+            Components.onTheEventThread(() ->
+            {
+                field.selectAll();
+                for (char c : "-1a2".toCharArray())
+                {
+                    field.dispatchEvent(new java.awt.event.KeyEvent(field, java.awt.event.KeyEvent.KEY_TYPED,
+                        System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
+                }
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(Components.onTheEventThread(field::getText), "12", "Train Length took a minus or a letter");
+            assertEquals(Components.onTheEventThread(length::getValue), 12, "the digits typed were not applied");
+
+            Components.onTheEventThread(() -> { field.selectAll(); field.replaceSelection("-3"); return null; });
+
+            assertEquals(Components.onTheEventThread(field::getText), "12", "Train Length took a pasted minus");
+        }
+        finally
+        {
+            SettingsWindow.closeIfOpen();
+        }
+    }
+
+    /**
      * A number typed into Train Length, or into the preset speed on Basic Settings, lights Save as it is typed, as a
      * text box does, without Enter or leaving the box.
      *

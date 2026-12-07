@@ -1192,9 +1192,9 @@ public class testStationSettingsWindow
 
         StationSettingsWindow window = StationDoors.open(panel, first);
 
-        StationDoors.typeAndEnter(window, "station.maxLength", "-5");
+        StationDoors.typeAndEnter(window, "station.maxLength", "99999999999");
 
-        assertTrue(visible(window, "station.maxLengthProblem"), "precondition: a negative length was not refused");
+        assertTrue(visible(window, "station.maxLengthProblem"), "precondition: a length past the largest number was not refused");
 
         Components.onTheEventThread(() -> panel.openStationSettings(second));
 
@@ -1276,12 +1276,12 @@ public class testStationSettingsWindow
         assertFalse(stillOpen, "Done did nothing: a refusal on a grayed field it cannot commit holds the window open");
     }
 
-    /** Types a negative Max Length and presses Done, which must stay open over it; returns the field. */
+    /** Types a Max Length past the largest number and presses Done, which must stay open over it; returns the field. */
     private static JTextField refuseALength(StationSettingsWindow window) throws Exception
     {
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
-        Components.onTheEventThread(() -> { field.setText("-5"); return null; });
+        Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
 
         StationDoors.close(window);
 
@@ -1468,7 +1468,7 @@ public class testStationSettingsWindow
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
         javax.swing.JTabbedPane tabs = StationDoors.part(window, "station.tabs", javax.swing.JTabbedPane.class);
 
-        Components.onTheEventThread(() -> { field.setText("-5"); tabs.setSelectedIndex(tabs.getTabCount() - 1); return null; });
+        Components.onTheEventThread(() -> { field.setText("99999999999"); tabs.setSelectedIndex(tabs.getTabCount() - 1); return null; });
 
         Components.settle();
 

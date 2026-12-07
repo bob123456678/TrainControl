@@ -151,7 +151,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
     private final JCheckBox stops = sectionBox("station.stops", "autosetup.ui.stationSectionStop");
     private final JCheckBox fullAutonomy = box("station.fullAutonomy", "autosetup.ui.stationMayChoose");
-    private final JTextField maxLength = field("station.maxLength", 5);
+    private final JTextField maxLength = styled(new JTextField(AutonomyEditorPanel.digitsOnlyDocument(
+        I18n.t(EditorPrompts.ANY)), null, 5), "station.maxLength", REGULAR);
     private final JPanel arrivals = new RoomyPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JLabel exitGuard = setting("station.exitGuard");
     private final JLabel entryGuard = setting("station.entryGuard");

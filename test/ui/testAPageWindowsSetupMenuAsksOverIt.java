@@ -287,10 +287,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test
     public void testMaxTrainLengthHangsOffTheWindow() throws Exception
     {
-        assertARefusal("station.maxLength", "station.maxLengthProblem", "maxTrainLength", "long",
-            I18n.f("autosetup.ui.errorNotANumber", "long"));
-
-        assertARefusal("station.maxLength", "station.maxLengthProblem", "maxTrainLength", "-3", null);
+        assertARefusal("station.maxLength", "station.maxLengthProblem", "maxTrainLength", "99999999999",
+            I18n.f("autosetup.ui.errorNotANumber", "99999999999"));
     }
 
     // ---------------------------------------------------------------- the name

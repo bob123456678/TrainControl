@@ -43,11 +43,32 @@ public class testChosenTrainsPicker
     }
 
     /**
+     * Ticking a train keeps its box, so the keyboard stays on it rather than moving to General (MT-1163).
+     *
+     * MUTATION: have `tick` call `fill` for a train's box too, and the list is rebuilt under it.
+     */
+    @Test
+    public void testTickingATrainKeepsItsBox()
+    {
+        ChosenTrainsPicker picker = picker(Collections.<String>emptyList());
+        JCheckBox before = box(picker, "trainsFor.train.ICE 3");
+
+        press(picker, "trainsFor.train.ICE 3");
+
+        assertSame(box(picker, "trainsFor.train.ICE 3"), before, "ticking a train rebuilt the list under its box");
+        assertTrue(ticked(picker, "trainsFor.train.ICE 3"), "the train is not ticked");
+
+        press(picker, "trainsFor.train.ICE 3");
+
+        assertSame(box(picker, "trainsFor.train.ICE 3"), before, "unticking a train rebuilt the list under its box");
+        assertTrue(ticked(picker, "trainsFor.general"), "unticking the last train left General unticked");
+    }
+
+    /**
      * General is ticked while no train is: ticking a train clears it, ticking it clears the trains, and unticking the
      * last train ticks it again; pressing it while ticked leaves it ticked.
      *
-     * MUTATION: drop `general.setSelected(ticked.isEmpty())` from `fill`, or the `ticked.clear()` from `tick`, and this
-     * fails.
+     * MUTATION: drop `general.setSelected(ticked.isEmpty())` from `tick`, or its `ticked.clear()`, and this fails.
      */
     @Test
     public void testGeneralIsTickedWhileNoTrainIs()

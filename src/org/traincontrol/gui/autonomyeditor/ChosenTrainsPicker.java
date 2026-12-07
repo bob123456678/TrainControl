@@ -117,7 +117,9 @@ final class ChosenTrainsPicker extends JPanel
         if (name == null) ticked.clear();
         else if (on) ticked.add(name);
         else ticked.remove(name);
-        fill();
+        // Only General rebuilds the list: a train's box stays, and with it the keyboard (MT-1163)
+        if (name == null) fill();
+        else general.setSelected(ticked.isEmpty());
     }
 
     /** The list as Find filters it, as tall as the whole list up to MOST_ROWS (then it scrolls) so the window never jumps. */
