@@ -13,6 +13,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -458,6 +459,119 @@ public class testTheLengthPromptHasTheKeyboard
                 editor.getAutonomyPanel().refresh();
             });
         }
+    }
+
+    /**
+     * A name with quotation marks typed into Name Everything is stored without them, as every door that names a square
+     * stores it (OB-578): the running layout drops them, so a quoted name in the setup matches nothing there.
+     *
+     * MUTATION: in `nameTheSquare` write `typed` instead of `asAName(typed)`: red, the quotes are stored.
+     */
+    @Test
+    public void testNameEverythingTakesOutQuotes() throws Exception
+    {
+        final java.util.Map<TileKey, String> before = namesOnThePage();
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+
+        // The first question named, the walk stopped at the next
+        try (support.Answering answering = support.Answering.start(message -> asked.getAndIncrement() == 0
+            ? support.Answering.type("OB578 \"Quoted\" Name") : support.Answering.press(I18n.t("ui.cancel"))))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                session.setPointName(before.keySet().iterator().next(), "");
+                editor.getAutonomyPanel().refresh();
+            });
+
+            SwingUtilities.invokeLater(bulkItem("autosetup.ui.btnNameEverything")::doClick);
+
+            assertTrue(support.Components.waitFor(() -> namesOnTheEventThread().toString().contains("OB578"), 10000),
+                "Name Everything named nothing: " + answering.asked());
+
+            assertTrue(namesOnTheEventThread().containsValue("OB578 Quoted Name"), "Name Everything stored the quotes"
+                + " typed: " + namesOnTheEventThread().values());
+        }
+        finally
+        {
+            closeEveryPrompt();
+            putBack(before);
+        }
+    }
+
+    /**
+     * Set Name (Control+S) takes quotation marks out of a name, and says so (OB-578).
+     *
+     * MUTATION: drop the warning from `promptName`: red, nothing is said.
+     */
+    @Test
+    public void testSetNameTakesOutQuotesAndSaysSo() throws Exception
+    {
+        final java.util.Map<TileKey, String> before = namesOnThePage();
+        final TileKey sensor = before.keySet().iterator().next();
+        final String prompt = I18n.t("autosetup.ui.promptPointName");
+
+        try (support.Answering answering = support.Answering.start(
+            message -> prompt.equals(message) ? support.Answering.type("OB578 \"Typed\" Name") : null))
+        {
+            SwingUtilities.invokeLater(() -> editor.getAutonomyPanel().promptNameFor(sensor));
+
+            assertTrue(answering.awaitAsked(2, 10000), "Set Name asked, then said nothing: " + answering.asked());
+
+            assertEquals(answering.asked().get(1), I18n.t("autosetup.ui.warnQuotesStrippedFromName"),
+                "Set Name did not say the quotes are taken out");
+
+            assertTrue(support.Components.waitFor(() -> "OB578 Typed Name".equals(namesOnTheEventThread().get(sensor)),
+                10000), "Set Name did not store the name without its quotes: " + namesOnTheEventThread().get(sensor));
+        }
+        finally
+        {
+            closeEveryPrompt();
+            putBack(before);
+        }
+    }
+
+    /** Every sensor on the page and its name; a precondition that there is one. */
+    private static java.util.Map<TileKey, String> namesOnThePage() throws Exception
+    {
+        java.util.Map<TileKey, String> names = namesOnTheEventThread();
+
+        assertTrue(!names.isEmpty(), "precondition: " + PAGE + " has no sensor to name");
+
+        return names;
+    }
+
+    private static java.util.Map<TileKey, String> namesOnTheEventThread()
+    {
+        return support.Components.onTheEventThread(() ->
+        {
+            java.util.Map<TileKey, String> names = new java.util.LinkedHashMap<>();
+
+            for (TileKey tile : session.getReducer().getPoints().keySet())
+            {
+                if (PAGE.equals(tile.getPage())) names.put(tile, session.getStore().getPointName(tile));
+            }
+
+            return names;
+        });
+    }
+
+    /** Gives every sensor on the page back the name it had. */
+    private static void putBack(java.util.Map<TileKey, String> names) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() ->
+        {
+            for (java.util.Map.Entry<TileKey, String> each : names.entrySet())
+            {
+                String was = each.getValue() == null ? "" : each.getValue();
+
+                if (!java.util.Objects.equals(session.getStore().getPointName(each.getKey()), each.getValue()))
+                {
+                    session.setPointName(each.getKey(), was);
+                }
+            }
+
+            editor.getAutonomyPanel().refresh();
+        });
     }
 
     /**

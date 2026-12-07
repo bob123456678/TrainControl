@@ -1648,6 +1648,28 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertTrue(session.getStore().isStation(named), "a named sensor was not made a station");
     }
 
+    /**
+     * A name with quotation marks typed as an unnamed sensor becomes a station is stored without them, as every door
+     * that names a square stores it (OB-578).
+     *
+     * MUTATION: in `nameTheSquare` write `typed` instead of `asAName(typed)`: red, the quotes are stored.
+     */
+    @Test
+    public void testANewStationsNameLosesItsQuotes() throws Exception
+    {
+        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = anEditorOverATwoEndedStation();
+
+        final TileKey unnamed = onMain(5, 1);
+
+        Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "askForAName").set(panel,
+            (java.util.function.BiFunction<String, String, String>) (message, typed) -> " \"Far\" Yard ");
+
+        answerTheStationMenu(panel, unnamed, true);
+
+        assertTrue(session.getStore().isStation(unnamed), "the named sensor was not made a station");
+        assertEquals(session.getStore().getPointName(unnamed), "Far Yard", "the new station's name kept its quotes");
+    }
+
     /** The editor over `pageWithATwoEndedStation`, its three sensors plain points. */
     private org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel anEditorOverATwoEndedStation() throws Exception
     {
