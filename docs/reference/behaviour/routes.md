@@ -145,7 +145,8 @@ carrying it is warned about. Two stations may still share a signal. The editor's
 routes command each guard, walked from the station's copies to the first stop on each way, so a train turns back only
 where it may; *"if the guard signal is not on a path leading to the chosen station, we can add notice"*):
 - an entry guard no route into its station commands;
-- an exit guard a route into its station commands (the entry guard is the signal on the way in);
+- an exit guard a route into its station commands (the entry guard is the signal on the way in), except at a station
+  taking arrivals from both sides, whose exit guard at each end arrivals from the other end pass;
 - an exit guard routes to other stations command (they turn it green over a train standing there);
 - an exit guard no route commands away from the station's own track (it only shows whether the station is occupied; on
   the station's own track, past a terminus's sensor, that is what such a signal is for).

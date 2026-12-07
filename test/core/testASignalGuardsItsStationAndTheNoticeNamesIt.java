@@ -442,6 +442,44 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     }
 
     /**
+     * A station taking arrivals from both sides has an exit guard at each end, which arrivals from the other end pass:
+     * neither is named for the entry guard (twoside).
+     *
+     * MUTATION: raise the notice whatever sides the station takes arrivals from, and this fails.
+     */
+    @Test
+    public void testATwoSidedStationsExitGuardsAreNotNamedForTheEntryGuard() throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
+
+        Diagrams.feedback(page, 1, 1, 5, 11);
+        Diagrams.put(page, componentType.SIGNAL, 2, 1, 0, 21, 0);
+        Diagrams.feedback(page, 3, 1, 6, 12);
+        Diagrams.put(page, componentType.SIGNAL, 4, 1, 0, 22, 0);
+        Diagrams.feedback(page, 5, 1, 7, 13);
+        wire(page, 2, 1, 21);
+        wire(page, 4, 1, 22);
+        page.setPageId("1");
+
+        TileKey station = onMain(3, 1);
+
+        session.open(Arrays.asList(page));
+
+        for (TileKey stop : Arrays.asList(onMain(1, 1), station, onMain(5, 1))) session.setStation(stop, true);
+
+        session.initialize("Guards");
+        session.setPointFlag(onMain(1, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        session.setPointFlag(onMain(5, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        session.rebuild();
+        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1), onMain(4, 1)));
+
+        assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
+
+        assertFalse(notices(session, "autosetup.ui.checkExitGuardOnTheWayIn"), "a station taking arrivals from both"
+            + " sides, a signal at each end its exit guard, is told the signal an arrival passes belongs to the entry guard");
+    }
+
+    /**
      * An exit guard on its station's way out is not noticed; an entry guard there still is.
      *
      * An exit guard is noticed only where no way into or out of its station passes it; an entry guard, which turns red
