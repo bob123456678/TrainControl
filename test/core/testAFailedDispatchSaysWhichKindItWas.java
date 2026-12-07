@@ -247,6 +247,34 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A claim's number runs one run: once taken up, the same number starts nothing more (OB-576).
+     *
+     * MUTATION: in `Layout.takeTheClaim`, take out `if (now && claim != 0) this.claims++;`.
+     */
+    @Test
+    public void testAClaimIsTakenUpOnce() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("TO", 1466);
+        String started = I18n.f("autolayout.infoAutonomousLocomotiveStarted",
+            layout.getLocomotivesToRun().iterator().next().getName());
+
+        try
+        {
+            int claim = layout.claimTheRun(false);
+            layout.runLocomotives(claim);
+            assertTrue(LOGGED.contains(started), "precondition: the claimed run started nothing: " + tail());
+
+            LOGGED.clear();
+            layout.runLocomotives(claim);
+            assertFalse(LOGGED.contains(started), "one claim started its trains twice: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
      * No run starts while Return Home plans: its claim holds the railway from the press, so a Start, or a timetable
      * with no door, that passed the window's busy check meanwhile is refused.
      *

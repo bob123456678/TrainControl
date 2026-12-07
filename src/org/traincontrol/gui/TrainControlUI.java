@@ -17058,8 +17058,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             if (hook != null) hook.run();
                             final boolean completed = running.executeTimetable(stopsAtPress, gracefulAtPress, claim);
                             final int stoppedAt = running.getUnfinishedTimetablePathIndex();
+                            // Refused with another run on the railway: that run keeps Start and Graceful Stop, unsaid
+                            final boolean ours = completed || !running.isRunning();
 
-                            if (!completed && !this.gracefulStopRequested)
+                            if (!completed && ours && !this.gracefulStopRequested)
                             {
                                 // With its reason, where it stopped at an entry it cannot run
                                 final String because = running.whyTheTimetableStopped();
@@ -17073,10 +17075,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         javax.swing.SwingUtilities.invokeLater(() ->
                             {
                                 this.executeTimetable.setEnabled(true);
-                                this.startAutonomy.setEnabled(true);
+                                if (ours) this.startAutonomy.setEnabled(true);
                                 this.returnHomeController.refreshReturnHomeButton();
 
-                                this.gracefulStop.setEnabled(false);
+                                if (ours) this.gracefulStop.setEnabled(false);
 
                                 refreshWhatWaitsForTheTrains();
                             });

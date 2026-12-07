@@ -1720,6 +1720,77 @@ public class testNoSetupEditDuringARun
         });
     }
 
+    /**
+     * Execute Timetable's run takes up only its own claim (OB-576): after a stop and another door's claim between its
+     * claim and its run, it runs no timetable over the run that holds the railway.
+     *
+     * MUTATION: in `Layout.executeTimetable(int, int, int)`, take up `this.claims` for any non-zero claim.
+     */
+    @Test
+    public void testExecuteTimetableTakesUpOnlyItsOwnClaim() throws Exception
+    {
+        onAnAnsweredWindow(ui -> assertEquals(aClaimTakenOverInTheTimetablesGap(ui), 0,
+            "Execute Timetable's stopped run took up the claim another door made after the stop"));
+    }
+
+    /**
+     * Its thread then gives back only what it still owns: Execute Timetable, not Start or Graceful Stop, which stay
+     * with the run that took over (OB-576).
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, give back Start and Graceful Stop even where the run was not its
+     * own.
+     */
+    @Test
+    public void testExecuteTimetableLeavesARunThatTookOverItsButtons() throws Exception
+    {
+        onAnAnsweredWindow(ui ->
+        {
+            aClaimTakenOverInTheTimetablesGap(ui);
+            assertTrue(control(ui, "gracefulStop").isEnabled(),
+                "Graceful Stop was grayed under the run that took over");
+            assertTrue(control(ui, "executeTimetable").isEnabled(), "Execute Timetable was not given back");
+        });
+    }
+
+    /**
+     * Presses Execute Timetable with a stop and another door's claim between its claim and its run; waits until its
+     * thread ends or a timetable entry starts, and gives the entries running then.
+     */
+    private static int aClaimTakenOverInTheTimetablesGap(TrainControlUI ui) throws Exception
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final java.util.concurrent.atomic.AtomicInteger entries = (java.util.concurrent.atomic.AtomicInteger) Reflect
+            .get(org.traincontrol.automation.Layout.class, railway, "timetableEntries");
+        final int[] claimed = new int[1];
+
+        TrainControlUI.beforeATimetableRuns = () ->
+        {
+            railway.stopLocomotives();
+            claimed[0] = railway.claimTheRun(false);
+        };
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() -> press(ui, "executeTimetableActionPerformed"));
+            Settle.until(() -> entries.get() > 0 || noThreadIn("executeTimetableActionPerformed"), 10000);
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+        }
+
+        assertTrue(claimed[0] > 0, "precondition: another door could not claim the railway after the stop");
+        SwingUtilities.invokeAndWait(() -> { });
+        return entries.get();
+    }
+
+    /** Whether no thread is inside `method`. */
+    private static boolean noThreadIn(String method)
+    {
+        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().contains(method)));
+    }
+
     /** Runs `claim` on a powered window that answers every dialog meanwhile. */
     private static void onAnAnsweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
     {
@@ -1763,8 +1834,7 @@ public class testNoSetupEditDuringARun
             go.set(true);
         }
 
-        assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays
-            .stream(trace).anyMatch(f -> f.getMethodName().contains("startAutonomyActionPerformed"))), 10000),
+        assertTrue(Settle.until(() -> noThreadIn("startAutonomyActionPerformed"), 10000),
             "precondition: Start's run did not end");
         SwingUtilities.invokeAndWait(() -> { });
     }

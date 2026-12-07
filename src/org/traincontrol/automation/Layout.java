@@ -1857,6 +1857,8 @@ public class Layout
         synchronized (this.stopLock)
         {
             now = claim == 0 ? this.claimTheRun(false) != 0 : this.running && claim == this.claims;
+            // Used up once taken up, so one claim runs once
+            if (now && claim != 0) this.claims++;
         }
         if (claim == 0 && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
         if (!now) return false;
