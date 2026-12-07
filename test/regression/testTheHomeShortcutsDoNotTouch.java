@@ -2,7 +2,6 @@ package regression;
 
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.locomotive.LocomotivePicker;
 import support.SourceOf;
 
 /**
@@ -54,7 +53,7 @@ public class testTheHomeShortcutsDoNotTouch
         javax.swing.JButton parked = new javax.swing.JButton("Use current: BR 218");
         javax.swing.JButton active = new javax.swing.JButton("Use active: V 200");
 
-        javax.swing.JPanel row = (javax.swing.JPanel) support.Reflect.method(LocomotivePicker.class, "shortcutRow")
+        javax.swing.JPanel row = (javax.swing.JPanel) support.Reflect.method(Class.forName(support.StationDoors.PICKER), "shortcutRow")
             .invoke(null);
 
         row.add(parked);

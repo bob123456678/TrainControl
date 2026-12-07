@@ -81,7 +81,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.MenuClosingClick;
 import org.traincontrol.gui.OnMouse;
-import org.traincontrol.gui.locomotive.LocomotivePicker;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;

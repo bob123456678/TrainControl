@@ -378,6 +378,15 @@ public final class StationDoors
         return choosingRows(wanted::contains);
     }
 
+    /** The locomotive picker's class (OB-574), package-private in the autonomy editor. */
+    public static final String PICKER = "org.traincontrol.gui.autonomyeditor.LocomotivePicker";
+
+    /** The locomotive picker inside `root`, or null. */
+    public static java.awt.Container picker(Component root)
+    {
+        return Components.find(root, javax.swing.JPanel.class, panel -> PICKER.equals(panel.getClass().getName()));
+    }
+
     /** Ticks the locomotive picker's rows (OB-574) that `row` takes, by name, and unticks the rest. */
     public static void tickRows(Component picker, java.util.function.Predicate<String> row)
     {
@@ -397,7 +406,7 @@ public final class StationDoors
             {
                 if (!w.isShowing()) continue;
 
-                Component picker = Components.find(w, org.traincontrol.gui.locomotive.LocomotivePicker.class, null);
+                Component picker = picker(w);
 
                 if (picker != null) tickRows(picker, row);
 

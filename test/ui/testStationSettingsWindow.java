@@ -2243,9 +2243,11 @@ public class testStationSettingsWindow
         try
         {
             assertSame(dialog.getOwner(), window, "the list hangs off another window than the Station Settings that asked");
+            assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.APPLICATION_MODAL, "the picker leaves the"
+                + " main window usable, where a rename would leave it a stale name (V317-C B1)");
             @SuppressWarnings("unchecked")
             java.util.function.Function<java.awt.Dimension, java.awt.Point> over =
-                (java.util.function.Function<java.awt.Dimension, java.awt.Point>) Reflect.method(org.traincontrol.gui.locomotive.LocomotivePicker.class, "over",
+                (java.util.function.Function<java.awt.Dimension, java.awt.Point>) Reflect.method(Class.forName(StationDoors.PICKER), "over",
                 java.awt.Window.class).invoke(null, window);
             assertEquals(dialog.getLocation(), Components.onTheEventThread(() -> over.apply(dialog.getSize())),
                 "the list is not centered over the Station Settings that asked");
@@ -2294,10 +2296,12 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Control+H is the locomotive picker (OB-574) over the editor: None chosen for no home, Find choosing its first
-     * match, OK setting it, None and OK clearing it, Cancel nothing, and Use current answering the train standing there.
+     * Control+H is the locomotive picker (OB-574) over the editor, blocking every window: None chosen for no home,
+     * Find and Down choosing its first match, OK setting it, the home chosen on opening and OK keeping it, None and OK
+     * clearing it, Cancel nothing, and Use current answering the train standing there.
      *
-     * MUTATION: drop `.none(` or the parked `.shortcut(` from `promptHome`, or apply the picker's first row for None,
+     * MUTATION: make the picker document-modal, open Ctrl+H with nothing chosen (V317-C's v1-home-not-chosen), drop
+     * `.none(` or the parked `.shortcut(` from `promptHome`, or apply the picker's first row for None,
      * and this fails.
      */
     @Test(timeOut = 120000)
@@ -2314,29 +2318,47 @@ public class testStationSettingsWindow
             // CANCEL: nothing set
             javax.swing.JDialog dialog = homeKey(square);
             assertSame(dialog.getOwner(), editor, "Control+H's picker hangs off another window than the editor");
+            assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.APPLICATION_MODAL, "the picker leaves the"
+                + " main window usable, where a rename would leave it a stale name (V317-C B1)");
             assertTrue(Components.onTheEventThread(() -> Components.named(dialog, "home.none", AbstractButton.class)
                 .isSelected()), "None is not chosen for a square with no home");
             Components.press(Components.onTheEventThread(() -> Components.named(dialog, "home.cancel", AbstractButton.class)));
             assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), "Cancel left the picker open");
             assertNull(session.getHome(square), "Cancel set a home");
 
-            // FIND, THEN OK: the first row Find shows
+            // FIND, DOWN, THEN OK: the first row Find shows (typing alone keeps None, as the old list did)
             String typed = placed.get(placed.size() - 1);
             javax.swing.JDialog finding = homeKey(square);
             Components.onTheEventThread(() ->
             {
-                Components.named(finding, "home.find", JTextField.class).setText(typed);
+                JTextField find = Components.named(finding, "home.find", JTextField.class);
+                find.setText(typed);
+                find.getActionMap().get("picker.DOWN").actionPerformed(null);
                 return null;
             });
             String first = rowsOf(finding).get(0);
             assertTrue(Components.onTheEventThread(() -> Components.named(finding, "home.train." + first,
-                AbstractButton.class).isSelected()), "Find did not choose its first row, " + first);
+                AbstractButton.class).isSelected()), "Find and Down did not choose its first row, " + first);
             Components.press(Components.onTheEventThread(() -> finding.getRootPane().getDefaultButton()));
             // The warnings a home can raise, once the picker has gone, answered yes
             try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
             {
                 assertTrue(Components.waitFor(() -> first.equals(session.getHome(square)), 10000), "OK after Find set "
                     + session.getHome(square) + ", not " + first + "; asked " + yes.asked());
+            }
+
+            // A HOME CHOSEN ON OPENING, AND OK KEEPS IT
+            javax.swing.JDialog homed = homeKey(square);
+            assertTrue(Components.onTheEventThread(() -> Components.named(homed, "home.train." + first, AbstractButton.class)
+                .isSelected()), "Control+H did not open with the station's home " + first + " chosen");
+            assertFalse(Components.onTheEventThread(() -> Components.named(homed, "home.none", AbstractButton.class)
+                .isSelected()), "Control+H opened with None chosen on a station with a home");
+            Components.press(Components.onTheEventThread(() -> Components.named(homed, "home.ok", AbstractButton.class)));
+            try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+            {
+                assertTrue(Components.waitFor(() -> !homed.isShowing(), 10000), "OK left the picker open");
+                Components.settle();
+                assertEquals(session.getHome(square), first, "OK on the home it opened with changed it");
             }
 
             // NONE, THEN OK: no home
@@ -2393,8 +2415,8 @@ public class testStationSettingsWindow
         return Components.onTheEventThread(() ->
         {
             List<String> out = new java.util.ArrayList<>();
-            javax.swing.JScrollPane scroll = Components.inside(Components.inside(dialog.getContentPane(),
-                org.traincontrol.gui.locomotive.LocomotivePicker.class), javax.swing.JScrollPane.class);
+            javax.swing.JScrollPane scroll = Components.inside(StationDoors.picker(dialog.getContentPane()),
+                javax.swing.JScrollPane.class);
             for (java.awt.Component each : ((java.awt.Container) scroll.getViewport().getView()).getComponents())
             {
                 if (each instanceof AbstractButton) out.add(((AbstractButton) each).getText());
@@ -9218,8 +9240,7 @@ public class testStationSettingsWindow
         // Every locomotive chosen; the run begins while the list is up, or while the home warning is
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
         {
-            java.awt.Component names = Components.inside(dialog.getContentPane(),
-                org.traincontrol.gui.locomotive.LocomotivePicker.class);
+            java.awt.Component names = StationDoors.picker(dialog.getContentPane());
             if (names != null) StationDoors.tickRows(names, train -> true);
             if (names != null != atTheHomeWarning) aRunHolds(true);
         }))

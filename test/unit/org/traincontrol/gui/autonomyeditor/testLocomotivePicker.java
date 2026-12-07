@@ -1,4 +1,4 @@
-package org.traincontrol.gui.locomotive;
+package org.traincontrol.gui.autonomyeditor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -101,6 +101,22 @@ public class testLocomotivePicker
         {
             throw new AssertionError(missing);
         }
+    }
+
+    /** A row pressed with Shift held, as a Shift-click delivers it. */
+    private static void shiftPress(LocomotivePicker picker, String name)
+    {
+        on(() ->
+        {
+            AbstractButton row = Components.named(picker, name, AbstractButton.class);
+            row.setSelected(!row.isSelected());
+            for (java.awt.event.ActionListener each : row.getActionListeners())
+            {
+                each.actionPerformed(new java.awt.event.ActionEvent(row, java.awt.event.ActionEvent.ACTION_PERFORMED, "",
+                    java.awt.event.ActionEvent.SHIFT_MASK));
+            }
+            return null;
+        });
     }
 
     private static void key(JComponent on, String action)
@@ -236,19 +252,26 @@ public class testLocomotivePicker
     }
 
     /**
-     * For a single choice, typing moves a choice Find hides (None too) to the first row it shows, so Enter takes what
-     * was typed; a choice still shown stays, and typing that matches nothing leaves the choice alone.
+     * For a single choice, typing moves a train Find hides to the first row it shows, so Enter takes what was typed; a
+     * choice still shown stays, None stays, and typing that matches nothing leaves the choice, which OK then ignores.
      *
-     * MUTATION: drop the move in `fill`, or its `!shown.isEmpty()` test, and this fails.
+     * MUTATION: drop the move in `fill`, or its `!ticked.isEmpty()` or `!shown.isEmpty()` test, or have `okAnswer`
+     * answer a hidden choice, and this fails.
      */
     @Test
     public void testTypingChoosesTheFirstMatchForASingleChoice()
     {
-        LocomotivePicker picker = single(null);
+        LocomotivePicker none = single(null);
+
+        type(none, "en");
+
+        assertEquals(none.chosen(), Collections.emptyList(), "typing moved the choice off None");
+
+        LocomotivePicker picker = single("BR 01");
 
         type(picker, "en");
 
-        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "typing left None chosen");
+        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "typing left a hidden train chosen");
 
         type(picker, "e");
 
@@ -257,16 +280,73 @@ public class testLocomotivePicker
         type(picker, "ice");
 
         assertEquals(picker.chosen(), Arrays.asList("ICE 3"), "typing left a hidden row chosen");
+        assertEquals(on(picker::okAnswer), Arrays.asList("ICE 3"), "OK on a choice Find shows");
 
         type(picker, "xyz");
 
         assertEquals(picker.chosen(), Arrays.asList("ICE 3"), "typing that matches nothing let go of the choice");
+        assertNull(on(picker::okAnswer), "OK answered a choice Find hides");
+        assertEquals(on(none::okAnswer), Collections.emptyList(), "OK on None");
 
         LocomotivePicker several = picker(Collections.<String>emptyList());
 
         type(several, "en");
 
         assertEquals(several.chosen(), Collections.emptyList(), "typing ticked a box in a choice of several");
+    }
+
+    /**
+     * For several, Ctrl+A on a row ticks every row Find shows, and a Shift press ticks or unticks the rows from the
+     * one pressed last (the old list's select-all and range); a single choice has neither.
+     *
+     * MUTATION: drop the rows' Ctrl+A, or the range in `press`, or offer them to a single choice, and this fails.
+     */
+    @Test
+    public void testCtrlAAndShiftTickRowsAsTheOldListSelected()
+    {
+        LocomotivePicker picker = picker(Collections.<String>emptyList());
+
+        type(picker, "en");
+        key(row(picker, "trainsFor.train.EN57-947"), "picker.ctrl A");
+        type(picker, "");
+
+        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "Ctrl+A did not tick just the rows shown");
+
+        press(picker, "trainsFor.train.BR 01");
+        shiftPress(picker, "trainsFor.train.ICE 3");
+
+        assertEquals(picker.chosen(), Arrays.asList("BR 01", "EN57-947", "ICE 3"), "Shift did not tick the range");
+
+        shiftPress(picker, "trainsFor.train.EN57-947");
+
+        assertEquals(picker.chosen(), Arrays.asList("BR 01"), "Shift did not untick the range back to the last press");
+
+        LocomotivePicker one = single(null);
+
+        assertNull(on(() -> row(one, "home.train.BR 01").getActionMap().get("picker.ctrl A")), "Ctrl+A for one choice");
+        press(one, "home.train.BR 01");
+        shiftPress(one, "home.train.ICE 3");
+
+        assertEquals(one.chosen(), Arrays.asList("ICE 3"), "Shift chose a range for one choice");
+    }
+
+    /**
+     * Tab and Shift+Tab on a row leave the list (to what follows it, or back to Find) instead of walking every row.
+     *
+     * MUTATION: drop `setFocusTraversalKeysEnabled(false)` or either binding from `rows`, and this fails.
+     */
+    @Test
+    public void testTabLeavesTheList()
+    {
+        for (LocomotivePicker picker : new LocomotivePicker[] {picker(Collections.<String>emptyList()), single(null)})
+        {
+            AbstractButton row = on(() -> Components.find(picker, AbstractButton.class,
+                b -> b.getName() != null && b.getName().contains(".train.")));
+
+            assertFalse(on(row::getFocusTraversalKeysEnabled), "Tab walks the rows");
+            assertNotNull(on(() -> row.getActionMap().get("picker.TAB")), "Tab does nothing on a row");
+            assertNotNull(on(() -> row.getActionMap().get("picker.shift TAB")), "Shift+Tab does nothing on a row");
+        }
     }
 
     /**
@@ -345,9 +425,10 @@ public class testLocomotivePicker
     }
 
     /**
-     * A double-click on a row answers it for a single choice; for several it only ticks.
+     * A double-click on a row answers it for a single choice, on None too; for several it only ticks.
      *
-     * MUTATION: drop the double-click listener's `getClickCount() == 2` test, or add the listener for several too.
+     * MUTATION: drop the double-click listener's `getClickCount() == 2` test, add the listener for several too, or
+     * drop None's.
      */
     @Test
     public void testADoubleClickAnswersASingleChoice()
@@ -373,6 +454,16 @@ public class testLocomotivePicker
 
         assertEquals(answered(one), Arrays.asList("ICE 3"), "a double-click did not answer a single choice");
         assertNull(answered(several), "a double-click answered a choice of several");
+
+        LocomotivePicker none = single("BR 01");
+        on(() ->
+        {
+            AbstractButton row = Components.named(none, "home.none", AbstractButton.class);
+            row.dispatchEvent(new java.awt.event.MouseEvent(row, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                System.currentTimeMillis(), 0, 2, 2, 2, false, java.awt.event.MouseEvent.BUTTON1));
+            return null;
+        });
+        assertEquals(answered(none), Collections.emptyList(), "a double-click on None did not answer None");
     }
 
     /**
@@ -387,25 +478,25 @@ public class testLocomotivePicker
         LocomotivePicker picker = single(null);
         JTextField find = on(() -> Components.named(picker, "home.find", JTextField.class));
 
-        key(find, "picker.down");
+        key(find, "picker.DOWN");
 
         assertEquals(picker.chosen(), Arrays.asList("BR 01"), "Down from Find did not reach the first row");
 
-        key(row(picker, "home.train.BR 01"), "picker.down");
+        key(row(picker, "home.train.BR 01"), "picker.DOWN");
 
         assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "Down did not reach the next row");
 
-        key(row(picker, "home.train.EN57-947"), "picker.up");
+        key(row(picker, "home.train.EN57-947"), "picker.UP");
 
         assertEquals(picker.chosen(), Arrays.asList("BR 01"), "Up did not go back a row");
 
-        key(row(picker, "home.train.ICE 3"), "picker.down");
+        key(row(picker, "home.train.ICE 3"), "picker.DOWN");
 
         assertEquals(picker.chosen(), Arrays.asList("BR 01"), "Down past the last row moved the choice");
 
         LocomotivePicker several = picker(Collections.<String>emptyList());
 
-        key(on(() -> Components.named(several, "trainsFor.find", JTextField.class)), "picker.down");
+        key(on(() -> Components.named(several, "trainsFor.find", JTextField.class)), "picker.DOWN");
 
         assertEquals(several.chosen(), Collections.emptyList(), "Down ticked a box in a choice of several");
     }

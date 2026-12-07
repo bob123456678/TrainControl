@@ -1,4 +1,4 @@
-package org.traincontrol.gui.locomotive;
+package org.traincontrol.gui.autonomyeditor;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -45,7 +45,7 @@ import org.traincontrol.util.Util;
  * shortcut buttons and an extra button as the caller asks, in a modal window where the caller places it.  OK answers
  * the names chosen (none for the none row), Cancel null.  Component names start with the caller's prefix.
  */
-public final class LocomotivePicker extends JPanel
+final class LocomotivePicker extends JPanel
 {
     /** The most rows the list shows at once, so a long list scrolls and OK and Cancel stay on the screen. */
     private static final int MOST_ROWS = 12;
@@ -68,9 +68,10 @@ public final class LocomotivePicker extends JPanel
     private boolean caretInFind;
     private JDialog dialog;
     private List<String> answer;
+    private String anchor;
 
     /** A picker whose parts are named `prefix.*`: one name (`single`) or any number. */
-    public LocomotivePicker(String prefix, boolean single)
+    LocomotivePicker(String prefix, boolean single)
     {
         this.prefix = prefix;
         this.single = single;
@@ -81,26 +82,30 @@ public final class LocomotivePicker extends JPanel
         scroll.setBorder(BorderFactory.createLineBorder(new Color(204, 204, 204)));
         scroll.getViewport().setBackground(Color.WHITE);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
-        keys(find, () -> move(null, 1), null);
+        bind(find, "DOWN", () -> move(null, 1));
     }
 
     /** The words above the rows. */
-    public LocomotivePicker prompt(String text)
+    LocomotivePicker prompt(String text)
     {
         prompt = text;
         return this;
     }
 
     /** A row above Find that means no locomotive, chosen while no other row is. */
-    public LocomotivePicker none(String text)
+    LocomotivePicker none(String text)
     {
         none = row(prefix + ".none", text, true);
         none.addActionListener(e -> tick(null, true));
+        if (single) none.addMouseListener(OnMouse.clicked(e ->
+        {
+            if (e.getClickCount() == 2) answer(Collections.<String>emptyList());
+        }));
         return this;
     }
 
     /** A group of rows, under `heading` unless it is null; a later group's heading shows only over rows. */
-    public LocomotivePicker group(String heading, List<String> names)
+    LocomotivePicker group(String heading, List<String> names)
     {
         headings.add(heading);
         groups.add(new ArrayList<>(names));
@@ -108,21 +113,21 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** Each group in the order a person reads names, numbers by their value (OB-450). */
-    public LocomotivePicker sortedAsRead()
+    LocomotivePicker sortedAsRead()
     {
         for (List<String> group : groups) group.sort(Util::compareAsRead);
         return this;
     }
 
     /** The keyboard starts in Find. */
-    public LocomotivePicker caretInFind()
+    LocomotivePicker caretInFind()
     {
         caretInFind = true;
         return this;
     }
 
     /** A button that answers `name` at once, shown only where `name` is a row and no other button answers it. */
-    public LocomotivePicker shortcut(String label, String name)
+    LocomotivePicker shortcut(String label, String name)
     {
         boolean taken = false;
         for (String[] each : shortcuts) taken |= each[1].equals(name);
@@ -131,7 +136,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** A button at the left of OK whose action, given the picker's window, answers names to add ticked. */
-    public LocomotivePicker extra(String name, String text, Function<Window, List<String>> action)
+    LocomotivePicker extra(String name, String text, Function<Window, List<String>> action)
     {
         extra = button(name, text);
         extra.addActionListener(e -> add(action.apply(dialog)));
@@ -139,7 +144,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** These rows chosen; those in no group join the last. */
-    public LocomotivePicker chosen(Collection<String> names)
+    LocomotivePicker chosen(Collection<String> names)
     {
         add(names);
         return this;
@@ -261,7 +266,7 @@ public final class LocomotivePicker extends JPanel
         return row.getName().substring((prefix + ".train.").length());
     }
 
-    /** The list as Find filters it, never taller than MOST_ROWS; a single choice Find hides moves to its first row. */
+    /** The list as Find filters it, never taller than MOST_ROWS; a hidden train choice moves to the first row. */
     private void fill()
     {
         list.removeAll();
@@ -271,8 +276,7 @@ public final class LocomotivePicker extends JPanel
             java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
         for (Component row : rows(find.getText()).getComponents()) list.add(row);
         List<AbstractButton> shown = rows();
-        if (single && !find.getText().trim().isEmpty() && !shown.isEmpty() && !shown.stream().anyMatch(
-            AbstractButton::isSelected))
+        if (single && !ticked.isEmpty() && !shown.isEmpty() && !shown.stream().anyMatch(AbstractButton::isSelected))
         {
             tick(nameOf(shown.get(0)), true);
         }
@@ -300,12 +304,24 @@ public final class LocomotivePicker extends JPanel
                 if (!matches(name, typed)) continue;
                 AbstractButton row = row(prefix + ".train." + name, name,
                     ticked.contains(name));
-                row.addActionListener(e -> tick(name, row.isSelected()));
+                row.addActionListener(e -> press(name, row.isSelected(),
+                    (e.getModifiers() & java.awt.event.ActionEvent.SHIFT_MASK) != 0));
                 if (single) row.addMouseListener(OnMouse.clicked(e ->
                 {
                     if (e.getClickCount() == 2) answer(Collections.singletonList(name));
                 }));
-                keys(row, () -> move(row, 1), () -> move(row, -1));
+                bind(row, "DOWN", () -> move(row, 1));
+                bind(row, "UP", () -> move(row, -1));
+                // Tab leaves the list rather than walking its rows; Space ticks the row with the keyboard
+                row.setFocusTraversalKeysEnabled(false);
+                bind(row, "TAB", () -> java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                    .focusNextComponent(rows().get(rows().size() - 1)));
+                bind(row, "shift TAB", find::requestFocusInWindow);
+                if (!single) bind(row, "ctrl A", () ->
+                {
+                    for (AbstractButton each : rows()) ticked.add(nameOf(each));
+                    showTicks();
+                });
                 out.add(row);
             }
         }
@@ -318,25 +334,38 @@ public final class LocomotivePicker extends JPanel
         return text != null && text.toLowerCase(Locale.ROOT).contains(typed.trim().toLowerCase(Locale.ROOT));
     }
 
-    private static void keys(JComponent on, Runnable down, Runnable up)
+    /** A row pressed; with Shift, every row from the one pressed last to it, for several (the old list's range). */
+    private void press(String name, boolean on, boolean shift)
     {
-        on.getInputMap().put(KeyStroke.getKeyStroke("DOWN"), "picker.down");
-        on.getActionMap().put("picker.down", action(down));
-        if (up == null) return;
-        on.getInputMap().put(KeyStroke.getKeyStroke("UP"), "picker.up");
-        on.getActionMap().put("picker.up", action(up));
+        List<String> shown = new ArrayList<>();
+        for (AbstractButton each : rows()) shown.add(nameOf(each));
+        int from = shown.indexOf(anchor);
+        int to = shown.indexOf(name);
+        anchor = name;
+        if (single || !shift || from < 0)
+        {
+            tick(name, on);
+            return;
+        }
+        for (String each : shown.subList(Math.min(from, to), Math.max(from, to) + 1))
+        {
+            if (on) ticked.add(each);
+            else ticked.remove(each);
+        }
+        showTicks();
     }
 
-    private static AbstractAction action(Runnable run)
+    private static void bind(JComponent on, String key, Runnable run)
     {
-        return new AbstractAction()
+        on.getInputMap().put(KeyStroke.getKeyStroke(key), "picker." + key);
+        on.getActionMap().put("picker." + key, new AbstractAction()
         {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e)
             {
                 run.run();
             }
-        };
+        });
     }
 
     /** Up and Down from Find (`from` null) or a row: the keyboard to the next row, or back to Find above the first. */
@@ -360,6 +389,12 @@ public final class LocomotivePicker extends JPanel
         return out;
     }
 
+    /** OK's answer: the names chosen, or null (nothing done) for a single choice Find hides. */
+    List<String> okAnswer()
+    {
+        return single && !ticked.isEmpty() && rows().stream().noneMatch(AbstractButton::isSelected) ? null : chosen();
+    }
+
     private void answer(List<String> names)
     {
         answer = names;
@@ -367,14 +402,15 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** In a window titled `title` over `owner`, at `where` for its size: the names chosen on OK, null on Cancel. */
-    public List<String> ask(Window owner, String title, Function<Dimension, Point> where)
+    List<String> ask(Window owner, String title, Function<Dimension, Point> where)
     {
         laidOut();
         fitTitle(title);
-        dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
+        // Every window blocked, the main one too: a rename there while this is open would leave a stale name
+        dialog = new JDialog(owner, title, JDialog.ModalityType.APPLICATION_MODAL);
         TrainControlUI.applyWindowIcon(dialog);
         dialog.getContentPane().add(this, BorderLayout.CENTER);
-        dialog.getContentPane().add(buttons(dialog, prefix, () -> answer(chosen()), extra), BorderLayout.SOUTH);
+        dialog.getContentPane().add(buttons(dialog, prefix, () -> answer(okAnswer()), extra), BorderLayout.SOUTH);
         if (caretInFind) dialog.addWindowListener(new java.awt.event.WindowAdapter()
         {
             @Override
@@ -396,7 +432,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** `ask` centered over `owner`. */
-    public List<String> askOver(Window owner, String title)
+    List<String> askOver(Window owner, String title)
     {
         return ask(owner, title, over(owner));
     }
@@ -417,7 +453,7 @@ public final class LocomotivePicker extends JPanel
      * Any number of `offered`, Find over them, in a plain list over `owner`; none on Cancel.  Information For's
      * Another Locomotive... (FR-325).
      */
-    public static List<String> several(Window owner, String prefix, String title, String explain, List<String> offered)
+    static List<String> several(Window owner, String prefix, String title, String explain, List<String> offered)
     {
         JDialog dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
         TrainControlUI.applyWindowIcon(dialog);
@@ -466,7 +502,7 @@ public final class LocomotivePicker extends JPanel
     }
 
     /** `wanted` moved to keep a window of `size` inside the screen's `bounds` less its taskbar and `insets`. */
-    public static Point within(java.awt.Rectangle bounds, java.awt.Insets insets, Point wanted, Dimension size)
+    static Point within(java.awt.Rectangle bounds, java.awt.Insets insets, Point wanted, Dimension size)
     {
         int left = bounds.x + insets.left;
         int top = bounds.y + insets.top;

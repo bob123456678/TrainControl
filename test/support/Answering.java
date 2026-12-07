@@ -196,8 +196,9 @@ public final class Answering implements AutoCloseable
                     }
 
                     // The locomotive picker (OB-574) is a question too: its words, OK and Cancel
-                    org.traincontrol.gui.locomotive.LocomotivePicker picker =
-                        first(content, org.traincontrol.gui.locomotive.LocomotivePicker.class);
+                    Component picker = null;
+
+                    for (Component c : all(content)) if (StationDoors.PICKER.equals(c.getClass().getName())) picker = c;
 
                     if (picker != null && handled.add(picker))
                     {
