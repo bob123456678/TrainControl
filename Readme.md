@@ -506,6 +506,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where some track pieces showed no picture in the track diagram, and a three-way switch's straight and right settings were not translated in the route editor, when the computer language was set to Turkish.
         - Automation API
             - Fixed a bug where some route commands written in capital letters were refused when a program that uses the Java API read them.
+    - Notes
+        - If you go back to 3.1.5 or older, a guard signal set by its address alone (typed with `Enter Its Address...`, left after its square was deleted, or added through the Java API) is kept but not switched there, and works again in 3.1.6.
 * v3.1.5 [12/05/2026]
     - New Features
         - Autonomy
