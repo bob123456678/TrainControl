@@ -723,17 +723,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         Diagrams.wireAccessories(Arrays.asList(second));
         session.open(Arrays.asList(runOfTrack(), second));
 
-        org.traincontrol.base.Accessory.accessoryDecoderType mm2 = org.traincontrol.base.Accessory.accessoryDecoderType.MM2;
+        java.util.function.IntPredicate warns = address -> session.isSwitchAddress(new org.traincontrol.automationui
+            .AutonomyCompanionStore.GuardSignal(address, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null));
 
-        assertTrue(session.isSwitchAddress(new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(77, mm2, null)),
-            "a switch drawn at the address did not warn");
+        assertTrue(warns.test(77), "a switch drawn at the address did not warn");
 
         session.setPageExcluded("second", true);
 
-        assertTrue(session.isSwitchAddress(new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(77, mm2, null)),
-            "a switch drawn only on an excluded page did not warn");
-        assertFalse(session.isSwitchAddress(new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(78, mm2, null)),
-            "an address drawn nowhere warned as a switch");
+        assertTrue(warns.test(77), "a switch drawn only on an excluded page did not warn");
+        assertFalse(warns.test(78), "an address drawn nowhere warned as a switch");
     }
 
     /** The name the builder generated for the Point with this s88, as a running Layout would call it. */
