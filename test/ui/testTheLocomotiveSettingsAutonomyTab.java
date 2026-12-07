@@ -337,6 +337,83 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * No run starts while Locomotive Settings holds unsaved Autonomy tab typing (Adam: "Refuse a run while Locomotive
+     * Settings has unsaved Autonomy-tab changes"): Start Autonomous Operation, Execute Timetable, Return Home and Start's
+     * second look each say to save or cancel it.  Canceled, saved, or typed on another tab only, it holds no run.
+     *
+     * MUTATION: drop the Locomotive Settings half of `RunGates.whyEditingHoldsARun`, and this fails.
+     */
+    @Test
+    public void testNoRunStartsOverUnsavedAutonomyTabTyping() throws Exception
+    {
+        startFrom(4, false, null, null);
+
+        String saveFirst = I18n.t("autosetup.ui.errorLocomotiveSettingsUnsaved");
+
+        try
+        {
+            openTheTab();
+            setTheTab(5, false, -1, -1, null);
+
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                for (String door : new String[] {"startAutonomyActionPerformed", "executeTimetableActionPerformed"})
+                {
+                    java.lang.reflect.Method press = support.Reflect.method(TrainControlUI.class, door, java.awt.event.ActionEvent.class);
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        try
+                        {
+                            press.invoke(ui, (Object) null);
+                        }
+                        catch (ReflectiveOperationException e)
+                        {
+                            throw new AssertionError(e);
+                        }
+                    });
+                }
+                SwingUtilities.invokeLater(ui::requestReturnToHome);
+
+                assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
+                assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(SettingsWindow.showing())),
+                    "Start's second look let a run begin over unsaved Autonomy tab typing");
+                assertEquals(answering.asked(), java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst),
+                    "a start door did not say why");
+            }
+
+            SettingsWindow.cancelDiscarding();
+            assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");
+            assertEquals(whyEditingHoldsARun(), null, "canceled typing still holds a run");
+
+            openTheTab();
+            SettingsWindow.type("settings.name", TRAIN + " typed");
+            assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: the name typed lit no Save");
+            assertEquals(whyEditingHoldsARun(), null, "typing on another tab held a run");
+            SettingsWindow.cancelDiscarding();
+
+            openTheTab();
+            setTheTab(6, false, -1, -1, null);
+            assertEquals(whyEditingHoldsARun(), saveFirst, "precondition: the typing held no run");
+            save();
+            assertEquals(whyEditingHoldsARun(), null, "saved typing still holds a run");
+        }
+        finally
+        {
+            SettingsWindow.closeIfOpen();
+            startFrom(4, false, null, null);
+        }
+    }
+
+    /** What `RunGates.whyEditingHoldsARun` answers now, the question every door that starts a run asks. */
+    private static String whyEditingHoldsARun() throws Exception
+    {
+        java.lang.reflect.Method asked = support.Reflect.method(Class.forName("org.traincontrol.gui.RunGates"),
+            "whyEditingHoldsARun", TrainControlUI.class);
+
+        return Components.onTheEventThread(() -> (String) asked.invoke(null, ui));
+    }
+
+    /**
      * The tab opens locked as the others do, while the train moves with the power on and while autonomy runs: the strip
      * says why, and Save stays gray with the tab's changes kept.
      *
