@@ -574,7 +574,7 @@ public final class StationSettingsWindow extends StationWindowBase
         severalLine.setVisible(false);
         wide(severalLine);
 
-        typedRow("autosetup.ui.stationName", null, name, name, otherControls, this::nameInStore, this::applyTypedName);
+        typedRow("autosetup.ui.stationName", null, name, name, otherControls, this::nameInStore, editor::applyName);
 
         nameRow.addAll(rowsFrom(row - 2));
         nameRow.remove(problems.get(name));
@@ -1420,12 +1420,6 @@ public final class StationSettingsWindow extends StationWindowBase
         Toolkit.getDefaultToolkit().removeAWTEventListener(pressAway);
 
         super.removeNotify();
-    }
-
-    private String applyTypedName(TileKey square, String typed)
-    {
-        // No quotes, as `promptName` takes them out
-        return editor.applyName(square, typed.replace("\"", ""));
     }
 
     private String nameInStore(TileKey square)

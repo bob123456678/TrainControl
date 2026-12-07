@@ -1727,7 +1727,7 @@ public class testDiagramLooksRight
      * Changing what trains may do at a station leaves its caption where it is (OB-310): both Station Settings boxes go
      * through `setUsage`, which places a caption only where the station has none.
      *
-     * MUTATION: dropping the "has none" test from `AutonomyEditorPanel.setUsage` fails both halves.
+     * MUTATION: dropping the "has none" test from `AutonomyEditorPanel.captionIfNone` fails both halves.
      */
     @Test
     public void testChangingWhatTrainsMayDoLeavesTheCaptionWhereItIs() throws Exception
