@@ -206,9 +206,7 @@ public final class RunGates
     }
 
     /**
-     * Why no run may start while the setup is being edited, or null (Adam: *"it should never be possible to edit during
-     * a run or start a run while editing"*): an editor open or on its way (built in a posted task, so a send that ran in
-     * between passed it), or the track diagram's Station Settings, which its pencils' windows hang off.
+     * Why no run may start during a setup edit, or null: an editor open or coming, or the diagram's Station Settings.
      */
     static String whyEditingHoldsARun(TrainControlUI ui)
     {
