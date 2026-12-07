@@ -451,6 +451,18 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     public void testATwoSidedStationsExitGuardsAreNotNamedForTheEntryGuard() throws Exception
     {
         // The guarded line, its far station now in the middle with a signal and a station beyond it
+        TileKey station = aTwoSidedStation();
+        session.setProtectingSignals(station, Arrays.asList(onMain(3, 1), onMain(5, 1)));
+
+        assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
+
+        assertFalse(notices(session, "autosetup.ui.checkExitGuardOnTheWayIn"), "a station taking arrivals from both"
+            + " sides, a signal at each end its exit guard, is told the signal an arrival passes belongs to the entry guard");
+    }
+
+    /** The guarded line's far station made a middle one, with a signal and a station beyond it: this station takes arrivals from both sides. */
+    private TileKey aTwoSidedStation() throws IOException
+    {
         LayoutDiagram page = pageWithTwoSignals();
 
         Diagrams.put(page, componentType.SIGNAL, 5, 1, 0, 23, 0);
@@ -463,12 +475,31 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setStation(onMain(6, 1), true);
         session.setPointFlag(onMain(6, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
-        session.setProtectingSignals(station, Arrays.asList(onMain(3, 1), onMain(5, 1)));
+
+        return station;
+    }
+
+    /**
+     * A station taking arrivals from both sides but sending trains to one side only, its exit guard on the side only
+     * arrivals use: a way in commands it, so it is named for the entry guard, and "no route passes it" is untrue.
+     *
+     * MUTATION: let a two-sided station's guard fall through the way-in test whatever commands it, and this fails.
+     */
+    @Test
+    public void testATwoSidedStationsExitGuardOnTheArrivalOnlySideIsNotSaidToHaveNoRoute() throws Exception
+    {
+        TileKey station = aTwoSidedStation();
+
+        // The left-hand neighbor reaches the station, and nothing leaves toward it
+        session.setStation(onMain(1, 1), true);
+        assertTrue(session.setOneWayRun(onMain(1, 1), station) > 0, "precondition: the line could not be made one way");
+        session.rebuild();
+        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
 
         assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
-
-        assertFalse(notices(session, "autosetup.ui.checkExitGuardOnTheWayIn"), "a station taking arrivals from both"
-            + " sides, a signal at each end its exit guard, is told the signal an arrival passes belongs to the entry guard");
+        assertFalse(notices(session, "autosetup.ui.checkExitGuardOffTheWay"), "a guard only an arriving route commands is"
+            + " said to have no route passing it");
+        assertTrue(notices(session, "autosetup.ui.checkExitGuardOnTheWayIn"), "the guard is not named for the entry guard");
     }
 
     /**

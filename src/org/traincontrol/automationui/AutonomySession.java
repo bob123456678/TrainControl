@@ -6346,8 +6346,9 @@ public class AutonomySession
 
                 // No route at all is noticed only off the station's own track, where it shows occupancy; a station
                 // taking arrivals from both sides has an exit guard at each end that arrivals from the other end pass
-                Map<TileKey, Map<TileKey, String>> notice = unbarredArrivalSides(station).size() < 2
-                    && commandedBy(accessory, comingIn, commands) ? out.exitOnTheWayIn
+                // (so an arriving route alone still counts as a way in unless a way out commands the guard too)
+                Map<TileKey, Map<TileKey, String>> notice = (unbarredArrivalSides(station).size() < 2
+                    || !commandedBy(accessory, outOf, commands)) && commandedBy(accessory, comingIn, commands) ? out.exitOnTheWayIn
                     : commandedBy(accessory, elsewhere, commands) ? out.exitCrossed
                     : !commandedBy(accessory, outOf, commands) && !onItsOwnTrack(station, guard) ? out.exitOnNoRoute
                     : null;

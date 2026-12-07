@@ -343,7 +343,7 @@ final class EditorPrompts
 
         List<String> picked = list.getSelectedValuesList();
 
-        if (!through && !homeMayBeBroken(tile, picked, which)) return false;
+        if (!through && !homeMayBeBroken(tile, picked, which) || editor.refusedWhileRunning()) return false;
 
         if (side == null) editor.session.setWhichTrains(tile, which, picked);
         else editor.session.setWhichTrains(tile, side, through, which, picked);
