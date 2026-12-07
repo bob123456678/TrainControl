@@ -602,6 +602,7 @@ public class testTheEditorsDoorsAskOverThem
 
         assertTrue(new String(java.nio.file.Files.readAllBytes(page), java.nio.charset.StandardCharsets.ISO_8859_1)
             .contains(".artikel=" + to + "\r\n"), "the page held open at the first read kept the old id");
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the second read wrote the setup again");
     }
 
     /**
