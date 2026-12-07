@@ -2297,7 +2297,7 @@ public class testStationSettingsWindow
 
     /**
      * Control+H is the locomotive picker (OB-574) over the editor, blocking every window: None chosen for no home,
-     * Find and Down choosing its first match, OK setting it, the home chosen on opening and OK keeping it, None and OK
+     * Find choosing its first match and Enter setting it, the home chosen on opening and OK keeping it, None and OK
      * clearing it, Cancel nothing, and Use current answering the train standing there.
      *
      * MUTATION: make the picker document-modal, open Ctrl+H with nothing chosen (V317-C's v1-home-not-chosen), drop
@@ -2326,19 +2326,17 @@ public class testStationSettingsWindow
             assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), "Cancel left the picker open");
             assertNull(session.getHome(square), "Cancel set a home");
 
-            // FIND, DOWN, THEN OK: the first row Find shows (typing alone keeps None, as the old list did)
+            // FIND, THEN ENTER: typing a train's name off None chooses the first row Find shows, as int317's list did
             String typed = placed.get(placed.size() - 1);
             javax.swing.JDialog finding = homeKey(square);
             Components.onTheEventThread(() ->
             {
-                JTextField find = Components.named(finding, "home.find", JTextField.class);
-                find.setText(typed);
-                find.getActionMap().get("picker.DOWN").actionPerformed(null);
+                Components.named(finding, "home.find", JTextField.class).setText(typed);
                 return null;
             });
             String first = rowsOf(finding).get(0);
             assertTrue(Components.onTheEventThread(() -> Components.named(finding, "home.train." + first,
-                AbstractButton.class).isSelected()), "Find and Down did not choose its first row, " + first);
+                AbstractButton.class).isSelected()), "Find did not choose its first row, " + first);
             Components.press(Components.onTheEventThread(() -> finding.getRootPane().getDefaultButton()));
             // The warnings a home can raise, once the picker has gone, answered yes
             try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
@@ -3589,6 +3587,9 @@ public class testStationSettingsWindow
         java.awt.Rectangle shown = Components.onTheEventThread(() ->
         {
             java.awt.Rectangle at = dialog.getBounds();
+            // Information For blocks only its own windows, as at int317: it writes no setup (V317-C round 3)
+            assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.DOCUMENT_MODAL, "Information For's"
+                + " modality");
             Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
             for (String train : trains) Components.named(dialog, "trainsFor.train." + train, AbstractButton.class).doClick();
             Components.named(dialog, "trainsFor.ok", AbstractButton.class).doClick();

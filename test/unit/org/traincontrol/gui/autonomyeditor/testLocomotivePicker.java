@@ -256,20 +256,26 @@ public class testLocomotivePicker
     }
 
     /**
-     * For a single choice, typing moves a train Find hides to the first row it shows, so Enter takes what was typed; a
-     * choice still shown stays, None stays, and typing that matches nothing leaves the choice, which OK then ignores.
+     * For a single choice, typing moves a choice Find hides to the first row it shows, so Enter takes what was typed;
+     * None stays while its own text holds what is typed (int317's list filtered None like any row), a choice still
+     * shown stays, and typing that matches nothing leaves the choice, which OK then ignores.  For several, OK keeps
+     * ticks Find hides.
      *
-     * MUTATION: drop the move in `fill`, or its `!ticked.isEmpty()` or `!shown.isEmpty()` test, or have `okAnswer`
-     * answer a hidden choice, and this fails.
+     * MUTATION: drop the move in `fill`, its None test or its `!shown.isEmpty()` test, or have `okAnswer` answer a
+     * hidden single choice or drop several's hidden ticks, and this fails.
      */
     @Test
     public void testTypingChoosesTheFirstMatchForASingleChoice()
     {
         LocomotivePicker none = single(null);
 
+        type(none, "n");
+
+        assertEquals(none.chosen(), Collections.emptyList(), "typing what None reads moved the choice off None");
+
         type(none, "en");
 
-        assertEquals(none.chosen(), Collections.emptyList(), "typing moved the choice off None");
+        assertEquals(none.chosen(), Arrays.asList("EN57-947"), "typing a train's name left None chosen");
 
         LocomotivePicker picker = single("BR 01");
 
@@ -290,20 +296,29 @@ public class testLocomotivePicker
 
         assertEquals(picker.chosen(), Arrays.asList("ICE 3"), "typing that matches nothing let go of the choice");
         assertNull(on(picker::okAnswer), "OK answered a choice Find hides");
-        assertEquals(on(none::okAnswer), Collections.emptyList(), "OK on None");
+
+        LocomotivePicker clear = single(null);
+
+        assertEquals(on(clear::okAnswer), Collections.emptyList(), "OK on None");
 
         LocomotivePicker several = picker(Collections.<String>emptyList());
 
         type(several, "en");
 
         assertEquals(several.chosen(), Collections.emptyList(), "typing ticked a box in a choice of several");
+
+        press(several, "trainsFor.train.EN57-947");
+        type(several, "xyz");
+
+        assertEquals(on(several::okAnswer), Arrays.asList("EN57-947"), "OK lost a tick Find hides");
     }
 
     /**
      * For several, Ctrl+A on a row ticks every row Find shows, and a Shift press ticks or unticks the rows from the
      * one pressed last (the old list's select-all and range); a single choice has neither.
      *
-     * MUTATION: drop the rows' Ctrl+A, or the range in `press`, or offer them to a single choice, and this fails.
+     * MUTATION: drop the rows' Ctrl+A, or the range in `press`, range over rows Find hides, or offer them to a single
+     * choice, and this fails.
      */
     @Test
     public void testCtrlAAndShiftTickRowsAsTheOldListSelected()
@@ -325,6 +340,15 @@ public class testLocomotivePicker
 
         assertEquals(picker.chosen(), Arrays.asList("BR 01"), "Shift did not untick the range back to the last press");
 
+        LocomotivePicker hiding = on(() -> new LocomotivePicker("x", false).group(null, Arrays.asList("A1", "B", "A2"))
+            .laidOut());
+
+        type(hiding, "a");
+        press(hiding, "x.train.A1");
+        shiftPress(hiding, "x.train.A2");
+
+        assertEquals(hiding.chosen(), Arrays.asList("A1", "A2"), "Shift ticked a row Find hides");
+
         LocomotivePicker one = single(null);
 
         assertNull(on(() -> row(one, "home.train.BR 01").getActionMap().get("picker.ctrl A")), "Ctrl+A for one choice");
@@ -335,25 +359,31 @@ public class testLocomotivePicker
     }
 
     /**
-     * Tab and Shift+Tab on a row leave the list (to what follows it, or back to Find) instead of walking every row.
+     * Tab on a row goes past the list (to the first shortcut, else what follows the list), and Shift+Tab back to Find,
+     * instead of walking every row: the rows hand Tab to these bindings.
      *
-     * MUTATION: drop either `setFocusTraversalKeys` or either binding from `rows`, and this fails.
+     * MUTATION: drop either `setFocusTraversalKeys` from `rows`, send Tab to the next row, or make Shift+Tab do
+     * nothing, and this fails.
      */
     @Test
-    public void testTabLeavesTheList()
+    public void testTabLeavesTheList() throws Exception
     {
-        for (LocomotivePicker picker : new LocomotivePicker[] {picker(Collections.<String>emptyList()), single(null)})
-        {
-            AbstractButton row = on(() -> Components.find(picker, AbstractButton.class,
-                b -> b.getName() != null && b.getName().contains(".train.")));
+        LocomotivePicker picker = on(() -> new LocomotivePicker("home", true).none("None").group(null, PLACED)
+            .shortcut("Use current (ICE 3)", "ICE 3").laidOut());
+        List<java.awt.Component> sent = new ArrayList<>();
+        java.lang.reflect.Field focus = LocomotivePicker.class.getDeclaredField("focus");
+        focus.setAccessible(true);
+        focus.set(picker, (java.util.function.Consumer<java.awt.Component>) sent::add);
+        AbstractButton row = row(picker, "home.train.EN57-947");
 
-            assertTrue(on(() -> row.getFocusTraversalKeys(FORWARD)).isEmpty(),
-                "Tab walks the rows");
-            assertTrue(on(() -> row.getFocusTraversalKeys(BACKWARD))
-                .isEmpty(), "Shift+Tab walks the rows");
-            assertNotNull(on(() -> row.getActionMap().get("picker.TAB")), "Tab does nothing on a row");
-            assertNotNull(on(() -> row.getActionMap().get("picker.shift TAB")), "Shift+Tab does nothing on a row");
-        }
+        assertTrue(on(() -> row.getFocusTraversalKeys(FORWARD)).isEmpty(), "Tab walks the rows");
+        assertTrue(on(() -> row.getFocusTraversalKeys(BACKWARD)).isEmpty(), "Shift+Tab walks the rows");
+
+        key(row, "picker.TAB");
+        key(row, "picker.shift TAB");
+
+        assertEquals(sent, Arrays.asList(on(() -> Components.named(picker, "home.use.ICE 3", javax.swing.JButton.class)),
+            on(() -> Components.named(picker, "home.find", JTextField.class))), "where Tab and Shift+Tab send the keyboard");
     }
 
     /**
@@ -466,8 +496,12 @@ public class testLocomotivePicker
         on(() ->
         {
             AbstractButton row = Components.named(none, "home.none", AbstractButton.class);
-            row.dispatchEvent(new java.awt.event.MouseEvent(row, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                System.currentTimeMillis(), 0, 2, 2, 2, false, java.awt.event.MouseEvent.BUTTON1));
+            for (int count = 1; count <= 2; count++)
+            {
+                row.dispatchEvent(new java.awt.event.MouseEvent(row, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    System.currentTimeMillis(), 0, 2, 2, count, false, java.awt.event.MouseEvent.BUTTON1));
+                if (count == 1) assertNull(answered(none), "one click on None answered");
+            }
             return null;
         });
         assertEquals(answered(none), Collections.emptyList(), "a double-click on None did not answer None");

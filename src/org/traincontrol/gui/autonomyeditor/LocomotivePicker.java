@@ -68,6 +68,8 @@ final class LocomotivePicker extends JPanel
     private JDialog dialog;
     private List<String> answer;
     private String anchor;
+    private JComponent afterTheList;
+    private java.util.function.Consumer<Component> focus = Component::requestFocusInWindow;
 
     /** A picker whose parts are named `prefix.*`: one name (`single`) or any number. */
     LocomotivePicker(String prefix, boolean single)
@@ -187,6 +189,7 @@ final class LocomotivePicker extends JPanel
             JButton press = button(prefix + ".use." + each[1], each[0]);
             press.addActionListener(e -> answer(Collections.singletonList(each[1])));
             row.add(press);
+            if (afterTheList == null) afterTheList = press;
         }
         if (row.getComponentCount() > 0) Collections.addAll(parts, gap(8), row);
         for (JComponent part : parts)
@@ -275,7 +278,9 @@ final class LocomotivePicker extends JPanel
             java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
         for (Component row : rows(find.getText()).getComponents()) list.add(row);
         List<AbstractButton> shown = rows();
-        if (single && !ticked.isEmpty() && !shown.isEmpty() && !shown.stream().anyMatch(AbstractButton::isSelected))
+        // None stays while Find leaves it in sight, as the old list's None row did (V317-C)
+        boolean noneShown = ticked.isEmpty() && none != null && matches(none.getText(), find.getText());
+        if (single && !noneShown && !shown.isEmpty() && !shown.stream().anyMatch(AbstractButton::isSelected))
         {
             tick(nameOf(shown.get(0)), true);
         }
@@ -314,9 +319,8 @@ final class LocomotivePicker extends JPanel
                 // Tab leaves the list rather than walking its rows; Space ticks the row with the keyboard
                 row.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, Collections.emptySet());
                 row.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, Collections.emptySet());
-                bind(row, "TAB", () -> KeyboardFocusManager.getCurrentKeyboardFocusManager()
-                    .focusNextComponent(rows().get(rows().size() - 1)));
-                bind(row, "shift TAB", find::requestFocusInWindow);
+                bind(row, "TAB", () -> focus.accept(afterTheList));
+                bind(row, "shift TAB", () -> focus.accept(find));
                 if (!single) bind(row, "ctrl A", () ->
                 {
                     for (AbstractButton each : rows()) ticked.add(nameOf(each));
@@ -402,15 +406,18 @@ final class LocomotivePicker extends JPanel
     }
 
     /** In a window titled `title` over `owner`, at `where` for its size: the names chosen on OK, null on Cancel. */
-    List<String> ask(Window owner, String title, Function<Dimension, Point> where)
+    List<String> ask(Window owner, String title, Function<Dimension, Point> where, java.awt.Dialog.ModalityType blocks)
     {
         laidOut();
         fitTitle(title);
-        // Every window blocked, the main one too: a rename there while this is open would leave a stale name
-        dialog = new JDialog(owner, title, JDialog.ModalityType.APPLICATION_MODAL);
+        dialog = new JDialog(owner, title, blocks);
         TrainControlUI.applyWindowIcon(dialog);
         dialog.getContentPane().add(this, BorderLayout.CENTER);
-        dialog.getContentPane().add(buttons(dialog, prefix, () -> answer(okAnswer()), extra), BorderLayout.SOUTH);
+        JPanel south = buttons(dialog, prefix, () -> answer(okAnswer()), extra);
+        // Tab from the list reaches the first shortcut, else the extra button, else OK
+        JPanel okCancel = (JPanel) ((BorderLayout) south.getLayout()).getLayoutComponent(BorderLayout.EAST);
+        if (afterTheList == null) afterTheList = extra != null ? extra : (JComponent) okCancel.getComponent(0);
+        dialog.getContentPane().add(south, BorderLayout.SOUTH);
         if (caretInFind) dialog.addWindowListener(new java.awt.event.WindowAdapter()
         {
             @Override
@@ -434,7 +441,8 @@ final class LocomotivePicker extends JPanel
     /** `ask` centered over `owner`. */
     List<String> askOver(Window owner, String title)
     {
-        return ask(owner, title, over(owner));
+        // Every window blocked, the main one too: a rename there while this is open would leave a stale name
+        return ask(owner, title, over(owner), JDialog.ModalityType.APPLICATION_MODAL);
     }
 
     /** Centered over `owner`, on its screen's usable area. */

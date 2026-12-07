@@ -2313,7 +2313,7 @@ public final class StationSettingsWindow extends StationWindowBase
             .chosen(matrix.chosen())
             .extra("trainsFor.another", another, owner -> LocomotivePicker.several(owner, "trainsFor",
                 I18n.t("autosetup.ui.trainsForAnotherTitle"), I18n.t("autosetup.ui.trainsForAnotherExplain"), others))
-            .ask(this, I18n.t("autosetup.ui.trainsForTitle"), this::besideTheTable);
+            .ask(this, I18n.t("autosetup.ui.trainsForTitle"), this::besideTheTable, java.awt.Dialog.ModalityType.DOCUMENT_MODAL);
         if (picked != null) trainsFor(picked);
     }
 
