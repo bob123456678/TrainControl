@@ -1760,25 +1760,27 @@ public class testNoSetupEditDuringARun
         final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
         final java.util.concurrent.atomic.AtomicInteger entries = (java.util.concurrent.atomic.AtomicInteger) Reflect
             .get(org.traincontrol.automation.Layout.class, railway, "timetableEntries");
-        final int[] claimed = new int[1];
+        final java.util.concurrent.atomic.AtomicInteger claimed = new java.util.concurrent.atomic.AtomicInteger(-1);
 
         TrainControlUI.beforeATimetableRuns = () ->
         {
             railway.stopLocomotives();
-            claimed[0] = railway.claimTheRun(false);
+            claimed.set(railway.claimTheRun(false));
         };
 
         try
         {
             SwingUtilities.invokeAndWait(() -> press(ui, "executeTimetableActionPerformed"));
-            Settle.until(() -> entries.get() > 0 || noThreadIn("executeTimetableActionPerformed"), 10000);
+            // The hook first: a thread just started can show no frames yet
+            Settle.until(() -> claimed.get() != -1
+                && (entries.get() > 0 || noThreadIn("executeTimetableActionPerformed")), 10000);
         }
         finally
         {
             TrainControlUI.beforeATimetableRuns = null;
         }
 
-        assertTrue(claimed[0] > 0, "precondition: another door could not claim the railway after the stop");
+        assertTrue(claimed.get() > 0, "precondition: another door could not claim the railway after the stop");
         SwingUtilities.invokeAndWait(() -> { });
         return entries.get();
     }
