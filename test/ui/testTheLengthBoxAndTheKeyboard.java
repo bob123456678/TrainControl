@@ -193,7 +193,7 @@ public class testTheLengthBoxAndTheKeyboard
     }
 
     /**
-     * The Control+B and right-click Maximum Train Length prompt takes digits and Any only (MT-1178, D395): a "-" or a
+     * The Control+B Maximum Train Length prompt takes digits and Any only (MT-1178, D395): a "-" or a
      * letter typed into it is not taken, so no "not a number" message follows, and a number is stored, and Any clears it.
      *
      * MUTATION: ask `EditorPrompts.promptNumber` with a plain `JOptionPane.showInputDialog` again, and a typed "-5" or
@@ -223,6 +223,53 @@ public class testTheLengthBoxAndTheKeyboard
         }
 
         frozen.session.setPointProperty(station, "maxTrainLength", was);
+    }
+
+    /**
+     * The Control+B question starts on the stored length as it is, one over 5 digits too, and OK keeps it; Cancel
+     * stores nothing typed and says nothing.
+     *
+     * MUTATION: have `EditorPrompts.promptNumber` write its first text with `setText`, show `unset` whatever is stored,
+     * or store on Cancel, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMaximumPromptStartsOnTheStoredLength() throws Exception
+    {
+        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        Object was = frozen.session.getPointProperty(station, "maxTrainLength");
+        String[] shown = new String[1];
+
+        try
+        {
+            frozen.session.setPointProperty(station, "maxTrainLength", 123456);
+
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0))
+                .looking(dialog -> shown[0] = Components.find(dialog, JTextField.class, f -> true).getText()))
+            {
+                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+
+                assertEquals(answering.asked().size(), 1, "OK on the length shown was refused: " + answering.asked());
+            }
+
+            assertEquals(shown[0], "123456", "the question did not start on the stored length");
+            assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), "123456",
+                "OK on the length shown did not keep it");
+
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1))
+                .looking(dialog -> Components.find(dialog, JTextField.class, f -> true).setText("80")))
+            {
+                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+
+                assertEquals(answering.asked().size(), 1, "Cancel was followed by another question: " + answering.asked());
+            }
+
+            assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), "123456",
+                "Cancel stored what was typed");
+        }
+        finally
+        {
+            frozen.session.setPointProperty(station, "maxTrainLength", was);
+        }
     }
 
     /**

@@ -1709,6 +1709,52 @@ public class testStationSettingsWindow
     }
 
     /**
+     * A stored length the box would not take typed, over 5 digits or negative (from 3.1.5, the API or the file), shows
+     * as stored in the window that last showed another station; Enter in the untouched box and closing keep it, and
+     * Escape puts it back over what was typed.
+     *
+     * MUTATION: have `StationSettingsWindow.keepTyping`, or its Escape, write with `setText` again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testALengthTheBoxWouldNotTakeTypedIsShownAndKept() throws Exception
+    {
+        TileKey first = aStation();
+        TileKey second = aSecondStation(first);
+
+        for (int stored : new int[] { 123456, -5 })
+        {
+            openAtALength(first, 50);
+            StationSettingsWindow window = openAtALength(second, stored);
+            JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+
+            assertEquals(StationDoors.text(window, "station.maxLength"), String.valueOf(stored), "the box does not show "
+                + stored + " after another station's 50");
+
+            Components.onTheEventThread(() -> { field.postActionEvent(); return null; });
+            StationDoors.current(window);
+
+            assertEquals(lengthOf(second), stored, "Enter in the untouched box changed " + stored);
+
+            Components.onTheEventThread(() ->
+            {
+                field.selectAll();
+                field.replaceSelection("7");
+                field.getActionForKeyStroke(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0))
+                    .actionPerformed(new java.awt.event.ActionEvent(field, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+                return null;
+            });
+
+            assertEquals(StationDoors.text(window, "station.maxLength"), String.valueOf(stored), "Escape did not put "
+                + stored + " back");
+
+            StationDoors.close(window);
+
+            assertEquals(lengthOf(second), stored, "closing changed " + stored);
+            assertEquals(lengthOf(first), 50, "the other station's length changed");
+        }
+    }
+
+    /**
      * The English Any is taken whatever language the window is in, as well as the language's own word (FR-234).
      *
      * MUTATION: have `EditorPrompts.lengthTyped` take only `I18n.t(ANY)`, and "any" is refused in German.
