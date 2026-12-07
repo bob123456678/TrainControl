@@ -4028,8 +4028,8 @@ public class AutonomyEditorPanel extends JPanel
         List<String> names = new ArrayList<>();
 
         names.add(none);
-
         if (placed != null) names.addAll(placed);
+        names.subList(1, names.size()).sort(String.CASE_INSENSITIVE_ORDER);
 
         if (current != null && !names.contains(current)) names.add(1, current);
 
@@ -4446,21 +4446,42 @@ public class AutonomyEditorPanel extends JPanel
 
                     return after <= maxDigits;
                 }
-
-                private boolean digits(String text)
-                {
-                    if (text == null) return true;
-
-                    for (char c : text.toCharArray())
-                    {
-                        if (!Character.isDigit(c)) return false;
-                    }
-
-                    return true;
-                }
             });
 
         return field;
+    }
+
+    private static boolean digits(String text)
+    {
+        return text == null || text.chars().allMatch(Character::isDigit);
+    }
+
+    /**
+     * A document that takes only digits, typed, pasted or set, or `word` as its whole text (null for none): for a
+     * number box that shows a word, or a spinner's, whose formatter puts back its own filter (OB-575).
+     */
+    public static javax.swing.text.PlainDocument digitsOnlyDocument(String word)
+    {
+        return new javax.swing.text.PlainDocument()
+        {
+            @Override
+            public void insertString(int offset, String text, AttributeSet attr) throws BadLocationException
+            {
+                if (takes(offset, 0, text)) super.insertString(offset, text, attr);
+            }
+
+            @Override
+            public void replace(int offset, int length, String text, AttributeSet attr) throws BadLocationException
+            {
+                if (takes(offset, length, text)) super.replace(offset, length, text, attr);
+            }
+
+            private boolean takes(int offset, int length, String text) throws BadLocationException
+            {
+                String now = getText(0, getLength());
+                return digits(text) || (now.substring(0, offset) + text + now.substring(offset + length)).equals(word);
+            }
+        };
     }
 
     /**

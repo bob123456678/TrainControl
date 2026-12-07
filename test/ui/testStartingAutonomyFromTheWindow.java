@@ -990,6 +990,19 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * Start Autonomous Operation's and Graceful Stop's tooltips name their keys (MT-1181).
+     *
+     * MUTATION: take "(Ctrl+G)" out of `ui.main.tooltip.startAutonomy`, and this fails.
+     */
+    @Test
+    public void testTheRunButtonsTooltipsNameTheirKeys() throws Exception
+    {
+        assertTrue(Components.onTheEventThread(start()::getToolTipText).endsWith("(Ctrl+G)."), "Start's tooltip has no key");
+        assertTrue(Components.onTheEventThread(((JButton) field("gracefulStop"))::getToolTipText).endsWith("(Ctrl+Q)."),
+            "Graceful Stop's tooltip has no key");
+    }
+
+    /**
      * The diagram's Start, Gracefully Stop and Return Home items show the table's keys, and do not act on them
      * themselves: the table already does.
      *

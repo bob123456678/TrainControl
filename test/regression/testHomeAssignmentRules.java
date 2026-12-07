@@ -43,6 +43,19 @@ public class testHomeAssignmentRules
             "the locomotives autonomy runs were reordered or lost");
     }
 
+    /**
+     * The locomotives are listed alphabetically, whatever their case, after None and a home no longer run (OB-573).
+     *
+     * MUTATION: drop the sort from `homeChoices`, and this fails.
+     */
+    @Test
+    public void testTheHomeListIsAlphabetical()
+    {
+        assertEquals(AutonomyEditorPanel.homeChoices("None", Arrays.asList("V 200", "br 218", "75 407 DB", "ICE 3"),
+            "BR 03 - retired"), Arrays.asList("None", "BR 03 - retired", "75 407 DB", "br 218", "ICE 3", "V 200"),
+            "the home list is not in alphabetical order");
+    }
+
     /** And it does not list a home twice when autonomy does run it. */
     @Test
     public void testAHomeStillInAutonomyIsNotListedTwice()
