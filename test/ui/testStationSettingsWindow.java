@@ -614,33 +614,113 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The track diagram's Station Settings showing a refused typed value stays open over a hand-over, the value in its
-     * field, so what was typed is not lost.
+     * A run that begins inside the editor's posted build refuses the track diagram's hand-over and keeps the window; once
+     * the run ends, the same pencil hands over.
      *
-     * MUTATION: in `AutonomyEditorPanel.handedToTheEditor` close the window whatever `keep` says, and this fails.
+     * MUTATION: drop `!editor.parentWindow().anEditorIsOpenOrOnItsWay()` from `StationSettingsWindow.pressPencil`, and
+     * this fails.
      */
     @Test(timeOut = 180000)
-    public void testAHandOverKeepsAStationSettingsShowingARefusedValue() throws Exception
+    public void testARunBegunInsideTheHandOversBuildLeavesThePencilWorking() throws Exception
     {
         closeTheEditor();
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
-        StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
 
         try
         {
-            StationDoors.typeAndEnter(window, "station.maxLength", "-5");
-            Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
-            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
-            assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window holding a refused value closed");
-            assertEquals(Components.onTheEventThread(() -> StationDoors.part(window, "station.maxLength", JTextField.class).getText()),
-                "-5", "the refused value was lost");
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                Components.onTheEventThread(() ->
+                {
+                    pencil.doClick();
+                    staging.set(ui, true);
+                    return null;
+                });
+                assertTrue(answering.awaitAsked(1, 15000), "the refusal said nothing");
+                Components.settle();
+                assertTrue(answering.asked().get(0).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    "the refusal did not say why: " + answering.asked());
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened");
+                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed on a refusal");
+                assertNull(StationDoors.guardWindow(), "the guard window opened during a run");
+            }
+            Components.onTheEventThread(() ->
+            {
+                staging.set(ui, false);
+                return null;
+            });
+            Components.settle();
+            Components.press(pencil);
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000),
+                "after the run, the pencil of a refused hand-over did nothing");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's window stayed");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                staging.set(ui, false);
+                return null;
+            });
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * An editor closed after it shows but before the hand-over's posted callback runs gets no Station Settings or guard
+     * window over it, and the track diagram's Station Settings stays.
+     *
+     * MUTATION: drop `editor.isDisplayable() && ui.openEditor == editor` from the callback in
+     * `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAnEditorClosedBeforeTheHandOverEndsGetsNoWindow() throws Exception
+    {
+        closeTheEditor();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        final StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+        final java.util.concurrent.atomic.AtomicReference<LayoutEditor> closed = new java.util.concurrent.atomic.AtomicReference<>();
+
+        try
+        {
+            // Closed after the editor shows, ahead of its doubly posted reveal, as a close click queued while it builds
+            Components.onTheEventThread(() ->
+            {
+                pencil.doClick();
+                javax.swing.SwingUtilities.invokeLater(() -> javax.swing.SwingUtilities.invokeLater(() ->
+                {
+                    try
+                    {
+                        closed.set((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+                    }
+                    catch (ReflectiveOperationException e)
+                    {
+                        throw new AssertionError(e);
+                    }
+                    if (closed.get() != null) closed.get().dispatchEvent(new java.awt.event.WindowEvent(closed.get(), java.awt.event.WindowEvent.WINDOW_CLOSING));
+                }));
+                return null;
+            });
+            Components.waitFor(() -> StationDoors.guardWindow() != null, 5000);
+            Components.settle();
+            assertNotNull(closed.get(), "no editor was built to close");
+            assertFalse(Components.onTheEventThread(() -> closed.get().isDisplayable() && closed.get().isVisible()), "the editor did not close");
+            javax.swing.JDialog guard = StationDoors.guardWindow();
+            assertNull(guard, "a guard window opened over the closed editor, owner " + (guard == null ? null : guard.getOwner()));
+            assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's window closed though the editor is gone");
         }
         finally
         {
             support.AskingWindows.closeEveryDialog();
+            if (closed.get() != null) support.FrozenEditor.dispose(closed.get());
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
-            Components.onTheEventThread(() -> { window.dispose(); return null; });
-            frozen.putBack();
+            StationDoors.close(window);
         }
     }
 

@@ -348,7 +348,9 @@ public final class EditorWindows
                             {
                                 editor.getAutonomyPanel().outlineTheNotice(reveal, outline);
                             }
-                            if (then != null && editor.getAutonomyPanel() != null) then.accept(editor.getAutonomyPanel());
+                            // Not into an editor closed before this ran
+                            if (then != null && editor.isDisplayable() && ui.openEditor == editor
+                                && editor.getAutonomyPanel() != null) then.accept(editor.getAutonomyPanel());
                         }));
                 }
             }

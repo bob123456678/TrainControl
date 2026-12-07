@@ -2970,12 +2970,16 @@ public class AutonomyEditorPanel extends JPanel
         final TrainControlUI main = parentWindow();
         final StationSettingsWindow here = stationWindows.openOn(station);
         if (main == null) return true;
+        // A refused typed value stops it, as Done Editing does, and stays to be corrected
+        if (here != null && here.refusesAValue())
+        {
+            here.showTheRefusal();
+            return true;
+        }
         if (here != null) here.handedOver = true;
-        // The track diagram's Station Settings closes, unless it shows a refused typed value that would be lost
-        final boolean keep = here == null || here.refusesAValue();
         main.editorWindows().openAutonomyEditor(station, null, panel ->
         {
-            if (!keep) here.goAway();
+            if (here != null) here.goAway();
             panel.openStationSettings(station);
             then.accept(panel);
         });

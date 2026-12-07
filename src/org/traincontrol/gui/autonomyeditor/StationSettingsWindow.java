@@ -1930,8 +1930,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** A pencil's press; a second one while this window's hand-over has the editor opening or open does nothing. */
     private void pressPencil(Runnable door)
     {
-        final TrainControlUI main = editor.parentWindow();
-        if (!handedOver || main == null || !main.anEditorIsOpenOrOnItsWay()) actAlone(door);
+        if (!handedOver || !editor.parentWindow().anEditorIsOpenOrOnItsWay()) actAlone(door);
     }
 
     private void pressHome()
