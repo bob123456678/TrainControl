@@ -1677,6 +1677,8 @@ public class testNoSetupEditDuringARun
         {
             final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
             final boolean[] claimed = new boolean[1];
+            final java.util.concurrent.atomic.AtomicInteger out = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
+                org.traincontrol.automation.Layout.class, railway, "locomotiveThreads");
 
             inStartsGap(ui, railway::stopGracefully);
             assertFalse(railway.isRunning(), "Start's run started after a stop made before it took up its claim");
@@ -1687,9 +1689,9 @@ public class testNoSetupEditDuringARun
                 claimed[0] = railway.claimRun(false);
             });
             assertTrue(claimed[0], "precondition: another door could not claim the railway after the stop");
-            assertEquals(((java.util.concurrent.atomic.AtomicInteger) Reflect.get(
-                org.traincontrol.automation.Layout.class, railway, "locomotiveThreads")).get(), 0,
-                "Start's stopped run took up the claim another door made after the stop");
+            // A train's thread counts itself once it runs, so one the run set off is given the time to show
+            Settle.until(() -> out.get() > 0, 3000);
+            assertEquals(out.get(), 0, "Start's stopped run took up the claim another door made after the stop");
             assertTrue(railway.isRunning(), "the other door's claim no longer stands");
         });
     }
