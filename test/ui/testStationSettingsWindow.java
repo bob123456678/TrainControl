@@ -3386,7 +3386,7 @@ public class testStationSettingsWindow
         java.awt.Rectangle shown = Components.onTheEventThread(() ->
         {
             java.awt.Rectangle at = dialog.getBounds();
-            Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+            Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
             for (String train : trains) Components.named(dialog, "trainsFor.train." + train, AbstractButton.class).doClick();
             Components.named(dialog, "trainsFor.ok", AbstractButton.class).doClick();
             return at;
@@ -3481,7 +3481,7 @@ public class testStationSettingsWindow
 
             Components.onTheEventThread(() ->
             {
-                Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+                Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
                 Components.named(dialog, "trainsFor.cancel", AbstractButton.class).doClick();
                 return null;
             });
@@ -3614,7 +3614,7 @@ public class testStationSettingsWindow
      * With 45 trains on the layout the pencil's window shows a scrolling list, and OK and Cancel stay inside the usable
      * screen (FR-325).
      *
-     * MUTATION: size the list pane to the whole list in `ChosenTrainsPicker.fill`, as before the cap, and this fails.
+     * MUTATION: size the list pane to the whole list in `LocomotivePicker.fill`, as before the cap, and this fails.
      */
     @Test(timeOut = 120000)
     public void testALongListScrollsAndKeepsOkOnTheScreen() throws Exception
@@ -3671,8 +3671,8 @@ public class testStationSettingsWindow
      * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
      * ticked under Other locomotives, and OK makes the table answer for it.
      *
-     * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, list the layout's trains too, or lose the selection
-     * when Find changes, or drop either picker's `applyWindowIcon`, and this fails.
+     * MUTATION: have `LocomotivePicker.several` return nothing on OK, list the layout's trains too (`pickTrains`), or lose
+     * the selection when Find changes, or drop either window's `applyWindowIcon`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception

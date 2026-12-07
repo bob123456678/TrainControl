@@ -1,0 +1,533 @@
+package org.traincontrol.gui.locomotive;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Point;
+import java.awt.Window;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import org.traincontrol.gui.OnMouse;
+import org.traincontrol.gui.OnTextEdit;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
+
+/**
+ * The one locomotive picker (OB-574): one name or several, from groups of rows under headings, with Find, a none row,
+ * shortcut buttons and an extra button as the caller asks, in a modal window where the caller places it.  OK answers
+ * the names chosen (none for the none row), Cancel null.  Component names start with the caller's prefix.
+ */
+public final class LocomotivePicker extends JPanel
+{
+    /** The most rows the list shows at once, so a long list scrolls and OK and Cancel stay on the screen. */
+    private static final int MOST_ROWS = 12;
+
+    /** The gap between the shortcut buttons (OB-188), which edge to edge read as one control. */
+    private static final int SHORTCUT_GAP = 8;
+
+    private final String prefix;
+    private final boolean single;
+    private final List<String> headings = new ArrayList<>();
+    private final List<List<String>> groups = new ArrayList<>();
+    private final Map<String, String> marks = new HashMap<>();
+    private final Set<String> ticked = new LinkedHashSet<>();
+    private final List<String[]> shortcuts = new ArrayList<>();
+    private final JTextField find = new JTextField(12);
+    private final JPanel list = new JPanel();
+    private final JScrollPane scroll = new JScrollPane(list);
+    private String prompt;
+    private AbstractButton none;
+    private JButton extra;
+    private Function<String, String> address;
+    private boolean caretInFind;
+    private JDialog dialog;
+    private List<String> answer;
+
+    /** A picker whose parts are named `prefix.*`: one name (`single`) or any number. */
+    public LocomotivePicker(String prefix, boolean single)
+    {
+        this.prefix = prefix;
+        this.single = single;
+        find.setName(prefix + ".find");
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.setBackground(Color.WHITE);
+        list.setBorder(BorderFactory.createEmptyBorder(2, 6, 4, 6));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(204, 204, 204)));
+        scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        keys(find, () -> move(null, 1), null);
+    }
+
+    /** The words above the rows. */
+    public LocomotivePicker prompt(String text)
+    {
+        prompt = text;
+        return this;
+    }
+
+    /** A row above Find that means no locomotive, chosen while no other row is. */
+    public LocomotivePicker none(String text)
+    {
+        none = row(prefix + ".none", text, true);
+        none.addActionListener(e -> tick(null, true));
+        return this;
+    }
+
+    /** A group of rows, under `heading` unless it is null; a later group's heading shows only over rows. */
+    public LocomotivePicker group(String heading, List<String> names)
+    {
+        headings.add(heading);
+        groups.add(new ArrayList<>(names));
+        return this;
+    }
+
+    /** What the row for `name` reads, in place of the name. */
+    public LocomotivePicker mark(String name, String text)
+    {
+        marks.put(name, text);
+        return this;
+    }
+
+    /** Each group in the order a person reads names, numbers by their value (OB-450). */
+    public LocomotivePicker sortedAsRead()
+    {
+        for (List<String> group : groups) group.sort(Util::compareAsRead);
+        return this;
+    }
+
+    /** Find also matches each name's address, as `address` gives it. */
+    public LocomotivePicker findingAddresses(Function<String, String> address)
+    {
+        this.address = address;
+        return this;
+    }
+
+    /** The keyboard starts in Find. */
+    public LocomotivePicker caretInFind()
+    {
+        caretInFind = true;
+        return this;
+    }
+
+    /** A button that answers `name` at once, shown only where `name` is a row and no other button answers it. */
+    public LocomotivePicker shortcut(String label, String name)
+    {
+        boolean taken = false;
+        for (String[] each : shortcuts) taken |= each[1].equals(name);
+        if (name != null && !taken && listed(name)) shortcuts.add(new String[] {label, name});
+        return this;
+    }
+
+    /** A button at the left of OK whose action, given the picker's window, answers names to add ticked. */
+    public LocomotivePicker extra(String name, String text, Function<Window, List<String>> action)
+    {
+        extra = button(name, text);
+        extra.addActionListener(e -> add(action.apply(dialog)));
+        return this;
+    }
+
+    /** These rows chosen; those in no group join the last. */
+    public LocomotivePicker chosen(Collection<String> names)
+    {
+        add(names);
+        return this;
+    }
+
+    private boolean listed(String name)
+    {
+        for (List<String> group : groups) if (group.contains(name)) return true;
+        return false;
+    }
+
+    /** Ticks these names, adding those in no group to the last: the extra button's answer. */
+    void add(Collection<String> names)
+    {
+        if (groups.isEmpty()) group(null, Collections.emptyList());
+        for (String name : names) if (!listed(name)) groups.get(groups.size() - 1).add(name);
+        if (single) ticked.clear();
+        ticked.addAll(names);
+        fill();
+    }
+
+    /** Lays the picker out; `ask` does it, and a test that reads the parts without a window. */
+    public LocomotivePicker laidOut()
+    {
+        removeAll();
+        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
+        List<JComponent> parts = new ArrayList<>();
+        if (prompt != null)
+        {
+            JLabel words = new JLabel(prompt);
+            words.setName(prefix + ".prompt");
+            words.setFont(UiStyle.TEXT_FONT);
+            Collections.addAll(parts, words, gap(8));
+        }
+        if (none != null) Collections.addAll(parts, none, gap(6), new JSeparator(), gap(6));
+        JPanel findRow = findRow(find, this::fill);
+        findRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, findRow.getPreferredSize().height));
+        Collections.addAll(parts, findRow, gap(6), scroll);
+        JPanel row = shortcutRow();
+        for (String[] each : shortcuts)
+        {
+            JButton press = button(prefix + ".use." + each[1], each[0]);
+            press.addActionListener(e -> answer(Collections.singletonList(each[1])));
+            row.add(press);
+        }
+        if (row.getComponentCount() > 0) Collections.addAll(parts, gap(8), row);
+        for (JComponent part : parts)
+        {
+            part.setAlignmentX(LEFT_ALIGNMENT);
+            add(part);
+        }
+        fill();
+        return this;
+    }
+
+    /** The strip the shortcut buttons sit on, public so a test can measure the spacing. */
+    public static JPanel shortcutRow()
+    {
+        return new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
+    }
+
+    private static JPanel findRow(JTextField field, Runnable typed)
+    {
+        field.getDocument().addDocumentListener(OnTextEdit.tell(typed));
+        JPanel out = new JPanel(new BorderLayout(6, 0));
+        out.add(UiStyle.blackLabel(I18n.t("autosetup.ui.trainsForFind")), BorderLayout.WEST);
+        out.add(field, BorderLayout.CENTER);
+        return out;
+    }
+
+    private static JComponent gap(int height)
+    {
+        return (JComponent) Box.createVerticalStrut(height);
+    }
+
+    private AbstractButton row(String name, String text, boolean on)
+    {
+        AbstractButton out = single ? new JRadioButton(text, on) : new JCheckBox(text, on);
+        out.setName(name);
+        out.setFont(UiStyle.TEXT_FONT);
+        out.setOpaque(false);
+        out.setFocusPainted(false);
+        return out;
+    }
+
+    private static JLabel heading(String text)
+    {
+        JLabel out = new JLabel(text);
+        out.setFont(UiStyle.TEXT_FONT);
+        out.setForeground(UiStyle.BLUE);
+        return out;
+    }
+
+    /** A row pressed, or the none row (`name` null), which clears the rest; one name only for a single choice. */
+    private void tick(String name, boolean on)
+    {
+        if (name == null || single) ticked.clear();
+        else if (!on) ticked.remove(name);
+        if (name != null && (on || single)) ticked.add(name);
+        // The rows stay, and with them the keyboard (MT-1163)
+        showTicks();
+    }
+
+    private void showTicks()
+    {
+        if (none != null) none.setSelected(ticked.isEmpty());
+        for (AbstractButton row : rows()) row.setSelected(ticked.contains(nameOf(row)));
+    }
+
+    /** The rows Find shows, in order. */
+    private List<AbstractButton> rows()
+    {
+        List<AbstractButton> out = new ArrayList<>();
+        for (Component each : list.getComponents()) if (each instanceof AbstractButton) out.add((AbstractButton) each);
+        return out;
+    }
+
+    private String nameOf(Component row)
+    {
+        return row.getName().substring((prefix + ".train.").length());
+    }
+
+    /**
+     * The list as Find filters it, as tall as the whole list up to MOST_ROWS (then it scrolls) so the window never
+     * jumps.  A single choice Find hides moves to the first row it shows, so Enter takes what was typed.
+     */
+    private void fill()
+    {
+        list.removeAll();
+        JPanel whole = rows("");
+        int count = Math.max(1, whole.getComponentCount());
+        int tall = Math.min(whole.getPreferredSize().height * Math.min(count, MOST_ROWS) / count,
+            java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
+        for (Component row : rows(find.getText()).getComponents()) list.add(row);
+        List<AbstractButton> shown = rows();
+        if (single && !find.getText().trim().isEmpty() && !shown.isEmpty() && !shown.stream().anyMatch(
+            AbstractButton::isSelected))
+        {
+            tick(nameOf(shown.get(0)), true);
+        }
+        showTicks();
+        scroll.setPreferredSize(new Dimension(10, tall + 4));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, tall + 4));
+        list.revalidate();
+        list.repaint();
+    }
+
+    private JPanel rows(String typed)
+    {
+        JPanel out = new JPanel();
+        out.setLayout(new BoxLayout(out, BoxLayout.Y_AXIS));
+        out.setBorder(list.getBorder());
+        for (int at = 0; at < groups.size(); at++)
+        {
+            if (headings.get(at) != null && (at == 0 || !groups.get(at).isEmpty()))
+            {
+                if (out.getComponentCount() > 0) out.add(Box.createVerticalStrut(4));
+                out.add(heading(headings.get(at)));
+            }
+            for (String name : groups.get(at))
+            {
+                if (!matches(name, typed) && (address == null || !matches(address.apply(name), typed))) continue;
+                AbstractButton row = row(prefix + ".train." + name, marks.getOrDefault(name, name),
+                    ticked.contains(name));
+                row.addActionListener(e -> tick(name, row.isSelected()));
+                if (single) row.addMouseListener(OnMouse.clicked(e ->
+                {
+                    if (e.getClickCount() == 2) answer(Collections.singletonList(name));
+                }));
+                keys(row, () -> move(row, 1), () -> move(row, -1));
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
+    /** Find's rule: the text holds what is typed, whatever its case. */
+    private static boolean matches(String text, String typed)
+    {
+        return text != null && text.toLowerCase(Locale.ROOT).contains(typed.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private static void keys(JComponent on, Runnable down, Runnable up)
+    {
+        on.getInputMap().put(KeyStroke.getKeyStroke("DOWN"), "picker.down");
+        on.getActionMap().put("picker.down", action(down));
+        if (up == null) return;
+        on.getInputMap().put(KeyStroke.getKeyStroke("UP"), "picker.up");
+        on.getActionMap().put("picker.up", action(up));
+    }
+
+    private static AbstractAction action(Runnable run)
+    {
+        return new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e)
+            {
+                run.run();
+            }
+        };
+    }
+
+    /** Up and Down from Find (`from` null) or a row: the keyboard to the next row, or back to Find above the first. */
+    private void move(AbstractButton from, int by)
+    {
+        List<AbstractButton> shown = rows();
+        int to = from == null ? 0 : shown.indexOf(from) + by;
+        if (to < 0) find.requestFocusInWindow();
+        if (to < 0 || to >= shown.size()) return;
+        AbstractButton row = shown.get(to);
+        row.requestFocusInWindow();
+        row.scrollRectToVisible(new java.awt.Rectangle(row.getSize()));
+        if (single) tick(nameOf(row), true);
+    }
+
+    /** The names chosen, in the rows' order; none for the none row. */
+    List<String> chosen()
+    {
+        List<String> out = new ArrayList<>();
+        for (List<String> group : groups) for (String name : group) if (ticked.contains(name)) out.add(name);
+        return out;
+    }
+
+    /** What the window answered: the names chosen, or null while none was (Cancel). */
+    List<String> answer()
+    {
+        return answer;
+    }
+
+    private void answer(List<String> names)
+    {
+        answer = names;
+        if (dialog != null) dialog.dispose();
+    }
+
+    /** In a window titled `title` over `owner`, at `where` for its size: the names chosen on OK, null on Cancel. */
+    public List<String> ask(Window owner, String title, Function<Dimension, Point> where)
+    {
+        laidOut();
+        dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
+        TrainControlUI.applyWindowIcon(dialog);
+        dialog.getContentPane().add(this, BorderLayout.CENTER);
+        dialog.getContentPane().add(buttons(dialog, prefix, () -> answer(chosen()), extra), BorderLayout.SOUTH);
+        if (caretInFind) dialog.addWindowListener(new java.awt.event.WindowAdapter()
+        {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e)
+            {
+                find.requestFocusInWindow();
+            }
+        });
+        show(dialog, where);
+        dialog = null;
+        return answer;
+    }
+
+    /** Centered over `owner`, on its screen's usable area. */
+    public static Function<Dimension, Point> over(Window owner)
+    {
+        return size ->
+        {
+            java.awt.GraphicsConfiguration screen = owner.getGraphicsConfiguration();
+            return within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
+                new Point(owner.getX() + (owner.getWidth() - size.width) / 2,
+                    owner.getY() + (owner.getHeight() - size.height) / 2), size);
+        };
+    }
+
+    /**
+     * Any number of `offered`, Find over them, in a plain list over `owner`; none on Cancel.  Information For's
+     * Another Locomotive... (FR-325).
+     */
+    public static List<String> several(Window owner, String prefix, String title, String explain, List<String> offered)
+    {
+        JDialog dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
+        TrainControlUI.applyWindowIcon(dialog);
+        DefaultListModel<String> model = new DefaultListModel<>();
+        JList<String> names = new JList<>(model);
+        JTextField typed = new JTextField(12);
+        names.setName(prefix + ".anotherList");
+        names.setVisibleRowCount(8);
+        names.setFont(UiStyle.TEXT_FONT);
+        typed.setName(prefix + ".anotherFind");
+        Set<String> kept = new LinkedHashSet<>();
+        Runnable keep = () ->
+        {
+            for (int i = 0; i < model.size(); i++) kept.remove(model.get(i));
+            kept.addAll(names.getSelectedValuesList());
+        };
+        Runnable filter = () ->
+        {
+            keep.run();
+            model.clear();
+            for (String name : offered) if (matches(name, typed.getText())) model.addElement(name);
+            for (int i = 0; i < model.size(); i++) if (kept.contains(model.get(i))) names.addSelectionInterval(i, i);
+        };
+        filter.run();
+        JScrollPane box = new JScrollPane(names);
+        box.setBorder(BorderFactory.createLineBorder(new Color(204, 204, 204)));
+        JLabel explanation = new JLabel(explain);
+        explanation.setFont(UiStyle.TEXT_FONT);
+        JPanel body = new JPanel(new BorderLayout(0, 6));
+        body.setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
+        body.add(explanation, BorderLayout.NORTH);
+        body.add(findRow(typed, filter), BorderLayout.CENTER);
+        body.add(box, BorderLayout.SOUTH);
+        boolean[] ok = {false};
+        dialog.getContentPane().add(body, BorderLayout.CENTER);
+        dialog.getContentPane().add(buttons(dialog, prefix, () -> ok[0] = true, null), BorderLayout.SOUTH);
+        show(dialog, size -> new Point(owner.getX() + 40, owner.getY() + 60));
+        List<String> out = new ArrayList<>();
+        if (ok[0])
+        {
+            keep.run();
+            out.addAll(offered);
+            out.retainAll(kept);
+        }
+        return out;
+    }
+
+    /** `wanted` moved to keep a window of `size` inside the screen's `bounds` less its taskbar and `insets`. */
+    public static Point within(java.awt.Rectangle bounds, java.awt.Insets insets, Point wanted, Dimension size)
+    {
+        int left = bounds.x + insets.left;
+        int top = bounds.y + insets.top;
+        int right = bounds.x + bounds.width - insets.right;
+        int bottom = bounds.y + bounds.height - insets.bottom;
+        return new Point(Math.max(left, Math.min(wanted.x, right - size.width)),
+            Math.max(top, Math.min(wanted.y, bottom - size.height)));
+    }
+
+    private static JButton button(String name, String text)
+    {
+        JButton out = UiStyle.button(new JButton(text));
+        out.setName(name);
+        return out;
+    }
+
+    /** `left` at the left, if any; OK and Cancel at the right, OK running `ok`, closing and the default. */
+    private static JPanel buttons(JDialog dialog, String prefix, Runnable ok, JButton left)
+    {
+        JButton yes = button(prefix + ".ok", I18n.t("ui.ok"));
+        JButton no = button(prefix + ".cancel", I18n.t("ui.cancel"));
+        yes.addActionListener(e ->
+        {
+            ok.run();
+            dialog.dispose();
+        });
+        no.addActionListener(e -> dialog.dispose());
+        dialog.getRootPane().setDefaultButton(yes);
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+            KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        JPanel okCancel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        okCancel.add(yes);
+        okCancel.add(no);
+        JPanel out = new JPanel(new BorderLayout());
+        out.setBorder(BorderFactory.createEmptyBorder(0, 14, 12, 14));
+        if (left != null) out.add(left, BorderLayout.WEST);
+        out.add(okCancel, BorderLayout.EAST);
+        return out;
+    }
+
+    /** Sizes, places and shows a modal window. */
+    private static void show(JDialog dialog, Function<Dimension, Point> where)
+    {
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialog.pack();
+        dialog.setLocation(where.apply(dialog.getSize()));
+        dialog.setVisible(true);
+    }
+}

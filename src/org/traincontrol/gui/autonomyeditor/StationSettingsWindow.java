@@ -59,6 +59,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.InfoMark;
+import org.traincontrol.gui.locomotive.LocomotivePicker;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.gui.widgets.HandPointer;
@@ -2301,8 +2302,19 @@ public final class StationSettingsWindow extends StationWindowBase
     /** Information for's pencil (FR-325): the trains the table answers for, picked in a window beside the table. */
     private void pickTrains()
     {
-        List<String> picked = new ChosenTrainsPicker(editor.placedLocomotives(), editor.allLocomotives(),
-            matrix.chosen()).ask(this, this::besideTheTable);
+        List<String> placed = editor.placedLocomotives();
+        List<String> others = new ArrayList<>(editor.allLocomotives());
+        others.removeAll(placed);
+        String another = I18n.t("autosetup.ui.trainsForAnother");
+        List<String> picked = new LocomotivePicker("trainsFor", false)
+            .prompt(AutonomyEditorPanel.wrappedAt(I18n.f("autosetup.ui.trainsForExplain", another), 270))
+            .none(I18n.t("autosetup.ui.trainsForGeneral"))
+            .group(I18n.t("autosetup.ui.trainsForPlaced"), placed)
+            .group(I18n.t("autosetup.ui.trainsForOthers"), Collections.emptyList())
+            .chosen(matrix.chosen())
+            .extra("trainsFor.another", another, owner -> LocomotivePicker.several(owner, "trainsFor",
+                I18n.t("autosetup.ui.trainsForAnotherTitle"), I18n.t("autosetup.ui.trainsForAnotherExplain"), others))
+            .ask(this, I18n.t("autosetup.ui.trainsForTitle"), this::besideTheTable);
         if (picked != null) trainsFor(picked);
     }
 
@@ -2316,7 +2328,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private java.awt.Point besideTheTable(Dimension size)
     {
         java.awt.GraphicsConfiguration screen = getGraphicsConfiguration();
-        return ChosenTrainsPicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
+        return LocomotivePicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
             new java.awt.Point(matrix.getLocationOnScreen().x - 16 - size.width,
                 matrix.informationLine().getLocationOnScreen().y), size);
     }
