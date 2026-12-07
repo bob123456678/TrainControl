@@ -480,8 +480,8 @@ Tab icons provided by Freepik.
             - The box where you type a guard signal's address, and the messages about a guard signal you picked or typed, now open over the guard signal window and carry its title.
             - `Station Settings` can now show what's allowed for the locomotives you pick: click the pencil beside `Information for`, over the table, to tick one or more.
             - Programs that use the Java API can now read and change `Station Settings`, guard signals and the autonomy settings, and save them, as the autonomy editor does.
-            - From the track diagram's `Station Settings`, `Pick on the diagram...` on the `Train Placement` tab, for where a train's tail reaches back to, now opens the autonomy editor on that station and waits for your click there.
-            - `Start Autonomous Operation`, `Execute Timetable` and `Return Home` now ask you to close the track diagram's `Station Settings` first, so no run starts while you are changing the setup.
+            - From the track diagram's right-click menu, or the `Train Placement` tab of its `Station Settings`, `Pick on the diagram...` for where a train's tail reaches back to now opens the autonomy editor on that station and waits for your click there.
+            - `Start Autonomous Operation`, `Execute Timetable`, `Return Home` and sending a train by hand now ask you to close the track diagram's `Station Settings` first, so no run starts while you are changing the setup.
         - Interface
             - The keys on the `Keyboard` tab are taller, with more room around each address number, and the `MM2`/`DCC` choice and the count buttons now sit at the bottom of the tab.
             - The track diagram now opens at the size you last chose in the `Layout` tab's size list.
