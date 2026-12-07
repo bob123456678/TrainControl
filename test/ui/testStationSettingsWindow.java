@@ -700,42 +700,48 @@ public class testStationSettingsWindow
         TileKey square = aStation();
         List<java.util.function.Supplier<Runnable>> doors = doorsIntoTheEditor(square);
         final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        String opensAutonomy = org.traincontrol.gui.Preference.EDIT_OPENS_AUTONOMY.key;
+        boolean had = TrainControlUI.getPrefs().getBoolean(opensAutonomy, false);
 
-        for (int i = 0; i < doors.size(); i++)
+        // Edit opens the autonomy editor here: the track editor's Cancel loads a new setup under the class's session
+        TrainControlUI.getPrefs().putBoolean(opensAutonomy, true);
+
+        try
         {
-            String typed = String.valueOf(40 + i);
-            StationSettingsWindow window = fromTheDiagramWithNoEditor();
-
-            try (Answering answering = Answering.start(message -> null))
+            for (int i = 0; i < doors.size(); i++)
             {
-                StationDoors.unfilter(window, "station.maxLength");
-                JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
-                Runnable press = doors.get(i).get();
-                Components.onTheEventThread(() -> { field.setText(typed); press.run(); return null; });
-                assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
-                    open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "door " + i + " opened no editor");
-                Components.settle();
-                assertEquals(storedLength(square), 40.0 + i,
-                    "door " + i + " lost the length typed");
+                String typed = String.valueOf(40 + i);
+                StationSettingsWindow window = fromTheDiagramWithNoEditor();
 
-                LayoutEditor opened = (LayoutEditor) Components.onTheEventThread(() -> open.get(ui));
-                Reflect.pressLater(LayoutEditor.class, opened, "cancelButtonActionPerformed");
-                assertTrue(Components.waitFor(() -> !opened.isDisplayable(), 15000), "Cancel did not close the editor");
-                Components.settle();
-                assertEquals(storedLength(square), 40.0 + i,
-                    "the editor's Cancel after door " + i + " lost the length typed");
-            }
-            finally
-            {
-                putAwayAHandOver(window);
+                try (Answering answering = Answering.start(message -> null))
+                {
+                    StationDoors.unfilter(window, "station.maxLength");
+                    JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+                    Runnable press = doors.get(i).get();
+                    Components.onTheEventThread(() -> { field.setText(typed); press.run(); return null; });
+                    assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                        open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "door " + i + " opened no editor");
+                    Components.settle();
+                    assertEquals(numberOf(session.getPointProperty(square, "maxTrainLength")), 40.0 + i,
+                        "door " + i + " lost the length typed");
+
+                    LayoutEditor opened = (LayoutEditor) Components.onTheEventThread(() -> open.get(ui));
+                    Reflect.pressLater(LayoutEditor.class, opened, "cancelButtonActionPerformed");
+                    assertTrue(Components.waitFor(() -> !opened.isDisplayable(), 15000), "Cancel did not close the editor");
+                    Components.settle();
+                    assertEquals(numberOf(session.getPointProperty(square, "maxTrainLength")), 40.0 + i,
+                        "the editor's Cancel after door " + i + " lost the length typed");
+                }
+                finally
+                {
+                    putAwayAHandOver(window);
+                }
             }
         }
-    }
-
-    /** The length stored for `square` in the setup loaded now: the track editor's Cancel loads a new one. */
-    private static double storedLength(TileKey square) throws Exception
-    {
-        return numberOf(Components.onTheEventThread(() -> ui.getAutonomySession().getPointProperty(square, "maxTrainLength")));
+        finally
+        {
+            TrainControlUI.getPrefs().putBoolean(opensAutonomy, had);
+        }
     }
 
     /** Opens the editor by `door` over the track diagram's Station Settings: once it shows, only its own can show. */
