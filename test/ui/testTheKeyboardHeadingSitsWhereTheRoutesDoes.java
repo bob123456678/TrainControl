@@ -283,7 +283,7 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
      * the page's bottom (FR-318); a hovered or pressed range on the lower row keeps the line above it (MT-1170).
      *
      * MUTATION: give `AccessoryKeyboard`'s range buttons their content area and border back, or drop the strip's
-     * painting, or the line `RangeBar` draws again after a hover fill, and this fails.
+     * painting, or the line `RangeBar` draws again after a hover fill (over the chosen range too), and this fails.
      */
     @Test
     public void testTheRangesAreOneBarWithTheChosenOneFilled() throws Exception
@@ -363,6 +363,24 @@ public class testTheKeyboardHeadingSitsWhereTheRoutesDoes extends support.Settin
                 assertEquals(px[0], px[1], "an unchosen range's " + (pressed ? "pressed" : "hover") + " fill is not the Presets pills' one");
                 assertEquals(px[2], SegmentedControl.themeColor(java.awt.Color.GRAY, "Component.borderColor").getRGB() & 0xFFFFFF, "a " + (pressed ? "pressed" : "hovered") + " range's top line is not the outline color (MT-1170)");
             }
+
+            Components.press(keys.tab(13));
+            Components.settle();
+
+            int[] top = Components.onTheEventThread(() ->
+            {
+                javax.swing.AbstractButton b = keys.tab(13);
+
+                b.getModel().setRollover(true);
+
+                int edge = paintBar(b.getParent()).getRGB(b.getX() + 4, b.getY()) & 0xFFFFFF;
+
+                b.getModel().setRollover(false);
+
+                return new int[] {edge};
+            });
+
+            assertEquals(top[0], SegmentedControl.accent().getRGB() & 0xFFFFFF, "a line crosses the chosen range, hovered");
 
             return null;
         });

@@ -712,7 +712,8 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
      * A guard's address warns as a switch only where a switch is drawn at it on some page, an excluded page too; an
      * address nothing draws does not (MT-1158).
      *
-     * MUTATION: in `AutonomySession.isSwitchAddress`, return true for an address with no square, and this fails.
+     * MUTATION: in `AutonomySession.isSwitchAddress`, return true for an address with no square, drop `isUncoupler`, or
+     * match a three-way at its own address only, and this fails.
      */
     @Test
     public void testOnlyADrawnSwitchWarnsAsAGuard() throws IOException
@@ -720,6 +721,8 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         LayoutDiagram second = secondPage();
 
         Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_LEFT, 3, 1, 0, 77, 77);
+        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.UNCOUPLER, 4, 1, 0, 80, 80);
+        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_THREE, 5, 1, 0, 90, 180);
         Diagrams.wireAccessories(Arrays.asList(second));
         session.open(Arrays.asList(runOfTrack(), second));
 
@@ -732,6 +735,9 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         assertTrue(warns.test(77), "a switch drawn only on an excluded page did not warn");
         assertFalse(warns.test(78), "an address drawn nowhere warned as a switch");
+        assertTrue(warns.test(80), "an uncoupler drawn at the address did not warn");
+        assertTrue(warns.test(91), "a three-way's second address did not warn");
+        assertFalse(warns.test(92), "the address past a three-way's second one warned");
     }
 
     /** The name the builder generated for the Point with this s88, as a running Layout would call it. */
