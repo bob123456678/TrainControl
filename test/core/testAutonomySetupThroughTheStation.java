@@ -358,22 +358,54 @@ public class testAutonomySetupThroughTheStation
 
         assertNotNull(turnout, "precondition: test_layout draws a switch");
         String label = new GuardSignal(turnout.getAddress(), turnout.getProtocol(), null).label();
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+        final LayoutDiagramComponent drawn = turnout;
+        List<String> logged = loggedWhile(() -> b.addExitGuard(drawn.getAddress(), drawn.getProtocol()));
+
+        assertTrue(b.getExitGuards().contains(label), "the guard on the switch was not kept: " + b.getExitGuards());
+        assertTrue(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "no warning in " + logged);
+    }
+
+    /** What the station logs while this runs. */
+    private static List<String> loggedWhile(Runnable action)
+    {
         List<String> logged = new ArrayList<>();
         java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
         java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
 
         try
         {
-            AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
-            b.addExitGuard(turnout.getAddress(), turnout.getProtocol());
-
-            assertTrue(b.getExitGuards().contains(label), "the guard on the switch was not kept: " + b.getExitGuards());
-            assertTrue(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "no warning in " + logged);
+            action.run();
         }
         finally
         {
             java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
+
+        return logged;
+    }
+
+    /**
+     * A switch that is only in the accessory list, drawn on no page, is a guard with no warning (MT-1158).
+     *
+     * MUTATION: in `AutonomySession.isSwitchAddress`, answer true for a listed switch, and a warning is logged.
+     */
+    @Test
+    public void testAListedSwitchDrawnNowhereIsNoWarning() throws Exception
+    {
+        int address = 987;
+        Accessory.accessoryDecoderType mm2 = Accessory.accessoryDecoderType.MM2;
+
+        station.getAccessoryState(address, mm2);
+
+        assertTrue(station.getAccessoryByAddressIfPresent(address, mm2).isSwitch(), "precondition: no listed switch");
+
+        AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
+        String label = new GuardSignal(address, mm2, null).label();
+        List<String> logged = loggedWhile(() -> b.addExitGuard(address, mm2));
+
+        assertTrue(b.getExitGuards().contains(label), "the guard was not kept");
+        assertFalse(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "a switch drawn nowhere was warned about: " + logged);
     }
 
     /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter, and others. */

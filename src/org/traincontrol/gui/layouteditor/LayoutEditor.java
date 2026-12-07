@@ -2838,7 +2838,7 @@ public class LayoutEditor extends PositionAwareJFrame
                     {
                         rememberAutonomy(autonomy);
                         if (autonomy.isSwitchAddress(new AutonomyCompanionStore.GuardSignal(lc.getAddress(), lc.getProtocol(),
-                            null), parent.getModel()))
+                            null)))
                         {
                             JOptionPane.showMessageDialog(this, I18n.f("autosetup.ui.warnGuardFollowsASwitch", lc.getAddress()
                                 + Accessory.getProtocolStringForName(lc.getProtocol().name())));

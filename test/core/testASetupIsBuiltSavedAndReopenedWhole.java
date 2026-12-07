@@ -708,6 +708,32 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     }
 
 
+    /**
+     * A guard's address warns as a switch only where a switch is drawn at it on some page, an excluded page too; an
+     * address nothing draws does not (MT-1158).
+     *
+     * MUTATION: in `AutonomySession.isSwitchAddress`, return true for an address with no square, and this fails.
+     */
+    @Test
+    public void testOnlyADrawnSwitchWarnsAsAGuard() throws IOException
+    {
+        LayoutDiagram second = secondPage();
+
+        Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_LEFT, 3, 1, 0, 77, 77);
+        Diagrams.wireAccessories(Arrays.asList(second));
+        session.open(Arrays.asList(runOfTrack(), second));
+
+        java.util.function.IntPredicate warns = address -> session.isSwitchAddress(new org.traincontrol.automationui
+            .AutonomyCompanionStore.GuardSignal(address, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null));
+
+        assertTrue(warns.test(77), "a switch drawn at the address did not warn");
+
+        session.setPageExcluded("second", true);
+
+        assertTrue(warns.test(77), "a switch drawn only on an excluded page did not warn");
+        assertFalse(warns.test(78), "an address drawn nowhere warned as a switch");
+    }
+
     /** The name the builder generated for the Point with this s88, as a running Layout would call it. */
     private String pointName(int s88)
     {

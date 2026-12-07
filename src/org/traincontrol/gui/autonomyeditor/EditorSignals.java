@@ -107,6 +107,8 @@ final class EditorSignals
         final DefaultListModel<String> model = new DefaultListModel<>();
         final RemovableList list = new RemovableList(model);
         final JLabel heading = new JLabel();
+        // Top, so the shorter sentence leaves its spare height below it and not above (MT-1182)
+        heading.setVerticalAlignment(javax.swing.SwingConstants.TOP);
 
         final JButton byClick = UiStyle.button(new JButton(I18n.t("autosetup.ui.optionClickSignal")));
         final JButton byAddress = UiStyle.button(new JButton(I18n.t("autosetup.ui.optionSignalAddress")));
@@ -425,8 +427,7 @@ final class EditorSignals
             String why = addGuardSignal(guard, station, signal, false);
             any |= why == null;
             if (why != null) trouble.add(why);
-            else if (editor.session.isSwitchAddress(signal, editor.parentWindow() == null ? null
-                : editor.parentWindow().getModel())) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
+            else if (editor.session.isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
         if (any) editor.refresh();
         if (!trouble.isEmpty()) popUpOver(window, String.join("\n", trouble));

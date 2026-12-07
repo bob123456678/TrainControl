@@ -517,7 +517,7 @@ public final class AutonomySetup
                     : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
                 GuardSignal guard = s.typedGuard(address, protocol);
                 refuse(s.addGuard(tile(s), entry, guard));
-                if (host.model() != null && s.isSwitchAddress(guard, host.model()))
+                if (host.model() != null && s.isSwitchAddress(guard))
                 {
                     host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
                 }

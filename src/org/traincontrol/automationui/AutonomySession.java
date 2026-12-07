@@ -4143,16 +4143,10 @@ public class AutonomySession
             : new GuardSignal(component.getAddress(), component.getProtocol(), square);
     }
 
-    /** Whether a guard's address is a switch on any page or in the accessory list, which the guard throws (FR-326). */
-    public boolean isSwitchAddress(GuardSignal guard, org.traincontrol.model.ViewListener model)
+    /** Whether a switch or uncoupler is drawn at a guard's address on any page, which the guard throws (FR-326). */
+    public boolean isSwitchAddress(GuardSignal guard)
     {
-        if (squaresOf(guard).stream().map(this::componentOn).anyMatch(c -> c != null && (c.isSwitch() || c.isUncoupler())))
-        {
-            return true;
-        }
-        Accessory listed = model == null ? null : model.getAccessoryByName(Accessory.accessoryTypeToPrettyString(
-            Accessory.accessoryType.SWITCH) + " " + guard.address + Accessory.getProtocolStringForName(guard.protocol.name()));
-        return listed != null && listed.isSwitch();
+        return squaresOf(guard).stream().map(this::componentOn).anyMatch(c -> c != null && (c.isSwitch() || c.isUncoupler()));
     }
 
     /** Every square on any page whose accessory has a guard's address and protocol, page by page (FR-326). */
