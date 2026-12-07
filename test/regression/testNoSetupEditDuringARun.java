@@ -1470,13 +1470,13 @@ public class testNoSetupEditDuringARun
      *
      * MUTATION: in `startAutonomyActionPerformed`, gray Return Home after the run's thread starts again, or drop the
      * `refreshReturnHomeButton` its refusal posts, the `startPending = false` before it, or `startPending` from
-     * `paintReturnHomeFromTheAnswer`; or in `executeTimetableActionPerformed`, gray Start in the timetable thread's
+     * `paintReturnHomeFromTheAnswer`, or clear it only on the paths that started nothing; or in `executeTimetableActionPerformed`, gray Start in the timetable thread's
      * posted turn again.
      */
     @Test
     public void testTheOtherRunButtonsGrayWhenARunIsDecided() throws Exception
     {
-        final boolean[] seen = new boolean[6];
+        final boolean[] seen = new boolean[7];
 
         onAPoweredWindow(ui ->
         {
@@ -1522,6 +1522,20 @@ public class testNoSetupEditDuringARun
                     seen[1] = ui.getModel().getAutoLayout().isStagingInProgress();
                 });
                 assertTrue(released.await(30, java.util.concurrent.TimeUnit.SECONDS), "precondition: the hold did not end");
+                assertTrue(Settle.until(control(ui, "gracefulStop")::isEnabled, 10000), "precondition: the run did not start");
+                final java.lang.reflect.Field pending = Reflect.field(TrainControlUI.class, "startPending");
+                seen[6] = Settle.until(() ->
+                {
+                    try
+                    {
+                        return !pending.getBoolean(ui);
+                    }
+                    catch (IllegalAccessException e)
+                    {
+                        return false;
+                    }
+                }, 10000);
+                stop(ui);
             }
             finally
             {
@@ -1551,6 +1565,7 @@ public class testNoSetupEditDuringARun
         assertFalse(seen[3], "Start was still offered once Execute Timetable had claimed its run");
         assertTrue(seen[4], "Return Home stayed grayed after Start was refused");
         assertFalse(seen[5], "a refresh lit Return Home while Start's worker waited to claim");
+        assertTrue(seen[6], "Start still held Return Home gray once its run was under way");
     }
 
     /**

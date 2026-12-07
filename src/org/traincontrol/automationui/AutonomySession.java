@@ -4146,7 +4146,10 @@ public class AutonomySession
     /** Whether a switch or uncoupler is drawn at a guard's address on any page, which the guard throws (FR-326). */
     public boolean isSwitchAddress(GuardSignal guard)
     {
-        return squaresOf(guard).stream().map(this::componentOn).anyMatch(c -> c != null && (c.isSwitch() || c.isUncoupler()));
+        java.util.function.Predicate<LayoutDiagramComponent> throwing = c -> c != null && (c.isSwitch() || c.isUncoupler());
+        return squaresOf(guard).stream().map(this::componentOn).anyMatch(throwing) || guard.address > 0
+            && pages.stream().flatMap(page -> page.getAll().stream()).filter(throwing)
+                .anyMatch(c -> c.answersToAccessoryAddress(guard.address, guard.protocol));
     }
 
     /** Every square on any page whose accessory has a guard's address and protocol, page by page (FR-326). */
