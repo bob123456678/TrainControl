@@ -277,7 +277,7 @@ public class testTheRefusalsAreAskedAtTheDoors
      * doors in the other two files send through the one door that asks it. The editor is asked as one open OR on its
      * way: Edit Layout posts the editor's build, and a send queued ahead of it would find no editor and run under it.
      *
-     * MUTATION: take any of the three out of `whyNoTrainMayBeSent`, or send from a hand door past the one door, and
+     * MUTATION: take any of the three out of `whyNoTrainMayBeSent` (the editor through `whyEditingHoldsARun`), or send from a hand door past the one door, and
      * this fails.
      */
     @Test
@@ -285,11 +285,14 @@ public class testTheRefusalsAreAskedAtTheDoors
     {
         String gate = code("static String whyNoTrainMayBeSent(TrainControlUI ui");
 
-        for (String asked : new String[] {"anEditorIsOpenOrOnItsWay()", "whyAutonomyStartIsRefused()", "whyAHandSendIsRefused()",
+        for (String asked : new String[] {"whyEditingHoldsARun(ui)", "whyAutonomyStartIsRefused()", "whyAHandSendIsRefused()",
             "getPowerState()"})
         {
             assertTrue(gate.contains(asked), "the one gate every sending door asks no longer asks " + asked);
         }
+
+        assertTrue(code("static String whyEditingHoldsARun(TrainControlUI ui").contains("anEditorIsOpenOrOnItsWay()"),
+            "the gate's editing question no longer asks anEditorIsOpenOrOnItsWay()");
 
         String editor = code("boolean anEditorIsOpenOrOnItsWay(");
 
