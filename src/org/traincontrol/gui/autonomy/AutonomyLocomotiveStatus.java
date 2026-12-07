@@ -46,20 +46,10 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     private final TrainControlUI parent;
     
     /**
-     * Creates new form AutonomyLocomotiveStatus
+     * A card drawn without its routes: the caller runs findPaths off the event thread and hands the answer back through
+     * updateState, as the card never searches on the event thread (OB-572).
      */
     public AutonomyLocomotiveStatus(Locomotive loc, TrainControlUI parent)
-    {
-        this(loc, parent, false);
-    }
-
-    /**
-     * @param deferSearch true to skip the route search this normally does while being built.  The search is
-     * synchronized on the Layout and walks the whole graph, so doing it per panel while the list is rebuilt can block
-     * the event thread on a monitor a driving thread holds.  A caller passing true promises to call findPaths off the
-     * event thread and hand the result back through updateState.
-     */
-    public AutonomyLocomotiveStatus(Locomotive loc, TrainControlUI parent, boolean deferSearch)
     {
         this.parent = parent;
         this.control = parent.getModel();
@@ -73,9 +63,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
         explainOnHover();
 
-        // With the search deferred, the panel is drawn from what is known without walking the graph -
-        // name, station, direction - and its route list is filled in when the worker returns.
-        updateState(loc, null, deferSearch);
+        updateState(loc, null);
         
         Font font = new Font("Arial Unicode MS", Font.PLAIN, 12); 
         if (font.canDisplay('\u23F8'))
@@ -149,15 +137,18 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
      * Layout and searches it whole, once per locomotive panel, and on the EDT that stalls the interface and can block
      * on a monitor a driving thread holds.  Touches no Swing state.
      *
-     * @return the paths worth showing, or null when the layout is busy and the list is not shown
+     * @return the paths worth showing, or null when it did not search (see wouldSearch)
      */
     public List<List<Edge>> findPaths()
     {
-        if (layout == null || locomotive == null) return null;
+        return wouldSearch() ? withoutGoingNowhere(layout.getPossiblePaths(locomotive, true)) : null;
+    }
 
-        if (layout.isAutoRunning() || layout.getLocomotiveLocation(locomotive) == null) return null;
-
-        return withoutGoingNowhere(layout.getPossiblePaths(locomotive, true));
+    /** Whether findPaths would search now: the layout standing by, with this train on it.  Takes no lock. */
+    private boolean wouldSearch()
+    {
+        return layout != null && locomotive != null && !layout.isAutoRunning()
+            && layout.getLocomotiveLocation(locomotive) != null;
     }
 
     public Locomotive getLocomotive()
@@ -170,10 +161,16 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         return this.layout;
     }
 
-    /** A search's answer, dropped when this card has gone to another running layout since the search began. */
-    public void updateState(Locomotive someLoc, List<List<Edge>> found, boolean haveFound, Layout searchedOn)
+    /**
+     * A search's answer, dropped when this card has gone to another running layout since the search began; whether the
+     * card wants another: no answer, and findPaths would search now.
+     */
+    public boolean updateState(Locomotive someLoc, List<List<Edge>> found, Layout searchedOn)
     {
-        if (searchedOn == this.layout) updateState(someLoc, found, haveFound);
+        if (searchedOn != this.layout) return false;
+
+        updateState(someLoc, found);
+        return found == null && wouldSearch();
     }
 
     /** Shows the train on this running layout as a new card would (OB-460); the caller's search fills the routes. */
@@ -182,7 +179,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         this.layout = running;
         this.locName.setText(locomotive.getName());
         this.availablePathScroll.getViewport().setViewPosition(new java.awt.Point());
-        updateState(locomotive, null, true);
+        updateState(locomotive, null);
     }
 
     /** The station badge in white on the color; the border only when its color changes, as each set repaints it. */
@@ -198,20 +195,12 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         }
     }
 
-    /** Refreshes the available routes shown in the UI */
-    public void updateState(Locomotive someLoc)
-    {
-        updateState(someLoc, null, false);
-    }
-
     /**
-     * @param found paths already worked out by findPaths, or null to search here
-     * @param haveFound whether {@code found} is to be used as it stands rather than searched for
-     *        here.  Callers that ran findPaths pass {@code found != null}, because findPaths answers
-     *        null when it did not search at all; the deferred build passes true with a null found,
-     *        which is "no answer, and do not go and get one".
+     * Draws the card on the event thread; never searches there (OB-572).
+     *
+     * @param found paths worked out by findPaths off the event thread, or null for no answer: the card waits for one
      */
-    public void updateState(Locomotive someLoc, List<List<Edge>> found, boolean haveFound)
+    public void updateState(Locomotive someLoc, List<List<Edge>> found)
     {
         // We only need to update if the callback corresponding to our locomotive was fired
         if (someLoc == null || someLoc.equals(locomotive))
@@ -301,24 +290,13 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             // Layout is standing by.  Show the list.
             else
             {                
-                // Already searched, if somebody did it off the EDT; this is the fallback for callers with no worker.
-                //
-                // haveFound means "the caller has an answer, do not search".  It is NOT "the caller called findPaths",
-                // which returns null when it did not search (layout running, locomotive not on the graph): a null
-                // stamped as an answer reads as "searched, found nothing", prints "no available paths" and latches,
-                // since nothing repaints after the run ends.  The deferred build has no answer AND wants none yet, so
-                // it is haveFound with a null found and must not search.
-                // true -> Only include unique starts/end pairs
-                List<List<Edge>> answer = haveFound ? found
-                    : withoutGoingNowhere(layout.getPossiblePaths(locomotive, true));
-
                 // Paths found off the event thread for a train now on no square are not offered; one from a square it
                 // has since left is refused when sent.
-                this.paths = answer == null || at == null ? new LinkedList<>() : answer;
+                this.paths = found == null || at == null ? new LinkedList<>() : found;
 
-                // The deferred build's "no answer yet": the second line waits for the search rather than say "no
-                // paths", with a reason to hover for, of a train that may have some.
-                final boolean noAnswerYet = haveFound && found == null;
+                // No answer yet: the second line waits for the search rather than say "no paths", with a reason to
+                // hover for, of a train that may have some.
+                final boolean noAnswerYet = found == null;
                 final Point start = layout.getTimetableStartingPoint(locomotive);
 
                 if (!this.paths.isEmpty())
