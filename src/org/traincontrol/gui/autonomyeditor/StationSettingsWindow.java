@@ -137,7 +137,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** Whether the last pack was for several squares; the width is kept only while that stays so. */
     private Boolean packedSeveral;
     /** The width the window fitted at, the least a drag may leave it, so the form is never cut (D400). */
-    private int leastWidth;
+    private volatile int leastWidth;
 
     /** Each row's (i), by the row's name, whose flyover follows the value. */
     private final Map<String, JLabel> marks = new LinkedHashMap<>();
