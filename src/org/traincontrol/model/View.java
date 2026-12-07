@@ -52,12 +52,12 @@ public interface View
     public void autonomyLocomotiveDeleted(String name);
 
     /**
-     * Follows a route's new id into the autonomy setup's activation lists, in every configuration (OB-577).
+     * Follows a route's new id into an open route editor and the autonomy setup, in every configuration (OB-577).
      *
      * @param from the old id
      * @param to the new id
      */
-    public void autonomyRouteRenumbered(int from, int to);
+    public void routeRenumbered(int from, int to);
     
     /**
      * Regenerates the layout display

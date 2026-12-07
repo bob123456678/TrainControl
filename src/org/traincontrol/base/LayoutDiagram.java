@@ -705,8 +705,14 @@ public class LayoutDiagram
     {
         renumber(this.getAll(), from, to);
         boolean local = !this.unreadable && this.url != null && this.url.startsWith("file:");
-        if (!local || !Files.isRegularFile(getFilePath())) return;
-        String[] lines = new String(Files.readAllBytes(getFilePath()), java.nio.charset.StandardCharsets.UTF_8)
+        if (local) renumberRouteSquaresIn(getFilePath(), from, to);
+    }
+
+    /** The same in a page file, every other byte as it was (ISO-8859-1 maps each byte to one char and back). */
+    public static void renumberRouteSquaresIn(Path file, int from, int to) throws IOException
+    {
+        if (!Files.isRegularFile(file)) return;
+        String[] lines = new String(Files.readAllBytes(file), java.nio.charset.StandardCharsets.ISO_8859_1)
             .split("(?<=\n)", -1);
         boolean route = false;
         int named = -1;
@@ -726,9 +732,9 @@ public class LayoutDiagram
             else if ((".artikel=" + from).equals(key)) named = i;
         }
         if (!changed) return;
-        final byte[] bytes = String.join("", lines).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        backUpOnce(getFilePath());
-        Util.writeAtomically(getFilePath().toFile(), out -> out.write(bytes));
+        final byte[] bytes = String.join("", lines).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        backUpOnce(file);
+        Util.writeAtomically(file.toFile(), out -> out.write(bytes));
     }
 
     /** Gives these squares naming route `from` the id `to`: a page's, or an editor's undo step. */

@@ -1407,18 +1407,20 @@ public class AutonomyCompanionStore
         return named;
     }
 
+    /** One list; an entry already naming `to` names a deleted route (the database refused a taken id) and goes. */
     private static boolean renumberRouteIn(JSONObject configuration, int from, int to)
     {
         JSONObject globals = configuration == null ? null : configuration.optJSONObject("globals");
         JSONArray ids = globals == null ? null : globals.optJSONArray("activateRouteIDs");
-        boolean named = false;
-        for (int i = 0; ids != null && i < ids.length(); i++)
+        boolean changed = false;
+        for (int i = ids == null ? -1 : ids.length() - 1; i >= 0; i--)
         {
-            if (ids.optInt(i, -1) != from) continue;
-            ids.put(i, to);
-            named = true;
+            if (ids.optInt(i, -1) == to) ids.remove(i);
+            else if (ids.optInt(i, -1) == from) ids.put(i, to);
+            else continue;
+            changed = true;
         }
-        return named;
+        return changed;
     }
 
     /**

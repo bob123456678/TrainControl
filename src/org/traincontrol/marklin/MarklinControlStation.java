@@ -4352,7 +4352,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
         }
         // And the setup, which the window holds
-        if (this.view != null) this.view.autonomyRouteRenumbered(oldId, newId);
+        if (this.view != null) this.view.routeRenumbered(oldId, newId);
         return true;
     }
     

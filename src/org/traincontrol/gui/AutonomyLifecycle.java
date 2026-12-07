@@ -586,22 +586,27 @@ public final class AutonomyLifecycle
         });
     }
 
-    /** A route's new id into an open editor's snapshots and the setup's activation lists, open or not (OB-577). */
+    /** A route's new id into the setup's activation lists, open, on disk, or in a folder held at the start (OB-577). */
     void repairAutonomyRoute(int from, int to)
     {
         AutonomySession session = ui.autonomySession;
-        String path = ui.localLayoutPath();
-        if (ui.openEditor != null && ui.openEditor.isDisplayable()) ui.openEditor.routeRenumbered(from, to);
+        String path = session == null ? ui.localLayoutPath() : null;
+        String held = session == null ? ui.heldLayoutFolder() : null;
         try
         {
-            // No session: the file, without building one (OB-062)
-            if (session == null && path != null && !path.isEmpty())
-            {
-                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to);
-            }
-            else if (session != null && session.exists() && session.getStore().routeRenumbered(from, to))
+            if (session != null && session.exists() && session.getStore().routeRenumbered(from, to))
             {
                 session.getStore().save();
+            }
+            // No session: the files, without building one (OB-062)
+            if (path != null && !path.isEmpty()) AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to);
+            if (held == null) return;
+            AutonomyCompanionStore.renumberRouteOnDisk(new File(held), from, to);
+            // And its pages, which the station's stand in for
+            File[] pages = new File(held, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
+            for (File page : pages == null ? new File[0] : pages)
+            {
+                org.traincontrol.base.LayoutDiagram.renumberRouteSquaresIn(page.toPath(), from, to);
             }
         }
         catch (Exception e)
