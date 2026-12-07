@@ -1216,9 +1216,8 @@ public class testBothProtectingSignalsAreThrown
     }
 
     /**
-     * A station reached from both ends, `near` at its west end and `far` at its east, both its exit guards (Adam,
-     * 2026-12-06): a train arriving from the east passes `far` on GREEN, held by its route, and both are RED once it
-     * stands there.
+     * A station reached from both ends, `near` at its west end and `far` at its east, both its exit guards: a train
+     * arriving from the east passes `far` on GREEN, held by its route, and both are RED once it stands there.
      *
      * MUTATION: let protection turn red a signal a path holds green, and this fails.
      */
