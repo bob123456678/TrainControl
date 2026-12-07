@@ -1831,14 +1831,10 @@ public class Layout
     private int claims;
 
     /**
-     * Claims the railway in one step: false while a run, a train or (unless `staging`) a staging flow holds it.  A run's
-     * claim sets `running`, so a graceful stop counts from then on; a staging flow claims to plan, then its run.
+     * Claims the railway in one step: 0 while a run, a train or (unless `staging`) a staging flow holds it.  A run's
+     * claim sets `running`, so a graceful stop counts from then on, and is numbered for the door's run to take up
+     * (OB-576); a staging flow claims to plan (-1), then its run.
      */
-    public boolean claimRun(boolean staging)
-    {
-        return this.claimTheRun(staging) != 0;
-    }
-    /** claimRun's claim, numbered for the door's run to take up (OB-576); 0 where refused, -1 for a staging plan. */
     public int claimTheRun(boolean staging)
     {
         synchronized (this.stopLock)

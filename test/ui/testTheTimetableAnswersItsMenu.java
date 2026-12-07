@@ -511,7 +511,7 @@ public class testTheTimetableAnswersItsMenu
      * is sent, Start comes back, Graceful Stop is grayed and nothing is said.  The hook holds the run's thread there
      * until the stop's worker is done.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal, and drop the
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimTheRun` and its refusal, and drop the
      * `gracefulStops` comparison in `executeTimetableInternal`: the train goes.
      */
     @Test

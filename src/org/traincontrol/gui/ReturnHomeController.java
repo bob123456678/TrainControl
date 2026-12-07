@@ -73,7 +73,7 @@ final class ReturnHomeController extends SettledQuestion
         final Layout layout = this.ui.getModel().getAutoLayout();
 
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
-        if (this.ui.isAutonomyBusy() || !layout.claimRun(true))
+        if (this.ui.isAutonomyBusy() || layout.claimTheRun(true) == 0)
         {
             JOptionPane.showMessageDialog(asked,
                 describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));

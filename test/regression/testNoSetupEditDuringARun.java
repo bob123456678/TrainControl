@@ -1572,8 +1572,8 @@ public class testNoSetupEditDuringARun
      * A Graceful Stop pressed as soon as Start offers it is obeyed: the run is claimed before the stop is offered, so
      * the stop counts.
      *
-     * MUTATION: in `startAutonomyActionPerformed`, take out the `claimRun` and its refusal: `runLocomotives` then claims
-     * on the run's thread.
+     * MUTATION: in `startAutonomyActionPerformed`, take out the `claimTheRun` and its refusal: `runLocomotives` then
+     * claims on the run's thread.
      */
     @Test
     public void testAGracefulStopPressedAsTheRunStartsIsObeyed() throws Exception
@@ -1584,7 +1584,7 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Execute Timetable: its run is claimed on the event thread before the stop is offered.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimRun` and its refusal, and drop the
+     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimTheRun` and its refusal, and drop the
      * `gracefulStops` comparison in `executeTimetableInternal`: `executeTimetable` then claims on the timetable's thread.
      */
     @Test
@@ -1596,7 +1596,7 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Return Home: its run is claimed in the gate's turn that offers the stop, after the plan.
      *
-     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimRun(true)` to just before
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimTheRun(true)` to just before
      * `executeTimetable`, and drop the `gracefulStops` comparison in `executeTimetableInternal`.
      */
     @Test
@@ -1686,7 +1686,7 @@ public class testNoSetupEditDuringARun
             inStartsGap(ui, () ->
             {
                 railway.stopGracefully();
-                claimed[0] = railway.claimRun(false);
+                claimed[0] = railway.claimTheRun(false) != 0;
             });
             assertTrue(claimed[0], "precondition: another door could not claim the railway after the stop");
             // A train's thread counts itself once it runs, so one the run set off is given the time to show
@@ -1878,7 +1878,7 @@ public class testNoSetupEditDuringARun
      * Start is refused where another door claims the railway after Start's busy check: the check and the claim are one
      * step, in the railway, so no second run starts over the first, and Start says why as before.
      *
-     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimRun` answers.
+     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimTheRun` answers.
      */
     @Test
     public void testStartIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
@@ -1891,7 +1891,7 @@ public class testNoSetupEditDuringARun
      * The same for Return Home, refused at the press itself, before any plan is made: its busy check and its claim are
      * one step too.
      *
-     * MUTATION: in `ReturnHomeController.requestReturnToHome`, ignore what `claimRun` answers at the press.
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, ignore what `claimTheRun` answers at the press.
      */
     @Test
     public void testReturnHomeIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
@@ -1904,7 +1904,7 @@ public class testNoSetupEditDuringARun
      * The same for Execute Timetable, refused as its busy check refuses: its claim on the event thread is one step with
      * the railway's own check.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, ignore what `claimRun` answers.
+     * MUTATION: in `executeTimetableActionPerformed`, ignore what `claimTheRun` answers.
      */
     @Test
     public void testExecuteTimetableIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
@@ -1925,7 +1925,7 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * Presses `handler` with the railway's stop lock held; once the press waits for it in `claimRun`, past its busy
+     * Presses `handler` with the railway's stop lock held; once the press waits for it in `claimTheRun`, past its busy
      * check, another door claims the railway there.  The press must start no train and say `why`; `atThePress`, while
      * the press still holds the event thread, where a worker's word could only come after it.
      */
@@ -1942,7 +1942,7 @@ public class testNoSetupEditDuringARun
             holding(railway, () ->
             {
                 claimed[0] = Settle.until(() -> waitingAtTheClaim() != null, 5000);
-                claimed[1] = railway.claimRun(false);
+                claimed[1] = railway.claimTheRun(false) != 0;
             });
             SwingUtilities.invokeLater(() ->
             {

@@ -180,7 +180,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run over a run is refused in the railway itself: a second Start, or a timetable, starts no second thread per
      * train and says to wait.
      *
-     * MUTATION: in `Layout.claimRun`, take out the `return false`.
+     * MUTATION: in `Layout.claimTheRun`, take out the `return 0`.
      */
     @Test
     public void testARunOverARunIsRefused() throws Exception
@@ -250,7 +250,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * No run starts while Return Home plans: its claim holds the railway from the press, so a Start, or a timetable
      * with no door, that passed the window's busy check meanwhile is refused.
      *
-     * MUTATION: in `Layout.claimRun`, take out `|| this.stagingInProgress && !staging`.
+     * MUTATION: in `Layout.claimTheRun`, take out `|| this.stagingInProgress && !staging`.
      */
     @Test
     public void testNoRunStartsWhileReturnHomePlans() throws Exception
@@ -259,8 +259,8 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         try
         {
-            assertTrue(layout.claimRun(true), "precondition: Return Home could not claim the railway");
-            assertFalse(layout.claimRun(false), "Start claimed the railway while Return Home planned");
+            assertTrue(layout.claimTheRun(true) != 0, "precondition: Return Home could not claim the railway");
+            assertFalse(layout.claimTheRun(false) != 0, "Start claimed the railway while Return Home planned");
             layout.runLocomotives();
             assertFalse(layout.isAutoRunning(), "a run started while Return Home planned: " + tail());
         }
