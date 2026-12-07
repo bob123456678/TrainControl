@@ -139,6 +139,65 @@ public class testTheMainWindowIsBuiltOnTheEventThread
         }
     }
 
+    /**
+     * A shared test helper builds the main window's content (`setViewListener`) on the event thread, as the application
+     * does: off it the call holds the AWT tree lock while the event thread's resize holds a selector's monitor, and
+     * the start-up hangs (a 3600 s hang in a battery).  Each call in test/support sits inside `onTheEventThread` or
+     * `invokeAndWait`.
+     *
+     * MUTATION: call `setViewListener` in `FrozenEditor.window` or `SandboxedWindow.openWindow` on the test's own
+     * thread and this fails.
+     */
+    @Test
+    public void testSharedHelpersCallSetViewListenerOnTheEventThread() throws Exception
+    {
+        List<String> off = new ArrayList<>();
+        int calls = 0;
+
+        for (java.io.File f : new java.io.File("test/support").listFiles((d, n) -> n.endsWith(".java")))
+        {
+            List<String> lines = java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+
+            for (int i = 0; i < lines.size(); i++)
+            {
+                if (!lines.get(i).contains(".setViewListener(")) continue;
+
+                calls++;
+
+                int indent = indentOf(lines.get(i));
+                String opener = lines.get(i);
+
+                // The nearest line above that is less indented opens the block (past a lone brace, the call before it).
+                for (int j = i - 1; j >= 0; j--)
+                {
+                    if (lines.get(j).trim().isEmpty() || indentOf(lines.get(j)) >= indent) continue;
+
+                    opener = lines.get(j).trim().equals("{") && j > 0 ? lines.get(j - 1) : lines.get(j);
+
+                    break;
+                }
+
+                if (!opener.contains("onTheEventThread(") && !opener.contains("invokeAndWait(")
+                    && !lines.get(i).contains("onTheEventThread(") && !lines.get(i).contains("invokeAndWait("))
+                {
+                    off.add(f.getName() + ":" + (i + 1));
+                }
+            }
+        }
+
+        assertTrue(calls > 0, "no helper calls setViewListener, so nothing was checked");
+        assertTrue(off.isEmpty(), "a shared helper calls setViewListener off the event thread: " + off);
+    }
+
+    private static int indentOf(String line)
+    {
+        int n = 0;
+
+        while (n < line.length() && line.charAt(n) == ' ') n++;
+
+        return n;
+    }
+
     private static void invalidateAll(java.awt.Container c)
     {
         synchronized (c.getTreeLock())
