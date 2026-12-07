@@ -31,6 +31,10 @@ public class testLocomotivePicker
             .group("Others", Collections.emptyList()).chosen(chosen).laidOut());
     }
 
+    /** The traversal-key sets' ids (forward, backward), as the focus manager numbers them; no focus is read here. */
+    private static final int FORWARD = 0;
+    private static final int BACKWARD = 1;
+
     /** The home key's shape: None, then one group, one name. */
     private static LocomotivePicker single(String chosen)
     {
@@ -343,9 +347,9 @@ public class testLocomotivePicker
             AbstractButton row = on(() -> Components.find(picker, AbstractButton.class,
                 b -> b.getName() != null && b.getName().contains(".train.")));
 
-            assertTrue(on(() -> row.getFocusTraversalKeys(java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS)).isEmpty(),
+            assertTrue(on(() -> row.getFocusTraversalKeys(FORWARD)).isEmpty(),
                 "Tab walks the rows");
-            assertTrue(on(() -> row.getFocusTraversalKeys(java.awt.KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS))
+            assertTrue(on(() -> row.getFocusTraversalKeys(BACKWARD))
                 .isEmpty(), "Shift+Tab walks the rows");
             assertNotNull(on(() -> row.getActionMap().get("picker.TAB")), "Tab does nothing on a row");
             assertNotNull(on(() -> row.getActionMap().get("picker.shift TAB")), "Shift+Tab does nothing on a row");

@@ -42,9 +42,8 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
 /**
- * The one locomotive picker (OB-574): one name or several, from groups of rows under headings, with Find, a none row,
- * shortcut buttons and an extra button as the caller asks, in a modal window where the caller places it.  OK answers
- * the names chosen (none for the none row), Cancel null.  Component names start with the caller's prefix.
+ * The one locomotive picker (OB-574): one name or several from headed groups, with Find, a none row, shortcuts and an
+ * extra button as asked; OK answers the names (none for the none row), Cancel null.  Parts are named `prefix.*`.
  */
 final class LocomotivePicker extends JPanel
 {
@@ -451,10 +450,7 @@ final class LocomotivePicker extends JPanel
         };
     }
 
-    /**
-     * Any number of `offered`, Find over them, in a plain list over `owner`; none on Cancel.  Information For's
-     * Another Locomotive... (FR-325).
-     */
+    /** Any number of `offered`, Find over them, in a plain list over `owner`; none on Cancel (FR-325's Another...). */
     static List<String> several(Window owner, String prefix, String title, String explain, List<String> offered)
     {
         JDialog dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
