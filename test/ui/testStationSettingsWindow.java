@@ -667,10 +667,10 @@ public class testStationSettingsWindow
         try
         {
             StationDoors.unfilter(window, "station.maxLength");
-            for (Runnable door : doorsIntoTheEditor(square))
+            for (java.util.function.Supplier<Runnable> door : doorsIntoTheEditor(square))
             {
-                Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
-                door.run();
+                Runnable press = door.get();
+                Components.onTheEventThread(() -> { field.setText("99999999999"); press.run(); return null; });
                 Components.settle();
 
                 assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
@@ -687,8 +687,59 @@ public class testStationSettingsWindow
         }
     }
 
+    /**
+     * A valid value typed in the track diagram's Station Settings, not yet applied, is stored by each door into the
+     * editor and stays stored after the editor's Cancel: the door's fold of the railway does not put the old one back.
+     *
+     * MUTATION: move `ui.captureRunningLayout()` in `EditorWindows.openLayoutEditor` back below the settle, and this
+     * fails.
+     */
+    @Test(timeOut = 240000)
+    public void testAValidValueTypedIsKeptByEveryDoorIntoTheEditor() throws Exception
+    {
+        TileKey square = aStation();
+        List<java.util.function.Supplier<Runnable>> doors = doorsIntoTheEditor(square);
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+
+        for (int i = 0; i < doors.size(); i++)
+        {
+            String typed = String.valueOf(40 + i);
+            StationSettingsWindow window = fromTheDiagramWithNoEditor();
+
+            try (Answering answering = Answering.start(message -> null))
+            {
+                StationDoors.unfilter(window, "station.maxLength");
+                JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+                Runnable press = doors.get(i).get();
+                Components.onTheEventThread(() -> { field.setText(typed); press.run(); return null; });
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                    open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "door " + i + " opened no editor");
+                Components.settle();
+                assertEquals(storedLength(square), 40.0 + i,
+                    "door " + i + " lost the length typed");
+
+                LayoutEditor opened = (LayoutEditor) Components.onTheEventThread(() -> open.get(ui));
+                Reflect.pressLater(LayoutEditor.class, opened, "cancelButtonActionPerformed");
+                assertTrue(Components.waitFor(() -> !opened.isDisplayable(), 15000), "Cancel did not close the editor");
+                Components.settle();
+                assertEquals(storedLength(square), 40.0 + i,
+                    "the editor's Cancel after door " + i + " lost the length typed");
+            }
+            finally
+            {
+                putAwayAHandOver(window);
+            }
+        }
+    }
+
+    /** The length stored for `square` in the setup loaded now: the track editor's Cancel loads a new one. */
+    private static double storedLength(TileKey square) throws Exception
+    {
+        return numberOf(Components.onTheEventThread(() -> ui.getAutonomySession().getPointProperty(square, "maxTrainLength")));
+    }
+
     /** Opens the editor by `door` over the track diagram's Station Settings: once it shows, only its own can show. */
-    private void aDoorClosesTheTrackDiagramsStationSettings(Runnable door) throws Exception
+    private void aDoorClosesTheTrackDiagramsStationSettings(java.util.function.Supplier<Runnable> door) throws Exception
     {
         TileKey square = aStation();
         StationSettingsWindow window = fromTheDiagramWithNoEditor();
@@ -696,7 +747,7 @@ public class testStationSettingsWindow
 
         try
         {
-            door.run();
+            javax.swing.SwingUtilities.invokeLater(door.get());
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
                 open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "the door opened no editor");
             Components.settle();
@@ -726,14 +777,14 @@ public class testStationSettingsWindow
      * The doors into the editor from the main window, each pressed as the user does: the track diagram's Open the Full
      * Editor..., the Layout tab's Edit, the Autonomy menu's page under Edit Autonomy, and the Autonomy tab's Edit.
      */
-    private static List<Runnable> doorsIntoTheEditor(TileKey square)
+    private static List<java.util.function.Supplier<Runnable>> doorsIntoTheEditor(TileKey square)
     {
         return Arrays.asList(
-            () -> pressLater(Components.withText(diagramMenu(square), I18n.t("autosetup.ui.menuOpenFullEditor"))),
-            () -> Reflect.pressLater(TrainControlUI.class, ui, "editLayoutButtonActionPerformed"),
-            () -> pressLater(Components.withText(Components.withText(theAutonomyMenu(),
+            () -> found(Components.withText(diagramMenu(square), I18n.t("autosetup.ui.menuOpenFullEditor"))),
+            () -> Reflect.press(TrainControlUI.class, ui, "editLayoutButtonActionPerformed"),
+            () -> found(Components.withText(Components.withText(theAutonomyMenu(),
                 I18n.t("autosetup.ui.menuEditAutonomy")), PAGE)),
-            () -> Reflect.pressLater(TrainControlUI.class, ui, "editAutonomyFromSettingsActionPerformed"));
+            () -> Reflect.press(TrainControlUI.class, ui, "editAutonomyFromSettingsActionPerformed"));
     }
 
     private static javax.swing.JPopupMenu diagramMenu(TileKey square)
@@ -748,10 +799,11 @@ public class testStationSettingsWindow
         }
     }
 
-    private static void pressLater(AbstractButton item)
+    /** The press of a door found, to run on the event thread. */
+    private static Runnable found(AbstractButton item)
     {
         assertNotNull(item, "precondition: the door is not there");
-        javax.swing.SwingUtilities.invokeLater(item::doClick);
+        return item::doClick;
     }
 
     /** The Autonomy menu of the main window's menu bar, opened as the user opens it, so its items are built. */

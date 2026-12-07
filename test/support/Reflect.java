@@ -51,7 +51,13 @@ public final class Reflect
     /** Posts `owner`'s handler `name(ActionEvent)` on `target` to the event thread with no event, as its press runs it. */
     public static void pressLater(Class<?> owner, Object target, String name)
     {
-        javax.swing.SwingUtilities.invokeLater(() ->
+        javax.swing.SwingUtilities.invokeLater(press(owner, target, name));
+    }
+
+    /** That press, to run on the event thread. */
+    public static Runnable press(Class<?> owner, Object target, String name)
+    {
+        return () ->
         {
             try
             {
@@ -61,7 +67,7 @@ public final class Reflect
             {
                 throw new AssertionError(e);
             }
-        });
+        };
     }
 
     /**

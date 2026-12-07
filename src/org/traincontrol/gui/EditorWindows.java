@@ -275,6 +275,10 @@ public final class EditorWindows
             return;
         }
 
+        // Folds where the trains are into the setup before the editor snapshots it (OB-144), and before the settle
+        // below, whose typing a fold of the railway not yet rebuilt would undo.  A no-op with no session or a run going.
+        ui.captureRunningLayout();
+
         // Every door settles the track diagram's Station Settings first, and the editor closes it once open
         if (ui.autonomyTileMenus != null && !ui.autonomyTileMenus.stationSettingsLetGo()) return;
         setEditLayoutEnabled(false);
@@ -287,10 +291,6 @@ public final class EditorWindows
         {
             TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, wantsAutonomy);
         }
-
-        // Folds where the trains are into the setup before the editor snapshots it (OB-144), or Save would write back
-        // where they STARTED.  Before the constructor takes the undo point; a no-op with no session or a run going.
-        ui.captureRunningLayout();
 
         final AutonomySession opening = wantsAutonomy ? session : null;
 
