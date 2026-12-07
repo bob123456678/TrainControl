@@ -472,6 +472,40 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     }
 
     /**
+     * A station taking arrivals from both sides but sending trains to one side only, its exit guard on the side only
+     * arrivals use: a way in commands it, so it is named for the entry guard, and "no route passes it" is untrue.
+     *
+     * MUTATION: let a two-sided station's guard fall through the way-in test whatever commands it, and this fails.
+     */
+    @Test
+    public void testATwoSidedStationsExitGuardOnTheArrivalOnlySideIsNotSaidToHaveNoRoute() throws Exception
+    {
+        LayoutDiagram page = pageWithTwoSignals();
+
+        Diagrams.put(page, componentType.SIGNAL, 5, 1, 0, 23, 0);
+        Diagrams.feedback(page, 6, 1, 7, 13);
+        wire(page, 5, 1, 23);
+
+        TileKey station = onMain(4, 1);
+
+        openTheGuardedLine(page);
+        session.setStation(onMain(6, 1), true);
+        session.setPointFlag(onMain(6, 1), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        session.rebuild();
+
+        // The left-hand neighbor reaches the station, and nothing leaves toward it
+        session.setStation(onMain(1, 1), true);
+        assertTrue(session.setOneWayRun(onMain(1, 1), station) > 0, "precondition: the line could not be made one way");
+        session.rebuild();
+        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
+
+        assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
+        assertFalse(notices(session, "autosetup.ui.checkExitGuardOffTheWay"), "a guard only an arriving route commands is"
+            + " said to have no route passing it");
+        assertTrue(notices(session, "autosetup.ui.checkExitGuardOnTheWayIn"), "the guard is not named for the entry guard");
+    }
+
+    /**
      * An exit guard on its station's way out is not noticed; an entry guard there still is.
      *
      * An exit guard is noticed only where no way into or out of its station passes it; an entry guard, which turns red

@@ -771,20 +771,33 @@ public class testStationSettingsWindow
     /**
      * A run begun while the track diagram's Unavailable while list is open: Pick on the Diagram stores none of the ticks,
      * opens no editor and says why, and the track diagram's Station Settings stays (OB-047; Adam: "it should never be
-     * possible to edit during a run or start a run while editing").  OK takes the same path.
+     * possible to edit during a run or start a run while editing").  OK stores none of them either.
      *
-     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptBlockingPoints`, and this fails.
+     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptBlockingPoints`, or ask it of the editor
+     * rather than Station Settings, and this fails.
      */
     @Test(timeOut = 180000)
     public void testATrackDiagramUnavailableWhilePickOpensNoEditorOnceARunBegins() throws Exception
     {
+        unavailableWhileStoresNothingOnceARunBegins(true);
+    }
+
+    /** The same through OK. */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhileOkStoresNothingOnceARunBegins() throws Exception
+    {
+        unavailableWhileStoresNothingOnceARunBegins(false);
+    }
+
+    private void unavailableWhileStoresNothingOnceARunBegins(boolean pick) throws Exception
+    {
         StationSettingsWindow window = fromTheDiagramWithNoEditor();
         final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
 
-        try (Answering answering = Answering.start(message -> asked.getAndIncrement() == 0
+        try (Answering answering = Answering.start(message -> asked.getAndIncrement() == 0 && pick
             ? Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram")) : Answering.pressAt(0)))
         {
-            // The run begins while the list is up, a square ticked, before Pick on the Diagram is pressed
+            // The run begins while the list is up, a square ticked, before the answer is pressed
             answering.looking(dialog ->
             {
                 if (!I18n.t(BLOCKERS).equals(dialog.getTitle())) return;
@@ -793,10 +806,12 @@ public class testStationSettingsWindow
             });
             Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
 
-            assertTrue(answering.awaitAsked(2, 15000), "Pick on the Diagram during a run said nothing: " + answering.asked());
+            assertTrue(answering.awaitAsked(2, 15000), (pick ? "Pick on the Diagram" : "OK") + " during a run said nothing: "
+                + answering.asked());
             Components.settle();
             assertTrue(answering.asked().get(1).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
                 "the refusal did not say why: " + answering.asked());
+            assertSame(answering.questions().get(1).owner, window, "the refusal does not hang off Station Settings");
             assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getBlockingPoints(aStation())),
                 new java.util.ArrayList<TileKey>(), "a square ticked while the run began was stored");
             assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
@@ -8564,6 +8579,57 @@ public class testStationSettingsWindow
         {
             aRunHolds(false);
             putAwayAHandOver(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A run begun while the home warning after a Kept out list is open: Yes stores nothing.
+     *
+     * MUTATION: drop the run check after the home warning in `EditorPrompts.promptTrainList`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAHomeWarningStoresNothingOnceARunBegins() throws Exception
+    {
+        TileKey square = aStation();
+        final String home = model.getLocList().get(0);
+        final List<String> kept = java.util.Collections.singletonList(model.getLocList().get(1));
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().setHome(square, home);
+            ui.getAutonomySession().setWhichTrains(square, WhichTrains.BLACKLIST, kept);
+            return null;
+        });
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+        {
+            JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
+            if (names != null)
+            {
+                names.setSelectionInterval(0, names.getModel().getSize() - 1);
+                return;
+            }
+            if (I18n.t("autosetup.ui.labelExcludedLocs").equals(dialog.getTitle())) aRunHolds(true);
+        }))
+        {
+            Components.press(StationDoors.part(window, "station.whichChoose", AbstractButton.class));
+
+            assertTrue(answering.awaitAsked(2, 15000), "the list and the home warning were not asked: " + answering.asked());
+            answering.awaitAsked(3, 3000);
+            Components.settle();
+            assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getTrainList(square)), kept,
+                "the list chosen while the run began behind the home warning was stored; asked " + answering.asked());
+        }
+        finally
+        {
+            aRunHolds(false);
+            putAwayAHandOver(window);
+            Components.onTheEventThread(() ->
+            {
+                ui.getAutonomySession().setHome(square, null);
+                return null;
+            });
             frozen.putBack();
         }
     }
