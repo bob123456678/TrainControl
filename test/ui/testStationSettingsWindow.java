@@ -4764,7 +4764,7 @@ public class testStationSettingsWindow
     }
 
     /**
-     * May depart names its ways in the language on show: Swedish says One Way toward V, never W.
+     * May depart names its ways in the language on show: Swedish says One Way toward V or \u00d6, never W or E.
      *
      * MUTATION: pass `String.valueOf(route.getA())` to menuRouteToward in StationSettingsWindow again, and this fails.
      */
@@ -4775,6 +4775,14 @@ public class testStationSettingsWindow
             .touches(org.traincontrol.automationui.TilePorts.Side.W), "with a way west");
         java.util.Locale was = I18n.getLocale();
         java.util.List<String> offered;
+        java.util.List<String> expected = new java.util.ArrayList<>();
+        org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
+            session.getRoutes(square).values().iterator().next());
+        java.util.Map<String, String> swedish = new java.util.HashMap<>();
+        swedish.put("N", "N");
+        swedish.put("E", String.valueOf((char) 0xD6));
+        swedish.put("S", "S");
+        swedish.put("W", "V");
 
         try
         {
@@ -4782,15 +4790,16 @@ public class testStationSettingsWindow
             StationSettingsWindow window = StationDoors.open(panel, square);
             offered = departOffers(window);
             StationDoors.close(window);
+            expected.add(I18n.t("autosetup.ui.menuRouteBoth"));
+            expected.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(String.valueOf(route.getA()))));
+            expected.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(String.valueOf(route.getB()))));
         }
         finally
         {
             I18n.setLocale(was);
         }
 
-        assertTrue(offered.contains(I18n.f("autosetup.ui.menuRouteToward", "V"))
-            && !offered.contains(I18n.f("autosetup.ui.menuRouteToward", "W")), "May depart names the west way in English"
-            + " letters while the window speaks Swedish: " + offered);
+        assertEquals(offered, expected, "May depart names its ways in English letters while the window speaks Swedish");
     }
 
     /** The answers May depart offers, as shown. */
