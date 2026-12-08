@@ -783,7 +783,7 @@ public class testTheEditorsDoorsAskOverThem
      * A route editor left open on a deleted route, whose id Change Route ID then gives another route, does not save
      * onto that route: the renumbered route keeps its commands (OB-577).
      *
-     * MUTATION: leave out the `loadedId == to` branch of `RouteEditorWindow.routeRenumbered`, and this fails.
+     * MUTATION: in `MarklinControlStation.deleteRoute(String)`, pass `false`, and this fails.
      */
     @Test
     public void testAnEditorOnADeletedRouteDoesNotSaveOntoTheRouteTakingItsId() throws Exception
@@ -847,9 +847,10 @@ public class testTheEditorsDoorsAskOverThem
 
     /**
      * An editor open on a route deleted after another route was renumbered, whose name a new route then takes, does
-     * not save over that route: Change Route ID made it forget no id but the one it gave away (OB-577).
+     * not save over that route: Change Route ID left its id alone (OB-577).
      *
-     * MUTATION: in `RouteEditorWindow.routeRenumbered`, forget the id whatever the new one, and this fails.
+     * MUTATION: in `RouteEditorWindow.howTheRouteMoved`, test `loadedId != null &&` before the ids again, and this
+     * fails.
      */
     @Test
     public void testAnEditorOnAnotherRouteKeepsItsIdThroughChangeRouteId() throws Exception
@@ -874,6 +875,184 @@ public class testTheEditorsDoorsAskOverThem
 
             assertEquals(RouteEditing.commandsOf(model.getRoute("OB-577 X")), was, "the new route named OB-577 X was"
                 + " overwritten; asked " + asked);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor left open on a route deleted from the Routes tab, whose id the next new route takes, does not save
+     * onto that route: it adds its route back as a new one (OB-580).
+     *
+     * MUTATION: in `MarklinControlStation.deleteRoute(String)`, pass `false`, and this fails.
+     */
+    @Test
+    public void testAnEditorOnARouteDeletedFromTheRoutesTabDoesNotSaveOntoTheNewRouteTakingItsId() throws Exception
+    {
+        try
+        {
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-580 doomed", 0);
+            int id = model.getRouteId("OB-580 doomed");
+
+            try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+            {
+                Mouse.choose((javax.swing.JMenuItem) Components.withText(RouteListDoors.rightClick(ui, "OB-580 doomed"),
+                    I18n.t("route.ui.menuDeleteRoute")));
+                assertTrue(Components.waitFor(() -> model.getRoute("OB-580 doomed") == null, PATIENCE_MS),
+                    "precondition: Delete Route left the route; asked " + answering.asked());
+            }
+            aListedRoute("OB-580 new", 0, 45);
+            assertEquals(model.getRouteId("OB-580 new"), id, "precondition: the new route did not take the freed id");
+
+            String was = RouteEditing.commandsOf(model.getRoute("OB-580 new"));
+            String asked = savedAnsweringYes(frame);
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute("OB-580 new")), was,
+                "the new route taking the deleted route's id was overwritten; asked " + asked);
+            assertNotNull(model.getRoute("OB-580 doomed"), "Save did not add the deleted route back; asked " + asked);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor left open on a route the API deletes, off the event thread, does not save onto a new route given
+     * its name and its id (OB-580).
+     *
+     * MUTATION: in `RouteEditorWindow.howTheRouteMoved`, test `loadedId != null &&` before the ids again, and this
+     * fails.
+     */
+    @Test
+    public void testAnEditorOnARouteTheApiDeletesDoesNotSaveOntoANewRouteOfItsName() throws Exception
+    {
+        try
+        {
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-580 X", 0);
+            int id = model.getRouteId("OB-580 X");
+
+            model.deleteRoute("OB-580 X");
+            aListedRoute("OB-580 X", 0, 45);
+            assertEquals(model.getRouteId("OB-580 X"), id, "precondition: the new route did not take the freed id");
+
+            String was = RouteEditing.commandsOf(model.getRoute("OB-580 X"));
+
+            // Two questions on the fixed path: save as new, then that the name is taken
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                Components.press(Components.withText(frame, I18n.t("route.ui.frameSave")));
+                answering.awaitAsked(2, PATIENCE_MS);
+                Components.settle();
+
+                assertEquals(RouteEditing.commandsOf(model.getRoute("OB-580 X")), was,
+                    "the new route named OB-580 X was overwritten; asked " + answering.asked());
+            }
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor left open on a route an import drops, whose id the next new route takes, does not save onto that
+     * route (OB-580).
+     *
+     * MUTATION: leave out the `routeDeleted` loop after `MarklinControlStation.importRoutes` adds the file's routes,
+     * and this fails.
+     */
+    @Test
+    public void testAnEditorOnARouteAnImportDropsDoesNotSaveOntoTheNewRouteTakingItsId() throws Exception
+    {
+        try
+        {
+            String json = model.exportRoutes();
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-580 doomed", 0);
+            int id = model.getRouteId("OB-580 doomed");
+
+            model.importRoutes(json, false);
+            assertNull(model.getRoute("OB-580 doomed"), "precondition: the import kept the route");
+            aListedRoute("OB-580 new", 0, 45);
+            assertEquals(model.getRouteId("OB-580 new"), id, "precondition: the new route did not take the freed id");
+
+            String was = RouteEditing.commandsOf(model.getRoute("OB-580 new"));
+            String asked = savedAnsweringYes(frame);
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute("OB-580 new")), was,
+                "the new route taking the dropped route's id was overwritten; asked " + asked);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor open on a route an import brings back under its id saves onto it without asking, while the import
+     * drops another route (OB-580).
+     *
+     * MUTATION: in `MarklinControlStation.importRoutes`, delete with `forget` true, and this fails.
+     */
+    @Test
+    public void testAnEditorOnARouteAnImportBringsBackStillSavesOntoIt() throws Exception
+    {
+        try
+        {
+            aListedRoute("OB-580 kept", 0, 41);
+
+            int id = model.getRouteId("OB-580 kept");
+            String json = model.exportRoutes();
+
+            aListedRoute("OB-580 dropped", 0, 45);
+
+            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-580 kept");
+
+            model.importRoutes(json, false);
+            assertNull(model.getRoute("OB-580 dropped"), "precondition: the import kept the other route");
+            RouteEditing.typeInto(RouteEditing.beside(frame, "route.ui.frameName", JTextField.class),
+                "OB-580 kept saved");
+
+            assertEquals(RouteEditing.save(frame), "[]", "Save asked something after the import");
+            assertEquals(model.getRouteId("OB-580 kept saved"), id, "the route was not saved at its own id");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor open on a route an import replaces with another route under its id does not save onto that route
+     * (OB-580).
+     *
+     * MUTATION: in `MarklinControlStation.importRoutes`'s after-loop, tell only where `now == null`, and this fails.
+     */
+    @Test
+    public void testAnEditorOnARouteAnImportGivesAnotherNameDoesNotSaveOntoIt() throws Exception
+    {
+        try
+        {
+            aListedRoute("OB-580 B", 0, 45);
+
+            int id = model.getRouteId("OB-580 B");
+            String json = model.exportRoutes();
+
+            model.deleteRoute("OB-580 B");
+            aListedRoute("OB-580 A", id, 41);
+
+            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-580 A");
+
+            model.importRoutes(json, false);
+            assertEquals(model.getRouteId("OB-580 B"), id, "precondition: the import did not put B at A's id");
+
+            String was = RouteEditing.commandsOf(model.getRoute("OB-580 B"));
+            String asked = savedAnsweringYes(frame);
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute("OB-580 B")), was,
+                "B, which the file put at A's id, was overwritten; asked " + asked);
         }
         finally
         {
@@ -919,13 +1098,15 @@ public class testTheEditorsDoorsAskOverThem
         return (RouteEditorWindow) RouteListDoors.edit(ui, name);
     }
 
-    /** A route of this name and id that throws one accessory, shown in the route list. */
+    /** A route of this name and id (0: the one New Route gives) that throws one accessory, shown in the route list. */
     private void aListedRoute(String name, int id, int accessory) throws Exception
     {
         List<RouteCommand> commands = new ArrayList<>();
+        MarklinRoute.s88Triggers trigger = MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED;
 
         commands.add(RouteCommand.RouteCommandAccessory(accessory, Accessory.accessoryDecoderType.MM2, true));
-        assertTrue(model.newRoute(name, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+        assertTrue(id == 0 ? model.newRoute(name, commands, 0, trigger, false, null)
+            : model.newRoute(name, id, commands, 0, trigger, false, null),
             "precondition: route " + name + " was not added");
         Components.onTheEventThread(() ->
         {
