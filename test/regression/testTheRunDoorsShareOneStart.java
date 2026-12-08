@@ -73,8 +73,7 @@ public class testTheRunDoorsShareOneStart
      * Force End Autonomy just after Return Home's press, with the power turned off, ends its flow wherever it is,
      * planning or running: the buttons come back and the railway is free (FR-330).
      *
-     * MUTATION: in `ReturnHomeController.requestReturnToHome`'s finally, drop `if (claim[0] != 0)
-     * layout.stopLocomotives();`.
+     * MUTATION: in `TrainControlUI.giveBackTheRunButtons`, drop `this.executeTimetable.setEnabled(true);`.
      */
     @Test
     public void testForceEndJustAfterReturnHomeLeavesNothingHeld() throws Exception

@@ -1996,6 +1996,25 @@ public class testNoSetupEditDuringARun
             I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"), false));
     }
 
+    /**
+     * Refused there, Execute Timetable leaves the run buttons as they were: no Graceful Stop is offered over a run it
+     * did not start (FR-331).
+     *
+     * MUTATION: in `TrainControlUI.claimTheRunPastTheGate`, drop the `return 0;` after the railway's refusal.
+     */
+    @Test
+    public void testExecuteTimetableRefusedByTheRailwayOffersNoGracefulStop() throws Exception
+    {
+        onAPoweredWindow(ui ->
+        {
+            refusedAsAnotherDoorClaims(ui, "executeTimetableActionPerformed",
+                I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"), false);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertFalse(control(ui, "gracefulStop").isEnabled(), "Execute Timetable refused by the railway offered"
+                + " Graceful Stop");
+        });
+    }
+
     /** Answers yes to every dialog until `going` is lowered, the conditional routes' warning counted as shown. */
     static List<String> answeringAll(TrainControlUI ui, java.util.concurrent.atomic.AtomicBoolean going)
         throws ReflectiveOperationException

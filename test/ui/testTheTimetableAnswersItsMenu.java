@@ -757,7 +757,7 @@ public class testTheTimetableAnswersItsMenu
      * Force End Autonomy just after Execute Timetable's claim, with the power turned off, runs nothing: the entry stays
      * unrun, the train where it stood, the buttons at rest and the railway free (FR-330, FR-331).
      *
-     * MUTATION: in `TrainControlUI.giveBackTheRunButtons`, drop `this.gracefulStop.setEnabled(false);`.
+     * MUTATION: in `TrainControlUI.giveBackTheRunButtons`, drop `this.executeTimetable.setEnabled(true);`.
      */
     @Test
     public void testForceEndJustAfterExecuteTimetableRunsNothing() throws Exception
