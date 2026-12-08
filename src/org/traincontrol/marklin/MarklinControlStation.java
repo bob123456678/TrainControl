@@ -409,7 +409,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 setOutputStream(System.out); // Set output stream to System.out
             }
         };
-        
         consoleHandler.setFormatter(new Formatter()
         {
             @Override
@@ -438,9 +437,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
         // Set debug mode
         this.debug(debug);
-        
         this.logf("app.uititle", I18n.f("app.title", MarklinControlStation.versionForDisplay()));
-        
         this.logf("log.restoring");
 
         // Restore state
@@ -4324,12 +4321,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         List<String> notWritten = new ArrayList<>();
         synchronized (this.layoutRefreshLock)
         {
-            // A folder held at the start is owed it, paid as it reads again
-            if (this.layoutFolderHeld != null)
+            // Whatever here still owes earlier renumbers owes this one after them, so a chain ends at the last id; a
+            // folder held at the start is owed it whole
+            String folder = this.layoutFolderHeld != null ? this.layoutFolderHeld : this.layoutFolderRead;
+            for (Map.Entry<String, List<int[]>> owed : this.renumbersOwed.entrySet())
             {
-                this.renumbersOwed.computeIfAbsent(this.layoutFolderHeld, k -> new ArrayList<>())
-                    .add(new int[] {oldId, newId});
+                if (folder != null && within(owed.getKey(), folder)) owed.getValue().add(new int[] {oldId, newId});
             }
+            if (this.layoutFolderHeld != null) owe(this.layoutFolderHeld, oldId, newId);
             for (String page : this.getLayoutList())
             {
                 LayoutDiagram diagram = this.getLayout(page);
@@ -4341,6 +4340,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 {
                     this.log(e);
                     notWritten.add(pathOf(diagram.getUrl()));
+                    owe(pathOf(diagram.getUrl()), oldId, newId);
                 }
             }
         }
@@ -4356,62 +4356,103 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
         }
         // And the setup, which the window holds; what kept the old id is said once (OB-579)
-        if (this.view != null) notWritten.addAll(this.view.routeRenumbered(oldId, newId));
+        for (String file : this.view != null ? this.view.routeRenumbered(oldId, newId) : new ArrayList<String>())
+        {
+            notWritten.add(file);
+            owe(file, oldId, newId);
+        }
         if (this.view != null && !notWritten.isEmpty()) this.view.routeIdNotWritten(oldId, newId, notWritten);
         return true;
     }
     
-    /** A page's URL as its file's path, as the user knows it; the URL itself when it names no file. */
+    /** A page's URL as its file's path, as the user knows it and a debt names it; the URL itself when not a file's. */
     private static String pathOf(String url)
     {
-        try
+        if (url == null || !url.startsWith("file:")) return url;
+        // Built from the folder's path as it is (CS2File.getLayoutURL), so nothing in it is escaped
+        return new File(url.substring(5).replaceFirst("^/+(?=[A-Za-z]:)", "")).getPath();
+    }
+
+    /**
+     * Per file that missed route renumbers (a page, or the setup by any path in its config/autonomy), or per layout
+     * folder held at the start (D224: its setup and every page), those renumbers, {from, to}, in order (OB-579).
+     */
+    private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
+
+    /** Opens `file`'s debt with {from, to}; one already open took it with the earlier ones. */
+    private void owe(String file, int from, int to)
+    {
+        this.renumbersOwed.computeIfAbsent(file, k -> new ArrayList<>(Collections.singletonList(new int[] {from, to})));
+    }
+
+    private static boolean within(String file, String folder)
+    {
+        return new File(file).toPath().startsWith(new File(folder).toPath());
+    }
+
+    /**
+     * Writes the renumbers owed in a folder about to be read, each debt once and each file on its own; a file that
+     * cannot take one stays owed it and those after it, and is said with the route's id now.
+     */
+    private void payTheRenumbersOwed(String folder)
+    {
+        if (!CS2File.holdsALayout(new File(folder))) return;
+        File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
+        Map<String, List<String>> said = new java.util.LinkedHashMap<>();
+        for (String key : new ArrayList<>(this.renumbersOwed.keySet()))
         {
-            return java.nio.file.Paths.get(new java.net.URL(url.replace(" ", "%20")).toURI()).toString();
+            if (!within(key, folder)) continue;
+            List<int[]> owed = this.renumbersOwed.remove(key);
+            List<String> files = new ArrayList<>(Collections.singletonList(key));
+            if (key.equals(folder))
+            {
+                files.set(0, new File(folder, "config/autonomy").getPath());
+                for (File page : pages == null ? new File[0] : pages) files.add(page.getPath());
+            }
+            for (String file : files)
+            {
+                List<int[]> left = pay(folder, file, owed);
+                if (left.isEmpty()) continue;
+                this.renumbersOwed.merge(file, left, (was, more) ->
+                {
+                    was.addAll(more);
+                    return was;
+                });
+                // The id the file still has, and the route's now
+                int now = left.get(0)[0];
+                for (int[] r : left)
+                {
+                    if (r[0] == now) now = r[1];
+                }
+                said.computeIfAbsent(left.get(0)[0] + "," + now, k -> new ArrayList<>()).add(file);
+            }
         }
-        catch (java.net.MalformedURLException | java.net.URISyntaxException | IllegalArgumentException
-            | java.nio.file.FileSystemNotFoundException notAFile)
+        for (Map.Entry<String, List<String>> s : said.entrySet())
         {
-            return url;
+            String[] ids = s.getKey().split(",");
+            if (this.view != null) this.view.routeIdNotWritten(Integer.parseInt(ids[0]), Integer.parseInt(ids[1]),
+                s.getValue());
         }
     }
 
-    /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to}, in order. */
-    private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
-
-    /** Writes the renumbers owed into a folder about to be read, once, in order and each file on its own. */
-    private void payTheRenumbersOwed(String folder)
+    /** Writes `owed` into one file (a page, else the folder's setup) in order; what it could not take, from there. */
+    private List<int[]> pay(String folder, String file, List<int[]> owed)
     {
-        List<int[]> owed = this.renumbersOwed.get(folder);
-        if (owed == null || !CS2File.holdsALayout(new File(folder))) return;
-        // Once: a file not written keeps the old id, as logged, since a replay would undo what the user did since
-        this.renumbersOwed.remove(folder);
-        File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
-        for (int[] r : owed)
+        for (int i = 0; i < owed.size(); i++)
         {
-            List<String> notWritten = new ArrayList<>();
             try
             {
-                AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), r[0], r[1]);
+                if (file.endsWith(".cs2")) LayoutDiagram.renumberRouteSquaresIn(new File(file).toPath(), owed.get(i)[0],
+                    owed.get(i)[1]);
+                else AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), owed.get(i)[0], owed.get(i)[1]);
             }
-            catch (IOException e)
+            catch (IOException | RuntimeException e)
             {
-                notWritten.add(new File(folder, "config/autonomy").getPath());
-                this.logf("error.savingFileChanges", notWritten.get(0));
+                this.logf("error.savingFileChanges", file);
+                return new ArrayList<>(owed.subList(i, owed.size()));
             }
-            for (File page : pages == null ? new File[0] : pages)
-            {
-                try
-                {
-                    LayoutDiagram.renumberRouteSquaresIn(page.toPath(), r[0], r[1]);
-                }
-                catch (IOException e)
-                {
-                    notWritten.add(page.getPath());
-                    this.logf("error.savingFileChanges", page.getPath());
-                }
-            }
-            if (!notWritten.isEmpty() && this.view != null) this.view.routeIdNotWritten(r[0], r[1], notWritten);
         }
+        return Collections.emptyList();
     }
 
     /**
