@@ -133,7 +133,6 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         {
             this.helpLabel.setVisible(false);
         }
-
         // Arrows, and the Up and Down keys, step the address within what the square takes (FR-333)
         if (lc.isAccessory() || lc.isFeedback())
         {
