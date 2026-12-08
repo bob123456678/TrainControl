@@ -222,7 +222,8 @@ public class testTheApiExamplesRun
 
     /**
      * The autonomy setup takes a station's settings and two global ones, refuses a negative length with the editor's
-     * message, and a setup read again after the save has them (FR-327).
+     * message, and a setup read again after the save has them; then a rename, a page, the bulk tools and
+     * the configuration steps (FR-327).
      *
      * MUTATION: in `AutonomySetup.save`, skip `session.save()` and the setup read again has the old values.
      */
@@ -236,7 +237,16 @@ public class testTheApiExamplesRun
         assertSaysEach(found,
             "refused: " + org.traincontrol.util.I18n.t("autosetup.ui.errorMaxTrainLengthNegative"),
             "BottomMainC: TERMINUS, max length 30, speed 80%",
-            "default speed 40, prioritize after 5 minutes");
+            "default speed 40, prioritize after 5 minutes",
+            "renamed: Bottom Main B, caption shown: true",
+            "first page in use: false",
+            "maximum lengths cleared: 1, BottomMainC now 0",
+            "captions removed: 1, shown again: true",
+            "opened both ways: 41, homes cleared: 0, homes from placed trains: 4, lengths cleared: 6",
+            "in use: Sunday, exported: true",
+            "new, in use: Blank, trains on it: 0",
+            "imported, in use: Monday, trains taken off: 4",
+            "configurations: [Main], in use: Main");
     }
 
     /**

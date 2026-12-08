@@ -1,10 +1,14 @@
 package org.traincontrol.automationui;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -12,8 +16,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
@@ -32,8 +38,8 @@ public final class AutonomySetup
     /** The window's answers, or a station's alone without one. */
     public interface Host
     {
-        /** Whether the autonomy editor is open or on its way. */
-        boolean editorOpen();
+        /** Why a setup edit in progress holds every write, as it holds a run (the window's run gate), or null. */
+        String whyAnEditHoldsTheSetup();
 
         /** Whether a run holds the setup. */
         boolean running();
@@ -50,12 +56,38 @@ public final class AutonomySetup
         /** Before a global is read or written: the window folds what the railway's settings changed since its build. */
         void foldTheRailway();
 
-        /** After a save: the window rebuilds the railway. */
-        void saved();
+        /** After a save: the window rebuilds the railway, leaving the locomotives in `placementsEdited` off it. */
+        void saved(Set<String> placementsEdited);
 
         /** The control station, for its accessory list and its log; null where there is none. */
         ViewListener model();
 
+        /** Before a configuration is copied or exported: the window folds its railway into the one it runs. */
+        default void captureRunningLayout()
+        {
+        }
+        /** The configuration the window runs, or null; null without a window. */
+        default String runningConfiguration()
+        {
+            return null;
+        }
+        /** After a rename: the window follows the name of the configuration it runs. */
+        default void configurationRenamed(String from, String to)
+        {
+        }
+        /** After a delete leaves the window's railway nothing to save into: the window lets it go. */
+        default void configurationDeleted()
+        {
+        }
+        /** After each configuration step: the window shows the configurations as they are now. */
+        default void configurationsChanged()
+        {
+        }
+        /** Inside `write`: loads a configuration quietly, as the Autonomy tab's choice; false without a window. */
+        default boolean load(String name, boolean imported)
+        {
+            return false;
+        }
         /** Runs a read or write of the session and answers it: with a window, on its event thread (directly when already there). */
         default <T> T write(Supplier<T> task)
         {
@@ -80,10 +112,11 @@ public final class AutonomySetup
         this.host = host;
     }
 
-    /** The session, refused while the editor is open or a run holds the setup. */
+    /** The session, refused while a setup edit is in progress or a run holds the setup. */
     private AutonomySession editable()
     {
-        if (host.editorOpen()) throw new IllegalStateException(I18n.t("autosetup.ui.menuEditorOpen"));
+        String editing = host.whyAnEditHoldsTheSetup();
+        if (editing != null) throw new IllegalStateException(editing);
         if (host.running()) throw new IllegalStateException(I18n.t("ui.main.errorNoEditsWhileRunning"));
         return sessions.get();
     }
@@ -164,10 +197,16 @@ public final class AutonomySetup
         }
     }
 
+    /** Captions a station no square names, as the editor does; `refused` says why there was no room. */
+    private static void caption(AutonomySession s, TileKey tile, boolean refused)
+    {
+        String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
+        if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
+    }
     /** One station's Station Settings rows. */
     public final class Station
     {
-        private final String name;
+        private String name;
         private Station(String name)
         {
             this.name = name;
@@ -192,6 +231,43 @@ public final class AutonomySetup
             return read(s -> s.getStore().getPointName(tile(s)));
         }
 
+        /** Renames the station as its Name row does; this `Station` follows the name. */
+        public void setName(String newName)
+        {
+            edit(s ->
+            {
+                TileKey tile = tile(s);
+                String typed = AutonomySession.asAName(newName);
+                refuse(s.whyNotNamed(tile, typed));
+                s.setPointName(tile, typed);
+                caption(s, tile, false);
+                name = typed;
+            });
+        }
+        /** @return whether a square of some page shows this station's name */
+        public boolean hasCaption()
+        {
+            return read(s -> s.getLabelledStationTiles().contains(tile(s)));
+        }
+        /** Captions a station that has none, where the editor would; refused where there is no room. */
+        public void showCaption()
+        {
+            edit(s ->
+            {
+                refuse(s.getStore().isStation(tile(s)) ? null : I18n.t("autolayout.rules.notAStation"));
+                caption(s, tile(s), true);
+            });
+        }
+        /** Takes the station's name off every square showing it; @return how many squares showed it */
+        public int removeCaptions()
+        {
+            return answer(s ->
+            {
+                Set<TileKey> shown = new LinkedHashSet<>(s.captionsFor(tile(s)));
+                for (TileKey square : shown) s.setCaption(square, null);
+                return shown.size();
+            });
+        }
         /** @return whether trains may stop here */
         public boolean getStops()
         {
@@ -213,7 +289,11 @@ public final class AutonomySetup
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
         public void setStopsAndRunsThrough(boolean stops, boolean runsThrough)
         {
-            edit(s -> s.setStopsAndRunsThrough(tile(s), stops, runsThrough));
+            edit(s ->
+            {
+                s.setStopsAndRunsThrough(tile(s), stops, runsThrough);
+                if (stops) caption(s, tile(s), false);
+            });
         }
 
         /** @return the preset these settings match, or null */
@@ -225,7 +305,11 @@ public final class AutonomySetup
         /** @param preset as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
-            edit(s -> s.applyPreset(tile(s), preset));
+            edit(s ->
+            {
+                s.applyPreset(tile(s), preset);
+                caption(s, tile(s), false);
+            });
         }
 
         /** @return whether full autonomy may choose this station */
@@ -415,6 +499,7 @@ public final class AutonomySetup
                 List<TileKey> blockers = new ArrayList<>();
                 for (String name : stations) blockers.add(find(s, name));
                 s.getStore().setBlockingPoints(tile(s), blockers);
+                s.touched();
             });
         }
 
@@ -525,6 +610,251 @@ public final class AutonomySetup
         }
     }
 
+    /** @return the track diagram's pages, in layout order */
+    public List<String> getPageNames()
+    {
+        return read(s ->
+        {
+            List<String> names = new ArrayList<>();
+            for (LayoutDiagram page : s.getPages()) names.add(page.getName());
+            return names;
+        });
+    }
+    private static String page(AutonomySession s, String name)
+    {
+        for (LayoutDiagram page : s.getPages()) if (page.getName().equals(name)) return name;
+        throw new IllegalArgumentException(I18n.f("layout.ui.errorLayoutPageDoesNotExist", name));
+    }
+    /** @return whether autonomy uses this page */
+    public boolean isPageEnabled(String page)
+    {
+        return read(s -> !s.getStore().getExcludedPages().contains(page(s, page)));
+    }
+    /** As the editor's Exclude Page box, turned. */
+    public void setPageEnabled(String page, boolean enabled)
+    {
+        edit(s -> s.setPageExcluded(page(s, page), !enabled));
+    }
+    /** As Allow Every Path; @return how many squares opened */
+    public int allowEveryPath()
+    {
+        return answer(AutonomySession::allowEveryPath);
+    }
+    /** Forgets every track length on every page; @return how many squares had one */
+    public int clearEveryTrackLength()
+    {
+        return answer(AutonomySession::clearEveryTileLength);
+    }
+    /** Takes the maximum train length off every station; @return how many had one */
+    public int clearEveryMaxTrainLength()
+    {
+        return answer(AutonomySession::clearEveryMaxTrainLength);
+    }
+    /** Takes the home locomotive off every station; @return how many had one */
+    public int clearEveryHome()
+    {
+        return answer(AutonomySession::clearEveryHome);
+    }
+    /** Makes the square each placed train stands on its home; @return how many homes changed */
+    public int homeEveryPlacedTrain()
+    {
+        return answer(AutonomySession::homeEveryPlacedTrain);
+    }
+    /** As Clear Locomotives: every train off the setup, and off the railway at the next save; @return how many */
+    public int clearEveryPlacement()
+    {
+        return answer(s ->
+        {
+            s.notePlacementsEdited(s.placementsAutonomyWillWrite().values());
+            return s.clearEveryPlacement();
+        });
+    }
+    /** @return the configurations, as the Autonomy tab lists them */
+    public List<String> getConfigurationNames()
+    {
+        return read(s -> new ArrayList<>(s.getStore().getConfigurationNames()));
+    }
+    /** @return the configuration in use, which the other calls change and the next start loads */
+    public String getActiveConfiguration()
+    {
+        return read(s -> s.getStore().getActiveConfiguration());
+    }
+    /** A step of the Autonomy tab's configuration list, which saves at once. */
+    private interface Configure
+    {
+        void on(AutonomySession s) throws IOException;
+    }
+    /** Runs `write` as `edit` does, after `saveFirst`; a name the store refuses is its sentence, `named` the one typed. */
+    private void configure(String named, Configure write) throws IOException
+    {
+        saveFirst();
+        try
+        {
+            edit(s ->
+            {
+                try
+                {
+                    write.on(s);
+                }
+                catch (IOException e)
+                {
+                    refuse(AutonomyCompanionStore.nameRefused(e, named, null));
+                    throw new UncheckedIOException(e);
+                }
+                finally
+                {
+                    host.configurationsChanged();
+                }
+            });
+        }
+        catch (UncheckedIOException e)
+        {
+            throw e.getCause();
+        }
+    }
+    /** Saves and builds the program's unsaved changes as `save` does, so a step's fold of the railway cannot undo them. */
+    private void saveFirst() throws IOException
+    {
+        if (read(AutonomySession::isDirty)) save();
+    }
+    private static String named(String name)
+    {
+        String typed = name == null ? "" : name.trim();
+        refuse(typed.isEmpty() ? I18n.t("autosetup.api.errorConfigurationNameEmpty") : null);
+        return typed;
+    }
+    private static void known(AutonomySession s, String name)
+    {
+        boolean listed = s.getStore().getConfigurationNames().contains(name);
+        refuse(listed ? null : I18n.f("autosetup.api.errorNoSuchConfiguration", name));
+    }
+    /** New Configuration: the one in use without its trains or timetable, saved at once; a name in use is refused. */
+    public void newConfiguration(String name) throws IOException
+    {
+        copyConfiguration(named(name), false);
+    }
+    /** Save As: a copy of the one in use with its trains and timetable, saved at once; a name in use is refused. */
+    public void saveConfigurationAs(String name) throws IOException
+    {
+        copyConfiguration(named(name), true);
+    }
+    /** As the tab's copy: the window's running configuration stays in use; with none running, the copy is. */
+    private void copyConfiguration(String name, boolean withTrains) throws IOException
+    {
+        configure(name, s ->
+        {
+            host.captureRunningLayout();
+            String from = s.getStore().getActiveConfiguration();
+            s.getStore().createConfiguration(name, from, withTrains || from == null);
+            String inUse = host.runningConfiguration();
+            s.getStore().setActiveConfiguration(inUse != null ? inUse : name);
+            s.save();
+        });
+    }
+    /** Renames a configuration and saves at once, as the Autonomy tab's Rename; a name in use is refused. */
+    public void renameConfiguration(String from, String to) throws IOException
+    {
+        String typed = named(to);
+        configure(typed, s ->
+        {
+            known(s, from);
+            s.getStore().renameConfiguration(from, typed);
+            s.save();
+            host.configurationRenamed(from, typed);
+        });
+    }
+    /** Deletes a configuration and saves at once, as the Autonomy tab's Delete; the last one may go too. */
+    public void deleteConfiguration(String name) throws IOException
+    {
+        configure(name, s ->
+        {
+            known(s, name);
+            boolean wasRunning = name.equals(host.runningConfiguration());
+            s.getStore().deleteConfiguration(name);
+            s.save();
+            boolean none = s.getStore().getConfigurationNames().isEmpty();
+            if (none || wasRunning && host.runningConfiguration() != null) host.configurationDeleted();
+        });
+    }
+    /** Writes a configuration with the track decisions it uses to a file Import takes, as the Autonomy tab's Export. */
+    public void exportConfiguration(String name, File file) throws IOException
+    {
+        saveFirst();
+        JSONObject bundle = answer(s ->
+        {
+            known(s, name);
+            host.captureRunningLayout();
+            return s.getStore().exportBundle(name);
+        });
+        Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
+    }
+    /**
+     * Chooses the configuration in use, as the Autonomy tab does, and saves at once.  With the window it is loaded and
+     * runs; one that cannot be built is refused, and the one in use stays.  Without one, the next start loads it.
+     */
+    public void setActiveConfiguration(String name) throws IOException
+    {
+        configure(name, s ->
+        {
+            known(s, name);
+            if (host.load(name, false))
+            {
+                boolean loaded = name.equals(s.getStore().getActiveConfiguration());
+                refuse(loaded ? null : I18n.f("autosetup.api.errorConfigurationNotLoaded", name));
+                return;
+            }
+            s.getStore().setActiveConfiguration(name);
+            s.save();
+        });
+    }
+    /**
+     * Reads a file Export wrote in as a new configuration and saves at once, as the Autonomy tab's Import does; what it
+     * says goes to the log.  What is in use is loaded again; with nothing running, the import is.
+     * @return how many settings the file filled in
+     */
+    public int importConfiguration(String name, File file) throws IOException
+    {
+        String typed = named(name);
+        JSONObject read = importable(file);
+        int[] filled = new int[1];
+        configure(typed, s ->
+        {
+            String inUse = host.runningConfiguration();
+            refuse(typed.equals(inUse) ? I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,
+                I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse)) : null);
+            boolean taken = s.getStore().getConfigurationNames().contains(typed);
+            refuse(taken ? I18n.f("autosetup.ui.errorNameInUse", typed) : null);
+            filled[0] = s.importBundle(typed, read);
+            List<String> said = new ArrayList<>(s.takeSquaresBroughtToTheirArrows());
+            List<String> notHere = s.getPagesLeftOutOfLastImport();
+            if (!notHere.isEmpty()) said.add(I18n.f("autosetup.ui.warnImportPagesNotHere", String.join(", ", notHere)));
+            if (host.model() != null) for (String line : said) host.model().log(line);
+            s.forgetLocomotivesNotInTheDatabase(typed, host.model());
+            s.save();
+            String toLoad = AutonomySession.configurationToLoadAfterImport(inUse, typed);
+            s.getStore().setActiveConfiguration(toLoad);
+            if (!host.load(toLoad, true)) s.save();
+        });
+        return filled[0];
+    }
+    /** A file the Import takes; one unreadable or of another kind is refused, and an old autonomy.json is the tab's. */
+    private static JSONObject importable(File file) throws IOException
+    {
+        String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        JSONObject read;
+        try
+        {
+            read = new JSONObject(text);
+        }
+        catch (RuntimeException e)
+        {
+            throw new IllegalArgumentException(I18n.f("autosetup.ui.errorImportUnreadable", e.getMessage()), e);
+        }
+        AutonomySession.ImportFormat format = AutonomySession.detectImportFormat(read);
+        refuse(format == AutonomySession.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
+        refuse(format == AutonomySession.ImportFormat.LEGACY_GRAPH ? I18n.t("autosetup.api.errorImportLegacy") : null);
+        return read;
+    }
     private Object global(String key)
     {
         host.foldTheRailway();
@@ -565,10 +895,16 @@ public final class AutonomySetup
 
     private void putGlobal(String key, Check<?> check)
     {
-        editable();
+        host.write(this::editable);
         host.foldTheRailway();
         Object value = checked(check);
-        if (!answer(s -> s.putGlobal(key, value))) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
+        boolean active = answer(s ->
+        {
+            if (!s.putGlobal(key, value)) return false;
+            s.touched();
+            return true;
+        });
+        if (!active) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
     }
 
     /** @return the least delay between journeys, in seconds */
@@ -703,7 +1039,7 @@ public final class AutonomySetup
     /** Sets whether a route holds all its track until it finishes; switching it off is checked only with a window. */
     public void setAtomicRoutes(boolean atomic)
     {
-        editable();
+        host.write(this::editable);
         if (!atomic) refuse(host.write(host::whyNonAtomicRoutesAreRefused));
         putGlobal("atomicRoutes", layout -> atomic);
     }
@@ -790,18 +1126,21 @@ public final class AutonomySetup
     {
         try
         {
+            Set<String> lifted = new LinkedHashSet<>();
             AutonomyCompanionStore.Reconciliation tidied = answer(s ->
             {
                 try
                 {
-                    return s.save();
+                    AutonomyCompanionStore.Reconciliation done = s.save();
+                    lifted.addAll(s.takePlacementsEdited());
+                    return done;
                 }
                 catch (IOException e)
                 {
                     throw new UncheckedIOException(e);
                 }
             });
-            host.saved();
+            host.saved(lifted);
             return tidied;
         }
         catch (UncheckedIOException e)

@@ -781,7 +781,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // AND NO LOCOMOTIVE THE DATABASE DOES NOT HOLD (OB-349), before the build: the loader would drop each from the
         // railway and leave it in the setup.  Said in the log and, as an import's is, in a dialog once the window is
         // up; what it removed is gone from the setup, so a later load finds nothing to say again.
-        adviseOfLocomotivesLeftOut(name, forgetLocomotivesNotInTheDatabase(name));
+        adviseOfLocomotivesLeftOut(name, session().forgetLocomotivesNotInTheDatabase(name, ui.getModel()));
 
         session().rebuild();
 
@@ -884,7 +884,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // Only a name collision is reported as one: initialize() also SAVES, so a full disk is not a name in use.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name, String.valueOf(e.getMessage())));
+            JOptionPane.showMessageDialog(ui,
+                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
 
@@ -1069,7 +1070,8 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             // AND THE LOCOMOTIVES THIS DATABASE DOES NOT HOLD, out of it before the save (OB-349): the configuration
             // imported is loaded only where nothing else runs, so the load cannot be left to do it
-            List<AutonomySession.LocomotiveLeftOut> leftOut = forgetLocomotivesNotInTheDatabase(name.trim());
+            List<AutonomySession.LocomotiveLeftOut> leftOut =
+                session().forgetLocomotivesNotInTheDatabase(name.trim(), ui.getModel());
 
             save();
 
@@ -1085,7 +1087,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A COLLISION IS NOT AN UNREADABLE FILE: the store reports its refusals as message keys, and the one an
             // import can hit is a name sharing another configuration's file; say that.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui, AutonomyCompanionStore.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
         }
 
@@ -1099,30 +1101,6 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             if (ui.getModel() != null) ui.getModel().log(line);
         }
-    }
-
-    /**
-     * What to tell somebody whose configuration name the store refused, or `otherwise` for any other failure.  The
-     * store reports its refusals as message keys (a name another configuration HAS, or one that would be saved in
-     * another's FILE: "Night_ Yard" beside "Night: Yard"), translated here for the five doors that take a name.
-     *
-     * @param e what was thrown
-     * @param name the name that was typed, or null
-     * @param otherwise what to say for anything else
-     * @return the sentence
-     */
-    private static String nameRefused(Exception e, String name, String otherwise)
-    {
-        String typed = name == null ? "" : name.trim();
-
-        if (e instanceof AutonomyCompanionStore.NameSharesAFile)
-        {
-            return I18n.f("autosetup.ui.errorNameSharesAFile", typed,
-                ((AutonomyCompanionStore.NameSharesAFile) e).getSharedWith());
-        }
-
-        return AutonomyCompanionStore.ERROR_NAME_IN_USE.equals(e.getMessage())
-            ? I18n.f("autosetup.ui.errorNameInUse", typed) : otherwise;
     }
 
     /** A blank line between two paragraphs of a dialog: "\n", which a text area breaks at, not the system's ending. */
@@ -1152,50 +1130,6 @@ public class AutonomyConfigurationsPanel extends JPanel
     }
 
     /**
-     * A list for the log as one entry (heading, then each line indented): the log puts its newest entry on top, so a
-     * heading logged on its own would sit below its lines.  Plain spaces, so a typed search finds a listed name.
-     *
-     * @param heading what the list is
-     * @param lines its lines
-     * @return the entry
-     */
-    private static String listForTheLog(String heading, List<String> lines)
-    {
-        StringBuilder entry = new StringBuilder(heading);
-
-        for (String line : lines) entry.append("\n  ").append(line);
-
-        return entry.toString().replace('\u00A0', ' ');
-    }
-
-    /**
-     * Takes the locomotives the database does not hold out of a configuration, says so in the log, and returns them
-     * (OB-349).
-     */
-    private List<AutonomySession.LocomotiveLeftOut> forgetLocomotivesNotInTheDatabase(String configuration)
-    {
-        if (ui.getModel() == null) return java.util.Collections.emptyList();
-
-        List<AutonomySession.LocomotiveLeftOut> leftOut = session().forgetLocomotivesNotIn(configuration,
-            new java.util.HashSet<>(ui.getModel().getLocList()));
-
-        logLocomotivesLeftOut(configuration, leftOut);
-
-        return leftOut;
-    }
-
-    /**
-     * The locomotives a configuration was left without, as one log entry: a line for each, saying what it lost where
-     * (OB-349).
-     */
-    private void logLocomotivesLeftOut(String configuration, List<AutonomySession.LocomotiveLeftOut> leftOut)
-    {
-        if (leftOut.isEmpty() || ui.getModel() == null) return;
-
-        ui.getModel().log(listForTheLog(I18n.f("autosetup.ui.locomotivesLeftOut", configuration), linesFor(leftOut)));
-    }
-
-    /**
      * The same list in a dialog, for an import; it scrolls past ten lines, as `TailCrossedPrompt`'s does.  Empty shows
      * nothing.
      */
@@ -1203,7 +1137,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     {
         if (leftOut.isEmpty()) return;
 
-        showLocomotivesLeftOutLines(configuration, linesFor(leftOut));
+        showLocomotivesLeftOutLines(configuration, session().leftOutLines(leftOut));
     }
 
     private void showLocomotivesLeftOutLines(String configuration, List<String> lines)
@@ -1221,43 +1155,9 @@ public class AutonomyConfigurationsPanel extends JPanel
     {
         if (leftOut.isEmpty()) return;
 
-        final List<String> lines = linesFor(leftOut);
+        final List<String> lines = session().leftOutLines(leftOut);
 
         ui.connectingNotice.whenTheConnectingNoticeIsGone(() -> showLocomotivesLeftOutLines(configuration, lines));
-    }
-
-    /** One line for each locomotive, in name order: its name, and what it lost where. */
-    private List<String> linesFor(List<AutonomySession.LocomotiveLeftOut> leftOut)
-    {
-        Map<String, List<String>> lost = new java.util.TreeMap<>();
-
-        for (AutonomySession.LocomotiveLeftOut one : leftOut)
-        {
-            String where = session().describeTile(one.square);
-
-            String what;
-
-            switch (one.what)
-            {
-                case STANDING: what = I18n.f("autosetup.ui.leftOutStanding", where); break;
-                case HOME: what = I18n.f("autosetup.ui.leftOutHome", where); break;
-                case ALLOWED: what = I18n.f("autosetup.ui.leftOutAllowed", where); break;
-                default: what = I18n.f("autosetup.ui.leftOutExcluded", where); break;
-            }
-
-            List<String> its = lost.computeIfAbsent(one.locomotive, name -> new ArrayList<>());
-
-            if (!its.contains(what)) its.add(what);
-        }
-
-        List<String> lines = new ArrayList<>();
-
-        for (Map.Entry<String, List<String>> one : lost.entrySet())
-        {
-            lines.add(I18n.f("autosetup.ui.leftOutLine", one.getKey(), String.join(", ", one.getValue())));
-        }
-
-        return lines;
     }
 
     /**
@@ -1316,7 +1216,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A NAME IN USE IS NOT AN UNREADABLE FILE: a configuration file of that name already sits beside
             // the setup, under another name that shares its file.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui, AutonomyCompanionStore.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
 
             return;
@@ -1438,7 +1338,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // list goes to the log because it is a list and this is a dialog, which says it is there.
             if (!left.isEmpty() && ui.getModel() != null)
             {
-                ui.getModel().log(listForTheLog(I18n.t("autosetup.ui.leftBehindHeading"), left));
+                ui.getModel().log(AutonomySession.listForTheLog(I18n.t("autosetup.ui.leftBehindHeading"), left));
             }
 
             // AND THE FACINGS THAT WERE GUESSED: the old format states which way a train faces only through its one-way
@@ -1479,7 +1379,8 @@ public class AutonomyConfigurationsPanel extends JPanel
             // AND THE OLD POINTS THAT SHARED A SQUARE, whose names were not kept - a list, so to the log
             if (!result.namesNotKept.isEmpty() && ui.getModel() != null)
             {
-                ui.getModel().log(listForTheLog(I18n.t("autosetup.ui.importSharedSquaresHeading"), result.namesNotKept));
+                ui.getModel().log(AutonomySession.listForTheLog(I18n.t("autosetup.ui.importSharedSquaresHeading"),
+                    result.namesNotKept));
             }
 
             if (!result.namesNotKept.isEmpty()) details.add(sharedSquaresSentence(result.namesNotKept.size()));
@@ -1489,11 +1390,12 @@ public class AutonomyConfigurationsPanel extends JPanel
             String counted = I18n.f("autosetup.ui.infoLegacyImported", result.matched, result.placed, result.reversing,
                 result.settings, result.skipped, result.unmatched.size()) + NEWLINES + where;
 
-            if (!details.isEmpty() && ui.getModel() != null) ui.getModel().log(listForTheLog(counted, details));
+            if (!details.isEmpty() && ui.getModel() != null)
+                ui.getModel().log(AutonomySession.listForTheLog(counted, details));
 
             JOptionPane.showMessageDialog(ui, details.isEmpty() ? counted : DetailsArea.message(counted, details));
 
-            logLocomotivesLeftOut(into, leftOut);
+            session().logLocomotivesLeftOut(into, leftOut, ui.getModel());
             showLocomotivesLeftOut(into, leftOut);
 
             // The one just created when nothing was running - so the import is loaded rather than left sitting on disk -
@@ -1623,7 +1525,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // As in initialize: a collision is a collision, and anything else is reported as itself
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name, String.valueOf(e.getMessage())));
+            JOptionPane.showMessageDialog(ui,
+                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
 
@@ -1664,7 +1567,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // The store reports its refusals as message KEYS, translated here rather than shown raw.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name, String.valueOf(e.getMessage())));
+            JOptionPane.showMessageDialog(ui,
+                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
         }
 
         refresh();

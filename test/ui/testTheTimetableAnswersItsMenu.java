@@ -196,7 +196,15 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testRestartTimetableMarksEveryEntryUnrun() throws Exception
     {
+        restartsFromTheTop(-1);
+    }
+
+    /** Restart Timetable answered Yes over two entries run, entry `unrun` (none at -1) marked as not yet run again. */
+    private void restartsFromTheTop(int unrun) throws Exception
+    {
         List<TimetablePath> entries = twoEntries(true);
+
+        if (unrun >= 0) entries.get(unrun).setExecutionTime(0);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
         {
@@ -216,7 +224,8 @@ public class testTheTimetableAnswersItsMenu
     /**
      * Restart Timetable over a timetable nothing has run yet says it is already reset, and asks nothing.
      *
-     * MUTATION: in `TimetableTab.restartTimetable`, `getUnfinishedTimetablePathIndex() == 0` to `== 1`.
+     * MUTATION: in `TimetableTab.restartTimetable`, `noneMatch(TimetablePath::isExecuted)` to
+     * `allMatch(TimetablePath::isExecuted)`.
      */
     @Test
     public void testRestartOfAnUnrunTimetableSaysItIsAlreadyReset() throws Exception
@@ -234,6 +243,32 @@ public class testTheTimetableAnswersItsMenu
             assertEquals(answering.asked(), Arrays.asList(I18n.t("timetable.ui.infoTimetableAlreadyReset")),
                 "Restart Timetable over an unrun timetable did not say it is already reset, or asked as well");
         }
+    }
+
+    /**
+     * Restart Timetable when the first entry has not run but a later one has, as a resume after Force End Autonomy can
+     * leave it, asks, and answered Yes marks every entry as not yet run (FR-335).
+     *
+     * MUTATION: in `TimetableTab.restartTimetable`, `entries.stream().noneMatch(TimetablePath::isExecuted)` to
+     * `!entries.get(0).isExecuted()`.
+     */
+    @Test
+    public void testRestartWithALaterEntryRunAsksAndMarksEveryEntryUnrun() throws Exception
+    {
+        restartsFromTheTop(0);
+    }
+
+    /**
+     * Restart Timetable when the first entry has run but the second has not, as a Graceful Stop leaves it, asks, and
+     * answered Yes marks every entry as not yet run (FR-335).
+     *
+     * MUTATION: in `TimetableTab.restartTimetable`, `entries.stream().noneMatch(TimetablePath::isExecuted)` to
+     * `!entries.get(entries.size() - 1).isExecuted()`.
+     */
+    @Test
+    public void testRestartAfterAGracefulStopAsksAndMarksEveryEntryUnrun() throws Exception
+    {
+        restartsFromTheTop(1);
     }
 
     /**

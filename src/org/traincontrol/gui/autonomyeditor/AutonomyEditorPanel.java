@@ -3117,31 +3117,15 @@ public class AutonomyEditorPanel extends JPanel
         {
             String answer = askForAName.apply(message, typed);
 
-            if (answer == null || asAName(answer).isEmpty()) return false;
+            if (answer == null || AutonomySession.asAName(answer).isEmpty()) return false;
 
             String refused = applyName(tile, answer);
 
             if (refused == null) return true;
 
             message = refused + "  " + prompt;
-            typed = asAName(answer);
+            typed = AutonomySession.asAName(answer);
         }
-    }
-
-    /**
-     * Why a typed name may not go on this square, as unusable or as another square's (FR-120), or null; every prompt
-     * that names a square asks this.
-     */
-    String whyNotNamed(TileKey tile, String name)
-    {
-        String refused = AutonomySession.whyNotAPointName(name);
-
-        if (refused == null && session.isPointNameTaken(name, tile))
-        {
-            refused = I18n.f("autosetup.ui.errorPointNameTaken", name.trim());
-        }
-
-        return refused;
     }
 
     void setAllBranches(TileKey tile, Direction direction)
@@ -4044,8 +4028,8 @@ public class AutonomyEditorPanel extends JPanel
      */
     String applyName(TileKey tile, String typed)
     {
-        String name = asAName(typed);
-        String refused = whyNotNamed(tile, name);
+        String name = AutonomySession.asAName(typed);
+        String refused = session.whyNotNamed(tile, name);
 
         if (refused != null) return refused;
 
@@ -4060,16 +4044,10 @@ public class AutonomyEditorPanel extends JPanel
         return null;
     }
 
-    /** A typed name as stored: trimmed, without quotation marks, which the running layout drops. */
-    private static String asAName(String typed)
-    {
-        return typed.replace("\"", "").trim();
-    }
-
     /** A station's name goes on the diagram only where it has no caption (MT-116): `placeCaption` would move one. */
     private void captionIfNone(TileKey tile)
     {
-        if (session.getStore().isStation(tile) && !session.getLabelledStationTiles().contains(tile)) placeLabelFor(tile);
+        if (session.lacksACaption(tile)) placeLabelFor(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
@@ -6481,7 +6459,7 @@ public class AutonomyEditorPanel extends JPanel
             String refused;
 
             // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
-            while (name != null && !asAName(name).isEmpty() && (refused = applyName(tile, name)) != null)
+            while (name != null && !AutonomySession.asAName(name).isEmpty() && (refused = applyName(tile, name)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
