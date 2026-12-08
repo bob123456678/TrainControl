@@ -2258,6 +2258,8 @@ public class testStationSettingsWindow
             layoutFirst.add(0, "# " + I18n.t("autosetup.ui.trainsForPlaced"));
             layoutFirst.add("# " + I18n.t("autosetup.ui.trainsForOthers"));
             assertEquals(rows.subList(0, layoutFirst.size()), layoutFirst, "the layout's trains are not first, as read");
+            assertSame(Components.onTheEventThread(() -> tabFrom(dialog)), Components.onTheEventThread(() ->
+                Components.named(dialog, "trains.ok", AbstractButton.class)), "Tab from the list does not reach OK");
             assertTrue(Components.onTheEventThread(() -> Components.named(dialog, "trains.train." + placed.get(0),
                 AbstractButton.class)) instanceof javax.swing.JCheckBox, "the list's rows are not check boxes");
 
@@ -2312,11 +2314,22 @@ public class testStationSettingsWindow
         Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
         java.awt.Window editor = Components.onTheEventThread(() ->
             (java.awt.Window) Reflect.method(AutonomyEditorPanel.class, "ownerWindow").invoke(panel));
+        String standing = Components.onTheEventThread(() -> session.getLocomotiveNameAt(square));
+        java.lang.reflect.Field active = TrainControlUI.class.getDeclaredField("activeLoc");
+        active.setAccessible(true);
+        Object wasActive = active.get(ui);
+        String driven = placed.stream().filter(name -> !name.equals(standing)).findFirst().get();
+        active.set(ui, model.getLocByName(driven));
 
         try
         {
-            // CANCEL: nothing set
+            // CANCEL: nothing set; Tab from a row goes to the first of the two shortcuts
             javax.swing.JDialog dialog = homeKey(square);
+            if (standing != null && placed.contains(standing))
+            {
+                assertSame(Components.onTheEventThread(() -> tabFrom(dialog)), Components.onTheEventThread(() ->
+                    Components.named(dialog, "home.use." + standing, AbstractButton.class)), "Tab skipped Use current");
+            }
             assertSame(dialog.getOwner(), editor, "Control+H's picker hangs off another window than the editor");
             assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.APPLICATION_MODAL, "the picker leaves the"
                 + " main window usable, where a rename would leave it a stale name (V317-C B1)");
@@ -2386,8 +2399,26 @@ public class testStationSettingsWindow
         }
         finally
         {
+            active.set(ui, wasActive);
             Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
         }
+    }
+
+    /** Where Tab on the picker's first row sends the keyboard, read off its focus hook; on the event thread. */
+    @SuppressWarnings("unchecked")
+    private static java.awt.Component tabFrom(javax.swing.JDialog dialog) throws Exception
+    {
+        java.awt.Container picker = StationDoors.picker(dialog.getContentPane());
+        java.lang.reflect.Field focus = Class.forName(StationDoors.PICKER).getDeclaredField("focus");
+        focus.setAccessible(true);
+        Object was = focus.get(picker);
+        List<java.awt.Component> sent = new java.util.ArrayList<>();
+        focus.set(picker, (java.util.function.Consumer<java.awt.Component>) sent::add);
+        AbstractButton row = Components.find(picker, AbstractButton.class,
+            b -> b.getName() != null && b.getName().contains(".train."));
+        row.getActionMap().get("picker.TAB").actionPerformed(null);
+        focus.set(picker, was);
+        return sent.isEmpty() ? null : sent.get(0);
     }
 
     /** Control+H on a square, once its picker shows. */
@@ -3590,6 +3621,8 @@ public class testStationSettingsWindow
             // Information For blocks only its own windows: it writes no setup
             assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.DOCUMENT_MODAL, "Information For's"
                 + " modality");
+            assertSame(tabFrom(dialog), Components.named(dialog, "trainsFor.another", AbstractButton.class),
+                "Tab from the list skips Another Locomotive...");
             Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
             for (String train : trains) Components.named(dialog, "trainsFor.train." + train, AbstractButton.class).doClick();
             Components.named(dialog, "trainsFor.ok", AbstractButton.class).doClick();

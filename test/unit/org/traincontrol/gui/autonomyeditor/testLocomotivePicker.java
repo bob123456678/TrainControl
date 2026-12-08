@@ -256,13 +256,12 @@ public class testLocomotivePicker
     }
 
     /**
-     * For a single choice, typing moves a choice Find hides to the first row it shows, so Enter takes what was typed;
-     * None stays while its own text holds what is typed (int317's list filtered None like any row), a choice still
-     * shown stays, and typing that matches nothing leaves the choice, which OK then ignores.  For several, OK keeps
-     * ticks Find hides.
+     * For a single choice, as int317's list (None a row like the others): a choice Find hides moves to the first row
+     * shown, None first when its text holds what is typed, so "n" then Enter clears a home; a choice still shown stays;
+     * typing that matches nothing leaves the choice, which OK then ignores.  For several, OK keeps ticks Find hides.
      *
-     * MUTATION: drop the move in `fill`, its None test or its `!shown.isEmpty()` test, or have `okAnswer` answer a
-     * hidden single choice or drop several's hidden ticks, and this fails.
+     * MUTATION: drop the move in `fill`, its None branch or its `!shown.isEmpty()` test, show None whatever is typed,
+     * or have `okAnswer` answer a hidden single choice or drop several's hidden ticks, and this fails.
      */
     @Test
     public void testTypingChoosesTheFirstMatchForASingleChoice()
@@ -296,6 +295,23 @@ public class testLocomotivePicker
 
         assertEquals(picker.chosen(), Arrays.asList("ICE 3"), "typing that matches nothing let go of the choice");
         assertNull(on(picker::okAnswer), "OK answered a choice Find hides");
+
+        for (String typed : new String[] {"n", "no", "none"})
+        {
+            LocomotivePicker homed = single("BR 01");
+
+            type(homed, typed);
+
+            assertEquals(homed.chosen(), Collections.emptyList(), "typing \"" + typed + "\", which None reads, over a"
+                + " home did not choose None");
+            assertEquals(on(homed::okAnswer), Collections.emptyList(), "OK after \"" + typed + "\" does not clear");
+        }
+
+        LocomotivePicker nothing = single(null);
+
+        type(nothing, "xyz");
+
+        assertNull(on(nothing::okAnswer), "OK answered None while Find hides it");
 
         LocomotivePicker clear = single(null);
 

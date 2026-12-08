@@ -278,11 +278,11 @@ final class LocomotivePicker extends JPanel
             java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
         for (Component row : rows(find.getText()).getComponents()) list.add(row);
         List<AbstractButton> shown = rows();
-        // None stays while Find leaves it in sight, as a None row in a filtered list would
-        boolean noneShown = ticked.isEmpty() && none != null && matches(none.getText(), find.getText());
-        if (single && !noneShown && !shown.isEmpty() && !shown.stream().anyMatch(AbstractButton::isSelected))
+        // A choice Find hides goes to the first row shown, None first, as in a filtered list with None at its top
+        if (single && !chosenShown())
         {
-            tick(nameOf(shown.get(0)), true);
+            if (noneShown()) tick(null, true);
+            else if (!shown.isEmpty()) tick(nameOf(shown.get(0)), true);
         }
         showTicks();
         scroll.setPreferredSize(new Dimension(10, tall + 4));
@@ -396,7 +396,19 @@ final class LocomotivePicker extends JPanel
     /** OK's answer: the names chosen, or null (nothing done) for a single choice Find hides. */
     List<String> okAnswer()
     {
-        return single && !ticked.isEmpty() && rows().stream().noneMatch(AbstractButton::isSelected) ? null : chosen();
+        return single && !chosenShown() ? null : chosen();
+    }
+
+    /** Whether None's text holds what is typed in Find, as a filtered list would show it. */
+    private boolean noneShown()
+    {
+        return none != null && matches(none.getText(), find.getText());
+    }
+
+    /** Whether a single choice is in sight: None while `noneShown`, a train while Find shows its row. */
+    private boolean chosenShown()
+    {
+        return ticked.isEmpty() ? noneShown() : rows().stream().anyMatch(AbstractButton::isSelected);
     }
 
     private void answer(List<String> names)
