@@ -746,6 +746,30 @@ public class testAutonomySetup
     }
 
     /**
+     * A configuration step first saves what the program changed and has not saved, as `save` does, so the window
+     * builds it before the step folds the railway: a setting written alone counts, and a saved setup is not saved again.
+     *
+     * MUTATION: in `AutonomySession.putGlobal`, leave the setup marked saved and Export saves nothing first.
+     */
+    @Test
+    public void testAConfigurationStepSavesTheUnsavedChangesFirst() throws Exception
+    {
+        File file = new File(folder, "main.json");
+
+        session.save();
+        setup.exportConfiguration("Main", file);
+        assertEquals(host.saves, 0, "a saved setup was saved again");
+
+        setup.setDefaultLocSpeed(41);
+        setup.exportConfiguration("Main", file);
+        assertEquals(host.saves, 1, "Export did not save the speed first");
+
+        setup.setMaxActiveTrains(2);
+        setup.saveConfigurationAs("Copy");
+        assertEquals(host.saves, 2, "Save As did not save the active train limit first");
+    }
+
+    /**
      * A page is named as the track diagram names it; one it does not have is refused with the diagram's own sentence.
      *
      * MUTATION: in `AutonomySetup.page`, return the name unchecked and the unknown page reads as enabled.

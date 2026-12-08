@@ -339,7 +339,6 @@ public class testAutonomySetupInTheApp
      * step takes cannot undo them: a setting changed, then exported, chosen or imported over, reads as changed.
      *
      * MUTATION: in `AutonomySetup.saveFirst`, skip the save and the fold writes the old values back.
-     * MUTATION: in `AutonomySession.putGlobal`, leave the setup marked saved and the speed alone is lost to Export.
      */
     @Test(timeOut = 120000)
     public void testAConfigurationStepKeepsTheProgramsUnsavedChanges() throws Exception
