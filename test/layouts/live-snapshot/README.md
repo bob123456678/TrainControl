@@ -185,3 +185,4 @@ not fix it. Name the square.
 - `regression.testTheOverlayBoxDuringARun`
 - `ui.testShowAddressesWithAnEditorOpen`
 - `core.testTheLoaderReadsEveryFileAsBefore`
+- `ui.testTheAutonomyEditorOpensOnItsPage`
