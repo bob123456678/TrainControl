@@ -987,6 +987,28 @@ public class testTheTrainWindow
         }
     }
 
+    /** A press of Active during a run: whether the train alone is paused after it, and the setup as it was. */
+    private static void pressActive(StationSettingsWindow window, Locomotive train, boolean pauses) throws Exception
+    {
+        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+        StationDoors.press(window, "train.active", message -> null);
+
+        assertEquals(train.isAutonomyPaused(), pauses, "Active's press on the train alone, run on");
+        assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+            "Active's press wrote to the setup");
+    }
+
+    /** The route stopped, the train going again and its window closed. */
+    private static void endTheRun(Locomotive train, StationSettingsWindow window) throws Exception
+    {
+        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+        train.setAutonomyPaused(false);
+
+        SwingUtilities.invokeAndWait(window::dispose);
+    }
+
     /** The train window on this square, opened from the track diagram's menu. */
     private static StationSettingsWindow theDiagramsTrainWindow(TileKey square) throws Exception
     {
@@ -1028,13 +1050,111 @@ public class testTheTrainWindow
 
             assertTrue(StationDoors.live(window, "train.active"), "Active is gray while a route runs");
 
-            String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+            pressActive(window, train, true);
+        }
+        finally
+        {
+            endTheRun(train, window);
+        }
+    }
 
-            StationDoors.press(window, "train.active");
+    /**
+     * With a route running and the track diagram editor open, the diagram's train window keeps Active gray: the editor's
+     * draft would undo a pause of the train alone, so the press changes neither the train nor the setup.
+     *
+     * MUTATION: in `TrainControlUI.isActivePausesAlone`, return `aRunHoldsTheSetup()` alone, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARunWithTheEditorOpenKeepsADiagramWindowsActiveGray() throws Exception
+    {
+        TileKey square = aSquareWithATrain();
 
-            assertTrue(train.isAutonomyPaused(), "unticking Active while a route runs did not pause the train");
-            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
-                "Active while a route runs edited the setup");
+        Locomotive train = model.getLocByName(session.getLocomotiveNameAt(square));
+
+        StationSettingsWindow window = theDiagramsTrainWindow(square);
+
+        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+
+        try
+        {
+            assertTrue(Components.waitFor(() -> StationDoors.live(window, "train.active"), 10000),
+                "precondition: Active is gray while a route runs at the diagram");
+
+            editor = support.FrozenEditor.editorOn(model, ui, session, PAGE);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 10000),
+                "precondition: the editor did not open");
+            assertTrue(Components.onTheEventThread(window::isShowing), "precondition: the editor closed the window");
+
+            // The window looks again within the second
+            assertTrue(Components.waitFor(() -> !StationDoors.live(window, "train.active"), 10000),
+                "Active is live while a route runs and the editor is open");
+
+            pressActive(window, train, false);
+        }
+        finally
+        {
+            endTheRun(train, window);
+        }
+    }
+
+    /**
+     * Both Is Active doors that decide, the track diagram's tick and the train window's Active: at rest each records
+     * the pause in the setup, and while a route runs each pauses the train alone and leaves the setup as it was
+     * (FR-117, FR-187).
+     *
+     * MUTATION: have `TrainControlUI.isActivePausesAlone` answer always true, or always false, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testIsActiveRecordsAtRestAndPausesTheTrainAloneWhileARouteRuns() throws Exception
+    {
+        TileKey square = aSquareWithATrain();
+        String name = session.getLocomotiveNameAt(square);
+        Locomotive train = model.getLocByName(name);
+        String tick = I18n.f("autolayout.ui.menuLocomotiveActive", name);
+
+        StationSettingsWindow window = theDiagramsTrainWindow(square);
+
+        try
+        {
+            for (boolean runs : new boolean[] {false, true})
+            {
+                regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, runs);
+
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly) == runs, 5000),
+                    "the window's read-only state does not follow the route");
+
+                String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+                for (String door : new String[] {"diagram", "window"})
+                {
+                    for (boolean pause : new boolean[] {true, false})
+                    {
+                        if (door.equals("diagram"))
+                        {
+                            Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), tick));
+                        }
+                        else StationDoors.press(window, "train.active");
+
+                        String what = "the " + door + "'s Is Active " + (pause ? "unticked" : "ticked") + (runs
+                            ? " while a route runs" : " at rest");
+
+                        assertTrue(Components.waitFor(() -> train.isAutonomyPaused() == pause, 5000), what
+                            + " left the train " + (pause ? "going" : "paused"));
+                        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session
+                            .getPausedLocomotives().contains(name) == (pause && !runs)), 5000), what + ": the setup's"
+                            + " paused list is " + session.getPausedLocomotives());
+
+                        if (runs)
+                        {
+                            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+                                what + " edited the setup");
+                        }
+                    }
+                }
+
+                Mouse.closeMenus();
+            }
         }
         finally
         {

@@ -2445,21 +2445,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     JSONObject settingsAsBuilt;
 
     /**
-     * Pauses a train or sets it going (FR-117), for the Is Active tick: the train, the setup's record of it (saved),
-     * then the diagram's icon and the Auto tab.
+     * The Is Active tick (FR-117), every door's: the train alone where `isActivePausesAlone`, else the train and the
+     * setup's record of it (saved), then the diagram's icon and the Auto tab.
      *
      * @param setup the setup the tick belongs to, or null where there is none: the train alone
      */
-    public void setLocomotiveActive(AutonomySession setup, Locomotive train, boolean active)
+    public void pressIsActive(AutonomySession setup, Locomotive train, boolean active)
     {
         if (train == null) return;
 
-        setLocomotivesActive(setup, Collections.singletonList(train), active);
+        if (!isActivePausesAlone()) setLocomotivesActive(setup, Collections.singletonList(train), active);
+        else
+        {
+            pauseTrainAlone(train, !active);
+            repaintAutoLocList(false);
+        }
     }
 
     /**
-     * Pauses or sets going every one of these trains (FR-126), for the Bulk Tools: what `setLocomotiveActive` does for
-     * one, with one save, one redraw and one rebuild of the Auto tab's cards.
+     * Pauses or sets going every one of these trains (FR-126), for the Bulk Tools: what `pressIsActive` does at rest
+     * for one, with one save, one redraw and one rebuild of the Auto tab's cards.
      *
      * @param setup the setup the tool belongs to, or null where there is none: the trains alone
      */
@@ -2877,14 +2882,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Pauses a train or sets it going while a run holds the setup, as its Auto tab card does (FR-059): the train alone,
-     * as the setup is not edited, and the fold takes it into the setup with the rest of that tab's settings.
+     * Whether Is Active pauses the train alone, as its card does (FR-059, FR-187): a run holds the setup, whose fold
+     * takes the pause in later, and no editor does, whose draft would undo it.
      */
-    public void pauseTrainWhileRunning(Locomotive train, boolean paused)
+    public boolean isActivePausesAlone()
     {
-        pauseTrainAlone(train, paused);
-
-        repaintAutoLocList(false);
+        return aRunHoldsTheSetup() && !editorWindows.isLayoutEditorOpen();
     }
 
     /** The train alone paused or set going, as its card does, and its icon redrawn; an open editor's Cancel keeps it. */
@@ -14925,47 +14928,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_sortByNameActionPerformed
 
     private void AddRouteButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_AddRouteButtonActionPerformed
-
-        new Thread(()->
-        {
-            String proposedName = I18n.t("route.ui.route") + " %s";
-            int i = 1;
-
-            while (this.model.getRoute(String.format(proposedName, i)) != null)
-            {
-                i++;
-            }
-
-            {
-                // Settled here: the loop counter is not effectively final.
-                final String newName = String.format(proposedName, i);
-
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    // Checked on the EDT right before constructing: on the worker, two quick clicks opened two editors.
-                    if (routeEditor != null && routeEditor.isVisible())
-                    {
-                        JOptionPane.showMessageDialog(
-                            this,
-                            I18n.t("route.ui.errorOnlyOneRouteEditorAllowed")
-                        );
-
-                        routeEditor.requestFocus();
-                        routeEditor.toFront();
-
-                        return;
-                    }
-
-                    routeEditor = new RouteEditorWindow(this, null, null);
-
-                    // Offered, not imposed: ordinary text in the box; Save refuses an empty name.
-                    routeEditor.proposeName(newName);
-
-                    routeEditor.setTitle(I18n.t("route.ui.dialogAddNewRoute"));
-                    routeEditor.setVisible(true);
-                });
-            }
-        }).start();
+        this.routeListPanel.addRoute();
     }//GEN-LAST:event_AddRouteButtonActionPerformed
 
     private void RouteListMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_RouteListMouseClicked
@@ -18506,10 +18469,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     javax.swing.JMenuItem findRouteMenuItem;
 
-    /** Routes > New Route...: the Add Route button's own handler, so both doors ask the same things. */
+    /** Routes > New Route...: what the Add Route button does. */
     public void newRoute()
     {
-        AddRouteButtonActionPerformed(null);
+        this.routeListPanel.addRoute();
     }
 
     /**

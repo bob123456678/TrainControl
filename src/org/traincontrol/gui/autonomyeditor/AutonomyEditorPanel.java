@@ -3468,7 +3468,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (window != null && train != null)
         {
-            window.setLocomotiveActive(session, train, active);
+            window.pressIsActive(session, train, active);
         }
         else
         {
