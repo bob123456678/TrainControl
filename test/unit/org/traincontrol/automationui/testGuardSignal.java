@@ -1,4 +1,4 @@
-package unit;
+package org.traincontrol.automationui;
 
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;

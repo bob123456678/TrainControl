@@ -2731,7 +2731,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     @Override
-    public void routeIdNotWritten(int from, int to, List<String> files)
+    public void routeIdNotWritten(int to, List<String> files)
     {
         // Posted: a held folder's payment calls inside the layout's lock
         SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
@@ -6943,7 +6943,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static volatile Runnable beforeATimetableRuns;
 
     /** For tests only: runs on Start's run thread before the run takes up its claim, so a stop can land between. */
-    public static volatile Runnable beforeStartsRunTakesItsClaim;
+    private static volatile Runnable beforeStartsRunTakesItsClaim;
 
     @Override
     synchronized public void repaintLoc(boolean force, List<Locomotive> updatedLocs)

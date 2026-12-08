@@ -1405,6 +1405,50 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * A rename the model makes while the folder is held, with a crash note kept: the setup read once the folder is
+     * let go has the new name, and so would the note, were it put back.
+     *
+     * MUTATION: in `AutonomyCompanionStore.load`, leave out the held rename in the note's rewrite; and this fails.
+     */
+    @Test
+    public void testAHeldRenameIsAlsoWrittenIntoTheCrashNote() throws Exception
+    {
+        final String configuration = session.getStore().getActiveConfiguration();
+        final String path = ui.localLayoutPath();
+        final String was = "AU note held was", name = "AU note held renamed";
+        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        model.newMFXLocomotive(was, 0xCF5);
+
+        try
+        {
+            excludedHere(new org.json.JSONArray().put(was), true);
+            fixture.quiet();
+            assertTrue(Components.onTheEventThread(() -> session.getStore().rememberBeforeEdit(
+                session.getStore().snapshotSetup())), "precondition: the note was not kept");
+            setupBuilt(null);
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            renamedByTheModel(was, name);
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+
+            AutonomySession built = Components.onTheEventThread(() -> ui.getAutonomySession());
+            String read = String.valueOf(Components.onTheEventThread(() -> built.getStore()
+                .getConfiguration(configuration)));
+
+            assertTrue(read.contains("\"" + name + "\"") && !read.contains("\"" + was + "\""), "the setup read once the"
+                + " folder was let go lacks the rename: " + read);
+        }
+        finally
+        {
+            new java.io.File(path, "config/autonomy/setup-before-edit.json").delete();
+            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            setupBuilt(session);
+            forgetLacking();
+            excludedHere(excluded, true);
+            deleteAll(was, name);
+        }
+    }
+
+    /**
      * A rename the model makes while a layout folder with no setup is held at the start: once the folder reads, it owes
      * the rename nothing.
      *

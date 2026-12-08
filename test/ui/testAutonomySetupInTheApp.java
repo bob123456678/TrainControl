@@ -23,6 +23,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.Narrowed;
 import support.Reflect;
 
 /**
@@ -475,8 +476,8 @@ public class testAutonomySetupInTheApp
 
         for (String copy : session.pointNamesFor("BottomMainC"))
         {
-            assertTrue(model.getAutoLayout().getPoint(copy).getProtectingSignals().contains(guard.accessoryName()),
-                copy + " is not guarded by " + guard.accessoryName() + " on the rebuilt railway");
+            assertTrue(model.getAutoLayout().getPoint(copy).getProtectingSignals().contains(Narrowed.accessoryName(guard)),
+                copy + " is not guarded by " + Narrowed.accessoryName(guard) + " on the rebuilt railway");
         }
     }
 

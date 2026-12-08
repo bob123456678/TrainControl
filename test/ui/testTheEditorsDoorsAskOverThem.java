@@ -918,6 +918,46 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
+     * Two pages held open as the folder reads, one owing a chain's first renumber and its second, the other only the
+     * second: one notice names both with the route's id now (OB-579).
+     *
+     * MUTATION: in `MarklinControlStation.payTheRenumbersOwed`, key the notices by the id each page still has as well
+     * as the id now; and this fails.
+     */
+    @Test
+    public void testTwoPagesOfOneChainGetOneNotice() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        java.nio.file.Path second = heldPage().resolveSibling("OB579 held two.cs2");
+
+        activate(id);
+        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
+        java.nio.file.Files.write(second, aPageWithASquareAt(id));
+
+        int to = aFreeLocalRouteId();
+        int last = to + 1;
+        List<String> asked;
+
+        whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
+        try (java.io.RandomAccessFile holdingOne = new java.io.RandomAccessFile(heldPage().toFile(), "r"))
+        {
+            assertEquals(askedAsItReads(1, PATIENCE_MS).size(), 1, "precondition: the first read said once");
+            assertTrue(textOf(second).contains(".artikel=" + to + "\r\n"), "precondition: the second page was paid");
+            whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, last));
+            try (java.io.RandomAccessFile holdingTwo = new java.io.RandomAccessFile(second.toFile(), "r"))
+            {
+                asked = askedAsItReads(2, 5000);
+            }
+        }
+        askedAsItReads(1, 3000);
+
+        assertTrue(asked.size() == 1 && asked.get(0).contains(I18n.f("route.ui.idNotWritten", last))
+            && asked.get(0).contains(heldPage().toFile().getPath()) && asked.get(0).contains(second.toFile().getPath()),
+            "the read did not say once that both pages kept their ids: " + asked);
+    }
+
+    /**
      * A layout folder named like a setup folder, held at the start, still has its pages renumbered as it reads: debts
      * are told apart by what they are, not by the name (OB-579).
      *

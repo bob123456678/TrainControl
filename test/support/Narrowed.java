@@ -4,7 +4,10 @@ import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import java.util.function.Function;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
@@ -42,6 +45,32 @@ public final class Narrowed
     {
         call(AutonomySession.class, session, "setGuards", new Class<?>[] {TileKey.class, boolean.class, List.class},
             station, entry, guards);
+    }
+
+    public static boolean sameDecoder(GuardSignal one, GuardSignal other)
+    {
+        return call(GuardSignal.class, one, "sameDecoder", new Class<?>[] {GuardSignal.class}, other);
+    }
+
+    public static GuardSignal at(GuardSignal guard, TileKey to)
+    {
+        return call(GuardSignal.class, guard, "at", new Class<?>[] {TileKey.class}, to);
+    }
+
+    public static String accessoryName(GuardSignal guard)
+    {
+        return call(GuardSignal.class, guard, "accessoryName", new Class<?>[0]);
+    }
+
+    public static List<GuardSignal> getGuards(AutonomyCompanionStore store, TileKey station, boolean entry)
+    {
+        return call(AutonomyCompanionStore.class, store, "getGuards", new Class<?>[] {TileKey.class, boolean.class},
+            station, entry);
+    }
+
+    public static void setSignalLookup(AutonomyCompanionStore store, Function<TileKey, GuardSignal> lookup)
+    {
+        call(AutonomyCompanionStore.class, store, "setSignalLookup", new Class<?>[] {Function.class}, lookup);
     }
 
     public static String whyNotThisNumber(String key, int value)

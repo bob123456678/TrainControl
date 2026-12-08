@@ -1627,7 +1627,7 @@ public class testNoSetupEditDuringARun
         {
             final List<String> asked = answeringAll(ui, going);
 
-            TrainControlUI.beforeStartsRunTakesItsClaim = () ->
+            takeUpTheGap(() ->
             {
                 try
                 {
@@ -1637,7 +1637,7 @@ public class testNoSetupEditDuringARun
                 {
                     Thread.currentThread().interrupt();
                 }
-            };
+            });
 
             try
             {
@@ -1653,7 +1653,7 @@ public class testNoSetupEditDuringARun
             }
             finally
             {
-                TrainControlUI.beforeStartsRunTakesItsClaim = null;
+                takeUpTheGap(null);
                 stopped.countDown();
                 going.set(false);
             }
@@ -1812,16 +1812,28 @@ public class testNoSetupEditDuringARun
     }
 
     /** Presses Start, runs `inTheGap` while its run is held before taking up its claim, then waits for that run. */
+    private static void takeUpTheGap(Runnable hook)
+    {
+        try
+        {
+            Reflect.set(TrainControlUI.class, null, "beforeStartsRunTakesItsClaim", hook);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static void inStartsGap(TrainControlUI ui, Held inTheGap) throws Exception
     {
         final java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean();
         final java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
 
-        TrainControlUI.beforeStartsRunTakesItsClaim = () ->
+        takeUpTheGap(() ->
         {
             held.set(true);
             Settle.until(go::get, 10000);
-        };
+        });
 
         try
         {
@@ -1831,7 +1843,7 @@ public class testNoSetupEditDuringARun
         }
         finally
         {
-            TrainControlUI.beforeStartsRunTakesItsClaim = null;
+            takeUpTheGap(null);
             go.set(true);
         }
 
