@@ -581,14 +581,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
             catch (Exception e)
             {                
                 this.logf("error.prefLoadAdminHint");
-            
                 this.log(e);
             }
             
             if (!"".equals(overrideLayoutPath) && TrainControlUI.getPrefs() != null)
             {
                 fileParser.setLayoutDataLoc("file:///" + overrideLayoutPath + "/");
-            
                 this.logf("layout.loadingStaticFiles", overrideLayoutPath);
             
                 if (debug) this.logf("layout.configFolderStructureHint");
@@ -4324,6 +4322,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         r.setId(newId);
         this.routeDB.add(r, name, newId);
         // AND THE SQUARES FOLLOW: a route square is bound by ADDRESS, which is the id (OB-577).
+        List<String> notWritten = new ArrayList<>();
         synchronized (this.layoutRefreshLock)
         {
             // A folder held at the start is owed it, paid as it reads again
@@ -4334,13 +4333,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
             for (String page : this.getLayoutList())
             {
+                LayoutDiagram diagram = this.getLayout(page);
                 try
                 {
-                    if (this.getLayout(page) != null) this.getLayout(page).renumberRouteSquares(oldId, newId);
+                    if (diagram != null) diagram.renumberRouteSquares(oldId, newId);
                 }
                 catch (Exception e)
                 {
                     this.log(e);
+                    notWritten.add(diagram.getUrl());
                 }
             }
         }
@@ -4355,8 +4356,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 layout.getActivateRouteIDs().add(newId);
             }
         }
-        // And the setup, which the window holds
-        if (this.view != null) this.view.routeRenumbered(oldId, newId);
+        // And the setup, which the window holds; what kept the old id is said once (OB-579)
+        if (this.view != null) notWritten.addAll(this.view.routeRenumbered(oldId, newId));
+        if (this.view != null && !notWritten.isEmpty()) this.view.routeIdNotWritten(oldId, newId, notWritten);
         return true;
     }
     
@@ -4373,13 +4375,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
         File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
         for (int[] r : owed)
         {
+            List<String> notWritten = new ArrayList<>();
             try
             {
                 AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), r[0], r[1]);
             }
             catch (IOException e)
             {
-                this.logf("error.savingFileChanges", new File(folder, "config/autonomy").getPath());
+                notWritten.add(new File(folder, "config/autonomy").getPath());
+                this.logf("error.savingFileChanges", notWritten.get(0));
             }
             for (File page : pages == null ? new File[0] : pages)
             {
@@ -4389,9 +4393,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 }
                 catch (IOException e)
                 {
+                    notWritten.add(page.getPath());
                     this.logf("error.savingFileChanges", page.getPath());
                 }
             }
+            if (!notWritten.isEmpty() && this.view != null) this.view.routeIdNotWritten(r[0], r[1], notWritten);
         }
     }
 

@@ -586,24 +586,29 @@ public final class AutonomyLifecycle
         });
     }
 
-    /** A route's new id into the setup's activation lists, open or on disk; the model owes a held folder (OB-577). */
-    void repairAutonomyRoute(int from, int to)
+    /** A route's new id into the setup's activation lists, open or on disk; the setup's folder if it kept the old id. */
+    List<String> repairAutonomyRoute(int from, int to)
     {
         AutonomySession session = ui.autonomySession;
-        String path = session == null ? ui.localLayoutPath() : null;
+        String path = ui.localLayoutPath();
         try
         {
             if (session != null && session.exists() && session.getStore().routeRenumbered(from, to))
             {
                 session.getStore().save();
             }
-            // No session: the files, without building one (OB-062)
-            if (path != null && !path.isEmpty()) AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to);
+            // No session: the files, without building one (OB-062); the model owes a held folder (OB-577)
+            if (session == null && path != null && !path.isEmpty())
+            {
+                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to);
+            }
         }
         catch (Exception e)
         {
             ui.getModel().log(e);
+            return Collections.singletonList(new File(path, "config/autonomy").getPath());
         }
+        return Collections.emptyList();
     }
 
     /** A locomotive repair in a store's memory: a rename, or a deletion when `to` is null. */

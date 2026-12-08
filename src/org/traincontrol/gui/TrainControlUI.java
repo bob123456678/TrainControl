@@ -2717,7 +2717,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     @Override
-    public void routeRenumbered(int from, int to)
+    public List<String> routeRenumbered(int from, int to)
     {
         // The windows on the event thread: the API door calls from its own
         Runnable windows = () ->
@@ -2727,7 +2727,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         };
         if (SwingUtilities.isEventDispatchThread()) windows.run();
         else SwingUtilities.invokeLater(windows);
-        this.autonomyLifecycle.repairAutonomyRoute(from, to);
+        return this.autonomyLifecycle.repairAutonomyRoute(from, to);
+    }
+
+    @Override
+    public void routeIdNotWritten(int from, int to, List<String> files)
+    {
+        // Posted: a held folder's payment calls inside the layout's lock
+        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
+            org.traincontrol.gui.widgets.DetailsArea.message(I18n.f("route.ui.idNotWritten", from, to), files),
+            UIManager.getString("OptionPane.messageDialogTitle"), JOptionPane.WARNING_MESSAGE));
     }
 
     /** A sensor changed while the route editor may be capturing a CONDITION; throttled as repaintSwitch is. */
