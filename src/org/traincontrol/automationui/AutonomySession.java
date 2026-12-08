@@ -4581,10 +4581,7 @@ public class AutonomySession
         setBarredArrivals(tile, barred);
     }
 
-    /**
-     * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
-     */
+    /** Why this number cannot be stored under this key, or null: maximum train length floors at 0 (`Layout.fromJSON`). */
     private static String whyNotThisNumber(String key, int value)
     {
         if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");

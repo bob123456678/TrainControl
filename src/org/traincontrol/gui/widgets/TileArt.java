@@ -10,7 +10,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
  * the icon files' names (LayoutDiagramComponent.getTypeName); each family of kinds is a class of its own, sharing
  * TilePen, and a kind no family draws yet is today's bitmap.
  */
-final class TileArt
+public final class TileArt
 {
     /** A family of kinds, drawn unturned on a pen sized for the square. */
     interface Family

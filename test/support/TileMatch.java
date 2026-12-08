@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
+import org.traincontrol.gui.widgets.TileArt;
 
 /**
  * Today's tile pictures, kept in test/fixtures/tiles, beside TileArt's drawing of the same square (FR-232): the ink
@@ -110,7 +111,7 @@ public final class TileMatch
     /** TileArt's picture of the square, on white. */
     public static BufferedImage drawn(String kind, int state, int orientation, int size)
     {
-        return onWhite(Narrowed.tileImage(kind, state, orientation, size), size);
+        return onWhite(TileArt.image(kind, state, orientation, size), size);
     }
 
     private static BufferedImage onWhite(Image image, int size)

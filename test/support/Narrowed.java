@@ -2,7 +2,6 @@ package support;
 
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
-import java.awt.image.BufferedImage;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import org.traincontrol.automation.Edge;
@@ -34,23 +33,6 @@ public final class Narrowed
             throw new IllegalStateException(e.getCause());
         }
         catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static Class<?> art(String name) throws ClassNotFoundException
-    {
-        return Class.forName("org.traincontrol.gui.widgets." + name);
-    }
-
-    private static Class<?> widgets(String name)
-    {
-        try
-        {
-            return art(name);
-        }
-        catch (ClassNotFoundException e)
         {
             throw new IllegalStateException(e);
         }
@@ -97,32 +79,21 @@ public final class Narrowed
         return call(AutonomyEditorPanel.class, panel, "awaitsAPick", new Class<?>[0]);
     }
 
-    public static boolean tileDrawn(String kind)
+    private static Class<?> trainArt()
     {
-        return call(widgets("TileArt"), null, "drawn", new Class<?>[] {String.class}, kind);
-    }
-
-    public static boolean tilePaint(Graphics2D g, String kind, int state, int orientation, double x, double y, double size)
-    {
-        return call(widgets("TileArt"), null, "paint", new Class<?>[] {Graphics2D.class, String.class, int.class, int.class,
-            double.class, double.class, double.class}, g, kind, state, orientation, x, y, size);
-    }
-
-    public static BufferedImage tileImage(String kind, int state, int orientation, int px)
-    {
-        return call(widgets("TileArt"), null, "image", new Class<?>[] {String.class, int.class, int.class, int.class},
-            kind, state, orientation, px);
-    }
-
-    public static BufferedImage tileArrows(String kind, int orientation, int px)
-    {
-        return call(widgets("TileArt"), null, "arrows", new Class<?>[] {String.class, int.class, int.class}, kind,
-            orientation, px);
+        try
+        {
+            return Class.forName("org.traincontrol.gui.widgets.TrainArt");
+        }
+        catch (ClassNotFoundException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static void trainPaint(Graphics2D g, double x, double y, double side, double halo, boolean paused)
     {
-        call(widgets("TrainArt"), null, "paint", new Class<?>[] {Graphics2D.class, double.class, double.class, double.class,
+        call(trainArt(), null, "paint", new Class<?>[] {Graphics2D.class, double.class, double.class, double.class,
             double.class, boolean.class}, g, x, y, side, halo, paused);
     }
 }

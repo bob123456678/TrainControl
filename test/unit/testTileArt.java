@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import support.Narrowed;
+import org.traincontrol.gui.widgets.TileArt;
 
 /**
  * `TileArt` on its own (FR-232): the rail, dash, chord and end bar it draws every square from, at any size, turn and
@@ -53,7 +53,7 @@ public class testTileArt
         for (int[] r : rows)
         {
             int s = r[0], edge = Math.max(1, s / 60);
-            int[] col = column(Narrowed.tileImage("straight", 0, 0, s), 1);
+            int[] col = column(TileArt.image("straight", 0, 0, s), 1);
 
             for (int y = 0; y < s; y++)
             {
@@ -77,7 +77,7 @@ public class testTileArt
             for (int s : new int[] {30, 46, 60, 120})
             {
                 Set<String> colors = new TreeSet<>();
-                BufferedImage image = Narrowed.tileImage(kind, 0, 0, s);
+                BufferedImage image = TileArt.image(kind, 0, 0, s);
 
                 for (int y = 0; y < s; y++)
                 {
@@ -100,7 +100,7 @@ public class testTileArt
     @Test
     public void testTheDashIsOutlinedWhereItHasRoom()
     {
-        BufferedImage small = Narrowed.tileImage("straight", 0, 0, 30), large = Narrowed.tileImage("straight", 0, 0, 60);
+        BufferedImage small = TileArt.image("straight", 0, 0, 30), large = TileArt.image("straight", 0, 0, 60);
 
         assertEquals(column(small, 15)[13], DASH, "the 30 dash's top row is gray: end caps only");
         assertEquals(column(small, 7)[14], EDGE, "the 30 dash has an end cap");
@@ -122,8 +122,8 @@ public class testTileArt
     {
         for (int s : new int[] {30, 46, 60, 120})
         {
-            int[] chord = column(Narrowed.tileImage("curve", 0, 0, s), s - 1);
-            int[] straight = column(Narrowed.tileImage("straight", 0, 0, s), s - 1);
+            int[] chord = column(TileArt.image("curve", 0, 0, s), s - 1);
+            int[] straight = column(TileArt.image("straight", 0, 0, s), s - 1);
             int first = -1, last = -1, from = -1, to = -1;
 
             for (int y = 0; y < s; y++)
@@ -157,7 +157,7 @@ public class testTileArt
 
             for (int turn = 0; turn < 4; turn++)
             {
-                BufferedImage end = Narrowed.tileImage("end", 0, turn, s);
+                BufferedImage end = TileArt.image("end", 0, turn, s);
 
                 for (int at = 0; at < 4; at++)
                 {
@@ -166,7 +166,7 @@ public class testTileArt
                 }
             }
 
-            BufferedImage curve = Narrowed.tileImage("curve", 0, 0, s), turned = Narrowed.tileImage("curve", 0, 3, s);
+            BufferedImage curve = TileArt.image("curve", 0, 0, s), turned = TileArt.image("curve", 0, 3, s);
 
             for (int y = 0; y < s; y++)
             {
@@ -192,16 +192,16 @@ public class testTileArt
             BufferedImage twice = new BufferedImage(120, 120, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = twice.createGraphics();
             g.scale(2, 2);
-            assertTrue(Narrowed.tilePaint(g, kind, 0, 1, 0, 0, 60));
+            assertTrue(TileArt.paint(g, kind, 0, 1, 0, 0, 60));
             g.dispose();
-            assertTrue(same(twice, Narrowed.tileImage(kind, 0, 1, 120), 0, 0), kind + " at 60 on a 200% screen");
+            assertTrue(same(twice, TileArt.image(kind, 0, 1, 120), 0, 0), kind + " at 60 on a 200% screen");
 
             BufferedImage quarter = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
             g = quarter.createGraphics();
             g.scale(1.25, 1.25);
-            Narrowed.tilePaint(g, kind, 0, 2, 10, 10, 60);
+            TileArt.paint(g, kind, 0, 2, 10, 10, 60);
             g.dispose();
-            assertTrue(same(quarter, Narrowed.tileImage(kind, 0, 2, 75), 13, 13), kind + " at 60 on a 125% screen");
+            assertTrue(same(quarter, TileArt.image(kind, 0, 2, 75), 13, 13), kind + " at 60 on a 125% screen");
         }
     }
 
@@ -214,17 +214,17 @@ public class testTileArt
     @Test
     public void testAKindWithNoArtDrawsNothing() throws Exception
     {
-        assertTrue(Narrowed.tileDrawn("curve"));
-        assertTrue(Narrowed.tileDrawn("lamp"));
-        assertFalse(Narrowed.tileDrawn("no such kind"));
+        assertTrue(TileArt.drawn("curve"));
+        assertTrue(TileArt.drawn("lamp"));
+        assertFalse(TileArt.drawn("no such kind"));
 
         BufferedImage nothing = new BufferedImage(30, 30, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = nothing.createGraphics();
-        assertFalse(Narrowed.tilePaint(g, "no such kind", 0, 0, 0, 0, 30));
+        assertFalse(TileArt.paint(g, "no such kind", 0, 0, 0, 0, 30));
         g.dispose();
 
-        for (BufferedImage blank : new BufferedImage[] {nothing, Narrowed.tileImage("empty", 0, 0, 30),
-            Narrowed.tileImage("text", 0, 2, 60)})
+        for (BufferedImage blank : new BufferedImage[] {nothing, TileArt.image("empty", 0, 0, 30),
+            TileArt.image("text", 0, 2, 60)})
         {
             for (int y = 0; y < blank.getHeight(); y++)
             {
@@ -245,7 +245,7 @@ public class testTileArt
         {
             for (int turn = 0; turn < 4; turn++)
             {
-                BufferedImage arrows = Narrowed.tileArrows(kind, turn, 60), square = Narrowed.tileImage(kind, 1, turn, 60);
+                BufferedImage arrows = TileArt.arrows(kind, turn, 60), square = TileArt.image(kind, 1, turn, 60);
                 int solid = 0;
 
                 for (int i = 0; i < 3600; i++)
@@ -262,7 +262,7 @@ public class testTileArt
             }
         }
 
-        BufferedImage none = Narrowed.tileArrows("straight", 0, 30);
+        BufferedImage none = TileArt.arrows("straight", 0, 30);
 
         for (int i = 0; i < 900; i++) assertEquals(none.getRGB(i % 30, i / 30), 0, "a straight has no arrows");
     }

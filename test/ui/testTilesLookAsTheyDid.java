@@ -15,6 +15,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.widgets.TileArt;
 import support.Narrowed;
 import support.TileMatch;
 
@@ -225,7 +226,7 @@ public class testTilesLookAsTheyDid
     {
         for (int s : TileMatch.SIZES)
         {
-            int[] off = pixels(Narrowed.tileImage("lamp", 0, 0, s)), lit = pixels(Narrowed.tileImage("lamp", 1, 0, s));
+            int[] off = pixels(TileArt.image("lamp", 0, 0, s)), lit = pixels(TileArt.image("lamp", 1, 0, s));
             List<Integer> gray = new ArrayList<>();
 
             for (int i = 0; i < off.length; i++)
@@ -260,7 +261,7 @@ public class testTilesLookAsTheyDid
     {
         for (int s : TileMatch.SIZES)
         {
-            int[] lit = pixels(Narrowed.tileImage("lamp", 1, 0, s));
+            int[] lit = pixels(TileArt.image("lamp", 1, 0, s));
             List<List<Integer>> groups = yellowGroups(lit, s);
             assertEquals(groups.size(), 5, "the glass and four rays at " + s);
 
@@ -295,7 +296,7 @@ public class testTilesLookAsTheyDid
         {
             for (int state = 0; state < 2; state++)
             {
-                int[] lamp = pixels(Narrowed.tileImage("lamp", state, 0, s));
+                int[] lamp = pixels(TileArt.image("lamp", state, 0, s));
                 int right = 0;
 
                 for (int i = 0; i < lamp.length; i++)
@@ -324,11 +325,11 @@ public class testTilesLookAsTheyDid
         {
             for (int state = 0; state < 2; state++)
             {
-                BufferedImage lamp = Narrowed.tileImage("lamp", state, 0, s);
+                BufferedImage lamp = TileArt.image("lamp", state, 0, s);
 
                 for (int turn = 1; turn < 4; turn++)
                 {
-                    BufferedImage turned = Narrowed.tileImage("lamp", state, turn, s);
+                    BufferedImage turned = TileArt.image("lamp", state, turn, s);
 
                     for (int y = 0; y < s; y++)
                     {
