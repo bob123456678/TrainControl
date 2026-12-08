@@ -334,20 +334,22 @@ public class testThePlaceDoorsKeepTheHeading
 
             final javax.swing.JComboBox<?> trains = support.StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
 
-            SwingUtilities.invokeLater(() ->
+            // His row, marked if he is placed elsewhere; else the last, Another Locomotive..., and his row in its picker
+            final int listed = Components.onTheEventThread(() ->
             {
                 for (int i = 0; i < trains.getItemCount(); i++)
                 {
                     Object each = trains.getItemAt(i);
 
-                    if (HIS_TRAIN.equals(each) || I18n.f("autosetup.ui.locomotiveElsewhere", HIS_TRAIN).equals(each))
-                    {
-                        trains.setSelectedIndex(i);
-
-                        return;
-                    }
+                    if (HIS_TRAIN.equals(each) || I18n.f("autosetup.ui.locomotiveElsewhere", HIS_TRAIN).equals(each)) return i;
                 }
+
+                return -1;
             });
+
+            SwingUtilities.invokeLater(() -> trains.setSelectedIndex(listed < 0 ? trains.getItemCount() - 1 : listed));
+
+            if (listed < 0) support.StationDoors.answerThePicker(HIS_TRAIN);
 
             // THE QUESTION: the list, in front of the editor, hung off Station Settings.
             javax.swing.JDialog question = awaitDialogStarting(I18n.t("autolayout.ui.askArrivalSideTitle"));

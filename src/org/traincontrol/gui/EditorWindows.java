@@ -283,8 +283,8 @@ public final class EditorWindows
         if (ui.autonomyTileMenus != null && !ui.autonomyTileMenus.stationSettingsLetGo()) return;
         setEditLayoutEnabled(false);
 
-        // the editor edits one page, so the page has to be selected before it is opened
-        if (page != null) ui.layoutList().setSelectedItem(page);
+        // The editor edits one page, so it is selected first; selecting the page shown again only redraws it (FR-334)
+        if (page != null && !page.equals(ui.layoutList().getSelectedItem())) ui.layoutList().setSelectedItem(page);
 
         // Remembered only when it is a choice, not when the mode was forced back to the track
         if (remember && autonomy != null)
