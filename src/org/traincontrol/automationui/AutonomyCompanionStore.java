@@ -1308,7 +1308,11 @@ public class AutonomyCompanionStore
     /** A route's new id into a setup nothing has open, after what `lacking` says it lacks (see renamePageOnDisk). */
     public static boolean renumberRouteOnDisk(File layoutFolder, int from, int to, Lacking lacking) throws IOException
     {
-        return repairOnDisk(layoutFolder, lacking, store -> store.routeRenumbered(from, to));
+        return repairOnDisk(layoutFolder, lacking, store ->
+        {
+            store.routeRenumbered(from, to);
+            store.routeRenumberedInTheNote(from, to);
+        });
     }
 
     /** Forgets a deleted page in a setup nothing has open (see renamePageOnDisk). */
@@ -1419,7 +1423,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Follows a route's new id into every configuration's activation list and the pre-edit note (OB-577).
+     * Follows a route's new id into every configuration's activation list (OB-577); the pre-edit note is
+     * `routeRenumberedInTheNote`.
      *
      * @return whether a configuration here named the route
      */
@@ -1427,8 +1432,13 @@ public class AutonomyCompanionStore
     {
         boolean named = false;
         for (JSONObject configuration : configurations.values()) named |= renumberRouteIn(configuration, from, to);
-        rewriteTheUnfinishedEditNote(note -> renumberRouteInSetup(note, from, to));
         return named;
+    }
+
+    /** The same into the pre-edit note; false only when its rewrite failed, which is left to the caller to say. */
+    public boolean routeRenumberedInTheNote(int from, int to)
+    {
+        return rewroteTheNote(note -> renumberRouteInSetup(note, from, to));
     }
 
     /** The same over a setup in snapshotSetup's shape: an editor's Cancel snapshot, the pre-edit note. */
@@ -1463,15 +1473,15 @@ public class AutonomyCompanionStore
      * Whether a rewrite of the pre-edit note failed since it was last asked, so a later revert would restore a stale
      * name or route id; no logger here.
      */
-    private volatile boolean noteRepairFailed;
+    private final java.util.concurrent.atomic.AtomicBoolean noteRepairFailed =
+        new java.util.concurrent.atomic.AtomicBoolean();
 
     /** Whether the pre-edit note missed a rewrite since the last call, which clears it, so each miss is logged once. */
     public boolean didTheNoteRepairFail()
     {
-        boolean failed = noteRepairFailed;
-        noteRepairFailed = false;
-        return failed;
+        return noteRepairFailed.getAndSet(false);
     }
+
     /** Follows a locomotive's new name into `config/autonomy/setup-before-edit.json`, so a crash revert keeps it. */
     private void repairTheUnfinishedEditNote(String from, String to)
     {
@@ -1486,14 +1496,20 @@ public class AutonomyCompanionStore
         rewriteTheUnfinishedEditNote(note -> updateRecordInSetup(note, locomotive, key, value));
     }
 
-    /** Applies a change to the pre-edit note, if one reads, and writes it back when the change says it changed. */
+    /** The same as `rewroteTheNote`, its failure recorded for `didTheNoteRepairFail`. */
     void rewriteTheUnfinishedEditNote(Predicate<JSONObject> change)
     {
-        if (!beforeEditFile().isFile()) return;
+        if (!rewroteTheNote(change)) noteRepairFailed.set(true);
+    }
+
+    /** Applies a change to the pre-edit note, if one reads, and writes it back when the change says it changed. */
+    private boolean rewroteTheNote(Predicate<JSONObject> change)
+    {
+        if (!beforeEditFile().isFile()) return true;
 
         JSONObject note = unfinishedEdit();
 
-        if (note == null || !change.test(note)) return;
+        if (note == null || !change.test(note)) return true;
 
         // Serialized BEFORE any stream is opened, as the in-place write below truncates.
         byte[] bytes;
@@ -1504,16 +1520,14 @@ public class AutonomyCompanionStore
         }
         catch (RuntimeException couldNotSerialise)
         {
-            noteRepairFailed = true;
-
-            return;
+            return false;
         }
 
         try
         {
             Util.writeAtomically(beforeEditFile(), out -> out.write(bytes));
 
-            return;
+            return true;
         }
         catch (IOException staged)
         {
@@ -1523,11 +1537,12 @@ public class AutonomyCompanionStore
         try (FileOutputStream out = new FileOutputStream(beforeEditFile()))
         {
             out.write(bytes);
+            return true;
         }
         catch (IOException | RuntimeException couldNotWrite)
         {
-            // Recorded for whoever opened the session; a half-written note fails `unfinishedEdit`'s shape check.
-            noteRepairFailed = true;
+            // A half-written note fails `unfinishedEdit`'s shape check.
+            return false;
         }
     }
 

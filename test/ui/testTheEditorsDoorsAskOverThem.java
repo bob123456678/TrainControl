@@ -776,46 +776,64 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
-     * With the autonomy editor open, Change Route ID that cannot rewrite the pre-edit note logs so once, naming the
-     * route ids: a later one that rewrites it logs nothing (OB-579).
+     * With the autonomy editor open, Change Route ID that cannot rewrite the pre-edit note logs so, naming the route
+     * ids.  An earlier, unrelated rewrite that missed is logged as one at the next Change Route ID, which rewrites the
+     * note and logs no route miss of its own (OB-579).
      *
-     * MUTATION: leave out the note check in `AutonomyLifecycle.repairAutonomyRoute` or log the locomotive key there, or
-     * let `didTheNoteRepairFail` keep its flag, and this fails.
+     * MUTATION: leave out the note check in `AutonomyLifecycle.repairAutonomyRoute` or log the locomotive key there,
+     * say an earlier miss as the route's, or leave the earlier miss unsaid, and this fails.
      */
     @Test
-    public void testChangeRouteIdThatCannotRewriteThePreEditNoteLogsItOnce() throws Exception
+    public void testChangeRouteIdLogsOnlyItsOwnMissedNoteRewrite() throws Exception
     {
         int id = aRoutedSquareId();
-        List<String> logged = Collections.synchronizedList(new ArrayList<>());
 
         activate(id);
         openTheEditor(true);
 
         String name = model.getRoute(id).getName();
-        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
-        int to = aFreeLocalRouteId(), last;
-
-        assertTrue(note.isFile() && note.setReadOnly(), "precondition: no pre-edit note to make read-only");
-        try (AutoCloseable tap = logInto(logged))
+        int to = aFreeLocalRouteId(), last[] = { 0 };
+        Object store = ui.getAutonomySession().getStore();
+        // The writer of a locomotive's saved value, of a turn and of a held folder's debt, with a change that applies
+        java.lang.reflect.Method rewrite = Reflect.method(store.getClass(), "rewriteTheUnfinishedEditNote",
+            java.util.function.Predicate.class);
+        List<String> said = loggedWithTheNoteReadOnly(() ->
         {
             renumber(name, to);
-            assertTrue(note.setWritable(true), "precondition: the note could not be made writable");
-            // Another line between, as the log drops a repeat of its last line
-            model.log("the note is writable again");
-            renumber(name, last = aFreeLocalRouteId());
-        }
-        finally
+            return Components.onTheEventThread(() -> rewrite.invoke(store,
+                (java.util.function.Predicate<?>) n -> true));
+        }, () ->
         {
-            note.setWritable(true);
-        }
-
-        List<String> said = new ArrayList<>(logged);
+            renumber(name, last[0] = aFreeLocalRouteId());
+            return null;
+        });
 
         said.retainAll(Arrays.asList(I18n.f("autosetup.log.noteRepairFailed"),
-            I18n.f("autosetup.log.noteRouteRepairFailed", id, to),
-            I18n.f("autosetup.log.noteRouteRepairFailed", to, last)));
-        assertEquals(said, Collections.singletonList(I18n.f("autosetup.log.noteRouteRepairFailed", id, to)),
-            "the note's missed rewrite was not logged once, as a route's: " + logged);
+            I18n.f("autosetup.log.noteRenewalFailed"), I18n.f("autosetup.log.noteRouteRepairFailed", id, to),
+            I18n.f("autosetup.log.noteRouteRepairFailed", to, last[0])));
+        assertEquals(said, Arrays.asList(I18n.f("autosetup.log.noteRouteRepairFailed", id, to),
+            I18n.f("autosetup.log.noteRenewalFailed")), "each missed rewrite was not logged once, as its own");
+    }
+
+    /**
+     * With the autonomy editor open, a locomotive rename that cannot rewrite the pre-edit note logs so once: a later
+     * one that rewrites it logs nothing (OB-579).
+     *
+     * MUTATION: let `didTheNoteRepairFail` keep its flag, or leave out its check in `AutonomyLifecycle`'s rename
+     * repair, and this fails.
+     */
+    @Test
+    public void testARenameThatCannotRewriteThePreEditNoteLogsItOnce() throws Exception
+    {
+        openTheEditor(true);
+
+        String loc = model.getLocList().get(0), renamed = loc + " OB-579";
+        List<String> said = loggedWithTheNoteReadOnly(
+            () -> Components.onTheEventThread(() -> model.renameLoc(loc, renamed)),
+            () -> Components.onTheEventThread(() -> model.renameLoc(renamed, loc)));
+
+        said.retainAll(Collections.singletonList(I18n.f("autosetup.log.noteRepairFailed")));
+        assertEquals(said.size(), 1, "the rename's missed note rewrite was not logged once");
     }
 
     /**
@@ -1446,6 +1464,34 @@ public class testTheEditorsDoorsAskOverThem
         {
             note.delete();
         }
+    }
+
+    /**
+     * The log while `readOnly` runs with the open autonomy editor's pre-edit note read-only, then `writable` with it
+     * writable again; neither may answer false.
+     */
+    private List<String> loggedWithTheNoteReadOnly(java.util.concurrent.Callable<Object> readOnly,
+        java.util.concurrent.Callable<Object> writable) throws Exception
+    {
+        List<String> logged = Collections.synchronizedList(new ArrayList<>());
+        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+
+        assertTrue(note.isFile() && note.setReadOnly(), "precondition: no pre-edit note to make read-only");
+        try (AutoCloseable tap = logInto(logged))
+        {
+            assertNotEquals(readOnly.call(), Boolean.FALSE, "precondition: the first step was refused");
+            Components.settle();
+            assertTrue(note.setWritable(true), "precondition: the note could not be made writable");
+            // Another line between, as the log drops a repeat of its last line
+            model.log("the note is writable again");
+            assertNotEquals(writable.call(), Boolean.FALSE, "precondition: the second step was refused");
+            Components.settle();
+        }
+        finally
+        {
+            note.setWritable(true);
+        }
+        return new ArrayList<>(logged);
     }
 
     /** The model's log read into `into` until closed. */

@@ -597,10 +597,14 @@ public final class AutonomyLifecycle
         {
             if (session != null && session.exists())
             {
-                boolean named = session.getStore().routeRenumbered(from, to);
-                if (session.getStore().didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING,
+                AutonomyCompanionStore store = session.getStore();
+                // An earlier rewrite's miss is said as one, not as this route's (OB-579)
+                if (store.didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING,
+                    "autosetup.log.noteRenewalFailed");
+                boolean named = store.routeRenumbered(from, to);
+                if (!store.routeRenumberedInTheNote(from, to)) ui.getModel().logf(java.util.logging.Level.WARNING,
                     "autosetup.log.noteRouteRepairFailed", from, to);
-                if (named) session.getStore().save();
+                if (named) store.save();
             }
             // No session: the files, without building one (OB-062)
             if (session == null && path != null && !path.isEmpty())
