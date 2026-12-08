@@ -596,6 +596,108 @@ public class testStationSettingsWindow
     }
 
     /**
+     * Unavailable while's Pick on the Diagram from the track diagram: the editor shows before the main window redraws
+     * its diagram for the answer, which it still does, behind the editor.
+     *
+     * MUTATION: in `EditorPrompts.promptBlockingPoints`, run `placementChanged` before the hand-over, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickShowsTheEditorFirst() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final javax.swing.JPanel diagram = (javax.swing.JPanel) support.WindowField.of(ui, "InnerLayoutPanel");
+        final java.util.concurrent.atomic.AtomicReference<Boolean> editorFirst = new java.util.concurrent.atomic.AtomicReference<>();
+        final java.awt.event.ContainerListener redrawn = new java.awt.event.ContainerAdapter()
+        {
+            @Override
+            public void componentAdded(java.awt.event.ContainerEvent e)
+            {
+                LayoutEditor shown = (LayoutEditor) support.WindowField.of(ui, "openEditor");
+                editorFirst.compareAndSet(null, shown != null && shown.isShowing());
+            }
+        };
+        javax.swing.SwingUtilities.invokeAndWait(() -> diagram.addContainerListener(redrawn));
+
+        try
+        {
+            assertNotNull(pickedFromTheTrackDiagram(window, null), "Pick on the Diagram left no pick waiting in an editor");
+            assertTrue(Components.waitFor(() -> editorFirst.get() != null, 15000),
+                "the main window did not redraw its diagram for the answer");
+            assertTrue(editorFirst.get(), "the main window redrew its diagram before the editor showed");
+        }
+        finally
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> diagram.removeContainerListener(redrawn));
+            putAwayAHandOver(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * The ticks Unavailable while's Pick on the Diagram carries from the track diagram are in the setup the editor opens
+     * on, so the editor's Cancel keeps them.
+     *
+     * MUTATION: in `EditorPrompts.promptBlockingPoints`, store the ticks with the posted redraws, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickOpensTheEditorOnTheTicks() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        TileKey square = aStation();
+        // Named, as the list offers only named squares
+        TileKey other = Components.onTheEventThread(() -> session.getStore().getNamedTiles().stream()
+            .filter(each -> session.getStore().isStation(each) && !each.equals(square)).findFirst().orElse(null));
+        assertNotNull(other, "precondition: only one named station");
+        assertFalse(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(square).contains(other)),
+            "precondition: the square is already ticked");
+
+        try
+        {
+            assertNotNull(pickedFromTheTrackDiagram(window, Components.onTheEventThread(() -> session.describeTile(other))),
+                "Pick on the Diagram left no pick waiting in an editor");
+            support.AskingWindows.cancelTheEditor((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            assertTrue(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(square).contains(other)),
+                "the editor's Cancel dropped a tick given before it opened");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+            frozen.putBack();
+        }
+    }
+
+    /** Unavailable while's pencil, `tick` (or null) ticked, then Pick on the Diagram; nothing else may be asked. */
+    private static AutonomyEditorPanel pickedFromTheTrackDiagram(StationSettingsWindow window, String tick) throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicInteger lists = new java.util.concurrent.atomic.AtomicInteger();
+
+        try (Answering answering = Answering.start(message ->
+        {
+            String cancel = javax.swing.UIManager.getString("OptionPane.cancelButtonText");
+
+            if (lists.getAndIncrement() > 0) return Answering.press(cancel);
+
+            if (tick != null) Components.onTheEventThread(() ->
+            {
+                for (java.awt.Window each : java.awt.Window.getWindows())
+                {
+                    javax.swing.JCheckBox box = each instanceof javax.swing.JDialog && each.isShowing() ? Components.inside(
+                        (javax.swing.JDialog) each, javax.swing.JCheckBox.class, b -> tick.equals(b.getText())) : null;
+                    if (box != null && !box.isSelected()) box.doClick();
+                }
+                return null;
+            });
+            return Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
+        }))
+        {
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+            AutonomyEditorPanel waiting = awaitingAPick();
+            assertEquals(answering.asked().size(), 1, "the hand-over asked more than the list: " + answering.asked());
+            return waiting;
+        }
+    }
+
+    /**
      * A pencil handing over to the editor closes the track diagram's Station Settings, so only the editor's shows (Adam:
      * "3 yes").
      *
