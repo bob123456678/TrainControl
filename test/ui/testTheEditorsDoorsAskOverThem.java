@@ -834,7 +834,7 @@ public class testTheEditorsDoorsAskOverThem
 
     /**
      * Route `name` at `id` renumbered while the folder is held, then the folder read again with an unloaded page
-     * holding its square open; the new id.
+     * holding its square open, which the read says kept the old id (OB-579); the new id.
      */
     private int renumberedWhileHeldAndReadWithAPageOpen(int id, String name) throws Exception
     {
