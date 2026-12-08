@@ -250,29 +250,10 @@ public class testTheRunDoorsShareOneStart
             + " the gate has nothing to say");
 
         final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
-        final String prefix = key.substring(0, key.indexOf("{0}"));
         final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
         final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(
             org.traincontrol.marklin.MarklinControlStation.class.getName());
-        final java.util.logging.Handler failing = new java.util.logging.Handler()
-        {
-            @Override
-            public void publish(java.util.logging.LogRecord record)
-            {
-                if (record.getMessage() != null && record.getMessage().startsWith(prefix) && failed.compareAndSet(false,
-                    true)) throw new IllegalStateException("the gate fails");
-            }
-
-            @Override
-            public void flush()
-            {
-            }
-
-            @Override
-            public void close()
-            {
-            }
-        };
+        final java.util.logging.Handler failing = support.LogTap.failingAt(key.substring(0, key.indexOf("{0}")), failed);
 
         logger.addHandler(failing);
 

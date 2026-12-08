@@ -17328,9 +17328,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 javax.swing.SwingUtilities.invokeAndWait(() ->
                 {
                     final boolean loaded = this.model.getAutoLayoutIfLoaded() == railway;
-                    again[0] = waitOut && loaded && railway.isRunning();
+                    again[0] = waitOut && loaded && (railway.isRunning() || this.stagingFlowActive);
                     if (loaded && !isAutonomyBusy()) giveBackTheRunButtons(true);
                 });
+                // Return Home planning on it, nothing running yet: waited out too
+                if (again[0] && !railway.isRunning()) Thread.sleep(REPAINT_ROUTE_INTERVAL);
             }
             catch (InterruptedException | java.lang.reflect.InvocationTargetException e)
             {

@@ -260,24 +260,11 @@ public class testStartingAutonomyFromTheWindow
         final CountDownLatch release = new CountDownLatch(1);
 
         // The event thread held, so Start's end lands after the program's run has claimed the railway
-        javax.swing.SwingUtilities.invokeLater(() ->
-        {
-            try
-            {
-                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-        });
+        holdTheEventThread(release);
 
         try
         {
-            layout.stopEveryTrainWhereItIs();
-            assertTrue(Settle.until(() -> !layout.isRunning() && Thread.getAllStackTraces().values().stream().noneMatch(
-                trace -> java.util.Arrays.stream(trace).anyMatch(f -> f.getMethodName().equals("waitWhileItRuns"))),
-                20000), "precondition: Start's run did not end");
+            stopsStartsRun(layout);
             layout.runLocomotives();
             assertTrue(layout.isAutoRunning(), "precondition: the program's run did not start");
         }
@@ -295,16 +282,105 @@ public class testStartingAutonomyFromTheWindow
         {
             layout.stopEveryTrainWhereItIs();
             assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the program's run did not stop");
-            Settle.until(() -> start().isEnabled() && !gracefulStop().isEnabled(), 10000);
-            assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
-                gracefulStop().isEnabled())), java.util.Arrays.asList(true, false), "the run buttons once the program"
-                + " stopped its own run too (Start, Graceful Stop)");
+            assertTheRunButtonsComeBack("once the program stopped its own run too");
         }
         finally
         {
-            if (Components.onTheEventThread(() -> gracefulStop().isEnabled())) press(gracefulStop(), message -> null);
-            assertRestsWithNothingHeld(layout, "the program's stop of its own run");
+            restsAfter(layout, "the program's stop of its own run");
         }
+    }
+
+    /**
+     * A program that stops Start's run and asks Return Home at once, whose flow then claims nothing (its gate fails),
+     * gets the run buttons back: Start's end waits out the planning on its railway too (D420).
+     *
+     * MUTATION: in `TrainControlUI.giveBackOnceItRests`, drop `|| this.stagingFlowActive`.
+     */
+    @Test
+    public void testAProgramsReturnHomeThatRunsNothingJustAfterItsStopEndsAtRest() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+        final CountDownLatch release = new CountDownLatch(1);
+        final Edge rail = layout.getEdges().stream().filter(edge -> edge.getEnd() != null && edge.getEnd()
+            .isDestination() && edge.getEnd().isActive()).findFirst().orElse(null);
+        final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
+        final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final java.util.logging.Handler failing = support.LogTap.failingAt(key.substring(0, key.indexOf("{0}")), failed);
+
+        assertNotNull(rail, "precondition: no rail of his railway reaches a station");
+
+        // The event thread held, so Start's end is asked while Return Home plans
+        holdTheEventThread(release);
+
+        logger.addHandler(failing);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            try
+            {
+                stopsStartsRun(layout);
+                rail.setLength(0);
+                layout.setAtomicRoutes(false);
+                ui.requestReturnToHome();
+            }
+            finally
+            {
+                release.countDown();
+            }
+
+            assertTrue(Settle.until(failed::get, 60000), "precondition: Return Home's gate did not fail: "
+                + answering.asked());
+            assertTrue(Settle.until(() -> !ui.isAutonomyBusy() && !layout.isRunning(), 30000), "precondition: Return"
+                + " Home's flow did not end");
+            assertTheRunButtonsComeBack("with nothing running after a program's Return Home that claimed nothing");
+        }
+        finally
+        {
+            logger.removeHandler(failing);
+            restsAfter(layout, "Return Home's refused flow");
+        }
+    }
+
+    /** Start offered and Graceful Stop grayed, waited for. */
+    private static void assertTheRunButtonsComeBack(String when)
+    {
+        Settle.until(() -> start().isEnabled() && !gracefulStop().isEnabled(), 10000);
+        assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
+            gracefulStop().isEnabled())), java.util.Arrays.asList(true, false), "the run buttons " + when + " (Start,"
+            + " Graceful Stop)");
+    }
+
+    /** Graceful Stop if it is still offered, then the railway at rest with nothing held. */
+    private static void restsAfter(Layout layout, String how) throws Exception
+    {
+        if (Components.onTheEventThread(() -> gracefulStop().isEnabled())) press(gracefulStop(), message -> null);
+        assertRestsWithNothingHeld(layout, how);
+    }
+
+    /** Holds the event thread until `release`, so what is posted meanwhile runs after it. */
+    private static void holdTheEventThread(CountDownLatch release)
+    {
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    /** A program's stop of Start's run, waited for until Start's thread no longer waits for the run. */
+    private static void stopsStartsRun(Layout layout)
+    {
+        layout.stopEveryTrainWhereItIs();
+        assertTrue(Settle.until(() -> !layout.isRunning() && Thread.getAllStackTraces().values().stream().noneMatch(
+            trace -> java.util.Arrays.stream(trace).anyMatch(f -> f.getMethodName().equals("waitWhileItRuns"))), 20000),
+            "precondition: Start's run did not end");
     }
 
     /**
