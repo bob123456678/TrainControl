@@ -126,6 +126,7 @@ public class testAutonomySetup
         }
     }
 
+    private File folder;
     private AutonomySession session;
     private Stub host;
     private AutonomySetup setup;
@@ -134,7 +135,7 @@ public class testAutonomySetup
     @BeforeMethod
     public void setUp() throws Exception
     {
-        File folder = Files.createTempDirectory("fr327").toFile();
+        folder = Files.createTempDirectory("fr327").toFile();
         folder.deleteOnExit();
         session = new AutonomySession(folder);
         session.open(Collections.emptyList());
@@ -639,6 +640,35 @@ public class testAutonomySetup
         refused(() -> configure(() -> setup.importConfiguration("Odd", out)), IllegalArgumentException.class,
             I18n.t("autosetup.ui.errorImportUnrecognised"));
         assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"), "a refused import left something");
+    }
+
+    /**
+     * A configuration step whose write fails reaches the caller as an `IOException`, not as a quiet success.
+     *
+     * MUTATION: in `AutonomySetup.configure`, empty the `UncheckedIOException` catch and the failed copy passes.
+     */
+    @Test
+    public void testAFailedWriteIsAnIOException() throws Exception
+    {
+        session.save();
+        File where;
+        try (java.util.stream.Stream<java.nio.file.Path> files = Files.walk(folder.toPath()))
+        {
+            where = files.filter(f -> f.getFileName().toString().equals("configuration-Main.json")).findFirst()
+                .orElseThrow(() -> new AssertionError("precondition: Main is on disk")).getParent().toFile();
+        }
+        File blocked = new File(where, "configuration-Copy.json");
+        assertTrue(blocked.mkdir() && new File(blocked, "in the way").createNewFile(), "precondition: a folder in the way");
+
+        try
+        {
+            setup.saveConfigurationAs("Copy");
+            fail("a failed write passed quietly");
+        }
+        catch (java.io.IOException expected)
+        {
+            assertNotNull(expected.getMessage());
+        }
     }
 
     /**

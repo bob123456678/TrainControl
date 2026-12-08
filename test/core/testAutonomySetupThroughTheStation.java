@@ -469,6 +469,28 @@ public class testAutonomySetupThroughTheStation
     }
 
     /**
+     * A page the track diagram does not have is refused with the diagram's sentence, where it has others too.
+     *
+     * MUTATION: in `AutonomySetup.page`, invert the name test and the unknown page reads as enabled.
+     */
+    @Test
+    public void testAnUnknownPageIsRefusedBesideRealOnes()
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        assertFalse(setup.getPageNames().isEmpty(), "precondition: the sample layout has pages");
+
+        try
+        {
+            setup.isPageEnabled("Nowhere");
+            fail("an unknown page was read");
+        }
+        catch (IllegalArgumentException refused)
+        {
+            assertEquals(refused.getMessage(), I18n.f("layout.ui.errorLayoutPageDoesNotExist", "Nowhere"));
+        }
+    }
+
+    /**
      * A page switched off is kept by a save, as the editor's Exclude This Page box keeps it.
      *
      * MUTATION: in `AutonomySetup.setPageEnabled`, pass `enabled` unturned and the page stays on.
