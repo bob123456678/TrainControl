@@ -539,6 +539,241 @@ public class testThePlaceDoorsKeepTheHeading
         }
     }
 
+    /**
+     * The track diagram's right-click Place and Control+V at every station of the frozen railway, from no square and
+     * from a square facing each way (FR-331).  The right-click Place keeps the heading: it stands the train on the
+     * heading's copy where the square can be left that way, else on its one way out, else on the first copy it can be
+     * sent on from, records that copy's facing and never asks the facing.  Control+V records the walk's heading where
+     * the square holds it, and asks the facing exactly at a square trains may turn at that holds two.  Both ask the
+     * tail only where `wouldAsk` says, place the train in the setup and save it.
+     *
+     * MUTATION: have the right-click Place take the walk's heading, or the paste keep the heading, and this fails.
+     */
+    @Test
+    public void testEveryDiagramPlacementDoorLandsWhereItDid() throws Exception
+    {
+        TileKey origin = aStationHoldingBothHeadings();
+
+        assertNotNull(origin, "precondition: the frozen railway has no station holding both headings to start from");
+
+        List<String> wrong = new ArrayList<>();
+        int placed = 0;
+
+        try
+        {
+            for (TileKey square : stations())
+            {
+                if (square.equals(origin)) continue;
+
+                for (Side from : new Side[] {null, Side.E, Side.W})
+                {
+                    for (boolean paste : new boolean[] {false, true})
+                    {
+                        String result = placeOnce(square, origin, from, paste);
+
+                        if (result != null) placed++;
+
+                        if (result != null && !result.isEmpty()) wrong.add(result);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            FacingPrompt.answerForTests(null);
+            ArrivalSidePrompt.answerForTests(null);
+        }
+
+        assertTrue(placed > 20, "precondition: only " + placed + " placements were offered on the frozen railway");
+
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + placed + " placements left something else: " + wrong);
+    }
+
+    /**
+     * Remove on the right-click menu, Delete and Control+X take the train off the railway and the setup, and save it
+     * (FR-331); Control+X keeps it for Control+V, which puts it back facing the way it was cut.
+     *
+     * MUTATION: drop the save from the shared take-off, or let Control+X forget the train, and this fails.
+     */
+    @Test
+    public void testEveryDiagramTakeOffDoorEmptiesTheSquareAndSaves() throws Exception
+    {
+        for (String door : new String[] {"Remove", "Delete", "Control+X"})
+        {
+            standOn(mainB, Side.W);
+
+            SwingUtilities.invokeAndWait(() -> session.placeLocomotive(mainB, HIS_TRAIN));
+
+            session.save();
+
+            if ("Remove".equals(door))
+            {
+                final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, mainB);
+                final String label = I18n.f("layout.ui.menuRemoveLocomotive", HIS_TRAIN);
+                final javax.swing.JMenuItem remove = Components.onTheEventThread(() -> itemNamed(menu, label));
+
+                assertNotNull(remove, "the right-click menu on BottomMainB has no " + label + " item");
+
+                SwingUtilities.invokeAndWait(remove::doClick);
+
+                Components.drain(1);
+            }
+            else
+            {
+                assertEquals(support.WindowRailway.keyOver(ui, mainB, "Delete".equals(door) ? KeyEvent.VK_DELETE
+                    : KeyEvent.VK_X, !"Delete".equals(door)), Boolean.TRUE, door + " over BottomMainB was not taken");
+
+                Components.drain(1);
+            }
+
+            assertNull(railway().getLocomotiveLocation(train), door + " left the train on the railway");
+
+            assertNull(session.getLocomotiveNameAt(mainB), door + " left the train on BottomMainB in the setup");
+
+            assertNull(onDisk().getLocomotiveNameAt(mainB), door + " did not save the setup without the train");
+        }
+
+        // BottomMainB is one trains may turn at: the paste asks, answered as it was cut
+        FacingPrompt.answerForTests(Side.W);
+        ArrivalSidePrompt.answerForTests("N");
+
+        try
+        {
+            assertEquals(gesture(mainB, KeyEvent.VK_V), Boolean.TRUE, "Control+V over BottomMainB was not taken");
+        }
+        finally
+        {
+            FacingPrompt.answerForTests(null);
+            ArrivalSidePrompt.answerForTests(null);
+        }
+
+        assertTrue(standsOn(mainB), "Control+V did not put back the train Control+X took");
+
+        assertEquals(facingShown(mainB), Side.W, "the train Control+X took facing west came back facing "
+            + facingShown(mainB));
+    }
+
+    /**
+     * One placement of his train on a square, after standing it on `origin` facing `from` (or lifting it, for null):
+     * null where the door is not offered, empty where it landed as it did, else what differed.
+     */
+    private static String placeOnce(TileKey square, TileKey origin, Side from, boolean paste) throws Exception
+    {
+        if (from != null)
+        {
+            standOn(origin, from);
+        }
+        else
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                Point was = railway().getLocomotiveLocation(train);
+
+                if (was != null) railway().moveLocomotive(null, was.getName(), false);
+            });
+        }
+
+        final Layout railway = railway();
+        final Point speaker = Components.onTheEventThread(() -> ui.stationCaptions().getAutonomyPointForTile(square));
+
+        if (speaker == null || !speaker.isDestination() || speaker.getCurrentLocomotive() != null) return null;
+
+        Side heading = session.facingOf(HIS_TRAIN, railway);
+        Map<String, Side> departable = session.departableFacingsFor(square, railway);
+        java.util.Collection<Side> canHold = session.facingsFor(square).values();
+        boolean facingAsked = paste && session.isMayTurn(square) && FacingPrompt.wouldAsk(canHold);
+        Side walked = paste ? session.facingByPath(railway, HIS_TRAIN, square) : null;
+        Side answer = facingAsked ? FacingPrompt.choicesFor(canHold).get(0) : Side.N;
+
+        // The right-click Place's copy: the heading's, else the first a train can leave and be sent on from
+        Point expected = departable.isEmpty() ? session.copyWithNoFacing(square, railway)
+            : session.copyFacing(square, AutonomySession.facingAfterAPaste(departable, heading, null), railway);
+
+        for (String copy : departable.keySet())
+        {
+            Point each = railway.getPoint(copy);
+
+            if (expected == null && each.isDestination() && railway.canReachAnyDestination(each)) expected = each;
+        }
+
+        boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, paste ? speaker : expected, session.isMayTurn(square),
+            session.unbarredArrivalSides(square));
+
+        FacingPrompt.answerForTests(answer);
+        ArrivalSidePrompt.answerForTests("N");
+        Reflect.field(FacingPrompt.class, "askedAboutByATest").set(null, null);
+        Reflect.field(ArrivalSidePrompt.class, "askedAboutByATest").set(null, null);
+
+        if (paste)
+        {
+            gesture(square, KeyEvent.VK_V);
+        }
+        else
+        {
+            final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
+            final String label = I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN);
+            final javax.swing.JMenuItem place = Components.onTheEventThread(() -> itemNamed(menu, label));
+
+            if (place == null) return null;
+
+            SwingUtilities.invokeAndWait(place::doClick);
+
+            Components.drain(1);
+        }
+
+        String said = name(square) + (paste ? " pasted" : " placed") + " from " + from + ": ";
+        Point at = railway().getLocomotiveLocation(train);
+
+        if (at == null || !square.equals(session.getStationIndex().squareOf(at.getName())))
+        {
+            return said + "not on the square but " + (at == null ? null : at.getName()) + ", expected " + expected;
+        }
+
+        Side want = paste ? (facingAsked ? answer : AutonomySession.facingAfterAPaste(departable, walked, null))
+            : departable.isEmpty() ? null : session.facingsFor(square).get(expected.getName());
+
+        List<String> off = new ArrayList<>();
+
+        if (!paste && !at.getName().equals(expected.getName())) off.add("on " + at.getName() + ", not " + expected.getName());
+
+        if (session.getFacing(square) != want) off.add("facing " + session.getFacing(square) + ", not " + want);
+
+        if ((FacingPrompt.lastAskedAboutForTests() != null) != facingAsked) off.add("facing asked " + !facingAsked);
+
+        if ((ArrivalSidePrompt.lastAskedAboutForTests() != null) != tailAsked) off.add("tail asked " + !tailAsked);
+
+        if (!HIS_TRAIN.equals(session.getLocomotiveNameAt(square))) off.add("not in the setup");
+
+        if (!HIS_TRAIN.equals(onDisk().getLocomotiveNameAt(square))) off.add("not saved");
+
+        return off.isEmpty() ? "" : said + off;
+    }
+
+    /** The setup as read back from disk. */
+    private static AutonomySession onDisk() throws Exception
+    {
+        AutonomySession read = new AutonomySession(sandbox.getFolder());
+
+        read.getStore().load();
+
+        return read;
+    }
+
+    /** Every station of the frozen railway, in a fixed order. */
+    private static List<TileKey> stations()
+    {
+        List<TileKey> stations = new ArrayList<>();
+
+        for (TileKey key : session.getStore().getNamedTiles())
+        {
+            if (session.getStore().isStation(key)) stations.add(key);
+        }
+
+        stations.sort(java.util.Comparator.comparing(TileKey::toString));
+
+        return stations;
+    }
+
     /** The messages of the dialogs on screen, for a failure to show. */
     private static String messagesShowing()
     {
@@ -776,18 +1011,11 @@ public class testThePlaceDoorsKeepTheHeading
     /** A station other than the two the steps use, whose copies a train may stand on hold both headings. */
     private static TileKey aStationHoldingBothHeadings()
     {
-        List<TileKey> stations = new ArrayList<>();
-
-        for (TileKey key : session.getStore().getNamedTiles())
-        {
-            if (session.getStore().isStation(key) && !key.equals(mainA) && !key.equals(mainB)) stations.add(key);
-        }
-
-        stations.sort(java.util.Comparator.comparing(TileKey::toString));
-
-        for (TileKey station : stations)
+        for (TileKey station : stations())
         {
             Map<String, Side> copies = placeableCopiesOf(station);
+
+            if (station.equals(mainA) || station.equals(mainB)) continue;
 
             if (copies.containsValue(Side.E) && copies.containsValue(Side.W)) return station;
         }
