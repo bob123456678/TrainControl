@@ -1170,9 +1170,9 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
-     * Add Route opens the route editor on a new route, titled as new and offered the first free name; while it is open,
-     * Add Route, Routes > New Route..., Edit Route and a row click with the power off each say only one route can be
-     * edited at a time and open no second editor.
+     * Add Route opens the route editor on a new route, titled as new and offered the first free name (the next, with
+     * one taken); while it is open, Add Route, Routes > New Route..., Edit Route and a row click with the power off
+     * each say only one route can be edited at a time and open no second editor.
      *
      * MUTATION: drop the one-at-a-time check or the `proposeName` from `RouteListPanel.openEditor`, or pass the name
      * (not null) to the editor for a new route (Save would then edit a route that does not exist), and this fails.
@@ -1187,6 +1187,9 @@ public class testTheRouteListShowsWhatRuns
         int free = 1;
 
         while (model.getRoute(String.format(proposed, free)) != null) free++;
+
+        // A taken name in the way: the first free one is the next
+        final String taken = aQuickRoute(String.format(proposed, free++), 247);
 
         final javax.swing.AbstractButton add = support.Components.withText(ui,
             org.traincontrol.util.I18n.t("ui.main.addRoute"));
@@ -1242,47 +1245,6 @@ public class testTheRouteListShowsWhatRuns
         {
             thePowerIs(true);
 
-            closeTheEditors();
-        }
-    }
-
-    /**
-     * Add Route offers the first free "Route n": with "Route 1" taken it offers "Route 2".
-     *
-     * MUTATION: drop the `while` that skips taken names in `RouteListPanel.addRoute`, and this fails.
-     */
-    @Test
-    public void testAddRouteOffersTheFirstFreeName() throws Exception
-    {
-        final String proposed = org.traincontrol.util.I18n.t("route.ui.route") + " %s";
-
-        int free = 1;
-
-        while (model.getRoute(String.format(proposed, free)) != null) free++;
-
-        final String taken = aQuickRoute(String.format(proposed, free), 246);
-
-        final javax.swing.AbstractButton add = support.Components.withText(ui,
-            org.traincontrol.util.I18n.t("ui.main.addRoute"));
-
-        assertNotNull(add, "precondition: the Routes tab has no Add Route button");
-
-        try
-        {
-            SwingUtilities.invokeLater(add::doClick);
-
-            assertTrue(until(() -> !support.RouteListDoors.editorsShowing().isEmpty(), 10000), "Add Route opened no editor");
-
-            org.traincontrol.gui.RouteEditorWindow opened = (org.traincontrol.gui.RouteEditorWindow)
-                support.RouteListDoors.editorsShowing().get(0);
-
-            final int next = free + 1;
-
-            assertEquals(support.Components.onTheEventThread(() -> ((javax.swing.JTextField) editorField(opened,
-                "nameField")).getText()), String.format(proposed, next), "Add Route offered a taken name");
-        }
-        finally
-        {
             closeTheEditors();
 
             model.deleteRoute(taken);

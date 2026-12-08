@@ -987,6 +987,28 @@ public class testTheTrainWindow
         }
     }
 
+    /** A press of Active during a run: whether the train alone is paused after it, and the setup as it was. */
+    private static void pressActive(StationSettingsWindow window, Locomotive train, boolean pauses) throws Exception
+    {
+        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+        StationDoors.press(window, "train.active", message -> null);
+
+        assertEquals(train.isAutonomyPaused(), pauses, "Active's press on the train alone, run on");
+        assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+            "Active's press wrote to the setup");
+    }
+
+    /** The route stopped, the train going again and its window closed. */
+    private static void endTheRun(Locomotive train, StationSettingsWindow window) throws Exception
+    {
+        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+        train.setAutonomyPaused(false);
+
+        SwingUtilities.invokeAndWait(window::dispose);
+    }
+
     /** The train window on this square, opened from the track diagram's menu. */
     private static StationSettingsWindow theDiagramsTrainWindow(TileKey square) throws Exception
     {
@@ -1028,21 +1050,11 @@ public class testTheTrainWindow
 
             assertTrue(StationDoors.live(window, "train.active"), "Active is gray while a route runs");
 
-            String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
-
-            StationDoors.press(window, "train.active");
-
-            assertTrue(train.isAutonomyPaused(), "unticking Active while a route runs did not pause the train");
-            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
-                "Active while a route runs edited the setup");
+            pressActive(window, train, true);
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
-
-            train.setAutonomyPaused(false);
-
-            SwingUtilities.invokeAndWait(window::dispose);
+            endTheRun(train, window);
         }
     }
 
@@ -1078,21 +1090,11 @@ public class testTheTrainWindow
             assertTrue(Components.waitFor(() -> !StationDoors.live(window, "train.active"), 10000),
                 "Active is live while a route runs and the editor is open");
 
-            String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
-
-            StationDoors.press(window, "train.active", message -> null);
-
-            assertFalse(train.isAutonomyPaused(), "Active paused the train alone with the editor open");
-            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
-                "Active with the editor open wrote to the setup");
+            pressActive(window, train, false);
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
-
-            train.setAutonomyPaused(false);
-
-            SwingUtilities.invokeAndWait(window::dispose);
+            endTheRun(train, window);
         }
     }
 
