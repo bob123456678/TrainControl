@@ -474,7 +474,7 @@ Tab icons provided by Freepik.
         - Interface
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
         - Track Diagram
-            - The `Edit Address` window in the track diagram editor now has up and down arrows beside a switch, signal or uncoupler address, and the Up and Down keys do the same: each step is one, within the `MM2` or `DCC` range.
+            - The `Edit Address` window in the track diagram editor now has up and down arrows beside the address of a switch, signal, uncoupler or s88 sensor, and the Up and Down keys do the same: each step is one, within the range the square takes.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.

@@ -611,6 +611,30 @@ public class testTheTrackEditorByHand
     }
 
     /**
+     * A sensor's box has the arrows too, and they stop at 1 and at 65535, the highest s88 contact a station's sensor
+     * message can carry (FR-333).
+     *
+     * MUTATION: a sensor's top at `Integer.MAX_VALUE` in `LayoutEditorAddressPopup.highest`, and Up from 65535 gives
+     * 65536.
+     */
+    @Test
+    public void testASensorsArrowsStopAtBothEndsOfItsRange() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        assertTrue(editor.getMarklinLayout().getComponent(3, 3).isFeedback(), "the square is not a sensor");
+
+        Mouse.enter(square(editor, 3, 3));
+        key(editor, KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+
+        assertEquals(stepped(addressField(), null, "+", "-1", "d1", "u2", "+65534", "+65535", "u65535", "d65535",
+            "-99999"), " 1 1 1 3 65535 65535 65535 65534 65535", "the sensor's arrows and keys");
+
+        given(null, field -> pressIn(field, I18n.t("ui.cancel")));
+    }
+
+    /**
      * OK on an address the square cannot take says why and brings the same popup back with what was typed and the
      * protocol picked, for each kind: nothing, not a number, 0, over MM2's 320, over DCC's 2048, and a sensor's
      * negative contact.  Cancel then leaves the address and the undo stack alone, and an address put right is taken
@@ -654,6 +678,42 @@ public class testTheTrackEditorByHand
             "the address put right was not taken");
 
         discard(editor);
+    }
+
+    /**
+     * Escape on the address popup, and closing its window when it is shown again after a refusal, take nothing typed
+     * and leave nothing to undo.  The refusal is a warning titled as the popup (FR-333).
+     *
+     * MUTATION: `LayoutEditorAddressPopup.ask` loops while the answer is `!= 1` (anything but Cancel is OK), and Escape
+     * takes the 77 typed.
+     */
+    @Test
+    public void testEscapeAndClosingTheAddressPopupTakeNothing() throws Exception
+    {
+        LayoutEditor editor = open();
+        int was = editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress();
+
+        Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+        key(editor, KeyEvent.VK_A, true);
+        given("77", field -> field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+            KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED)));
+        assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), was,
+            "Escape took the address typed");
+
+        key(editor, KeyEvent.VK_A, true);
+        given("321", field ->
+        {
+            pressIn(field, "MM2");
+            pressIn(field, TrainControlUI.OK_CANCEL_OPTS[0]);
+        });
+        assertEquals(refusalAnswered(), I18n.t("layout.ui.editAddress") + "|" + javax.swing.JOptionPane.WARNING_MESSAGE
+            + "|" + I18n.f("layout.ui.addressOutOfRange", 321, "MM2", 320), "the refusal");
+
+        given("78", field -> SwingUtilities.getWindowAncestor(field).dispatchEvent(new java.awt.event.WindowEvent(
+            SwingUtilities.getWindowAncestor(field), java.awt.event.WindowEvent.WINDOW_CLOSING)));
+        assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), was,
+            "closing the window took the address typed");
+        assertFalse(editor.canUndo(), "Escape or closing the window left an undo step");
     }
 
     /**
@@ -2061,7 +2121,7 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * With the protocol picked in the address popup, what its box holds after each move, each after a space.  A move
+     * With the protocol picked in the address popup (null: as it is), what its box holds after each move, each after a space.  A move
      * is how, then the text to start from: "+" or "-" its up or down arrow, "u" or "d" the Up or Down key in the box.
      */
     private static String stepped(JTextField field, String protocol, String... moves)
@@ -2072,7 +2132,7 @@ public class testTheTrackEditorByHand
                 javax.swing.JSpinner.class, field);
             StringBuilder out = new StringBuilder();
 
-            Components.withText(arrows.getParent(), protocol).doClick();
+            if (protocol != null) Components.withText(arrows.getParent(), protocol).doClick();
 
             for (String move : moves)
             {
@@ -2158,5 +2218,54 @@ public class testTheTrackEditorByHand
 
             return null;
         });
+    }
+
+    /** The address popup, once shown, given `typed` (null: as it is) and then `then`; returns once it has gone. */
+    private static void given(final String typed, final java.util.function.Consumer<JTextField> then)
+    {
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+
+        final JTextField field = addressField();
+
+        SwingUtilities.invokeLater(() ->
+        {
+            if (typed != null) field.setText(typed);
+            then.accept(field);
+        });
+
+        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "the address popup stayed");
+        Components.settle();
+    }
+
+    /** Clicks the button that says this in the window the box is in. */
+    private static void pressIn(JTextField box, Object says)
+    {
+        Components.find(SwingUtilities.getWindowAncestor(box), AbstractButton.class, b -> says.equals(b.getText()))
+            .doClick();
+    }
+
+    /** The refusal on screen, once it shows, as "title|message type|message", answered with its OK. */
+    private static String refusalAnswered()
+    {
+        final String[] seen = new String[1];
+
+        assertTrue(Components.waitFor(() -> (seen[0] = Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                javax.swing.JOptionPane pane = window instanceof JDialog && window.isShowing() ? Components.find(window,
+                    javax.swing.JOptionPane.class, p -> p.getMessage() instanceof String) : null;
+
+                if (pane == null) continue;
+
+                Components.find(pane, AbstractButton.class, null).doClick();
+
+                return ((JDialog) window).getTitle() + "|" + pane.getMessageType() + "|" + pane.getMessage();
+            }
+
+            return null;
+        })) != null, 10000), "no refusal shown");
+
+        return seen[0];
     }
 }

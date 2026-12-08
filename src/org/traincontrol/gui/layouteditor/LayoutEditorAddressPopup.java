@@ -122,10 +122,6 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
 
             this.mm2Radio.setVisible(true);
             this.dccRadio.setVisible(true);
-            // Arrows, and the Up and Down keys, step the address within what the square takes (FR-333)
-            JSpinner arrows = UiStyle.arrows(this.address, this.address::getText, this::step, String::valueOf);
-            ((GroupLayout) super.getLayout()).replace(this.address, arrows);
-            arrows.setEditor(this.address);
         }
         else if (lc.isFeedback())
         {
@@ -136,6 +132,14 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         else
         {
             this.helpLabel.setVisible(false);
+        }
+
+        // Arrows, and the Up and Down keys, step the address within what the square takes (FR-333)
+        if (lc.isAccessory() || lc.isFeedback())
+        {
+            JSpinner arrows = UiStyle.arrows(this.address, this.address::getText, this::step, String::valueOf);
+            ((GroupLayout) super.getLayout()).replace(this.address, arrows);
+            arrows.setEditor(this.address);
         }
     }
 
@@ -295,7 +299,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
             String why = refusal();
             if (why == null) return true;
             // The same window comes back with what was typed, so the address can be put right
-            JOptionPane.showMessageDialog(over, why);
+            JOptionPane.showMessageDialog(over, why, I18n.t("layout.ui.editAddress"), JOptionPane.WARNING_MESSAGE);
         }
         return false;
     }
@@ -325,9 +329,10 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         }
     }
 
-    /** The highest address the square takes in the protocol picked. */
+    /** The highest address the square takes in the protocol picked; a sensor's s88 contact travels in two bytes. */
     private int highest()
     {
+        if (lc.isFeedback()) return 0xFFFF;
         int top = 1;
         while (refusalOf(top + 1) == null) top++;
         return top;
