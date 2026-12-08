@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -14,6 +15,7 @@ import java.util.function.Supplier;
 import org.json.JSONArray;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
@@ -164,10 +166,17 @@ public final class AutonomySetup
         }
     }
 
+    /** As the editor names a station: a square showing no station's name gets the caption, `refused` says why it could not. */
+    private static void caption(AutonomySession s, TileKey tile, boolean refused)
+    {
+        String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
+        if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
+    }
+
     /** One station's Station Settings rows. */
     public final class Station
     {
-        private final String name;
+        private String name;
         private Station(String name)
         {
             this.name = name;
@@ -192,6 +201,47 @@ public final class AutonomySetup
             return read(s -> s.getStore().getPointName(tile(s)));
         }
 
+        /** Renames the station as the editor's Name row does, quotation marks dropped; this `Station` follows the name. */
+        public void setName(String newName)
+        {
+            edit(s ->
+            {
+                TileKey tile = tile(s);
+                String typed = AutonomySession.asAName(newName);
+                refuse(s.whyNotNamed(tile, typed));
+                s.setPointName(tile, typed);
+                caption(s, tile, false);
+                name = typed;
+            });
+        }
+
+        /** @return whether a square of some page shows this station's name */
+        public boolean hasCaption()
+        {
+            return read(s -> s.getLabelledStationTiles().contains(tile(s)));
+        }
+
+        /** Shows the name beside a station that has no caption, where the editor would put it; refused where there is no room. */
+        public void showCaption()
+        {
+            edit(s ->
+            {
+                refuse(s.getStore().isStation(tile(s)) ? null : I18n.t("autolayout.rules.notAStation"));
+                caption(s, tile(s), true);
+            });
+        }
+
+        /** Takes the station's name off every square showing it; @return how many squares showed it */
+        public int removeCaptions()
+        {
+            return answer(s ->
+            {
+                Set<TileKey> shown = new LinkedHashSet<>(s.captionsFor(tile(s)));
+                for (TileKey square : shown) s.setCaption(square, null);
+                return shown.size();
+            });
+        }
+
         /** @return whether trains may stop here */
         public boolean getStops()
         {
@@ -213,7 +263,11 @@ public final class AutonomySetup
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
         public void setStopsAndRunsThrough(boolean stops, boolean runsThrough)
         {
-            edit(s -> s.setStopsAndRunsThrough(tile(s), stops, runsThrough));
+            edit(s ->
+            {
+                s.setStopsAndRunsThrough(tile(s), stops, runsThrough);
+                if (stops) caption(s, tile(s), false);
+            });
         }
 
         /** @return the preset these settings match, or null */
@@ -225,7 +279,11 @@ public final class AutonomySetup
         /** @param preset as the window's buttons set it */
         public void setPreset(StationPreset preset)
         {
-            edit(s -> s.applyPreset(tile(s), preset));
+            edit(s ->
+            {
+                s.applyPreset(tile(s), preset);
+                caption(s, tile(s), false);
+            });
         }
 
         /** @return whether full autonomy may choose this station */
@@ -523,6 +581,65 @@ public final class AutonomySetup
                 }
             });
         }
+    }
+
+    /** @return the track diagram's pages, in layout order */
+    public List<String> getPageNames()
+    {
+        return read(s ->
+        {
+            List<String> names = new ArrayList<>();
+            for (LayoutDiagram page : s.getPages()) names.add(page.getName());
+            return names;
+        });
+    }
+
+    private static String page(AutonomySession s, String name)
+    {
+        for (LayoutDiagram page : s.getPages()) if (page.getName().equals(name)) return name;
+        throw new IllegalArgumentException(I18n.f("layout.ui.errorLayoutPageDoesNotExist", name));
+    }
+
+    /** @return whether autonomy uses this page */
+    public boolean isPageEnabled(String page)
+    {
+        return read(s -> !s.getStore().getExcludedPages().contains(page(s, page)));
+    }
+
+    /** Switches autonomy on or off for one page, as the editor's Exclude This Page box. */
+    public void setPageEnabled(String page, boolean enabled)
+    {
+        edit(s -> s.setPageExcluded(page(s, page), !enabled));
+    }
+
+    /** Opens both ways every route that can be, as the editor's Allow Every Path; @return how many squares opened */
+    public int allowEveryPath()
+    {
+        return answer(AutonomySession::allowEveryPath);
+    }
+
+    /** Forgets every track length on every page; @return how many squares had one */
+    public int clearEveryTrackLength()
+    {
+        return answer(AutonomySession::clearEveryTileLength);
+    }
+
+    /** Takes the maximum train length off every station; @return how many had one */
+    public int clearEveryMaxTrainLength()
+    {
+        return answer(AutonomySession::clearEveryMaxTrainLength);
+    }
+
+    /** Takes the home locomotive off every station; @return how many had one */
+    public int clearEveryHome()
+    {
+        return answer(AutonomySession::clearEveryHome);
+    }
+
+    /** Makes the square each placed train stands on its home; @return how many homes changed */
+    public int homeEveryPlacedTrain()
+    {
+        return answer(AutonomySession::homeEveryPlacedTrain);
     }
 
     private Object global(String key)

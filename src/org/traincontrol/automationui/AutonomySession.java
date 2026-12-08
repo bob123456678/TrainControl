@@ -6932,6 +6932,26 @@ public class AutonomySession
         return I18n.f("autosetup.ui.errorNameEndsWithAHeading", name.trim());
     }
 
+    /** A typed name as stored: trimmed, without quotation marks, which the running layout drops. */
+    public static String asAName(String typed)
+    {
+        return typed.replace("\"", "").trim();
+    }
+
+    /** Why a typed name may not go on this square, as unusable or as another square's (FR-120), or null. */
+    public String whyNotNamed(TileKey tile, String name)
+    {
+        String refused = whyNotAPointName(name);
+        if (refused == null && isPointNameTaken(name, tile)) refused = I18n.f("autosetup.ui.errorPointNameTaken", name.trim());
+        return refused;
+    }
+
+    /** Whether this square is a station no square shows the name of, which gets a caption as it is named (MT-116). */
+    public boolean lacksACaption(TileKey tile)
+    {
+        return store.isStation(tile) && !getLabelledStationTiles().contains(tile);
+    }
+
     public void setStation(TileKey tile, boolean station)
     {
         // A demoted square keeps its station settings (maximum train length, caption, barred arrivals, guards, the old

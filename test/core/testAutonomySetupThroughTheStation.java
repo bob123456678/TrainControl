@@ -408,12 +408,126 @@ public class testAutonomySetupThroughTheStation
         assertFalse(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "a switch drawn nowhere was warned about: " + logged);
     }
 
+    /**
+     * A renamed station is found by its new name after a save and a reload, the old name is gone, and its caption
+     * follows it, as captions point at the square.
+     *
+     * MUTATION: in `AutonomySession.setPointName`, skip `store.setPointName` and the new name is unknown.
+     */
+    @Test
+    public void testARenameSurvivesASaveAndAReload() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        boolean captioned = setup.station("BottomMainA").hasCaption();
+
+        setup.station("BottomMainA").setName("Bottom Main A");
+        setup.save();
+
+        try
+        {
+            AutonomySetup again = station.getAutonomySetup();
+
+            assertEquals(again.station("bottom main a").getName(), "Bottom Main A");
+            assertFalse(again.getStationNames().contains("BottomMainA"), "the old name is still there");
+            assertEquals(again.station("Bottom Main A").hasCaption(), captioned, "the caption did not follow the name");
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            back.station("Bottom Main A").setName("BottomMainA");
+            back.save();
+        }
+    }
+
+    /**
+     * A station's captions come off, and Show Caption puts one back where the editor would, kept by a save; a station
+     * made by a script gets its caption as the editor's Station Settings box gives one.
+     *
+     * MUTATION: in `AutonomySetup.caption`, skip `placeCaption` and no caption comes back.
+     */
+    @Test
+    public void testACaptionComesOffAndBack() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        AutonomySetup.Station c = setup.station("BottomMainC");
+
+        assertTrue(c.hasCaption(), "precondition: test_layout shows BottomMainC's name");
+        assertTrue(c.removeCaptions() > 0);
+        assertFalse(c.hasCaption(), "a caption stayed");
+
+        c.showCaption();
+        assertTrue(c.hasCaption(), "Show Caption put none");
+        c.removeCaptions();
+        c.setStopsAndRunsThrough(true, true);
+        assertTrue(c.hasCaption(), "a station set by a script has no caption, unlike the editor's");
+        c.removeCaptions();
+        c.setPreset(StationPreset.TERMINUS);
+        assertTrue(c.hasCaption(), "a preset set by a script gives no caption, unlike the editor's");
+        setup.save();
+
+        assertTrue(station.getAutonomySetup().station("BottomMainC").hasCaption(), "the save lost the caption");
+    }
+
+    /**
+     * A page switched off is kept by a save, as the editor's Exclude This Page box keeps it.
+     *
+     * MUTATION: in `AutonomySetup.setPageEnabled`, pass `enabled` unturned and the page stays on.
+     */
+    @Test
+    public void testAPageSwitchedOffSurvivesASaveAndAReload() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        String page = setup.getPageNames().get(0);
+
+        assertTrue(setup.isPageEnabled(page), "precondition: the first page is on");
+        setup.setPageEnabled(page, false);
+        setup.save();
+
+        try
+        {
+            assertFalse(station.getAutonomySetup().isPageEnabled(page), "the page came back on");
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            back.setPageEnabled(page, true);
+            back.save();
+        }
+    }
+
+    /**
+     * The bulk tools do what the editor's do: each count is what was there, and afterwards none is left.
+     *
+     * MUTATION: in `AutonomySetup.clearEveryHome`, call `clearEveryMaxTrainLength` and the home stays.
+     */
+    @Test
+    public void testTheBulkToolsAreTheEditors() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        AutonomySetup.Station c = setup.station("BottomMainC");
+
+        c.setMaxTrainLength(30);
+        c.setHome(TRAIN);
+
+        assertTrue(setup.clearEveryMaxTrainLength() >= 1);
+        assertEquals(c.getMaxTrainLength(), 0, "a maximum stayed");
+        assertTrue(setup.clearEveryHome() >= 1);
+        assertNull(c.getHome(), "a home stayed");
+        assertEquals(setup.clearEveryHome(), 0, "a second clear found homes");
+        assertTrue(setup.allowEveryPath() >= 0);
+        assertEquals(setup.allowEveryPath(), 0, "a second Allow Every Path opened more");
+        setup.clearEveryTrackLength();
+        assertEquals(setup.clearEveryTrackLength(), 0, "a second clear found lengths");
+        assertTrue(setup.homeEveryPlacedTrain() >= 0);
+    }
+
     /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter, and others. */
     private static final String[] ROWS = {
         "autosetup.ui.stationTurning getMayTurn setTurning",
         "stops getStops setStopsAndRunsThrough",
         "runsThrough getRunsThrough setStopsAndRunsThrough",
         "autosetup.ui.menuAutoDestination getMayChoose setMayChoose",
+        "autosetup.ui.stationName getName setName",
         "autosetup.ui.stationMaxLength getMaxTrainLength setMaxTrainLength",
         "autosetup.ui.menuArrivalsGroup getBarredArrivals setArrivalAllowed",
         "autosetup.ui.stationHome getHome setHome",
@@ -427,16 +541,20 @@ public class testAutonomySetupThroughTheStation
     };
 
     /** Rows that wait for FR-327 step 2 in 3.1.7. */
-    private static final Set<String> LATER = new LinkedHashSet<>(Arrays.asList(
-        "autosetup.ui.stationName", "autosetup.ui.stationDepart"));
+    private static final Set<String> LATER = new LinkedHashSet<>(Arrays.asList("autosetup.ui.stationDepart"));
 
     /** The Autonomy tab's settings that wait, by Layout setter. */
     private static final Set<String> LATER_ON_THE_TAB = new LinkedHashSet<>();
 
     /** What 3.1.7 adds, listed so it is visible rather than silently missing. */
     static final List<String> FOR_3_1_7 = Arrays.asList("configurations (create, rename, delete, import, export, active)",
-        "Mass Assign and the bulk tools", "link names, portals and pairing", "captions", "page enable", "One-Way Run",
-        "allow every path", "timetable editing", "pausing locomotives", "renaming a station", "run direction (Depart)");
+        "Mass Assign Lengths and Clear Locomotives", "link names, portals and pairing", "One-Way Run",
+        "timetable editing", "pausing locomotives", "run direction (Depart)");
+
+    /** The editor's tools the facade has, beside the rows: captions, pages and the bulk tools. */
+    private static final String[] TOOLS = {"Station hasCaption showCaption removeCaptions",
+        "AutonomySetup getPageNames isPageEnabled setPageEnabled allowEveryPath clearEveryTrackLength "
+            + "clearEveryMaxTrainLength clearEveryHome homeEveryPlacedTrain"};
 
     private static Set<String> named(Class<?> type)
     {
@@ -498,6 +616,13 @@ public class testAutonomySetupThroughTheStation
 
         assertTrue(seen >= 12, "the walk found too few Autonomy tab settings: " + seen);
         assertTrue(facade.contains("isSimulate"), "Simulate is shown on the tab, read only");
+        for (String tool : TOOLS)
+        {
+            List<String> calls = new ArrayList<>(Arrays.asList(tool.split(" ")));
+            calls.removeAll(named(calls.remove(0).equals("Station") ? AutonomySetup.Station.class : AutonomySetup.class));
+            missing.addAll(calls);
+        }
+
         assertTrue(missing.isEmpty(), "no facade getter and setter for " + missing + "; add one, or list it as waiting");
         assertFalse(FOR_3_1_7.isEmpty());
     }

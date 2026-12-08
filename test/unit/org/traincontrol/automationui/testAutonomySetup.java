@@ -438,4 +438,84 @@ public class testAutonomySetup
         refused(() -> kept.setPriority(5), IllegalStateException.class,
             I18n.f("autosetup.api.errorTwoStationsOneName", "Ashby", "P 1,1", "Q 2,3"));
     }
+
+    /**
+     * A station is renamed as the editor's Name row renames it: quotation marks dropped, trimmed, another square's name
+     * refused with the editor's sentence; the `Station` kept follows its new name.
+     *
+     * MUTATION: in `AutonomySetup.Station.setName`, drop the `whyNotNamed` refusal and Belton's name is taken.
+     */
+    @Test
+    public void testARenameIsTheEditorsRename()
+    {
+        AutonomySetup.Station station = setup.station("Ashby");
+        station.setName("  \"Ashby Junction\" ");
+
+        assertEquals(session.getStore().getPointName(ashby), "Ashby Junction");
+        assertEquals(station.getName(), "Ashby Junction", "the kept Station lost its square");
+        assertEquals(setup.station("ashby junction").getName(), "Ashby Junction");
+
+        session.getStore().setPointName(new TileKey("P", 2, 1), "Belton");
+
+        refused(() -> station.setName("belton"), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorPointNameTaken", "belton"));
+        assertEquals(session.getStore().getPointName(ashby), "Ashby Junction", "a refused name was written");
+    }
+
+    /**
+     * The calls added for the editor's name, caption, page and bulk tools wait for the editor and for a run, as every
+     * write does (D373 A), and write nothing.
+     *
+     * MUTATION: in `AutonomySetup.allowEveryPath`, call `read` instead of `answer` and it goes through during a run.
+     */
+    @Test
+    public void testTheToolsWaitForTheEditorAndForARun()
+    {
+        for (int pass = 0; pass < 2; pass++)
+        {
+            host.editorOpen = pass == 0;
+            host.running = pass == 1;
+
+            String why = I18n.t(pass == 0 ? "autosetup.ui.menuEditorOpen" : "ui.main.errorNoEditsWhileRunning");
+            AutonomySetup.Station station = setup.station("Ashby");
+
+            refused(() -> station.setName("Belton"), IllegalStateException.class, why);
+            refused(station::showCaption, IllegalStateException.class, why);
+            refused(station::removeCaptions, IllegalStateException.class, why);
+            refused(() -> setup.setPageEnabled("P", false), IllegalStateException.class, why);
+            refused(setup::allowEveryPath, IllegalStateException.class, why);
+            refused(setup::clearEveryTrackLength, IllegalStateException.class, why);
+            refused(setup::clearEveryMaxTrainLength, IllegalStateException.class, why);
+            refused(setup::clearEveryHome, IllegalStateException.class, why);
+            refused(setup::homeEveryPlacedTrain, IllegalStateException.class, why);
+
+            assertEquals(station.getName(), "Ashby", "reading works, and nothing was written");
+        }
+    }
+
+    /**
+     * A page is named as the track diagram names it; one it does not have is refused with the diagram's own sentence.
+     *
+     * MUTATION: in `AutonomySetup.page`, return the name unchecked and the unknown page reads as enabled.
+     */
+    @Test
+    public void testAnUnknownPageIsRefused()
+    {
+        assertTrue(setup.getPageNames().isEmpty());
+        refused(() -> setup.isPageEnabled("Nowhere"), IllegalArgumentException.class,
+            I18n.f("layout.ui.errorLayoutPageDoesNotExist", "Nowhere"));
+    }
+
+    /**
+     * Showing a caption is a station's row: a named square that is no station is refused with the editor's sentence.
+     *
+     * MUTATION: in `AutonomySetup.Station.showCaption`, drop the not-a-station refusal and nothing is said.
+     */
+    @Test
+    public void testOnlyAStationShowsACaption()
+    {
+        refused(() -> setup.station("Ashby").showCaption(), IllegalArgumentException.class,
+            I18n.t("autolayout.rules.notAStation"));
+        assertFalse(setup.station("Ashby").hasCaption());
+    }
 }
