@@ -1547,17 +1547,6 @@ public class Layout
     private static final class JourneyNeverSetOff extends JourneyEnded
     {
     }
-    /** Whether a timetable entry after `ttp` has run: cleared, `ttp` would make a resume run that one again. */
-    private boolean aLaterEntryRan(TimetablePath ttp)
-    {
-        boolean later = false;
-        for (TimetablePath t : this.timetable)
-        {
-            if (later && t.isExecuted()) return true;
-            later |= t == ttp;
-        }
-        return false;
-    }
 
     /** Ends the journeys a stop left waiting, as a retirement would, on a railway still in use (OB-564). */
     public void endTheStoppedJourneys()
@@ -5304,6 +5293,12 @@ public class Layout
         
         // Resume after a graceful stop; clamped, since the index is -1 when nothing is unfinished.
         int startIndex = Math.max(0, getUnfinishedTimetablePathIndex());
+
+        // A resume runs only the entries not yet run, and the last of them ends the run (FR-335).
+        int last = this.timetable.size() - 1;
+        while (this.timetable.get(last).isExecuted()) last--;
+        final int lastToRun = last;
+        TimetablePath previous = null;
             
         this.control.logf(
             "autolayout.infoExecutionStartedFromIndex",
@@ -5318,7 +5313,7 @@ public class Layout
         for (int i = startIndex; i < this.timetable.size(); i++)
         {
             TimetablePath ttp = this.timetable.get(i);
-            
+            if (ttp.isExecuted()) continue;
             final int index = i;
 
             // Until a graceful stop, or until this Layout is retired: nothing can stop a retired Layout after a reload.
@@ -5327,21 +5322,21 @@ public class Layout
                 // No entry started while the track power is off; the run waits, then asks again.
                 if (this.waitWhileThePowerIsOff()) continue;
 
-                if (i > startIndex && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
+                if (previous != null && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
                 {
                     this.control.logf(
                         "autolayout.infoWaitingForNextTimetableEntry",
                         (ttp.getSecondsToNext() - (System.currentTimeMillis() - startTime)) / 1000
                     );
                 }
-                else if (i > startIndex && this.timetable.get(i - 1).getExecutionTime() == 0)
+                else if (previous != null && !previous.isExecuted())
                 {
                     this.control.logf(
                         "autolayout.infoWaitingForPreviousRouteToStart"
                     );
                 }
-                else if (i > startIndex && this.timetableSequential
-                    && this.activeLocomotives.containsKey(this.timetable.get(i - 1).getLoc()))
+                else if (previous != null && this.timetableSequential
+                    && this.activeLocomotives.containsKey(previous.getLoc()))
                 {
                     // Sequential mode waits for the train ahead to ARRIVE, not merely to set off
                     this.control.logf(
@@ -5501,7 +5496,7 @@ public class Layout
                         }
 
                         // When we are done, exit in this thread to avoid disrupting the final path
-                        if (index == this.timetable.size() - 1)
+                        if (index == lastToRun)
                         {
                             // Reset running status
                             synchronized (this.activeLocomotives)
@@ -5518,6 +5513,7 @@ public class Layout
                       }
                     }).start();
 
+                    previous = ttp;
                     break;
                 }  
 
@@ -6344,7 +6340,7 @@ public class Layout
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
                 updatePendingS88(loc, null);
 
-                if (ttp != null && e instanceof JourneyNeverSetOff && !aLaterEntryRan(ttp)) ttp.setExecutionTime(0);
+                if (ttp != null && e instanceof JourneyNeverSetOff) ttp.setExecutionTime(0);
                 if (ended) return true;
                 this.control.log(e);
                 throw e;

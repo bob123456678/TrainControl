@@ -17926,17 +17926,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * The first timetable entry, from where the run would start, whose train does not stand at its start, or null if
-     * none.  What Start Timetable refuses a run over.
+     * The first timetable entry the run would run whose train does not stand at its start, or null if none.  What
+     * Start Timetable refuses a run over.
      */
     public static TimetablePath aTrainNotAtItsStart(org.traincontrol.automation.Layout layout)
     {
         List<Locomotive> seen = new ArrayList<>();
 
-        // Clamped: the index is -1 when every entry has finished, which would start this loop one before the list
-        for (int i = Math.max(0, layout.getUnfinishedTimetablePathIndex()); i < layout.getTimetable().size(); i++)
+        // A resume skips the entries already run; once every one has, the run starts afresh (FR-335)
+        boolean resume = layout.getUnfinishedTimetablePathIndex() >= 0;
+        for (TimetablePath ttp : layout.getTimetable())
         {
-            TimetablePath ttp = layout.getTimetable().get(i);
+            if (resume && ttp.isExecuted()) continue;
 
             // The run stops at the first entry the railway cannot run, so nothing after it sets off.
             if (!ttp.isRunnable()) break;

@@ -216,7 +216,8 @@ public class testTheTimetableAnswersItsMenu
     /**
      * Restart Timetable over a timetable nothing has run yet says it is already reset, and asks nothing.
      *
-     * MUTATION: in `TimetableTab.restartTimetable`, `getUnfinishedTimetablePathIndex() == 0` to `== 1`.
+     * MUTATION: in `TimetableTab.restartTimetable`, `noneMatch(TimetablePath::isExecuted)` to
+     * `allMatch(TimetablePath::isExecuted)`.
      */
     @Test
     public void testRestartOfAnUnrunTimetableSaysItIsAlreadyReset() throws Exception
@@ -233,6 +234,34 @@ public class testTheTimetableAnswersItsMenu
 
             assertEquals(answering.asked(), Arrays.asList(I18n.t("timetable.ui.infoTimetableAlreadyReset")),
                 "Restart Timetable over an unrun timetable did not say it is already reset, or asked as well");
+        }
+    }
+
+    /**
+     * Restart Timetable when the first entry has not run but a later one has, as a resume after Force End Autonomy can
+     * leave it, asks, and answered Yes marks every entry as not yet run (FR-335).
+     *
+     * MUTATION: in `TimetableTab.restartTimetable`, `entries.stream().noneMatch(TimetablePath::isExecuted)` to
+     * `!entries.get(0).isExecuted()`.
+     */
+    @Test
+    public void testRestartWithALaterEntryRunAsksAndMarksEveryEntryUnrun() throws Exception
+    {
+        List<TimetablePath> entries = twoEntries(true);
+
+        entries.get(0).setExecutionTime(0);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            press(onRow(0), "timetable.ui.menuRestartTimetable");
+
+            assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Restart Timetable said nothing");
+
+            assertEquals(answering.asked().get(0), I18n.t("timetable.ui.confirmRestartMarkEntriesUnvisited"),
+                "Restart Timetable with a later entry run did not ask to mark the entries as not yet run");
+
+            assertTrue(Components.waitFor(() -> !entries.get(1).isExecuted(), PATIENCE_MS),
+                "Restart Timetable answered Yes left the later entry marked as run");
         }
     }
 
