@@ -792,17 +792,16 @@ public class testTheEditorsDoorsAskOverThem
     public void testChangeRouteIdThatCannotRewriteThePreEditNoteLogsItOnce() throws Exception
     {
         int id = aRoutedSquareId();
-        String name = model.getRoute(id).getName();
-        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
         activate(id);
         openTheEditor(true);
+
+        String name = model.getRoute(id).getName();
+        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+
         assertTrue(note.isFile() && note.setReadOnly(), "precondition: no pre-edit note to make read-only");
-        log.addHandler(tap);
-        try
+        try (AutoCloseable tap = logInto(logged))
         {
             renumber(name, aFreeLocalRouteId());
             assertTrue(note.setWritable(true), "precondition: the note could not be made writable");
@@ -812,7 +811,6 @@ public class testTheEditorsDoorsAskOverThem
         }
         finally
         {
-            log.removeHandler(tap);
             note.setWritable(true);
         }
 
@@ -1320,8 +1318,6 @@ public class testTheEditorsDoorsAskOverThem
         File pages = new File(path, "config/gleisbilder"), setup = new File(path, "config/autonomy");
         File layout = new File(path), away = new File(path + "-away");
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
         List<Answering.Question> asked;
 
         activate(id);
@@ -1329,15 +1325,13 @@ public class testTheEditorsDoorsAskOverThem
         int to = aFreeLocalRouteId();
 
         assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
-        log.addHandler(tap);
-        try
+        try (AutoCloseable tap = logInto(logged))
         {
             whileHeld(path, () -> model.changeRouteId(name, to));
             asked = atExit(message -> Answering.press(I18n.t("ui.exitAnyway")));
         }
         finally
         {
-            log.removeHandler(tap);
             if (away.exists()) assertTrue(away.renameTo(layout), "the folder could not be put back");
         }
 
@@ -1452,6 +1446,17 @@ public class testTheEditorsDoorsAskOverThem
         {
             note.delete();
         }
+    }
+
+    /** The model's log read into `into` until closed. */
+    private static AutoCloseable logInto(List<String> into)
+    {
+        java.util.logging.Handler tap = support.LogTap.messagesInto(into);
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        log.addHandler(tap);
+
+        return () -> log.removeHandler(tap);
     }
 
     private static List<String> messagesOf(List<Answering.Question> asked)
