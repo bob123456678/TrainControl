@@ -124,6 +124,32 @@ public class testAutonomySetupInTheApp
         }
     }
 
+    /**
+     * Save As in the app leaves the configuration the window runs in use, as the Autonomy tab's does: the copy waits to
+     * be chosen.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.runningConfiguration`, answer null and the copy takes its place.
+     */
+    @Test(timeOut = 120000)
+    public void testASaveAsInTheAppKeepsTheRunningConfigurationInUse() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.saveConfigurationAs(running + " copy");
+
+        try
+        {
+            assertTrue(setup.getConfigurationNames().contains(running + " copy"), "no copy was made");
+            assertEquals(setup.getActiveConfiguration(), running, "the copy took the running configuration's place");
+        }
+        finally
+        {
+            setup.deleteConfiguration(running + " copy");
+        }
+    }
+
     /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */
     private static void builtThenSlid(int percent) throws Exception
     {
