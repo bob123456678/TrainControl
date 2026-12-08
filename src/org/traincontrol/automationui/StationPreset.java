@@ -27,9 +27,9 @@ public enum StationPreset
     /** May choose this station, or null where the preset leaves it alone. */
     public final Boolean fullAutonomy;
     /** Trains may change direction here. */
-    public final boolean may;
+    final boolean may;
     /** Trains must change direction here. */
-    public final boolean must;
+    final boolean must;
 
     StationPreset(String labelKey, String tipKey, boolean stops, boolean runsThrough, Boolean fullAutonomy, boolean may,
         boolean must)

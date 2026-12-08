@@ -48,6 +48,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.Narrowed;
 import support.Reflect;
 import support.StationDoors;
 
@@ -542,7 +543,7 @@ public class testStationSettingsWindow
         Components.waitFor(() -> (waiting[0] = Components.onTheEventThread(() ->
         {
             LayoutEditor opened = (LayoutEditor) open.get(ui);
-            return opened != null && opened.getAutonomyPanel().awaitsAPick() ? opened.getAutonomyPanel() : null;
+            return opened != null && Narrowed.awaitsAPick(opened.getAutonomyPanel()) ? opened.getAutonomyPanel() : null;
         })) != null, 15000);
         return waiting[0];
     }

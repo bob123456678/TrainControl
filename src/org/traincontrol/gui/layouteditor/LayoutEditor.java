@@ -2010,7 +2010,7 @@ public class LayoutEditor extends PositionAwareJFrame
     }
 
     /** Scrolls these squares of the page into view above the notice floating over the diagram, laid out as it is now. */
-    public void showAboveTheNotice(Collection<TileGraph.TileKey> tiles)
+    private void showAboveTheNotice(Collection<TileGraph.TileKey> tiles)
     {
         validate();
         sizeTheDiagram();

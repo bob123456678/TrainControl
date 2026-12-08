@@ -15,8 +15,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.widgets.TileArt;
-import org.traincontrol.gui.widgets.TrainArt;
+import support.Narrowed;
 import support.TileMatch;
 
 /**
@@ -226,7 +225,7 @@ public class testTilesLookAsTheyDid
     {
         for (int s : TileMatch.SIZES)
         {
-            int[] off = pixels(TileArt.image("lamp", 0, 0, s)), lit = pixels(TileArt.image("lamp", 1, 0, s));
+            int[] off = pixels(Narrowed.tileImage("lamp", 0, 0, s)), lit = pixels(Narrowed.tileImage("lamp", 1, 0, s));
             List<Integer> gray = new ArrayList<>();
 
             for (int i = 0; i < off.length; i++)
@@ -261,7 +260,7 @@ public class testTilesLookAsTheyDid
     {
         for (int s : TileMatch.SIZES)
         {
-            int[] lit = pixels(TileArt.image("lamp", 1, 0, s));
+            int[] lit = pixels(Narrowed.tileImage("lamp", 1, 0, s));
             List<List<Integer>> groups = yellowGroups(lit, s);
             assertEquals(groups.size(), 5, "the glass and four rays at " + s);
 
@@ -296,7 +295,7 @@ public class testTilesLookAsTheyDid
         {
             for (int state = 0; state < 2; state++)
             {
-                int[] lamp = pixels(TileArt.image("lamp", state, 0, s));
+                int[] lamp = pixels(Narrowed.tileImage("lamp", state, 0, s));
                 int right = 0;
 
                 for (int i = 0; i < lamp.length; i++)
@@ -325,11 +324,11 @@ public class testTilesLookAsTheyDid
         {
             for (int state = 0; state < 2; state++)
             {
-                BufferedImage lamp = TileArt.image("lamp", state, 0, s);
+                BufferedImage lamp = Narrowed.tileImage("lamp", state, 0, s);
 
                 for (int turn = 1; turn < 4; turn++)
                 {
-                    BufferedImage turned = TileArt.image("lamp", state, turn, s);
+                    BufferedImage turned = Narrowed.tileImage("lamp", state, turn, s);
 
                     for (int y = 0; y < s; y++)
                     {
@@ -366,7 +365,7 @@ public class testTilesLookAsTheyDid
         Graphics2D g = image.createGraphics();
         g.scale(scale, scale);
         g.translate(tile / 2, tile / 2);
-        TrainArt.paint(g, -side / 2, -side / 2, side, halo, paused);
+        Narrowed.trainPaint(g, -side / 2, -side / 2, side, halo, paused);
         g.dispose();
         return image;
     }

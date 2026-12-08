@@ -452,7 +452,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.deleteRoute`'s body. */
-    public void deleteRoute(String routeName)
+    void deleteRoute(String routeName)
     {
         Route route = this.ui.getModel().getRoute(routeName);
         
@@ -504,7 +504,7 @@ public final class RouteListPanel
     }
 
     /** Prompts for a new route ID; the model refuses one already taken, and a non-numeric answer is said as such. */
-    public void changeRouteId(String routeName)
+    void changeRouteId(String routeName)
     {        
         try
         {
@@ -558,7 +558,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.getRouteAtCursor`'s body. */
-    public Route getRouteAtCursor(MouseEvent evt)
+    Route getRouteAtCursor(MouseEvent evt)
     {
         try
         {
@@ -573,7 +573,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.enableOrDisableRoute`'s body. */
-    public void enableOrDisableRoute(String routeName, boolean enable)
+    void enableOrDisableRoute(String routeName, boolean enable)
     {
         new Thread(() ->
         {
