@@ -769,21 +769,19 @@ public class testAStalledCutOrHandDrivenTrain
     @Test(timeOut = 120000)
     public void testAForcedEndBeforeATimetableEntrySetOffLetsItRunAgain() throws Exception
     {
-        Journey j = new Journey(new MarklinLocomotive(model, 94, MarklinLocomotive.decoderType.MM2, "FR330 timetable"),
-            "XA", "XB", "XC");
-        TimetablePath entry = new TimetablePath(j.train, j.path, 0);
+        Journey j = aJourney(null, 94, "XA", "XB", "XC");
 
-        j.rail.setTimetable(Arrays.asList(entry));
+        j.rail.setTimetable(Arrays.asList(j.entry));
 
         try
         {
-            j.sendHeldAtDeparture(entry, 3000);
+            j.sendHeldAtDeparture(3000);
 
             assertEquals(forceEnd(j), Boolean.TRUE, "the forced end did not end the journey as asked");
             j.assertNothingTaken("the forced end");
             j.assertStandsOnlyAt("XA", "a forced end before the train set off");
 
-            assertFalse(entry.isExecuted(), "the entry whose train never set off still reads as run, so a resumed "
+            assertFalse(j.entry.isExecuted(), "the entry whose train never set off still reads as run, so a resumed "
                 + "timetable skips it");
         }
         finally
@@ -802,21 +800,16 @@ public class testAStalledCutOrHandDrivenTrain
     @Test(timeOut = 120000)
     public void testAForcedEndInAnOverlappingTimetableDoesNotRunAnEntryAgain() throws Exception
     {
-        Journey x = new Journey(new MarklinLocomotive(model, 96, MarklinLocomotive.decoderType.MM2, "FR330 96"),
-            "XXA", "XXB", "XXC");
-        Journey y = new Journey(x.rail, new MarklinLocomotive(model, 97, MarklinLocomotive.decoderType.MM2,
-            "FR330 97"), "YYA", "YYB", "YYC");
-        Journey z = new Journey(x.rail, new MarklinLocomotive(model, 98, MarklinLocomotive.decoderType.MM2,
-            "FR330 98"), "ZZA", "ZZB", "ZZC");
-        TimetablePath first = new TimetablePath(x.train, x.path, 0);
-        TimetablePath second = new TimetablePath(y.train, y.path, 0);
+        Journey x = aJourney(null, 96, "XXA", "XXB", "XXC");
+        Journey y = aJourney(x.rail, 97, "YYA", "YYB", "YYC");
+        Journey z = aJourney(x.rail, 98, "ZZA", "ZZB", "ZZC");
 
-        x.rail.setTimetable(Arrays.asList(first, second, new TimetablePath(z.train, z.path, 0)));
+        x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
 
         try
         {
-            x.sendHeldAtDeparture(first, 4000);
-            y.send(second);
+            x.sendHeldAtDeparture(4000);
+            y.send(y.entry);
 
             assertTrue(until(() -> y.train.getSpeed() > 0, WAIT_MS), "precondition: the second train never set off");
 
@@ -847,12 +840,10 @@ public class testAStalledCutOrHandDrivenTrain
     @Test(timeOut = 120000)
     public void testUnloadBeforeATimetableEntrySetOffKeepsItsStamp() throws Exception
     {
-        Journey j = new Journey(new MarklinLocomotive(model, 99, MarklinLocomotive.decoderType.MM2, "FR330 unload"),
-            "UUA", "UUB", "UUC");
-        TimetablePath entry = new TimetablePath(j.train, j.path, 0);
+        Journey j = aJourney(null, 99, "UUA", "UUB", "UUC");
 
-        j.rail.setTimetable(Arrays.asList(entry));
-        j.sendHeldAtDeparture(entry, 3000);
+        j.rail.setTimetable(Arrays.asList(j.entry));
+        j.sendHeldAtDeparture(3000);
 
         j.rail.stopEveryTrainWhereItIs();
         j.rail.endTheStoppedJourneys();
@@ -861,7 +852,7 @@ public class testAStalledCutOrHandDrivenTrain
         j.assertNothingTaken("Unload");
         j.assertStandsOnlyAt("UUA", "Unload before the train set off");
 
-        assertTrue(entry.isExecuted(), "Unload cleared the entry's stamp, which it kept before");
+        assertTrue(j.entry.isExecuted(), "Unload cleared the entry's stamp, which it kept before");
     }
 
     /**
@@ -902,11 +893,18 @@ public class testAStalledCutOrHandDrivenTrain
         }
     }
 
+    /** A journey along `names` for a new train `address`, on `rail`, or on a railway of its own when null. */
+    private static Journey aJourney(Layout rail, int address, String... names) throws Exception
+    {
+        Locomotive train = new MarklinLocomotive(model, address, MarklinLocomotive.decoderType.MM2, "FR330 " + address);
+
+        return rail == null ? new Journey(train, names) : new Journey(rail, train, names);
+    }
+
     /** A journey TA, TB, TC turning at TB, with `turnSeconds` to turn, for train `address`. */
     private static Journey aTurnAtTB(int address, int turnSeconds) throws Exception
     {
-        Journey j = new Journey(new MarklinLocomotive(model, address, MarklinLocomotive.decoderType.MM2, "FR330 "
-            + address), "TA", "TB", "TC").turningAtTB();
+        Journey j = aJourney(null, address, "TA", "TB", "TC").turningAtTB();
 
         j.rail.setMaxDelay(turnSeconds);
         j.rail.setMinDelay(turnSeconds);
@@ -955,6 +953,8 @@ public class testAStalledCutOrHandDrivenTrain
         final Layout rail;
         final List<Edge> path = new ArrayList<>();
         final Locomotive train;
+        /** The journey as a timetable entry, not yet run. */
+        final TimetablePath entry;
         final AtomicReference<Object> outcome = new AtomicReference<>();
         Thread thread;
 
@@ -985,6 +985,7 @@ public class testAStalledCutOrHandDrivenTrain
             this.train.setSpeed(0);
 
             rail.getPoint(names[0]).setLocomotive(this.train);
+            entry = new TimetablePath(this.train, path, 0);
         }
 
         /** Sends the train, as `send` does, and returns once it moves. */
@@ -1016,8 +1017,8 @@ public class testAStalledCutOrHandDrivenTrain
             thread.start();
         }
 
-        /** Sends the train for `ttp` with its departure functions lasting `ms`; returns once they have begun. */
-        Journey sendHeldAtDeparture(TimetablePath ttp, long ms) throws InterruptedException
+        /** Sends the train for its `entry` with its departure functions lasting `ms`; returns once they have begun. */
+        void sendHeldAtDeparture(long ms) throws InterruptedException
         {
             java.util.concurrent.CountDownLatch departing = new java.util.concurrent.CountDownLatch(1);
 
@@ -1026,12 +1027,10 @@ public class testAStalledCutOrHandDrivenTrain
                 departing.countDown();
                 l.delay(ms);
             });
-            send(ttp);
+            send(entry);
 
             assertTrue(departing.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS), "precondition: the "
                 + "journey never began its departure");
-
-            return this;
         }
 
         /** TB turns trains; TB2 is the other copy of its square, facing on from the side the train comes in by. */
