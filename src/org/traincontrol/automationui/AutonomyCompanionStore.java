@@ -296,7 +296,7 @@ public class AutonomyCompanionStore
     {
         /** The address on the diagram, counting from 1; 0 while only the square is known. */
         public final int address;
-        public final Accessory.accessoryDecoderType protocol;
+        final Accessory.accessoryDecoderType protocol;
         /** Where it was picked, or null: deleted since, or typed in. */
         public final TileKey square;
 
@@ -308,21 +308,21 @@ public class AutonomyCompanionStore
         }
 
         /** Whether both throw one decoder: by address once both have one, else by square. */
-        public boolean sameDecoder(GuardSignal other)
+        boolean sameDecoder(GuardSignal other)
         {
             if (address > 0 && other.address > 0) return address == other.address && protocol == other.protocol;
             return square != null && square.equals(other.square);
         }
 
         /** The name the running layout commands it by, as accessories are named: "Signal 88", "Signal 88 DCC". */
-        public String accessoryName()
+        String accessoryName()
         {
             return Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL) + " " + address
                 + Accessory.getProtocolStringForName(protocol.name());
         }
 
         /** The same signal picked on another square, or on none. */
-        public GuardSignal at(TileKey to)
+        GuardSignal at(TileKey to)
         {
             return new GuardSignal(address, protocol, to);
         }
@@ -386,23 +386,20 @@ public class AutonomyCompanionStore
     }
 
     /** A station's entry guards (FR-096) or exit guards, by address (FR-326), in pairing order. */
-    public List<GuardSignal> getGuards(TileKey station, boolean entry)
+    List<GuardSignal> getGuards(TileKey station, boolean entry)
     {
         List<GuardSignal> guards = station == null ? null : guards(entry).get(station);
         return guards == null ? new ArrayList<>() : new ArrayList<>(guards);
     }
 
     /** Every station with entry or exit guards, against them; a view that cannot be changed. */
-    public Map<TileKey, List<GuardSignal>> getGuards(boolean entry)
+    Map<TileKey, List<GuardSignal>> getGuards(boolean entry)
     {
         return Collections.unmodifiableMap(guards(entry));
     }
 
-    /**
-     * Replaces a station's entry or exit guards, each decoder once; empty or null unpairs.  Never the station's other
-     * guard: a signal on both lists is thrown red on arrival and then set by the platform's occupancy (the editor says why).
-     */
-    public void setGuards(TileKey station, boolean entry, List<GuardSignal> given)
+    /** Replaces a station's entry or exit guards, each decoder once, never one the other list has; empty or null unpairs. */
+    void setGuards(TileKey station, boolean entry, List<GuardSignal> given)
     {
         if (station == null) return;
         List<GuardSignal> refused = getGuards(station, !entry);
@@ -417,11 +414,8 @@ public class AutonomyCompanionStore
         return entry ? entrySignals : stationSignals;
     }
 
-    /**
-     * Tells the store how a square's signal is found on the diagram, and fills in the address of every guard known by
-     * square alone; a square an older build gave another address gives the guard that address (D382).
-     */
-    public void setSignalLookup(Function<TileKey, GuardSignal> lookup)
+    /** Tells the store how a square's signal is found, and fills in the address of every guard known by square alone. */
+    void setSignalLookup(Function<TileKey, GuardSignal> lookup)
     {
         signalLookup = lookup;
         if (lookup != null) eachGuard(guard -> guard.address <= 0 || guardAt(guard.square).address > 0 ? guardAt(guard.square)
@@ -429,7 +423,7 @@ public class AutonomyCompanionStore
     }
 
     /** Every guard picked on this square takes the signal's new address and protocol (FR-326); true if any did. */
-    public boolean readdressSignal(TileKey square, int address, Accessory.accessoryDecoderType protocol)
+    boolean readdressSignal(TileKey square, int address, Accessory.accessoryDecoderType protocol)
     {
         return eachGuard(guard -> square.equals(guard.square) && (guard.address != address || guard.protocol != protocol)
             ? new GuardSignal(address, protocol, square) : guard);

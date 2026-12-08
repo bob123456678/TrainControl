@@ -1370,16 +1370,35 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testARenameWhileTheFolderIsHeldAtTheStartIsReadIntoTheSetup() throws Exception
     {
+        readAfterAHeldRename("AU folder held was", "AU folder held renamed", 0xCF4, false);
+    }
+
+    /**
+     * The same with a crash note kept: its rewrite takes the held rename too, so the setup read has the new name even
+     * were the note put back.
+     *
+     * MUTATION: in `AutonomyCompanionStore.load`, leave out the held rename in the note's rewrite; and this fails.
+     */
+    @Test
+    public void testAHeldRenameIsAlsoWrittenIntoTheCrashNote() throws Exception
+    {
+        readAfterAHeldRename("AU note held was", "AU note held renamed", 0xCF5, true);
+    }
+
+    /** Renames `was` while the folder is held, then reads the setup once it is let go; it must have `name`. */
+    private void readAfterAHeldRename(String was, String name, int uid, boolean crashNote) throws Exception
+    {
         final String configuration = session.getStore().getActiveConfiguration();
         final String path = ui.localLayoutPath();
-        final String was = "AU folder held was", name = "AU folder held renamed";
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        model.newMFXLocomotive(was, 0xCF4);
+        model.newMFXLocomotive(was, uid);
 
         try
         {
             excludedHere(new org.json.JSONArray().put(was), true);
             fixture.quiet();
+            if (crashNote) assertTrue(Components.onTheEventThread(() -> session.getStore().rememberBeforeEdit(
+                session.getStore().snapshotSetup())), "precondition: the note was not kept");
             setupBuilt(null);
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
             assertEquals(ui.localLayoutPath(), null, "precondition: the folder is not held");
@@ -1396,6 +1415,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
+            new java.io.File(path, "config/autonomy/setup-before-edit.json").delete();
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
             setupBuilt(session);
             forgetLacking();

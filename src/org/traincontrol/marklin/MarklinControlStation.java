@@ -4362,7 +4362,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         // And the setup, which the window holds and keeps owed; what kept the old id is said once (OB-579)
         if (this.view != null) notWritten.addAll(this.view.routeRenumbered(oldId, newId));
-        if (this.view != null && !notWritten.isEmpty()) this.view.routeIdNotWritten(oldId, newId, notWritten);
+        if (this.view != null && !notWritten.isEmpty()) this.view.routeIdNotWritten(newId, notWritten);
         return true;
     }
     
@@ -4446,7 +4446,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             File[] files = pages.listFiles((dir, name) -> name.endsWith(".cs2"));
             for (File page : files == null ? new File[0] : files) owe(page.getPath(), owed);
         }
-        Map<List<Integer>, List<String>> said = new java.util.LinkedHashMap<>();
+        Map<Integer, List<String>> said = new java.util.LinkedHashMap<>();
         for (String page : new ArrayList<>(this.renumbersOwed.keySet()))
         {
             if (folder != null && !within(page, folder)) continue;
@@ -4456,16 +4456,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
             if (owed.isEmpty()) continue;
             owe(page, owed);
             left.add(page);
-            // The id the page still has, and the route's now
+            // The route's id now
             int now = owed.get(0)[0];
             for (int[] r : owed)
             {
                 if (r[0] == now) now = r[1];
             }
-            said.computeIfAbsent(Arrays.asList(owed.get(0)[0], now), k -> new ArrayList<>()).add(page);
+            said.computeIfAbsent(now, k -> new ArrayList<>()).add(page);
         }
-        if (folder != null && this.view != null) said.forEach((ids, pages) -> this.view.routeIdNotWritten(ids.get(0),
-            ids.get(1), pages));
+        if (folder != null && this.view != null) said.forEach((id, pages) -> this.view.routeIdNotWritten(id, pages));
         return left;
     }
 

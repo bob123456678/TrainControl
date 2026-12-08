@@ -16,6 +16,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import support.Diagrams;
+import support.Narrowed;
 import support.Reflect;
 
 /**
@@ -1264,13 +1265,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         GuardSignal there = session.guardAt(onMain(2, 1));
         assertNotNull(there, "precondition: 2,1 holds a signal");
         TileKey station = ashby(session);
-        assertNull(session.addGuard(station, false, there.at(null)), "precondition");
+        assertNull(session.addGuard(station, false, Narrowed.at(there, null)), "precondition");
 
         session.importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guardAt(onMain(2, 1))));
 
         assertEquals(session.getGuards(station, false).size(), 1,
             "the exit guard here was not kept: " + guardsOf(session, station));
-        assertTrue(session.getGuards(station, true).stream().noneMatch(there::sameDecoder),
+        assertTrue(session.getGuards(station, true).stream().noneMatch(each -> Narrowed.sameDecoder(there, each)),
             "the import put the exit guard's decoder on the entry list too: " + guardsOf(session, station));
     }
 

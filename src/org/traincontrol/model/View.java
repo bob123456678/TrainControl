@@ -60,8 +60,8 @@ public interface View
      */
     public List<String> routeRenumbered(int from, int to);
 
-    /** Tells the user these files kept route `from`'s old id, not `to` (OB-579). */
-    public void routeIdNotWritten(int from, int to, List<String> files);
+    /** Tells the user these files do not yet have a route's new id, `to` (OB-579). */
+    public void routeIdNotWritten(int to, List<String> files);
 
     /**
      * Lets an open route editor forget a deleted route's id (OB-580).
