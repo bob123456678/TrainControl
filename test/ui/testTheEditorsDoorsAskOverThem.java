@@ -844,6 +844,293 @@ public class testTheEditorsDoorsAskOverThem
         assertEquals(askedAsItReads(1, 3000), Collections.<String>emptyList(), "the read said something");
     }
 
+    /**
+     * A held folder's setup that could not take its renumber at the read stays owed it, and takes it at the next read
+     * that can write it (OB-579).
+     *
+     * MUTATION: drop the merge back of what is left in `MarklinControlStation.payTheRenumbersOwed`, and this fails.
+     */
+    @Test
+    public void testAHeldFolderSetupThatKeptTheOldIdTakesItAtTheNextRead() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+
+        activate(id);
+
+        int to = aFreeLocalRouteId();
+
+        whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
+        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
+        try
+        {
+            askedAsItReads(1, PATIENCE_MS);
+        }
+        finally
+        {
+            configuration.setWritable(true);
+        }
+        assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup was written");
+
+        askedAsItReads(1, 3000);
+
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the next read did not write the setup");
+    }
+
+    /**
+     * A setup nothing had open that could not take Change Route ID through the route list stays owed it: the setup
+     * built since activates the new id, and its next save writes it (OB-579).
+     *
+     * MUTATION: leave out `store.lacks` in `AutonomyLifecycle.repairAutonomyRoute`'s catch, and this fails.
+     */
+    @Test
+    public void testASetupNothingHadOpenTakesTheNewIdAtItsNextSave() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = aFreeLocalRouteId();
+
+        activate(id);
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
+        });
+        renumberedWithTheSetupReadOnly(id, to);
+
+        assertEquals(savedAgain(), Collections.singletonList(to), "the setup's next save did not write " + to);
+    }
+
+    /**
+     * A page file that could not take Change Route ID stays owed it: read again still read-only, the page shows the new
+     * id, and the first read that can write the file writes it (OB-579).
+     *
+     * MUTATION: leave out `showTheRenumbersOwed` in `MarklinControlStation.syncLayoutsFromConfiguredSource`, and this
+     * fails.
+     */
+    @Test
+    public void testAPageThatKeptTheOldIdTakesItAtTheNextRead() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = aFreeLocalRouteId();
+        File page = mainPage();
+
+        renumberedWithThePageReadOnly(id, to);
+        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
+        try
+        {
+            askedAsItReads(1, PATIENCE_MS);
+            assertEquals(squaresOf(id), Collections.<String>emptyList(), "the page read again shows the old id");
+        }
+        finally
+        {
+            page.setWritable(true);
+        }
+
+        askedAsItReads(1, 3000);
+
+        assertTrue(textOf(page.toPath()).contains(".artikel=" + to + "\r\n"), "the read did not write the page");
+    }
+
+    /**
+     * Two Change Route IDs while a page file cannot be written leave it owed both, in order: the read that can write it
+     * ends it at the last id (OB-579).
+     *
+     * MUTATION: leave out the loop that adds a renumber to the debts already open in
+     * `MarklinControlStation.changeRouteId`, and this fails.
+     */
+    @Test
+    public void testAChainOfRenumbersAPageMissedEndsAtTheLastId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int to = aFreeLocalRouteId();
+        File page = mainPage();
+
+        renumberedWithThePageReadOnly(id, to);
+        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
+        try
+        {
+            renumber(name, to + 1, 2, 3000);
+        }
+        finally
+        {
+            page.setWritable(true);
+        }
+        askedAsItReads(1, 3000);
+
+        assertTrue(textOf(page.toPath()).contains(".artikel=" + (to + 1) + "\r\n"),
+            "the page: " + textOf(page.toPath()));
+    }
+
+    /**
+     * A page saved after it missed Change Route ID holds the new id, so a read does not renumber it again: a square a
+     * new route at the freed id drew in that save keeps it (OB-579).
+     *
+     * MUTATION: leave out the `owedSince` comparison in `MarklinControlStation.payTheRenumbersOwed`, and this fails.
+     */
+    @Test
+    public void testAPageSavedSinceIsNotRenumberedAgain() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = aFreeLocalRouteId();
+        java.nio.file.Path page = mainPage().toPath();
+
+        renumberedWithThePageReadOnly(id, to);
+        model.getLayout(PAGE).saveChanges(null, false);
+        aListedRoute("OB-579 newcomer", id, 43);
+
+        // Its square, as that save would have written it
+        java.nio.file.attribute.FileTime saved = java.nio.file.Files.getLastModifiedTime(page);
+        java.nio.file.Files.write(page, aPageWithASquareAt(id), java.nio.file.StandardOpenOption.APPEND);
+        java.nio.file.Files.setLastModifiedTime(page, saved);
+        askedAsItReads(1, 3000);
+
+        assertTrue(textOf(page).endsWith(".artikel=" + id + "\r\n"), "the read moved the new route's square");
+    }
+
+    /**
+     * A stale entry naming the new id still goes from a configuration that never named the route, or that
+     * configuration would start activating it (OB-577).
+     *
+     * MUTATION: in `AutonomyCompanionStore.renumberRouteIn`, leave a list that does not name `from` as it is, and this
+     * fails.
+     */
+    @Test
+    public void testAStaleNewIdGoesFromAConfigurationWithoutTheRoute() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = aFreeLocalRouteId();
+
+        activate(id);
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
+                .put("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(to)));
+            ui.getAutonomySession().getStore().save();
+            return null;
+        });
+
+        renumber(model.getRoute(id).getName(), to);
+
+        assertEquals(activatedOnDisk("Second"), Collections.<Integer>emptyList(), "Second kept the stale entry");
+    }
+
+    /**
+     * A setup the open session could not save at Change Route ID stays owed it, so a setup built again takes it; a save
+     * that writes the file pays the debt, so a setup built after that does not take it again (OB-579).
+     *
+     * MUTATION: leave out `lacking.files.remove` in `AutonomyCompanionStore.save`, and this fails.
+     */
+    @Test
+    public void testASetupSavedSinceIsNotRenumberedAgain() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = aFreeLocalRouteId();
+
+        activate(id);
+        renumberedWithTheSetupReadOnly(id, to);
+
+        assertEquals(savedAgain(), Collections.singletonList(to), "a setup built again did not take " + to);
+        assertEquals(savedAgain(), Collections.singletonList(to), "a setup built after the save took the debt again");
+    }
+
+    /**
+     * At exit, a page and a setup still owed a route's new id are written again, and while they cannot be, the exit's
+     * Retry question lists them; Retry once they can writes them (OB-579).
+     *
+     * MUTATION: leave out `writeRouteRenumbersOwed` in `AutonomyLifecycle.writeRenamesBeforeExit`, and this fails.
+     */
+    @Test
+    public void testFilesStillOwedARouteIdAtExitAreAskedAbout() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = aFreeLocalRouteId();
+        File page = mainPage();
+        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+        java.lang.reflect.Method exit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
+        List<Answering.Question> asked;
+
+        activate(id);
+        assertTrue(page.setReadOnly() && configuration.setReadOnly(), "precondition: the files are not read-only");
+        try
+        {
+            renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS);
+        }
+        catch (Throwable t)
+        {
+            page.setWritable(true);
+            configuration.setWritable(true);
+            throw t;
+        }
+        try (Answering answering = Answering.start(message ->
+        {
+            page.setWritable(true);
+            configuration.setWritable(true);
+            return Answering.press(I18n.t("ui.exitSaveRetry"));
+        }))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    exit.invoke(ui.autonomyLifecycle(), ui, true);
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+            AskingWindows.awaitAnswered();
+            Components.settle();
+            asked = answering.questions();
+        }
+        finally
+        {
+            page.setWritable(true);
+            configuration.setWritable(true);
+        }
+
+        assertTrue(asked.size() == 1 && asked.get(0).message.startsWith(I18n.t("route.ui.exitIdsNotWritten"))
+            && asked.get(0).message.contains(page.getPath()) && asked.get(0).message.contains(configuration.getPath()),
+            "the exit did not ask once, naming the page and the setup: " + asked);
+        assertTrue(textOf(page.toPath()).contains(".artikel=" + to + "\r\n"), "Retry did not write the page");
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "Retry did not write the setup");
+    }
+
+    /** Change Route ID from `id` to `to` through the route list while the setup's file is read-only, said once. */
+    private void renumberedWithTheSetupReadOnly(int id, int to) throws Exception
+    {
+        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+
+        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
+        try
+        {
+            assertEquals(renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS).size(), 2,
+                "precondition: Change Route ID did not say the setup kept " + id);
+        }
+        finally
+        {
+            configuration.setWritable(true);
+        }
+        assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup was written");
+    }
+
+    /** The setup built again from its files and saved; the activation list on disk then. */
+    private List<Integer> savedAgain() throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            ui.getAutonomySession().getStore().save();
+            return null;
+        });
+
+        return activatedOnDisk();
+    }
+
     /** What the layout's read asks, waiting up to `millis` for `questions` of them; each answered with OK. */
     private List<String> askedAsItReads(int questions, long millis) throws Exception
     {
@@ -881,8 +1168,8 @@ public class testTheEditorsDoorsAskOverThem
             List<String> asked = askedAsItReads(1, PATIENCE_MS);
 
             assertTrue(asked.size() == 1 && asked.get(0).contains(I18n.f("route.ui.idNotWritten", id, to))
-                && asked.get(0).contains("OB577 held.cs2"), "the read did not say the page held open kept " + id
-                + ": " + asked);
+                && asked.get(0).contains(heldPage().toFile().getPath()),
+                "the read did not say the page held open kept " + id + ": " + asked);
         }
 
         assertEquals(squaresOf(id), Collections.<String>emptyList(), "precondition: the read paid nothing");

@@ -594,6 +594,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     syncLayouts();
                     this.layoutFolderRead = overrideLayoutPath;
                     this.layoutFolderHeld = null;
+                    showTheRenumbersOwed();
                 }
                 catch (Exception e)
                 {
@@ -4355,12 +4356,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 layout.getActivateRouteIDs().add(newId);
             }
         }
-        // And the setup, which the window holds; what kept the old id is said once (OB-579)
-        for (String file : this.view != null ? this.view.routeRenumbered(oldId, newId) : new ArrayList<String>())
-        {
-            notWritten.add(file);
-            owe(file, oldId, newId);
-        }
+        // And the setup, which the window holds and keeps owed; what kept the old id is said once (OB-579)
+        if (this.view != null) notWritten.addAll(this.view.routeRenumbered(oldId, newId));
         if (this.view != null && !notWritten.isEmpty()) this.view.routeIdNotWritten(oldId, newId, notWritten);
         return true;
     }
@@ -4373,16 +4370,51 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return new File(url.substring(5).replaceFirst("^/+(?=[A-Za-z]:)", "")).getPath();
     }
 
-    /**
-     * Per file that missed route renumbers (a page, or the setup by any path in its config/autonomy), or per layout
-     * folder held at the start (D224: its setup and every page), those renumbers, {from, to}, in order (OB-579).
-     */
+    /** Per page or held folder's setup that missed route renumbers, or per folder held at the start (D224: its setup
+     * and every page), those renumbers, {from, to}, in order (OB-579); the window keeps an open setup's own. */
     private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
 
     /** Opens `file`'s debt with {from, to}; one already open took it with the earlier ones. */
     private void owe(String file, int from, int to)
     {
         this.renumbersOwed.computeIfAbsent(file, k -> new ArrayList<>(Collections.singletonList(new int[] {from, to})));
+        if (file.endsWith(".cs2")) this.owedSince.putIfAbsent(file, new File(file).lastModified());
+    }
+
+    /** When each page owing renumbers was last written: a page saved since holds the ids now, so owes nothing. */
+    private final Map<String, Long> owedSince = new HashMap<>();
+
+    /** A loaded page whose file still owes renumbers shows the ids now, so a save of it writes them. */
+    private void showTheRenumbersOwed()
+    {
+        for (String page : this.getLayoutList())
+        {
+            LayoutDiagram diagram = this.getLayout(page);
+            for (int[] r : diagram == null ? Collections.<int[]>emptyList()
+                : this.renumbersOwed.getOrDefault(pathOf(diagram.getUrl()), Collections.emptyList()))
+            {
+                try
+                {
+                    LayoutDiagram.renumber(diagram.getAll(), r[0], r[1]);
+                }
+                catch (Exception e)
+                {
+                    this.log(e);
+                }
+            }
+        }
+        rebindRouteTiles();
+    }
+
+    @Override
+    public List<String> writeRouteRenumbersOwed()
+    {
+        List<String> left = new ArrayList<>();
+        synchronized (this.layoutRefreshLock)
+        {
+            payTheRenumbersOwed(null).values().forEach(left::addAll);
+        }
+        return left;
     }
 
     private static boolean within(String file, String folder)
@@ -4390,34 +4422,35 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return new File(file).toPath().startsWith(new File(folder).toPath());
     }
 
-    /**
-     * Writes the renumbers owed in a folder about to be read, each debt once and each file on its own; a file that
-     * cannot take one stays owed it and those after it, and is said with the route's id now.
-     */
-    private void payTheRenumbersOwed(String folder)
+    /** Writes the renumbers owed in a folder about to be read (null: all, unsaid), each debt once and each file alone;
+     * a file that cannot take one stays owed it and those after it, said with the route's id now. */
+    private Map<String, List<String>> payTheRenumbersOwed(String folder)
     {
-        if (!CS2File.holdsALayout(new File(folder))) return;
-        File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
         Map<String, List<String>> said = new java.util.LinkedHashMap<>();
+        if (folder != null && !CS2File.holdsALayout(new File(folder))) return said;
         for (String key : new ArrayList<>(this.renumbersOwed.keySet()))
         {
-            if (!within(key, folder)) continue;
+            // A folder held at the start owes its setup and every page
+            boolean whole = !key.endsWith(".cs2") && !"autonomy".equals(new File(key).getName());
+            if (folder != null && !within(key, folder) || whole && !CS2File.holdsALayout(new File(key))) continue;
             List<int[]> owed = this.renumbersOwed.remove(key);
+            Long since = this.owedSince.remove(key);
+            if (since != null && since != new File(key).lastModified()) continue;
             List<String> files = new ArrayList<>(Collections.singletonList(key));
-            if (key.equals(folder))
-            {
-                files.set(0, new File(folder, "config/autonomy").getPath());
-                for (File page : pages == null ? new File[0] : pages) files.add(page.getPath());
-            }
+            File[] pages = whole ? new File(key, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"))
+                : null;
+            if (whole) files.set(0, new File(key, "config/autonomy").getPath());
+            for (File page : pages == null ? new File[0] : pages) files.add(page.getPath());
             for (String file : files)
             {
-                List<int[]> left = pay(folder, file, owed);
+                List<int[]> left = pay(file, owed);
                 if (left.isEmpty()) continue;
                 this.renumbersOwed.merge(file, left, (was, more) ->
                 {
                     was.addAll(more);
                     return was;
                 });
+                if (file.endsWith(".cs2")) this.owedSince.put(file, new File(file).lastModified());
                 // The id the file still has, and the route's now
                 int now = left.get(0)[0];
                 for (int[] r : left)
@@ -4430,13 +4463,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         for (Map.Entry<String, List<String>> s : said.entrySet())
         {
             String[] ids = s.getKey().split(",");
-            if (this.view != null) this.view.routeIdNotWritten(Integer.parseInt(ids[0]), Integer.parseInt(ids[1]),
-                s.getValue());
+            if (folder != null && this.view != null) this.view.routeIdNotWritten(Integer.parseInt(ids[0]),
+                Integer.parseInt(ids[1]), s.getValue());
         }
+        return said;
     }
 
-    /** Writes `owed` into one file (a page, else the folder's setup) in order; what it could not take, from there. */
-    private List<int[]> pay(String folder, String file, List<int[]> owed)
+    /** Writes `owed` into one file (a page, else a setup's folder) in order; what it could not take, from there. */
+    private List<int[]> pay(String file, List<int[]> owed)
     {
         for (int i = 0; i < owed.size(); i++)
         {
@@ -4444,7 +4478,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 if (file.endsWith(".cs2")) LayoutDiagram.renumberRouteSquaresIn(new File(file).toPath(), owed.get(i)[0],
                     owed.get(i)[1]);
-                else AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), owed.get(i)[0], owed.get(i)[1]);
+                else AutonomyCompanionStore.renumberRouteOnDisk(new File(file).getParentFile().getParentFile(),
+                    owed.get(i)[0], owed.get(i)[1], null);
             }
             catch (IOException | RuntimeException e)
             {

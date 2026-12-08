@@ -600,12 +600,18 @@ public final class AutonomyLifecycle
             // No session: the files, without building one (OB-062); the model owes a held folder (OB-577)
             if (session == null && path != null && !path.isEmpty())
             {
-                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to);
+                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to, lacking);
             }
         }
         catch (Exception e)
         {
             ui.getModel().log(e);
+            // The files that kept the old id lack the new one: each read takes it, a write of the file clears it, and
+            // the exit writes what is left (OB-579)
+            AutonomyCompanionStore store = session != null ? session.getStore()
+                : new AutonomyCompanionStore(new File(path));
+            store.lacks(lacking, e instanceof AutonomyCompanionStore.NotWritten
+                ? ((AutonomyCompanionStore.NotWritten) e).configurations : store.getUnwritten(), from, to);
             return Collections.singletonList(new File(path, "config/autonomy").getPath());
         }
         return Collections.emptyList();
@@ -805,11 +811,19 @@ public final class AutonomyLifecycle
                 }
             }
             Map<File, String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
-            if (left.isEmpty()) return;
+            // And the files that kept a route's old id (OB-579), in the same list
+            List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
+            routes.addAll(AutonomyCompanionStore.routesLacking(lacking));
+            if (left.isEmpty() && routes.isEmpty()) return;
             // Gone only when every folder lacking is gone: a held file among them keeps the held-file advice
             boolean gone = AutonomyCompanionStore.layoutsLacking(lacking).stream().noneMatch(File::isDirectory);
-            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t(gone ? "ui.exitRenamesFolderGone"
-                : "ui.exitRenamesNotWritten"), byFolder(left)),
+            List<String> sentences = new ArrayList<>();
+            if (!left.isEmpty()) sentences.add(I18n.t(gone ? "ui.exitRenamesFolderGone" : "ui.exitRenamesNotWritten"));
+            if (!routes.isEmpty()) sentences.add(I18n.t("route.ui.exitIdsNotWritten"));
+            List<String> lines = byFolder(left);
+            if (!lines.isEmpty() && !routes.isEmpty()) lines.add("");
+            lines.addAll(routes);
+            if (JOptionPane.showOptionDialog(c, DetailsArea.message(String.join("  ", sentences), lines),
                 I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[0]) == 1)
             {
