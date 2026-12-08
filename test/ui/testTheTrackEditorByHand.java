@@ -574,37 +574,16 @@ public class testTheTrackEditorByHand
     @Test
     public void testTheAddressArrowsStepWithinTheProtocolsRange() throws Exception
     {
-        LayoutEditor editor = open();
+        Mouse.enter(square(open(), SWITCH_X, SWITCH_Y));
+        key(editorOpen(), KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
 
-        Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+        final java.awt.Window popup = SwingUtilities.getWindowAncestor(addressField());
 
-        key(editor, KeyEvent.VK_A, true);
-
-        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "Control+A opened no address popup");
-
-        final JTextField field = addressField();
-        final java.awt.Window popup = SwingUtilities.getWindowAncestor(field);
-
-        String mm2 = Components.onTheEventThread(() ->
-        {
-            Components.withText(popup, "MM2").doClick();
-
-            return stepped(field, "", "+") + stepped(field, "1", "-") + stepped(field, "1", "+") + stepped(field, "2", "u")
-                + stepped(field, "3", "d") + stepped(field, "319", "+") + stepped(field, "320", "+")
-                + stepped(field, "320", "u") + stepped(field, "320", "-");
-        });
-
-        assertEquals(mm2, " 1 1 2 3 2 320 320 320 319", "the arrows and keys on MM2");
-
-        String dcc = Components.onTheEventThread(() ->
-        {
-            Components.withText(popup, "DCC").doClick();
-
-            return stepped(field, "320", "+") + stepped(field, "2047", "u") + stepped(field, "2048", "+")
-                + stepped(field, "2048", "u") + stepped(field, "2048", "d") + stepped(field, "1", "d");
-        });
-
-        assertEquals(dcc, " 321 2048 2048 2048 2047 1", "the arrows and keys on DCC");
+        assertEquals(stepped(addressField(), "MM2", "+", "-1", "+1", "u2", "d3", "+319", "+320", "u320", "-320"),
+            " 1 1 2 3 2 320 320 320 319", "the arrows and keys on MM2");
+        assertEquals(stepped(addressField(), "DCC", "+320", "u2047", "+2048", "u2048", "d2048", "d1"),
+            " 321 2048 2048 2048 2047 1", "the arrows and keys on DCC");
 
         Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
 
@@ -624,19 +603,11 @@ public class testTheTrackEditorByHand
             LayoutDiagramComponent.componentType.SWITCH_THREE, 0, 0, 0, 0, 1, 2,
             org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
 
-        String steps = Components.onTheEventThread(() ->
-        {
-            LayoutEditorAddressPopup popup = new LayoutEditorAddressPopup(threeWay, ui);
-            JTextField field = Components.find(popup, JTextField.class, JTextField::isVisible);
+        JTextField field = Components.find(Components.onTheEventThread(() -> new LayoutEditorAddressPopup(threeWay, ui)),
+            JTextField.class, JTextField::isVisible);
 
-            String mm2 = stepped(field, "318", "+") + stepped(field, "319", "+") + stepped(field, "319", "u");
-
-            Components.withText(popup, "DCC").doClick();
-
-            return mm2 + stepped(field, "2046", "+") + stepped(field, "2047", "+") + stepped(field, "2047", "u");
-        });
-
-        assertEquals(steps, " 319 319 319 2047 2047 2047", "the three-way's arrows");
+        assertEquals(stepped(field, "MM2", "+318", "+319", "u319") + stepped(field, "DCC", "+2046", "+2047", "u2047"),
+            " 319 319 319 2047 2047 2047", "the three-way's arrows");
     }
 
     /**
@@ -2090,29 +2061,41 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * The text the address box holds after `how` from `start`: "+" or "-" its up or down arrow, "u" or "d" the Up or
-     * Down key in the box; on the event thread, with a space before it.
+     * With the protocol picked in the address popup, what its box holds after each move, each after a space.  A move
+     * is how, then the text to start from: "+" or "-" its up or down arrow, "u" or "d" the Up or Down key in the box.
      */
-    private static String stepped(JTextField field, String start, String how)
+    private static String stepped(JTextField field, String protocol, String... moves)
     {
-        field.setText(start);
-
-        javax.swing.JSpinner arrows = (javax.swing.JSpinner) SwingUtilities.getAncestorOfClass(javax.swing.JSpinner.class,
-            field);
-
-        if (how.equals("+") || how.equals("-"))
+        return Components.onTheEventThread(() ->
         {
-            String name = how.equals("+") ? "Spinner.nextButton" : "Spinner.previousButton";
+            javax.swing.JSpinner arrows = (javax.swing.JSpinner) SwingUtilities.getAncestorOfClass(
+                javax.swing.JSpinner.class, field);
+            StringBuilder out = new StringBuilder();
 
-            Components.find(arrows, AbstractButton.class, b -> name.equals(b.getName())).doClick();
-        }
-        else
-        {
-            field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
-                how.equals("u") ? KeyEvent.VK_UP : KeyEvent.VK_DOWN, KeyEvent.CHAR_UNDEFINED));
-        }
+            Components.withText(arrows.getParent(), protocol).doClick();
 
-        return " " + field.getText();
+            for (String move : moves)
+            {
+                char how = move.charAt(0);
+
+                field.setText(move.substring(1));
+
+                if (how == '+' || how == '-')
+                {
+                    Components.find(arrows, AbstractButton.class, b -> (how == '+' ? "Spinner.nextButton"
+                        : "Spinner.previousButton").equals(b.getName())).doClick();
+                }
+                else
+                {
+                    field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+                        how == 'u' ? KeyEvent.VK_UP : KeyEvent.VK_DOWN, KeyEvent.CHAR_UNDEFINED));
+                }
+
+                out.append(' ').append(field.getText());
+            }
+
+            return out.toString();
+        });
     }
 
     /**

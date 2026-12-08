@@ -124,7 +124,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
             this.dccRadio.setVisible(true);
             // Arrows, and the Up and Down keys, step the address within what the square takes (FR-333)
             JSpinner arrows = UiStyle.arrows(this.address, this.address::getText, this::step, String::valueOf);
-            ((GroupLayout) getLayout()).replace(this.address, arrows);
+            ((GroupLayout) super.getLayout()).replace(this.address, arrows);
             arrows.setEditor(this.address);
         }
         else if (lc.isFeedback())
