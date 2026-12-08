@@ -884,24 +884,8 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testExecuteTimetableRefusedDuringItsRunStaysGrayed() throws Exception
     {
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-
-        try
-        {
-            // The first run held before its timetable starts, so the second press is refused while it is on
-            pressedTwiceAtOnce("executeTimetableActionPerformed", awaiting(held), answering ->
-            {
-                assertTrue(answering.awaitAsked(1, PATIENCE_MS), "the second press did not say to wait");
-                Components.settle();
-                assertEquals(runButtons(), Arrays.asList(false, true, false), "the run buttons once the second press"
-                    + " was refused, the first run still on (Start, Graceful Stop, Execute Timetable)");
-                held.countDown();
-            });
-        }
-        finally
-        {
-            held.countDown();
-        }
+        refusedWhileTheRunIsHeld("executeTimetableActionPerformed", "the second press did not say to wait",
+            "the second press was refused");
     }
 
     /**
@@ -913,16 +897,26 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testStartRefusedDuringATimetableRunStaysGrayed() throws Exception
     {
+        refusedWhileTheRunIsHeld("startAutonomyActionPerformed", "Start pressed with the timetable did not say why not",
+            "Start was refused");
+    }
+
+    /**
+     * Execute Timetable and the handler `second` pressed at once, the first run held before its timetable starts: the
+     * second press says why not (else `unsaid`), and while the run is on only Graceful Stop is offered.
+     */
+    private static void refusedWhileTheRunIsHeld(String second, String unsaid, String when) throws Exception
+    {
         final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
 
         try
         {
-            pressedTwiceAtOnce("startAutonomyActionPerformed", awaiting(held), answering ->
+            pressedTwiceAtOnce(second, awaiting(held), answering ->
             {
-                assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Start pressed with the timetable did not say why not");
+                assertTrue(answering.awaitAsked(1, PATIENCE_MS), unsaid);
                 Components.settle();
-                assertEquals(runButtons(), Arrays.asList(false, true, false), "the run buttons once Start was refused,"
-                    + " the timetable's run still on (Start, Graceful Stop, Execute Timetable): " + answering.asked());
+                assertEquals(runButtons(), Arrays.asList(false, true, false), "the run buttons once " + when + ", the"
+                    + " first run still on (Start, Graceful Stop, Execute Timetable): " + answering.asked());
                 held.countDown();
             });
         }
