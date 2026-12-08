@@ -580,21 +580,21 @@ public class testAutonomySetupInTheApp
         String onPage = page;
         SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(onPage));
 
-        java.awt.Window editor = null;
-        for (long end = System.currentTimeMillis() + 60000; editor == null && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(100);
-            for (java.awt.Window window : java.awt.Window.getWindows())
-                if (window.isShowing() && "LayoutEditor".equals(window.getClass().getSimpleName())) editor = window;
-        }
-        assertNotNull(editor, "the autonomy editor did not open on " + page);
+        assertTrue(Components.waitFor(() -> editorShowing() != null, 60000), "the autonomy editor did not open on " + page);
         Components.settle();
-        return editor;
+        return editorShowing();
+    }
+
+    private static java.awt.Window editorShowing()
+    {
+        for (java.awt.Window window : java.awt.Window.getWindows())
+            if (window.isShowing() && "LayoutEditor".equals(window.getClass().getSimpleName())) return window;
+        return null;
     }
 
     /**
-     * The fold every window door takes first saves and builds a program's unsaved speed, and a reset of the setup, as
-     * reading the pages again makes, keeps an unsaved priority.
+     * The `Autonomy` tab's Export keeps a program's unsaved priority, and the fold every window door takes first saves
+     * and builds its unsaved speed.
      *
      * MUTATION: in `RunningLayoutSync.captureRunningLayout`, skip the program's save and the fold writes the old values.
      */
@@ -605,17 +605,23 @@ public class testAutonomySetupInTheApp
         AutonomySetup.Station station = setup.station("BottomMainC");
         int speed = setup.getDefaultLocSpeed();
         int priority = station.getPriority();
+        java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), "d430-" + System.nanoTime() + ".json");
+        file.deleteOnExit();
 
         try
         {
+            station.setPriority(priority + 4);
+            try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))).choosing(file))
+            {
+                SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().exportConfiguration());
+                assertTrue(Components.waitFor(() -> file.length() > 0, 15000), "the tab's Export wrote nothing");
+            }
+            assertEquals(station.getPriority(), priority + 4, "the tab's Export undid an unsaved priority");
+
             setup.setDefaultLocSpeed(speed + 3);
             SwingUtilities.invokeAndWait(ui::captureRunningLayout);
             assertEquals(setup.getDefaultLocSpeed(), speed + 3, "the fold undid an unsaved speed");
             assertEquals(model.getAutoLayout().getDefaultLocSpeed(), speed + 3, "the fold did not build the speed first");
-
-            station.setPriority(priority + 4);
-            SwingUtilities.invokeAndWait(() -> ui.autonomyLifecycle().resetAutonomySession());
-            assertEquals(station.getPriority(), priority + 4, "a reset undid an unsaved priority");
         }
         finally
         {

@@ -154,10 +154,7 @@ public final class AutonomySetup
         return host.write(() -> read.apply(sessions.get()));
     }
 
-    /**
-     * Runs `write` on the session as `editable` allows it, through `Host.write`, so the check and the write are one step;
-     * what it leaves unsaved waits for the program's save, which the window's folds then make first.
-     */
+    /** Runs `write` on the session as `editable` allows it, through `Host.write`, so the check and the write are one step. */
     private <T> T answer(Function<AutonomySession, T> write)
     {
         return host.write(() ->
