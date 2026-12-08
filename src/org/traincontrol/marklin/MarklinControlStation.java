@@ -5166,10 +5166,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
         }
 
-        // Deleted only where the file does not bring the id back
+        // Deleted only where the file does not bring the id back under the same name
         for (MarklinRoute r : replaced)
         {
-            if (!this.routeDB.hasId(r.getId()) && this.view != null) this.view.routeDeleted(r.getId());
+            MarklinRoute now = this.routeDB.getById(r.getId());
+            boolean gone = now == null || !now.getName().equals(r.getName());
+            if (gone && this.view != null) this.view.routeDeleted(r.getId());
         }
 
         // ARMED AFTER EVERY ROUTE IS IN, as Enable Auto Execution arms one: the old routes are gone, so no

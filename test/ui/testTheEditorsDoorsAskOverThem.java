@@ -783,7 +783,7 @@ public class testTheEditorsDoorsAskOverThem
      * A route editor left open on a deleted route, whose id Change Route ID then gives another route, does not save
      * onto that route: the renumbered route keeps its commands (OB-577).
      *
-     * MUTATION: leave out the `loadedId == to` branch of `RouteEditorWindow.routeRenumbered`, and this fails.
+     * MUTATION: in `MarklinControlStation.deleteRoute(String)`, pass `false`, and this fails.
      */
     @Test
     public void testAnEditorOnADeletedRouteDoesNotSaveOntoTheRouteTakingItsId() throws Exception
@@ -847,9 +847,10 @@ public class testTheEditorsDoorsAskOverThem
 
     /**
      * An editor open on a route deleted after another route was renumbered, whose name a new route then takes, does
-     * not save over that route: Change Route ID made it forget no id but the one it gave away (OB-577).
+     * not save over that route: Change Route ID left its id alone (OB-577).
      *
-     * MUTATION: in `RouteEditorWindow.routeRenumbered`, forget the id whatever the new one, and this fails.
+     * MUTATION: in `RouteEditorWindow.howTheRouteMoved`, test `loadedId != null &&` before the ids again, and this
+     * fails.
      */
     @Test
     public void testAnEditorOnAnotherRouteKeepsItsIdThroughChangeRouteId() throws Exception
@@ -1016,6 +1017,42 @@ public class testTheEditorsDoorsAskOverThem
 
             assertEquals(RouteEditing.save(frame), "[]", "Save asked something after the import");
             assertEquals(model.getRouteId("OB-580 kept saved"), id, "the route was not saved at its own id");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor open on a route an import replaces with another route under its id does not save onto that route
+     * (OB-580).
+     *
+     * MUTATION: in `MarklinControlStation.importRoutes`'s after-loop, tell only where `now == null`, and this fails.
+     */
+    @Test
+    public void testAnEditorOnARouteAnImportGivesAnotherNameDoesNotSaveOntoIt() throws Exception
+    {
+        try
+        {
+            aListedRoute("OB-580 B", 0, 45);
+
+            int id = model.getRouteId("OB-580 B");
+            String json = model.exportRoutes();
+
+            model.deleteRoute("OB-580 B");
+            aListedRoute("OB-580 A", id, 41);
+
+            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, "OB-580 A");
+
+            model.importRoutes(json, false);
+            assertEquals(model.getRouteId("OB-580 B"), id, "precondition: the import did not put B at A's id");
+
+            String was = RouteEditing.commandsOf(model.getRoute("OB-580 B"));
+            String asked = savedAnsweringYes(frame);
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute("OB-580 B")), was,
+                "B, which the file put at A's id, was overwritten; asked " + asked);
         }
         finally
         {
