@@ -66,6 +66,9 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     private final JLabel tailMark = InfoMark.label("");
     private final JLabel tailLabel = UiStyle.blackLabel(I18n.t("autosetup.ui.trainTail"));
 
+    /** The locomotives the list's last row, Another Locomotive..., offers in the picker; none hides that row. */
+    private List<String> leftOut = java.util.Collections.emptyList();
+
     /** What the tab last showed, so the watch redraws only when a train moved. */
     private String shown;
 
@@ -172,6 +175,9 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             : new java.util.ArrayList<>(java.util.Arrays.asList(I18n.t("autosetup.ui.labelNone"), standing));
 
         if (standing != null && !names.contains(standing)) names.add(1, standing);
+
+        leftOut = standing == null || station ? editor.trainsLeftOut(tile) : java.util.Collections.<String>emptyList();
+        if (!leftOut.isEmpty()) names.add(I18n.t("autosetup.ui.trainsForAnother"));
 
         train.setModel(new DefaultComboBoxModel<>(names.toArray(new String[0])));
         train.setSelectedItem(standing == null ? names.get(0) : standing);
@@ -381,9 +387,25 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             return;
         }
 
+        if (at == train.getItemCount() - 1 && !leftOut.isEmpty())
+        {
+            // Asked after the refusals; Cancel places nothing, and the reload puts the list back
+            window.actAlone(this::placeAnother);
+            return;
+        }
+
         final String name = editor.withoutMark(chosen);
 
         if (!name.equals(standing)) window.actAlone(() -> editor.placeLocomotive(window.tile, name));
+    }
+
+    /** Another Locomotive...: the picker, with Find, over the window; the choice is placed as the list's would be. */
+    private void placeAnother()
+    {
+        List<String> picked = new LocomotivePicker("train.another", true).group(null, leftOut).sortedAsRead()
+            .caretInFind().askOver(window, I18n.t("autosetup.ui.trainsForAnotherTitle"));
+
+        if (picked != null && !picked.isEmpty()) editor.placeLocomotive(window.tile, picked.get(0));
     }
 
     private void pressSettings()

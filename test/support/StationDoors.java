@@ -222,9 +222,31 @@ public final class StationDoors
     {
         StationSettingsWindow window = openTrain(panel, square);
 
-        pick(window, "train.train", train);
+        pickTrain(window, train);
 
         close(window);
+    }
+
+    /**
+     * Picks a train in the Train tab's list; one the list leaves out through its last row, Another Locomotive..., and
+     * that row of the picker it opens (OB-574).
+     */
+    public static void pickTrain(Component window, String train) throws Exception
+    {
+        JComboBox<?> list = part(window, "train.train", JComboBox.class);
+
+        if (Components.onTheEventThread(() -> ((javax.swing.DefaultComboBoxModel<?>) list.getModel()).getIndexOf(train) >= 0))
+        {
+            pick(window, "train.train", train);
+            return;
+        }
+
+        try (Answering answering = Answering.start(message -> Answering.type(train)))
+        {
+            pick(window, "train.train", org.traincontrol.util.I18n.t("autosetup.ui.trainsForAnother"));
+            // The picker alone, which has no words, answered
+            Assert.assertEquals(answering.asked(), java.util.Collections.singletonList(""), "picking " + train + " asked");
+        }
     }
 
     /** The text of a named label or field. */
