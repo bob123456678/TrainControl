@@ -1552,10 +1552,7 @@ public class Layout
     }
     /** Journeys dispatched before this stop count are taken to their destinations unseen (`endTheRunNow`). */
     private volatile int stopsArrived;
-    /**
-     * Ends the run now (FR-330), only with the track power off: each journey under way arrives at its destination; a
-     * train that never set off with the power on and standing trains stay where they are.
-     */
+    /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
     public void endTheRunNow()
     {
         if (this.control.getPowerState())
@@ -1568,12 +1565,10 @@ public class Layout
         Locomotive.wakeEveryWait();
         this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
     }
-    /**
-     * A journey's sensor wait: given up on a retired railway or an ended stop; after `endTheRunNow`, answered, or ended
-     * for a train that never set off with the power on (`setOffAt`: the power's epoch at its first speed, or -1).
-     */
+    /** A sensor wait: given up on a retired railway or an ended stop; after `endTheRunNow`, answered once set off. */
     private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt)
     {
+        this.updatePendingS88(loc, s88);
         loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
             () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded || stopsAtDispatch < this.stopsArrived);
         if (stopsAtDispatch < this.stopsEnded || stopsAtDispatch < this.stopsArrived && (setOffAt < 0
@@ -6573,8 +6568,6 @@ public class Layout
                         simEpoch = simAnnounce(current.getS88());
                     }
                     
-                    this.updatePendingS88(loc, current.getS88());
-
                     // With an advisory: the wait that means "a train was sent and has not got there".
                     awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
@@ -6770,8 +6763,6 @@ public class Layout
                         loc.delay(this.getMinDelay(), this.getMaxDelay());
                         simEpoch = simAnnounce(current.getS88());
                     }
-                    
-                    this.updatePendingS88(loc, current.getS88());
                     
                     // With an advisory - see the intermediate points above
                     awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
