@@ -4901,9 +4901,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
-        public boolean editorOpen()
+        public String whyAnEditHoldsTheSetup()
         {
-            return ui != null && ui.anEditorIsOpenOrOnItsWay();
+            return ui == null ? null : org.traincontrol.gui.RunGates.whyEditingHoldsARun(ui);
         }
 
         @Override
@@ -4935,7 +4935,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         public void foldTheRailway()
         {
             // The railway is read on this thread; never on a busy event thread, where the saved settings stand (OB-192)
-            if (ui == null || editorOpen() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
+            if (ui == null || ui.anEditorIsOpenOrOnItsWay() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
                 return;
             Layout railway = getAutoLayoutIfLoaded();
             String settings = ui.settingsAtRest(railway);
@@ -4943,9 +4943,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
-        public void saved()
+        public void saved(Set<String> placementsEdited)
         {
-            withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
+            withTheWindow(window -> window.rebuildRunningLayoutFromSetup(false, placementsEdited));
         }
 
         @Override
@@ -4954,6 +4954,39 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return MarklinControlStation.this;
         }
 
+        @Override
+        public void captureRunningLayout()
+        {
+            if (ui != null) ui.captureRunningLayout();
+        }
+        @Override
+        public String runningConfiguration()
+        {
+            return ui == null ? null : ui.getActiveDiagramConfiguration();
+        }
+        @Override
+        public void configurationRenamed(String from, String to)
+        {
+            if (ui != null) ui.autonomySetupRenamed(from, to);
+        }
+        @Override
+        public void configurationDeleted()
+        {
+            if (ui != null) ui.autonomySetupDeleted();
+        }
+        @Override
+        public void configurationsChanged()
+        {
+            if (ui != null && ui.getAutonomyViewerPanel() != null) ui.getAutonomyViewerPanel().refresh();
+        }
+        @Override
+        public boolean load(String name, boolean imported)
+        {
+            if (ui == null || ui.getAutonomyViewerPanel() == null) return false;
+            ui.getAutonomyViewerPanel().load(name, false);
+            if (imported) javax.swing.SwingUtilities.invokeLater(ui::repaintLayout);
+            return true;
+        }
         /** With the window, on the event thread, where the window reads the session. */
         @Override
         public <T> T write(Supplier<T> task)

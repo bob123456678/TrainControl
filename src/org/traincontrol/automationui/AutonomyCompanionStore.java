@@ -62,6 +62,24 @@ public class AutonomyCompanionStore
     public static final String ERROR_NOT_LOCAL = "autosetup.ui.errorAutonomyNeedsLocalLayout";
     public static final String ERROR_NAME_IN_USE = "autosetup.ui.errorNameInUse";
 
+    /**
+     * What to tell somebody whose configuration name the store refused (a name another configuration has, or one saved
+     * in another's file), or `otherwise` for any other failure.
+     */
+    public static String nameRefused(Exception e, String name, String otherwise)
+    {
+        String typed = name == null ? "" : name.trim();
+
+        if (e instanceof NameSharesAFile)
+        {
+            return I18n.f("autosetup.ui.errorNameSharesAFile", typed,
+                ((NameSharesAFile) e).getSharedWith());
+        }
+
+        return ERROR_NAME_IN_USE.equals(e.getMessage())
+            ? I18n.f("autosetup.ui.errorNameInUse", typed) : otherwise;
+    }
+
     /** A name refused because it would be saved in another configuration's file - see `NameSharesAFile`. */
     public static final String ERROR_NAME_SHARES_A_FILE = "autosetup.ui.errorNameSharesAFile";
 

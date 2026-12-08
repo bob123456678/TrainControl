@@ -208,7 +208,7 @@ public final class RunGates
     /**
      * Why no run may start during a setup edit, or null: an editor, Station Settings, or unsaved Autonomy tab typing.
      */
-    static String whyEditingHoldsARun(TrainControlUI ui)
+    public static String whyEditingHoldsARun(TrainControlUI ui)
     {
         if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
         if (ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null)

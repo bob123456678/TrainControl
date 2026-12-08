@@ -1,5 +1,6 @@
 package examples;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.automationui.AutonomySetup;
@@ -7,7 +8,9 @@ import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
- * Changes the autonomy setup the editor uses: a station's settings and two of the Autonomy tab's settings, then saves.
+ * Changes the autonomy setup the editor uses: a station's settings, two of the Autonomy tab's settings, a station's
+ * name, a page and the editor's bulk tools, then saves; then copies, renames, exports, imports, chooses and deletes
+ * configurations.
  *
  * The station names are the ones the autonomy editor shows for your layout; "BottomMainC" is a station of the sample
  * layout the examples test runs on.  The setup is read from the local layout folder the station loaded its pages from.
@@ -60,6 +63,56 @@ public final class ConfigureAutonomy
             + saved.getSpeedPercent() + "%");
         said.add("default speed " + again.getDefaultLocSpeed() + ", prioritize after " + again.getPrioritizeAfterMinutes()
             + " minutes");
+
+        // A station renamed as the editor's Name row does: its caption follows, and the old name is gone
+        AutonomySetup.Station renamed = again.station("BottomMainB");
+        renamed.setName("Bottom Main B");
+        said.add("renamed: " + renamed.getName() + ", caption shown: " + renamed.hasCaption());
+
+        // A page autonomy leaves alone, then on again
+        String page = again.getPageNames().get(0);
+        again.setPageEnabled(page, false);
+        said.add("first page in use: " + again.isPageEnabled(page));
+        again.setPageEnabled(page, true);
+
+        // One of the editor's bulk tools: every station's maximum train length off
+        said.add("maximum lengths cleared: " + again.clearEveryMaxTrainLength() + ", BottomMainC now "
+            + again.station("BottomMainC").getMaxTrainLength());
+
+        // The name off the diagram, then back where the editor would draw it
+        AutonomySetup.Station shown = again.station("BottomMainC");
+        int removed = shown.removeCaptions();
+        shown.showCaption();
+        said.add("captions removed: " + removed + ", shown again: " + shown.hasCaption());
+
+        // The other bulk tools, each saying how many it changed
+        said.add("opened both ways: " + again.allowEveryPath() + ", homes cleared: " + again.clearEveryHome()
+            + ", homes from placed trains: " + again.homeEveryPlacedTrain() + ", lengths cleared: "
+            + again.clearEveryTrackLength());
+        again.save();
+
+        // The Autonomy tab's configurations: each step is saved at once.  With no window running one, a copy is the
+        // one in use until it is deleted.
+        again.saveConfigurationAs("Weekend");
+        again.renameConfiguration("Weekend", "Sunday");
+        File file = File.createTempFile("Sunday", ".json");
+        again.exportConfiguration("Sunday", file);
+        said.add("in use: " + again.getActiveConfiguration() + ", exported: " + (file.length() > 0));
+        again.newConfiguration("Blank");
+        said.add("new, in use: " + again.getActiveConfiguration() + ", trains on it: " + again.clearEveryPlacement());
+        again.deleteConfiguration("Blank");
+        again.deleteConfiguration("Sunday");
+
+        // The file read back in under another name, which nothing running makes the one in use; then every train off
+        // it, as Clear All Locomotives does; then the first one chosen again and the import deleted
+        again.importConfiguration("Monday", file);
+        said.add("imported, in use: " + again.getActiveConfiguration() + ", trains taken off: "
+            + again.clearEveryPlacement());
+        again.save();
+        again.setActiveConfiguration("Main");
+        again.deleteConfiguration("Monday");
+        said.add("configurations: " + again.getConfigurationNames() + ", in use: " + again.getActiveConfiguration());
+        file.delete();
 
         return said;
     }

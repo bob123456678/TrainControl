@@ -568,7 +568,8 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      * And the diagram's Place there is saved: read back from disk, the setup stands the train on TunnelLeftPark, where
      * no copy gives a facing (OB-373).
      *
-     * MUTATION: save only where a copy gives a facing (put `facing != null &&` back in `placeFacing`), and this fails.
+     * MUTATION: save only where a copy gives a facing (`facingChosen != null &&` before the save in `rememberPlacement`),
+     * and this fails.
      */
     @Test
     public void testTheDiagramsPlaceThereIsSaved() throws Exception
@@ -608,7 +609,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      * And a save that fails there is logged with debug mode off, as the paste and the locomotive dialog log theirs
      * (OB-373).  A read-only setup file is the failure; read from the station's logger, which every log line passes.
      *
-     * MUTATION: log the failure in `placeFacing` only in debug mode again, and this fails.
+     * MUTATION: log the failure in `rememberPlacement` only in debug mode again, and this fails.
      */
     @Test
     public void testAFailedSaveOfTheDiagramsPlaceIsLogged() throws Exception

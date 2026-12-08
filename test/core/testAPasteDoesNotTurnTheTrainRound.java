@@ -587,7 +587,7 @@ public class testAPasteDoesNotTurnTheTrainRound
             + " buttons on it");
 
         // THE PASTE ASKS IT, and asks it before anything moves.
-        String flat = SourceOf.declaration("    boolean locomotiveGestureOnDiagram(").replaceAll("\\s+", " ");
+        String flat = SourceOf.declaration("    boolean place(").replaceAll("\\s+", " ");
 
         assertTrue(flat.contains("if (mayTurnHere(aimed) && ui.getAutonomySession() != null)"),
             "the paste no longer asks the facing question at may-reverse squares (Adam, 2026-09-13)");
@@ -685,7 +685,7 @@ public class testAPasteDoesNotTurnTheTrainRound
             + " answer that could be wrong");
 
         // THE SHAPE, in the file.
-        String flat = SourceOf.declaration("    boolean locomotiveGestureOnDiagram(").replaceAll("\\s+", " ");
+        String flat = SourceOf.declaration("    boolean place(").replaceAll("\\s+", " ");
 
         assertTrue(flat.contains(
             "boolean stillLifted = ui.getModel() == null || ui.getModel().getAutoLayout() == null"
