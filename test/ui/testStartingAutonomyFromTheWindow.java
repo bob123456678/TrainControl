@@ -349,7 +349,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() -> asked.addAll(press(forceEnd(),
+            List<String> log = logged(() -> asked.addAll(forceEndAnswering(
                 message -> Answering.press(I18n.t("ui.cancel")), 1)));
 
             assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
@@ -375,23 +375,12 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndRecordsEachMovingTrainAtItsNextStation() throws Exception
     {
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
-        java.util.Map<String, String> standing = standingTrains(underWay.keySet());
-
-        try
+        forceEndAHeldRun(message -> Answering.press(I18n.t("ui.ok")), () ->
         {
-            List<String> log = logged(() -> press(forceEnd(), message -> Answering.press(I18n.t("ui.ok")), 1));
-
-            assertRecordedAtTheirNextStations(underWay, standing, log);
-
             support.SettingsWindow.power(ui, model, true);
 
-            startTheRun(() -> press(start(), message -> null));
-        }
-        finally
-        {
-            letTheHeldRunGo();
-        }
+            return startTheRun(() -> press(start(), message -> null));
+        });
     }
 
     /**
@@ -404,29 +393,17 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testForceEndDuringAGracefulStopEndsTheRun() throws Exception
     {
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
-        java.util.Map<String, String> standing = standingTrains(underWay.keySet());
-
-        try
+        forceEndAHeldRun(message ->
         {
-            List<String> log = logged(() -> press(forceEnd(), message ->
+            Components.onTheEventThread(() ->
             {
-                Components.onTheEventThread(() ->
-                {
-                    gracefulStop().doClick();
+                gracefulStop().doClick();
 
-                    return null;
-                });
+                return null;
+            });
 
-                return Answering.press(I18n.t("ui.ok"));
-            }, 1));
-
-            assertRecordedAtTheirNextStations(underWay, standing, log);
-        }
-        finally
-        {
-            letTheHeldRunGo();
-        }
+            return Answering.press(I18n.t("ui.ok"));
+        }, () -> null);
     }
 
     /**
@@ -445,7 +422,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() -> asked.addAll(press(forceEnd(), message ->
+            List<String> log = logged(() -> asked.addAll(forceEndAnswering(message ->
             {
                 try
                 {
@@ -486,7 +463,7 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            List<String> asked = press(forceEnd(), message ->
+            List<String> asked = forceEndAnswering(message ->
             {
                 if (message.equals(I18n.t("autosetup.ui.confirmForceEnd")))
                 {
@@ -1713,16 +1690,8 @@ public class testStartingAutonomyFromTheWindow
     {
         return Components.onTheEventThread(() ->
         {
-            javax.swing.JMenu autonomy = null;
-
-            for (int i = 0; i < ui.getJMenuBar().getMenuCount(); i++)
-            {
-                javax.swing.JMenu menu = ui.getJMenuBar().getMenu(i);
-
-                if (menu != null && I18n.t("autosetup.ui.menuAutonomy").equals(menu.getText())) autonomy = menu;
-            }
-
-            assertNotNull(autonomy, "no Autonomy menu");
+            javax.swing.JMenu autonomy = (javax.swing.JMenu) Components.withText(ui.getJMenuBar(),
+                I18n.t("autosetup.ui.menuAutonomy"));
 
             autonomy.setSelected(true);
             autonomy.setSelected(false);
@@ -1734,6 +1703,24 @@ public class testStartingAutonomyFromTheWindow
 
             return (javax.swing.JMenuItem) item;
         });
+    }
+
+    /**
+     * Presses Force End Autonomy, answering each question by `rule`, and returns what was asked once the last question
+     * has closed and the event thread has done what its answer started: `press` returns once a question is asked.
+     */
+    private static List<String> forceEndAnswering(java.util.function.Function<String, Answering.Answer> rule,
+        int questions) throws Exception
+    {
+        List<String> asked = press(forceEnd(), rule, questions);
+
+        assertTrue(Settle.until(() -> java.util.Arrays.stream(java.awt.Window.getWindows()).noneMatch(window ->
+            window instanceof javax.swing.JDialog && window.isShowing() && Components.all(window,
+            javax.swing.JOptionPane.class, null).size() > 0), Settle.PATIENCE_MS), "a question is still open: " + asked);
+
+        Components.settle();
+
+        return asked;
     }
 
     /**
@@ -1783,30 +1770,49 @@ public class testStartingAutonomyFromTheWindow
         return standing;
     }
 
-    /** The run ended at once: each train that was under way at the station it was heading to, the rest unmoved. */
-    private static void assertRecordedAtTheirNextStations(java.util.Map<org.traincontrol.base.Locomotive, List<Edge>>
-        underWay, java.util.Map<String, String> standing, List<String> log)
+    /**
+     * Force End Autonomy over a held run, answered by `rule`: the run must end at once, each train that was under way at
+     * the station it was heading to and the rest unmoved.  `after` runs before the held run is let go.
+     */
+    private static void forceEndAHeldRun(java.util.function.Function<String, Answering.Answer> rule,
+        java.util.concurrent.Callable<?> after) throws Exception
     {
+        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        java.util.Map<String, String> standing = standingTrains(underWay.keySet());
         Layout layout = model.getAutoLayout();
 
-        assertTrue(Settle.idle(layout, 10000), "Force End Autonomy did not end the run at once: trains under way "
-            + layout.getActiveLocomotives().keySet());
-
-        for (java.util.Map.Entry<org.traincontrol.base.Locomotive, List<Edge>> journey : underWay.entrySet())
+        try
         {
-            Point at = layout.getLocomotiveLocation(journey.getKey());
-            List<Edge> path = journey.getValue();
+            List<String> log = logged(() -> forceEndAnswering(rule, 1));
 
-            assertEquals(at == null ? null : Layout.withoutArrivalSuffix(at.getName()),
-                Layout.withoutArrivalSuffix(path.get(path.size() - 1).getEnd().getName()),
-                journey.getKey().getName() + " is not recorded at the station it was heading to");
+            assertTrue(Settle.idle(layout, 10000), "Force End Autonomy did not end the run at once: trains under way "
+                + layout.getActiveLocomotives().keySet());
+
+            for (java.util.Map.Entry<org.traincontrol.base.Locomotive, List<Edge>> journey : underWay.entrySet())
+            {
+                Point at = layout.getLocomotiveLocation(journey.getKey());
+                List<Edge> path = journey.getValue();
+
+                assertEquals(at == null ? null : Layout.withoutArrivalSuffix(at.getName()),
+                    Layout.withoutArrivalSuffix(path.get(path.size() - 1).getEnd().getName()),
+                    journey.getKey().getName() + " is not recorded at the station it was heading to");
+            }
+
+            assertEquals(standingTrains(underWay.keySet()), standing, "Force End Autonomy moved a standing train");
+
+            assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
+                + log);
+
+            assertRestsWithNothingHeld(layout, "Force End Autonomy");
+
+            assertEquals(forceEnd(), null, "Force End Autonomy is still offered after it ended the run");
+
+            after.call();
         }
-
-        assertEquals(standingTrains(underWay.keySet()), standing, "Force End Autonomy moved a standing train");
-
-        assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: " + log);
-
-        assertRestsWithNothingHeld(layout, "Force End Autonomy");
+        finally
+        {
+            letTheHeldRunGo();
+        }
     }
 
     /** Ends whatever a held run left waiting, and turns the power and the echoes back as they were. */
