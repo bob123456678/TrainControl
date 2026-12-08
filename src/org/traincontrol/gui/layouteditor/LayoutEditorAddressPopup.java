@@ -3,7 +3,6 @@ package org.traincontrol.gui.layouteditor;
 import java.awt.Component;
 import java.util.List;
 import java.util.stream.Collectors;
-import javax.swing.AbstractSpinnerModel;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.GroupLayout;
 import javax.swing.JCheckBox;
@@ -14,6 +13,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
 
 public class LayoutEditorAddressPopup extends javax.swing.JPanel
@@ -123,30 +123,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
             this.mm2Radio.setVisible(true);
             this.dccRadio.setVisible(true);
             // Arrows, and the Up and Down keys, step the address within what the square takes (FR-333)
-            JSpinner arrows = new JSpinner(new AbstractSpinnerModel()
-            {
-                @Override
-                public Object getValue()
-                {
-                    return address.getText();
-                }
-                @Override
-                public Object getNextValue()
-                {
-                    return step(1);
-                }
-                @Override
-                public Object getPreviousValue()
-                {
-                    return step(-1);
-                }
-                @Override
-                public void setValue(Object value)
-                {
-                    address.setText(value.toString());
-                    fireStateChanged();
-                }
-            });
+            JSpinner arrows = UiStyle.arrows(this.address, this.address::getText, this::step, String::valueOf);
             ((GroupLayout) getLayout()).replace(this.address, arrows);
             arrows.setEditor(this.address);
         }

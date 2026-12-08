@@ -1026,19 +1026,8 @@ public final class StationSettingsWindow extends StationWindowBase
      */
     private JSpinner lengthArrows()
     {
-        JSpinner out = new JSpinner(new javax.swing.AbstractSpinnerModel()
-        {
-            @Override public Object getValue() { return lengthNow(); }
-            @Override public Object getNextValue() { return lengthStep(1); }
-            @Override public Object getPreviousValue() { return lengthStep(-1); }
-
-            @Override
-            public void setValue(Object value)
-            {
-                maxLength.setText(EditorPrompts.lengthShown(((Number) value).intValue()));
-                fireStateChanged();
-            }
-        });
+        JSpinner out = UiStyle.arrows(maxLength, this::lengthNow, this::lengthStep,
+            value -> EditorPrompts.lengthShown(((Number) value).intValue()));
 
         out.setName("station.maxLengthArrows");
         out.setEditor(maxLength);
