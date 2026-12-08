@@ -4959,25 +4959,21 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             if (ui != null) ui.captureRunningLayout();
         }
-
         @Override
         public String runningConfiguration()
         {
             return ui == null ? null : ui.getActiveDiagramConfiguration();
         }
-
         @Override
         public void configurationRenamed(String from, String to)
         {
             if (ui != null) ui.autonomySetupRenamed(from, to);
         }
-
         @Override
         public void configurationDeleted()
         {
             if (ui != null) ui.autonomySetupDeleted();
         }
-
         /** With the window, on the event thread, where the window reads the session. */
         @Override
         public <T> T write(Supplier<T> task)

@@ -66,23 +66,19 @@ public final class AutonomySetup
         default void captureRunningLayout()
         {
         }
-
         /** The configuration the window runs, or null; null without a window. */
         default String runningConfiguration()
         {
             return null;
         }
-
         /** After a rename: the window follows the name of the configuration it runs. */
         default void configurationRenamed(String from, String to)
         {
         }
-
         /** After a delete leaves the window's railway nothing to save into: the window lets it go. */
         default void configurationDeleted()
         {
         }
-
         /** Runs a read or write of the session and answers it: with a window, on its event thread (directly when already there). */
         default <T> T write(Supplier<T> task)
         {
@@ -198,7 +194,6 @@ public final class AutonomySetup
         String why = none ? s.placeCaption(tile) : null;
         if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
     }
-
     /** One station's Station Settings rows. */
     public final class Station
     {
@@ -240,13 +235,11 @@ public final class AutonomySetup
                 name = typed;
             });
         }
-
         /** @return whether a square of some page shows this station's name */
         public boolean hasCaption()
         {
             return read(s -> s.getLabelledStationTiles().contains(tile(s)));
         }
-
         /** Captions a station that has none, where the editor would; refused where there is no room. */
         public void showCaption()
         {
@@ -256,7 +249,6 @@ public final class AutonomySetup
                 caption(s, tile(s), true);
             });
         }
-
         /** Takes the station's name off every square showing it; @return how many squares showed it */
         public int removeCaptions()
         {
@@ -267,7 +259,6 @@ public final class AutonomySetup
                 return shown.size();
             });
         }
-
         /** @return whether trains may stop here */
         public boolean getStops()
         {
@@ -619,73 +610,61 @@ public final class AutonomySetup
             return names;
         });
     }
-
     private static String page(AutonomySession s, String name)
     {
         for (LayoutDiagram page : s.getPages()) if (page.getName().equals(name)) return name;
         throw new IllegalArgumentException(I18n.f("layout.ui.errorLayoutPageDoesNotExist", name));
     }
-
     /** @return whether autonomy uses this page */
     public boolean isPageEnabled(String page)
     {
         return read(s -> !s.getStore().getExcludedPages().contains(page(s, page)));
     }
-
     /** As the editor's Exclude Page box, turned. */
     public void setPageEnabled(String page, boolean enabled)
     {
         edit(s -> s.setPageExcluded(page(s, page), !enabled));
     }
-
     /** As Allow Every Path; @return how many squares opened */
     public int allowEveryPath()
     {
         return answer(AutonomySession::allowEveryPath);
     }
-
     /** Forgets every track length on every page; @return how many squares had one */
     public int clearEveryTrackLength()
     {
         return answer(AutonomySession::clearEveryTileLength);
     }
-
     /** Takes the maximum train length off every station; @return how many had one */
     public int clearEveryMaxTrainLength()
     {
         return answer(AutonomySession::clearEveryMaxTrainLength);
     }
-
     /** Takes the home locomotive off every station; @return how many had one */
     public int clearEveryHome()
     {
         return answer(AutonomySession::clearEveryHome);
     }
-
     /** Makes the square each placed train stands on its home; @return how many homes changed */
     public int homeEveryPlacedTrain()
     {
         return answer(AutonomySession::homeEveryPlacedTrain);
     }
-
     /** @return the configurations, as the Autonomy tab lists them */
     public List<String> getConfigurationNames()
     {
         return read(s -> new ArrayList<>(s.getStore().getConfigurationNames()));
     }
-
     /** @return the configuration in use, which the other calls change and the next start loads */
     public String getActiveConfiguration()
     {
         return read(s -> s.getStore().getActiveConfiguration());
     }
-
     /** A step of the Autonomy tab's configuration list, which saves at once. */
     private interface Configure
     {
         void on(AutonomySession s) throws IOException;
     }
-
     /** Runs `write` as `edit` does; a name the store refuses is its sentence, `named` the name typed. */
     private void configure(String named, Configure write) throws IOException
     {
@@ -709,32 +688,27 @@ public final class AutonomySetup
             throw e.getCause();
         }
     }
-
     private static String named(String name)
     {
         String typed = name == null ? "" : name.trim();
         refuse(typed.isEmpty() ? I18n.t("autosetup.api.errorConfigurationNameEmpty") : null);
         return typed;
     }
-
     private static void known(AutonomySession s, String name)
     {
         boolean listed = s.getStore().getConfigurationNames().contains(name);
         refuse(listed ? null : I18n.f("autosetup.api.errorNoSuchConfiguration", name));
     }
-
     /** New Configuration: the one in use without its trains or timetable, saved at once; a name in use is refused. */
     public void newConfiguration(String name) throws IOException
     {
         copyConfiguration(named(name), false);
     }
-
     /** Save As: a copy of the one in use with its trains and timetable, saved at once; a name in use is refused. */
     public void saveConfigurationAs(String name) throws IOException
     {
         copyConfiguration(named(name), true);
     }
-
     /** As the tab's copy: the window's running configuration stays in use; with none running, the copy is. */
     private void copyConfiguration(String name, boolean withTrains) throws IOException
     {
@@ -748,7 +722,6 @@ public final class AutonomySetup
             s.save();
         });
     }
-
     /** Renames a configuration and saves at once, as the Autonomy tab's Rename; a name in use is refused. */
     public void renameConfiguration(String from, String to) throws IOException
     {
@@ -761,7 +734,6 @@ public final class AutonomySetup
             host.configurationRenamed(from, typed);
         });
     }
-
     /** Deletes a configuration and saves at once, as the Autonomy tab's Delete; the last one may go too. */
     public void deleteConfiguration(String name) throws IOException
     {
@@ -775,7 +747,6 @@ public final class AutonomySetup
             if (none || wasRunning && host.runningConfiguration() != null) host.configurationDeleted();
         });
     }
-
     /** Writes a configuration with the track decisions it uses to a file Import takes, as the Autonomy tab's Export. */
     public void exportConfiguration(String name, File file) throws IOException
     {
@@ -787,7 +758,6 @@ public final class AutonomySetup
         });
         Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
     }
-
     private Object global(String key)
     {
         host.foldTheRailway();
