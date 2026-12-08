@@ -1,12 +1,10 @@
 package ui;
 
 import java.awt.Component;
-import java.awt.Frame;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.awt.event.ContainerListener;
 import java.util.concurrent.atomic.AtomicInteger;
-import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import static org.testng.Assert.assertEquals;
@@ -20,7 +18,6 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.util.I18n;
 import support.AskingWindows;
 import support.Components;
 import support.Reflect;
@@ -70,7 +67,7 @@ public class testTheAutonomyEditorOpensOnItsPage
     {
         AskingWindows.cancelTheEditor(editorOpen());
 
-        Components.waitFor(() -> editButton().isEnabled(), 30000);
+        Components.waitFor(() -> !Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 30000);
         Settle.theDiagram(ui);
         Components.settle();
     }
@@ -183,21 +180,11 @@ public class testTheAutonomyEditorOpensOnItsPage
         return (JComboBox<?>) WindowField.of(ui, "LayoutList");
     }
 
-    private static AbstractButton editButton()
-    {
-        return Components.withText(ui, I18n.t("ui.main.editLayout"));
-    }
-
+    /** The main window's editor while it is open, or null. */
     private static LayoutEditor editorOpen()
     {
-        return Components.onTheEventThread(() ->
-        {
-            for (Frame frame : Frame.getFrames())
-            {
-                if (frame instanceof LayoutEditor && frame.isDisplayable()) return (LayoutEditor) frame;
-            }
+        LayoutEditor open = (LayoutEditor) WindowField.of(ui, "openEditor");
 
-            return null;
-        });
+        return open != null && Components.onTheEventThread(open::isDisplayable) ? open : null;
     }
 }
