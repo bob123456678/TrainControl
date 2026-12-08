@@ -489,6 +489,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Execute Timetable` asked you to move a locomotive to its start when the timetable would stop before sending it, at an entry through a station with `Trains can pass through` unticked.
             - Fixed a bug where nothing visible happened when you pressed Delete, Ctrl+X or Ctrl+V over a station on the track diagram during a run.  TrainControl now says why, as its right-click menu does.
             - Fixed a bug where `Remove <name>` left the train in the autonomy setup, and `Place <name> Here` did nothing, when you right-clicked a station on the track diagram with the `Autonomy Controls` box unticked.
+            - Fixed a bug where `Execute Timetable` could be clicked again while its timetable was running when you pressed it twice quickly on the `Autonomy` tab.
+            - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
         - Routes
             - Fixed a bug where the route squares on your track diagram pages stopped working, and autonomy could go on switching the old route number, when you used `Change Route ID` on the `Routes` tab.
             - Fixed a bug where some track diagram pages or the autonomy setup kept a route's old number, without telling you, when they could not be saved after you used `Change Route ID` on the `Routes` tab.  TrainControl now says so and writes the new number the next time it saves them, or when you close it.
