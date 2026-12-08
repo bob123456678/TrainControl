@@ -490,7 +490,6 @@ Tab icons provided by Freepik.
             - Fixed a bug where nothing visible happened when you pressed Delete, Ctrl+X or Ctrl+V over a station on the track diagram during a run.  TrainControl now says why, as its right-click menu does.
             - Fixed a bug where `Remove <name>` left the train in the autonomy setup, and `Place <name> Here` did nothing, when you right-clicked a station on the track diagram with the `Autonomy Controls` box unticked.
             - Fixed a bug where `Execute Timetable` could be clicked again while its timetable was running when you pressed it twice quickly on the `Autonomy` tab.
-            - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
             - Fixed a bug where `Start Autonomous Operation` became available again while the timetable was running when you pressed it and `Execute Timetable` at almost the same moment on the `Autonomy` tab.
             - Fixed a bug where `Start Autonomous Operation` became available with no autonomy configuration in use when you chose `Stop Using Autonomy` from the `Autonomy` menu while the trains were still coming to rest after `Graceful Stop`.
         - Routes
@@ -500,6 +499,9 @@ Tab icons provided by Freepik.
         - Track Diagram
             - Fixed a bug where the `Edit Address` window closed and lost what you typed when you entered an address that was out of range, or not a number, in the track diagram editor.  TrainControl now says why and shows the window again with your typing.
             - Fixed a bug where a plain track square was given an address when you pressed Ctrl+A over it in the track diagram editor.  Ctrl+A now edits the address only of a square that has one.
+        - Automation API
+            - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
+            - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or chose `Stop Using Autonomy`.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy

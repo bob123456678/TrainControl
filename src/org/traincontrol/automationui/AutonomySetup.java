@@ -157,7 +157,13 @@ public final class AutonomySetup
     /** Runs `write` on the session as `editable` allows it, through `Host.write`, so the check and the write are one step. */
     private <T> T answer(Function<AutonomySession, T> write)
     {
-        return host.write(() -> write.apply(editable()));
+        return host.write(() ->
+        {
+            AutonomySession s = editable();
+            T answered = write.apply(s);
+            s.programWrote = s.isDirty();
+            return answered;
+        });
     }
 
     private void edit(Consumer<AutonomySession> write)
