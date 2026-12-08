@@ -771,21 +771,13 @@ public class testAStalledCutOrHandDrivenTrain
     {
         Journey j = new Journey(new MarklinLocomotive(model, 94, MarklinLocomotive.decoderType.MM2, "FR330 timetable"),
             "XA", "XB", "XC");
-        java.util.concurrent.CountDownLatch departing = new java.util.concurrent.CountDownLatch(1);
         TimetablePath entry = new TimetablePath(j.train, j.path, 0);
 
-        j.train.setCallback(Layout.CB_ROUTE_START, l ->
-        {
-            departing.countDown();
-            l.delay(3000);
-        });
+        j.rail.setTimetable(Arrays.asList(entry));
 
         try
         {
-            j.send(entry);
-
-            assertTrue(departing.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS), "precondition: the "
-                + "journey never began its departure");
+            j.sendHeldAtDeparture(entry, 3000);
 
             assertEquals(forceEnd(j), Boolean.TRUE, "the forced end did not end the journey as asked");
             j.assertNothingTaken("the forced end");
@@ -798,6 +790,78 @@ public class testAStalledCutOrHandDrivenTrain
         {
             power(true);
         }
+    }
+
+    /**
+     * Force End Autonomy in a timetable whose entries overlap, while the first entry's train is still in its departure
+     * functions and the second's is under way: the first entry keeps its stamp, so Start Timetable goes on with the
+     * third and is not refused over the second train, which has already run its entry.
+     *
+     * MUTATION: in `Layout.executePath`'s catch, drop `&& !aLaterEntryRan(ttp)`, and Start is refused over FR330 97.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndInAnOverlappingTimetableDoesNotRunAnEntryAgain() throws Exception
+    {
+        Journey x = new Journey(new MarklinLocomotive(model, 96, MarklinLocomotive.decoderType.MM2, "FR330 96"),
+            "XXA", "XXB", "XXC");
+        Journey y = new Journey(x.rail, new MarklinLocomotive(model, 97, MarklinLocomotive.decoderType.MM2,
+            "FR330 97"), "YYA", "YYB", "YYC");
+        Journey z = new Journey(x.rail, new MarklinLocomotive(model, 98, MarklinLocomotive.decoderType.MM2,
+            "FR330 98"), "ZZA", "ZZB", "ZZC");
+        TimetablePath first = new TimetablePath(x.train, x.path, 0);
+        TimetablePath second = new TimetablePath(y.train, y.path, 0);
+
+        x.rail.setTimetable(Arrays.asList(first, second, new TimetablePath(z.train, z.path, 0)));
+
+        try
+        {
+            x.sendHeldAtDeparture(first, 4000);
+            y.send(second);
+
+            assertTrue(until(() -> y.train.getSpeed() > 0, WAIT_MS), "precondition: the second train never set off");
+
+            assertEquals(forceEnd(x), Boolean.TRUE, "the forced end did not end the first journey as asked");
+            assertEquals(y.end(), Boolean.TRUE, "the forced end did not end the second journey as an arrival");
+            x.assertStandsOnlyAt("XXA", "a forced end before the first train set off");
+            y.assertFreed("YYC");
+
+            TimetablePath refused = org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(x.rail);
+
+            assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc()
+                .getName()) + ", whose entry has already run");
+            assertEquals(x.rail.getUnfinishedTimetablePathIndex(), 2, "a resume does not go on with the third entry");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Unload before a timetable entry's train set off: the entry keeps its stamp, as before Force End Autonomy.
+     * Adam: "Keep it unchanged compared to what it was before".
+     *
+     * MUTATION: in `Layout.executePath`'s catch, `e instanceof JourneyNeverSetOff` becomes `e instanceof JourneyEnded`,
+     * and the entry no longer reads as run.
+     */
+    @Test(timeOut = 120000)
+    public void testUnloadBeforeATimetableEntrySetOffKeepsItsStamp() throws Exception
+    {
+        Journey j = new Journey(new MarklinLocomotive(model, 99, MarklinLocomotive.decoderType.MM2, "FR330 unload"),
+            "UUA", "UUB", "UUC");
+        TimetablePath entry = new TimetablePath(j.train, j.path, 0);
+
+        j.rail.setTimetable(Arrays.asList(entry));
+        j.sendHeldAtDeparture(entry, 3000);
+
+        j.rail.stopEveryTrainWhereItIs();
+        j.rail.endTheStoppedJourneys();
+
+        assertEquals(j.end(), Boolean.TRUE, "Unload did not end the journey");
+        j.assertNothingTaken("Unload");
+        j.assertStandsOnlyAt("UUA", "Unload before the train set off");
+
+        assertTrue(entry.isExecuted(), "Unload cleared the entry's stamp, which it kept before");
     }
 
     /**
@@ -897,7 +961,13 @@ public class testAStalledCutOrHandDrivenTrain
         /** @param train the train, or null for a locomotive of the database, a different one for each claim */
         Journey(Locomotive train, String... names) throws Exception
         {
-            rail = new Layout(model);
+            this(new Layout(model), train, names);
+        }
+
+        /** On railway `rail`, which other journeys may share. */
+        Journey(Layout rail, Locomotive train, String... names) throws Exception
+        {
+            this.rail = rail;
             // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
             rail.setSimulate(false);
 
@@ -944,6 +1014,24 @@ public class testAStalledCutOrHandDrivenTrain
 
             thread.setDaemon(true);
             thread.start();
+        }
+
+        /** Sends the train for `ttp` with its departure functions lasting `ms`; returns once they have begun. */
+        Journey sendHeldAtDeparture(TimetablePath ttp, long ms) throws InterruptedException
+        {
+            java.util.concurrent.CountDownLatch departing = new java.util.concurrent.CountDownLatch(1);
+
+            train.setCallback(Layout.CB_ROUTE_START, l ->
+            {
+                departing.countDown();
+                l.delay(ms);
+            });
+            send(ttp);
+
+            assertTrue(departing.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS), "precondition: the "
+                + "journey never began its departure");
+
+            return this;
         }
 
         /** TB turns trains; TB2 is the other copy of its square, facing on from the side the train comes in by. */

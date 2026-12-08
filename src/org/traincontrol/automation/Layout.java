@@ -1547,6 +1547,17 @@ public class Layout
     private static final class JourneyNeverSetOff extends JourneyEnded
     {
     }
+    /** Whether a timetable entry after `ttp` has run: cleared, `ttp` would make a resume run that one again. */
+    private boolean aLaterEntryRan(TimetablePath ttp)
+    {
+        boolean later = false;
+        for (TimetablePath t : this.timetable)
+        {
+            if (later && t.isExecuted()) return true;
+            later |= t == ttp;
+        }
+        return false;
+    }
 
     /** Ends the journeys a stop left waiting, as a retirement would, on a railway still in use (OB-564). */
     public void endTheStoppedJourneys()
@@ -6333,7 +6344,7 @@ public class Layout
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
                 updatePendingS88(loc, null);
 
-                if (ttp != null && e instanceof JourneyNeverSetOff) ttp.setExecutionTime(0);
+                if (ttp != null && e instanceof JourneyNeverSetOff && !aLaterEntryRan(ttp)) ttp.setExecutionTime(0);
                 if (ended) return true;
                 this.control.log(e);
                 throw e;
