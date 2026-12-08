@@ -17250,7 +17250,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             {
                                 javax.swing.SwingUtilities.invokeLater(() ->
                                 {
-                                    this.startAutonomy.setEnabled(true);
+                                    // Not over another door's run, which offers Graceful Stop and gives Start back
+                                    if (!this.gracefulStop.isEnabled()) this.startAutonomy.setEnabled(true);
                                     this.returnHomeController.refreshReturnHomeButton();
                                 });
                             }
@@ -17307,8 +17308,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 javax.swing.SwingUtilities.invokeLater(() ->
                 {
-                    this.startAutonomy.setEnabled(true);
-
+                    // Only while the same setup is loaded: Stop Using Autonomy during the coast-down leaves none
+                    if (this.model.getAutoLayoutIfLoaded() == stopping) this.startAutonomy.setEnabled(true);
                     refreshWhatWaitsForTheTrains();
                 });
             }).start();
