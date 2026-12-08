@@ -5,12 +5,13 @@ import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.StationPreset;
+import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
  * Changes the autonomy setup the editor uses: a station's settings, two of the Autonomy tab's settings, a station's
- * name, a page and the editor's bulk tools, then saves; then copies, renames, exports, imports, chooses and deletes
- * configurations.
+ * name, a page, the editor's bulk tools, a link, a One-Way Run, May depart, Mass Assign Lengths and a pause, then
+ * saves; then copies, renames, exports, imports, chooses and deletes configurations.
  *
  * The station names are the ones the autonomy editor shows for your layout; "BottomMainC" is a station of the sample
  * layout the examples test runs on.  The setup is read from the local layout folder the station loaded its pages from.
@@ -89,6 +90,32 @@ public final class ConfigureAutonomy
         said.add("opened both ways: " + again.allowEveryPath() + ", homes cleared: " + again.clearEveryHome()
             + ", homes from placed trains: " + again.homeEveryPlacedTrain() + ", lengths cleared: "
             + again.clearEveryTrackLength());
+
+        // A link between pages, named by its square as the editor's messages show one: "page x,y"
+        String link = "1 - Main 14,5";
+        again.setLinkName(link, "To the bottom");
+        said.add("links: " + again.getLinks().size() + ", " + again.getLinkName(link) + " pairs with "
+            + again.getLinkPartner(link));
+
+        // A One-Way Run through BottomMainC, which then departs one way only; then its May depart opens it both ways
+        AutonomySetup.Station c = again.station("BottomMainC");
+        said.add("one-way squares: " + again.setOneWayRun("1 - Main 21,14", "1 - Main 17,14") + ", BottomMainC departs "
+            + c.getDepartToward(Side.E, Side.W));
+        c.setDepartToward(Side.E, Side.W, null);
+
+        // Mass Assign Lengths on one page: each piece of track 10 long, the switches and crossings 3
+        int given = 0;
+        for (AutonomySetup.Piece piece : again.getPiecesNeedingALength("1 - Main"))
+        {
+            if (piece.setLength(piece.getKind() == AutonomySetup.PieceKind.TRACK ? 10 : 3)) given++;
+        }
+        said.add("lengths given: " + given + ", steps left: " + again.getPiecesNeedingALength("1 - Main").size());
+
+        // A train paused as its Is Active tick does (this one goes through during a run too), then set going
+        if (station.getLocByName("Example train") == null) station.newMM2Locomotive("Example train", 62);
+        again.setLocomotiveActive("Example train", false);
+        said.add("paused: " + again.getPausedLocomotives());
+        again.setLocomotiveActive("Example train", true);
         again.save();
 
         // The Autonomy tab's configurations: each step is saved at once.  With no window running one, a copy is the

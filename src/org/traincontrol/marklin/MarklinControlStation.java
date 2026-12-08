@@ -4987,6 +4987,24 @@ public class MarklinControlStation implements ViewListener, ModelListener
             if (imported) javax.swing.SwingUtilities.invokeLater(ui::repaintLayout);
             return true;
         }
+        /** The window's Is Active door; without a window, the train and the setup's record together. */
+        @Override
+        public void setActive(AutonomySession s, String locomotive, boolean active)
+        {
+            if (ui != null)
+            {
+                ui.pressIsActive(s, getLocByName(locomotive), active);
+                return;
+            }
+            try
+            {
+                s.setActive(getLocByName(locomotive), active);
+            }
+            catch (java.io.IOException e)
+            {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
         /** With the window, on the event thread, where the window reads the session. */
         @Override
         public <T> T write(Supplier<T> task)

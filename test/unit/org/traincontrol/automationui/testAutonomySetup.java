@@ -533,6 +533,10 @@ public class testAutonomySetup
 
             for (Step step : steps) refused(() -> configure(step), IllegalStateException.class, why);
             refused(setup::clearEveryPlacement, IllegalStateException.class, why);
+            Runnable[] squares = {() -> setup.setLinkName("P 1,1", "Yard"), () -> setup.setLinkUsed("P 1,1", false),
+                () -> setup.pairLinks("P 1,1", "P 2,2"), () -> setup.unpairLink("P 1,1"),
+                () -> setup.setOneWayRun("P 1,1", "P 2,2"), () -> station.setDepartToward(Side.E, Side.W, null)};
+            for (Runnable write : squares) refused(write, IllegalStateException.class, why);
             assertEquals(setup.getConfigurationNames(), Collections.singletonList("Main"));
             assertEquals(session.placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
 
@@ -646,7 +650,7 @@ public class testAutonomySetup
 
         Files.write(out.toPath(), "{\"points\": []}".getBytes("UTF-8"));
         refused(() -> configure(() -> setup.importConfiguration("Old", out)), IllegalArgumentException.class,
-            I18n.t("autosetup.api.errorImportLegacy"));
+            I18n.f("autosetup.api.errorImportLegacy", "Autonomy > Manage Configurations > Import..."));
         Files.write(out.toPath(), "{}".getBytes("UTF-8"));
         refused(() -> configure(() -> setup.importConfiguration("Odd", out)), IllegalArgumentException.class,
             I18n.t("autosetup.ui.errorImportUnrecognised"));
@@ -792,5 +796,32 @@ public class testAutonomySetup
         refused(() -> setup.station("Ashby").showCaption(), IllegalArgumentException.class,
             I18n.t("autolayout.rules.notAStation"));
         assertFalse(setup.station("Ashby").hasCaption());
+    }
+
+    /**
+     * Pausing a train goes through while a run holds the setup, as its Is Active tick does (D423), and is saved at once;
+     * an open editor still refuses it, and so does an unknown train.
+     *
+     * MUTATION: in `AutonomySetup.setLocomotiveActive`, ask `editable()` instead of `unheld()` and the run refuses it.
+     */
+    @Test
+    public void testPausingATrainGoesThroughARunButNotAnOpenEditor() throws Exception
+    {
+        host.running = true;
+        setup.setLocomotiveActive("BR 111", false);
+        assertEquals(setup.getPausedLocomotives(), Collections.singleton("BR 111"), "the run refused the pause");
+        AutonomySession read = new AutonomySession(folder);
+        read.open(Collections.emptyList());
+        assertEquals(read.getPausedLocomotives(), Collections.singleton("BR 111"), "not saved");
+
+        host.editing = I18n.t("autosetup.ui.menuEditorOpen");
+        refused(() -> configure(() -> setup.setLocomotiveActive("BR 111", true)), IllegalStateException.class,
+            I18n.t("autosetup.ui.menuEditorOpen"));
+        host.editing = null;
+        refused(() -> configure(() -> setup.setLocomotiveActive("Nobody", false)), IllegalArgumentException.class,
+            I18n.f("route.ui.frameNoSuchLocomotive", "Nobody"));
+
+        setup.setLocomotiveActive("BR 111", true);
+        assertTrue(setup.getPausedLocomotives().isEmpty(), "set going again");
     }
 }

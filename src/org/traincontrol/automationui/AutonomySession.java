@@ -8909,6 +8909,34 @@ public class AutonomySession
         touched();
     }
 
+    /**
+     * Whether autonomy ignores this square: an excluded page, an unroutable type (turntables, scissors), or a tile with
+     * no line of its own; all drawn alike.
+     */
+    public boolean ignores(TileKey tile)
+    {
+        if (store.getExcludedPages().contains(tile.getPage())) return true;
+        LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(tile);
+        if (component == null || component.getType() == LayoutDiagramComponent.componentType.LAMP) return true;
+        // A route button on a running line is track (OB-332): only one with no track through it is grayed.
+        if (TilePorts.isTransparent(component.getType())) return getRoutes(tile).isEmpty();
+        return TilePorts.isDisqualified(component.getType());
+    }
+    /** Whether a square is a link or a tunnel. */
+    public boolean isLink(TileKey tile)
+    {
+        LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(tile);
+        return component != null
+            && (component.isLink() || component.getType() == LayoutDiagramComponent.componentType.TUNNEL);
+    }
+    /** Whether link `a` pairs with `b`: like with like, and a tunnel only within its own page (MT-047). */
+    public boolean pairable(TileKey a, TileKey b)
+    {
+        if (!isLink(a) || !isLink(b) || a.equals(b)) return false;
+        LayoutDiagramComponent.componentType type = graph.getTiles().get(a).getType();
+        return type == graph.getTiles().get(b).getType()
+            && (type != LayoutDiagramComponent.componentType.TUNNEL || a.getPage().equals(b.getPage()));
+    }
     public void setLinkName(TileKey tile, String name)
     {
         store.setLinkName(tile, name);
@@ -9136,6 +9164,19 @@ public class AutonomySession
                 : new ArrayList<TileAnnotation.Arrival>());
     }
 
+    /**
+     * The one way trains can leave a station's road where its track runs out on the other side (OB-472), which May
+     * depart grays; null where it is free, or where an old arrow shuts that way, so it can be changed.
+     */
+    public Direction departForced(TileKey tile, RouteId routeId)
+    {
+        Route route = getRoutes(tile).get(routeId);
+        Side end = deadEndSide(tile);
+        Direction only = route == null || end == null ? null
+            : end == route.getA() ? Direction.TOWARD_B : end == route.getB() ? Direction.TOWARD_A : null;
+        Direction current = only == null ? null : TileGraph.inForce(directionAsDrawn(tile, routeId), route);
+        return current == Direction.BOTH || current == only ? only : null;
+    }
     /**
      * The side of a square's road whose drawn track runs out before another sensor, or null (FR-118): a station there
      * is drawn as a terminus against it.  Asked of the track as drawn, not the built edges.

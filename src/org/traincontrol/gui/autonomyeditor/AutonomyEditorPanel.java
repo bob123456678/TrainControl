@@ -2620,7 +2620,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (tile == null || session == null || session.getGraph() == null || session.getReducer() == null) return false;
 
-        if (isIgnored(tile)) return false;
+        if (session.ignores(tile)) return false;
 
         return session.getReducer().getPoints().containsKey(leaderOf(tile));
     }
@@ -3248,7 +3248,7 @@ public class AutonomyEditorPanel extends JPanel
         if (!offersAHome(tile))
         {
             // Its own reason
-            say(hint, isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
+            say(hint, session.ignores(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
                 : I18n.t("autosetup.ui.infoNotAStationForAHome"));
 
             return;
@@ -3688,7 +3688,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (from.getPage() == null || !from.getPage().equals(to.getPage())) return false;
 
-        if (locomotiveAt(from) == null || !session.getStore().isStation(to) || isIgnored(from) || isIgnored(to))
+        if (locomotiveAt(from) == null || !session.getStore().isStation(to) || session.ignores(from) || session.ignores(to))
         {
             return false;
         }
@@ -3873,7 +3873,7 @@ public class AutonomyEditorPanel extends JPanel
         // Only where the running diagram draws
         if (pageOf(tile) != null && (onPage == null || onPage.isText())) return session.isInTheDrawnArea(tile);
 
-        if (isIgnored(tile)) return false;
+        if (session.ignores(tile)) return false;
 
         if (menuOnly || !mayCarryACaption(onPage) || !session.isInTheDrawnArea(tile)) return false;
 
@@ -3895,7 +3895,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (!offersAStationName(tile))
         {
-            if (isIgnored(tile)) say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            if (session.ignores(tile)) say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
 
             return;
         }
@@ -3936,7 +3936,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (pageOf(tile) != null && (onPage == null || onPage.isText())) return false;
 
-        return !isIgnored(tile);
+        return !session.ignores(tile);
     }
 
     /**
@@ -3962,7 +3962,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (tile != null && session != null && session.getGraph() != null)
         {
-            say(hint, I18n.t(isIgnored(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
+            say(hint, I18n.t(session.ignores(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
         }
 
         return false;
@@ -4065,15 +4065,7 @@ public class AutonomyEditorPanel extends JPanel
         for (Map.Entry<TileKey, LayoutDiagramComponent> entry
             : session.getGraph().getTiles().entrySet())
         {
-            LayoutDiagramComponent component = entry.getValue();
-
-            if (component == null || entry.getKey().equals(tile)) continue;
-
-            if (component.getType() != from.getType()) continue;
-
-            // A tunnel pairs only within its own page (MT-047).
-            if (from.getType() == LayoutDiagramComponent.componentType.TUNNEL
-                && !entry.getKey().getPage().equals(tile.getPage())) continue;
+            if (!session.pairable(tile, entry.getKey())) continue;
 
             String named = session.getStore().getLinkName(entry.getKey());
 
@@ -4627,7 +4619,7 @@ public class AutonomyEditorPanel extends JPanel
             if (needsTheGrid(tile)) return;
 
             // Not on a square autonomy ignores (OB-235).
-            if (isIgnored(tile))
+            if (session.ignores(tile))
             {
                 say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
 
@@ -4769,7 +4761,7 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         // A square autonomy ignores: a route button's connections are inferred, so setting them would be discarded.
-        if (isIgnored(tile))
+        if (session.ignores(tile))
         {
             say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
             return;
@@ -4829,7 +4821,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public boolean clickChangesDirections(TileKey tile)
     {
-        if (tile == null || session.getGraph() == null || anythingIsArmed() || isIgnored(tile)) return false;
+        if (tile == null || session.getGraph() == null || anythingIsArmed() || session.ignores(tile)) return false;
 
         TileKey target = leaderOf(tile);
 
@@ -5664,7 +5656,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         List<TileAnnotation.Mark> marks = new ArrayList<>();
 
-        boolean ignored = isIgnored(tile);
+        boolean ignored = session.ignores(tile);
 
         // Stationless track is grayed and arrowless (OB-353), but still editable.
         boolean stationless = !ignored && session.reachesNoStation(tile);
@@ -5723,7 +5715,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // Unticked, a square autonomy ignores is left empty; picking a signal still grays the rest (FR-197).  A page left
         // out of autonomy stays drawn, so the user sees the page to put back (OB-500).
-        if (shaded && !showIgnored.isSelected() && isIgnored(tile)
+        if (shaded && !showIgnored.isSelected() && session.ignores(tile)
             && !session.getStore().getExcludedPages().contains(tile.getPage())) annotation.leftEmpty();
 
         // None where a crossing's squares meet (OB-322)
@@ -6020,31 +6012,6 @@ public class AutonomyEditorPanel extends JPanel
         TileKey leader = runLeaders.get(tile);
 
         return leader == null ? tile : leader;
-    }
-
-    /**
-     * Whether autonomy ignores this square: an excluded page, an unroutable type (turntables, scissors), or a tile with
-     * no line of its own; all drawn alike.
-     */
-    boolean isIgnored(TileKey tile)
-    {
-        if (session.getStore().getExcludedPages().contains(tile.getPage())) return true;
-
-        LayoutDiagramComponent component = session.getGraph() == null ? null : session.getGraph().getTiles().get(tile);
-
-        if (component == null) return true;
-
-        // A lamp is decoration, grayed.
-        if (component.getType() == LayoutDiagramComponent.componentType.LAMP) return true;
-
-        // A route button on a running line is track (OB-332; Adam: *"We need the direction arrows to be editable and
-        // clickable."*): only one with no track through it is grayed.
-        if (TilePorts.isTransparent(component.getType()))
-        {
-            return session.getRoutes(tile).isEmpty();
-        }
-
-        return TilePorts.isDisqualified(component.getType());
     }
 
     /** The diagram square at a key, from the page: the graph omits excluded pages. */

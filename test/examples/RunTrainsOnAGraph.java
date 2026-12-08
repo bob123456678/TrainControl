@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 
@@ -24,7 +25,8 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * `setMinDelay`, `setMaxDelay`, the locomotive's `setCallback` with `Layout.CB_ROUTE_START`,
  * `CB_ROUTE_PROG` and `CB_ROUTE_END`, the layout's own `setCallback`, `getActiveLocomotives`, `getStart`, `getDestination`, `getPointsInActivePath`,
  * `getReachedMilestones`, `getLatestMilestoneS88`, `getLastPointsReached`, `waitForS88Reached`,
- * `getLocomotiveLocation` and the locomotive's `getNumPaths`.
+ * `getLocomotiveLocation` and the locomotive's `getNumPaths`; then the timetable the run recorded (`setTimetableCapture`,
+ * `getTimetable`, `setSecondsToNext`, `resetTimetable`, `removeTimetableEntry`, `setTimetable` and `emptyTimetable`).
  */
 public class RunTrainsOnAGraph
 {
@@ -136,6 +138,8 @@ public class RunTrainsOnAGraph
         // Run.  The layout picks a destination that is free and sends the train, one journey after another, until it
         // is told to stop.
         //
+        // Record each journey in the timetable, as the Timetable tab's capture button does
+        layout.setTimetableCapture(true);
         layout.setLocomotivesToRun(Collections.singletonList(train));
         layout.runLocomotives();
 
@@ -172,6 +176,25 @@ public class RunTrainsOnAGraph
         {
             found.add("the layout's callback heard of changes: " + (changes[0] > 0));
         }
+
+        //
+        // The timetable the run recorded, changed as the Timetable tab changes it: an entry's delay (in milliseconds,
+        // the wait before it runs), Restart, Delete Entry and Clear.  Never while a timetable or a run is going.
+        //
+        layout.setTimetableCapture(false);
+        List<TimetablePath> timetable = new ArrayList<>(layout.getTimetable());
+        for (TimetablePath entry : timetable)
+        {
+            found.add("timetable: " + entry.getLoc().getName() + " from " + entry.getStartName() + " to " + entry.getEndName());
+        }
+        TimetablePath first = timetable.get(0);
+        first.setSecondsToNext(5000);
+        layout.resetTimetable();
+        found.add("delay " + first.getSecondsToNext() / 1000 + " s, first not yet run: " + layout.getUnfinishedTimetablePathIndex());
+        found.add("entry deleted: " + layout.removeTimetableEntry(0, first) + ", entries left: " + layout.getTimetable().size());
+        layout.setTimetable(timetable);
+        layout.emptyTimetable();
+        found.add("entries after Clear: " + layout.getTimetable().size());
 
         return found;
     }

@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -718,6 +719,174 @@ public class testAutonomySetupThroughTheStation
         }
     }
 
+    private static void refusedWith(String message, org.testng.Assert.ThrowingRunnable write)
+    {
+        assertEquals(expectThrows(IllegalArgumentException.class, write).getMessage(), message);
+    }
+
+    /**
+     * A link is named by its square, as the editor's messages show one, and is named, switched off with its partner,
+     * paired and unpaired as its right-click menu does; a save and a reload keep it all.  A square with no link, a
+     * square that is not one, and a link paired with itself are refused.
+     *
+     * MUTATION: in `AutonomySetup.setLinkUsed`, pass `used` unturned and the link stays in use.
+     */
+    @Test
+    public void testLinksSurviveASaveAndAReload() throws Exception
+    {
+        String main = "1 - Main 14,5", bottom = "2 - Bottom 10,9", spare = "1 - Main 0,0", other = "1 - Main 3,6";
+        AutonomySetup setup = station.getAutonomySetup();
+        assertTrue(setup.getLinks().containsAll(Arrays.asList(main, bottom, spare, other)), "links: " + setup.getLinks());
+        assertEquals(setup.getLinkPartner(main), bottom, "precondition: the sample pairs these");
+
+        try
+        {
+            setup.setLinkName(main, "To Bottom");
+            setup.setLinkUsed(main, false);
+            setup.pairLinks(spare, other);
+            setup.save();
+
+            AutonomySetup again = station.getAutonomySetup();
+            assertEquals(again.getLinkName(" 1 - Main 14,5 "), "To Bottom");
+            assertFalse(again.isLinkUsed(bottom), "the partner of a link switched off is in use");
+            assertEquals(again.getLinkPartner(other), spare);
+            assertTrue(again.isLinkUsed(spare) && again.isLinkUsed(other), "a pairing switches both on");
+            again.unpairLink(spare);
+            assertNull(again.getLinkPartner(other), "unpaired");
+
+            refusedWith(I18n.f("autosetup.api.errorNotALink", "1 - Main 1,1"), () -> again.setLinkName("1 - Main 1,1", "X"));
+            refusedWith(I18n.f("autosetup.api.errorNoSuchSquare", "Main"), () -> again.getLinkName("Main"));
+            refusedWith(I18n.f("autosetup.api.errorLinksDoNotPair", spare, spare), () -> again.pairLinks(spare, spare));
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            back.unpairLink(spare);
+            back.setLinkName(main, null);
+            back.setLinkUsed(main, true);
+            back.setLinkUsed(spare, false);
+            back.setLinkUsed(other, false);
+            back.save();
+        }
+    }
+
+    /**
+     * A One-Way Run from the switch east of BottomMainC to the track west of it leaves the station only westward, as
+     * the editor's tool does; its May depart sets it back both ways.  The same square twice, and an ignored first
+     * square, are refused.
+     *
+     * MUTATION: in `AutonomySetup.setOneWayRun`, swap `start` and `end` and the station departs east only.
+     */
+    @Test
+    public void testAOneWayRunAndMayDepartSurviveASaveAndAReload() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        AutonomySetup.Station c = setup.station("BottomMainC");
+        assertEquals(c.getRoads(), Collections.singletonList(Arrays.asList(Side.E, Side.W)));
+
+        try
+        {
+            assertTrue(setup.setOneWayRun("1 - Main 21,14", "1 - Main 17,14") > 0, "nothing changed");
+            setup.save();
+            assertEquals(station.getAutonomySetup().station("BottomMainC").getDepartToward(Side.W, Side.E),
+                Collections.singletonList(Side.W));
+
+            refusedWith(I18n.t("autosetup.ui.oneWaySameSquare"), () -> setup.setOneWayRun("1 - Main 19,14", "1 - Main 19,14"));
+            refusedWith(I18n.t("autosetup.ui.infoTileIgnored"), () -> setup.setOneWayRun("1 - Main 30,30", "1 - Main 19,14"));
+        }
+        finally
+        {
+            c.setDepartToward(Side.E, Side.W, null);
+            setup.save();
+        }
+
+        assertEquals(station.getAutonomySetup().station("BottomMainC").getDepartToward(Side.E, Side.W),
+            Arrays.asList(Side.E, Side.W), "May depart did not open it both ways");
+    }
+
+    /**
+     * May depart offers the window's choices only: a road whose track runs out one way is refused with the window's
+     * reason, a road the station does not have or an end it does not have are refused, and so is a square that is no
+     * station.
+     *
+     * MUTATION: in `AutonomySetup.Station.setDepartToward`, drop the forced-road refusal and the parking track opens.
+     */
+    @Test
+    public void testMayDepartRefusesWhatTheWindowGrays()
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        AutonomySetup.Station parking = setup.station("ParkingTrack10");
+        assertEquals(parking.getDepartToward(Side.N, Side.S), Collections.singletonList(Side.S));
+
+        refusedWith(I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.sideN")),
+            () -> parking.setDepartToward(Side.N, Side.S, null));
+        refusedWith(I18n.t("autosetup.ui.stationPicCannot"),
+            () -> setup.station("BottomMainC").setDepartToward(Side.N, Side.S, null));
+        refusedWith(I18n.t("autosetup.ui.stationPicCannot"),
+            () -> setup.station("BottomMainC").setDepartToward(Side.E, Side.W, Side.N));
+        refusedWith(I18n.t("autolayout.rules.notAStation"),
+            () -> setup.station("BottomMainAPre").setDepartToward(Side.E, Side.W, Side.E));
+        assertEquals(parking.getDepartToward(Side.N, Side.S), Collections.singletonList(Side.S), "a refusal wrote");
+    }
+
+    /**
+     * Mass Assign Lengths' steps on a page, as the editor walks them: a piece answered leaves the list, the switches
+     * answered together leave it, and a save and a reload keep both; a length out of the editor's range is refused.
+     *
+     * MUTATION: in `AutonomySetup.Piece.setLength`, answer the switches with `sharedSquaresNeedingALengthOn` and they
+     * stay on the list.
+     */
+    @Test
+    public void testMassAssignLengthsSurvivesASaveAndAReload() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        List<AutonomySetup.Piece> pieces = setup.getPiecesNeedingALength("1 - Main");
+        AutonomySetup.Piece first = pieces.get(0);
+        AutonomySetup.Piece switches = pieces.stream().filter(p -> p.getKind() == AutonomySetup.PieceKind.SWITCHES)
+            .findFirst().orElse(null);
+        assertEquals(first.getKind(), AutonomySetup.PieceKind.TRACK);
+        assertNotNull(switches, "precondition: the sample has switches with no length");
+
+        refusedWith(I18n.t("autosetup.api.errorLengthOutOfRange"), () -> first.setLength(1000));
+        assertTrue(first.setLength(7), "the piece was not written");
+        assertFalse(first.setLength(9), "a piece measured meanwhile was written again");
+        assertTrue(switches.setLength(3), "the switches were not written");
+        setup.save();
+
+        List<String> left = new ArrayList<>();
+        for (AutonomySetup.Piece piece : station.getAutonomySetup().getPiecesNeedingALength("1 - Main"))
+            left.add(piece.getKind() + " " + piece.getSquares());
+        assertFalse(left.contains("TRACK " + first.getSquares()), "the piece still needs a length");
+        assertFalse(left.contains("SWITCHES " + switches.getSquares()), "the switches still need a length");
+    }
+
+    /**
+     * Without a window, pausing a train pauses it and records it in the setup, saved at once; setting it going undoes
+     * both.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.setActive`, record the setup alone without a window and the train
+     * itself is not paused.
+     */
+    @Test
+    public void testPausingATrainWithoutAWindowPausesItAndSavesIt() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+
+        try
+        {
+            setup.setLocomotiveActive(TRAIN, false);
+            assertTrue(station.getAutonomySetup().getPausedLocomotives().contains(TRAIN), "not saved");
+            assertTrue(station.getLocByName(TRAIN).isAutonomyPaused(), "the train goes on");
+        }
+        finally
+        {
+            setup.setLocomotiveActive(TRAIN, true);
+        }
+
+        assertFalse(station.getAutonomySetup().getPausedLocomotives().contains(TRAIN));
+        assertFalse(station.getLocByName(TRAIN).isAutonomyPaused());
+    }
+
     /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter, and others. */
     private static final String[] ROWS = {
         "autosetup.ui.stationTurning getMayTurn setTurning",
@@ -732,27 +901,29 @@ public class testAutonomySetupThroughTheStation
         "autosetup.ui.stationSpeed getSpeedPercent setSpeedPercent",
         "autosetup.ui.stationWhich getWhichTrains setAllowedTrains",
         "autosetup.ui.stationUnavailable getUnavailableWhileOccupied setUnavailableWhileOccupied",
+        "autosetup.ui.stationDepart getRoads getDepartToward setDepartToward",
         "presets getPreset setPreset",
         "exitGuard getExitGuards addExitGuard removeExitGuard clearExitGuards",
         "entryGuard getEntryGuards addEntryGuard removeEntryGuard clearEntryGuards",
     };
 
-    /** Rows that wait for FR-327 step 2 in 3.1.7. */
-    private static final Set<String> LATER = new LinkedHashSet<>(Arrays.asList("autosetup.ui.stationDepart"));
+    /** Rows that wait for a later step. */
+    private static final Set<String> LATER = new LinkedHashSet<>();
 
     /** The Autonomy tab's settings that wait, by Layout setter. */
     private static final Set<String> LATER_ON_THE_TAB = new LinkedHashSet<>();
 
     /** What 3.1.7 adds, listed so it is visible rather than silently missing. */
-    static final List<String> FOR_3_1_7 = Arrays.asList("Mass Assign Lengths", "link names, portals and pairing",
-        "One-Way Run", "timetable editing", "pausing locomotives", "run direction (Depart)");
+    static final List<String> FOR_3_1_7 = Collections.emptyList();
 
     /** The editor's tools the facade has, beside the rows: captions, pages and the bulk tools. */
     private static final String[] TOOLS = {"Station hasCaption showCaption removeCaptions",
         "AutonomySetup getPageNames isPageEnabled setPageEnabled allowEveryPath clearEveryTrackLength "
             + "clearEveryMaxTrainLength clearEveryHome homeEveryPlacedTrain getConfigurationNames getActiveConfiguration "
             + "newConfiguration saveConfigurationAs renameConfiguration deleteConfiguration exportConfiguration "
-            + "importConfiguration setActiveConfiguration clearEveryPlacement"};
+            + "importConfiguration setActiveConfiguration clearEveryPlacement getPiecesNeedingALength getLinks getLinkName "
+            + "setLinkName isLinkUsed setLinkUsed getLinkPartner pairLinks unpairLink setOneWayRun getPausedLocomotives "
+            + "setLocomotiveActive"};
 
     private static Set<String> named(Class<?> type)
     {
@@ -822,6 +993,5 @@ public class testAutonomySetupThroughTheStation
         }
 
         assertTrue(missing.isEmpty(), "no facade getter and setter for " + missing + "; add one, or list it as waiting");
-        assertFalse(FOR_3_1_7.isEmpty());
     }
 }
