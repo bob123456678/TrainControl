@@ -473,6 +473,7 @@ Tab icons provided by Freepik.
             - `Set Home Locomotive...` (Ctrl+H) now has `(none)` above a `Find` box, and Up and Down move from `Find` into the list.
             - The `Train` list on the `Train Placement` tab of `Station Settings` is now short: `(none)`, the train there and the trains already in autonomy, then `Another Locomotive...`, which opens a list with a `Find` box for the rest of your locomotives.
             - For emergencies, such as after moving trains by hand, the `Autonomy` menu now has `Force End Autonomy...` while autonomy runs: with the track power off, it ends the run within a few seconds and records each moving train at the station it was heading to.  A timetable executed again afterwards also runs the entries whose trains had not yet set off.
+            - `Pick on the Diagram...` for `Unavailable while` in the track diagram's `Station Settings` now opens the autonomy editor sooner, most of all on large pages.
         - Interface
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
         - Track Diagram

@@ -666,21 +666,23 @@ public class testStationSettingsWindow
         }
     }
 
-    /** Unavailable while's pencil pressed, `tick` (a row, or null) ticked and Pick on the Diagram; the editor waiting. */
+    /** Unavailable while's pencil, `tick` (or null) ticked, then Pick on the Diagram; nothing else may be asked. */
     private static AutonomyEditorPanel pickedFromTheTrackDiagram(StationSettingsWindow window, String tick) throws Exception
     {
         final java.util.concurrent.atomic.AtomicInteger lists = new java.util.concurrent.atomic.AtomicInteger();
 
         try (Answering answering = Answering.start(message ->
         {
-            if (lists.getAndIncrement() > 0) return Answering.press(javax.swing.UIManager.getString("OptionPane.cancelButtonText"));
+            String cancel = javax.swing.UIManager.getString("OptionPane.cancelButtonText");
+
+            if (lists.getAndIncrement() > 0) return Answering.press(cancel);
 
             if (tick != null) Components.onTheEventThread(() ->
             {
                 for (java.awt.Window each : java.awt.Window.getWindows())
                 {
-                    javax.swing.JCheckBox box = each instanceof javax.swing.JDialog && each.isShowing()
-                        ? Components.inside((javax.swing.JDialog) each, javax.swing.JCheckBox.class, b -> tick.equals(b.getText())) : null;
+                    javax.swing.JCheckBox box = each instanceof javax.swing.JDialog && each.isShowing() ? Components.inside(
+                        (javax.swing.JDialog) each, javax.swing.JCheckBox.class, b -> tick.equals(b.getText())) : null;
                     if (box != null && !box.isSelected()) box.doClick();
                 }
                 return null;
@@ -689,7 +691,9 @@ public class testStationSettingsWindow
         }))
         {
             Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
-            return awaitingAPick();
+            AutonomyEditorPanel waiting = awaitingAPick();
+            assertEquals(answering.asked().size(), 1, "the hand-over asked more than the list: " + answering.asked());
+            return waiting;
         }
     }
 
