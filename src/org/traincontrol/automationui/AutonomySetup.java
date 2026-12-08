@@ -683,9 +683,10 @@ public final class AutonomySetup
     {
         void on(AutonomySession s) throws IOException;
     }
-    /** Runs `write` as `edit` does; a name the store refuses is its sentence, `named` the name typed. */
+    /** Runs `write` as `edit` does, after `saveFirst`; a name the store refuses is its sentence, `named` the one typed. */
     private void configure(String named, Configure write) throws IOException
     {
+        saveFirst();
         try
         {
             edit(s ->
@@ -709,6 +710,11 @@ public final class AutonomySetup
         {
             throw e.getCause();
         }
+    }
+    /** Saves and builds the program's unsaved changes as `save` does, so a step's fold of the railway cannot undo them. */
+    private void saveFirst() throws IOException
+    {
+        if (read(AutonomySession::isDirty)) save();
     }
     private static String named(String name)
     {
@@ -772,6 +778,7 @@ public final class AutonomySetup
     /** Writes a configuration with the track decisions it uses to a file Import takes, as the Autonomy tab's Export. */
     public void exportConfiguration(String name, File file) throws IOException
     {
+        saveFirst();
         JSONObject bundle = answer(s ->
         {
             known(s, name);

@@ -335,6 +335,114 @@ public class testAutonomySetupInTheApp
     }
 
     /**
+     * A configuration step first saves the program's unsaved changes, as `save` does, so the fold of the railway the
+     * step takes cannot undo them: a setting changed, then exported, chosen or imported over, reads as changed.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, skip the save and the fold writes the old values back.
+     * MUTATION: in `AutonomySession.putGlobal`, leave the setup marked saved and the speed alone is lost to Export.
+     */
+    @Test(timeOut = 120000)
+    public void testAConfigurationStepKeepsTheProgramsUnsavedChanges() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        String running = ui.getActiveDiagramConfiguration();
+        int speed = setup.getDefaultLocSpeed();
+        int priority = station.getPriority();
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+
+        try
+        {
+            setup.setDefaultLocSpeed(speed + 3);
+            setup.exportConfiguration(running, file);
+            assertEquals(setup.getDefaultLocSpeed(), speed + 3, "Export undid an unsaved speed");
+
+            station.setPriority(priority + 5);
+            setup.setActiveConfiguration(running);
+            assertEquals(station.getPriority(), priority + 5, "Choose undid an unsaved priority");
+
+            setup.setDefaultLocSpeed(speed + 4);
+            setup.importConfiguration(running + " imported", file);
+            assertEquals(setup.getDefaultLocSpeed(), speed + 4, "Import undid an unsaved speed");
+        }
+        finally
+        {
+            if (setup.getConfigurationNames().contains(running + " imported"))
+                setup.deleteConfiguration(running + " imported");
+            setup.setDefaultLocSpeed(speed);
+            station.setPriority(priority);
+            setup.save();
+        }
+    }
+
+    /**
+     * Clear Locomotives through the setup and no save, then Export and Save As: the trains stay off the setup and the
+     * railway, as each step saves the clear first.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, skip the save and the fold puts the trains back on the setup.
+     */
+    @Test(timeOut = 120000)
+    public void testClearLocomotivesSurvivesAnExportAndASaveAs() throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        AutonomySetup setup = model.getAutonomySetup();
+        String copy = ui.getActiveDiagramConfiguration() + " cleared";
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        try
+        {
+            assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+            setup.exportConfiguration(ui.getActiveDiagramConfiguration(), file);
+            assertEquals(setup.clearEveryPlacement(), 0, "Export put the cleared trains back on the setup");
+            setup.saveConfigurationAs(copy);
+            assertEquals(setup.clearEveryPlacement(), 0, "Save As put the cleared trains back on the setup");
+            assertNull(standing(TRAIN), "the cleared train is back on the railway");
+        }
+        finally
+        {
+            if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+            putBack(before);
+        }
+    }
+
+    /**
+     * After a Save As through the setup the Autonomy tab lists the copy, so its Manage actions can point at it; after
+     * a Delete of the one it points at, it points at one that exists.
+     *
+     * MUTATION: in `AutonomySetup.configure`, tell the window only after a rename and the tab cannot point at the copy.
+     */
+    @Test(timeOut = 120000)
+    public void testTheTabListsACopySavedThroughTheSetup() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomyConfigurationsPanel tab = ui.getAutonomyViewerPanel();
+        String copy = ui.getActiveDiagramConfiguration() + " pointed";
+
+        setup.saveConfigurationAs(copy);
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                tab.setSelectedConfiguration(copy);
+                return null;
+            });
+            assertEquals(Components.onTheEventThread(tab::selected), copy, "the tab does not list the copy");
+        }
+        finally
+        {
+            setup.deleteConfiguration(copy);
+        }
+
+        String after = Components.onTheEventThread(tab::selected);
+        assertTrue(setup.getConfigurationNames().contains(after), "the tab points at a deleted one: " + after);
+    }
+
+    /**
      * Choosing a configuration through the setup in the app loads it, as the Autonomy tab's choice does: the window
      * runs it.  Deleting the one the window runs then lets the window go, as the tab's Delete does.
      *
