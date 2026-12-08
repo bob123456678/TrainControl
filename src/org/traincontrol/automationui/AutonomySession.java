@@ -8923,7 +8923,7 @@ public class AutonomySession
         return TilePorts.isDisqualified(component.getType());
     }
     /** Whether a square is a link or a tunnel. */
-    public boolean isLink(TileKey tile)
+    boolean isLink(TileKey tile)
     {
         LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(tile);
         return component != null

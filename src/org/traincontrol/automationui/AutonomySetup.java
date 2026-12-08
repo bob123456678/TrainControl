@@ -1109,8 +1109,8 @@ public final class AutonomySetup
         });
         return filled[0];
     }
-    /** A file the Import takes; one unreadable or of another kind is refused, and an old autonomy.json is the tab's. */
-    private static JSONObject importable(File file) throws IOException
+    /** A file the Import takes; one unreadable or of another kind is refused, and an old autonomy.json is the menu's. */
+    private JSONObject importable(File file) throws IOException
     {
         String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
         JSONObject read;
@@ -1124,9 +1124,10 @@ public final class AutonomySetup
         }
         AutonomySession.ImportFormat format = AutonomySession.detectImportFormat(read);
         refuse(format == AutonomySession.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
+        // The Autonomy menu has Manage Configurations only once there is a configuration
+        String manage = getConfigurationNames().isEmpty() ? "" : I18n.t("autosetup.ui.btnManage") + " > ";
         refuse(format == AutonomySession.ImportFormat.LEGACY_GRAPH ? I18n.f("autosetup.api.errorImportLegacy",
-            I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.t("autosetup.ui.btnManage") + " > "
-                + I18n.t("autosetup.ui.btnImportConfiguration")) : null);
+            I18n.t("autosetup.ui.menuAutonomy") + " > " + manage + I18n.t("autosetup.ui.btnImportConfiguration")) : null);
         return read;
     }
     private Object global(String key)

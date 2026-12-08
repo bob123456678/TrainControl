@@ -1315,7 +1315,7 @@ public class testTheEditorSaysWhatItsToolsDo
     {
         org.traincontrol.base.LayoutDiagramComponent c =
             (org.traincontrol.base.LayoutDiagramComponent) asked(panel, "componentAt", tile);
-        boolean live = !(Boolean) asked(panel, "isIgnored", tile) && c != null && !c.isText();
+        boolean live = !railway.ignores(tile) && c != null && !c.isText();
         boolean point = railway.getReducer() != null && railway.getReducer().getPoints().containsKey(tile);
         boolean standing = panel.locomotiveAt(tile) != null;
         TileKey caption = railway.getCaptionTarget(tile);

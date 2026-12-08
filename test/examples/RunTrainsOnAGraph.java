@@ -179,7 +179,7 @@ public class RunTrainsOnAGraph
 
         //
         // The timetable the run recorded, changed as the Timetable tab changes it: an entry's delay (in milliseconds,
-        // the wait before it runs), Restart, Delete Entry and Clear.  Never while a timetable or a run is going.
+        // after the entry before it starts), Restart, Delete Entry and Clear's emptying of the list.  Never while a timetable or a run is going.
         //
         layout.setTimetableCapture(false);
         List<TimetablePath> timetable = new ArrayList<>(layout.getTimetable());

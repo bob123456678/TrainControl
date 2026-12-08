@@ -846,6 +846,8 @@ public class testAutonomySetupThroughTheStation
             .findFirst().orElse(null);
         assertEquals(first.getKind(), AutonomySetup.PieceKind.TRACK);
         assertNotNull(switches, "precondition: the sample has switches with no length");
+        assertEquals(first.getFrom() + " to " + first.getTo(), "1 - Main 2,1 to 1 - Main 1,1", "the sample's first piece");
+        assertNull(switches.getFrom(), "the switches have an end");
 
         refusedWith(I18n.t("autosetup.api.errorLengthOutOfRange"), () -> first.setLength(1000));
         assertTrue(first.setLength(7), "the piece was not written");

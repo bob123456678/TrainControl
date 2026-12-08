@@ -655,6 +655,14 @@ public class testAutonomySetup
         refused(() -> configure(() -> setup.importConfiguration("Odd", out)), IllegalArgumentException.class,
             I18n.t("autosetup.ui.errorImportUnrecognised"));
         assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"), "a refused import left something");
+
+        // With no configuration, the menu has no Manage Configurations: Import sits under Autonomy itself
+        host.runs = null;
+        setup.deleteConfiguration("Main");
+        setup.deleteConfiguration("Night");
+        Files.write(out.toPath(), "{\"points\": []}".getBytes("UTF-8"));
+        refused(() -> configure(() -> setup.importConfiguration("Old", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorImportLegacy", "Autonomy > Import..."));
     }
 
     /**

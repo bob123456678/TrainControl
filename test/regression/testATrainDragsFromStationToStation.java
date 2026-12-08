@@ -1556,7 +1556,7 @@ public class testATrainDragsFromStationToStation
      * nothing.
      *
      * MUTATION: dropping the copy-names loop from `TrainControlUI.canTrainLandOn` leaves the stale square green;
-     * dropping the roster test leaves the unknown train green; dropping `isIgnored` from `canDropTrain` leaves the
+     * dropping the roster test leaves the unknown train green; dropping `ignores` from `canDropTrain` leaves the
      * excluded page green.
      */
     @Test(timeOut = 240000)

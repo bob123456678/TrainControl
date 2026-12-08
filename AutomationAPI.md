@@ -140,7 +140,7 @@ setup.setLocomotiveActive("BR 111", true);
 
 ### The timetable
 
-The timetable is not part of the setup: it belongs to the running railway, `data.getAutoLayout()`, and the existing `Layout` calls change it as the `Timetable` tab does.  `getTimetable()` lists the entries.  An entry's `setSecondsToNext` sets its delay, the wait before it runs, in milliseconds despite its name.  `resetTimetable()` is `Restart`, `removeTimetableEntry(index, entry)` is `Delete Entry` (it removes the entry only if that row still holds it), and `emptyTimetable()` is `Clear`.  The tab refuses these while a run holds the railway, so call them only when nothing runs.  [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java) records a timetable and changes it.
+The timetable is not part of the setup: it belongs to the running railway, `data.getAutoLayout()`, and the existing `Layout` calls change it as the `Timetable` tab does.  `getTimetable()` lists the entries.  An entry's `setSecondsToNext` sets its delay, in milliseconds despite its name: how long after the entry before it starts this one starts.  The first entry a run sends never waits.  `resetTimetable()` is `Restart`, and `removeTimetableEntry(index, entry)` is `Delete Entry` (it removes the entry only if that row still holds it).  `emptyTimetable()` empties the railway's list only.  The tab's `Clear` also empties, at once, the copy the configuration in use keeps; after `emptyTimetable()` that copy stays until the railway's settings are next saved into it, and a railway rebuilt from the configuration before then (after a page is left out, for example) has the old entries back.  The tab refuses these while a run holds the railway, so call them only when nothing runs.  [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java) records a timetable and changes it.
 
 ```java
 Layout railway = data.getAutoLayout();
@@ -148,10 +148,10 @@ for (TimetablePath entry : railway.getTimetable())
 {
     System.out.println(entry.getLoc().getName() + ": " + entry.getStartName() + " to " + entry.getEndName());
 }
-TimetablePath first = railway.getTimetable().get(0);
-first.setSecondsToNext(30000);    // wait 30 seconds before it runs
+TimetablePath second = railway.getTimetable().get(1);
+second.setSecondsToNext(30000);    // start 30 seconds after the first entry starts
 railway.resetTimetable();
-railway.removeTimetableEntry(0, first);
+railway.removeTimetableEntry(1, second);
 ```
 
 Beyond its GUI, the TrainControl software can be used to programmatically control your Marklin layout, and even fully automate it.  This means that you can specify exactly how and when you want your trains, switches, signals, and accessories to behave.

@@ -777,7 +777,7 @@ public class testTheArrowsTellTheWholeStory
      * Track no station is on still takes every other edit (OB-353): a length set on a square of it from the editor is
      * kept.
      *
-     * MUTATION: gray it by `isIgnored`, which refuses every edit, and this fails.
+     * MUTATION: gray it by `AutonomySession.ignores`, which refuses every edit, and this fails.
      */
     @Test
     public void testTrackNoStationIsOnStillTakesALength() throws Exception
