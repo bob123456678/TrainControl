@@ -602,10 +602,16 @@ public class testAutonomySetupThroughTheStation
         }
         finally
         {
-            AutonomySetup back = station.getAutonomySetup();
-            back.setActiveConfiguration(inUse);
-            if (back.getConfigurationNames().contains("API import")) back.deleteConfiguration("API import");
+            chooseAndDrop(inUse, "API import");
         }
+    }
+
+    /** `inUse` chosen again on a setup read from the folder, and `name` deleted where it is listed. */
+    private static void chooseAndDrop(String inUse, String name) throws Exception
+    {
+        AutonomySetup back = station.getAutonomySetup();
+        back.setActiveConfiguration(inUse);
+        if (back.getConfigurationNames().contains(name)) back.deleteConfiguration(name);
     }
 
     /**
@@ -683,9 +689,7 @@ public class testAutonomySetupThroughTheStation
         }
         finally
         {
-            AutonomySetup back = station.getAutonomySetup();
-            back.setActiveConfiguration(inUse);
-            if (back.getConfigurationNames().contains("API yard")) back.deleteConfiguration("API yard");
+            chooseAndDrop(inUse, "API yard");
         }
     }
 
@@ -710,9 +714,7 @@ public class testAutonomySetupThroughTheStation
         }
         finally
         {
-            AutonomySetup back = station.getAutonomySetup();
-            back.setActiveConfiguration(inUse);
-            back.deleteConfiguration("API trains");
+            chooseAndDrop(inUse, "API trains");
         }
     }
 
