@@ -52,7 +52,7 @@ setup.exportConfiguration("Sunday", new File("Sunday.json"));
 setup.deleteConfiguration("Sunday");
 ```
 
-`importConfiguration` reads a file `Export` wrote in as a new configuration, as the tab's `Import` does, and returns how many settings it filled in.  Locomotives your database does not have are left out, and what the import has to say goes to the log.  While the window runs a configuration, that one is loaded again; otherwise the import becomes the one in use.  A name another configuration has is refused, and so is an `autonomy.json` from an older version: import that one on the `Autonomy` tab.  `setActiveConfiguration` chooses the configuration in use, as choosing it on the tab does.  With the window open it is loaded and runs, and one that cannot be built is refused while the one before stays in use; without the window, the next start loads it.
+`importConfiguration` brings in a file the tab's `Export` wrote as a new configuration, as the tab's `Import` does, and returns how many settings it filled in.  Locomotives your database does not have are left out, and what the import has to say goes to the log.  While the window runs a configuration, that one is loaded again; otherwise the import becomes the one in use.  A name another configuration has is refused, and so is an `autonomy.json` from an older version: import that one on the `Autonomy` tab.  `setActiveConfiguration` chooses the configuration in use, as choosing it on the tab does.  With the window open it is loaded and runs, and one that cannot be built is refused while the one before stays in use; without the window, the next start loads it.
 
 ```java
 int filled = setup.importConfiguration("Monday", new File("Sunday.json"));
