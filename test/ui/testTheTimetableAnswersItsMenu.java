@@ -864,7 +864,8 @@ public class testTheTimetableAnswersItsMenu
     public void testExecuteTimetablePressedTwiceAtOnceRunsOnce() throws Exception
     {
         final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
-        final List<String> asked = pressedTwiceAtOnce(runs::incrementAndGet, answering -> { });
+        final List<String> asked = pressedTwiceAtOnce("executeTimetableActionPerformed", runs::incrementAndGet,
+            answering -> { });
 
         assertEquals(runs.get(), 1, "two presses at once ran the timetable " + runs.get() + " times");
         assertEquals(asked, java.util.Collections.singletonList(I18n.t(
@@ -883,27 +884,39 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testExecuteTimetableRefusedDuringItsRunStaysGrayed() throws Exception
     {
+        refusedWhileTheRunIsHeld("executeTimetableActionPerformed", "the second press did not say to wait",
+            "the second press was refused");
+    }
+
+    /**
+     * Start pressed in the moment Execute Timetable is, and refused while the timetable's run is on, stays grayed with
+     * Graceful Stop offered; the run gives it back at its end (D431).
+     *
+     * MUTATION: in `startAutonomyActionPerformed`'s give-back on a refusal, light Start without asking `gracefulStop`.
+     */
+    @Test
+    public void testStartRefusedDuringATimetableRunStaysGrayed() throws Exception
+    {
+        refusedWhileTheRunIsHeld("startAutonomyActionPerformed", "Start pressed with the timetable did not say why not",
+            "Start was refused");
+    }
+
+    /**
+     * Execute Timetable and the handler `second` pressed at once, the first run held before its timetable starts: the
+     * second press says why not (else `unsaid`), and while the run is on only Graceful Stop is offered.
+     */
+    private static void refusedWhileTheRunIsHeld(String second, String unsaid, String when) throws Exception
+    {
         final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
 
         try
         {
-            // The first run held before its timetable starts, so the second press is refused while it is on
-            pressedTwiceAtOnce(() ->
+            pressedTwiceAtOnce(second, awaiting(held), answering ->
             {
-                try
-                {
-                    held.await(PATIENCE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
-            }, answering ->
-            {
-                assertTrue(answering.awaitAsked(1, PATIENCE_MS), "the second press did not say to wait");
+                assertTrue(answering.awaitAsked(1, PATIENCE_MS), unsaid);
                 Components.settle();
-                assertEquals(runButtons(), Arrays.asList(false, true, false), "the run buttons once the second press"
-                    + " was refused, the first run still on (Start, Graceful Stop, Execute Timetable)");
+                assertEquals(runButtons(), Arrays.asList(false, true, false), "the run buttons once " + when + ", the"
+                    + " first run still on (Start, Graceful Stop, Execute Timetable): " + answering.asked());
                 held.countDown();
             });
         }
@@ -913,11 +926,27 @@ public class testTheTimetableAnswersItsMenu
         }
     }
 
+    /** A run's hook that holds it until `held` is counted down, or the patience runs out. */
+    private static Runnable awaiting(java.util.concurrent.CountDownLatch held)
+    {
+        return () ->
+        {
+            try
+            {
+                held.await(PATIENCE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        };
+    }
+
     /**
-     * Presses Execute Timetable twice in one event-thread turn with `beforeTheRun` as the run's hook, answering OK;
-     * `meanwhile` looks before the run is waited out with the buttons back.  Gives what was asked.
+     * Presses Execute Timetable, then the handler `second`, in one event-thread turn with `beforeTheRun` as the run's
+     * hook, answering OK; `meanwhile` looks before the run is waited out with the buttons back.  Gives what was asked.
      */
-    private static List<String> pressedTwiceAtOnce(Runnable beforeTheRun,
+    private static List<String> pressedTwiceAtOnce(String second, Runnable beforeTheRun,
         java.util.function.Consumer<Answering> meanwhile) throws Exception
     {
         timetableFromThePlatform();
@@ -934,10 +963,10 @@ public class testTheTimetableAnswersItsMenu
         {
             Components.onTheEventThread(() ->
             {
-                for (int press = 0; press < 2; press++)
+                for (String handler : new String[] {"executeTimetableActionPerformed", second})
                 {
-                    Reflect.method(TrainControlUI.class, "executeTimetableActionPerformed", java.awt.event.ActionEvent
-                        .class).invoke(ui, new Object[] {null});
+                    Reflect.method(TrainControlUI.class, handler, java.awt.event.ActionEvent.class).invoke(ui,
+                        new Object[] {null});
                 }
                 return null;
             });
