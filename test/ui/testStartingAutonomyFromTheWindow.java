@@ -1811,12 +1811,7 @@ public class testStartingAutonomyFromTheWindow
         movingAtThePowerOff = layout.getActiveLocomotives().keySet().stream().filter(train -> train.getSpeed() > 0)
             .collect(java.util.stream.Collectors.toSet());
 
-        power(false);
-
-        // A route being set as the power went off is given back unrun; read once no train is between the two.
-        assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
-            layout.isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
-            "precondition: a route was still being set with the power off");
+        powerOffOnceNoRouteIsBeingSet(layout);
 
         java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
             new java.util.HashMap<>(layout.getActiveLocomotives());
@@ -1824,6 +1819,16 @@ public class testStartingAutonomyFromTheWindow
         assertFalse(underWay.isEmpty(), "precondition: no train is held under way");
 
         return underWay;
+    }
+
+    /** The power off; returns once a route being set as it went has been given back unrun. */
+    private static void powerOffOnceNoRouteIsBeingSet(Layout layout) throws Exception
+    {
+        power(false);
+
+        assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
+            layout.isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
+            "precondition: a route was still being set with the power off");
     }
 
     /** The trains a held run had moving just before the power went off. */
@@ -1913,7 +1918,7 @@ public class testStartingAutonomyFromTheWindow
         {
             startTheRun(() -> press(start(), message -> null));
 
-            power(false);
+            powerOffOnceNoRouteIsBeingSet(layout);
 
             java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
                 new java.util.HashMap<>(layout.getActiveLocomotives());
