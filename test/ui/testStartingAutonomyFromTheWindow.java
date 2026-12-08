@@ -378,8 +378,7 @@ public class testStartingAutonomyFromTheWindow
     private static void stopsStartsRun(Layout layout)
     {
         layout.stopEveryTrainWhereItIs();
-        assertTrue(Settle.until(() -> !layout.isRunning() && Thread.getAllStackTraces().values().stream().noneMatch(
-            trace -> java.util.Arrays.stream(trace).anyMatch(f -> f.getMethodName().equals("waitWhileItRuns"))), 20000),
+        assertTrue(Settle.until(() -> !layout.isRunning() && noRunIsWaitedOut(), 20000),
             "precondition: Start's run did not end");
     }
 
@@ -397,9 +396,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             stopUsingAutonomy();
-            assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> java.util
-                .Arrays.stream(trace).anyMatch(f -> f.getMethodName().equals("waitWhileItRuns"))), 20000),
-                "precondition: Start's run did not end");
+            assertTrue(Settle.until(() -> noRunIsWaitedOut(), 20000), "precondition: Start's run did not end");
             Components.settle();
 
             assertFalse(Components.onTheEventThread(() -> start().isEnabled()), "Start is offered after Stop Using"
@@ -990,6 +987,44 @@ public class testStartingAutonomyFromTheWindow
     private static Object sessionNow()
     {
         return Components.onTheEventThread(() -> ui.getAutonomySession());
+    }
+
+    /**
+     * Stop Using Autonomy answered Yes while a Graceful Stop's trains coast to rest offers no Start once they have:
+     * nothing is loaded (D431).
+     *
+     * MUTATION: in `gracefulStopActionPerformed`'s worker, light Start without asking that `stopping` is still loaded.
+     */
+    @Test
+    public void testStopUsingAutonomyDuringAGracefulStopOffersNoStart() throws Exception
+    {
+        final Layout layout = startTheRun(() -> press(start(), message -> null));
+
+        try
+        {
+            press(gracefulStop(), message -> null);
+            assertTrue(layout.isRunning(), "precondition: the trains came to rest before Stop Using Autonomy");
+
+            stopUsingAutonomy();
+            assertTrue(Settle.until(() -> noRunIsWaitedOut(), 20000), "precondition: Graceful Stop's worker did not"
+                + " end");
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(() -> start().isEnabled()), "Start is offered after Stop Using"
+                + " Autonomy during a Graceful Stop, with nothing loaded");
+        }
+        finally
+        {
+            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
+            session = ui.getAutonomySession();
+        }
+    }
+
+    /** Whether no thread waits out a run: Start's and Graceful Stop's workers have given their buttons back. */
+    private static boolean noRunIsWaitedOut()
+    {
+        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> java.util.Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().equals("waitWhileItRuns")));
     }
 
     /** Stop Using Autonomy, as the Autonomy menu's item does it, answering Yes to stopping the trains. */
