@@ -800,7 +800,7 @@ public final class AutonomySetup
         /** @return its squares, as "page x,y" */
         public List<String> getSquares()
         {
-            return squares;
+            return Collections.unmodifiableList(squares);
         }
         /** @return the fixed point (a sensor, or a switch) a piece of track runs from, as "page x,y"; else null */
         public String getFrom()
