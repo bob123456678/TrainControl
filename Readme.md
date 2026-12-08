@@ -474,12 +474,19 @@ Tab icons provided by Freepik.
 
 * v3.1.7
     - New Features
+        - Autonomy
+            - `Allowed Locomotives` and `Locomotive Exclusions` now use check boxes and a `Find` box, list the trains on this layout first, and open over `Station Settings`.
+            - `Set Home Locomotive...` (Ctrl+H) now has `(none)` above a `Find` box, and Up and Down move from `Find` into the list.
         - Interface
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.
             - Fixed a bug where sides and corners showed as English letters, such as E or NW-SE, in other languages when you clicked a crossing or opened a square's menu in the autonomy editor.
+            - Fixed a bug where TrainControl could stop responding for a moment when the locomotive list on the `Autonomy` tab refreshed with a locomotive off the track or just after a run ended.
+            - Fixed a bug where quotation marks typed into a name were kept when naming sensors with `Name Everything...` in the autonomy editor.
+        - Routes
+            - Fixed a bug where the route squares on your track diagram pages stopped working, and autonomy could go on switching the old route number, when you used `Change Route ID` on the `Routes` tab.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy
