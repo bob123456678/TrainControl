@@ -247,13 +247,14 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * A program that stops Start's run and starts its own at once keeps the run buttons for its run: Start's end gives
-     * them back only where nothing runs by then (D420).
+     * A program that stops Start's run and starts its own at once keeps the run buttons for its run, and gets them back
+     * when it stops that run too: Start's end waits out a run begun on its railway meanwhile (D420).
      *
-     * MUTATION: in `startAutonomyActionPerformed`'s run thread, give the buttons back without `!isAutonomyBusy()`.
+     * MUTATION: in `TrainControlUI.giveBackOnceItRests`, give the buttons back without `!isAutonomyBusy()`; or set
+     * `again[0]` to false, so a run begun meanwhile is not waited out.
      */
     @Test
-    public void testAProgramsRunJustAfterItsStopKeepsTheRunButtons() throws Exception
+    public void testAProgramsRunJustAfterItsStopHoldsTheRunButtonsTillItEnds() throws Exception
     {
         Layout layout = startTheRun(() -> press(start(), message -> null));
         final CountDownLatch release = new CountDownLatch(1);
@@ -290,8 +291,49 @@ public class testStartingAutonomyFromTheWindow
             gracefulStop().isEnabled())), java.util.Arrays.asList(false, true), "Start's end gave the run buttons back"
             + " over the program's run (Start, Graceful Stop)");
 
-        press(gracefulStop(), message -> null);
-        assertRestsWithNothingHeld(layout, "Graceful Stop of the program's run");
+        try
+        {
+            layout.stopEveryTrainWhereItIs();
+            assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the program's run did not stop");
+            Settle.until(() -> start().isEnabled() && !gracefulStop().isEnabled(), 10000);
+            assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
+                gracefulStop().isEnabled())), java.util.Arrays.asList(true, false), "the run buttons once the program"
+                + " stopped its own run too (Start, Graceful Stop)");
+        }
+        finally
+        {
+            if (Components.onTheEventThread(() -> gracefulStop().isEnabled())) press(gracefulStop(), message -> null);
+            assertRestsWithNothingHeld(layout, "the program's stop of its own run");
+        }
+    }
+
+    /**
+     * Stop Using Autonomy answered Yes during Start's run offers no Start once the run has ended: nothing is loaded
+     * (D420).
+     *
+     * MUTATION: in `TrainControlUI.giveBackOnceItRests`, give the buttons back without `loaded &&`.
+     */
+    @Test
+    public void testStopUsingAutonomyDuringStartsRunOffersNoStart() throws Exception
+    {
+        startTheRun(() -> press(start(), message -> null));
+
+        try
+        {
+            stopUsingAutonomy();
+            assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> java.util
+                .Arrays.stream(trace).anyMatch(f -> f.getMethodName().equals("waitWhileItRuns"))), 20000),
+                "precondition: Start's run did not end");
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(() -> start().isEnabled()), "Start is offered after Stop Using"
+                + " Autonomy, with nothing loaded");
+        }
+        finally
+        {
+            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
+            session = ui.getAutonomySession();
+        }
     }
 
     /**

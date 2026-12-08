@@ -17223,16 +17223,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
                                     starting.runLocomotives(claim);
                                     ran = starting.isRunning();
-                                    // However the run ends (Graceful Stop, Force End, a program's stop), or nothing
-                                    // started: the buttons come back unless another run has the railway by then.
-                                    if (ran) waitWhileItRuns(starting);
                                 }
                                 finally
                                 {
-                                    javax.swing.SwingUtilities.invokeLater(() ->
-                                    {
-                                        if (!isAutonomyBusy()) giveBackTheRunButtons(true);
-                                    });
+                                    // However the run ends (Graceful Stop, Force End, a program's stop), or nothing
+                                    // started
+                                    giveBackOnceItRests(starting, ran);
 
                                     // Said, not only logged, once the buttons are back; not where the railway gave up
                                     // on a train, which says so itself, nor where the operator stopped it.
@@ -17318,6 +17314,31 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 });
             }).start();
     }//GEN-LAST:event_gracefulStopActionPerformed
+
+    /** The run buttons back once `railway`, still loaded, rests and nothing is busy; `waitOut` waits out new runs on it. */
+    private void giveBackOnceItRests(Layout railway, boolean waitOut)
+    {
+        final boolean[] again = {false};
+        do
+        {
+            if (waitOut && !waitWhileItRuns(railway)) return;
+            try
+            {
+                javax.swing.SwingUtilities.invokeAndWait(() ->
+                {
+                    final boolean loaded = this.model.getAutoLayoutIfLoaded() == railway;
+                    again[0] = waitOut && loaded && railway.isRunning();
+                    if (loaded && !isAutonomyBusy()) giveBackTheRunButtons(true);
+                });
+            }
+            catch (InterruptedException | java.lang.reflect.InvocationTargetException e)
+            {
+                this.model.log(e);
+                return;
+            }
+        }
+        while (again[0]);
+    }
 
     /** Waits, unbounded, until `railway`'s trains stop or the model lets it go (Unload); false when interrupted. */
     private boolean waitWhileItRuns(Layout railway)
