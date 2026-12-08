@@ -196,15 +196,15 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testRestartTimetableMarksEveryEntryUnrun() throws Exception
     {
-        restartsFromTheTop(true);
+        restartsFromTheTop(-1);
     }
 
-    /** Restart Timetable answered Yes over two entries run, the first marked as not yet run again unless `firstRun`. */
-    private void restartsFromTheTop(boolean firstRun) throws Exception
+    /** Restart Timetable answered Yes over two entries run, entry `unrun` (none at -1) marked as not yet run again. */
+    private void restartsFromTheTop(int unrun) throws Exception
     {
         List<TimetablePath> entries = twoEntries(true);
 
-        if (!firstRun) entries.get(0).setExecutionTime(0);
+        if (unrun >= 0) entries.get(unrun).setExecutionTime(0);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
         {
@@ -255,7 +255,20 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testRestartWithALaterEntryRunAsksAndMarksEveryEntryUnrun() throws Exception
     {
-        restartsFromTheTop(false);
+        restartsFromTheTop(0);
+    }
+
+    /**
+     * Restart Timetable when the first entry has run but the second has not, as a Graceful Stop leaves it, asks, and
+     * answered Yes marks every entry as not yet run (FR-335).
+     *
+     * MUTATION: in `TimetableTab.restartTimetable`, `entries.stream().noneMatch(TimetablePath::isExecuted)` to
+     * `!entries.get(entries.size() - 1).isExecuted()`.
+     */
+    @Test
+    public void testRestartAfterAGracefulStopAsksAndMarksEveryEntryUnrun() throws Exception
+    {
+        restartsFromTheTop(1);
     }
 
     /**

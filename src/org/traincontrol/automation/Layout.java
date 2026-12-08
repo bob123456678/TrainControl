@@ -5294,9 +5294,12 @@ public class Layout
         // Resume after a graceful stop; clamped, since the index is -1 when nothing is unfinished.
         int startIndex = Math.max(0, getUnfinishedTimetablePathIndex());
 
-        // A resume runs only the entries not yet run, and the last of them ends the run (FR-335).
-        int last = this.timetable.size() - 1;
-        while (this.timetable.get(last).isExecuted()) last--;
+        // A resume sends only the entries not yet run, and the last of them ends the run (FR-335). Decided once here:
+        // an entry listed twice is stamped by its first run.
+        boolean[] sends = new boolean[this.timetable.size()];
+        for (int i = 0; i < sends.length; i++) sends[i] = !this.timetable.get(i).isExecuted();
+        int last = sends.length - 1;
+        while (!sends[last]) last--;
         final int lastToRun = last;
         TimetablePath previous = null;
             
@@ -5313,7 +5316,7 @@ public class Layout
         for (int i = startIndex; i < this.timetable.size(); i++)
         {
             TimetablePath ttp = this.timetable.get(i);
-            if (ttp.isExecuted()) continue;
+            if (!sends[i]) continue;
             final int index = i;
 
             // Until a graceful stop, or until this Layout is retired: nothing can stop a retired Layout after a reload.
