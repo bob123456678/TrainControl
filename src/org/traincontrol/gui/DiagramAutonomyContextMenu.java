@@ -423,6 +423,10 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         boolean placesOne = trainWindow != null && I18n.t("autosetup.ui.menuPlaceHere").equals(trainWindow.getText());
 
+        // With "Show autonomy" off no station comes with the click: the square clicked, where it is one (D419).
+        final org.traincontrol.automationui.TileGraph.TileKey square = station == null && here != null && session != null
+            && session.getStore().isStation(here) ? here : station;
+
         if (trainWindow != null && !placesOne) add(trainWindow);
 
         // Place a different locomotive here, FACING a chosen way: a square is several Points, one per arrival side, so
@@ -435,7 +439,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
             JMenuItem place = new JMenuItem(I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()));
 
             // The active one at the click, keeping its heading, through the diagram's one placement (FR-331)
-            place.addActionListener(event -> ui.diagramLocGestures().place(ui.getActiveLoc(), station, current, true));
+            place.addActionListener(event -> ui.diagramLocGestures().place(ui.getActiveLoc(), square, current, true));
 
             add(place);
         }
@@ -446,7 +450,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
             JMenuItem remove = new JMenuItem(I18n.f("layout.ui.menuRemoveLocomotive", current.getCurrentLocomotive().getName()));
 
             // As Delete takes it off (FR-331); a method, so this constructor asks the railway nothing.
-            remove.addActionListener(event -> ui.diagramLocGestures().takeOff(current, station, false, true));
+            remove.addActionListener(event -> ui.diagramLocGestures().takeOff(current, square, false, true));
 
             add(remove);
         }

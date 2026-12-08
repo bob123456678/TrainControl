@@ -904,6 +904,116 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
+     * With "Show autonomy" off, Remove on a station's right-click menu takes the train off the railway and the setup,
+     * saved, without an error: the railway and the setup never disagree about it (D419).
+     *
+     * MUTATION: have the menu hand `takeOff` the overlay's square, null with the overlay off, and this fails.
+     */
+    @Test
+    public void testWithTheOverlayOffTheMenusRemoveTakesTheTrainOffEverywhere() throws Exception
+    {
+        final javax.swing.JCheckBox shown = overlayBox();
+
+        standOn(mainB, Side.W);
+
+        SwingUtilities.invokeAndWait(() -> session.placeLocomotive(mainB, HIS_TRAIN));
+
+        session.save();
+
+        try
+        {
+            SwingUtilities.invokeAndWait(shown::doClick);
+
+            assertFalse(shown.isSelected(), "precondition: Show autonomy is still ticked");
+
+            final javax.swing.JMenuItem remove = menuItem(mainB, I18n.f("layout.ui.menuRemoveLocomotive", HIS_TRAIN));
+
+            assertNotNull(remove, "the right-click menu on BottomMainB has no Remove with Show autonomy off");
+
+            try
+            {
+                SwingUtilities.invokeAndWait(remove::doClick);
+            }
+            catch (java.lang.reflect.InvocationTargetException thrown)
+            {
+                fail("Remove with Show autonomy off threw " + thrown.getCause(), thrown.getCause());
+            }
+
+            Components.drain(1);
+
+            assertNull(railway().getLocomotiveLocation(train), "Remove left the train on the railway");
+
+            assertNull(session.getLocomotiveNameAt(mainB), "Remove left the train on BottomMainB in the setup");
+
+            assertNull(onDisk().getLocomotiveNameAt(mainB), "Remove did not save the setup without the train");
+        }
+        finally
+        {
+            support.Mouse.closeMenus();
+
+            if (!shown.isSelected()) SwingUtilities.invokeAndWait(shown::doClick);
+        }
+    }
+
+    /**
+     * With "Show autonomy" off, Place <active> Here on a station's right-click menu stands the train there as with it
+     * on: on the copy of the heading it had, the tail asked as the right-click asks it, saved (D419).
+     *
+     * MUTATION: have the menu hand `place` the overlay's square, null with the overlay off, and this fails.
+     */
+    @Test
+    public void testWithTheOverlayOffTheMenusPlaceKeepsTheHeading() throws Exception
+    {
+        final javax.swing.JCheckBox shown = overlayBox();
+        final TileKey origin = aStationHoldingBothHeadings();
+
+        assertNotNull(origin, "precondition: the frozen railway has no other station holding both headings to start from");
+
+        try
+        {
+            SwingUtilities.invokeAndWait(shown::doClick);
+
+            assertFalse(shown.isSelected(), "precondition: Show autonomy is still ticked");
+
+            for (Side heading : new Side[] {Side.E, Side.W})
+            {
+                standOn(origin, heading);
+
+                final Layout railway = railway();
+                final Point expected = session.copyFacing(mainB,
+                    AutonomySession.facingAfterAPaste(session.departableFacingsFor(mainB, railway), heading, null), railway);
+                final boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, expected, session.isMayTurn(mainB),
+                    session.unbarredArrivalSides(mainB));
+
+                ArrivalSidePrompt.answerForTests("N");
+                Reflect.field(ArrivalSidePrompt.class, "askedAboutByATest").set(null, null);
+
+                placeByRightClick(mainB);
+
+                support.Mouse.closeMenus();
+
+                assertEquals(railway().getLocomotiveLocation(train).getName(), expected.getName(), "with Show autonomy"
+                    + " off, Place put a train facing " + heading + " on another copy of BottomMainB");
+
+                assertEquals(session.getFacing(mainB), heading, "with Show autonomy off, Place turned the train");
+
+                assertEquals(ArrivalSidePrompt.lastAskedAboutForTests() != null, tailAsked, "with Show autonomy off,"
+                    + " Place asked the tail where the right-click does not, or the other way round");
+
+                assertEquals(onDisk().getLocomotiveNameAt(mainB), HIS_TRAIN, "with Show autonomy off, Place did not"
+                    + " save the train on BottomMainB");
+            }
+        }
+        finally
+        {
+            ArrivalSidePrompt.answerForTests(null);
+            support.Mouse.closeMenus();
+
+            if (!shown.isSelected()) SwingUtilities.invokeAndWait(shown::doClick);
+        }
+    }
+
+    /**
      * One placement of his train on a square, after standing it on `origin` facing `from` (or lifting it, for null):
      * null where the door is not offered, empty where it landed as it did, else what differed.
      */
@@ -1109,9 +1219,19 @@ public class testThePlaceDoorsKeepTheHeading
     /** The item of this label on the square's right-click menu on the track diagram, or null. */
     private static javax.swing.JMenuItem menuItem(TileKey square, String label) throws Exception
     {
-        final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
+        final javax.swing.JPopupMenu menu = overlayBox().isSelected() ? support.StationDoors.diagramMenu(ui, square)
+            : support.Mouse.rightClick(labelOf(square), 15000);
+
+        assertNotNull(menu, "a right-click on " + name(square) + " opened no menu");
 
         return Components.onTheEventThread(() -> itemNamed(menu, label));
+    }
+
+    /** The main window's "Show autonomy" box; with it off, the menu is the one a real right-click opens. */
+    private static javax.swing.JCheckBox overlayBox() throws Exception
+    {
+        return (javax.swing.JCheckBox) Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class,
+            Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle"), "show");
     }
 
     /** Chooses the item of this label on the square's right-click menu on the track diagram. */
@@ -1124,6 +1244,40 @@ public class testThePlaceDoorsKeepTheHeading
         SwingUtilities.invokeAndWait(item::doClick);
 
         Components.drain(1);
+    }
+
+    /** The square's label on the main window's track diagram, its page shown first. */
+    private static java.awt.Component labelOf(TileKey square) throws Exception
+    {
+        final java.lang.reflect.Method pages = Reflect.method(TrainControlUI.class, "layoutList");
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                ((javax.swing.JComboBox<?>) pages.invoke(ui)).setSelectedItem(square.getPage());
+            }
+            catch (ReflectiveOperationException failed)
+            {
+                throw new IllegalStateException(failed);
+            }
+        });
+
+        final java.awt.Component[] label = new java.awt.Component[1];
+
+        support.Settle.until(() ->
+        {
+            for (java.awt.Component each : ui.getDiagramTileRegistry().labelsFor(square))
+            {
+                if (each.isShowing() && SwingUtilities.getWindowAncestor(each) == ui) label[0] = each;
+            }
+
+            return label[0] != null;
+        }, 15000);
+
+        assertNotNull(label[0], "precondition: " + name(square) + " is not drawn in the main window");
+
+        return label[0];
     }
 
     /** Which way the diagram's Change Direction on this square says the train there faces (FR-181). */
