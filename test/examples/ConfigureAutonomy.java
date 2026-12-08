@@ -7,7 +7,8 @@ import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
- * Changes the autonomy setup the editor uses: a station's settings and two of the Autonomy tab's settings, then saves.
+ * Changes the autonomy setup the editor uses: a station's settings, two of the Autonomy tab's settings, a station's
+ * name, a page and one of the editor's bulk tools, then saves.
  *
  * The station names are the ones the autonomy editor shows for your layout; "BottomMainC" is a station of the sample
  * layout the examples test runs on.  The setup is read from the local layout folder the station loaded its pages from.
@@ -60,6 +61,33 @@ public final class ConfigureAutonomy
             + saved.getSpeedPercent() + "%");
         said.add("default speed " + again.getDefaultLocSpeed() + ", prioritize after " + again.getPrioritizeAfterMinutes()
             + " minutes");
+
+        // A station renamed as the editor's Name row does: its caption follows, and the old name is gone
+        AutonomySetup.Station renamed = again.station("BottomMainB");
+        renamed.setName("Bottom Main B");
+        said.add("renamed: " + renamed.getName() + ", caption shown: " + renamed.hasCaption());
+
+        // A page autonomy leaves alone, then on again
+        String page = again.getPageNames().get(0);
+        again.setPageEnabled(page, false);
+        said.add("first page in use: " + again.isPageEnabled(page));
+        again.setPageEnabled(page, true);
+
+        // One of the editor's bulk tools: every station's maximum train length off
+        said.add("maximum lengths cleared: " + again.clearEveryMaxTrainLength() + ", BottomMainC now "
+            + again.station("BottomMainC").getMaxTrainLength());
+
+        // The name off the diagram, then back where the editor would draw it
+        AutonomySetup.Station shown = again.station("BottomMainC");
+        int removed = shown.removeCaptions();
+        shown.showCaption();
+        said.add("captions removed: " + removed + ", shown again: " + shown.hasCaption());
+
+        // The other bulk tools, each saying how many it changed
+        said.add("opened both ways: " + again.allowEveryPath() + ", homes cleared: " + again.clearEveryHome()
+            + ", homes from placed trains: " + again.homeEveryPlacedTrain() + ", lengths cleared: "
+            + again.clearEveryTrackLength());
+        again.save();
 
         return said;
     }

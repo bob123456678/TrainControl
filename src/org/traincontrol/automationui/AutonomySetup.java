@@ -166,7 +166,7 @@ public final class AutonomySetup
         }
     }
 
-    /** As the editor names a station: a square showing no station's name gets the caption, `refused` says why it could not. */
+    /** Captions a station no square names, as the editor does; `refused` says why there was no room. */
     private static void caption(AutonomySession s, TileKey tile, boolean refused)
     {
         String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
@@ -201,7 +201,7 @@ public final class AutonomySetup
             return read(s -> s.getStore().getPointName(tile(s)));
         }
 
-        /** Renames the station as the editor's Name row does, quotation marks dropped; this `Station` follows the name. */
+        /** Renames the station as its Name row does; this `Station` follows the name. */
         public void setName(String newName)
         {
             edit(s ->
@@ -221,7 +221,7 @@ public final class AutonomySetup
             return read(s -> s.getLabelledStationTiles().contains(tile(s)));
         }
 
-        /** Shows the name beside a station that has no caption, where the editor would put it; refused where there is no room. */
+        /** Captions a station that has none, where the editor would; refused where there is no room. */
         public void showCaption()
         {
             edit(s ->
@@ -606,13 +606,13 @@ public final class AutonomySetup
         return read(s -> !s.getStore().getExcludedPages().contains(page(s, page)));
     }
 
-    /** Switches autonomy on or off for one page, as the editor's Exclude This Page box. */
+    /** As the editor's Exclude Page box, turned. */
     public void setPageEnabled(String page, boolean enabled)
     {
         edit(s -> s.setPageExcluded(page(s, page), !enabled));
     }
 
-    /** Opens both ways every route that can be, as the editor's Allow Every Path; @return how many squares opened */
+    /** As Allow Every Path; @return how many squares opened */
     public int allowEveryPath()
     {
         return answer(AutonomySession::allowEveryPath);

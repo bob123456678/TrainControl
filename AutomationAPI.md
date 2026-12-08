@@ -40,6 +40,42 @@ setup.save();
 * With the window open, a change lands in the window's setup at once, so whatever the window saves or builds from its setup before your `save`, such as after a change on the `Autonomy` tab, carries it too.  Each call, a read or a change, is made on the window's event thread, so a program may call from any thread.
 * The sections below show the call for each setting.  [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java) is a complete program.
 
+### Names, captions, pages and the editor's tools
+
+*Since v3.1.7.*  A station is renamed as its `Name` row in `Station Settings` renames it.  Quotation marks are dropped and spaces around the name trimmed; a name another square has is refused with the editor's message.  The `Station` you hold follows the new name, and so do the squares showing it.
+
+```java
+AutonomySetup.Station ashby = setup.station("Ashby");
+ashby.setName("Ashby Junction");
+setup.save();
+```
+
+A station's caption is its name drawn on the track diagram.  As in the editor, a station you make with `setStopsAndRunsThrough` or `setPreset`, or rename, gets one where it has none.  `showCaption` puts one where the editor would, and is refused where there is no room; `removeCaptions` takes the name off every square showing it and returns how many did.
+
+```java
+AutonomySetup.Station shed = setup.station("Shed");
+shed.removeCaptions();
+if (!ashby.hasCaption()) ashby.showCaption();
+setup.save();
+```
+
+A track diagram page can be left out of autonomy, as with `Exclude Page` in the editor.  Pages are named as on the track diagram; an unknown one is refused.
+
+```java
+for (String page : setup.getPageNames()) System.out.println(page + ": " + setup.isPageEnabled(page));
+setup.setPageEnabled("Yard", false);
+setup.save();
+```
+
+Most of the editor's `Bulk Tools` are on the setup too, each returning how many squares or stations it changed, without the editor's question first: `allowEveryPath()`, `clearEveryTrackLength()`, `clearEveryMaxTrainLength()`, `clearEveryHome()` and `homeEveryPlacedTrain()`.
+
+```java
+int opened = setup.allowEveryPath();   // every one-way or closed piece of track open both ways
+setup.clearEveryHome();
+setup.homeEveryPlacedTrain();   // each placed train's square becomes its home
+setup.save();
+```
+
 Beyond its GUI, the TrainControl software can be used to programmatically control your Marklin layout, and even fully automate it.  This means that you can specify exactly how and when you want your trains, switches, signals, and accessories to behave.
 
 There are three types of automation described on this page:
@@ -68,7 +104,7 @@ Besides the program above, the folder [`test/examples`](test/examples) holds sev
 * [`BuildAGraph`](test/examples/BuildAGraph.java): builds the two-station layout below in code, asks it questions, changes it, and saves and reloads it.
 * [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java): lets the layout drive a train, and shows where the train started, which sensors it passed and when it arrived.
 * [`ReactToEvents`](test/examples/ReactToEvents.java): switches something when a train trips a sensor, starts a stored route from a sensor, and counts the commands the program sends.
-* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back.
+* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back; then renames a station, leaves a page out and back in, and clears every maximum train length.
 
 Each program has a `run` method that takes the station as its only argument, so you can hand it your own.  Its `main` method uses a simulated station that sends nothing, so running one by itself is safe.  To use one on your railway, call `run` with the station you get from `MarklinControlStation.init("192.168.1.10", false, false, true, false)`, with your Central Station's address in place of the sample one.  Caution: the examples' graph, sensors, switch and signal addresses and the "Example train" are invented, so on a real railway replace them with your own track's first.  Run as they are, they drive whatever decoder answers to the address, throw those switch addresses and, in `KnowYourStation`, cut the track power.
 
