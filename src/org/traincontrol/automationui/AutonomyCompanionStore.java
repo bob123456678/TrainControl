@@ -398,10 +398,7 @@ public class AutonomyCompanionStore
         return Collections.unmodifiableMap(guards(entry));
     }
 
-    /**
-     * Replaces a station's entry or exit guards, each decoder once; empty or null unpairs.  Never the station's other
-     * guard: a signal on both lists is thrown red on arrival and then set by the platform's occupancy (the editor says why).
-     */
+    /** Replaces a station's entry or exit guards, each decoder once, never one the other list has; empty or null unpairs. */
     void setGuards(TileKey station, boolean entry, List<GuardSignal> given)
     {
         if (station == null) return;
@@ -417,10 +414,7 @@ public class AutonomyCompanionStore
         return entry ? entrySignals : stationSignals;
     }
 
-    /**
-     * Tells the store how a square's signal is found on the diagram, and fills in the address of every guard known by
-     * square alone; a square an older build gave another address gives the guard that address (D382).
-     */
+    /** Tells the store how a square's signal is found, and fills in the address of every guard known by square alone. */
     void setSignalLookup(Function<TileKey, GuardSignal> lookup)
     {
         signalLookup = lookup;
