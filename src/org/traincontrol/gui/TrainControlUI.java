@@ -17626,45 +17626,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     static final String CROP_VIEW_PREFIX = "view=";
 
     /**
-     * Asks how long a train is and remembers it (FR-047), for both the key mappings and the locomotive database editor.
-     * Zero means "not set". `evt` is where the click was, so the dialog opens near it, or null.
-     */
-    public void promptTrainLength(Locomotive l, MouseEvent evt)
-    {
-        if (l == null) return;
-
-        // Not while trains run (MT-141): a run hands the track behind a train back by this number, so a length cleared
-        // mid-run gave back track the train was lying across. Refused at the click, and again at OK.
-        if (RunGates.refuseWhileAutonomyRunning(this, evt == null ? null : evt.getComponent())) return;
-
-        Integer current = l.getTrainLength();
-
-        // The same list the autonomy editor offers, 0 to `ROUTE_TRAIN_LENGTH_MAX`: two places setting one number must
-        // not disagree about a legal value.
-        String[] lengths = new String[ROUTE_TRAIN_LENGTH_MAX + 1];
-
-        for (int i = 0; i < lengths.length; i++) lengths[i] = String.valueOf(i);
-
-        int start = current == null || current < 0 || current > ROUTE_TRAIN_LENGTH_MAX ? 0 : current;
-
-        String answer = (String) JOptionPane.showInputDialog(
-            evt == null ? this : evt.getComponent(),
-            I18n.t("autolayout.ui.trainLength"),
-            l.getName(),
-            JOptionPane.PLAIN_MESSAGE,
-            null, lengths, lengths[start]);
-
-        // Cancel is not choosing zero, which is a real choice here: it means "not set".
-        if (answer == null) return;
-
-        applyTrainLength(l, Integer.parseInt(answer));
-    }
-
-    /**
-     * Records a train's length and tells everything that draws or refuses from it; lifted out of `promptTrainLength` so
-     * a test can drive it without a modal. The diagram's gray follows the number, and
-     * `Layout.edgesCoveredByStandingTrains` reads the length live, so the drawing must be told. `units` of zero means
-     * "not set".
+     * Records a train's length and tells everything that draws or refuses from it. The diagram's gray follows the
+     * number, and `Layout.edgesCoveredByStandingTrains` reads the length live, so the drawing must be told. `units` of
+     * zero means "not set".
      */
     public void applyTrainLength(Locomotive l, int units)
     {

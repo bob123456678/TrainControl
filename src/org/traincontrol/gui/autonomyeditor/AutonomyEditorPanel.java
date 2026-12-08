@@ -3181,159 +3181,6 @@ public class AutonomyEditorPanel extends JPanel
         return null;
     }
 
-    /**
-     * One of the picker's shortcut buttons: choose `name` (button text `label`), leave it in `answer`, close `pane`.
-     */
-    private static JButton shortcut(String label, final String name,
-        final String[] answer, final JOptionPane pane)
-    {
-        JButton pick = new JButton(label);
-
-        pick.addActionListener(e ->
-        {
-            answer[0] = name;
-
-            pane.setValue(JOptionPane.OK_OPTION);
-        });
-
-        return pick;
-    }
-
-    /** The gap between the picker's shortcut buttons (OB-188), which edge to edge read as one control. */
-    private static final int SHORTCUT_GAP = 8;
-
-    /**
-     * The strip the picker's shortcut buttons sit on, public so a test elsewhere can measure the spacing.
-     * @return an empty row, laid out left to right with a gap between whatever is added to it
-     */
-    public static JPanel shortcutRow()
-    {
-        return new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
-    }
-
-    /**
-     * Asks for one locomotive from a filterable list (FR-010, FR-011), as a combo box is useless for sixty; one
-     * component for homes and for adding to autonomy, which differ in which shortcut buttons make sense.
-     * @param useActive the locomotive being driven, behind a "use active" button, or null for none
-     * @param useParked the locomotive standing at this station, behind a "use current" button, or null for none
-     * @return the chosen name, or null if the dialog was canceled
-     */
-    static String pickLocomotive(Component owner, String title, String prompt,
-        List<String> names, String current, final String useActive, final String useParked)
-    {
-        final DefaultListModel<String> shown = new DefaultListModel<>();
-
-        for (String name : names) shown.addElement(name);
-
-        final JList<String> list = new JList<>(shown);
-
-        list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        list.setVisibleRowCount(12);
-        list.setSelectedValue(current == null ? (names.isEmpty() ? null : names.get(0)) : current, true);
-
-        final JTextField filter = new JTextField();
-
-        filter.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipFilterLocomotives")));
-
-        // Re-filtered on every keystroke against all the names, so deleting brings entries back.
-        final List<String> all = new ArrayList<>(names);
-
-        filter.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-        {
-            private void refilter()
-            {
-                String was = list.getSelectedValue();
-                String wanted = filter.getText().trim().toLowerCase();
-
-                shown.clear();
-
-                for (String name : all)
-                {
-                    if (wanted.isEmpty() || name.toLowerCase().contains(wanted)) shown.addElement(name);
-                }
-
-                // Keep a selection that still exists, else select the first match, so Enter means the obvious thing.
-                if (was != null && shown.contains(was)) list.setSelectedValue(was, true);
-                else if (!shown.isEmpty()) list.setSelectedIndex(0);
-            }
-
-            @Override
-            public void insertUpdate(DocumentEvent e) { refilter(); }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) { refilter(); }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) { refilter(); }
-        });
-
-        JPanel panel = new JPanel(new BorderLayout(0, 6));
-
-        JPanel top = new JPanel(new BorderLayout(0, 4));
-
-        top.add(new JLabel(prompt), BorderLayout.NORTH);
-        top.add(filter, BorderLayout.CENTER);
-
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(new JScrollPane(list), BorderLayout.CENTER);
-
-        // By hand, not showInputDialog: "use current" is a third answer.
-        final JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
-
-        final String[] answer = new String[1];
-
-        // Two shortcuts (Adam: *"'use current' should be the train currently parked at the station.  Rename the current
-        // behavior to 'use active', and add a second button for 'use current' if a train is parked there."*), each
-        // only when its locomotive is in the list.
-        JPanel row = shortcutRow();
-
-        if (useParked != null && names.contains(useParked))
-        {
-            row.add(shortcut(I18n.f("autosetup.ui.btnUseParkedLocomotive", useParked),
-                useParked, answer, pane));
-        }
-
-        if (useActive != null && names.contains(useActive) && !useActive.equals(useParked))
-        {
-            row.add(shortcut(I18n.f("autosetup.ui.btnUseActiveLocomotive", useActive),
-                useActive, answer, pane));
-        }
-
-        // Only when there is something in it.
-        if (row.getComponentCount() > 0) panel.add(row, BorderLayout.SOUTH);
-
-        // Double-click chooses, as OK does.
-        list.addMouseListener(OnMouse.clicked(e ->
-        {
-            if (e.getClickCount() == 2 && list.getSelectedValue() != null)
-            {
-                answer[0] = list.getSelectedValue();
-
-                pane.setValue(JOptionPane.OK_OPTION);
-            }
-        }));
-
-        JDialog dialog = pane.createDialog(owner, title);
-
-        // The filter has the caret: typing is what this dialog is for
-        dialog.addWindowListener(new java.awt.event.WindowAdapter()
-        {
-            @Override
-            public void windowOpened(java.awt.event.WindowEvent e) { filter.requestFocusInWindow(); }
-        });
-
-        dialog.setVisible(true);
-        dialog.dispose();
-
-        if (answer[0] != null) return answer[0];
-
-        Object chose = pane.getValue();
-
-        if (!(chose instanceof Integer) || (Integer) chose != JOptionPane.OK_OPTION) return null;
-
-        return list.getSelectedValue();
-    }
-
     /** One station's row height in the blocked-points picker, and so one wheel notch. */
     static final int BLOCKED_ROW_HEIGHT = 24;
 
@@ -3456,13 +3303,18 @@ public class AutonomyEditorPanel extends JPanel
         // And the one standing here, from the setup, which the diagram draws.
         String parked = locomotiveAt(tile);
 
-        String chosen = pickLocomotive(owner(), I18n.t("autosetup.ui.menuHomeNone"),
-            I18n.t("autosetup.ui.promptHomeFor"), names,
-            current == null ? names.get(0) : current, driving, parked);
+        // Adam: *"'use current' should be the train currently parked at the station.  Rename the current behavior to
+        // 'use active', and add a second button for 'use current' if a train is parked there."*
+        List<String> chosen = new LocomotivePicker("home", true).prompt(I18n.t("autosetup.ui.promptHomeFor"))
+            .none(names.get(0)).group(null, names.subList(1, names.size()))
+            .chosen(current == null ? Collections.<String>emptyList() : Collections.singletonList(current))
+            .shortcut(I18n.f("autosetup.ui.btnUseParkedLocomotive", parked), parked)
+            .shortcut(I18n.f("autosetup.ui.btnUseActiveLocomotive", driving), driving)
+            .caretInFind().askOver(ownerWindow(), I18n.t("autosetup.ui.menuHomeNone"));
 
         if (chosen == null) return;
 
-        applyHome(tile, names.get(0).equals(chosen) ? null : chosen);
+        applyHome(tile, chosen.isEmpty() ? null : chosen.get(0));
     }
 
     /** Makes this locomotive the square's home, or none for null, after the warnings a home can raise. */
@@ -3636,17 +3488,6 @@ public class AutonomyEditorPanel extends JPanel
     public String locomotiveAt(TileKey tile)
     {
         return session == null ? null : session.getLocomotiveNameAt(tile);
-    }
-
-    /**
-     * Puts a locomotive on a square, chosen from the whole roster with those autonomy runs marked first; choosing one
-     * moves it (OB-009).  A train dragged here (FR-160) is the choice already made.
-     */
-    void placeLocomotive(TileKey tile)
-    {
-        String name = trainBeingDropped != null ? trainBeingDropped : askWhichTrain(tile);
-
-        if (name != null) placeLocomotive(tile, name);
     }
 
     /** Puts this locomotive on the square: the one placement door, whichever control chose it (OB-373). */
@@ -3860,27 +3701,6 @@ public class AutonomyEditorPanel extends JPanel
         return unmark(chosen, placedLocomotives());
     }
 
-    /** The picker: which train goes on the square, or null when none was chosen. */
-    private String askWhichTrain(TileKey tile)
-    {
-        List<String> placed = placedLocomotives();
-
-        List<String> names = trainsToChooseFrom(tile);
-
-        if (names.isEmpty())
-        {
-            JOptionPane.showMessageDialog(owner(),
-                I18n.t("autosetup.ui.infoAllLocomotivesInAutonomy"));
-            return null;
-        }
-
-        // FR-011: without "use current", as the driven train is rarely in this list.
-        String chosen = pickLocomotive(owner(), I18n.t("autosetup.ui.menuAddToAutonomy"),
-            I18n.t("autosetup.ui.promptAddToAutonomy"), names, names.get(0), null, null);
-
-        return chosen == null ? null : unmark(chosen, placed);
-    }
-
     /**
      * Whether a train may be dragged from one square to another (FR-160): a square autonomy does not ignore, a station,
      * nothing running or armed, and what the window's paste asks (`canTrainLandOn`), so a green mark means the train
@@ -3899,7 +3719,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (anythingIsArmed() || setupIsHeldByARun()) return false;
 
-        // Without a railway to paste onto the picker's door does the placing, and asks the railway nothing
+        // Without a railway to paste onto the editor's Place does the placing, and asks the railway nothing
         TrainControlUI window = parentWindow();
 
         return window == null || window.getModel() == null || !window.getModel().hasAutoLayout()
@@ -3922,8 +3742,8 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * Moves the train standing on a square to another station as a copy and paste of it does (FR-160): through the
      * window's paste, which walks the road, picks the copy and records the facing and the tail.  Where no railway is
-     * loaded to paste onto, through `placeLocomotive`, which the menu's Add to Autonomy uses.  Nothing happens, and
-     * nothing is said, where `canDropTrain` says no, and the drag never waits on a question a paste would ask.
+     * loaded to paste onto, through the editor's Place, with no tail question.  Nothing happens, and nothing is said,
+     * where `canDropTrain` says no, and the drag never waits on a question a paste would ask.
      */
     public boolean dropTrain(TileKey from, TileKey to)
     {
@@ -3947,7 +3767,7 @@ public class AutonomyEditorPanel extends JPanel
 
         try
         {
-            placeLocomotive(to);
+            placeLocomotive(to, name);
         }
         finally
         {

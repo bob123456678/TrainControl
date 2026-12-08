@@ -252,8 +252,8 @@ public class testAPlacedTrainRecordsWhereItCameFrom
     }
 
     /**
-     * The Edit Locomotive view offers every length the locomotive menu does, up to forty (OB-294).  The two lists are
-     * one question, so the limit is `TrainControlUI.ROUTE_TRAIN_LENGTH_MAX`, not a list of its own.
+     * Locomotive Settings' Autonomy tab takes every length up to forty (OB-294, MT-572), the limit being
+     * `TrainControlUI.ROUTE_TRAIN_LENGTH_MAX`, which the autonomy editor's lists share.
      *
      * MUTATION: leave the limit at 20, or write this list out by hand again, and this fails.
      */
@@ -273,57 +273,28 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
         try
         {
-            // THE LOCOMOTIVE MENU'S LIST, AS IT OPENS (MT-572 steps 1 and 2): 0 to 40, and 40 chosen.
+            // 40 CHOSEN IN THE AUTONOMY TAB (MT-572 steps 1 and 2) AND SAVED
             train.setTrainLength(0);
 
-            SwingUtilities.invokeLater(() -> ui.promptTrainLength(train, null));
+            assertTrue(support.SettingsWindow.open(ui, train, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.AUTONOMY,
+                null), "the Locomotive Settings window did not open");
+            assertNotNull(support.SettingsWindow.awaited(), "the Locomotive Settings window is not on screen");
 
-            javax.swing.JOptionPane pane = null;
-
-            for (int wait = 0; wait < 100 && pane == null; wait++)
+            support.Components.onTheEventThread(() ->
             {
-                Thread.sleep(100);
-
-                for (java.awt.Window window : java.awt.Window.getWindows())
-                {
-                    if (!window.isShowing() || !(window instanceof javax.swing.JDialog)) continue;
-
-                    java.awt.Container content = ((javax.swing.JDialog) window).getContentPane();
-
-                    for (java.awt.Component child : content.getComponents())
-                    {
-                        if (child instanceof javax.swing.JOptionPane
-                            && org.traincontrol.util.I18n.t("autolayout.ui.trainLength").equals(
-                                ((javax.swing.JOptionPane) child).getMessage()))
-                        {
-                            pane = (javax.swing.JOptionPane) child;
-                        }
-                    }
-                }
-            }
-
-            assertNotNull(pane, "precondition: the locomotive menu's train-length question did not open");
-
-            Object[] offered = pane.getSelectionValues();
-
-            assertEquals(offered.length, 41, "the locomotive menu's train-length list does not run 0 to 40 (MT-572): "
-                + java.util.Arrays.toString(offered));
-
-            assertEquals(offered[0], "0", "the locomotive menu's list does not start at 0 (MT-572)");
-            assertEquals(offered[40], "40", "the locomotive menu's list does not end at 40 (MT-572)");
-
-            final javax.swing.JOptionPane answering = pane;
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                answering.setInputValue("40");
-                answering.setValue(Integer.valueOf(javax.swing.JOptionPane.OK_OPTION));
+                support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class)
+                    .setValue(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX);
+                return null;
             });
+
+            support.SettingsWindow.press(support.SettingsWindow.save());
 
             for (int wait = 0; wait < 50 && !Integer.valueOf(40).equals(train.getTrainLength()); wait++) Thread.sleep(100);
 
-            assertEquals(train.getTrainLength(), Integer.valueOf(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX), "40 chosen from"
-                + " the locomotive menu's list did not give the train a length of 40 (MT-572)");
+            assertEquals(train.getTrainLength(), Integer.valueOf(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX), "40 chosen in"
+                + " the Autonomy tab did not give the train a length of 40 (MT-572)");
+
+            support.SettingsWindow.closeIfOpen();
 
             // THE AUTONOMY TAB SHOWS IT (step 3), AND RUNS NO SHORTER (FR-048)
             assertTrue(support.SettingsWindow.open(ui, train, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.AUTONOMY,

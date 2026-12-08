@@ -1093,14 +1093,15 @@ public class testEditorSurfaceRules
      * The home picker offers the train in your hand AND the one on the platform.  Adam: *"in the home locomotive
      * assignment box, 'use current' should be the train currently parked at the station.  Rename the current behavior
      * to 'use active', and add a second button for 'use current' if a train is parked there."*  Each only when its
-     * locomotive is in the list, not twice for one train.  Source-level: the picker is modal.
+     * locomotive is in the list, not twice for one train (`LocomotivePicker.shortcut`, held by the unit
+     * `testLocomotivePicker.testShortcutsAnswerARowAtOnce`).  Source-level: the picker is modal.
      *
-     * MUTATION: dropping the `names.contains` guard on either button; dropping `!useActive.equals(useParked)`.
+     * MUTATION: drop either `.shortcut(` from `promptHome`, or ask it nothing about the parked train.
      */
     @Test
     public void testTheHomePickerOffersBothTrains() throws Exception
     {
-        String picker = codeOf("static String pickLocomotive(java.awt.Component owner,");
+        String picker = codeOf("    void promptHome(TileKey tile)");
 
         assertTrue(picker.contains("btnUseParkedLocomotive"),
             "the picker offers no way to choose the train parked at the station, which is the button"
@@ -1114,21 +1115,14 @@ public class testEditorSurfaceRules
             "the old \"use current\" label is still used for the ACTIVE locomotive, which is the"
             + " naming Adam asked to have corrected - current is the train on the platform");
 
-        // NEITHER BUTTON CAN PICK WHAT THE LIST WOULD REFUSE.
-        assertTrue(picker.contains("useParked != null && names.contains(useParked)"),
-            "the parked shortcut is offered without checking the list contains that locomotive, so it"
-            + " can choose something the picker itself refuses");
-
-        assertTrue(picker.contains("useActive != null && names.contains(useActive)"),
-            "the active shortcut lost the list check it has always had");
-
-        // AND NOT TWICE FOR ONE TRAIN.
-        assertTrue(picker.contains("!useActive.equals(useParked)"),
-            "driving the locomotive you are standing at offers two buttons that do the same thing,"
-            + " which is the ordinary case rather than an edge one");
+        // BOTH ARE SHORTCUTS OF THE ONE PICKER, which offers a shortcut only for a row, once per train.
+        assertTrue(picker.contains(".shortcut(I18n.f(\"autosetup.ui.btnUseParkedLocomotive\", parked), parked)")
+            && picker.contains(".shortcut(I18n.f(\"autosetup.ui.btnUseActiveLocomotive\", driving), driving)"),
+            "the home picker's buttons are no longer the picker's shortcuts, which offer only a train in the list and"
+            + " one button for the train both driven and parked");
 
         // THE HOME DOOR SUPPLIES BOTH.
-        String home = codeOf("    void promptHome(TileKey tile)");
+        String home = picker;
 
         assertTrue(home.contains("locomotiveAt(tile)"),
             "the home dialog does not ask what is parked at this square, so its new button can never"
@@ -3502,9 +3496,8 @@ public class testEditorSurfaceRules
      * Adam: *"yes, this greyout should appear at idle and be regenerated if a placement or
      * train/track length is changed."*
      *
-     * Two gestures are driven in `ui.testTheGreyAppearsAtIdleToo`; the third, `promptTrainLength`, opens a modal, so
-     * its second half is `applyTrainLength`, driven there.  The call is read here, and the fence too, so a merge
-     * cannot bring it back.
+     * Two gestures are driven in `ui.testTheGreyAppearsAtIdleToo`; the third, a train's length, is `applyTrainLength`,
+     * driven there.  Its call is read here, and the fence too, so a merge cannot bring it back.
      */
     @Test
     public void testEveryDoorThatChangesWhatIsBlockedTellsTheDiagram() throws Exception
@@ -3525,19 +3518,6 @@ public class testEditorSurfaceRules
             + " off the locomotive every time - so the railway refuses different track the instant"
             + " this returns, with no rebuild to tell the drawing.  Adam: \"be regenerated if a"
             + " placement or train/track length is changed\"");
-
-        // AND THE DIALOG STILL GOES THROUGH IT, which is the half the behavioral test cannot see.
-        String prompt = codeOf("public void promptTrainLength(Locomotive l, MouseEvent evt)");
-
-        assertTrue(prompt.contains("applyTrainLength("),
-            "the train-length dialog no longer ends in applyTrainLength.  Everything that has to"
-            + " happen once a length is chosen lives there - the findings, the log line and the grey -"
-            + " and a door that writes the number itself gets none of it while every test of"
-            + " applyTrainLength goes on passing");
-
-        assertFalse(prompt.contains("l.setTrainLength("),
-            "promptTrainLength writes the length itself as well as calling applyTrainLength, which is"
-            + " two doors onto one field again - the shape MT-246 and OB-039 were both filed for");
 
         // AND THE PLACEMENT DOORS, which reach the marks through updateVisiblePoints.
         String gesture = codeOf("    boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)");
