@@ -169,7 +169,8 @@ public final class AutonomySetup
     /** Captions a station no square names, as the editor does; `refused` says why there was no room. */
     private static void caption(AutonomySession s, TileKey tile, boolean refused)
     {
-        String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
+        boolean none = s.getStore().isStation(tile) && !s.getLabelledStationTiles().contains(tile);
+        String why = none ? s.placeCaption(tile) : null;
         if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
     }
 

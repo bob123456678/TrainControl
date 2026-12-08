@@ -6946,12 +6946,6 @@ public class AutonomySession
         return refused;
     }
 
-    /** Whether this square is a station no square shows the name of, which gets a caption as it is named (MT-116). */
-    public boolean lacksACaption(TileKey tile)
-    {
-        return store.isStation(tile) && !getLabelledStationTiles().contains(tile);
-    }
-
     public void setStation(TileKey tile, boolean station)
     {
         // A demoted square keeps its station settings (maximum train length, caption, barred arrivals, guards, the old

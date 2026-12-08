@@ -4055,7 +4055,7 @@ public class AutonomyEditorPanel extends JPanel
     /** A station's name goes on the diagram only where it has no caption (MT-116): `placeCaption` would move one. */
     private void captionIfNone(TileKey tile)
     {
-        if (session.lacksACaption(tile)) placeLabelFor(tile);
+        if (session.getStore().isStation(tile) && !session.getLabelledStationTiles().contains(tile)) placeLabelFor(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
