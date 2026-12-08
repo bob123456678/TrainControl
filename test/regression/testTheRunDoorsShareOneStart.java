@@ -287,7 +287,9 @@ public class testTheRunDoorsShareOneStart
     {
         final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
-        assertTrue(Settle.until(() -> noThreadIn("requestReturnToHome") && !railway.isRunning(), A_RUN), notEnded);
+        // The flow's own mark, raised at the press and lowered in its finally: a stack read alone missed it mid-plan
+        assertTrue(Settle.until(() -> !ui.isAutonomyBusy() && noThreadIn("requestReturnToHome") && !railway.isRunning(),
+            A_RUN), notEnded);
 
         for (int turn = 0; turn < 2; turn++) SwingUtilities.invokeAndWait(() -> { });
 
