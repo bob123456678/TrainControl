@@ -1118,7 +1118,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Whether a guard, Unavailable while or tail pick waits for a click on the diagram, Station Settings aside for it. */
-    public boolean awaitsAPick()
+    boolean awaitsAPick()
     {
         return signalFor != null || blockingFor != null || tailFor != null;
     }
@@ -4305,7 +4305,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Shows `text` as is: a length box filters only what the user types or pastes, so a stored 123456 still shows. */
-    public static void showAsIs(javax.swing.text.JTextComponent box, String text)
+    static void showAsIs(javax.swing.text.JTextComponent box, String text)
     {
         asIs = true;
         try

@@ -26,6 +26,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.Narrowed;
 import support.Reflect;
 
 /**
@@ -572,7 +573,7 @@ public class testTheRoutesImportDoorAsksByName
 
                 final String arming = withASensor;
 
-                SwingUtilities.invokeAndWait(() -> ui[0].routeListPanel().enableOrDisableRoute(arming, true));
+                SwingUtilities.invokeAndWait(() -> Narrowed.enableOrDisableRoute(ui[0].routeListPanel(), arming, true));
 
                 // THE EDIT DELETES AND RE-ADDS THE ROUTE, so for a moment it is in the list under no name at all, and
                 // getRoute answered null.

@@ -25,6 +25,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import support.Components;
 import support.Display;
+import support.Narrowed;
 import support.Reflect;
 import support.Teardown;
 import static support.Settle.until;
@@ -1262,7 +1263,7 @@ public class testTheRouteListShowsWhatRuns
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.type("abc")))
         {
-            SwingUtilities.invokeLater(() -> ui.routeListPanel().changeRouteId(route));
+            SwingUtilities.invokeLater(() -> Narrowed.changeRouteId(ui.routeListPanel(), route));
 
             assertTrue(answering.awaitAsked(2, 10000), "Change Route ID to text did not say so: " + answering.asked());
 
@@ -1452,7 +1453,7 @@ public class testTheRouteListShowsWhatRuns
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
         {
-            ui.routeListPanel().enableOrDisableRoute(route, true);
+            Narrowed.enableOrDisableRoute(ui.routeListPanel(), route, true);
 
             assertTrue(answering.awaitAsked(1, 10000), "Enable Auto Execution on a route with no sensor said nothing");
 
@@ -1961,7 +1962,7 @@ public class testTheRouteListShowsWhatRuns
 
     private static Object pointerOver(final int x, final int y)
     {
-        return Components.onTheEventThread(() -> ui.routeListPanel().getRouteAtCursor(new java.awt.event.MouseEvent(
+        return Components.onTheEventThread(() -> Narrowed.getRouteAtCursor(ui.routeListPanel(), new java.awt.event.MouseEvent(
             routeTable(), java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
     }
 

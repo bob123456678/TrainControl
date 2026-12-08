@@ -481,6 +481,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where quotation marks typed into a name were kept when naming sensors with `Name Everything...` in the autonomy editor.
         - Routes
             - Fixed a bug where the route squares on your track diagram pages stopped working, and autonomy could go on switching the old route number, when you used `Change Route ID` on the `Routes` tab.
+            - Fixed a bug where saving in the route editor could overwrite another route when the route you were editing was deleted, or replaced by `Import Routes`, and another route took its number.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy

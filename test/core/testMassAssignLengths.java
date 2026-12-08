@@ -22,6 +22,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import support.Diagrams;
+import support.Narrowed;
 import support.Reflect;
 import support.SourceOf;
 import support.Trees;
@@ -2594,13 +2595,13 @@ public class testMassAssignLengths
     @Test
     public void testANegativeMaximumTrainLengthIsRefused() throws IOException
     {
-        assertNotNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", -3),
+        assertNotNull(Narrowed.whyNotThisNumber("maxTrainLength", -3),
             "the door takes a negative maximum, which stops the configuration loading");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", 0), "0 is any length, and is allowed");
-        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", 5), "a real maximum is allowed");
+        assertNull(Narrowed.whyNotThisNumber("maxTrainLength", 0), "0 is any length, and is allowed");
+        assertNull(Narrowed.whyNotThisNumber("maxTrainLength", 5), "a real maximum is allowed");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("priority", -3),
+        assertNull(Narrowed.whyNotThisNumber("priority", -3),
             "a negative priority is meaningful and was refused with the maximum");
 
         openBerthBehindASwitch(key(5, 1));

@@ -27,6 +27,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Mouse;
+import support.Narrowed;
 import support.Reflect;
 import support.Settle;
 
@@ -208,7 +209,7 @@ public class testTheAutoTabSaysWhyATrainWaits
             SwingUtilities.invokeAndWait(() -> railway().moveLocomotive(null,
                 railway().getLocomotiveLocation(mover).getName(), true));
 
-            SwingUtilities.invokeAndWait(() -> card.updateState(mover, late));
+            SwingUtilities.invokeAndWait(() -> Narrowed.updateState(card, mover, late));
 
             Field list = Reflect.field(AutonomyLocomotiveStatus.class, "locAvailPaths");
 
@@ -259,7 +260,7 @@ public class testTheAutoTabSaysWhyATrainWaits
                 {
                     height[0] = secondLine(card[0]).getPreferredSize().height;
 
-                    card[0].updateState(mover, paths);
+                    Narrowed.updateState(card[0], mover, paths);
 
                     height[1] = secondLine(card[0]).getPreferredSize().height;
                 }

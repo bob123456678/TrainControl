@@ -14,6 +14,7 @@ import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
+import support.Narrowed;
 import support.Reflect;
 import support.Teardown;
 import static support.Settle.until;
@@ -86,7 +87,7 @@ public class testYourOwnRoutesToggleWithoutASync
         {
             int before = syncsAskedFor();
 
-            ui.routeListPanel().enableOrDisableRoute(own, true);
+            Narrowed.enableOrDisableRoute(ui.routeListPanel(), own, true);
 
             assertTrue(until(() -> isEnabled(own), 10000), "precondition: the toggle never reached the route");
 
@@ -98,7 +99,7 @@ public class testYourOwnRoutesToggleWithoutASync
                 + " routes too, both single and bulk.\"");
 
             // THE CONTROL: a route the station carried still syncs, so a sync is something this test can see.
-            ui.routeListPanel().enableOrDisableRoute(station, true);
+            Narrowed.enableOrDisableRoute(ui.routeListPanel(), station, true);
 
             assertTrue(until(() -> syncsAskedFor() > before, 10000), "a route the Central Station carried was"
                 + " toggled and no sync was asked for, so this test cannot see a sync at all and the claim above"

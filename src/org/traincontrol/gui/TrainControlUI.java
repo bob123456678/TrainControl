@@ -2739,6 +2739,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             UIManager.getString("OptionPane.messageDialogTitle"), JOptionPane.WARNING_MESSAGE));
     }
 
+    @Override
+    public void routeDeleted(int id)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            if (this.routeEditor != null) this.routeEditor.routeDeleted(id);
+        });
+    }
+
     /** A sensor changed while the route editor may be capturing a CONDITION; throttled as repaintSwitch is. */
     @Override
     public void feedbackChanged(String name, boolean state)

@@ -62,6 +62,13 @@ public interface View
 
     /** Tells the user these files kept route `from`'s old id, not `to` (OB-579). */
     public void routeIdNotWritten(int from, int to, List<String> files);
+
+    /**
+     * Lets an open route editor forget a deleted route's id (OB-580).
+     *
+     * @param id the deleted route's id
+     */
+    public void routeDeleted(int id);
     
     /**
      * Regenerates the layout display

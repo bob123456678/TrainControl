@@ -4069,7 +4069,7 @@ public class AutonomySession
     }
 
     /** Replaces a station's entry or exit guards, by address (FR-326). */
-    public void setGuards(TileKey station, boolean entry, List<GuardSignal> guards)
+    void setGuards(TileKey station, boolean entry, List<GuardSignal> guards)
     {
         store.setGuards(station, entry, guards);
         touched();
@@ -4581,11 +4581,8 @@ public class AutonomySession
         setBarredArrivals(tile, barred);
     }
 
-    /**
-     * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
-     */
-    public static String whyNotThisNumber(String key, int value)
+    /** Why this number cannot be stored under this key, or null: maximum train length floors at 0 (`Layout.fromJSON`). */
+    private static String whyNotThisNumber(String key, int value)
     {
         if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
         return null;
