@@ -548,19 +548,7 @@ public class testAStalledCutOrHandDrivenTrain
     {
         MarklinLocomotive train = new MarklinLocomotive(model, 83, MarklinLocomotive.decoderType.MM2, "OB493 turn");
 
-        Journey j = new Journey(train, "TA", "TB", "TC");
-
-        // TB turns trains; TB2 is the other copy of its square, facing on from the side the train comes in by
-        Point tb = j.rail.getPoint("TB");
-
-        tb.setReversing(true);
-        tb.setBlock("TB square");
-        tb.setCopyFacing("E");
-
-        j.rail.createPoint("TB2", true, tb.getS88()).setBlock("TB square");
-        j.rail.getPoint("TB2").setCopyFacing("W");
-
-        j.path.get(0).setEntrySide("W");
+        Journey j = new Journey(train, "TA", "TB", "TC").turningAtTB();
 
         j.failsAt("TB");
 
@@ -693,6 +681,259 @@ public class testAStalledCutOrHandDrivenTrain
             Layout.namesOfRoad(j.path.subList(0, 1)), "the road did not survive the reload");
     }
 
+    /**
+     * Force End Autonomy while the train stands for its turn part way: it is not moving, so it stays at the turn, on
+     * the copy it now faces, and the run gives its route back.
+     * Adam: "if train was stationary, then no action is needed".
+     *
+     * MUTATION: in `Layout.executePathInternal`, drop `if (stopsAtDispatch >= this.stopsArrived) setOffAt = -1;`, and
+     * the train is recorded at TC.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndWhileATrainStandsForItsTurnLeavesItAtTheTurn() throws Exception
+    {
+        Journey j = aTurnAtTB(91, 4);
+
+        try
+        {
+            j.go().light("TB");
+
+            assertTrue(until(() -> j.reached("TB") && j.train.getSpeed() == 0, WAIT_MS), "precondition: the train "
+                + "never stood at TB for its turn");
+
+            assertEquals(forceEnd(j), Boolean.TRUE, "the forced end did not end the journey as asked");
+            j.assertNothingTaken("the forced end");
+            j.assertStandsOnlyAt("TB2", "a forced end while the train stood for its turn at TB");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Force End Autonomy as a train runs toward its turn part way: it was moving, so it arrives at its destination,
+     * even though it stops to turn after the forced end.
+     *
+     * MUTATION: in `Layout.executePathInternal`, drop `if (stopsAtDispatch >= this.stopsArrived)` before `setOffAt =
+     * -1`, and the train is left at TB2.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndBeforeATurnPartWayStillTakesTheTrainToItsDestination() throws Exception
+    {
+        Journey j = aTurnAtTB(92, 1);
+
+        try
+        {
+            assertEquals(forceEnd(j.go()), Boolean.TRUE, "the forced end did not end the journey as an arrival");
+            j.assertFreed("TC");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Force End Autonomy once a train has turned part way and driven on: it is moving again, so it arrives at its
+     * destination.
+     *
+     * MUTATION: in `Layout.executePathInternal`, drop `setOffAt = this.control.getPowerEpoch();` after the turn's
+     * resume, and the train is left at TB2.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndAfterATurnPartWayTakesTheTrainToItsDestination() throws Exception
+    {
+        Journey j = aTurnAtTB(93, 1);
+
+        try
+        {
+            j.go().light("TB").waitsOn("TC");
+
+            assertEquals(forceEnd(j), Boolean.TRUE, "the forced end did not end the journey as an arrival");
+            j.assertFreed("TC");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Force End Autonomy while a timetable entry's train is still in its departure functions: the train stays at its
+     * start, and the entry no longer reads as run, so a resumed timetable runs it.
+     *
+     * MUTATION: in `Layout.executePath`'s catch, drop `if (ttp != null && e instanceof JourneyNeverSetOff)
+     * ttp.setExecutionTime(0);`, and the entry still reads as run.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndBeforeATimetableEntrySetOffLetsItRunAgain() throws Exception
+    {
+        Journey j = aJourney(null, 94, "XA", "XB", "XC");
+
+        j.rail.setTimetable(Arrays.asList(j.entry));
+
+        try
+        {
+            j.sendHeldAtDeparture(3000);
+
+            assertEquals(forceEnd(j), Boolean.TRUE, "the forced end did not end the journey as asked");
+            j.assertNothingTaken("the forced end");
+            j.assertStandsOnlyAt("XA", "a forced end before the train set off");
+
+            assertFalse(j.entry.isExecuted(), "the entry whose train never set off still reads as run, so a resumed "
+                + "timetable skips it");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Force End Autonomy in a timetable whose entries overlap, while the first entry's train is still in its departure
+     * functions and the second's is under way: the first entry keeps its stamp, so Start Timetable goes on with the
+     * third and is not refused over the second train, which has already run its entry.
+     *
+     * MUTATION: in `Layout.executePath`'s catch, drop `&& !aLaterEntryRan(ttp)`, and Start is refused over FR330 97.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndInAnOverlappingTimetableDoesNotRunAnEntryAgain() throws Exception
+    {
+        Journey x = aJourney(null, 96, "XXA", "XXB", "XXC");
+        Journey y = aJourney(x.rail, 97, "YYA", "YYB", "YYC");
+        Journey z = aJourney(x.rail, 98, "ZZA", "ZZB", "ZZC");
+
+        x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
+
+        try
+        {
+            x.sendHeldAtDeparture(4000);
+            y.send(y.entry);
+
+            assertTrue(until(() -> y.train.getSpeed() > 0, WAIT_MS), "precondition: the second train never set off");
+
+            assertEquals(forceEnd(x), Boolean.TRUE, "the forced end did not end the first journey as asked");
+            assertEquals(y.end(), Boolean.TRUE, "the forced end did not end the second journey as an arrival");
+            x.assertStandsOnlyAt("XXA", "a forced end before the first train set off");
+            y.assertFreed("YYC");
+
+            TimetablePath refused = org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(x.rail);
+
+            assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc()
+                .getName()) + ", whose entry has already run");
+            assertEquals(x.rail.getUnfinishedTimetablePathIndex(), 2, "a resume does not go on with the third entry");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Unload before a timetable entry's train set off: the entry keeps its stamp, as before Force End Autonomy.
+     * Adam: "Keep it unchanged compared to what it was before".
+     *
+     * MUTATION: in `Layout.executePath`'s catch, `e instanceof JourneyNeverSetOff` becomes `e instanceof JourneyEnded`,
+     * and the entry no longer reads as run.
+     */
+    @Test(timeOut = 120000)
+    public void testUnloadBeforeATimetableEntrySetOffKeepsItsStamp() throws Exception
+    {
+        Journey j = aJourney(null, 99, "UUA", "UUB", "UUC");
+
+        j.rail.setTimetable(Arrays.asList(j.entry));
+        j.sendHeldAtDeparture(3000);
+
+        j.rail.stopEveryTrainWhereItIs();
+        j.rail.endTheStoppedJourneys();
+
+        assertEquals(j.end(), Boolean.TRUE, "Unload did not end the journey");
+        j.assertNothingTaken("Unload");
+        j.assertStandsOnlyAt("UUA", "Unload before the train set off");
+
+        assertTrue(j.entry.isExecuted(), "Unload cleared the entry's stamp, which it kept before");
+    }
+
+    /**
+     * Simulate: a train given its speed with the power off, then Force End Autonomy, then the power back on before its
+     * simulated travel time is up.  The forced end stopped it first, so it never moved and stays at its start.
+     *
+     * MUTATION: in `Layout.awaitTheSensor`, compare `setOffAt` with `this.control.getPowerEpoch()` instead of
+     * `this.epochAtEnd`, and the train is recorded at EC.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndJudgesASimulatedTrainByThePowerWhenTheRunEnded() throws Exception
+    {
+        Journey j = new Journey(new MarklinLocomotive(model, 95, MarklinLocomotive.decoderType.MM2, "FR330 simulated"),
+            "EA", "EB", "EC");
+
+        j.rail.setSimulate(true);
+        j.rail.setMaxDelay(4);
+        j.rail.setMinDelay(4);
+
+        // Its speed goes into a dead track
+        j.train.setCallback(Layout.CB_ROUTE_START, l -> power(false));
+
+        try
+        {
+            j.go().rail.endTheRunNow();
+
+            assertEquals(j.train.getSpeed(), 0, "precondition: the forced end did not stop the train");
+
+            power(true);
+
+            assertEquals(j.end(), Boolean.TRUE, "the forced end did not end the journey as asked");
+            j.assertNothingTaken("the forced end");
+            j.assertStandsOnlyAt("EA", "a forced end before the train moved");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /** A journey along `names` for a new train `address`, on `rail`, or on a railway of its own when null. */
+    private static Journey aJourney(Layout rail, int address, String... names) throws Exception
+    {
+        Locomotive train = new MarklinLocomotive(model, address, MarklinLocomotive.decoderType.MM2, "FR330 " + address);
+
+        return rail == null ? new Journey(train, names) : new Journey(rail, train, names);
+    }
+
+    /** A journey TA, TB, TC turning at TB, with `turnSeconds` to turn, for train `address`. */
+    private static Journey aTurnAtTB(int address, int turnSeconds) throws Exception
+    {
+        Journey j = aJourney(null, address, "TA", "TB", "TC").turningAtTB();
+
+        j.rail.setMaxDelay(turnSeconds);
+        j.rail.setMinDelay(turnSeconds);
+
+        return j;
+    }
+
+    /** The track power turned off or on as the station's echo turns it, so its epoch moves as on a real railway. */
+    private static void power(boolean on)
+    {
+        try
+        {
+            Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, on);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The power off, then Force End Autonomy's `endTheRunNow`; returns the journey's outcome once it has ended. */
+    private static Object forceEnd(Journey j) throws InterruptedException
+    {
+        power(false);
+        j.rail.endTheRunNow();
+
+        return j.end();
+    }
+
     /** A new sensor, clear. */
     private static String aSensor()
     {
@@ -712,13 +953,21 @@ public class testAStalledCutOrHandDrivenTrain
         final Layout rail;
         final List<Edge> path = new ArrayList<>();
         final Locomotive train;
+        /** The journey as a timetable entry, not yet run. */
+        final TimetablePath entry;
         final AtomicReference<Object> outcome = new AtomicReference<>();
         Thread thread;
 
         /** @param train the train, or null for a locomotive of the database, a different one for each claim */
         Journey(Locomotive train, String... names) throws Exception
         {
-            rail = new Layout(model);
+            this(new Layout(model), train, names);
+        }
+
+        /** On railway `rail`, which other journeys may share. */
+        Journey(Layout rail, Locomotive train, String... names) throws Exception
+        {
+            this.rail = rail;
             // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
             rail.setSimulate(false);
 
@@ -736,16 +985,27 @@ public class testAStalledCutOrHandDrivenTrain
             this.train.setSpeed(0);
 
             rail.getPoint(names[0]).setLocomotive(this.train);
+            entry = new TimetablePath(this.train, path, 0);
         }
 
-        /** Sends the train on its own thread; `outcome` gets the answer, or what was thrown.  Returns once it moves. */
+        /** Sends the train, as `send` does, and returns once it moves. */
         Journey go()
+        {
+            send(null);
+
+            assertTrue(until(() -> train.getSpeed() > 0, WAIT_MS), "precondition: the train never set off");
+
+            return this;
+        }
+
+        /** Sends the train on its own thread, for timetable entry `ttp` or null; `outcome` gets what it gives. */
+        void send(TimetablePath ttp)
         {
             thread = new Thread(() ->
             {
                 try
                 {
-                    outcome.set(rail.executePath(path, train, SPEED, null));
+                    outcome.set(rail.executePath(path, train, SPEED, ttp));
                 }
                 catch (RuntimeException e)
                 {
@@ -755,8 +1015,37 @@ public class testAStalledCutOrHandDrivenTrain
 
             thread.setDaemon(true);
             thread.start();
+        }
 
-            assertTrue(until(() -> train.getSpeed() > 0, WAIT_MS), "precondition: the train never set off");
+        /** Sends the train for its `entry` with its departure functions lasting `ms`; returns once they have begun. */
+        void sendHeldAtDeparture(long ms) throws InterruptedException
+        {
+            java.util.concurrent.CountDownLatch departing = new java.util.concurrent.CountDownLatch(1);
+
+            train.setCallback(Layout.CB_ROUTE_START, l ->
+            {
+                departing.countDown();
+                l.delay(ms);
+            });
+            send(entry);
+
+            assertTrue(departing.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS), "precondition: the "
+                + "journey never began its departure");
+        }
+
+        /** TB turns trains; TB2 is the other copy of its square, facing on from the side the train comes in by. */
+        Journey turningAtTB() throws Exception
+        {
+            Point tb = rail.getPoint("TB");
+
+            tb.setReversing(true);
+            tb.setBlock("TB square");
+            tb.setCopyFacing("E");
+
+            rail.createPoint("TB2", true, tb.getS88()).setBlock("TB square");
+            rail.getPoint("TB2").setCopyFacing("W");
+
+            path.get(0).setEntrySide("W");
 
             return this;
         }
