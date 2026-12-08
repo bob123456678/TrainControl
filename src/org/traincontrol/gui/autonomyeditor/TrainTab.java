@@ -404,7 +404,6 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     {
         List<String> picked = new LocomotivePicker("train.another", true).group(null, leftOut).sortedAsRead()
             .caretInFind().askOver(window, I18n.t("autosetup.ui.trainsForAnotherTitle"));
-
         if (picked != null && !picked.isEmpty()) editor.placeLocomotive(window.tile, picked.get(0));
     }
 
