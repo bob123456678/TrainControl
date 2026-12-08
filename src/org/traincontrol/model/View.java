@@ -58,6 +58,13 @@ public interface View
      * @param to the new id
      */
     public void routeRenumbered(int from, int to);
+
+    /**
+     * Lets an open route editor forget a deleted route's id (OB-580).
+     *
+     * @param id the deleted route's id
+     */
+    public void routeDeleted(int id);
     
     /**
      * Regenerates the layout display

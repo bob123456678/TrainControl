@@ -654,7 +654,7 @@ public class RouteEditorWindow extends JFrame
         if (now == null) return nameNowHeldById() != null ? "renamed" : "gone";
 
         // The name may be held by another route now: saving onto it would overwrite a stranger.
-        if (loadedId != null && now.getId() != loadedId) return nameNowHeldById() != null ? "renamed" : "gone";
+        if (loadedId == null || now.getId() != loadedId) return nameNowHeldById() != null ? "renamed" : "gone";
 
         return signatureOf(now).equals(loadedFromDatabase) ? null : "changed";
     }
@@ -664,7 +664,13 @@ public class RouteEditorWindow extends JFrame
     {
         if (loadedId != null && loadedId == from) loadedId = to;
         // On a deleted route whose id another route now takes: forgotten, so Save offers a new route
-        else if (loadedId != null && loadedId == to) loadedId = null;
+        else routeDeleted(to);
+    }
+
+    /** Follows a delete, so Save offers a new route rather than the one that takes the id next (OB-580). */
+    void routeDeleted(int id)
+    {
+        if (loadedId != null && loadedId == id) loadedId = null;
     }
 
     /**

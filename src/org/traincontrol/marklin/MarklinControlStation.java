@@ -2774,9 +2774,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
         // Disable the route so that the s88 condition stops firing
         existing.disable();
-        
-        this.deleteRoute(name);
-        
+        this.deleteRoute(name, false);
         if (!this.newRoute(trimmedNewName, id, route, s88, s88Trigger, routeEnabled, conditions))
         {
             this.logf("route.notAdded", trimmedNewName);
@@ -4211,6 +4209,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public final void deleteRoute(String name)
     {
+        this.deleteRoute(name, true);
+    }
+
+    /** `forget`: whether an open route editor lets go of the id, false for a door that adds the route back under it. */
+    private void deleteRoute(String name, boolean forget)
+    {
         // Make sure automatic execution gets disabled
         MarklinRoute r = this.routeDB.getByName(name);
         if (r != null)
@@ -4222,7 +4226,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // true and deleting a route silently instantiated one, bumping the static layoutVersion.  Asked once:
             // Unload can clear the model between two questions.
             final Layout layout = this.getAutoLayoutIfLoaded();
-
             if (layout != null)
             {
                 if (layout.getActivateRouteIDs().contains((Integer) r.getId()))
@@ -4231,9 +4234,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 }
             }
             this.routeDB.delete(r.getName());
-
             // And the tiles follow the database: see newRoute(MarklinRoute).
             rebindRouteTiles();
+            // So its Save cannot land on whichever route takes the id next (OB-580)
+            if (forget && this.view != null) this.view.routeDeleted(r.getId());
         }        
     }
     
@@ -5140,14 +5144,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // EVERY ROUTE HERE IS BUILT DISARMED (see parseRoutesFromJson); a Yes from the door turns automatic firing back
         // on below, after every route is in, for exactly the routes the file saved with it on.
         this.logf("route.deletingExisting");
-        for (MarklinRoute r : this.routeDB.getItems())
+        List<MarklinRoute> replaced = this.routeDB.getItems();
+        for (MarklinRoute r : replaced)
         {
-            this.deleteRoute(r.getName());
+            this.deleteRoute(r.getName(), false);
         }
 
         // If all read successfully, remove existing routes and update route DB
         int added = 0;
-
         for (MarklinRoute route : routes)
         {
             this.logf("route.adding", route.getName());
@@ -5160,6 +5164,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 added++;
             }
+        }
+
+        // Deleted only where the file does not bring the id back
+        for (MarklinRoute r : replaced)
+        {
+            if (!this.routeDB.hasId(r.getId()) && this.view != null) this.view.routeDeleted(r.getId());
         }
 
         // ARMED AFTER EVERY ROUTE IS IN, as Enable Auto Execution arms one: the old routes are gone, so no
