@@ -472,7 +472,7 @@ Tab icons provided by Freepik.
             - `Allowed Locomotives` and `Locomotive Exclusions` now use check boxes and a `Find` box, list the trains on this layout first, and open over `Station Settings`.
             - `Set Home Locomotive...` (Ctrl+H) now has `(none)` above a `Find` box, and Up and Down move from `Find` into the list.
             - The `Train` list on the `Train Placement` tab of `Station Settings` is now short: `(none)`, the train there and the trains already in autonomy, then `Another Locomotive...`, which opens a list with a `Find` box for the rest of your locomotives.
-            - For emergencies, such as after moving trains by hand, the `Autonomy` menu now has `Force End Autonomy...` while autonomy runs: with the track power off, it ends the run within a few seconds and records each moving train at the station it was heading to.
+            - For emergencies, such as after moving trains by hand, the `Autonomy` menu now has `Force End Autonomy...` while autonomy runs: with the track power off, it ends the run within a few seconds and records each moving train at the station it was heading to.  A timetable executed again afterwards also runs the entries whose trains had not yet set off.
         - Interface
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
         - Track Diagram
@@ -485,6 +485,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where sides and corners showed as English letters, such as E or NW-SE, in other languages when you clicked a crossing or opened a square's menu in the autonomy editor.
             - Fixed a bug where TrainControl could stop responding for a moment when the locomotive list on the `Autonomy` tab refreshed with a locomotive off the track or just after a run ended.
             - Fixed a bug where quotation marks typed into a name were kept when naming sensors with `Name Everything...` in the autonomy editor.
+            - Fixed a bug where `Execute Timetable` asked you to move a locomotive to its start when the timetable would stop before sending it, at an entry through a station with `Trains can pass through` unticked.
             - Fixed a bug where nothing visible happened when you pressed Delete, Ctrl+X or Ctrl+V over a station on the track diagram during a run.  TrainControl now says why, as its right-click menu does.
             - Fixed a bug where `Remove <name>` left the train in the autonomy setup, and `Place <name> Here` did nothing, when you right-clicked a station on the track diagram with the `Autonomy Controls` box unticked.
         - Routes
