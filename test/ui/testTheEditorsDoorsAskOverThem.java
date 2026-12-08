@@ -776,6 +776,67 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
+     * With the autonomy editor open, Change Route ID that cannot rewrite the pre-edit note logs so, naming the route
+     * ids.  An earlier, unrelated rewrite that missed is logged as one at the next Change Route ID, which rewrites the
+     * note and logs no route miss of its own (OB-579).
+     *
+     * MUTATION: leave out the note check in `AutonomyLifecycle.repairAutonomyRoute` or log the locomotive key there,
+     * say an earlier miss as the route's, or leave the earlier miss unsaid, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdLogsOnlyItsOwnMissedNoteRewrite() throws Exception
+    {
+        int id = aRoutedSquareId();
+
+        activate(id);
+        openTheEditor(true);
+
+        String name = model.getRoute(id).getName();
+        int to = aFreeLocalRouteId(), last[] = { 0 };
+        Object store = ui.getAutonomySession().getStore();
+        // The writer of a locomotive's saved value, of a turn and of a held folder's debt, with a change that applies
+        java.lang.reflect.Method rewrite = Reflect.method(store.getClass(), "rewriteTheUnfinishedEditNote",
+            java.util.function.Predicate.class);
+        List<String> said = loggedWithTheNoteReadOnly(() ->
+        {
+            renumber(name, to);
+            return Components.onTheEventThread(() -> rewrite.invoke(store,
+                (java.util.function.Predicate<?>) n -> true));
+        }, () ->
+        {
+            renumber(name, last[0] = aFreeLocalRouteId());
+            return null;
+        });
+
+        said.retainAll(Arrays.asList(I18n.f("autosetup.log.noteRepairFailed"),
+            I18n.f("autosetup.log.noteRenewalFailed"), I18n.f("autosetup.log.noteRouteRepairFailed", id, to),
+            I18n.f("autosetup.log.noteRouteRepairFailed", to, last[0])));
+        assertEquals(said, Arrays.asList(I18n.f("autosetup.log.noteRouteRepairFailed", id, to),
+            I18n.f("autosetup.log.noteRenewalFailed")), "each missed rewrite was not logged once, as its own");
+    }
+
+    /**
+     * With the autonomy editor open, a locomotive rename that cannot rewrite the pre-edit note logs so once: a later
+     * one that rewrites it logs nothing (OB-579).
+     *
+     * MUTATION: let `didTheNoteRepairFail` keep its flag, or leave out its check in `AutonomyLifecycle`'s rename
+     * repair, and this fails.
+     */
+    @Test
+    public void testARenameThatCannotRewriteThePreEditNoteLogsItOnce() throws Exception
+    {
+        openTheEditor(true);
+
+        String loc = model.getLocList().get(0), renamed = loc + " OB-579";
+        List<String> said = loggedWithTheNoteReadOnly(
+            () -> Components.onTheEventThread(() -> model.renameLoc(loc, renamed)),
+            () -> Components.onTheEventThread(() -> model.renameLoc(renamed, loc)));
+
+        said.retainAll(Collections.singletonList(I18n.f("autosetup.log.noteRepairFailed")));
+        assertEquals(said.size(), 1, "the rename's missed note rewrite was not logged once");
+    }
+
+    /**
      * Change Route ID that writes every file asks nothing more (OB-579).
      *
      * MUTATION: drop `!notWritten.isEmpty()` in `MarklinControlStation.changeRouteId`, and this fails.
@@ -1275,8 +1336,6 @@ public class testTheEditorsDoorsAskOverThem
         File pages = new File(path, "config/gleisbilder"), setup = new File(path, "config/autonomy");
         File layout = new File(path), away = new File(path + "-away");
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
         List<Answering.Question> asked;
 
         activate(id);
@@ -1284,15 +1343,13 @@ public class testTheEditorsDoorsAskOverThem
         int to = aFreeLocalRouteId();
 
         assertTrue(layout.renameTo(away), "precondition: the folder could not be taken away");
-        log.addHandler(tap);
-        try
+        try (AutoCloseable tap = logInto(logged))
         {
             whileHeld(path, () -> model.changeRouteId(name, to));
             asked = atExit(message -> Answering.press(I18n.t("ui.exitAnyway")));
         }
         finally
         {
-            log.removeHandler(tap);
             if (away.exists()) assertTrue(away.renameTo(layout), "the folder could not be put back");
         }
 
@@ -1407,6 +1464,45 @@ public class testTheEditorsDoorsAskOverThem
         {
             note.delete();
         }
+    }
+
+    /**
+     * The log while `readOnly` runs with the open autonomy editor's pre-edit note read-only, then `writable` with it
+     * writable again; neither may answer false.
+     */
+    private List<String> loggedWithTheNoteReadOnly(java.util.concurrent.Callable<Object> readOnly,
+        java.util.concurrent.Callable<Object> writable) throws Exception
+    {
+        List<String> logged = Collections.synchronizedList(new ArrayList<>());
+        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+
+        assertTrue(note.isFile() && note.setReadOnly(), "precondition: no pre-edit note to make read-only");
+        try (AutoCloseable tap = logInto(logged))
+        {
+            assertNotEquals(readOnly.call(), Boolean.FALSE, "precondition: the first step was refused");
+            Components.settle();
+            assertTrue(note.setWritable(true), "precondition: the note could not be made writable");
+            // Another line between, as the log drops a repeat of its last line
+            model.log("the note is writable again");
+            assertNotEquals(writable.call(), Boolean.FALSE, "precondition: the second step was refused");
+            Components.settle();
+        }
+        finally
+        {
+            note.setWritable(true);
+        }
+        return new ArrayList<>(logged);
+    }
+
+    /** The model's log read into `into` until closed. */
+    private static AutoCloseable logInto(List<String> into)
+    {
+        java.util.logging.Handler tap = support.LogTap.messagesInto(into);
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        log.addHandler(tap);
+
+        return () -> log.removeHandler(tap);
     }
 
     private static List<String> messagesOf(List<Answering.Question> asked)
