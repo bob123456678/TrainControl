@@ -99,9 +99,18 @@ final class RunningLayoutSync
         try
         {
             // A program's unsaved setup writes are saved and built first, as its own save does, or the fold would undo
-            // them; a save refused (a run, a window holding the setup) skips the fold, and they wait for the next save.
+            // them; where that save is refused (a run, a window holding the setup), the setup is newer than the railway.
             if (this.ui.autonomySession().holdsAProgramsWrites() && this.ui.getModel() instanceof MarklinControlStation)
-                ((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save();
+            {
+                try
+                {
+                    ((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save();
+                }
+                catch (IllegalStateException refused)
+                {
+                    this.ui.setupNewerThanTheRailway(true);
+                }
+            }
             // Each train under way on the one point it is kept at; a railway at rest keeps none
             Layout folding = this.ui.getModel().getAutoLayout();
 

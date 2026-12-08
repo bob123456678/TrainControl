@@ -4925,6 +4925,7 @@ public class AutonomySession
         Map<String, TilePorts.Side> facings = naming.facingByName();
 
         Set<TileKey> diagram = squaresOfTheDiagram();
+        Set<String> lifted = placementsOnly ? placementsStillLifted() : Collections.<String>emptySet();
 
         JSONObject points = new JSONObject();
 
@@ -4965,6 +4966,9 @@ public class AutonomySession
                     extras.put(key, point.get(key));
                 }
 
+                // A train a program took off and has not saved yet stays off
+                if (lifted.contains(nameOfPlacedLocomotive(extras.opt("loc"))))
+                    for (String key : PLACEMENT_KEYS) extras.remove(key);
                 // The facing: the copy's own where the railway says, else the naming's.
                 TilePorts.Side facing = sideNamed(point.optString(AutonomyBuilder.COPY_FACING, null));
 
@@ -7056,10 +7060,15 @@ public class AutonomySession
     /** Those `notePlacementsEdited` named since the last call that no door has placed again since, then none. */
     Set<String> takePlacementsEdited()
     {
-        Set<String> taken = new LinkedHashSet<>(placementsEdited);
-        taken.removeAll(placedLocomotives().values());
+        Set<String> taken = placementsStillLifted();
         placementsEdited.clear();
         return taken;
+    }
+    private Set<String> placementsStillLifted()
+    {
+        Set<String> lifted = new LinkedHashSet<>(placementsEdited);
+        lifted.removeAll(placedLocomotives().values());
+        return lifted;
     }
 
     /** One thing a configuration held of a locomotive the database does not have, and let go of (OB-349). */
