@@ -781,6 +781,27 @@ public class testAutonomySetup
     }
 
     /**
+     * A program's write is held for its save, which the window's folds then make first; its save, and a configuration
+     * step, which saves at once, let it go, and a read holds nothing.
+     *
+     * MUTATION: in `AutonomySetup.answer`, drop `s.programWrote = s.isDirty()` and a write is not held.
+     */
+    @Test
+    public void testAProgramsWritesAreHeldUntilItsSave() throws Exception
+    {
+        setup.getDefaultLocSpeed();
+        assertFalse(session.holdsAProgramsWrites(), "a read is held as a write");
+        setup.setDefaultLocSpeed(44);
+        assertTrue(session.holdsAProgramsWrites(), "a write is not held for the save");
+        setup.save();
+        assertFalse(session.holdsAProgramsWrites(), "the save did not let the write go");
+
+        setup.setDefaultLocSpeed(45);
+        setup.saveConfigurationAs("Copy");
+        assertFalse(session.holdsAProgramsWrites(), "Save As, saved at once, still holds the write");
+    }
+
+    /**
      * A page is named as the track diagram names it; one it does not have is refused with the diagram's own sentence.
      *
      * MUTATION: in `AutonomySetup.page`, return the name unchecked and the unknown page reads as enabled.

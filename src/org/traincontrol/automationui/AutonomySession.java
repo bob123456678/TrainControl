@@ -60,6 +60,8 @@ public class AutonomySession
     volatile GraphReducer reducer;
 
     boolean dirty = false;
+    /** Whether a program's writes through `AutonomySetup` wait for its save; set and cleared there. */
+    volatile boolean programWrote;
 
     private final SessionImport sessionImport = new SessionImport(this);
 
@@ -91,6 +93,11 @@ public class AutonomySession
     public boolean isDirty()
     {
         return dirty;
+    }
+    /** Whether a program's setup writes wait for its save: a fold of the railway must save them first. */
+    public boolean holdsAProgramsWrites()
+    {
+        return programWrote;
     }
 
     /** A page was renamed since these LayoutDiagrams were handed over: `captureFromLayout` refuses until `open`. */

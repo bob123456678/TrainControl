@@ -8,6 +8,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -97,6 +98,10 @@ final class RunningLayoutSync
         // the flag.
         try
         {
+            // A program's unsaved setup writes are saved and built first, as its own save does, or the fold would undo
+            // them; a save refused (a run, a window holding the setup) skips the fold, and they wait for the next save.
+            if (this.ui.autonomySession().holdsAProgramsWrites() && this.ui.getModel() instanceof MarklinControlStation)
+                ((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save();
             // Each train under way on the one point it is kept at; a railway at rest keeps none
             Layout folding = this.ui.getModel().getAutoLayout();
 
