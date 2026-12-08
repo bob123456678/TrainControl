@@ -747,26 +747,25 @@ public class testAutonomySetup
 
     /**
      * A configuration step first saves what the program changed and has not saved, as `save` does, so the window
-     * builds it before the step folds the railway: a setting written alone counts, and a saved setup is not saved again.
+     * builds it before the step folds the railway: a Clear Locomotives reaches the save, trains named, before Export.
+     * A saved setup is not saved again.
      *
-     * MUTATION: in `AutonomySession.putGlobal`, leave the setup marked saved and Export saves nothing first.
+     * MUTATION: in `AutonomySetup.saveFirst`, skip the save and Export saves nothing first.
      */
     @Test
     public void testAConfigurationStepSavesTheUnsavedChangesFirst() throws Exception
     {
         File file = new File(folder, "main.json");
 
+        session.placeLocomotive(ashby, "BR 111");
         session.save();
-        setup.exportConfiguration("Main", file);
+        setup.saveConfigurationAs("Copy");
         assertEquals(host.saves, 0, "a saved setup was saved again");
 
-        setup.setDefaultLocSpeed(41);
+        assertEquals(setup.clearEveryPlacement(), 1);
         setup.exportConfiguration("Main", file);
-        assertEquals(host.saves, 1, "Export did not save the speed first");
-
-        setup.setMaxActiveTrains(2);
-        setup.saveConfigurationAs("Copy");
-        assertEquals(host.saves, 2, "Save As did not save the active train limit first");
+        assertEquals(host.saves, 1, "Export did not save the clear first");
+        assertEquals(host.lifted, Collections.singleton("BR 111"), "the save before Export did not name the train");
     }
 
     /**

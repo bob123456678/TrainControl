@@ -5444,7 +5444,6 @@ public class AutonomySession
         JSONObject configuration = activeConfiguration();
         if (configuration == null) return false;
         storedGlobals(configuration).put(key, value);
-        dirty = true;
         return true;
     }
 
