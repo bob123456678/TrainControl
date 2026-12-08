@@ -409,6 +409,30 @@ public final class StationDoors
         return Components.find(root, javax.swing.JPanel.class, panel -> PICKER.equals(panel.getClass().getName()));
     }
 
+    /** Waits for the locomotive picker, then presses `train`'s row in it and OK, for a door whose other questions wait. */
+    public static void answerThePicker(String train)
+    {
+        java.util.function.Supplier<java.awt.Container> showing = () ->
+        {
+            for (java.awt.Window w : java.awt.Window.getWindows()) if (w.isShowing() && picker(w) != null) return picker(w);
+            return null;
+        };
+
+        Assert.assertTrue(Components.waitFor(() -> Components.onTheEventThread(showing::get) != null, 10000),
+            "no locomotive picker opened");
+
+        Components.onTheEventThread(() ->
+        {
+            java.awt.Container picker = showing.get();
+
+            Components.find(picker, AbstractButton.class, b -> String.valueOf(b.getName()).endsWith(".train." + train)).doClick();
+            Components.find(SwingUtilities.getWindowAncestor(picker), javax.swing.JButton.class,
+                b -> String.valueOf(b.getName()).endsWith(".ok")).doClick();
+
+            return null;
+        });
+    }
+
     /** Ticks the locomotive picker's rows (OB-574) that `row` takes, by name, and unticks the rest. */
     public static void tickRows(Component picker, java.util.function.Predicate<String> row)
     {
