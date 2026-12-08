@@ -17229,7 +17229,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     // However the run ends (Graceful Stop, Force End, a program's stop), or nothing
                                     // started
                                     giveBackOnceItRests(starting, ran);
-
                                     // Said, not only logged, once the buttons are back; not where the railway gave up
                                     // on a train, which says so itself, nor where the operator stopped it.
                                     if (!ran && starting.isValid() && !this.gracefulStopRequested)
