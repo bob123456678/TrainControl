@@ -4901,9 +4901,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
-        public boolean editorOpen()
+        public String whyAnEditHoldsTheSetup()
         {
-            return ui != null && ui.anEditorIsOpenOrOnItsWay();
+            return ui == null ? null : org.traincontrol.gui.RunGates.whyEditingHoldsARun(ui);
         }
 
         @Override
@@ -4935,7 +4935,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         public void foldTheRailway()
         {
             // The railway is read on this thread; never on a busy event thread, where the saved settings stand (OB-192)
-            if (ui == null || editorOpen() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
+            if (ui == null || ui.anEditorIsOpenOrOnItsWay() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
                 return;
             Layout railway = getAutoLayoutIfLoaded();
             String settings = ui.settingsAtRest(railway);
@@ -4973,6 +4973,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
         public void configurationDeleted()
         {
             if (ui != null) ui.autonomySetupDeleted();
+        }
+        @Override
+        public void configurationsChanged()
+        {
+            if (ui != null && ui.getAutonomyViewerPanel() != null) ui.getAutonomyViewerPanel().refresh();
         }
         @Override
         public boolean load(String name, boolean imported)

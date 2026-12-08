@@ -38,8 +38,8 @@ public final class AutonomySetup
     /** The window's answers, or a station's alone without one. */
     public interface Host
     {
-        /** Whether the autonomy editor is open or on its way. */
-        boolean editorOpen();
+        /** Why a setup edit in progress holds every write, as it holds a run (the window's run gate), or null. */
+        String whyAnEditHoldsTheSetup();
 
         /** Whether a run holds the setup. */
         boolean running();
@@ -79,6 +79,10 @@ public final class AutonomySetup
         default void configurationDeleted()
         {
         }
+        /** After each configuration step: the window shows the configurations as they are now. */
+        default void configurationsChanged()
+        {
+        }
         /** Inside `write`: loads a configuration quietly, as the Autonomy tab's choice; false without a window. */
         default boolean load(String name, boolean imported)
         {
@@ -108,10 +112,11 @@ public final class AutonomySetup
         this.host = host;
     }
 
-    /** The session, refused while the editor is open or a run holds the setup. */
+    /** The session, refused while a setup edit is in progress or a run holds the setup. */
     private AutonomySession editable()
     {
-        if (host.editorOpen()) throw new IllegalStateException(I18n.t("autosetup.ui.menuEditorOpen"));
+        String editing = host.whyAnEditHoldsTheSetup();
+        if (editing != null) throw new IllegalStateException(editing);
         if (host.running()) throw new IllegalStateException(I18n.t("ui.main.errorNoEditsWhileRunning"));
         return sessions.get();
     }
@@ -694,6 +699,10 @@ public final class AutonomySetup
                     refuse(AutonomyCompanionStore.nameRefused(e, named, null));
                     throw new UncheckedIOException(e);
                 }
+                finally
+                {
+                    host.configurationsChanged();
+                }
             });
         }
         catch (UncheckedIOException e)
@@ -878,7 +887,7 @@ public final class AutonomySetup
 
     private void putGlobal(String key, Check<?> check)
     {
-        editable();
+        host.write(this::editable);
         host.foldTheRailway();
         Object value = checked(check);
         if (!answer(s -> s.putGlobal(key, value))) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
@@ -1016,7 +1025,7 @@ public final class AutonomySetup
     /** Sets whether a route holds all its track until it finishes; switching it off is checked only with a window. */
     public void setAtomicRoutes(boolean atomic)
     {
-        editable();
+        host.write(this::editable);
         if (!atomic) refuse(host.write(host::whyNonAtomicRoutesAreRefused));
         putGlobal("atomicRoutes", layout -> atomic);
     }

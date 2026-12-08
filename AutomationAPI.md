@@ -33,7 +33,7 @@ setup.save();
 ```
 
 * A station is named as the editor shows it.  Case and spaces around the name are ignored.
-* Reading always works.  A change, and `save`, throw an `IllegalStateException` while the editor is open or a run holds the setup.  A bad value, or an unknown station or locomotive, throws an `IllegalArgumentException`.  Both carry the editor's own message.
+* Reading always works.  A change, and `save`, throw an `IllegalStateException` while the editor or the track diagram's `Station Settings` is open, while `Locomotive Settings` holds unsaved changes on its `Autonomy` tab, or while a run holds the setup.  A bad value, or an unknown station or locomotive, throws an `IllegalArgumentException`.  Both carry the editor's own message.
 * The setup does not ask the editor's follow-up questions, such as whether to move a home or a warning that trains are shut out.  Check with the getters first.
 * With the window open, the setup is the window's own, and `save` rebuilds the running railway from it.  A setup you keep follows the window: after the pages are read again, another layout is loaded or the configuration is unloaded, its calls go to the window's setup as it is then, and throw an `IllegalStateException` while the window has none.  A `Station` you keep follows its name the same way, and throws an `IllegalStateException` where no square, or two, then have that name.  Without a window, each `getAutonomySetup` reads it from the local layout folder the station loaded its pages from, and a setup you keep stays on that layout, so get it again after loading another; `save` only writes it.  Where the pages did not come from a local folder, `getAutonomySetup` throws an `IllegalStateException`.
 * Getting the setup opens it where it is not open yet, and opening a setup from an older version may save it at once, as the editor does when it opens it: the squares brought to the way their arrows run, and old station labels moved into the setup.  Apart from that, only `save` writes the file.
@@ -47,6 +47,7 @@ setup.save();
 ```java
 System.out.println(setup.getConfigurationNames() + ", in use: " + setup.getActiveConfiguration());
 setup.saveConfigurationAs("Weekend");
+setup.newConfiguration("Blank");
 setup.renameConfiguration("Weekend", "Sunday");
 setup.exportConfiguration("Sunday", new File("Sunday.json"));
 setup.deleteConfiguration("Sunday");

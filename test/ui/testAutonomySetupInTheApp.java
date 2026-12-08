@@ -19,9 +19,12 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Answering;
 import support.Components;
 import support.Narrowed;
 import support.Reflect;
@@ -122,6 +125,87 @@ public class testAutonomySetupInTheApp
         {
             setup.renameConfiguration(running + " by API", running);
         }
+    }
+
+    /**
+     * After a rename through the setup, the Autonomy menu's Save As copies the configuration the window runs, under its
+     * new name: the Autonomy tab, whose steps the menu's are, shows the configurations as they are after each step.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.configurationsChanged`, do nothing and Save As copies a configuration
+     * that is gone: an empty one.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMenusSaveAsCopiesTheRealConfigurationAfterARename() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+        AutonomyConfigurationsPanel tab = ui.getAutonomyViewerPanel();
+        String prompt = I18n.t("autosetup.ui.promptConfigurationName");
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.renameConfiguration(running, running + " renamed");
+
+        String copy = running + " menu copy";
+
+        try (Answering answering = Answering.start(asked -> asked.equals(prompt) ? Answering.type(copy) : null))
+        {
+            SwingUtilities.invokeLater(tab::saveAs);
+            assertTrue(answering.awaitAsked(1, 10000), "Save As asked for no name");
+            Components.settle();
+
+            AutonomySession session = ui.getAutonomySession();
+            assertTrue(setup.getConfigurationNames().contains(copy), "Save As made no copy");
+            assertEquals(Components.onTheEventThread(() -> session.getStore().getConfiguration(copy).length()),
+                Components.onTheEventThread(() -> session.getStore().getConfiguration(running + " renamed").length()),
+                "Save As did not copy the configuration the window runs");
+        }
+        finally
+        {
+            if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+            setup.renameConfiguration(running + " renamed", running);
+        }
+    }
+
+    /**
+     * A write waits while the track diagram's Station Settings is open, with the sentence a run is refused with there:
+     * the window counts it a setup edit in progress, as it counts the editor.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.whyAnEditHoldsTheSetup`, answer only for the editor and the write
+     * goes through under the open window.
+     */
+    @Test(timeOut = 120000)
+    public void testWritesWaitForTheDiagramsStationSettings() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+        AutonomySession session = ui.getAutonomySession();
+        TileKey tile = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainC"));
+
+        assertNotNull(Components.onTheEventThread(() -> ui.stationSettingsItem(tile)), "precondition: the diagram offers it");
+        AutonomyEditorPanel menus = (AutonomyEditorPanel) Reflect.get(TrainControlUI.class, ui, "autonomyTileMenus");
+        Components.onTheEventThread(() -> menus.openStationSettings(tile));
+        Components.settle();
+
+        try
+        {
+            assertNotNull(menus.stationSettingsWindow(), "precondition: Station Settings is open");
+            c.setPriority(was + 5);
+            fail("a write went through under the open Station Settings");
+        }
+        catch (IllegalStateException e)
+        {
+            assertEquals(e.getMessage(), I18n.t("autosetup.ui.errorStationSettingsOpen"));
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                menus.closeStationWindows();
+                return null;
+            });
+        }
+
+        assertEquals(c.getPriority(), was, "a refused write was written");
     }
 
     /**

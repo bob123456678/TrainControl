@@ -98,6 +98,9 @@ public final class ConfigureAutonomy
         File file = File.createTempFile("Sunday", ".json");
         again.exportConfiguration("Sunday", file);
         said.add("in use: " + again.getActiveConfiguration() + ", exported: " + (file.length() > 0));
+        again.newConfiguration("Blank");
+        said.add("new, in use: " + again.getActiveConfiguration() + ", trains on it: " + again.clearEveryPlacement());
+        again.deleteConfiguration("Blank");
         again.deleteConfiguration("Sunday");
 
         // The file read back in under another name, which nothing running makes the one in use; then every train off

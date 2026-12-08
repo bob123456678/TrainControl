@@ -244,6 +244,7 @@ public class testTheApiExamplesRun
             "captions removed: 1, shown again: true",
             "opened both ways: 41, homes cleared: 0, homes from placed trains: 4, lengths cleared: 6",
             "in use: Sunday, exported: true",
+            "new, in use: Blank, trains on it: 0",
             "imported, in use: Monday, trains taken off: 4",
             "configurations: [Main], in use: Main");
     }

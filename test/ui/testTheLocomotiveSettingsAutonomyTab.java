@@ -9,6 +9,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 import static org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -339,11 +340,12 @@ public class testTheLocomotiveSettingsAutonomyTab
     /**
      * No run starts while Locomotive Settings holds unsaved Autonomy tab typing (Adam: "Refuse a run while Locomotive
      * Settings has unsaved Autonomy-tab changes"): Start Autonomous Operation, Execute Timetable, Return Home and Start's
-     * second look each say to save or cancel it.  Canceled, saved, typed on another tab only, or given up for the Add
-     * Locomotive form, it holds no run.
+     * second look each say to save or cancel it, and a program's setup write is refused with the same words.  Canceled,
+     * saved, typed on another tab only, or given up for the Add Locomotive form, it holds no run.
      *
      * MUTATION: drop the Locomotive Settings half of `RunGates.whyEditingHoldsARun`, or `!adding` from
-     * `LocomotiveSettingsWindow.holdsUnsavedAutonomyWork`, and this fails.
+     * `LocomotiveSettingsWindow.holdsUnsavedAutonomyWork`, or have `MarklinControlStation.SetupHost.whyAnEditHoldsTheSetup`
+     * answer only for the editor, and this fails.
      */
     @Test
     public void testNoRunStartsOverUnsavedAutonomyTabTyping() throws Exception
@@ -359,6 +361,8 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
                 java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
+            assertEquals(expectThrows(IllegalStateException.class, () -> model.getAutonomySetup().setDefaultLocSpeed(41))
+                .getMessage(), saveFirst, "a program's write went past the unsaved typing");
 
             SettingsWindow.cancelDiscarding();
             assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");

@@ -7036,14 +7036,15 @@ public class AutonomySession
 
     /** Locomotives a program took off the setup since the last save, for that save's rebuild to leave off. */
     private final Set<String> placementsEdited = new LinkedHashSet<>();
-    public void notePlacementsEdited(Collection<String> names)
+    void notePlacementsEdited(Collection<String> names)
     {
         placementsEdited.addAll(names);
     }
-    /** The locomotives `notePlacementsEdited` named since the last call, then none. */
-    public Set<String> takePlacementsEdited()
+    /** Those `notePlacementsEdited` named since the last call that no door has placed again since, then none. */
+    Set<String> takePlacementsEdited()
     {
         Set<String> taken = new LinkedHashSet<>(placementsEdited);
+        taken.removeAll(placedLocomotives().values());
         placementsEdited.clear();
         return taken;
     }
@@ -7233,7 +7234,7 @@ public class AutonomySession
 
         for (String line : lines) entry.append("\n  ").append(line);
 
-        return entry.toString().replace(' ', ' ');
+        return entry.toString().replace('\u00A0', ' ');
     }
 
     /**
