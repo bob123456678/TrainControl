@@ -531,7 +531,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
      * With Grayed-out Icons unticked, a switched-off link stays drawn: it is track the user turned off, not a square
      * autonomy cannot use (FR-197).
      *
-     * MUTATION: leave `isIgnored(tile)` out of the left-empty test in `AutonomyEditorPanel.annotationFor`, and this fails.
+     * MUTATION: leave `session.ignores(tile)` out of the left-empty test in `AutonomyEditorPanel.annotationFor`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testASwitchedOffLinkStaysDrawnUnticked() throws Exception

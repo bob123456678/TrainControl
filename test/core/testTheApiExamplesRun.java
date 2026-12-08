@@ -243,6 +243,10 @@ public class testTheApiExamplesRun
             "maximum lengths cleared: 1, BottomMainC now 0",
             "captions removed: 1, shown again: true",
             "opened both ways: 41, homes cleared: 0, homes from placed trains: 4, lengths cleared: 6",
+            "links: 4, To the bottom pairs with 2 - Bottom 10,9",
+            "one-way squares: 7, BottomMainC departs [W]",
+            "lengths given: 62, steps left: 0",
+            "paused: [Example train]",
             "in use: Sunday, exported: true",
             "new, in use: Blank, trains on it: 0",
             "imported, in use: Monday, trains taken off: 4",
@@ -268,7 +272,11 @@ public class testTheApiExamplesRun
             "still running after stop: false",
             "the train stands at: Platform B",
             "journeys run by the train: 1",
-            "the layout's callback heard of changes: true");
+            "the layout's callback heard of changes: true",
+            "timetable: Example train from Platform A to Platform B",
+            "delay 5 s, first not yet run: 0",
+            "entry deleted: true, entries left: 0",
+            "entries after Clear: 0");
     }
 
     /**

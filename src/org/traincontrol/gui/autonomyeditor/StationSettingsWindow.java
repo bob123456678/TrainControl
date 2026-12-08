@@ -1826,14 +1826,11 @@ public final class StationSettingsWindow extends StationWindowBase
 
             Direction current = TileGraph.inForce(session.directionAsDrawn(tile, entry.getKey()), route);
 
-            Direction only = end == route.getA() ? Direction.TOWARD_B : end == route.getB() ? Direction.TOWARD_A : null;
+            Direction forced = session.departForced(tile, entry.getKey());
 
-            // Grayed only where that one way is open: an old arrow shutting it stays to be changed
-            boolean forced = only != null && (current == Direction.BOTH || current == only);
-
-            if (forced)
+            if (forced != null)
             {
-                current = only;
+                current = forced;
                 why = I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side" + end.name()));
             }
 
@@ -1842,7 +1839,7 @@ public final class StationSettingsWindow extends StationWindowBase
                     labels.toArray(new String[0]));
 
             choice.setName("station.depart." + y);
-            choice.setEnabled(live && carries && !forced);
+            choice.setEnabled(live && carries && forced == null);
 
             // Closed, from an older version, shows as no pick: the list only offers ways to leave (D144)
             choice.setSelectedIndex(answers.indexOf(current));

@@ -54,7 +54,7 @@ setup.exportConfiguration("Sunday", new File("Sunday.json"));
 setup.deleteConfiguration("Sunday");
 ```
 
-`importConfiguration` brings in a file the tab's `Export` wrote as a new configuration, as the tab's `Import` does, and returns how many settings it filled in.  Locomotives your database does not have are left out, and what the import has to say goes to the log.  While the window runs a configuration, that one is loaded again; otherwise the import becomes the one in use.  A name another configuration has is refused, and so is an `autonomy.json` from an older version: import that one on the `Autonomy` tab.  `setActiveConfiguration` chooses the configuration in use, as choosing it on the tab does.  With the window open it is loaded and runs, and one that cannot be built is refused while the one before stays in use; without the window, the next start loads it.
+`importConfiguration` brings in a file the tab's `Export` wrote as a new configuration, as the tab's `Import` does, and returns how many settings it filled in.  Locomotives your database does not have are left out, and what the import has to say goes to the log.  While the window runs a configuration, that one is loaded again; otherwise the import becomes the one in use.  A name another configuration has is refused, and so is an `autonomy.json` from an older version: import that one with `Autonomy` > `Manage Configurations` > `Import...` in the menu bar.  `setActiveConfiguration` chooses the configuration in use, as choosing it on the tab does.  With the window open it is loaded and runs, and one that cannot be built is refused while the one before stays in use; without the window, the next start loads it.
 
 ```java
 int filled = setup.importConfiguration("Monday", new File("Sunday.json"));
@@ -96,6 +96,64 @@ setup.clearEveryPlacement();    // then every train off the setup
 setup.save();
 ```
 
+### Links, One-Way Run, May depart, lengths and pausing
+
+*Since v3.1.7.*  A square that is not a station is named as the editor's messages show it: the page, a space, then the square's column and row, such as `"1 - Main 14,5"`.  `getLinks()` lists every link and tunnel that way.  A link is named, switched off and on (its partner follows), paired and unpaired as its right-click menu does it.  `pairLinks` pairs a link only with a link, and a tunnel only with a tunnel on its own page, as `Pair with a Link...` offers them; pairing switches both on.  A square with no link, or a name in another form, is refused.
+
+```java
+String link = "1 - Main 14,5";
+setup.setLinkName(link, "To the bottom");
+System.out.println(setup.getLinks() + ", paired with " + setup.getLinkPartner(link));
+setup.setLinkUsed(link, false);    // autonomy leaves this link and its partner alone
+setup.unpairLink("1 - Main 0,0");
+setup.pairLinks("1 - Main 0,0", "1 - Main 3,6");
+setup.save();
+```
+
+`setOneWayRun(from, to)` is the editor's `One-Way Run`: trains may run along the track joining the two squares only from the first toward the second.  It returns how many squares changed, and is refused where the first square is one autonomy ignores, where both are the same square, or where no track joins them.  A station's `May depart` is set per road: `getRoads()` lists its roads by their two compass ends, and `setDepartToward` takes a road's two ends and the end trains leave by, or `null` for both ways.  A road whose track runs out one way stays as it is, refused with the window's reason.
+
+```java
+setup.setOneWayRun("1 - Main 21,14", "1 - Main 17,14");
+AutonomySetup.Station c = setup.station("BottomMainC");
+for (List<Side> road : c.getRoads()) System.out.println(road + " departs " + c.getDepartToward(road.get(0), road.get(1)));
+c.setDepartToward(Side.E, Side.W, null);   // both ways again
+setup.save();
+```
+
+`getPiecesNeedingALength(page)` gives the steps of `Mass Assign Lengths` on a page, in its order: each piece of track with no length (`TRACK`, with the squares it runs from and to), then the page's switches together (`SWITCHES`), then its crossings (`CROSSINGS`).  `setLength` answers a step as the editor's prompt does: a piece's whole length is shared over its squares, and switches and crossings each get the length.  0 is an answer: track of no length.  It returns false for a piece measured meanwhile.
+
+```java
+for (AutonomySetup.Piece piece : setup.getPiecesNeedingALength("1 - Main"))
+{
+    piece.setLength(piece.getKind() == AutonomySetup.PieceKind.TRACK ? 10 : 3);
+}
+setup.save();
+```
+
+`setLocomotiveActive` pauses a train or sets it going, as its `Is Active` tick does, and is saved as the tick saves it.  Unlike every other change it is allowed while a run holds the setup: the train is paused or set going in the run, as with the tick.  An open editor still refuses it.  `getPausedLocomotives()` lists the trains the configuration in use pauses.
+
+```java
+setup.setLocomotiveActive("BR 111", false);
+System.out.println(setup.getPausedLocomotives());
+setup.setLocomotiveActive("BR 111", true);
+```
+
+### The timetable
+
+The timetable is not part of the setup: it belongs to the running railway, `data.getAutoLayout()`, and the existing `Layout` calls change it as the `Timetable` tab does.  `getTimetable()` lists the entries.  An entry's `setSecondsToNext` sets its delay, in milliseconds despite its name: how long after the entry before it starts this one starts.  The first entry a run sends never waits.  `resetTimetable()` is `Restart`, and `removeTimetableEntry(index, entry)` is `Delete Entry` (it removes the entry only if that row still holds it).  `emptyTimetable()` empties the railway's list only.  The tab's `Clear` also empties, at once, the copy the configuration in use keeps; after `emptyTimetable()` that copy stays until the railway's settings are next saved into it, and a railway rebuilt from the configuration before then (after a page is left out, for example) has the old entries back.  The tab refuses these while a run holds the railway, so call them only when nothing runs.  [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java) records a timetable and changes it.
+
+```java
+Layout railway = data.getAutoLayout();
+for (TimetablePath entry : railway.getTimetable())
+{
+    System.out.println(entry.getLoc().getName() + ": " + entry.getStartName() + " to " + entry.getEndName());
+}
+TimetablePath second = railway.getTimetable().get(1);
+second.setSecondsToNext(30000);    // start 30 seconds after the first entry starts
+railway.resetTimetable();
+railway.removeTimetableEntry(1, second);
+```
+
 Beyond its GUI, the TrainControl software can be used to programmatically control your Marklin layout, and even fully automate it.  This means that you can specify exactly how and when you want your trains, switches, signals, and accessories to behave.
 
 There are three types of automation described on this page:
@@ -122,9 +180,9 @@ Besides the program above, the folder [`test/examples`](test/examples) holds sev
 * [`DriveALocomotive`](test/examples/DriveALocomotive.java): sets direction, speed, lights and other functions of one locomotive, and keeps and restores its favorite settings.
 * [`SwitchesSignalsAndSensors`](test/examples/SwitchesSignalsAndSensors.java): sets switches and signals by name and by address, reads sensors, and stores and runs a route.
 * [`BuildAGraph`](test/examples/BuildAGraph.java): builds the two-station layout below in code, asks it questions, changes it, and saves and reloads it.
-* [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java): lets the layout drive a train, and shows where the train started, which sensors it passed and when it arrived.
+* [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java): lets the layout drive a train, and shows where the train started, which sensors it passed and when it arrived; then changes the timetable the run recorded.
 * [`ReactToEvents`](test/examples/ReactToEvents.java): switches something when a train trips a sensor, starts a stored route from a sensor, and counts the commands the program sends.
-* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back; then renames a station, leaves a page out and back in, uses the editor's bulk tools, and copies, renames, exports, imports, chooses and deletes a configuration.
+* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back; then renames a station, leaves a page out and back in, uses the editor's bulk tools, names a link, makes a One-Way Run, sets May depart, gives lengths with Mass Assign Lengths and pauses a train, and copies, renames, exports, imports, chooses and deletes a configuration.
 
 Each program has a `run` method that takes the station as its only argument, so you can hand it your own.  Its `main` method uses a simulated station that sends nothing, so running one by itself is safe.  To use one on your railway, call `run` with the station you get from `MarklinControlStation.init("192.168.1.10", false, false, true, false)`, with your Central Station's address in place of the sample one.  Caution: the examples' graph, sensors, switch and signal addresses and the "Example train" are invented, so on a real railway replace them with your own track's first.  Run as they are, they drive whatever decoder answers to the address, throw those switch addresses and, in `KnowYourStation`, cut the track power.
 

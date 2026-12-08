@@ -1170,4 +1170,38 @@ public class testAutonomySetupInTheApp
             return null;
         });
     }
+
+    /**
+     * Pausing a train through the setup while a run holds it is the window's Is Active door (D423): the train is paused
+     * in the run rather than refused, and set going again; an editor on its way refuses it with the window's sentence.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.setActive`, record the setup alone with the window too, and the train
+     * in the run is not paused.
+     */
+    @Test
+    public void testPausingATrainDuringARunIsTheWindowsIsActive() throws Exception
+    {
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        AutonomySetup setup = model.getAutonomySetup();
+        flag("stagingFlowActive", true);
+
+        try
+        {
+            setup.setLocomotiveActive(TRAIN, false);
+            assertTrue(model.getLocByName(TRAIN).isAutonomyPaused(), "the train in the run was not paused");
+            setup.setLocomotiveActive(TRAIN, true);
+            assertFalse(model.getLocByName(TRAIN).isAutonomyPaused(), "the train was not set going");
+
+            flag("editorOnItsWay", true);
+            assertEquals(expectThrows(IllegalStateException.class, () -> setup.setLocomotiveActive(TRAIN, false)).getMessage(),
+                I18n.t("autosetup.ui.menuEditorOpen"));
+            assertFalse(model.getLocByName(TRAIN).isAutonomyPaused(), "the refused pause paused it");
+        }
+        finally
+        {
+            flag("editorOnItsWay", false);
+            flag("stagingFlowActive", false);
+            model.deleteLoc(TRAIN);
+        }
+    }
 }

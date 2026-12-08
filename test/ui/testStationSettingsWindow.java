@@ -4944,7 +4944,7 @@ public class testStationSettingsWindow
      * shows that way and says why (Adam: "can be set except when a one direction run is forced, such as a terminus").
      * An old arrow shutting that one way leaves it live, so the arrow can be changed.
      *
-     * MUTATION: drop `deadEndSide` from `StationSettingsWindow.fillDepart`, and this fails.
+     * MUTATION: have `AutonomySession.departForced` return null, and this fails.
      */
     @Test(timeOut = 120000)
     public void testMayDepartIsGrayAtATrackEndAndShowsTheOnlyWayOut() throws Exception
