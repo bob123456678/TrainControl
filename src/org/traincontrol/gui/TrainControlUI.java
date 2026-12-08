@@ -17031,48 +17031,23 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                // Not non-atomic over a railway that could release track under a train: this door never goes near
-                // Start, and a train length cleared since the checkbox was unticked would go unnoticed. After every
-                // refusal above, since this gate writes the setting, and with no editor come since the press.
-                if (refusedForAnEditorOnItsWay())
-                {
-                    this.executeTimetable.setEnabled(true);
-                    return;
-                }
-
-                // A failing gate stops the run and gives the button back, as at Start and Return Home.
-                try
-                {
-                    keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
-                }
-                catch (RuntimeException gate)
-                {
-                    this.model.log(gate);
-
-                    this.executeTimetable.setEnabled(true);
-                    return;
-                }
-
                 // Capture is left as the operator set it: forcing it off guarded against a run appending to the list
                 // being walked, which `addTimetableEntry` handles for both entrances.
 
                 // The railway, asked once (Unload during the run empties the model), its stops counted before Graceful
-                // Stop is offered (OB-565), and claimed in one step with its own check: another door may have claimed
-                // it since the one above.
+                // Stop is offered (OB-565), then claimed past the gate after every refusal above.
                 final Layout running = this.model.getAutoLayout();
                 final int stopsAtPress = running.stopsOrdered();
                 final int gracefulAtPress = running.gracefulStops();
-                final int claim = running.claimTheRun(false);
+                final int claim = claimTheRunPastTheGate(running, dialogParent(), false);
                 if (claim == 0)
                 {
-                    JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
                     this.executeTimetable.setEnabled(true);
                     return;
                 }
 
                 // Grayed in the turn the run is claimed, so a click meanwhile does nothing (MT-1168); the tooltip says
                 // trains are moving until refreshReturnHomeButton puts the real answer back on completion.
-                this.startAutonomy.setEnabled(false);
                 this.disableReturnHome(this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
                 new Thread(() ->
                     {
@@ -17096,24 +17071,55 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         : I18n.f("autolayout.ui.errorTimetableStopped", stoppedAt + 1)));
                         }
 
-                        javax.swing.SwingUtilities.invokeLater(() ->
-                            {
-                                this.executeTimetable.setEnabled(true);
-                                if (ours) this.startAutonomy.setEnabled(true);
-                                this.returnHomeController.refreshReturnHomeButton();
-
-                                if (ours) this.gracefulStop.setEnabled(false);
-
-                                refreshWhatWaitsForTheTrains();
-                            });
+                        javax.swing.SwingUtilities.invokeLater(() -> giveBackTheRunButtons(ours));
                         }).start();
-
-                        this.gracefulStop.setEnabled(true);
 
                         // grayed with Graceful Stop offered, before the timetable's thread is counted
                         refreshWhatWaitsForTheTrains();
                     });
     }//GEN-LAST:event_executeTimetableActionPerformed
+
+    /**
+     * The run doors' start (FR-331): no editor since the press, the atomic routes gate, the claim; 0 where refused.
+     */
+    int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging)
+    {
+        if (refusedForAnEditorOnItsWay(asked)) return 0;
+
+        // A failing gate starts nothing, and the door gives its buttons back.
+        try
+        {
+            keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
+        }
+        catch (RuntimeException gate)
+        {
+            this.model.log(gate);
+            return 0;
+        }
+
+        final int claim = railway.claimTheRun(staging);
+        if (claim == 0)
+        {
+            if (!staging) JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+            return 0;
+        }
+        this.startAutonomy.setEnabled(false);
+        this.gracefulStop.setEnabled(true);
+        return claim;
+    }
+
+    /** What Execute Timetable and Return Home give back as their run ends; Start and Graceful Stop only if `ours`. */
+    void giveBackTheRunButtons(boolean ours)
+    {
+        this.executeTimetable.setEnabled(true);
+        if (ours)
+        {
+            this.startAutonomy.setEnabled(true);
+            this.gracefulStop.setEnabled(false);
+        }
+        this.returnHomeController.refreshReturnHomeButton();
+        refreshWhatWaitsForTheTrains();
+    }
 
     private void returnHomeButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_returnHomeButtonActionPerformed
         requestReturnToHome();
