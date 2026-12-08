@@ -5203,6 +5203,47 @@ public class Layout
     }
 
     /**
+     * The entries a timetable run started now sends, by index: those not yet run, or all once every one has, and none
+     * after the first it cannot run, where it stops (FR-335).  Start's check and the run both ask this.
+     */
+    private boolean[] entriesTheRunSends()
+    {
+        boolean[] sends = new boolean[this.timetable.size()];
+        boolean fresh = !this.timetableHasUnfinishedPaths();
+        for (int i = 0; i < sends.length; i++)
+        {
+            sends[i] = fresh || !this.timetable.get(i).isExecuted();
+            if (sends[i] && whyEntryCannotRun(this.timetable.get(i)) != null) break;
+        }
+
+        return sends;
+    }
+
+    /**
+     * The first timetable entry the run would set off whose train does not stand at its start, or null: what Start
+     * Timetable refuses a run over.
+     */
+    public TimetablePath aTrainNotAtItsStart()
+    {
+        List<Locomotive> seen = new ArrayList<>();
+        boolean[] sends = entriesTheRunSends();
+
+        for (int i = 0; i < sends.length; i++)
+        {
+            TimetablePath ttp = this.timetable.get(i);
+            if (!sends[i] || seen.contains(ttp.getLoc()) || whyEntryCannotRun(ttp) != null) continue;
+
+            // On its start copy, or another copy of that square facing the same way: the placement doors stand a train
+            // on the plain copy, and the entry may name the turning one
+            if (pathFromWhereItStands(ttp.getPath(), ttp.getLoc()) == null) return ttp;
+
+            seen.add(ttp.getLoc());
+        }
+
+        return null;
+    }
+
+    /**
      * Executes the paths in the timetable.
      *
      * Blocks until every train has arrived, not merely until the last one has set off.
@@ -5294,10 +5335,8 @@ public class Layout
         // Resume after a graceful stop; clamped, since the index is -1 when nothing is unfinished.
         int startIndex = Math.max(0, getUnfinishedTimetablePathIndex());
 
-        // A resume sends only the entries not yet run, and the last of them ends the run (FR-335). Decided once here:
-        // an entry listed twice is stamped by its first run.
-        boolean[] sends = new boolean[this.timetable.size()];
-        for (int i = 0; i < sends.length; i++) sends[i] = !this.timetable.get(i).isExecuted();
+        // Decided once here, since an entry listed twice is stamped by its first run; the last one sent ends the run.
+        boolean[] sends = entriesTheRunSends();
         int last = sends.length - 1;
         while (!sends[last]) last--;
         final int lastToRun = last;

@@ -848,7 +848,7 @@ public class testAStalledCutOrHandDrivenTrain
             assertFalse(held.entry.isExecuted(), "the entry whose train never set off still reads as run, so a resume "
                 + "skips it");
 
-            TimetablePath refused = org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(x.rail);
+            TimetablePath refused = x.rail.aTrainNotAtItsStart();
 
             assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc()
                 .getName()) + ", whose entry has already run");
@@ -975,7 +975,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Start Timetable on a resume is refused over the first entry the run would send whose train is not at its start,
      * not over an entry already run; once every entry has run, the run starts afresh and all are judged (FR-335).
      *
-     * MUTATION: in `TrainControlUI.aTrainNotAtItsStart`, drop `if (resume && ttp.isExecuted()) continue;`, and it is
+     * MUTATION: in `Layout.entriesTheRunSends`, `fresh || !this.timetable.get(i).isExecuted()` to `true`, and it is
      * refused over FR330 113.
      */
     @Test(timeOut = 120000)
@@ -988,14 +988,37 @@ public class testAStalledCutOrHandDrivenTrain
         x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
         z.atItsEnd();
 
-        assertSame(org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(x.rail), z.entry, "Start Timetable is not "
-            + "refused over the third train, the first the resume sends away from its start");
+        assertSame(x.rail.aTrainNotAtItsStart(), z.entry, "Start Timetable is not refused over the third train, the "
+            + "first the resume sends away from its start");
 
         x.entry.setExecutionTime(System.currentTimeMillis());
         z.entry.setExecutionTime(System.currentTimeMillis());
 
-        assertSame(org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(x.rail), y.entry, "with every entry run, "
-            + "Start Timetable is not refused over the second train, away from its start");
+        assertSame(x.rail.aTrainNotAtItsStart(), y.entry, "with every entry run, Start Timetable is not refused over "
+            + "the second train, away from its start");
+    }
+
+    /**
+     * Start Timetable is not refused over a train the run never sets off: the run stops at an entry through a station
+     * trips must stop at, so neither that entry's train nor a later one's need stand at its start (D429).
+     *
+     * MUTATION: in `Layout.entriesTheRunSends`, drop `if (sends[i] && whyEntryCannotRun(this.timetable.get(i)) !=
+     * null) break;`, and it is refused over FR330 128.
+     */
+    @Test(timeOut = 120000)
+    public void testStartIsNotRefusedOverATrainBeyondWhereTheRunStops() throws Exception
+    {
+        Journey x = aJourney(null, 126, "XXA", "XXB", "XXC");
+        Journey y = aJourney(x.rail, 127, "YYA", "YYB", "YYC").atItsEnd();
+        Journey z = aJourney(x.rail, 128, "ZZA", "ZZB", "ZZC").atItsEnd();
+
+        x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
+        x.rail.getPoint("YYB").setStopOnly(true);
+
+        TimetablePath refused = x.rail.aTrainNotAtItsStart();
+
+        assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc().getName())
+            + ", which the run never sets off: it stops at the entry through a stop-only station");
     }
 
     /** Runs the railway's timetable, as Start Timetable does, with no delays between its tries. */

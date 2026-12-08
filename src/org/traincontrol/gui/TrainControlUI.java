@@ -17012,7 +17012,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                TimetablePath notThere = aTrainNotAtItsStart(this.model.getAutoLayout());
+                TimetablePath notThere = this.model.getAutoLayout().aTrainNotAtItsStart();
 
                 if (notThere != null)
                 {
@@ -17923,35 +17923,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         sorter.setSortable(3, false);
         sorter.setSortable(4, false);
         this.timetable.setRowSorter(sorter);
-    }
-
-    /**
-     * The first timetable entry the run would run whose train does not stand at its start, or null if none.  What
-     * Start Timetable refuses a run over.
-     */
-    public static TimetablePath aTrainNotAtItsStart(org.traincontrol.automation.Layout layout)
-    {
-        List<Locomotive> seen = new ArrayList<>();
-
-        // A resume skips the entries already run; once every one has, the run starts afresh (FR-335)
-        boolean resume = layout.getUnfinishedTimetablePathIndex() >= 0;
-        for (TimetablePath ttp : layout.getTimetable())
-        {
-            if (resume && ttp.isExecuted()) continue;
-
-            // The run stops at the first entry the railway cannot run, so nothing after it sets off.
-            if (!ttp.isRunnable()) break;
-
-            if (seen.contains(ttp.getLoc())) continue;
-
-            // On its start copy, or another copy of that square facing the same way: the placement doors stand a train
-            // on the plain copy, and the entry may name the turning one
-            if (layout.pathFromWhereItStands(ttp.getPath(), ttp.getLoc()) == null) return ttp;
-
-            seen.add(ttp.getLoc());
-        }
-
-        return null;
     }
 
     /**
