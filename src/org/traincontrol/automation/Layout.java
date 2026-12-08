@@ -5202,10 +5202,7 @@ public class Layout
         return mustStopAt == null ? null : whyNotThroughStopOnly(mustStopAt);
     }
 
-    /**
-     * The entries a timetable run started now sends, by index: those not yet run, or all once every one has, and none
-     * after the first it cannot run, where it stops (FR-335).  Start's check and the run both ask this.
-     */
+    /** The entries a run started now sends, by index: those not yet run (all once each has), up to where it stops. */
     private boolean[] entriesTheRunSends()
     {
         boolean[] sends = new boolean[this.timetable.size()];
@@ -5219,10 +5216,7 @@ public class Layout
         return sends;
     }
 
-    /**
-     * The first timetable entry the run would set off whose train does not stand at its start, or null: what Start
-     * Timetable refuses a run over.
-     */
+    /** The first entry the run would set off whose train is not at its start, or null: Start Timetable refuses it. */
     public TimetablePath aTrainNotAtItsStart()
     {
         List<Locomotive> seen = new ArrayList<>();
@@ -5233,8 +5227,7 @@ public class Layout
             TimetablePath ttp = this.timetable.get(i);
             if (!sends[i] || seen.contains(ttp.getLoc()) || whyEntryCannotRun(ttp) != null) continue;
 
-            // On its start copy, or another copy of that square facing the same way: the placement doors stand a train
-            // on the plain copy, and the entry may name the turning one
+            // Its start copy, or another copy of that square facing the same way (the entry may name the turning one)
             if (pathFromWhereItStands(ttp.getPath(), ttp.getLoc()) == null) return ttp;
 
             seen.add(ttp.getLoc());
