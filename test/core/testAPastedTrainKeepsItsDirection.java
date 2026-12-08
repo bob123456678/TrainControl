@@ -262,7 +262,7 @@ public class testAPastedTrainKeepsItsDirection
     @Test
     public void testTheDoorWalksToTheLandingBeforeItMovesTheTrain() throws Exception
     {
-        String door = SourceOf.declaration("    boolean locomotiveGestureOnDiagram(");
+        String door = SourceOf.declaration("    boolean place(");
 
         int walk = door.indexOf("ui.facingAtTheLanding = ui.getAutonomySession() == null");
 
