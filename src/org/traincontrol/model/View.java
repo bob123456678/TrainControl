@@ -56,8 +56,12 @@ public interface View
      *
      * @param from the old id
      * @param to the new id
+     * @return the setup's files that kept the old id
      */
-    public void routeRenumbered(int from, int to);
+    public List<String> routeRenumbered(int from, int to);
+
+    /** Tells the user these files kept route `from`'s old id, not `to` (OB-579). */
+    public void routeIdNotWritten(int from, int to, List<String> files);
 
     /**
      * Lets an open route editor forget a deleted route's id (OB-580).

@@ -201,6 +201,8 @@ public interface ViewListener
     public boolean isSimulation();
     public int getNumMessagesProcessed();
     public boolean changeRouteId(String name, int newId);
+    /** Writes every route renumber files still lack (OB-579), as at exit; the files that still lack one. */
+    public List<String> writeRouteRenumbersOwed();
     public void clearLayouts();
     public String exportRoutes() throws IllegalArgumentException, IllegalAccessException, NoSuchFieldException, Exception;
     /**

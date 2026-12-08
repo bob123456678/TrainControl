@@ -762,7 +762,7 @@ public class AutonomyCompanionStore
         if (!exists())
         {
             // A folder that reads with no setup owes it nothing
-            if (isUsable()) lacking.folders.remove(folder());
+            if (isUsable() && new File(layoutFolder, "config").isDirectory()) lacking.folders.remove(folder());
             clear();
             return;
         }
@@ -846,9 +846,20 @@ public class AutonomyCompanionStore
             {
                 for (String[] r : lacking.files.getOrDefault(configurationFile(c.getKey()), Collections.emptyList()))
                 {
-                    repairLocomotiveIn(c.getValue(), r[0], r[1]);
+                    if (r.length > 2) renumberRouteIn(c.getValue(), Integer.parseInt(r[0]), Integer.parseInt(r[1]));
+                    else repairLocomotiveIn(c.getValue(), r[0], r[1]);
                 }
             }
+            // The pre-edit note was out of reach with its folder, so it owes the same, once
+            if (owed != null) rewriteTheUnfinishedEditNote(note ->
+            {
+                for (String[] r : owed)
+                {
+                    if (r.length > 2) renumberRouteInSetup(note, Integer.parseInt(r[0]), Integer.parseInt(r[1]));
+                    else repairLocomotiveInSetup(note, r[0], r[1]);
+                }
+                return true;
+            });
         }
         catch (RuntimeException e)
         {
@@ -913,9 +924,10 @@ public class AutonomyCompanionStore
         return new ArrayList<>(unwritten);
     }
 
-    /** Per configuration file, the locomotive repairs ({from, to}, to null: deleted) a failed save left it lacking, in
-     * order; one per window, shared by its stores, so a load applies them and a write of the file clears them.  Also
-     * the configurations each setup folder held when last read or written, to name when it cannot be reached. */
+    /** Per configuration file, the locomotive repairs ({from, to}, to null: deleted) and route renumbers ({from, to,
+     * ROUTE}) a failed save left it lacking, in order; one per window, shared by its stores, so a load applies them and
+     * a write of the file clears them.  Also the configurations each setup folder held when last read or written, to
+     * name when it cannot be reached. */
     public static final class Lacking
     {
         private final Map<File, List<String[]>> files = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -937,6 +949,34 @@ public class AutonomyCompanionStore
         {
             record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(new String[] {from, to});
         }
+    }
+    /** Notes in `record` that these configurations' files lack a route's new id (OB-579); null: every configuration in
+     * this setup, whose folder cannot be read now. */
+    public void lacks(Lacking record, List<String> configurations, int from, int to)
+    {
+        String[] renumber = {String.valueOf(from), String.valueOf(to), ROUTE};
+        if (configurations == null) record.folders.computeIfAbsent(folder(), k -> new ArrayList<>()).add(renumber);
+        for (String name : configurations == null ? Collections.<String>emptyList() : configurations)
+        {
+            record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(renumber);
+        }
+    }
+    private static final String ROUTE = "route";
+    /** The configuration files, and setup folders, `record` says lack a route's new id. */
+    public static List<String> routesLacking(Lacking record)
+    {
+        List<String> out = new ArrayList<>();
+        for (Map<File, List<String[]>> kind : Arrays.asList(record.files, record.folders))
+        {
+            synchronized (kind)
+            {
+                kind.forEach((file, owed) ->
+                {
+                    if (owed.stream().anyMatch(r -> r.length > 2)) out.add(file.getPath());
+                });
+            }
+        }
+        return out;
     }
     /** Notes in `record` that every configuration in this setup lacks a repair (its folder cannot be read now). */
     public void lacksAll(Lacking record, String from, String to)
@@ -973,7 +1013,8 @@ public class AutonomyCompanionStore
         Map<File, String> out = new LinkedHashMap<>();
         for (Map.Entry<File, List<String[]>> e : all.entrySet())
         {
-            String names = joined.apply(e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull)
+            String names = joined.apply(e.getValue().stream().filter(r -> r.length == 2).map(r -> r[1])
+                .filter(java.util.Objects::nonNull)
                 .distinct().collect(Collectors.toList()));
             if (!names.isEmpty()) out.put(e.getKey(), names);
         }
@@ -1270,10 +1311,10 @@ public class AutonomyCompanionStore
         return repairOnDisk(layoutFolder, null, store -> store.renamePage(from, to));
     }
 
-    /** Carries a route's new id into a setup nothing has open (see renamePageOnDisk). */
-    public static boolean renumberRouteOnDisk(File layoutFolder, int from, int to) throws IOException
+    /** A route's new id into a setup nothing has open, after what `lacking` says it lacks (see renamePageOnDisk). */
+    public static boolean renumberRouteOnDisk(File layoutFolder, int from, int to, Lacking lacking) throws IOException
     {
-        return repairOnDisk(layoutFolder, null, store -> store.routeRenumbered(from, to));
+        return repairOnDisk(layoutFolder, lacking, store -> store.routeRenumbered(from, to));
     }
 
     /** Forgets a deleted page in a setup nothing has open (see renamePageOnDisk). */
@@ -1310,8 +1351,9 @@ public class AutonomyCompanionStore
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
-            if (store.isUsable()) store.lacking.folders.remove(store.folder());
-            if (store.isUsable() || held != null && held.isEmpty()) return false;
+            boolean noSetup = new File(layoutFolder, "config").isDirectory();
+            if (noSetup) store.lacking.folders.remove(store.folder());
+            if (noSetup || held != null && held.isEmpty()) return false;
             throw new NotWritten(held != null ? held : Collections.singletonList(layoutFolder.getPath()),
                 new IOException(I18n.t(ERROR_NOT_LOCAL)));
         }
