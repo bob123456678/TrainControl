@@ -609,6 +609,48 @@ public class testAutonomySetupThroughTheStation
     }
 
     /**
+     * An import from a railway with a page this one lacks says so in the log, as the tab says it in a dialog.
+     *
+     * MUTATION: in `AutonomySetup.importConfiguration`, invert `!notHere.isEmpty()` and nothing is said.
+     */
+    @Test
+    public void testAnImportSaysWhichPagesItLeftOut() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        String inUse = setup.getActiveConfiguration();
+        File file = File.createTempFile("fr327", ".json");
+        file.deleteOnExit();
+        setup.exportConfiguration(inUse, file);
+        org.json.JSONObject bundle = new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()),
+            StandardCharsets.UTF_8));
+        bundle.getJSONObject("shared").getJSONObject("pages").put("99", "Nowhere Yard");
+        Files.write(file.toPath(), bundle.toString().getBytes(StandardCharsets.UTF_8));
+
+        try
+        {
+            List<String> logged = loggedWhile(() ->
+            {
+                try
+                {
+                    setup.importConfiguration("API yard", file);
+                }
+                catch (java.io.IOException e)
+                {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+            assertTrue(logged.contains(I18n.f("autosetup.ui.warnImportPagesNotHere", "Nowhere Yard")),
+                "the page left out is not said: " + logged);
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            back.setActiveConfiguration(inUse);
+            if (back.getConfigurationNames().contains("API yard")) back.deleteConfiguration("API yard");
+        }
+    }
+
+    /**
      * Clear Locomotives through the setup takes every train off, and a save keeps it so: a setup read again finds none.
      *
      * MUTATION: in `AutonomySetup.clearEveryPlacement`, return 0 without clearing and the reload finds the trains.
