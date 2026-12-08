@@ -414,11 +414,8 @@ public class testTheTailIsPickedOnTheDiagram
     /** The paste door: the window's method that remembers where a pasted train was put. */
     private static final String PASTE_DOOR = "private void rememberPlacement(";
 
-    /**
-     * The doors that put a train down and ask the tail question (the paste and the right-click Place), each named by its
-     * declaration.
-     */
-    private static final String[] PLACEMENT_DOORS = {PASTE_DOOR, "private void placeFacing("};
+    /** The door that puts a train down and asks the tail question: the diagram's one placement (FR-331). */
+    private static final String[] PLACEMENT_DOORS = {PASTE_DOOR};
 
     /** What each door does once its train is down: the tail's side, the save, the question and its answer. */
     private static final String RECORD_TAIL = "static boolean recordTheTail(";
@@ -584,14 +581,14 @@ public class testTheTailIsPickedOnTheDiagram
             final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
 
             final java.lang.reflect.Method remember =
-                Reflect.method(gestures.getClass(), "rememberPlacement", Point.class, TileKey.class);
+                Reflect.method(gestures.getClass(), "rememberPlacement", Point.class, TileKey.class, boolean.class);
 
             // THE PASTE DOOR, on the event thread as it runs: it asks, and the question waits on the diagram.
             javax.swing.SwingUtilities.invokeLater(() ->
             {
                 try
                 {
-                    remember.invoke(gestures, q.tunnel, tile);
+                    remember.invoke(gestures, q.tunnel, tile, false);
                 }
                 catch (Exception failed)
                 {
@@ -849,7 +846,7 @@ public class testTheTailIsPickedOnTheDiagram
         final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
 
         final java.lang.reflect.Method remember =
-            Reflect.method(gestures.getClass(), "rememberPlacement", Point.class, TileKey.class);
+            Reflect.method(gestures.getClass(), "rememberPlacement", Point.class, TileKey.class, boolean.class);
 
         final java.util.concurrent.atomic.AtomicBoolean returned = new java.util.concurrent.atomic.AtomicBoolean(false);
 
@@ -857,7 +854,7 @@ public class testTheTailIsPickedOnTheDiagram
         {
             try
             {
-                remember.invoke(gestures, q.tunnel, tile);
+                remember.invoke(gestures, q.tunnel, tile, false);
             }
             catch (Exception failed)
             {
@@ -1258,8 +1255,7 @@ public class testTheTailIsPickedOnTheDiagram
     public void testTheOtherDoorsKeepTheLateAnswerRules() throws Exception
     {
         String[][] doors = {
-            {PLACEMENT_DOORS[1], "session.setFacing(station, facing)",
-                "if (session != null && setupStands)"}};
+            {PASTE_DOOR, "session.setFacing(tile,", "if (!setupStands) return;"}};
 
         // At each door: the facing before the question, and the door's own save guarded.
         for (String[] door : doors)

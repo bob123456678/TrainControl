@@ -1136,7 +1136,7 @@ public class testAPageWindowsMenuAsksOverIt
      * Place asks which side the train arrived from, naming the square, over the window it was chosen in; closing the
      * question places nothing.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at `forPlacement` in `placeFacing`, and it hangs off the main window; or
+     * MUTATION: `ui` for `ui.dialogParent()` at `forPlacement` in `DiagramTrainKeys.place`, and it hangs off the main window; or
      * ask with the title's words in `ArrivalSidePrompt.ask`, and the question is wrong.
      */
     @Test
@@ -1181,7 +1181,7 @@ public class testAPageWindowsMenuAsksOverIt
     /**
      * Control+V over a square that is no station says so over the window it was pressed in.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at that message in `locomotiveGestureOnDiagram`, and it hangs off the main
+     * MUTATION: `ui` for `ui.dialogParent()` at that message in `DiagramTrainKeys.place`, and it hangs off the main
      * window.
      */
     @Test
@@ -1219,7 +1219,7 @@ public class testAPageWindowsMenuAsksOverIt
      * Control+V on a station trains may turn at asks the side and then the facing, both over the window it was pressed
      * in; dismissing the facing leaves the train off the square.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at either prompt in `locomotiveGestureOnDiagram`, and it hangs off the main
+     * MUTATION: `ui` for `ui.dialogParent()` at either prompt in `DiagramTrainKeys.place`, and it hangs off the main
      * window.
      */
     @Test
@@ -1575,7 +1575,7 @@ public class testAPageWindowsMenuAsksOverIt
     /**
      * A placement's save that tidies a setting on a square that has gone reports it over the window of the door.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at `AutonomyReport.show` in `placeFacing`, and it hangs off the main window.
+     * MUTATION: `ui` for `ui.dialogParent()` at `AutonomyReport.show` in `DiagramTrainKeys.remembered`, and it hangs off the main window.
      */
     @Test
     public void testTheSetupReportIsOverTheWindow() throws Exception
