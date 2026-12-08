@@ -12,6 +12,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -280,12 +281,20 @@ final class EditorPrompts
 
         editor.session.getStore().setBlockingPoints(station, chosen);
 
+        // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
+        // applying would quietly undo the operator's work in this dialog.  From the track diagram the editor takes the
+        // pick and shows first: the redraws below are posted past its build, its show and the pick it hands over.
+        if (chose == 1 && editor.menuOnly)
+        {
+            editor.armBlockerPick(station);
+            SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
+                SwingUtilities.invokeLater(() -> editor.placementChanged(null))));
+            return;
+        }
+
         // The restriction is built into the configuration as lock edges, so the running layout has to
         // be regenerated for it to mean anything - the same seam every other setup edit uses.
         editor.placementChanged(null);
-
-        // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
-        // applying would quietly undo the operator's work in this dialog.
         if (chose == 1) editor.armBlockerPick(station);
     }
 
