@@ -1436,6 +1436,7 @@ public class testAutonomyDiagramStore
     {
         AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
         store.lacksAll(record, "Was", "Kept");
+        assertTrue(new File(layout, "config/gleisbilder").mkdirs(), "the layout's pages folder was not made");
         assertFalse(AutonomyCompanionStore.saveOnDisk(layout, record), "a folder with no setup was written");
         assertFalse(owes(record), "a folder with no setup still owes the rename");
 
@@ -2486,13 +2487,14 @@ public class testAutonomyDiagramStore
     public void testRepairingALayoutWithNoSetupCreatesNothing() throws IOException
     {
         File bare = Files.createTempDirectory("tc-no-setup").toFile();
+        assertTrue(new File(bare, "config/gleisbilder").mkdirs(), "the layout's pages folder was not made");
 
         try
         {
             assertFalse(AutonomyCompanionStore.repairLocomotiveOnDisk(bare, "Old Name", "New Name", null),
                 "a layout with no setup reported that it had repaired one");
 
-            assertFalse(new File(bare, "config").exists(),
+            assertFalse(new File(bare, "config/autonomy").exists(),
                 "renaming a locomotive created an autonomy setup on a layout that never had one");
         }
         finally
