@@ -196,7 +196,15 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testRestartTimetableMarksEveryEntryUnrun() throws Exception
     {
+        restartsFromTheTop(true);
+    }
+
+    /** Restart Timetable answered Yes over two entries run, the first marked as not yet run again unless `firstRun`. */
+    private void restartsFromTheTop(boolean firstRun) throws Exception
+    {
         List<TimetablePath> entries = twoEntries(true);
+
+        if (!firstRun) entries.get(0).setExecutionTime(0);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
         {
@@ -247,22 +255,7 @@ public class testTheTimetableAnswersItsMenu
     @Test
     public void testRestartWithALaterEntryRunAsksAndMarksEveryEntryUnrun() throws Exception
     {
-        List<TimetablePath> entries = twoEntries(true);
-
-        entries.get(0).setExecutionTime(0);
-
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
-        {
-            press(onRow(0), "timetable.ui.menuRestartTimetable");
-
-            assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Restart Timetable said nothing");
-
-            assertEquals(answering.asked().get(0), I18n.t("timetable.ui.confirmRestartMarkEntriesUnvisited"),
-                "Restart Timetable with a later entry run did not ask to mark the entries as not yet run");
-
-            assertTrue(Components.waitFor(() -> !entries.get(1).isExecuted(), PATIENCE_MS),
-                "Restart Timetable answered Yes left the later entry marked as run");
-        }
+        restartsFromTheTop(false);
     }
 
     /**
