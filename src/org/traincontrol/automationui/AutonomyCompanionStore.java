@@ -1460,14 +1460,17 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Whether the last rename or deletion missed the pre-edit note, so a later revert would restore a stale name; no
-     * logger here.
+     * Whether a rewrite of the pre-edit note failed since it was last asked, so a later revert would restore a stale
+     * name or route id; no logger here.
      */
     private volatile boolean noteRepairFailed;
 
+    /** Whether the pre-edit note missed a rewrite since the last call, which clears it, so each miss is logged once. */
     public boolean didTheNoteRepairFail()
     {
-        return noteRepairFailed;
+        boolean failed = noteRepairFailed;
+        noteRepairFailed = false;
+        return failed;
     }
     /** Follows a locomotive's new name into `config/autonomy/setup-before-edit.json`, so a crash revert keeps it. */
     private void repairTheUnfinishedEditNote(String from, String to)
