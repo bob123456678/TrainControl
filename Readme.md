@@ -473,6 +473,8 @@ Tab icons provided by Freepik.
             - `Set Home Locomotive...` (Ctrl+H) now has `(none)` above a `Find` box, and Up and Down move from `Find` into the list.
         - Interface
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
+        - Track Diagram
+            - The `Edit Address` window in the track diagram editor now has up and down arrows beside the address of a switch, signal, uncoupler or s88 sensor, and the Up and Down keys do the same: each step is one, within the range the square takes.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.
@@ -483,6 +485,9 @@ Tab icons provided by Freepik.
             - Fixed a bug where the route squares on your track diagram pages stopped working, and autonomy could go on switching the old route number, when you used `Change Route ID` on the `Routes` tab.
             - Fixed a bug where some track diagram pages or the autonomy setup kept a route's old number, without telling you, when they could not be saved after you used `Change Route ID` on the `Routes` tab.  TrainControl now says so and writes the new number the next time it saves them, or when you close it.
             - Fixed a bug where saving in the route editor could overwrite another route when the route you were editing was deleted, or replaced by `Import Routes`, and another route took its number.
+        - Track Diagram
+            - Fixed a bug where the `Edit Address` window closed and lost what you typed when you entered an address that was out of range, or not a number, in the track diagram editor.  TrainControl now says why and shows the window again with your typing.
+            - Fixed a bug where a plain track square was given an address when you pressed Ctrl+A over it in the track diagram editor.  Ctrl+A now edits the address only of a square that has one.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy

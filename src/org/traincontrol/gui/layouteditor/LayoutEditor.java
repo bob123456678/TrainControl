@@ -23,7 +23,6 @@ import java.awt.Toolkit;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
-import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -47,7 +46,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JTextField;
 import javax.swing.JWindow;
 import javax.swing.border.Border;
 import javax.swing.border.LineBorder;
@@ -2805,30 +2803,15 @@ public class LayoutEditor extends PositionAwareJFrame
     {               
         LayoutDiagramComponent lc = layout.getComponent(getX(label), getY(label));
                     
-        if (lc != null)
+        // Only where double-click and the right-click menu offer it: Control+A comes here over any square
+        if (lc != null && lc.isClickable())
         {     
             try
             {
-                JTextField textField = TrainControlUI.textFieldTakingFocus();
-                
-                textField.addKeyListener(new KeyAdapter()
-                {
-                    @Override
-                    public void keyReleased(KeyEvent evt) {
-                        TrainControlUI.validateInt(evt, false); // Call your validation method
-                    }
-                });
-       
-                textField.setText(Integer.toString(lc.getLogicalAddress()));
-
-                // 91r == addr 182
-                // 91g == addr 183
-                
                 // Create and display the JPanel LayoutEditorAddressPopup
                 // Told the page, so a link is not offered it.
                 LayoutEditorAddressPopup addressPopup = new LayoutEditorAddressPopup(lc, parent,
                     layout == null ? null : layout.getName());
-                
                 addressPopup.setAddress(Integer.toString(lc.getLogicalAddress()));
                 addressPopup.getGreenButton().setSelected(lc.isLogicalGreen());
                 
@@ -2838,19 +2821,8 @@ public class LayoutEditor extends PositionAwareJFrame
                     addressPopup.getGreenButton().setSelected(false);
                 }
                 
-                int result = JOptionPane.showOptionDialog(
-                    this,
-                    addressPopup,
-                    I18n.t("layout.ui.editAddress"),
-                    JOptionPane.OK_CANCEL_OPTION,
-                    JOptionPane.PLAIN_MESSAGE,
-                    null,
-                    TrainControlUI.OK_CANCEL_OPTS,
-                    TrainControlUI.OK_CANCEL_OPTS[0]
-                );
-
                 // Process the input when OK is clicked
-                if (result == JOptionPane.OK_OPTION)
+                if (addressPopup.ask(this))
                 {
                     this.snapshotLayout();
                     
