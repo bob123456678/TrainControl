@@ -5,6 +5,8 @@ import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
@@ -21,6 +23,7 @@ import support.Settle;
 /**
  * Return Home's start, which shares its claim, its gate and its give-back with Execute Timetable's (FR-331): the run
  * buttons while it runs and after, Force End just after the press, and Execute Timetable pressed in the same moment.
+ * Start's and Return Home's Atomic Routes gate, failing, starts nothing (Execute Timetable's is in that class too).
  * Each claim ends with the railway free and the buttons at rest, so no start that does not run keeps the claim.
  * Execute Timetable's own claims are in `ui.testTheTimetableAnswersItsMenu`; the start races (OB-566, OB-576) in
  * `regression.testNoSetupEditDuringARun`, whose helpers these share.  Its own class: every window keeps its threads.
@@ -158,6 +161,144 @@ public class testTheRunDoorsShareOneStart
         });
 
         assertEquals(timetables.get(), 0, "Execute Timetable ran beside Return Home");
+    }
+
+    /**
+     * Start asks the Atomic Routes gate before it dispatches anything, and a failing gate starts nothing and gives Start
+     * back (OB-090).
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, drop `keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()`, or the
+     * `return;` in the catch after it.
+     */
+    @Test
+    public void testStartWhoseGateFailsStartsNothing() throws Exception
+    {
+        onAPoweredWindow(ui ->
+        {
+            final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+            answeringAll(ui, going);
+
+            try
+            {
+                final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+
+                assertTrue(theGateFailsAt(ui, "startAutonomyActionPerformed"), "Start did not ask the Atomic Routes gate");
+                assertTrue(Settle.until(() -> noThreadIn("startAutonomyActionPerformed"), 30000), "Start's worker did"
+                    + " not end after its gate failed");
+                for (int turn = 0; turn < 2; turn++) SwingUtilities.invokeAndWait(() -> { });
+
+                assertFalse(railway.isRunning(), "Start ran after its Atomic Routes gate failed");
+                assertEquals(runButtons(ui), AT_REST, "the run buttons once Start's gate failed (Start, Graceful Stop,"
+                    + " Execute Timetable, capture)");
+            }
+            finally
+            {
+                going.set(false);
+            }
+        });
+    }
+
+    /**
+     * Return Home asks the Atomic Routes gate before its run, and a failing gate runs no train home and frees the
+     * railway (OB-090).
+     *
+     * MUTATION: in `TrainControlUI.claimTheRunPastTheGate`, ask the gate only `if (!staging)`.
+     */
+    @Test
+    public void testReturnHomeWhoseGateFailsRunsNothing() throws Exception
+    {
+        onAPoweredWindow(ui ->
+        {
+            final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+            answeringAll(ui, going);
+
+            try
+            {
+                aTrainAwayFromHome(ui);
+
+                final java.util.Map<String, String> before = whereTheTrainsStand(ui);
+
+                assertTrue(theGateFailsAt(ui, "returnHomeButtonActionPerformed"), "Return Home did not ask the Atomic"
+                    + " Routes gate");
+
+                endOfTheFlow(ui, "Return Home did not end after its gate failed");
+                assertEquals(whereTheTrainsStand(ui), before, "Return Home moved a train after its gate failed");
+            }
+            finally
+            {
+                going.set(false);
+            }
+        });
+    }
+
+    /**
+     * Presses `handler` over a non-atomic railway with a rail it could release unmeasured, the gate failing as it logs
+     * that it keeps Atomic Routes on; true once it failed.
+     */
+    private static boolean theGateFailsAt(TrainControlUI ui, String handler) throws Exception
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final org.traincontrol.automation.Edge rail = railway.getEdges().stream().filter(edge -> edge.getEnd() != null
+            && edge.getEnd().isDestination() && edge.getEnd().isActive()).findFirst().orElse(null);
+
+        assertNotNull(rail, "precondition: no rail of his railway reaches a station");
+        rail.setLength(0);
+        railway.setAtomicRoutes(false);
+        assertFalse(railway.unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every rail has a length, so"
+            + " the gate has nothing to say");
+
+        final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
+        final String prefix = key.substring(0, key.indexOf("{0}"));
+        final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(
+            org.traincontrol.marklin.MarklinControlStation.class.getName());
+        final java.util.logging.Handler failing = new java.util.logging.Handler()
+        {
+            @Override
+            public void publish(java.util.logging.LogRecord record)
+            {
+                if (record.getMessage() != null && record.getMessage().startsWith(prefix) && failed.compareAndSet(false,
+                    true)) throw new IllegalStateException("the gate fails");
+            }
+
+            @Override
+            public void flush()
+            {
+            }
+
+            @Override
+            public void close()
+            {
+            }
+        };
+
+        logger.addHandler(failing);
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() -> press(ui, handler));
+
+            return Settle.until(failed::get, 30000);
+        }
+        finally
+        {
+            logger.removeHandler(failing);
+        }
+    }
+
+    /** Each station with a train on it, by name, and the train. */
+    private static java.util.Map<String, String> whereTheTrainsStand(TrainControlUI ui)
+    {
+        final java.util.Map<String, String> standing = new java.util.TreeMap<>();
+
+        for (org.traincontrol.automation.Point point : ui.getModel().getAutoLayout().getPoints())
+        {
+            if (point.getCurrentLocomotive() != null) standing.put(point.getName(), point.getCurrentLocomotive().getName());
+        }
+
+        return standing;
     }
 
     /** Waits for Return Home's flow to end, then claims the buttons are at rest and nothing holds the railway. */

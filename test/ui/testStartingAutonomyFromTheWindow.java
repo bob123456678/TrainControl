@@ -229,6 +229,72 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * A run Start began and a program stopped with `Layout.stopEveryTrainWhereItIs` gives the run buttons back as
+     * Graceful Stop does: Start offered, Graceful Stop grayed (D420).
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, drop `waitWhileItRuns(starting);` after `runLocomotives(claim)`.
+     */
+    @Test
+    public void testARunAProgramStopsGivesTheRunButtonsBack() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+
+        layout.stopEveryTrainWhereItIs();
+
+        assertRestsWithNothingHeld(layout, "a program's stopEveryTrainWhereItIs");
+        assertTrue(Settle.until(() -> !gracefulStop().isEnabled(), 5000), "Graceful Stop is still offered after a"
+            + " program stopped the run");
+    }
+
+    /**
+     * A program that stops Start's run and starts its own at once keeps the run buttons for its run: Start's end gives
+     * them back only where nothing runs by then (D420).
+     *
+     * MUTATION: in `startAutonomyActionPerformed`'s run thread, give the buttons back without `!isAutonomyBusy()`.
+     */
+    @Test
+    public void testAProgramsRunJustAfterItsStopKeepsTheRunButtons() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+        final CountDownLatch release = new CountDownLatch(1);
+
+        // The event thread held, so Start's end lands after the program's run has claimed the railway
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        try
+        {
+            layout.stopEveryTrainWhereItIs();
+            assertTrue(Settle.until(() -> !layout.isRunning() && Thread.getAllStackTraces().values().stream().noneMatch(
+                trace -> java.util.Arrays.stream(trace).anyMatch(f -> f.getMethodName().equals("waitWhileItRuns"))),
+                20000), "precondition: Start's run did not end");
+            layout.runLocomotives();
+            assertTrue(layout.isAutoRunning(), "precondition: the program's run did not start");
+        }
+        finally
+        {
+            release.countDown();
+        }
+
+        Components.settle();
+        assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
+            gracefulStop().isEnabled())), java.util.Arrays.asList(false, true), "Start's end gave the run buttons back"
+            + " over the program's run (Start, Graceful Stop)");
+
+        press(gracefulStop(), message -> null);
+        assertRestsWithNothingHeld(layout, "Graceful Stop of the program's run");
+    }
+
+    /**
      * The track diagram's right-click menu starts the run, and its Gracefully Stop Autonomy brings it to rest.
      *
      * MUTATION: have the menu's Gracefully Stop Autonomy do nothing, and the run never comes to rest.

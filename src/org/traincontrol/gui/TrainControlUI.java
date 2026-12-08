@@ -16986,7 +16986,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 if (this.isAutonomyBusy())
                 {
                     JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
-                    this.executeTimetable.setEnabled(true);
+                    giveBackTheRunButtons(false);
                     return;
                 }
 
@@ -17000,7 +17000,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         this,
                         I18n.t("timetable.ui.errorNoEntriesCaptureCommandsFirst")
                     );
-                    this.executeTimetable.setEnabled(true);
+                    giveBackTheRunButtons(false);
                     return;
                 }
 
@@ -17008,7 +17008,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     // The other early returns re-enable the button; without this, declining the warning killed it for
                     // the session.
-                    this.executeTimetable.setEnabled(true);
+                    giveBackTheRunButtons(false);
                     return;
                 }
 
@@ -17028,7 +17028,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             : I18n.f("timetable.ui.infoLocomotiveMustBeMovedToStartFacing", notThere.getLoc().getName(),
                                 this.timetableTab.timetableStop(notThere, true), I18n.t("autosetup.ui.facing" + facing))
                     );
-                    this.executeTimetable.setEnabled(true);
+                    giveBackTheRunButtons(false);
                     return;
                 }
 
@@ -17043,7 +17043,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 final int claim = claimTheRunPastTheGate(running, dialogParent(), false);
                 if (claim == 0)
                 {
-                    this.executeTimetable.setEnabled(true);
+                    giveBackTheRunButtons(false);
                     return;
                 }
 
@@ -17109,7 +17109,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return claim;
     }
 
-    /** What Execute Timetable and Return Home give back as their run ends; Start and Graceful Stop only if `ours`. */
+    /** What a run door gives back as its run ends or a press is refused; Start and Graceful Stop only if `ours`. */
     void giveBackTheRunButtons(boolean ours)
     {
         this.executeTimetable.setEnabled(true);
@@ -17217,35 +17217,29 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                         new Thread( () ->
                             {
+                                boolean ran = false;
                                 try
                                 {
                                     if (beforeStartsRunTakesItsClaim != null) beforeStartsRunTakesItsClaim.run();
                                     starting.runLocomotives(claim);
+                                    ran = starting.isRunning();
+                                    // However the run ends (Graceful Stop, Force End, a program's stop), or nothing
+                                    // started: the buttons come back unless another run has the railway by then.
+                                    if (ran) waitWhileItRuns(starting);
                                 }
                                 finally
                                 {
-                                    // Nothing started: every train was skipped and the railway only logged it, which
-                                    // would leave Start grayed and Graceful Stop offered over nothing. Asked of the
-                                    // whole railway, not its flag: a Graceful Stop pressed meanwhile leaves trains
-                                    // coasting, and its own worker gives Start back.
-                                    if (!starting.isRunning())
+                                    javax.swing.SwingUtilities.invokeLater(() ->
                                     {
-                                        javax.swing.SwingUtilities.invokeLater(() ->
-                                        {
-                                            this.startAutonomy.setEnabled(true);
-                                            this.gracefulStop.setEnabled(false);
-                                            this.returnHomeController.refreshReturnHomeButton();
+                                        if (!isAutonomyBusy()) giveBackTheRunButtons(true);
+                                    });
 
-                                            refreshWhatWaitsForTheTrains();
-                                        });
-
-                                        // Said, not only logged, once the buttons are back; not where the railway gave
-                                        // up on a train, which says so itself, nor where the operator stopped it.
-                                        if (starting.isValid() && !this.gracefulStopRequested)
-                                        {
-                                            javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                                                stillShowing(asked), I18n.t("autolayout.ui.errorNothingStarted")));
-                                        }
+                                    // Said, not only logged, once the buttons are back; not where the railway gave up
+                                    // on a train, which says so itself, nor where the operator stopped it.
+                                    if (!ran && starting.isValid() && !this.gracefulStopRequested)
+                                    {
+                                        javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                                            stillShowing(asked), I18n.t("autolayout.ui.errorNothingStarted")));
                                     }
                                 }
                             }).start();
@@ -17311,22 +17305,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 // stopGracefully() returns at once and the trains coast to their next station, so isRunning() (hence
                 // isAutonomyBusy()) stays true that whole time; enabling Start synchronously would flip the diagram
-                // strip to "Start Autonomous Operation" with trains still moving. So wait here, unbounded, until its
-                // trains stop or the model has let the railway go (Unload, another configuration).
-                while (stopping.isRunning() && this.model.getAutoLayoutIfLoaded() == stopping)
-                {
-                    try
-                    {
-                        Thread.sleep(REPAINT_ROUTE_INTERVAL);
-                    }
-                    catch (InterruptedException ex)
-                    {
-                        Thread.currentThread().interrupt();
-                        this.stopUnderWay = false;
-                        return;
-                    }
-                }
+                // strip to "Start Autonomous Operation" with trains still moving.
+                final boolean stopped = waitWhileItRuns(stopping);
                 this.stopUnderWay = false;
+                if (!stopped) return;
 
                 javax.swing.SwingUtilities.invokeLater(() ->
                 {
@@ -17336,6 +17318,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 });
             }).start();
     }//GEN-LAST:event_gracefulStopActionPerformed
+
+    /** Waits, unbounded, until `railway`'s trains stop or the model lets it go (Unload); false when interrupted. */
+    private boolean waitWhileItRuns(Layout railway)
+    {
+        while (railway.isRunning() && this.model.getAutoLayoutIfLoaded() == railway)
+        {
+            try
+            {
+                Thread.sleep(REPAINT_ROUTE_INTERVAL);
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
 
     private void mediumButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mediumButtonActionPerformed
 
