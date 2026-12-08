@@ -11,6 +11,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -671,6 +672,210 @@ public class testTheTimetableAnswersItsMenu
             + " failed");
 
         assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after its gate failed");
+    }
+
+    /**
+     * Execute Timetable holds the run buttons from its claim to its run's end (FR-331): Start, Execute Timetable and
+     * Return Home grayed with Graceful Stop offered while it runs; then Start and Execute Timetable given back, Graceful
+     * Stop grayed, and the railway free for the next run.
+     *
+     * MUTATION: in `TrainControlUI.giveBackTheRunButtons`, drop `this.startAutonomy.setEnabled(true);`.
+     */
+    @Test
+    public void testATimetableRunHoldsTheRunButtonsUntilItEnds() throws Exception
+    {
+        final List<Boolean> during = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        TrainControlUI.beforeATimetableRuns = () -> during.addAll(Components.onTheEventThread(() ->
+        {
+            List<Boolean> now = new ArrayList<>(runButtons());
+            now.add(((AbstractButton) field("returnHomeButton")).isEnabled());
+            return now;
+        }));
+
+        try
+        {
+            runFromThePlatform();
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+        }
+
+        Components.settle();
+
+        assertEquals(during, Arrays.asList(false, true, false, false), "the run buttons while the timetable ran (Start,"
+            + " Graceful Stop, Execute Timetable, Return Home)");
+        assertEquals(runButtons(), AT_REST, "the run buttons once the timetable ended (Start, Graceful Stop, Execute"
+            + " Timetable)");
+        assertFalse(railway().isRunning(), "the timetable's run still holds the railway once it ended");
+    }
+
+    /**
+     * A program's runLocomotives() between Execute Timetable's claim and its run is refused, and the timetable runs as
+     * pressed (FR-331): a script racing a click does not take the click's run.
+     *
+     * MUTATION: in `Layout.claimTheRun`, drop `this.isRunning() || `.
+     */
+    @Test
+    public void testAProgramsStartInExecuteTimetablesGapIsRefused() throws Exception
+    {
+        final int[] claims = {-1, -1};
+
+        TrainControlUI.beforeATimetableRuns = () ->
+        {
+            try
+            {
+                claims[0] = (Integer) Reflect.get(Layout.class, railway(), "claims");
+                railway().runLocomotives();
+                claims[1] = (Integer) Reflect.get(Layout.class, railway(), "claims");
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        };
+
+        try
+        {
+            runFromThePlatform();
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+        }
+
+        Components.settle();
+
+        assertTrue(claims[0] > 0, "precondition: the program's start was not made in the timetable's gap");
+        assertEquals(claims[1], claims[0], "a program's start was given the railway Execute Timetable had claimed");
+        assertEquals(runButtons(), AT_REST, "the run buttons once the timetable ended (Start, Graceful Stop, Execute"
+            + " Timetable)");
+    }
+
+    /**
+     * Force End Autonomy just after Execute Timetable's claim, with the power turned off, runs nothing: the entry stays
+     * unrun, the train where it stood, the buttons at rest and the railway free (FR-330, FR-331).
+     *
+     * MUTATION: in `TrainControlUI.giveBackTheRunButtons`, drop `this.gracefulStop.setEnabled(false);`.
+     */
+    @Test
+    public void testForceEndJustAfterExecuteTimetableRunsNothing() throws Exception
+    {
+        timetableFromThePlatform();
+
+        final TimetablePath entry = railway().getTimetable().get(0);
+        final Point before = railway().getLocomotiveLocation(model.getLocByName(TRAIN));
+        final List<Object> ended = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<String> asked;
+
+        powerOn();
+
+        TrainControlUI.beforeATimetableRuns = () ->
+        {
+            try
+            {
+                Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, false);
+                ended.add(model.waitForPowerState(false, PATIENCE_MS));
+                Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui));
+                ended.add(Components.waitFor(() -> !Boolean.TRUE.equals(field("stopUnderWay")), PATIENCE_MS));
+            }
+            catch (Exception | AssertionError e)
+            {
+                ended.add(e);
+            }
+        };
+
+        try (Answering answering = yesToTheArmedRoutes())
+        {
+            pressTheHandler();
+
+            assertTrue(Components.waitFor(() -> ended.size() == 2 && runButtons().equals(AT_REST),
+                60000), "the timetable did not finish after Force End: " + ended);
+
+            Components.settle();
+            asked = new ArrayList<>(answering.asked());
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, true);
+            powerOn();
+        }
+
+        assertEquals(ended, Arrays.asList(true, true), "precondition: the power did not go off, or the stop's worker did"
+            + " not finish");
+        assertTrue(asked.contains(I18n.t("autosetup.ui.confirmForceEnd")), "precondition: Force End did not ask: "
+            + asked);
+        assertTrue(!entry.isExecuted() && before.equals(railway().getLocomotiveLocation(model.getLocByName(TRAIN))),
+            "the timetable ran after Force End was pressed just after Execute Timetable");
+        assertEquals(runButtons(), AT_REST, "the run buttons after Force End (Start, Graceful Stop, Execute Timetable)");
+        assertFalse(railway().isRunning(), "Execute Timetable's claim still holds the railway after Force End");
+    }
+
+    /**
+     * Execute Timetable pressed twice in one moment runs once: the second press says to wait, and the run's end gives
+     * the buttons back with the railway free (FR-331).
+     *
+     * MUTATION: in `executeTimetableActionPerformed`, drop the `isAutonomyBusy()` refusal and the `if (claim == 0)`
+     * refusal after `claimTheRunPastTheGate`.
+     */
+    @Test
+    public void testExecuteTimetablePressedTwiceAtOnceRunsOnce() throws Exception
+    {
+        timetableFromThePlatform();
+
+        final TimetablePath entry = railway().getTimetable().get(0);
+        final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+        final Object warned = field("conditionalRouteWarningShown");
+        final List<String> asked;
+
+        powerOn();
+
+        TrainControlUI.beforeATimetableRuns = runs::incrementAndGet;
+        Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", true);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            Components.onTheEventThread(() ->
+            {
+                for (int press = 0; press < 2; press++)
+                {
+                    Reflect.method(TrainControlUI.class, "executeTimetableActionPerformed", java.awt.event.ActionEvent
+                        .class).invoke(ui, new Object[] {null});
+                }
+                return null;
+            });
+
+            assertTrue(Components.waitFor(() -> entry.isExecuted() && runButtons().equals(AT_REST), 60000), "the"
+                + " timetable did not run to its end, or the buttons did not come back: " + answering.asked() + " "
+                + runButtons());
+
+            Components.settle();
+            asked = new ArrayList<>(answering.asked());
+        }
+        finally
+        {
+            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", warned);
+        }
+
+        assertEquals(runs.get(), 1, "two presses at once ran the timetable " + runs.get() + " times");
+        assertEquals(asked, java.util.Collections.singletonList(I18n.t(
+            "autolayout.ui.errorWaitForActiveLocomotivesToStop")), "the second press did not say to wait, once");
+        assertEquals(runButtons(), AT_REST, "the run buttons once the timetable ended (Start, Graceful Stop, Execute"
+            + " Timetable)");
+    }
+
+    /** Start, Graceful Stop and Execute Timetable with no run on. */
+    private static final List<Boolean> AT_REST = Arrays.asList(true, false, true);
+
+    /** Whether Start, Graceful Stop and Execute Timetable are offered, read on the event thread. */
+    private static List<Boolean> runButtons()
+    {
+        return Components.onTheEventThread(() -> Arrays.asList(((AbstractButton) field("startAutonomy")).isEnabled(),
+            ((AbstractButton) field("gracefulStop")).isEnabled(), ((AbstractButton) field("executeTimetable"))
+            .isEnabled()));
     }
 
     /**

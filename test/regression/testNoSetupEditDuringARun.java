@@ -1786,14 +1786,14 @@ public class testNoSetupEditDuringARun
     }
 
     /** Whether no thread is inside `method`. */
-    private static boolean noThreadIn(String method)
+    static boolean noThreadIn(String method)
     {
         return Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
             .anyMatch(f -> f.getMethodName().contains(method)));
     }
 
     /** Runs `claim` on a powered window that answers every dialog meanwhile. */
-    private static void onAnAnsweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    static void onAnAnsweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
     {
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -1935,7 +1935,7 @@ public class testNoSetupEditDuringARun
     }
 
     /** Moves a standing train by hand to an empty station it can drive home from, so Return Home has a plan. */
-    private static void aTrainAwayFromHome(TrainControlUI ui) throws Exception
+    static void aTrainAwayFromHome(TrainControlUI ui) throws Exception
     {
         final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
@@ -1997,7 +1997,7 @@ public class testNoSetupEditDuringARun
     }
 
     /** Answers yes to every dialog until `going` is lowered, the conditional routes' warning counted as shown. */
-    private static List<String> answeringAll(TrainControlUI ui, java.util.concurrent.atomic.AtomicBoolean going)
+    static List<String> answeringAll(TrainControlUI ui, java.util.concurrent.atomic.AtomicBoolean going)
         throws ReflectiveOperationException
     {
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
@@ -2095,7 +2095,7 @@ public class testNoSetupEditDuringARun
     }
 
     /** Calls the window's action handler `name` on this thread, as its button does. */
-    private static void press(TrainControlUI ui, String name)
+    static void press(TrainControlUI ui, String name)
     {
         try
         {
@@ -2108,7 +2108,7 @@ public class testNoSetupEditDuringARun
     }
 
     /** Runs `claim` on a window of live-snapshot with the power on, a simulation's echo answering; then stops any run. */
-    private static void onAPoweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    static void onAPoweredWindow(testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
