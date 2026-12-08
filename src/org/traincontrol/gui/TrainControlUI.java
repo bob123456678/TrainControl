@@ -17315,7 +17315,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }).start();
     }//GEN-LAST:event_gracefulStopActionPerformed
 
-    /** The run buttons back once `railway`, still loaded, rests and nothing is busy; `waitOut` waits out new runs on it. */
+    /**
+     * The run buttons back once `railway`, still loaded, rests with nothing busy; `waitOut` waits out new runs on it.
+     */
     private void giveBackOnceItRests(Layout railway, boolean waitOut)
     {
         final boolean[] again = {false};
