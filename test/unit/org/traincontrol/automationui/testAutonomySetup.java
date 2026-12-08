@@ -526,13 +526,12 @@ public class testAutonomySetup
             refused(setup::clearEveryMaxTrainLength, IllegalStateException.class, why);
             refused(setup::clearEveryHome, IllegalStateException.class, why);
             refused(setup::homeEveryPlacedTrain, IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.newConfiguration("Spare")), IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.saveConfigurationAs("Spare")), IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.renameConfiguration("Main", "Spare")), IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.deleteConfiguration("Main")), IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.setActiveConfiguration("Main")), IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.importConfiguration("Spare", exported)), IllegalStateException.class, why);
-            refused(() -> configure(() -> setup.exportConfiguration("Main", exported)), IllegalStateException.class, why);
+            Step[] steps = {() -> setup.newConfiguration("Spare"), () -> setup.saveConfigurationAs("Spare"),
+                () -> setup.renameConfiguration("Main", "Spare"), () -> setup.deleteConfiguration("Main"),
+                () -> setup.setActiveConfiguration("Main"), () -> setup.importConfiguration("Spare", exported),
+                () -> setup.exportConfiguration("Main", exported)};
+
+            for (Step step : steps) refused(() -> configure(step), IllegalStateException.class, why);
             refused(setup::clearEveryPlacement, IllegalStateException.class, why);
             assertEquals(setup.getConfigurationNames(), Collections.singletonList("Main"));
             assertEquals(session.placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
