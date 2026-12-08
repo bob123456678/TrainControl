@@ -3659,40 +3659,32 @@ public class AutonomyEditorPanel extends JPanel
     /** The train being dragged onto a square, for the length of `dropTrain`; null otherwise. */
     private String trainBeingDropped;
 
-    /** The trains a square may be given, with those autonomy already runs first and marked: a move is the commoner. */
-    private List<String> trainsToChooseFrom(TileKey tile)
+    /** Station Settings' Train tab's list: "none", the train here, then those autonomy runs elsewhere, marked (OB-574). */
+    List<String> trainChoices(TileKey tile, String none)
     {
-        List<String> placed = placedLocomotives();
-
+        List<String> names = new ArrayList<>();
         String here = locomotiveAt(tile);
 
-        List<String> names = new ArrayList<>();
+        names.add(none);
+        if (here != null) names.add(here);
 
-        for (String name : placed)
+        for (String name : placedLocomotives())
         {
             if (!name.equals(here)) names.add(I18n.f("autosetup.ui.locomotiveElsewhere", name));
-        }
-
-        for (String name : allLocomotives())
-        {
-            if (!placed.contains(name)) names.add(name);
         }
 
         return names;
     }
 
-    /** That list for Station Settings' Train tab: "none", then the train here, then the rest. */
-    List<String> trainChoices(TileKey tile, String none)
+    /** The rest of the roster, which that list leaves to its Another Locomotive... picker. */
+    List<String> trainsLeftOut(TileKey tile)
     {
-        List<String> names = new ArrayList<>();
+        List<String> out = new ArrayList<>(allLocomotives());
 
-        names.add(none);
+        out.removeAll(placedLocomotives());
+        out.remove(locomotiveAt(tile));
 
-        if (locomotiveAt(tile) != null) names.add(locomotiveAt(tile));
-
-        names.addAll(trainsToChooseFrom(tile));
-
-        return names;
+        return out;
     }
 
     /** The plain name behind a row of that list. */
