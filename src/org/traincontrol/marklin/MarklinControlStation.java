@@ -4368,7 +4368,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             return java.nio.file.Paths.get(new java.net.URL(url.replace(" ", "%20")).toURI()).toString();
         }
-        catch (Exception notAFile)
+        catch (java.net.MalformedURLException | java.net.URISyntaxException | IllegalArgumentException
+            | java.nio.file.FileSystemNotFoundException notAFile)
         {
             return url;
         }
