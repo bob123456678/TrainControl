@@ -2463,8 +2463,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Pauses or sets going every one of these trains (FR-126), for the Bulk Tools: what `pressIsActive` does at rest for
-     * one, with one save, one redraw and one rebuild of the Auto tab's cards.
+     * Pauses or sets going every one of these trains (FR-126), for the Bulk Tools: what `pressIsActive` does at rest
+     * for one, with one save, one redraw and one rebuild of the Auto tab's cards.
      *
      * @param setup the setup the tool belongs to, or null where there is none: the trains alone
      */

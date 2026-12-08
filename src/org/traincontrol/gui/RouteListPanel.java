@@ -284,8 +284,8 @@ public final class RouteListPanel
     {
         new Thread(() ->
         {
-            // Looked up once: testing one lookup and dereferencing a second let a route deleted between the two throw on
-            // a worker.
+            // Looked up once: testing one lookup and dereferencing a second let a route deleted between the two throw
+            // on a worker.
             Route asked = routeName == null ? null : this.ui.getModel().getRoute(routeName);
 
             if (asked != null) openEditor(routeName, asked, I18n.f("route.ui.dialogEditRouteWithId", routeName,
@@ -307,14 +307,12 @@ public final class RouteListPanel
         }).start();
     }
 
-    /**
-     * The route editor's one opener, on the EDT (a JFrame is not built off it), one editor at a time: checked right
-     * before constructing, as on a worker two quick clicks opened two.  `route` null is a new route, offered `name`.
-     */
+    /** The route editor's one opener, on the EDT where a JFrame is built; `route` null is a new one, offered `name`. */
     private void openEditor(String name, Route route, String title)
     {
         SwingUtilities.invokeLater(() ->
         {
+            // One at a time, asked right before constructing: asked on a worker, two quick clicks opened two
             if (this.ui.routeEditor != null && this.ui.routeEditor.isVisible())
             {
                 JOptionPane.showMessageDialog(this.ui, I18n.t("route.ui.errorOnlyOneRouteEditorAllowed"));

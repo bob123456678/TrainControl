@@ -1205,7 +1205,7 @@ public class testTheRouteListShowsWhatRuns
             assertEquals(support.Components.onTheEventThread(() -> ((javax.swing.JTextField) editorField(opened,
                 "nameField")).getText()), String.format(proposed, free), "Add Route offered another name");
 
-            for (String door : new String[] {"Add Route", "New Route...", "Edit Route", "a row click with the power off"})
+            for (String door : new String[] {"Add Route", "New Route...", "Edit Route", "a click with the power off"})
             {
                 try (support.Answering answering = support.Answering.start(message -> null))
                 {
