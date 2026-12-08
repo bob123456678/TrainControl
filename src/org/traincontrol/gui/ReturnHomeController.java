@@ -40,9 +40,7 @@ final class ReturnHomeController extends SettledQuestion
         boolean isAutonomyBusy();
         boolean isLocalLayout();
         boolean isReturnHomeOffered();
-        void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
         void refreshWhatWaitsForTheTrains();
-        boolean refusedForAnEditorOnItsWay(java.awt.Window asked);
         boolean refusedToSendATrain(boolean startingAutonomy);
         void repaintAutoLocList(boolean external);
         void showReturnHomeWorking(boolean working);
@@ -133,22 +131,17 @@ final class ReturnHomeController extends SettledQuestion
                     return;
                 }
 
-                // The question the other run doors ask: a train with no length hands back the track under itself.  On
-                // the event thread, where the setting's checkbox lives; a failing gate stops the run and the finally
-                // hands the timetable back.  And no editor, nor a Graceful Stop (OB-565), since the press, asked in
-                // the same turn that claims the run and offers Graceful Stop, so no stop falls between.
+                // The start shared with Execute Timetable, on the event thread where the gate's checkbox lives; a
+                // refusal ends the flow and the finally hands the timetable back.  No Graceful Stop (OB-565) since the
+                // press, asked in the turn that claims the run and offers Graceful Stop, so no stop falls between.
                 try
                 {
                     SwingUtilities.invokeAndWait(() ->
                     {
-                        if (this.ui.gracefulStopRequested || this.ui.refusedForAnEditorOnItsWay(asked)) return;
+                        if (this.ui.gracefulStopRequested) return;
 
-                        this.ui.keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
-                        claim[0] = layout.claimTheRun(true);
-                        if (claim[0] == 0) return;
-                        this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
-                        this.ui.startAutonomyButton().setEnabled(false);
-                        this.ui.gracefulStopButton().setEnabled(true);
+                        claim[0] = this.ui.claimTheRunPastTheGate(layout, asked, true);
+                        if (claim[0] != 0) this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
                     });
                 }
                 catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
@@ -204,18 +197,8 @@ final class ReturnHomeController extends SettledQuestion
                 // the gate's
                 SwingUtilities.invokeLater(() ->
                 {
-                    if (claim[0] != 0)
-                    {
-                        this.ui.startAutonomyButton().setEnabled(true);
-                        this.ui.gracefulStopButton().setEnabled(false);
-                    }
-
-                    this.refreshReturnHomeButton();
-                    this.ui.executeTimetableButton().setEnabled(true);
-
                     this.ui.timetableCapture().setEnabled(true);
-
-                    this.ui.refreshWhatWaitsForTheTrains();
+                    this.ui.giveBackTheRunButtons(claim[0] != 0);
                 });
 
                 // Off the EDT as the pre-run repaint; a path still unwinding may hold the monitor
