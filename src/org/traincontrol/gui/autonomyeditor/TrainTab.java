@@ -212,15 +212,12 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         shown = signature(standing, model);
     }
 
-    /**
-     * Whether Active pauses the train alone, as the diagram's Is Active does: a run holds the setup and no editor does,
-     * whose draft would undo a pause it does not hold.
-     */
+    /** Whether Active pauses the train alone: in the track diagram's window, when the main window's rule says so. */
     private boolean pausesAlone()
     {
         TrainControlUI main = editor.parentWindow();
 
-        return editor.menuOnly && main != null && !main.editorWindows().isLayoutEditorOpen() && main.aRunHoldsTheSetup();
+        return editor.menuOnly && main != null && main.isActivePausesAlone();
     }
 
     private Locomotive train(String name)
@@ -412,8 +409,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
 
         if (model != null && pausesAlone())
         {
-            // Decided at the click, as the diagram's Is Active is: during a run, the train alone (FR-059)
-            editor.parentWindow().pauseTrainWhileRunning(model, !on);
+            // Decided at the click, as the diagram's Is Active is (FR-059)
+            editor.parentWindow().pressIsActive(editor.session, model, on);
         }
         else
         {
