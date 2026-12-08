@@ -471,6 +471,7 @@ Tab icons provided by Freepik.
         - Autonomy
             - `Allowed Locomotives` and `Locomotive Exclusions` now use check boxes and a `Find` box, list the trains on this layout first, and open over `Station Settings`.
             - `Set Home Locomotive...` (Ctrl+H) now has `(none)` above a `Find` box, and Up and Down move from `Find` into the list.
+            - For emergencies, such as after moving trains by hand, the `Autonomy` menu now has `Force End Autonomy...` while autonomy runs: with the track power off, it ends the run within a few seconds and records each moving train at the station it was heading to.
         - Interface
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
         - Track Diagram

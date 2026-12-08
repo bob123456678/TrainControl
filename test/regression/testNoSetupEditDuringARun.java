@@ -3112,6 +3112,9 @@ public class testNoSetupEditDuringARun
 
             for (java.util.Map.Entry<String, javax.swing.JMenuItem> item : running.entrySet())
             {
+                // Force End Autonomy (FR-330) is there only during a run, under the power's rule, not this one
+                if (item.getKey().equals(I18n.t("autosetup.ui.menuForceEndAutonomy"))) continue;
+
                 if (live.contains(item.getKey()))
                 {
                     assertTrue(item.getValue().isEnabled(), item.getKey() + " was greyed while autonomy ran, though it"

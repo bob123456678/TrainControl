@@ -1540,8 +1540,23 @@ public class Layout
     /** Journeys dispatched before this stop count are ended (`endTheStoppedJourneys`). */
     private volatile int stopsEnded;
     /** Thrown to leave through executePath's cleanup. */
-    private static final class JourneyEnded extends RuntimeException
+    private static class JourneyEnded extends RuntimeException
     {
+    }
+    /** A journey `endTheRunNow` ended while its train stood: its timetable entry runs again on a resume. */
+    private static final class JourneyNeverSetOff extends JourneyEnded
+    {
+    }
+    /** Whether a timetable entry after `ttp` has run: cleared, `ttp` would make a resume run that one again. */
+    private boolean aLaterEntryRan(TimetablePath ttp)
+    {
+        boolean later = false;
+        for (TimetablePath t : this.timetable)
+        {
+            if (later && t.isExecuted()) return true;
+            later |= t == ttp;
+        }
+        return false;
     }
 
     /** Ends the journeys a stop left waiting, as a retirement would, on a railway still in use (OB-564). */
@@ -1550,12 +1565,33 @@ public class Layout
         this.stopsEnded = this.stopsOrdered.get();
         Locomotive.wakeEveryWait();
     }
-    /** A journey's sensor wait, given up on a retired railway or an ended stop; the latter leaves by JourneyEnded. */
-    private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch)
+    /** Journeys dispatched before this stop count are taken to their destinations unseen (`endTheRunNow`). */
+    private volatile int stopsArrived;
+    /** The power's epoch when `endTheRunNow` ran: a journey whose speed went out at it never set off. */
+    private volatile int epochAtEnd;
+    /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
+    public void endTheRunNow()
     {
+        if (this.control.getPowerState())
+        {
+            this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runNotEndedPowerOn");
+            return;
+        }
+        stopEveryTrainWhereItIs();
+        this.epochAtEnd = this.control.getPowerEpoch();
+        this.stopsArrived = this.stopsOrdered.get();
+        Locomotive.wakeEveryWait();
+        this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
+    }
+    /** A sensor wait: given up on a retired railway or an ended stop; after `endTheRunNow`, answered once set off. */
+    private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt)
+    {
+        this.updatePendingS88(loc, s88);
         loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
-            () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded);
+            () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded || stopsAtDispatch < this.stopsArrived);
         if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
+        if (stopsAtDispatch < this.stopsArrived && (setOffAt < 0 || setOffAt == this.epochAtEnd))
+            throw new JourneyNeverSetOff();
     }
 
     /**
@@ -6308,6 +6344,7 @@ public class Layout
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
                 updatePendingS88(loc, null);
 
+                if (ttp != null && e instanceof JourneyNeverSetOff && !aLaterEntryRan(ttp)) ttp.setExecutionTime(0);
                 if (ended) return true;
                 this.control.log(e);
                 throw e;
@@ -6490,13 +6527,8 @@ public class Layout
         }
         
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
-        if (drive(loc, speed, stopsAtDispatch))
-        {
-            this.control.logf(
-                "autolayout.infoLocomotiveStarted",
-                loc.getName()
-            );
-        }
+        int setOffAt = drive(loc, speed, stopsAtDispatch) ? this.control.getPowerEpoch() : -1;
+        if (setOffAt >= 0) this.control.logf("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
         // Edges waiting to be released, each { index into path, distance the head has gone since its end, where it ends
@@ -6556,10 +6588,8 @@ public class Layout
                         simEpoch = simAnnounce(current.getS88());
                     }
                     
-                    this.updatePendingS88(loc, current.getS88());
-
                     // With an advisory: the wait that means "a train was sent and has not got there".
-                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch);
+                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
                     // credits it.
@@ -6595,6 +6625,9 @@ public class Layout
                 {
                     loc.setSpeed(0).waitForSpeedBelow(1);
 
+                    // Standing again, unless a forced end has already answered this journey, which then arrives.
+                    if (stopsAtDispatch >= this.stopsArrived) setOffAt = -1;
+
                     // And redrawn now, or a train turning with nothing else moving is drawn running until the step
                     // ends.
                     synchronized (this.activeLocomotives)
@@ -6622,6 +6655,7 @@ public class Layout
                     // Not after a stop since dispatch, and then not waited for either.
                     if (drive(loc, resume, stopsAtDispatch))
                     {
+                        setOffAt = this.control.getPowerEpoch();
                         // Given up on a stop or a retired railway, or a Yes landing between the write and this wait
                         // would hang it.
                         loc.waitForSpeedAtOrAbove(resume, () -> this.stopsOrdered.get() != stopsAtDispatch
@@ -6754,10 +6788,8 @@ public class Layout
                         simEpoch = simAnnounce(current.getS88());
                     }
                     
-                    this.updatePendingS88(loc, current.getS88());
-                    
                     // With an advisory - see the intermediate points above
-                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch);
+                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
                     if (isSimulate())
                     {            
