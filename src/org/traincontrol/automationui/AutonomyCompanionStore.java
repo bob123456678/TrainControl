@@ -940,26 +940,31 @@ public class AutonomyCompanionStore
             record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(new String[] {from, to});
         }
     }
-    /** Notes in `record` that these configurations' files lack a route's new id (OB-579). */
+    /** Notes in `record` that these configurations' files lack a route's new id (OB-579); null: every configuration in
+     * this setup, whose folder cannot be read now. */
     public void lacks(Lacking record, List<String> configurations, int from, int to)
     {
-        for (String name : configurations)
+        String[] renumber = {String.valueOf(from), String.valueOf(to), ROUTE};
+        if (configurations == null) record.folders.computeIfAbsent(folder(), k -> new ArrayList<>()).add(renumber);
+        for (String name : configurations == null ? Collections.<String>emptyList() : configurations)
         {
-            record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>())
-                .add(new String[] {String.valueOf(from), String.valueOf(to), ROUTE});
+            record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(renumber);
         }
     }
     private static final String ROUTE = "route";
-    /** The configuration files `record` says lack a route's new id. */
+    /** The configuration files, and setup folders, `record` says lack a route's new id. */
     public static List<String> routesLacking(Lacking record)
     {
         List<String> out = new ArrayList<>();
-        synchronized (record.files)
+        for (Map<File, List<String[]>> kind : Arrays.asList(record.files, record.folders))
         {
-            record.files.forEach((file, owed) ->
+            synchronized (kind)
             {
-                if (owed.stream().anyMatch(r -> r.length > 2)) out.add(file.getPath());
-            });
+                kind.forEach((file, owed) ->
+                {
+                    if (owed.stream().anyMatch(r -> r.length > 2)) out.add(file.getPath());
+                });
+            }
         }
         return out;
     }
