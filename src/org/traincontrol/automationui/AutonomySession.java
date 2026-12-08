@@ -5164,6 +5164,7 @@ public class AutonomySession
         JSONObject now = globalsOf(root);
 
         JSONObject globals = storedGlobals(configuration);
+        boolean changed = false;
 
         for (String key : now.keySet())
         {
@@ -5171,6 +5172,8 @@ public class AutonomySession
 
             // Not the timetable while pages are stale: the railway still has the old Point names.
             if ((pagesStale || squaresMoved) && "timetable".equals(key)) continue;
+
+            changed = true;
 
             if (Layout.PAUSED_LOCOMOTIVES.equals(key))
             {
@@ -5196,6 +5199,8 @@ public class AutonomySession
             {
                 if (now.has(key)) continue;
 
+                changed = true;
+
                 if (Layout.PAUSED_LOCOMOTIVES.equals(key))
                 {
                     takePausesByTrain(configurationName, globals, asBuilt.opt(key), JSONObject.NULL, false);
@@ -5211,7 +5216,8 @@ public class AutonomySession
             }
         }
 
-        dirty = true;
+        // Only a real change: a read's fold must not make the next configuration step rebuild the railway
+        if (changed) dirty = true;
     }
 
     /**

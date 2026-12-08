@@ -409,6 +409,145 @@ public class testAutonomySetupInTheApp
     }
 
     /**
+     * Clear Locomotives through the setup and no save, then a Rename of the configuration in use, or a Delete of
+     * another: the cleared train stays off the railway, as each step saves the clear first.
+     *
+     * MUTATION: in `AutonomySetup`, call `saveFirst` from Save As, New, Choose and Import instead of `configure`, and
+     * the Rename's or Delete's own save writes the clear without rebuilding the railway.
+     */
+    @Test(timeOut = 120000)
+    public void testClearLocomotivesSurvivesARenameAndADelete() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+        String renamed = running + " renamed";
+        String copy = running + " deleted";
+
+        for (boolean rename : new boolean[] {true, false})
+        {
+            java.util.Map<TileKey, String> before = trainOnBottomMainC();
+
+            try
+            {
+                if (!rename) setup.saveConfigurationAs(copy);
+                assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+                if (rename) setup.renameConfiguration(running, renamed);
+                else setup.deleteConfiguration(copy);
+                assertNull(standing(TRAIN), (rename ? "Rename" : "Delete") + " left the cleared train on the railway");
+            }
+            finally
+            {
+                if (setup.getConfigurationNames().contains(renamed)) setup.renameConfiguration(renamed, running);
+                if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+                putBack(before);
+            }
+        }
+    }
+
+    /**
+     * Unavailable while occupied set through the setup and not saved, then Export: the Export saves it first, so the
+     * running railway holds the new rule.
+     *
+     * MUTATION: in `AutonomySetup.Station.setUnavailableWhileOccupied`, skip `s.touched()` and the railway lacks it.
+     */
+    @Test(timeOut = 120000)
+    public void testUnavailableWhileOccupiedReachesTheRailwayAtAnExport() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        List<String> was = station.getUnavailableWhileOccupied();
+        List<String> wanted = new java.util.ArrayList<>(was);
+        wanted.add("BottomCrossover");
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        assertFalse(was.contains("BottomCrossover"), "precondition: not unavailable yet");
+
+        try
+        {
+            setup.save();
+            station.setUnavailableWhileOccupied(wanted);
+            setup.exportConfiguration(ui.getActiveDiagramConfiguration(), file);
+            Components.settle();
+
+            int held = 0;
+            for (Point point : model.getAutoLayout().getPoints())
+            {
+                if (!point.getName().startsWith("BottomMainC (")) continue;
+                for (Point blocker : point.getBlockedBy()) if ("BottomCrossover".equals(blocker.getName())) held++;
+            }
+            assertTrue(held > 0, "after the Export the railway's BottomMainC is not held by BottomCrossover");
+        }
+        finally
+        {
+            station.setUnavailableWhileOccupied(was);
+            setup.save();
+        }
+    }
+
+    /**
+     * A read of a setting folds the railway's settings; with nothing changed on the railway the setup stays saved, so
+     * a configuration step does not rebuild the railway.  A speed the Autonomy tab changed still makes the step save
+     * and rebuild.
+     *
+     * MUTATION: in `AutonomySession.captureTheRailwaysSettings`, mark the setup unsaved with nothing changed, and the
+     * Export after a read rebuilds the railway.
+     */
+    @Test(timeOut = 120000)
+    public void testAReadAloneDoesNotMakeAStepRebuildTheRailway() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+        String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", running);
+        int speed = setup.getDefaultLocSpeed();
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            setup.getDefaultLocSpeed();
+            Object railway = model.getAutoLayoutIfLoaded();
+            List<String> said = loggedByAnExport(running, file);
+            assertFalse(said.contains(loaded), "an Export after a read loaded the configuration again: " + said);
+            assertSame(model.getAutoLayoutIfLoaded(), railway, "an Export after a read rebuilt the railway");
+
+            int moved = speed == 55 ? 66 : 55;
+            builtThenSlid(moved);
+            assertEquals(setup.getDefaultLocSpeed(), moved, "precondition: the read sees the tab's speed");
+            said = loggedByAnExport(running, file);
+            assertTrue(said.contains(loaded), "an Export after the tab's change did not save and rebuild: " + said);
+        }
+        finally
+        {
+            setup.setDefaultLocSpeed(speed);
+            setup.save();
+        }
+    }
+
+    /** What the station logs while the setup exports `name` to `file`, the window's work included. */
+    private static List<String> loggedByAnExport(String name, java.io.File file) throws Exception
+    {
+        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        at.addHandler(tap);
+
+        try
+        {
+            model.getAutonomySetup().exportConfiguration(name, file);
+            Components.settle();
+        }
+        finally
+        {
+            at.removeHandler(tap);
+        }
+
+        return said;
+    }
+
+    /**
      * After a Save As through the setup the Autonomy tab lists the copy, so its Manage actions can point at it; after
      * a Delete of the one it points at, it points at one that exists.
      *

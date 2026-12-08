@@ -609,6 +609,45 @@ public class testAutonomySetupThroughTheStation
     }
 
     /**
+     * Export first saves the program's unsaved changes, as `save` does: a setting, and then an Unavailable while
+     * occupied list, each written alone and not saved, are on disk after an Export.
+     *
+     * MUTATION: in `AutonomySetup.putGlobal`, skip `s.touched()` and a setup read again has the old speed.
+     * MUTATION: in `AutonomySetup.Station.setUnavailableWhileOccupied`, skip `s.touched()` and it has the old list.
+     */
+    @Test
+    public void testAnExportSavesASettingAndAnUnavailableListFirst() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        String inUse = setup.getActiveConfiguration();
+        AutonomySetup.Station c = setup.station("BottomMainC");
+        int speed = setup.getDefaultLocSpeed();
+        List<String> was = c.getUnavailableWhileOccupied();
+        List<String> wanted = new ArrayList<>(was);
+        wanted.add("BottomCrossover");
+        File file = File.createTempFile("fr327", ".json");
+        file.deleteOnExit();
+
+        try
+        {
+            setup.setDefaultLocSpeed(speed + 3);
+            setup.exportConfiguration(inUse, file);
+            assertEquals(station.getAutonomySetup().getDefaultLocSpeed(), speed + 3, "Export did not save the speed");
+
+            c.setUnavailableWhileOccupied(wanted);
+            setup.exportConfiguration(inUse, file);
+            assertTrue(station.getAutonomySetup().station("BottomMainC").getUnavailableWhileOccupied()
+                .contains("BottomCrossover"), "Export did not save the Unavailable while occupied list");
+        }
+        finally
+        {
+            setup.setDefaultLocSpeed(speed);
+            c.setUnavailableWhileOccupied(was);
+            setup.save();
+        }
+    }
+
+    /**
      * An import from a railway with a page this one lacks says so in the log, as the tab says it in a dialog.
      *
      * MUTATION: in `AutonomySetup.importConfiguration`, invert `!notHere.isEmpty()` and nothing is said.

@@ -499,6 +499,7 @@ public final class AutonomySetup
                 List<TileKey> blockers = new ArrayList<>();
                 for (String name : stations) blockers.add(find(s, name));
                 s.getStore().setBlockingPoints(tile(s), blockers);
+                s.touched();
             });
         }
 
@@ -897,7 +898,13 @@ public final class AutonomySetup
         host.write(this::editable);
         host.foldTheRailway();
         Object value = checked(check);
-        if (!answer(s -> s.putGlobal(key, value))) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
+        boolean active = answer(s ->
+        {
+            if (!s.putGlobal(key, value)) return false;
+            s.touched();
+            return true;
+        });
+        if (!active) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
     }
 
     /** @return the least delay between journeys, in seconds */
