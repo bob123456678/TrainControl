@@ -7787,7 +7787,7 @@ public class AutonomySession
      * Whether a train standing anywhere on this square could move at all.
      *
      * About the SQUARE, not one copy: a dead copy beside a live one must not decide it
-     * (`DiagramAutonomyContextMenu.placeableCopies` asks the same).
+     * (`DiagramTrainKeys.place` asks it).
      *
      * @param running the layout
      * @param tile the square

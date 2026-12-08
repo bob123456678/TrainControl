@@ -105,97 +105,47 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         assertTrue(!usable.isEmpty() && !usable.contains(westbound), "precondition: the menu's list is " + usable);
 
-        java.lang.reflect.Method rule = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu")
-            .getDeclaredMethod("copyToPlaceOn", AutonomySession.class, TileKey.class, Layout.class, Side.class, List.class);
-
-        rule.setAccessible(true);
-
-        Object west = rule.invoke(null, session, mainA, running, Side.W, usable);
-
-        assertEquals(session.facingsFor(mainA).get(west), Side.W, "a train facing west, placed at BottomMainA by the"
-            + " right-click Place, was put on " + west + ", facing " + session.facingsFor(mainA).get(west) + " - turned"
-            + " round, where the paste keeps it facing west (OB-296, ADU-B1)");
-
-        assertEquals(west, session.copyFacing(mainA, Side.W, running).getName(), "the right-click Place and the paste put a"
-            + " train facing west on different copies (ADU-C1)");
-
-        Object east = rule.invoke(null, session, mainA, running, Side.E, usable);
-
-        assertEquals(east, session.copyFacing(mainA, Side.E, running).getName(), "the right-click Place and the paste put a"
-            + " train facing east on different copies (ADU-C1)");
-
-        // AND AT EVERY STATION OF HIS RAILWAY, EACH WAY: the paste's copy.  Where a heading has more than one copy
-        // - a plain one and its turning twin, or one trains may not arrive at - the first the build made facing that way
-        // need not be it; BottomMainA has one copy each way, so it alone cannot tell the two choices apart.
+        // AT EVERY STATION OF HIS RAILWAY, EACH WAY, the paste's copy is not simply the first the build made facing that
+        // way: a plain one and its turning twin, or one trains may not arrive at.  BottomMainA alone cannot tell them apart.
         int discriminating = 0;
 
         for (TileKey station : session.getStore().getNamedTiles())
         {
             if (!session.getStore().isStation(station) || session.facingsFor(station).size() < 2) continue;
 
-            List<String> offered = new ArrayList<>();
-
-            for (String name : session.facingsFor(station).keySet())
-            {
-                Point copy = running.getPoint(name);
-
-                if (copy != null && copy.isDestination() && running.canReachAnyDestination(copy)) offered.add(name);
-            }
-
-            if (offered.isEmpty()) continue;
-
             for (Side side : Side.values())
             {
                 Point paste = session.copyFacing(station, side, running);
 
-                if (paste == null) continue;
-
-                if (!paste.getName().equals(copyFacing(session, station, side))) discriminating++;
-
-                assertEquals(rule.invoke(null, session, station, running, side, offered), paste.getName(), "the"
-                    + " right-click Place put a train facing " + side + " at " + session.getStore().getPointName(station)
-                    + " on another copy than the paste does (ADU-C1)");
+                if (paste != null && !paste.getName().equals(copyFacing(session, station, side))) discriminating++;
             }
         }
 
         assertTrue(discriminating > 0, "precondition: at every station of his railway the first copy facing each way is"
             + " the paste's copy too, so nothing here tells the two choices apart");
 
-        for (int again = 0; again < 8; again++)
-        {
-            assertEquals(rule.invoke(null, session, mainA, running, null, usable), usable.get(0), "a train with no"
-                + " heading recorded was not put on the first copy the menu offers - the same placement answered"
-                + " differently");
-        }
-
-        // THE DOOR: the heading read before the move and handed to the rule, and the move onto a barred copy allowed.
-        String body = SourceOf.declaration("private void placeSomewhereLegal(");
+        // THE DOOR, the track diagram's one placement (FR-331): the heading read before the move and handed to the paste's
+        // rule, the same copy every time, and the move onto a barred copy allowed.
+        String body = SourceOf.declaration("    boolean place(");
 
         assertFalse(body.contains("Random"), "the right-click Place still draws the copy at random (OB-296)");
 
-        // AND THE ITEM IS OFFERED ON THE ACTION'S OWN QUESTION: every copy the train could leave by - and
-        // where none can, offered still and placed where the build would, as the editor's Place is (OB-350).
+        // AND THE ITEM IS OFFERED ON THE ACTION'S OWN QUESTION: where no copy can leave, offered still and placed where
+        // the build would, as the editor's Place is (OB-350).
         assertFalse(SourceOf.allCode().contains("menuItem.setEnabled(!departable.isEmpty());"), "the right-click Place is"
             + " greyed where no copy can leave, while the editor's Place places there (OB-350)");
 
-        assertTrue(body.contains("copyWithNoFacing(station, running)"), "the right-click Place does nothing where no copy"
-            + " can leave: the action is handed an empty list (ADU2-C2, OB-350)");
+        assertTrue(body.contains(": onto.copyWithNoFacing(aimed, running);"), "the right-click Place does nothing where no"
+            + " copy can leave (ADU2-C2, OB-350)");
 
-        assertTrue(SourceOf.allCode().contains("placeSomewhereLegal(offered)"), "the right-click Place is offered over"
-            + " copies it is then not handed: with every copy it could leave by barred, the action gets an empty list and does nothing"
-            + " (ADU2-C2)");
+        int kept = body.indexOf("if (keepHeading)");
+        int read = body.indexOf("onto.facingOf(placing.getName(), running)", kept);
+        int asked = body.indexOf("copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed),", kept);
+        int moved = body.indexOf("moveLocomotive(placing.getName(), point.getName(), false, true)");
 
-        int read = body.indexOf("keep = ");
-        int asked = body.indexOf("copyToPlaceOn(session, station, running, keep, usable)");
-        int moved = body.indexOf("placeFacing(");
-
-        assertTrue(read >= 0 && body.indexOf("facingOf(", read) > read && asked > read && moved > asked, "the right-click"
-            + " Place does not read the train's heading, hand it to the rule, and only then move it (ADD-C5)");
-
-        assertTrue(SourceOf.declaration("private void placeFacing(")
-            .contains("moveLocomotive(locName, pointName, false, true)"),
-            "the right-click Place moves with the form of moveLocomotive that refuses a copy trains may not arrive at"
-            + " (ADU-B1, ADU-C2)");
+        assertTrue(kept >= 0 && read > kept && asked > kept && asked < read && moved > read, "the right-click Place does"
+            + " not read the train's heading, hand it to the paste's rule, and only then move it with the form of"
+            + " moveLocomotive that refuses a copy trains may not arrive at (ADD-C5, ADU-B1, ADU-C1, ADU-C2)");
     }
 
     /** A facing only a copy trains may not arrive at holds still stands the train on a copy facing that way. */

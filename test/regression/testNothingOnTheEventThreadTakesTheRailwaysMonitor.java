@@ -181,16 +181,13 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             "ON THE EVENT THREAD: an old file imported into the configuration in use captures the running layout into"
             + " it first, only while isAutonomyBusy() is false, so nothing is holding the monitor (RLU2-C2, RLD3-C1)");
 
-        ALLOWED.put("DiagramAutonomyContextMenu.java#placeFacing",
-            "ON THE EVENT THREAD (D3-C4): placing a train from the diagram's menu is a change of state the operator has"
-            + " just confirmed, and the repaint that follows must not run before it");
+        ALLOWED.put("DiagramTrainKeys.java#place",
+            "ON THE EVENT THREAD (D3-C4): placing a train from the diagram's menu or keys is a change of state the"
+            + " operator has just confirmed, and the repaint that follows must not run before it");
 
-        ALLOWED.put("DiagramAutonomyContextMenu.java#removeLocomotiveHere",
-            "ON THE EVENT THREAD (D3-C4): taking a train off a square, offered only when"
-            + " isAutonomyBusy() is false");
-
-        ALLOWED.put("DiagramTrainKeys.java#locomotiveGestureOnDiagram",
-            "ON THE EVENT THREAD (D3-C4): a paste or a clear on the diagram, one gesture at a time");
+        ALLOWED.put("DiagramTrainKeys.java#takeOff",
+            "ON THE EVENT THREAD (D3-C4): taking a train off a square from the diagram's menu or keys, one gesture at a"
+            + " time, refused while a run holds the setup");
 
         ALLOWED.put("RunningLayoutSync.java#putTheTrainsBack",
             "ON THE EVENT THREAD: a setup rebuild puts every placement back into the layout it has just"

@@ -222,9 +222,31 @@ public final class StationDoors
     {
         StationSettingsWindow window = openTrain(panel, square);
 
-        pick(window, "train.train", train);
+        pickTrain(window, train);
 
         close(window);
+    }
+
+    /**
+     * Picks a train in the Train tab's list; one the list leaves out through its last row, Another Locomotive..., and
+     * that row of the picker it opens (OB-574).
+     */
+    public static void pickTrain(Component window, String train) throws Exception
+    {
+        JComboBox<?> list = part(window, "train.train", JComboBox.class);
+
+        if (Components.onTheEventThread(() -> ((javax.swing.DefaultComboBoxModel<?>) list.getModel()).getIndexOf(train) >= 0))
+        {
+            pick(window, "train.train", train);
+            return;
+        }
+
+        try (Answering answering = Answering.start(message -> Answering.type(train)))
+        {
+            pick(window, "train.train", org.traincontrol.util.I18n.t("autosetup.ui.trainsForAnother"));
+            // The picker alone, which has no words, answered
+            Assert.assertEquals(answering.asked(), java.util.Collections.singletonList(""), "picking " + train + " asked");
+        }
     }
 
     /** The text of a named label or field. */
@@ -385,6 +407,30 @@ public final class StationDoors
     public static java.awt.Container picker(Component root)
     {
         return Components.find(root, javax.swing.JPanel.class, panel -> PICKER.equals(panel.getClass().getName()));
+    }
+
+    /** Waits for the locomotive picker, then presses `train`'s row in it and OK, for a door whose other questions wait. */
+    public static void answerThePicker(String train)
+    {
+        java.util.function.Supplier<java.awt.Container> showing = () ->
+        {
+            for (java.awt.Window w : java.awt.Window.getWindows()) if (w.isShowing() && picker(w) != null) return picker(w);
+            return null;
+        };
+
+        Assert.assertTrue(Components.waitFor(() -> Components.onTheEventThread(showing::get) != null, 10000),
+            "no locomotive picker opened");
+
+        Components.onTheEventThread(() ->
+        {
+            java.awt.Container picker = showing.get();
+
+            Components.find(picker, AbstractButton.class, b -> String.valueOf(b.getName()).endsWith(".train." + train)).doClick();
+            Components.find(SwingUtilities.getWindowAncestor(picker), javax.swing.JButton.class,
+                b -> String.valueOf(b.getName()).endsWith(".ok")).doClick();
+
+            return null;
+        });
     }
 
     /** Ticks the locomotive picker's rows (OB-574) that `row` takes, by name, and unticks the rest. */

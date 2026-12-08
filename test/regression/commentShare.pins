@@ -65,7 +65,7 @@ src/org/traincontrol/gui/LayoutGrid.java	261	5
 src/org/traincontrol/gui/LayoutLabel.java	334	20
 src/org/traincontrol/gui/LayoutMenus.java	-	11
 src/org/traincontrol/gui/LayoutPopupWindow.java	338	8
-src/org/traincontrol/gui/DiagramAutonomyContextMenu.java	403	23
+src/org/traincontrol/gui/DiagramAutonomyContextMenu.java	403	17
 src/org/traincontrol/gui/LocomotiveIconActions.java	331	12
 src/org/traincontrol/gui/LocomotiveActions.java	-	4
 src/org/traincontrol/gui/LocomotiveCsvImport.java	-	1
