@@ -50,6 +50,14 @@ public interface View
      * @param name the locomotive that no longer exists
      */
     public void autonomyLocomotiveDeleted(String name);
+
+    /**
+     * Follows a route's new id into an open route editor and the autonomy setup, in every configuration (OB-577).
+     *
+     * @param from the old id
+     * @param to the new id
+     */
+    public void routeRenumbered(int from, int to);
     
     /**
      * Regenerates the layout display

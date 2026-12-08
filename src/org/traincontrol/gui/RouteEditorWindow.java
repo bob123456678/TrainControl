@@ -128,7 +128,7 @@ public class RouteEditorWindow extends JFrame
      * The id of the route this window opened on, or null for a new one: the id is what the route is, a name only what
      * it is called.
      */
-    private final Integer loadedId;
+    private Integer loadedId;
 
     private final JTextField nameField = new JTextField(24);
     private final JTextField s88Field = AutonomyEditorPanel.digitsOnlyField(null, 6, 0);
@@ -657,6 +657,14 @@ public class RouteEditorWindow extends JFrame
         if (loadedId != null && now.getId() != loadedId) return nameNowHeldById() != null ? "renamed" : "gone";
 
         return signatureOf(now).equals(loadedFromDatabase) ? null : "changed";
+    }
+
+    /** Follows Change Route ID, so this window still knows its route (OB-577). */
+    void routeRenumbered(int from, int to)
+    {
+        if (loadedId != null && loadedId == from) loadedId = to;
+        // On a deleted route whose id another route now takes: forgotten, so Save offers a new route
+        else if (loadedId != null && loadedId == to) loadedId = null;
     }
 
     /**

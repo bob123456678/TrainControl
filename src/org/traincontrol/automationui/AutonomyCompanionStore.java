@@ -1270,6 +1270,12 @@ public class AutonomyCompanionStore
         return repairOnDisk(layoutFolder, null, store -> store.renamePage(from, to));
     }
 
+    /** Carries a route's new id into a setup nothing has open (see renamePageOnDisk). */
+    public static boolean renumberRouteOnDisk(File layoutFolder, int from, int to) throws IOException
+    {
+        return repairOnDisk(layoutFolder, null, store -> store.routeRenumbered(from, to));
+    }
+
     /** Forgets a deleted page in a setup nothing has open (see renamePageOnDisk). */
     public static boolean deletePageOnDisk(File layoutFolder, String page) throws IOException
     {
@@ -1374,6 +1380,47 @@ public class AutonomyCompanionStore
         for (JSONObject configuration : configurations.values()) repairLocomotiveIn(configuration, from, to);
 
         repairTheUnfinishedEditNote(from, to);
+    }
+
+    /**
+     * Follows a route's new id into every configuration's activation list and the pre-edit note (OB-577).
+     *
+     * @return whether a configuration here named the route
+     */
+    public boolean routeRenumbered(int from, int to)
+    {
+        boolean named = false;
+        for (JSONObject configuration : configurations.values()) named |= renumberRouteIn(configuration, from, to);
+        rewriteTheUnfinishedEditNote(note -> renumberRouteInSetup(note, from, to));
+        return named;
+    }
+
+    /** The same over a setup in snapshotSetup's shape: an editor's Cancel snapshot, the pre-edit note. */
+    public static boolean renumberRouteInSetup(JSONObject setup, int from, int to)
+    {
+        JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");
+        boolean named = false;
+        for (String name : copies == null ? Collections.<String>emptySet() : copies.keySet())
+        {
+            named |= renumberRouteIn(copies.optJSONObject(name), from, to);
+        }
+        return named;
+    }
+
+    /** One list; an entry already naming `to` names a deleted route (the database refused a taken id) and goes. */
+    private static boolean renumberRouteIn(JSONObject configuration, int from, int to)
+    {
+        JSONObject globals = configuration == null ? null : configuration.optJSONObject("globals");
+        JSONArray ids = globals == null ? null : globals.optJSONArray("activateRouteIDs");
+        boolean changed = false;
+        for (int i = ids == null ? -1 : ids.length() - 1; i >= 0; i--)
+        {
+            if (ids.optInt(i, -1) == to) ids.remove(i);
+            else if (ids.optInt(i, -1) == from) ids.put(i, to);
+            else continue;
+            changed = true;
+        }
+        return changed;
     }
 
     /**

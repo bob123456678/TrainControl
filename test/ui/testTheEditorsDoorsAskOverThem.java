@@ -4,6 +4,8 @@ import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JPopupMenu;
@@ -305,6 +307,733 @@ public class testTheEditorsDoorsAskOverThem
         {
             RouteEditing.closeEditors();
         }
+    }
+
+    /**
+     * Change Route ID takes the route's squares on every page and the setup's activation list along, in memory and in
+     * the files: the pages read again from their files still run the route (OB-577).
+     *
+     * MUTATION: leave out the `renumberRouteSquares` loop in `MarklinControlStation.changeRouteId`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdTakesTheSquaresAndTheSetupAlong() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        List<String> squares = squaresOf(id);
+
+        activate(id);
+
+        int to = aFreeLocalRouteId();
+
+        renumber(name, to);
+
+        assertEquals(model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(to), "the railway's list");
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup on disk does not activate " + to);
+        assertEquals(squaresOf(to), squares, "the route's squares did not follow it from " + id + " to " + to);
+
+        model.refreshLayouts();
+
+        assertEquals(squaresOf(to), squares, "the pages read again from their files lost the route at " + to);
+    }
+
+    /**
+     * With the autonomy editor open, Change Route ID's new id survives that editor's Save and its Cancel of a setup
+     * change: in the railway's activation list, every configuration on disk, the note a crash would revert to, and the
+     * squares (OB-577).
+     *
+     * MUTATION: leave out `this.openEditor.routeRenumbered` in `TrainControlUI.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdWithTheAutonomyEditorOpenSurvivesItsSaveAndCancel() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        List<String> squares = squaresOf(id);
+
+        activate(id);
+
+        // A second configuration activating it, which no fold of the railway reaches
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().save();
+            return null;
+        });
+
+        assertEquals(activatedOnDisk("Second"), Collections.singletonList(id), "precondition: the second configuration");
+
+        for (boolean save : new boolean[] {true, false})
+        {
+            String door = save ? "Save" : "Cancel";
+
+            openTheEditor(true);
+            Components.onTheEventThread(() ->
+            {
+                org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
+                setup.setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength",
+                    save ? 7 : 8);
+                return null;
+            });
+
+            final int to = aFreeLocalRouteId();
+
+            renumber(name, to);
+
+            assertEquals(activatedInTheNote(), Arrays.asList(to, to), "the note a crash would revert to");
+
+            final LayoutEditor closing = editor;
+            try (Answering answering = Answering.start(message -> null))
+            {
+                Reflect.pressLater(LayoutEditor.class, closing,
+                    save ? "saveButtonActionPerformed" : "cancelButtonActionPerformed");
+                assertTrue(Components.waitFor(() -> !closing.isDisplayable(), PATIENCE_MS), door
+                    + " did not close the autonomy editor: " + answering.asked());
+                Components.settle();
+            }
+
+            editor = null;
+
+            Components.waitFor(() -> model.hasAutoLayout()
+                && model.getAutoLayout().getActivateRouteIDs().equals(Collections.singletonList(to))
+                && squaresOf(to).equals(squares), PATIENCE_MS);
+
+            assertEquals(model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(to), door
+                + " put another list on the railway");
+            assertEquals(activatedOnDisk(), Collections.singletonList(to), door + " left another list on disk");
+            assertEquals(activatedOnDisk("Second"), Collections.singletonList(to),
+                door + " left another list in Second");
+            assertEquals(squaresOf(to), squares, door + " lost the route's squares at " + to);
+        }
+    }
+
+    /**
+     * Change Route ID reaches a setup no session has open, in its file, as a locomotive rename does (OB-577).
+     *
+     * MUTATION: leave out `renumberRouteOnDisk` in `AutonomyLifecycle.repairAutonomyRoute`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdReachesASetupNothingHasOpen() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+
+        activate(id);
+
+        // No setup built in the window, as before a user's first opening: a repair goes to the file
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            return null;
+        });
+
+        int to = aFreeLocalRouteId();
+
+        // The route list's refresh after the model's renumber builds a setup again, from the file
+        renumber(name, to);
+
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup nothing has open kept another list");
+    }
+
+    /**
+     * With the page editor open and an undo step pending, Change Route ID reaches that step too: Undo puts the page
+     * back with the route's squares still on the new id, running the route (OB-577).
+     *
+     * MUTATION: leave out the undo stacks in `LayoutEditor.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testAnUndoAfterChangeRouteIdKeepsTheNewId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        List<String> squares = squaresOf(id);
+
+        openTheEditor(false);
+
+        final LayoutEditor open = editor;
+
+        // The step every edit takes first, so Undo has a page to put back
+        Components.onTheEventThread(() ->
+        {
+            Reflect.method(LayoutEditor.class, "snapshotLayout").invoke(open);
+            return null;
+        });
+
+        int to = aFreeLocalRouteId();
+
+        renumber(name, to);
+        Components.onTheEventThread(() ->
+        {
+            open.undo();
+            return null;
+        });
+        Components.settle();
+
+        assertEquals(squaresOf(to), squares, "Undo put the route's squares back on " + id + ", not " + to);
+    }
+
+    /**
+     * Change Route ID changes only the route's lines in a page file: a Latin-1 caption, a UTF-8 one whose euro sign
+     * holds 0x82 (which windows-1252 cannot write back) and a signal at the same number keep their bytes (OB-577).
+     *
+     * MUTATION: read and write as UTF-8 in `LayoutDiagram.renumberRouteSquaresIn`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdKeepsEveryOtherByteOfThePage() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        java.nio.file.Path file = new File(sandbox.getFolder(), "config/gleisbilder/" + PAGE + ".cs2").toPath();
+        byte[] was = java.nio.file.Files.readAllBytes(file);
+        String eol = "\r\n";
+        byte[] tail = (eol + "element" + eol + " .id=0x7f7f" + eol + " .typ=signal" + eol + " .artikel=" + id + eol
+            + "element" + eol + " .id=0x7f7e" + eol + " .typ=text" + eol + " .text=Bahnhof S\u00fcd" + eol
+            + new String(("element" + eol + " .id=0x7f7d" + eol + " .typ=text" + eol + " .text=5 \u20ac" + eol)
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.charset.StandardCharsets.ISO_8859_1))
+            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] written = Arrays.copyOf(was, was.length + tail.length);
+
+        System.arraycopy(tail, 0, written, was.length, tail.length);
+        java.nio.file.Files.write(file, written);
+
+        int squares = 0;
+
+        for (org.traincontrol.base.LayoutDiagramComponent c : model.getLayout(PAGE).getAll())
+        {
+            if (c != null && c.isRoute() && c.getAddress() == id) squares++;
+        }
+
+        int to = aFreeLocalRouteId();
+
+        renumber(name, to);
+
+        byte[] now = java.nio.file.Files.readAllBytes(file);
+
+        assertEquals(Arrays.copyOfRange(now, Math.max(0, now.length - tail.length), now.length), tail,
+            "the signal at " + id + " or the caption after the route's squares changed");
+        int longer = Integer.toString(to).length() - Integer.toString(id).length();
+
+        assertEquals(now.length - written.length, squares * longer,
+            "the page file changed by more than the route's " + squares + " lines");
+    }
+
+    /**
+     * The route editor open on a route saves it after Change Route ID, under the new id (OB-577).
+     *
+     * MUTATION: leave out `this.routeEditor.routeRenumbered` in `TrainControlUI.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testTheRouteEditorOpenOnARouteSavesItAfterChangeRouteId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        String saved = name + " saved";
+
+        try
+        {
+            RouteEditorWindow frame = (RouteEditorWindow) RouteListDoors.edit(ui, name);
+            int to = aFreeLocalRouteId();
+
+            renumber(name, to);
+            RouteEditing.typeInto(RouteEditing.beside(frame, "route.ui.frameName", JTextField.class), saved);
+
+            assertEquals(RouteEditing.save(frame), "[]", "Save asked something after Change Route ID");
+            assertEquals(model.getRouteId(saved), to, "the route saved after Change Route ID is not at " + to);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * Change Route ID while the layout folder is held at the start (D224) is owed to it: as the folder reads again its
+     * setup and its pages take the new id, each file on its own, and a page that cannot be written then keeps the old
+     * id, as logged (OB-577).
+     *
+     * MUTATION: leave out the setup's `renumberRouteOnDisk` in `MarklinControlStation.payTheRenumbersOwed`, and this
+     * fails.
+     */
+    @Test
+    public void testChangeRouteIdReachesAFolderHeldAtTheStart() throws Exception
+    {
+        int id = aRoutedSquareId();
+        int to = renumberedWhileHeldAndReadWithAPageOpen(id, model.getRoute(id).getName());
+
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the held folder's setup kept another list");
+        assertTrue(textOf(heldPage()).contains(".artikel=" + id + "\r\n"),
+            "precondition: the page held open was written");
+    }
+
+    /**
+     * A renumber paid as the held folder read is not paid again at a later read: the route renumbered back since keeps
+     * its squares (OB-577).
+     *
+     * MUTATION: leave out `this.renumbersOwed.remove(folder)` in `MarklinControlStation.payTheRenumbersOwed`, and this
+     * fails.
+     */
+    @Test
+    public void testAPaidRenumberIsNotPaidAgainAfterARenumberBack() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int to = renumberedWhileHeldAndReadWithAPageOpen(id, name);
+
+        Components.onTheEventThread(() -> model.changeRouteId(name, id));
+        model.refreshLayouts();
+        Components.settle();
+
+        assertEquals(squaresOf(to), Collections.<String>emptyList(), "a later read moved the squares back to " + to
+            + "; at " + id + ": " + squaresOf(id));
+    }
+
+    /**
+     * A renumber paid as the held folder read does not move, at a later read, the square of a new route given the freed
+     * id since (OB-577).
+     *
+     * MUTATION: leave out `this.renumbersOwed.remove(folder)` in `MarklinControlStation.payTheRenumbersOwed`, and this
+     * fails.
+     */
+    @Test
+    public void testAPaidRenumberDoesNotMoveANewRoutesSquare() throws Exception
+    {
+        int id = aRoutedSquareId();
+
+        renumberedWhileHeldAndReadWithAPageOpen(id, model.getRoute(id).getName());
+        aListedRoute("OB-577 newcomer", id, 43);
+
+        // Its square, drawn on a page once the folder was live
+        java.nio.file.Path drawn = new File(ui.localLayoutPath(), "config/gleisbilder/OB577 drawn.cs2").toPath();
+
+        java.nio.file.Files.write(drawn, aPageWithASquareAt(id));
+        model.refreshLayouts();
+        Components.settle();
+
+        assertTrue(textOf(drawn).contains(".artikel=" + id + "\r\n"), "a later read moved the new route's square: "
+            + textOf(drawn));
+    }
+
+    /**
+     * A read while the held folder is still out of reach pays nothing; the renumber waits for a read that works, and
+     * the squares and the setup take the new id then (OB-577).
+     *
+     * MUTATION: pay without `CS2File.holdsALayout` in `MarklinControlStation.payTheRenumbersOwed`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdWhileTheHeldFolderIsOutOfReachIsPaidAsItReads() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        String path = ui.localLayoutPath();
+
+        activate(id);
+
+        int to = aFreeLocalRouteId();
+        File config = new File(path, "config");
+        File away = new File(path, "config-away");
+
+        assertTrue(config.renameTo(away), "precondition: the folder could not be taken out of reach");
+
+        try
+        {
+            whileHeld(path, () -> model.changeRouteId(name, to));
+            whileHeld(path, () ->
+            {
+                model.refreshLayouts();
+                return null;
+            });
+        }
+        finally
+        {
+            if (away.exists()) assertTrue(away.renameTo(config), "the folder could not be put back");
+        }
+
+        model.refreshLayouts();
+        Components.settle();
+
+        assertEquals(squaresOf(id), Collections.<String>emptyList(), "squares read again at the old id " + id);
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup read again activates another list");
+    }
+
+    /**
+     * Two renumbers while the folder is held are paid in order: the squares, an unloaded page and the setup end at the
+     * last id (OB-577).
+     *
+     * MUTATION: pay the renumbers owed last first in `MarklinControlStation.payTheRenumbersOwed`, and this fails.
+     */
+    @Test
+    public void testTwoRenumbersWhileHeldArePaidInOrder() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+
+        activate(id);
+
+        int to = aFreeLocalRouteId();
+        int last = to + 1;
+
+        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
+        whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to) && model.changeRouteId(name, last));
+        model.refreshLayouts();
+        Components.settle();
+
+        assertEquals(squaresOf(to), Collections.<String>emptyList(), "squares left at the first new id " + to);
+        assertTrue(textOf(heldPage()).contains(".artikel=" + last + "\r\n"),
+            "the unloaded page: " + textOf(heldPage()));
+        assertEquals(activatedOnDisk(), Collections.singletonList(last), "the setup activates another list");
+    }
+
+    /** The unloaded page of the held folder the claims write a square on. */
+    private java.nio.file.Path heldPage()
+    {
+        return new File(sandbox.getFolder(), "config/gleisbilder/OB577 held.cs2").toPath();
+    }
+
+    /**
+     * Route `name` at `id` renumbered while the folder is held, then the folder read again with an unloaded page
+     * holding its square open; the new id.
+     */
+    private int renumberedWhileHeldAndReadWithAPageOpen(int id, String name) throws Exception
+    {
+        activate(id);
+        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
+
+        int to = aFreeLocalRouteId();
+
+        whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
+
+        try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(heldPage().toFile(), "r"))
+        {
+            model.refreshLayouts();
+            Components.settle();
+        }
+
+        assertEquals(squaresOf(id), Collections.<String>emptyList(), "precondition: the read paid nothing");
+
+        return to;
+    }
+
+    /** Runs `what` on the event thread with no setup built and the layout folder held at the start. */
+    private void whileHeld(String path, java.util.concurrent.Callable<Object> what) throws Exception
+    {
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                return null;
+            });
+            Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            assertNull(ui.localLayoutPath(), "precondition: the folder is not held");
+            Components.onTheEventThread(what);
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+        }
+    }
+
+    private static byte[] aPageWithASquareAt(int id)
+    {
+        return ("[gleisbildseite]\r\nelement\r\n .id=0x101\r\n .typ=fahrstrasse\r\n .artikel=" + id + "\r\n")
+            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static String textOf(java.nio.file.Path file) throws IOException
+    {
+        return new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    /**
+     * An editor open on another route saves it at its own id after Change Route ID, and leaves the renumbered route
+     * as it was (OB-577).
+     *
+     * MUTATION: in `RouteEditorWindow.routeRenumbered`, follow whatever id the editor holds, and this fails.
+     */
+    @Test
+    public void testAnotherRoutesEditorSavesItAfterChangeRouteId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int other = aFreeLocalRouteId();
+        String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
+
+        try
+        {
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-577 other", other);
+            int to = aFreeLocalRouteId();
+
+            renumber(name, to);
+            RouteEditing.typeInto(RouteEditing.beside(frame, "route.ui.frameName", JTextField.class),
+                "OB-577 other saved");
+
+            assertEquals(RouteEditing.save(frame), "[]", "Save of another route asked something");
+            assertEquals(model.getRouteId("OB-577 other saved"), other, "the other route moved");
+            assertEquals(model.getRouteId(name), to, "the renumbered route moved again");
+            assertEquals(RouteEditing.commandsOf(model.getRoute(name)), renumberedWas,
+                "the renumbered route was overwritten");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * A route editor left open on a deleted route, whose id Change Route ID then gives another route, does not save
+     * onto that route: the renumbered route keeps its commands (OB-577).
+     *
+     * MUTATION: leave out the `loadedId == to` branch of `RouteEditorWindow.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testAnEditorOnADeletedRouteDoesNotSaveOntoTheRouteTakingItsId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int doomed = aFreeLocalRouteId();
+
+        try
+        {
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-577 doomed", doomed);
+            String renumberedWas = RouteEditing.commandsOf(model.getRoute(name));
+
+            Components.onTheEventThread(() ->
+            {
+                model.deleteRoute("OB-577 doomed");
+                return null;
+            });
+            renumber(name, doomed);
+
+            String asked = savedAnsweringYes(frame);
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute(name)), renumberedWas,
+                "the renumbered route took the deleted route's commands; asked " + asked);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * Change Route ID onto an id a deleted route left in a configuration's list, ahead of the renumbered route, takes
+     * the stale entry out and keeps the route (OB-577).
+     *
+     * MUTATION: in `AutonomyCompanionStore.renumberRouteIn`, keep an entry naming `to`, and this fails.
+     */
+    @Test
+    public void testChangeRouteIdOntoADeletedRoutesIdDropsItsStaleEntry() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        int to = aFreeLocalRouteId();
+
+        activate(id);
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
+                .put("activateRouteIDs", new org.json.JSONArray(Arrays.asList(to, id)));
+            ui.getAutonomySession().getStore().save();
+            return null;
+        });
+
+        renumber(name, to);
+
+        assertEquals(activatedOnDisk("Second"), Collections.singletonList(to),
+            "Second's list, the stale entry ahead of the renumbered route, came out otherwise");
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "Main lost the renumbered route");
+    }
+
+    /**
+     * An editor open on a route deleted after another route was renumbered, whose name a new route then takes, does
+     * not save over that route: Change Route ID made it forget no id but the one it gave away (OB-577).
+     *
+     * MUTATION: in `RouteEditorWindow.routeRenumbered`, forget the id whatever the new one, and this fails.
+     */
+    @Test
+    public void testAnEditorOnAnotherRouteKeepsItsIdThroughChangeRouteId() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+
+        try
+        {
+            RouteEditorWindow frame = anEditorOnANewRoute("OB-577 X", aFreeLocalRouteId());
+
+            renumber(name, aFreeLocalRouteId());
+            Components.onTheEventThread(() ->
+            {
+                model.deleteRoute("OB-577 X");
+                return null;
+            });
+            aListedRoute("OB-577 X", aFreeLocalRouteId() + 7, 45);
+
+            String was = RouteEditing.commandsOf(model.getRoute("OB-577 X"));
+            String asked = savedAnsweringYes(frame);
+
+            assertEquals(RouteEditing.commandsOf(model.getRoute("OB-577 X")), was, "the new route named OB-577 X was"
+                + " overwritten; asked " + asked);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /** Save pressed in this route editor, Yes to whatever it asks (onto the route, or as a new one); what it asked. */
+    private String savedAnsweringYes(RouteEditorWindow frame) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            Components.press(Components.withText(frame, I18n.t("route.ui.frameSave")));
+            Components.waitFor(() -> !frame.isDisplayable(), PATIENCE_MS);
+            Components.settle();
+
+            return answering.asked().toString();
+        }
+    }
+
+    /** The first route square on the page, with a route for its id; that id. */
+    private int aRoutedSquareId() throws Exception
+    {
+        int id = -1;
+
+        for (org.traincontrol.base.LayoutDiagramComponent c : model.getLayout(PAGE).getAll())
+        {
+            if (id < 0 && c != null && c.isRoute()) id = c.getAddress();
+        }
+
+        assertTrue(id >= 0, "precondition: " + PAGE + " has no route square");
+
+        if (model.getRoute(id) == null) aListedRoute(ROUTE, id, 39);
+
+        return id;
+    }
+
+    /** The route editor open on a new route of this name and id. */
+    private RouteEditorWindow anEditorOnANewRoute(String name, int id) throws Exception
+    {
+        aListedRoute(name, id, 41);
+
+        return (RouteEditorWindow) RouteListDoors.edit(ui, name);
+    }
+
+    /** A route of this name and id that throws one accessory, shown in the route list. */
+    private void aListedRoute(String name, int id, int accessory) throws Exception
+    {
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandAccessory(accessory, Accessory.accessoryDecoderType.MM2, true));
+        assertTrue(model.newRoute(name, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: route " + name + " was not added");
+        Components.onTheEventThread(() ->
+        {
+            ui.routeListPanel().refreshRouteList();
+            return null;
+        });
+    }
+
+    /** Every route square naming this id on every page, by page and place, and whether it runs that route. */
+    private List<String> squaresOf(int id)
+    {
+        List<String> out = new ArrayList<>();
+
+        for (String page : model.getLayoutList())
+        {
+            LayoutDiagram diagram = model.getLayout(page);
+
+            for (org.traincontrol.base.LayoutDiagramComponent c : diagram == null
+                ? new ArrayList<org.traincontrol.base.LayoutDiagramComponent>() : diagram.getAll())
+            {
+                if (c == null || !c.isRoute() || c.getAddress() != id) continue;
+
+                out.add(page + " " + c.getX() + "," + c.getY()
+                    + (c.getRoute() != null && c.getRoute() == model.getRoute(id) ? "" : " without its route"));
+            }
+        }
+
+        return out;
+    }
+
+    /** The setup and the railway both activate this route alone. */
+    private void activate(int id) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().setGlobal("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(id)));
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> model.hasAutoLayout()
+            && model.getAutoLayout().getActivateRouteIDs().equals(Collections.singletonList(id)), PATIENCE_MS),
+            "precondition: the railway does not activate " + id);
+        assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup on disk");
+    }
+
+    /** The activation list in the setup's file. */
+    private List<Integer> activatedOnDisk() throws IOException
+    {
+        return activatedOnDisk("Main");
+    }
+
+    /** The activation list in that configuration's file. */
+    private List<Integer> activatedOnDisk(String configuration) throws IOException
+    {
+        return idsIn(read("configuration-" + configuration + ".json"));
+    }
+
+    /** The activation lists of every configuration in the pre-edit note, one after the other. */
+    private List<Integer> activatedInTheNote() throws IOException
+    {
+        org.json.JSONObject copies = read("setup-before-edit.json").getJSONObject("configurations");
+        List<Integer> ids = new ArrayList<>();
+
+        for (String name : new java.util.TreeSet<>(copies.keySet())) ids.addAll(idsIn(copies.getJSONObject(name)));
+
+        return ids;
+    }
+
+    private org.json.JSONObject read(String file) throws IOException
+    {
+        File in = new File(sandbox.getFolder(), "config/autonomy/" + file);
+
+        return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(in.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static List<Integer> idsIn(org.json.JSONObject configuration)
+    {
+        org.json.JSONArray list = configuration.getJSONObject("globals").optJSONArray("activateRouteIDs");
+        List<Integer> ids = new ArrayList<>();
+
+        for (int i = 0; list != null && i < list.length(); i++) ids.add(list.getInt(i));
+
+        return ids;
+    }
+
+    /** An id no route has, in the range this application allocates, so no sync follows. */
+    private int aFreeLocalRouteId()
+    {
+        int id = 1500;
+
+        while (model.getRoute(id) != null) id++;
+
+        return id;
+    }
+
+    /** The route list's Change Route ID, answered with the new id. */
+    private void renumber(String name, int to) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(to))))
+        {
+            SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(name));
+        }
+
+        Components.settle();
+
+        assertEquals(model.getRouteId(name), to, "precondition: Change Route ID did not renumber " + name);
     }
 
     /** A page door on the strip under the Page heading, by what its icon says. */

@@ -51,6 +51,7 @@ import javax.swing.JTextField;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.Accessory;
@@ -595,6 +596,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 try
                 {
                     // syncLayouts clears for itself, once it has something to put back
+                    payTheRenumbersOwed(overrideLayoutPath);
                     syncLayouts();
                     this.layoutFolderRead = overrideLayoutPath;
                     this.layoutFolderHeld = null;
@@ -2910,7 +2912,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             NodeExpression conditions)
     {
         name = name.trim();
-        
         if (!this.routeDB.hasId(id) && !this.routeDB.hasName(name))
         {
             this.routeDB.add(new MarklinRoute(this, name, id, route, s88, s88Trigger, routeEnabled, conditions), name, id);
@@ -2942,7 +2943,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         int newId = ROUTE_STARTING_ID;
-        
         if (this.routeDB.hasId(newId))
         {
             newId = Collections.max(this.routeDB.getItemIds()) + 1;
@@ -4157,7 +4157,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public final void execRoute(String name)
     {
         MarklinRoute r = this.routeDB.getByName(name);
-
         // The programmatic API reaches this directly with caller-supplied names, so an unknown one is logged
         // and ignored rather than an NPE (as getLocAddress does).
         if (r == null)
@@ -4213,7 +4212,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public final void deleteRoute(String name)
     {
         // Make sure automatic execution gets disabled
-        
         MarklinRoute r = this.routeDB.getByName(name);
         if (r != null)
         {
@@ -4232,7 +4230,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     layout.getActivateRouteIDs().remove((Integer) r.getId());
                 }
             }
-            
             this.routeDB.delete(r.getName());
 
             // And the tiles follow the database: see newRoute(MarklinRoute).
@@ -4310,7 +4307,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             return this.routeDB.getByName(name).getId();
         }
-        
         return 0;
     }
     
@@ -4321,24 +4317,36 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public boolean changeRouteId(String name, int newId)
     {
         MarklinRoute r = this.getRoute(name);
-        
         // Route to clone does not exist, 
         if (r == null || this.routeDB.getById(newId) != null) return false;
-        
         Integer oldId = r.getId();
-        
         this.routeDB.delete(name);
-        
         r.setId(newId);
         this.routeDB.add(r, name, newId);
-
-        // AND THE TILES FOLLOW.  A route tile is bound by ADDRESS, which is the id, so a route whose
-        // id changes leaves its old tile pointing at it and its new tile pointing at nothing.
+        // AND THE SQUARES FOLLOW: a route square is bound by ADDRESS, which is the id (OB-577).
+        synchronized (this.layoutRefreshLock)
+        {
+            // A folder held at the start is owed it, paid as it reads again
+            if (this.layoutFolderHeld != null)
+            {
+                this.renumbersOwed.computeIfAbsent(this.layoutFolderHeld, k -> new ArrayList<>())
+                    .add(new int[] {oldId, newId});
+            }
+            for (String page : this.getLayoutList())
+            {
+                try
+                {
+                    if (this.getLayout(page) != null) this.getLayout(page).renumberRouteSquares(oldId, newId);
+                }
+                catch (Exception e)
+                {
+                    this.log(e);
+                }
+            }
+        }
         rebindRouteTiles();
-        
         // Update auto layout route selections - asked once, not built
         final Layout layout = this.getAutoLayoutIfLoaded();
-
         if (layout != null)
         {
             if (layout.getActivateRouteIDs().contains(oldId))
@@ -4347,10 +4355,46 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 layout.getActivateRouteIDs().add(newId);
             }
         }
-        
+        // And the setup, which the window holds
+        if (this.view != null) this.view.routeRenumbered(oldId, newId);
         return true;
     }
     
+    /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to}, in order. */
+    private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
+
+    /** Writes the renumbers owed into a folder about to be read, once, in order and each file on its own. */
+    private void payTheRenumbersOwed(String folder)
+    {
+        List<int[]> owed = this.renumbersOwed.get(folder);
+        if (owed == null || !CS2File.holdsALayout(new File(folder))) return;
+        // Once: a file not written keeps the old id, as logged, since a replay would undo what the user did since
+        this.renumbersOwed.remove(folder);
+        File[] pages = new File(folder, "config/gleisbilder").listFiles((dir, name) -> name.endsWith(".cs2"));
+        for (int[] r : owed)
+        {
+            try
+            {
+                AutonomyCompanionStore.renumberRouteOnDisk(new File(folder), r[0], r[1]);
+            }
+            catch (IOException e)
+            {
+                this.logf("error.savingFileChanges", new File(folder, "config/autonomy").getPath());
+            }
+            for (File page : pages == null ? new File[0] : pages)
+            {
+                try
+                {
+                    LayoutDiagram.renumberRouteSquaresIn(page.toPath(), r[0], r[1]);
+                }
+                catch (IOException e)
+                {
+                    this.logf("error.savingFileChanges", page.getPath());
+                }
+            }
+        }
+    }
+
     /**
      * Whether autonomy is set to activate this route, asked BEFORE something deletes it: `deleteRoute` strips the id
      * out of `activateRouteIDs` (ids are reused), which is collateral for the doors that delete and re-add the SAME

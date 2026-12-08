@@ -2716,6 +2716,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         turnsHeldByARoute.remove(name);
     }
 
+    @Override
+    public void routeRenumbered(int from, int to)
+    {
+        // The windows on the event thread: the API door calls from its own
+        Runnable windows = () ->
+        {
+            if (this.routeEditor != null) this.routeEditor.routeRenumbered(from, to);
+            if (this.openEditor != null && this.openEditor.isDisplayable()) this.openEditor.routeRenumbered(from, to);
+        };
+        if (SwingUtilities.isEventDispatchThread()) windows.run();
+        else SwingUtilities.invokeLater(windows);
+        this.autonomyLifecycle.repairAutonomyRoute(from, to);
+    }
+
     /** A sensor changed while the route editor may be capturing a CONDITION; throttled as repaintSwitch is. */
     @Override
     public void feedbackChanged(String name, boolean state)
