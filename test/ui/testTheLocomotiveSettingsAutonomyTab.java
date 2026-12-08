@@ -1370,16 +1370,35 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testARenameWhileTheFolderIsHeldAtTheStartIsReadIntoTheSetup() throws Exception
     {
+        readAfterAHeldRename("AU folder held was", "AU folder held renamed", 0xCF4, false);
+    }
+
+    /**
+     * The same with a crash note kept: its rewrite takes the held rename too, so the setup read has the new name even
+     * were the note put back.
+     *
+     * MUTATION: in `AutonomyCompanionStore.load`, leave out the held rename in the note's rewrite; and this fails.
+     */
+    @Test
+    public void testAHeldRenameIsAlsoWrittenIntoTheCrashNote() throws Exception
+    {
+        readAfterAHeldRename("AU note held was", "AU note held renamed", 0xCF5, true);
+    }
+
+    /** Renames `was` while the folder is held, then reads the setup once it is let go; it must have `name`. */
+    private void readAfterAHeldRename(String was, String name, int uid, boolean crashNote) throws Exception
+    {
         final String configuration = session.getStore().getActiveConfiguration();
         final String path = ui.localLayoutPath();
-        final String was = "AU folder held was", name = "AU folder held renamed";
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        model.newMFXLocomotive(was, 0xCF4);
+        model.newMFXLocomotive(was, uid);
 
         try
         {
             excludedHere(new org.json.JSONArray().put(was), true);
             fixture.quiet();
+            if (crashNote) assertTrue(Components.onTheEventThread(() -> session.getStore().rememberBeforeEdit(
+                session.getStore().snapshotSetup())), "precondition: the note was not kept");
             setupBuilt(null);
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
             assertEquals(ui.localLayoutPath(), null, "precondition: the folder is not held");
@@ -1393,49 +1412,6 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertTrue(read.contains("\"" + name + "\"") && !read.contains("\"" + was + "\""), "the setup read once"
                 + " the folder was let go lacks the rename: " + read);
-        }
-        finally
-        {
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
-            setupBuilt(session);
-            forgetLacking();
-            excludedHere(excluded, true);
-            deleteAll(was, name);
-        }
-    }
-
-    /**
-     * A rename the model makes while the folder is held, with a crash note kept: the setup read once the folder is
-     * let go has the new name, and so would the note, were it put back.
-     *
-     * MUTATION: in `AutonomyCompanionStore.load`, leave out the held rename in the note's rewrite; and this fails.
-     */
-    @Test
-    public void testAHeldRenameIsAlsoWrittenIntoTheCrashNote() throws Exception
-    {
-        final String configuration = session.getStore().getActiveConfiguration();
-        final String path = ui.localLayoutPath();
-        final String was = "AU note held was", name = "AU note held renamed";
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        model.newMFXLocomotive(was, 0xCF5);
-
-        try
-        {
-            excludedHere(new org.json.JSONArray().put(was), true);
-            fixture.quiet();
-            assertTrue(Components.onTheEventThread(() -> session.getStore().rememberBeforeEdit(
-                session.getStore().snapshotSetup())), "precondition: the note was not kept");
-            setupBuilt(null);
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
-            renamedByTheModel(was, name);
-            support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
-
-            AutonomySession built = Components.onTheEventThread(() -> ui.getAutonomySession());
-            String read = String.valueOf(Components.onTheEventThread(() -> built.getStore()
-                .getConfiguration(configuration)));
-
-            assertTrue(read.contains("\"" + name + "\"") && !read.contains("\"" + was + "\""), "the setup read once the"
-                + " folder was let go lacks the rename: " + read);
         }
         finally
         {
