@@ -694,23 +694,54 @@ public class testTheEditorsDoorsAskOverThem
     {
         int id = aRoutedSquareId();
         int to = aFreeLocalRouteId();
-        File page = new File(sandbox.getFolder(), "config/gleisbilder/" + PAGE + ".cs2");
-        List<String> asked;
-
-        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
-        try
-        {
-            asked = renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS);
-        }
-        finally
-        {
-            page.setWritable(true);
-        }
+        File page = mainPage();
+        List<String> asked = renumberedWithThePageReadOnly(id, to);
 
         assertTrue(asked.size() == 2 && asked.get(1).contains(I18n.f("route.ui.idNotWritten", id, to))
             && asked.get(1).contains(PAGE + ".cs2"), "Change Route ID did not say once that the page kept " + id
             + ": " + asked);
         assertTrue(textOf(page.toPath()).contains(".artikel=" + id + "\r\n"), "precondition: the page was written");
+    }
+
+    /**
+     * The notice names a page file that kept the old id by its path, as it names the setup's folder, not by its URL
+     * (OB-579).
+     *
+     * MUTATION: return the URL as it is from `MarklinControlStation.pathOf`, and this fails.
+     */
+    @Test
+    public void testThePageFileItCouldNotWriteIsNamedByItsPath() throws Exception
+    {
+        List<String> asked = renumberedWithThePageReadOnly(aRoutedSquareId(), aFreeLocalRouteId());
+
+        assertEquals(asked.size(), 2, "precondition: Change Route ID did not say the page kept the old id: " + asked);
+
+        String[] lines = asked.get(1).split("\n");
+        List<String> details = Arrays.asList(lines).subList(1, lines.length);
+
+        assertTrue(details.stream().noneMatch(line -> line.contains("file:")), "a URL in the details: " + details);
+        assertEquals(details, Collections.singletonList(mainPage().getPath()), "the page is not named by its path");
+    }
+
+    private File mainPage()
+    {
+        return new File(sandbox.getFolder(), "config/gleisbilder/" + PAGE + ".cs2");
+    }
+
+    /** Change Route ID from `id` to `to` through the route list while the main page's file is read-only; the asked. */
+    private List<String> renumberedWithThePageReadOnly(int id, int to) throws Exception
+    {
+        File page = mainPage();
+
+        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
+        try
+        {
+            return renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS);
+        }
+        finally
+        {
+            page.setWritable(true);
+        }
     }
 
     /**

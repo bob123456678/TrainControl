@@ -588,7 +588,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 fileParser.setLayoutDataLoc("file:///" + overrideLayoutPath + "/");
                 this.logf("layout.loadingStaticFiles", overrideLayoutPath);
-            
                 if (debug) this.logf("layout.configFolderStructureHint");
             
                 try
@@ -4341,7 +4340,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 catch (Exception e)
                 {
                     this.log(e);
-                    notWritten.add(diagram.getUrl());
+                    notWritten.add(pathOf(diagram.getUrl()));
                 }
             }
         }
@@ -4362,6 +4361,19 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return true;
     }
     
+    /** A page's URL as its file's path, as the user knows it; the URL itself when it names no file. */
+    private static String pathOf(String url)
+    {
+        try
+        {
+            return java.nio.file.Paths.get(new java.net.URL(url.replace(" ", "%20")).toURI()).toString();
+        }
+        catch (Exception notAFile)
+        {
+            return url;
+        }
+    }
+
     /** Per layout folder held at the start (D224), the route renumbers its files lack: {from, to}, in order. */
     private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
 
