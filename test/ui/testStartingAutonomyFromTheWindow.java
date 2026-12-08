@@ -279,8 +279,8 @@ public class testStartingAutonomyFromTheWindow
     // ---------------------------------------------------------------- Force End Autonomy (FR-330)
 
     /**
-     * Force End Autonomy is in the Autonomy menu only while a run is on: absent at rest, the menu's last item and red
-     * once Start runs, and gone again once Graceful Stop has brought the run to rest.
+     * Force End Autonomy is in the Autonomy menu only while a run is on: absent at rest, the menu's last item and in
+     * the red of Delete Route once Start runs, and gone again once Graceful Stop has brought the run to rest.
      *
      * MUTATION: drop `if (!ui.isAutonomyBusy()) return;` in `AutonomyMenu.rebuild`, and the item shows at rest.
      */
@@ -295,9 +295,7 @@ public class testStartingAutonomyFromTheWindow
 
         assertNotNull(item, "Force End Autonomy is not offered while the run is on");
 
-        java.awt.Color red = item.getForeground();
-
-        assertTrue(red.getRed() > 150 && red.getGreen() < 80 && red.getBlue() < 80, "Force End Autonomy is not red: " + red);
+        assertEquals(item.getForeground(), java.awt.Color.RED, "Force End Autonomy is not the other red items' red");
 
         press(gracefulStop(), message -> null);
 
@@ -324,7 +322,7 @@ public class testStartingAutonomyFromTheWindow
         assertEquals(item.getToolTipText(), I18n.t("autosetup.ui.tooltipForceEndPowerOn"),
             "the grayed Force End Autonomy does not say to turn the power off");
 
-        support.SettingsWindow.power(ui, model, false);
+        power(false);
 
         try
         {
@@ -332,7 +330,7 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            power(true);
         }
     }
 
@@ -367,20 +365,89 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * OK ends the run at once with the power off: each train under way is recorded at the station it was heading to,
+     * OK ends the run at once with the power off: each moving train is recorded at the station it was heading to,
      * each standing train stays where it was, nothing is held, Start is offered, the log says so, and a new run starts.
      *
+     * The new run's trains still wait for their sensors: the forced end answers only journeys sent before it.
+     *
      * MUTATION: in `Layout.awaitTheSensor`, drop `|| stopsAtDispatch < this.stopsArrived`, and the trains never arrive.
+     * MUTATION: in `Layout.endTheRunNow`, `stopsArrived = stopsOrdered.get() + 1`, and the new run's trains arrive unseen.
      */
     @Test
     public void testForceEndRecordsEachMovingTrainAtItsNextStation() throws Exception
     {
         forceEndAHeldRun(message -> Answering.press(I18n.t("ui.ok")), () ->
         {
-            support.SettingsWindow.power(ui, model, true);
+            power(true);
 
-            return startTheRun(() -> press(start(), message -> null));
+            Layout layout = startTheRun(() -> press(start(), message -> null));
+            org.traincontrol.base.Locomotive train = layout.getActiveLocomotives().keySet().iterator().next();
+
+            assertFalse(Settle.until(() -> !layout.getActiveLocomotives().containsKey(train)
+                || layout.getReachedMilestones(train) == null || layout.getReachedMilestones(train).size() > 1, 3000),
+                "the new run's " + train.getName() + " passed a sensor nothing answered");
+
+            return null;
         });
+    }
+
+    /**
+     * OK while a train is still in its departure functions: it never set off, so it stays where it started, and the
+     * run comes to rest with nothing held.  Adam: "if train was stationary, then no action is needed".
+     *
+     * MUTATION: in `Layout.awaitTheSensor`, drop `setOffAt < 0 ||`, and the train is recorded at its destination.
+     */
+    @Test
+    public void testForceEndLeavesATrainNotYetSetOffWhereItStood() throws Exception
+    {
+        forceEndBeforeTheTrainsSetOff(false);
+    }
+
+    /**
+     * A train given its speed after the power went off never set off either: OK leaves it where it started.
+     *
+     * MUTATION: in `Layout.awaitTheSensor`, drop `|| setOffAt == this.control.getPowerEpoch() && ...`, and the train is
+     * recorded at its destination.
+     */
+    @Test
+    public void testForceEndLeavesATrainSentIntoADeadTrackWhereItStood() throws Exception
+    {
+        forceEndBeforeTheTrainsSetOff(true);
+    }
+
+    /**
+     * `Layout.endTheRunNow`, the API's door, with the track power on only says why: the run goes on, its trains under
+     * way.
+     *
+     * MUTATION: in `Layout.endTheRunNow`, drop the `getPowerState()` return, and the run ends with the power on.
+     */
+    @Test
+    public void testEndTheRunNowWithThePowerOnOnlySaysWhy() throws Exception
+    {
+        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        Layout layout = model.getAutoLayout();
+
+        try
+        {
+            power(true);
+
+            List<String> log = logged(() ->
+            {
+                layout.endTheRunNow();
+
+                return null;
+            });
+
+            assertTrue(log.contains(I18n.t("autolayout.log.runNotEndedPowerOn")) && !log.contains(I18n.t(
+                "autolayout.log.runEndedNow")), "endTheRunNow with the power on did not say why: " + log);
+
+            assertTrue(layout.isAutoRunning() && layout.getActiveLocomotives().keySet().containsAll(underWay.keySet()),
+                "endTheRunNow with the power on ended the run: " + layout.getActiveLocomotives().keySet());
+        }
+        finally
+        {
+            letTheHeldRunGo();
+        }
     }
 
     /**
@@ -417,7 +484,7 @@ public class testStartingAutonomyFromTheWindow
     {
         Layout layout = startTheRun(() -> press(start(), message -> null));
 
-        support.SettingsWindow.power(ui, model, false);
+        power(false);
 
         try
         {
@@ -447,7 +514,7 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            power(true);
         }
     }
 
@@ -469,7 +536,7 @@ public class testStartingAutonomyFromTheWindow
                 {
                     try
                     {
-                        support.SettingsWindow.power(ui, model, true);
+                        power(true);
                     }
                     catch (Exception e)
                     {
@@ -1737,7 +1804,14 @@ public class testStartingAutonomyFromTheWindow
 
         startTheRun(() -> press(start(), message -> null));
 
-        support.SettingsWindow.power(ui, model, false);
+        // Set off with the power on, or a forced end leaves it where it stood; one sent as the power goes off may not
+        assertTrue(Settle.until(() -> layout.getActiveLocomotives().keySet().stream().allMatch(train ->
+            train.getSpeed() > 0), 30000), "precondition: a train under way did not set off");
+
+        movingAtThePowerOff = layout.getActiveLocomotives().keySet().stream().filter(train -> train.getSpeed() > 0)
+            .collect(java.util.stream.Collectors.toSet());
+
+        power(false);
 
         // A route being set as the power went off is given back unrun; read once no train is between the two.
         assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
@@ -1751,6 +1825,9 @@ public class testStartingAutonomyFromTheWindow
 
         return underWay;
     }
+
+    /** The trains a held run had moving just before the power went off. */
+    private static java.util.Set<org.traincontrol.base.Locomotive> movingAtThePowerOff;
 
     /** Where each train not under way stands, by name. */
     private static java.util.Map<String, String> standingTrains(java.util.Set<org.traincontrol.base.Locomotive> underWay)
@@ -1771,8 +1848,8 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Force End Autonomy over a held run, answered by `rule`: the run must end at once, each train that was under way at
-     * the station it was heading to and the rest unmoved.  `after` runs before the held run is let go.
+     * Force End Autonomy over a held run, answered by `rule`: the run must end at once, each train that was moving at the
+     * station it was heading to and the standing ones unmoved.  `after` runs before the held run is let go.
      */
     private static void forceEndAHeldRun(java.util.function.Function<String, Answering.Answer> rule,
         java.util.concurrent.Callable<?> after) throws Exception
@@ -1788,14 +1865,16 @@ public class testStartingAutonomyFromTheWindow
             assertTrue(Settle.idle(layout, 10000), "Force End Autonomy did not end the run at once: trains under way "
                 + layout.getActiveLocomotives().keySet());
 
-            for (java.util.Map.Entry<org.traincontrol.base.Locomotive, List<Edge>> journey : underWay.entrySet())
+            assertFalse(movingAtThePowerOff.isEmpty(), "precondition: no train was moving as the power went off");
+
+            for (org.traincontrol.base.Locomotive train : movingAtThePowerOff)
             {
-                Point at = layout.getLocomotiveLocation(journey.getKey());
-                List<Edge> path = journey.getValue();
+                Point at = layout.getLocomotiveLocation(train);
+                List<Edge> path = underWay.get(train);
 
                 assertEquals(at == null ? null : Layout.withoutArrivalSuffix(at.getName()),
                     Layout.withoutArrivalSuffix(path.get(path.size() - 1).getEnd().getName()),
-                    journey.getKey().getName() + " is not recorded at the station it was heading to");
+                    train.getName() + " is not recorded at the station it was heading to");
             }
 
             assertEquals(standingTrains(underWay.keySet()), standing, "Force End Autonomy moved a standing train");
@@ -1815,6 +1894,66 @@ public class testStartingAutonomyFromTheWindow
         }
     }
 
+    /**
+     * A run whose trains wait 5 s at departure, the power turned off at once and, if `deadTrack`, their speeds written
+     * into the dead track; then OK: every train under way must stay where it started, the rest unmoved.
+     */
+    private static void forceEndBeforeTheTrainsSetOff(boolean deadTrack) throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final boolean departureWas = layout.isTurnOnFunctionsOnDeparture();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        layout.setSimulate(false);
+        layout.setMaxDelay(5);
+        layout.setMinDelay(5);
+        layout.setTurnOnFunctionsOnDeparture(true);
+
+        try
+        {
+            startTheRun(() -> press(start(), message -> null));
+
+            power(false);
+
+            java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
+                new java.util.HashMap<>(layout.getActiveLocomotives());
+            java.util.Map<String, String> standing = standingTrains(underWay.keySet());
+
+            assertTrue(underWay.keySet().stream().allMatch(train -> train.getSpeed() == 0),
+                "precondition: a train set off before the power went off");
+
+            if (deadTrack) assertTrue(Settle.until(() -> underWay.keySet().stream().allMatch(train ->
+                train.getSpeed() > 0), 30000), "precondition: a train's speed was not written with the power off");
+
+            forceEndAnswering(message -> Answering.press(I18n.t("ui.ok")), 1);
+
+            assertRestsWithNothingHeld(layout, "Force End Autonomy");
+
+            for (java.util.Map.Entry<org.traincontrol.base.Locomotive, List<Edge>> journey : underWay.entrySet())
+            {
+                Point at = layout.getLocomotiveLocation(journey.getKey());
+
+                assertEquals(at == null ? null : Layout.withoutArrivalSuffix(at.getName()),
+                    Layout.withoutArrivalSuffix(journey.getValue().get(0).getStart().getName()),
+                    journey.getKey().getName() + ", which had not set off, was moved");
+            }
+
+            assertEquals(standingTrains(underWay.keySet()), standing, "Force End Autonomy moved a standing train");
+        }
+        finally
+        {
+            letTheHeldRunGo();
+            layout.setTurnOnFunctionsOnDeparture(departureWas);
+        }
+    }
+
+    /** The track power turned off or on as the station's echo turns it, so its epoch moves as on a real railway. */
+    private static void power(boolean on) throws Exception
+    {
+        Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, on);
+        support.SettingsWindow.power(ui, model, on);
+    }
+
     /** Ends whatever a held run left waiting, and turns the power and the echoes back as they were. */
     private static void letTheHeldRunGo() throws Exception
     {
@@ -1824,7 +1963,7 @@ public class testStartingAutonomyFromTheWindow
         layout.endTheStoppedJourneys();
 
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
-        support.SettingsWindow.power(ui, model, true);
+        power(true);
 
         Settle.idle(layout, Settle.PATIENCE_MS);
     }
