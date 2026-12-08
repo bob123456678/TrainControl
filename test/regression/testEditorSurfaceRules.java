@@ -400,13 +400,19 @@ public class testEditorSurfaceRules
     /**
      * Renaming a station does not re-place its label (MT-116).  `AutonomySession.placeCaption` MOVES a caption the
      * station already has, which is wrong as a side effect of a rename, so the rename path must ask whether the station
-     * is labeled already before placing anything.
+     * is labeled already before placing anything, itself or through the shared `AutonomySession.lacksACaption`.
+     *
+     * MUTATION: in `AutonomyEditorPanel.captionIfNone`, place the label without asking `lacksACaption` first.
      */
     @Test
     public void testARenameOnlyLabelsAStationThatHasNoLabel() throws Exception
     {
         // Every line of the program's code, so a rename door in another file is asked as well
-        String[] lines = SourceOf.allCode().split("\n");
+        String code = SourceOf.allCode();
+        String[] lines = code.split("\n");
+        int rule = code.indexOf("boolean lacksACaption(");
+        boolean ruleAsks = rule >= 0 && code.substring(rule, Math.min(code.length(), rule + 200)).contains(
+            "getLabelledStationTiles");
 
         // The one place that names a square and labels it, `applyName`, which every naming door calls (OB-578).
         int renames = 0;
@@ -426,7 +432,7 @@ public class testEditorSurfaceRules
 
             if (!after.contains("placeLabelFor(")) continue;
 
-            assertTrue(after.contains("getLabelledStationTiles"),
+            assertTrue(after.contains("getLabelledStationTiles") || ruleAsks && after.contains("lacksACaption("),
                 "the rename at \"" + lines[i].trim() + "\" places a label without first asking whether the "
                 + "station already has one. placeCaption MOVES an existing caption, so that turns "
                 + "every rename into a move and the label wanders between neighbouring squares "

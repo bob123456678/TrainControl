@@ -477,6 +477,8 @@ Tab icons provided by Freepik.
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
         - Track Diagram
             - The `Edit Address` window in the track diagram editor now has up and down arrows beside the address of a switch, signal, uncoupler or s88 sensor, and the Up and Down keys do the same: each step is one, within the range the square takes.
+        - Automation API
+            - Programs that use the Java API can now also copy, rename, export, import, choose and delete autonomy configurations, rename stations, show or take away their names on the track diagram, leave pages out of autonomy and use most of the `Bulk Tools`, as the `Autonomy` menu and the autonomy editor do.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.

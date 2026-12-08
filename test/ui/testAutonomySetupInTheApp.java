@@ -19,9 +19,12 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Answering;
 import support.Components;
 import support.Narrowed;
 import support.Reflect;
@@ -96,6 +99,519 @@ public class testAutonomySetupInTheApp
         }
 
         assertEquals(model.getAutonomySetup().station("BottomMainC").getMaxTrainLength(), 30);
+    }
+
+    /**
+     * Renaming the configuration the window runs through the setup leaves the window running it under the new name, as
+     * the Autonomy tab's Rename does, so its next fold and save go to the renamed file.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.configurationRenamed`, do nothing and the window keeps the old name.
+     */
+    @Test(timeOut = 120000)
+    public void testARenameOfTheRunningConfigurationIsTheWindows() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.renameConfiguration(running, running + " by API");
+
+        try
+        {
+            assertEquals(ui.getActiveDiagramConfiguration(), running + " by API", "the window kept the old name");
+            assertEquals(setup.getActiveConfiguration(), running + " by API");
+        }
+        finally
+        {
+            setup.renameConfiguration(running + " by API", running);
+        }
+    }
+
+    /**
+     * After a rename through the setup, the Autonomy menu's Save As copies the configuration the window runs, under its
+     * new name: the Autonomy tab, whose steps the menu's are, shows the configurations as they are after each step.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.configurationsChanged`, do nothing and Save As copies a configuration
+     * that is gone: an empty one.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMenusSaveAsCopiesTheRealConfigurationAfterARename() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+        AutonomyConfigurationsPanel tab = ui.getAutonomyViewerPanel();
+        String prompt = I18n.t("autosetup.ui.promptConfigurationName");
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.renameConfiguration(running, running + " renamed");
+
+        String copy = running + " menu copy";
+
+        try (Answering answering = Answering.start(asked -> asked.equals(prompt) ? Answering.type(copy) : null))
+        {
+            SwingUtilities.invokeLater(tab::saveAs);
+            assertTrue(answering.awaitAsked(1, 10000), "Save As asked for no name");
+            Components.settle();
+
+            AutonomySession session = ui.getAutonomySession();
+            assertTrue(setup.getConfigurationNames().contains(copy), "Save As made no copy");
+            assertEquals(Components.onTheEventThread(() -> session.getStore().getConfiguration(copy).length()),
+                Components.onTheEventThread(() -> session.getStore().getConfiguration(running + " renamed").length()),
+                "Save As did not copy the configuration the window runs");
+        }
+        finally
+        {
+            if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+            setup.renameConfiguration(running + " renamed", running);
+        }
+    }
+
+    /**
+     * A write waits while the track diagram's Station Settings is open, with the sentence a run is refused with there:
+     * the window counts it a setup edit in progress, as it counts the editor.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.whyAnEditHoldsTheSetup`, answer only for the editor and the write
+     * goes through under the open window.
+     */
+    @Test(timeOut = 120000)
+    public void testWritesWaitForTheDiagramsStationSettings() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+        AutonomySession session = ui.getAutonomySession();
+        TileKey tile = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainC"));
+
+        assertNotNull(Components.onTheEventThread(() -> ui.stationSettingsItem(tile)), "precondition: the diagram offers it");
+        AutonomyEditorPanel menus = (AutonomyEditorPanel) Reflect.get(TrainControlUI.class, ui, "autonomyTileMenus");
+        Components.onTheEventThread(() -> menus.openStationSettings(tile));
+        Components.settle();
+
+        try
+        {
+            assertNotNull(menus.stationSettingsWindow(), "precondition: Station Settings is open");
+            c.setPriority(was + 5);
+            fail("a write went through under the open Station Settings");
+        }
+        catch (IllegalStateException e)
+        {
+            assertEquals(e.getMessage(), I18n.t("autosetup.ui.errorStationSettingsOpen"));
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                menus.closeStationWindows();
+                return null;
+            });
+        }
+
+        assertEquals(c.getPriority(), was, "a refused write was written");
+    }
+
+    /**
+     * Save As in the app leaves the configuration the window runs in use, as the Autonomy tab's does: the copy waits to
+     * be chosen.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.runningConfiguration`, answer null and the copy takes its place.
+     */
+    @Test(timeOut = 120000)
+    public void testASaveAsInTheAppKeepsTheRunningConfigurationInUse() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.saveConfigurationAs(running + " copy");
+
+        try
+        {
+            assertTrue(setup.getConfigurationNames().contains(running + " copy"), "no copy was made");
+            assertEquals(setup.getActiveConfiguration(), running, "the copy took the running configuration's place");
+        }
+        finally
+        {
+            setup.deleteConfiguration(running + " copy");
+        }
+    }
+
+    private static final String TRAIN = "FR327 app train";
+
+    /** Puts TRAIN on BottomMainC in the setup and on the railway; @return the placements to put back after */
+    private static java.util.Map<TileKey, String> trainOnBottomMainC() throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        Components.onTheEventThread(() ->
+        {
+            for (TileKey tile : session.getStore().getNamedTiles())
+                if ("BottomMainC".equals(session.getStore().getPointName(tile))) session.placeLocomotive(tile, TRAIN);
+            ui.rebuildRunningLayoutFromSetup(false, java.util.Collections.singleton(TRAIN));
+            return null;
+        });
+        assertNotNull(standing(TRAIN), "precondition: the train stands on the railway");
+        return before;
+    }
+
+    /** The railway's point the locomotive `name` stands on, or null. */
+    private static Point standing(String name)
+    {
+        for (Point point : model.getAutoLayout().getPoints())
+        {
+            org.traincontrol.base.Locomotive on = point.getCurrentLocomotive();
+            if (on != null && name.equals(on.getName())) return point;
+        }
+        return null;
+    }
+
+    /** The placements `before` back in the setup and on the railway, and TRAIN gone. */
+    private static void putBack(java.util.Map<TileKey, String> before) throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        Components.onTheEventThread(() ->
+        {
+            for (java.util.Map.Entry<TileKey, String> now : session.placementsAutonomyWillWrite().entrySet())
+                if (TRAIN.equals(now.getValue())) session.placeLocomotive(now.getKey(), null);
+            for (java.util.Map.Entry<TileKey, String> was : before.entrySet())
+                session.placeLocomotive(was.getKey(), was.getValue());
+            ui.rebuildRunningLayoutFromSetup(false, new java.util.HashSet<>(before.values()));
+            return null;
+        });
+        model.deleteLoc(TRAIN);
+    }
+
+    /**
+     * Clear Locomotives through the setup, then a save: the rebuilt railway has no train, as after the editor's Clear
+     * Locomotives, rather than each put back where it stood.
+     *
+     * MUTATION: in `AutonomySetup.save`, skip `lifted.addAll(s.takePlacementsEdited())` and the trains come back.
+     */
+    @Test(timeOut = 120000)
+    public void testClearLocomotivesInTheAppLeavesTheRailwayWithoutTrains() throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+
+        try
+        {
+            AutonomySetup setup = model.getAutonomySetup();
+            assertTrue(setup.clearEveryPlacement() >= 1);
+            setup.save();
+            Components.settle();
+
+            for (Point point : model.getAutoLayout().getPoints())
+                assertNull(point.getCurrentLocomotive(), point.getName() + " has its train back");
+        }
+        finally
+        {
+            putBack(before);
+        }
+    }
+
+    /**
+     * Save As in the app folds the railway into the configuration it runs first, as the tab's does: a train taken off
+     * the railway is off the setup too.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.captureRunningLayout`, do nothing and the setup still places it.
+     */
+    @Test(timeOut = 120000)
+    public void testASaveAsInTheAppFoldsTheRailwayFirst() throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        try
+        {
+            Components.onTheEventThread(() -> standing(TRAIN).setLocomotive(null));
+            setup.saveConfigurationAs(running + " folded");
+            assertFalse(ui.getAutonomySession().placementsAutonomyWillWrite().containsValue(TRAIN),
+                "the train taken off the railway is still placed in the setup");
+        }
+        finally
+        {
+            setup.deleteConfiguration(running + " folded");
+            putBack(before);
+        }
+    }
+
+    /**
+     * A configuration step first saves the program's unsaved changes, as `save` does, so the fold of the railway the
+     * step takes cannot undo them: a setting changed, then exported, chosen or imported over, reads as changed.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, skip the save and the fold writes the old values back.
+     */
+    @Test(timeOut = 120000)
+    public void testAConfigurationStepKeepsTheProgramsUnsavedChanges() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        String running = ui.getActiveDiagramConfiguration();
+        int speed = setup.getDefaultLocSpeed();
+        int priority = station.getPriority();
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+
+        try
+        {
+            setup.setDefaultLocSpeed(speed + 3);
+            setup.exportConfiguration(running, file);
+            assertEquals(setup.getDefaultLocSpeed(), speed + 3, "Export undid an unsaved speed");
+
+            station.setPriority(priority + 5);
+            setup.setActiveConfiguration(running);
+            assertEquals(station.getPriority(), priority + 5, "Choose undid an unsaved priority");
+
+            setup.setDefaultLocSpeed(speed + 4);
+            setup.importConfiguration(running + " imported", file);
+            assertEquals(setup.getDefaultLocSpeed(), speed + 4, "Import undid an unsaved speed");
+        }
+        finally
+        {
+            if (setup.getConfigurationNames().contains(running + " imported"))
+                setup.deleteConfiguration(running + " imported");
+            setup.setDefaultLocSpeed(speed);
+            station.setPriority(priority);
+            setup.save();
+        }
+    }
+
+    /**
+     * Clear Locomotives through the setup and no save, then Export and Save As: the trains stay off the setup and the
+     * railway, as each step saves the clear first.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, skip the save and the fold puts the trains back on the setup.
+     */
+    @Test(timeOut = 120000)
+    public void testClearLocomotivesSurvivesAnExportAndASaveAs() throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        AutonomySetup setup = model.getAutonomySetup();
+        String copy = ui.getActiveDiagramConfiguration() + " cleared";
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        try
+        {
+            assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+            setup.exportConfiguration(ui.getActiveDiagramConfiguration(), file);
+            assertEquals(setup.clearEveryPlacement(), 0, "Export put the cleared trains back on the setup");
+            setup.saveConfigurationAs(copy);
+            assertEquals(setup.clearEveryPlacement(), 0, "Save As put the cleared trains back on the setup");
+            assertNull(standing(TRAIN), "the cleared train is back on the railway");
+        }
+        finally
+        {
+            if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+            putBack(before);
+        }
+    }
+
+    /**
+     * Clear Locomotives through the setup and no save, then a Rename of the configuration in use, or a Delete of
+     * another: the cleared train stays off the railway, as each step saves the clear first.
+     *
+     * MUTATION: in `AutonomySetup`, call `saveFirst` from Save As, New, Choose and Import instead of `configure`, and
+     * the Rename's or Delete's own save writes the clear without rebuilding the railway.
+     */
+    @Test(timeOut = 120000)
+    public void testClearLocomotivesSurvivesARenameAndADelete() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+        String renamed = running + " renamed";
+        String copy = running + " deleted";
+
+        for (boolean rename : new boolean[] {true, false})
+        {
+            java.util.Map<TileKey, String> before = trainOnBottomMainC();
+
+            try
+            {
+                if (!rename) setup.saveConfigurationAs(copy);
+                assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+                if (rename) setup.renameConfiguration(running, renamed);
+                else setup.deleteConfiguration(copy);
+                assertNull(standing(TRAIN), (rename ? "Rename" : "Delete") + " left the cleared train on the railway");
+            }
+            finally
+            {
+                if (setup.getConfigurationNames().contains(renamed)) setup.renameConfiguration(renamed, running);
+                if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+                putBack(before);
+            }
+        }
+    }
+
+    /**
+     * Unavailable while occupied set through the setup and not saved, then Export: the Export saves it first, so the
+     * running railway holds the new rule.
+     *
+     * MUTATION: in `AutonomySetup.Station.setUnavailableWhileOccupied`, skip `s.touched()` and the railway lacks it.
+     */
+    @Test(timeOut = 120000)
+    public void testUnavailableWhileOccupiedReachesTheRailwayAtAnExport() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        List<String> was = station.getUnavailableWhileOccupied();
+        List<String> wanted = new java.util.ArrayList<>(was);
+        wanted.add("BottomCrossover");
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        assertFalse(was.contains("BottomCrossover"), "precondition: not unavailable yet");
+
+        try
+        {
+            setup.save();
+            station.setUnavailableWhileOccupied(wanted);
+            setup.exportConfiguration(ui.getActiveDiagramConfiguration(), file);
+            Components.settle();
+
+            int held = 0;
+            for (Point point : model.getAutoLayout().getPoints())
+            {
+                if (!point.getName().startsWith("BottomMainC (")) continue;
+                for (Point blocker : point.getBlockedBy()) if ("BottomCrossover".equals(blocker.getName())) held++;
+            }
+            assertTrue(held > 0, "after the Export the railway's BottomMainC is not held by BottomCrossover");
+        }
+        finally
+        {
+            station.setUnavailableWhileOccupied(was);
+            setup.save();
+        }
+    }
+
+    /**
+     * A read of a setting folds the railway's settings; with nothing changed on the railway the setup stays saved, so
+     * a configuration step does not rebuild the railway.  A speed the Autonomy tab changed still makes the step save
+     * and rebuild.
+     *
+     * MUTATION: in `AutonomySession.captureTheRailwaysSettings`, mark the setup unsaved with nothing changed, and the
+     * Export after a read rebuilds the railway.
+     */
+    @Test(timeOut = 120000)
+    public void testAReadAloneDoesNotMakeAStepRebuildTheRailway() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+        String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", running);
+        int speed = setup.getDefaultLocSpeed();
+        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
+        file.deleteOnExit();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            setup.getDefaultLocSpeed();
+            Object railway = model.getAutoLayoutIfLoaded();
+            List<String> said = loggedByAnExport(running, file);
+            assertFalse(said.contains(loaded), "an Export after a read loaded the configuration again: " + said);
+            assertSame(model.getAutoLayoutIfLoaded(), railway, "an Export after a read rebuilt the railway");
+
+            int moved = speed == 55 ? 66 : 55;
+            builtThenSlid(moved);
+            assertEquals(setup.getDefaultLocSpeed(), moved, "precondition: the read sees the tab's speed");
+            said = loggedByAnExport(running, file);
+            assertTrue(said.contains(loaded), "an Export after the tab's change did not save and rebuild: " + said);
+        }
+        finally
+        {
+            setup.setDefaultLocSpeed(speed);
+            setup.save();
+        }
+    }
+
+    /** What the station logs while the setup exports `name` to `file`, the window's work included. */
+    private static List<String> loggedByAnExport(String name, java.io.File file) throws Exception
+    {
+        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        at.addHandler(tap);
+
+        try
+        {
+            model.getAutonomySetup().exportConfiguration(name, file);
+            Components.settle();
+        }
+        finally
+        {
+            at.removeHandler(tap);
+        }
+
+        return said;
+    }
+
+    /**
+     * After a Save As through the setup the Autonomy tab lists the copy, so its Manage actions can point at it; after
+     * a Delete of the one it points at, it points at one that exists.
+     *
+     * MUTATION: in `AutonomySetup.configure`, tell the window only after a rename and the tab cannot point at the copy.
+     */
+    @Test(timeOut = 120000)
+    public void testTheTabListsACopySavedThroughTheSetup() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomyConfigurationsPanel tab = ui.getAutonomyViewerPanel();
+        String copy = ui.getActiveDiagramConfiguration() + " pointed";
+
+        setup.saveConfigurationAs(copy);
+
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                tab.setSelectedConfiguration(copy);
+                return null;
+            });
+            assertEquals(Components.onTheEventThread(tab::selected), copy, "the tab does not list the copy");
+        }
+        finally
+        {
+            setup.deleteConfiguration(copy);
+        }
+
+        String after = Components.onTheEventThread(tab::selected);
+        assertTrue(setup.getConfigurationNames().contains(after), "the tab points at a deleted one: " + after);
+    }
+
+    /**
+     * Choosing a configuration through the setup in the app loads it, as the Autonomy tab's choice does: the window
+     * runs it.  Deleting the one the window runs then lets the window go, as the tab's Delete does.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.load`, answer false and the window keeps running the old one.
+     * MUTATION: in `MarklinControlStation.SetupHost.configurationDeleted`, do nothing and the window runs the deleted
+     * one.
+     */
+    @Test(timeOut = 120000)
+    public void testAChoiceInTheAppIsTheWindowsAndSoIsItsDelete() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.saveConfigurationAs(running + " chosen");
+
+        try
+        {
+            setup.setActiveConfiguration(running + " chosen");
+            assertEquals(ui.getActiveDiagramConfiguration(), running + " chosen", "the window does not run the choice");
+            setup.deleteConfiguration(running + " chosen");
+            assertNull(ui.getActiveDiagramConfiguration(), "the window runs a deleted configuration");
+        }
+        finally
+        {
+            boolean left = setup.getConfigurationNames().contains(running + " chosen");
+            if (left) setup.deleteConfiguration(running + " chosen");
+            setup.setActiveConfiguration(running);
+        }
+
+        assertEquals(ui.getActiveDiagramConfiguration(), running, "the window does not run the one chosen back");
     }
 
     /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */

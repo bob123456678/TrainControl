@@ -1152,16 +1152,15 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
      * The import's lists reach the log with plain spaces, so the Log tab's search finds a listed name as typed; only
      * the popup's Details keep each name on one line.
      *
-     * MUTATION: in `AutonomyConfigurationsPanel.listForTheLog`, drop the `replace`, and this fails.
+     * MUTATION: in `AutonomySession.listForTheLog`, drop the `replace`, and this fails.
      */
     @Test
     public void testTheLogGetsTheListsWithPlainSpaces() throws Exception
     {
-        java.lang.reflect.Method list = support.Reflect.method(org.traincontrol.gui.AutonomyConfigurationsPanel.class,
-            "listForTheLog", String.class, List.class);
         String line = "Not placed: " + org.traincontrol.gui.widgets.WrappingOptionPaneUI.names(
             Arrays.asList("75 407 DB", "EN57-203"));
-        assertEquals(list.invoke(null, "Left:", Arrays.asList(line)), "Left:\n  Not placed: 75 407 DB, EN57-203",
+        assertEquals(org.traincontrol.automationui.AutonomySession.listForTheLog("Left:", Arrays.asList(line)),
+            "Left:\n  Not placed: 75 407 DB, EN57-203",
             "the log gets a listed name with no-break spaces, which a typed search does not find");
     }
 
