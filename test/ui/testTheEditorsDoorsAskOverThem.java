@@ -1275,8 +1275,7 @@ public class testTheEditorsDoorsAskOverThem
     public void testAHeldFolderWithItsConfigGoneAtExitIsRetriedWithItsSetup() throws Exception
     {
         int id = aRoutedSquareId();
-        String name = model.getRoute(id).getName();
-        String path = ui.localLayoutPath();
+        String path = ui.localLayoutPath(), name = model.getRoute(id).getName();
         File config = new File(path, "config"), away = new File(path, "config-away");
         List<Answering.Question> asked;
 
