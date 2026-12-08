@@ -1,16 +1,15 @@
-package org.traincontrol.gui.autonomyeditor;
+package org.traincontrol.automationui;
 
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 
 /** Station Settings' two section boxes as the setup says them (FR-111): neither is Nothing Can Pass. */
-final class StationBoxes
+public final class StationBoxes
 {
     /** Trains can stop here. */
-    final boolean stops;
+    public final boolean stops;
 
     /** Trains can pass through. */
-    final boolean runsThrough;
+    public final boolean runsThrough;
 
     private StationBoxes(boolean stops, boolean runsThrough)
     {
@@ -18,7 +17,8 @@ final class StationBoxes
         this.runsThrough = runsThrough;
     }
 
-    static StationBoxes of(AutonomySession session, TileKey tile)
+    /** The two boxes as this square has them. */
+    public static StationBoxes of(AutonomySession session, TileKey tile)
     {
         // Stored only when off: an old station reads both on, an old out-of-service square both off
         if (Boolean.FALSE.equals(session.getPointProperty(tile, "active"))) return new StationBoxes(false, false);

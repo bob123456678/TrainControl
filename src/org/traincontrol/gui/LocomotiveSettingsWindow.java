@@ -594,6 +594,12 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             || multiUnitTab.isDirty() || autonomyTab.isDirty());
     }
 
+    /** Whether the open window holds Autonomy tab typing not saved, which no run may start under. */
+    boolean holdsUnsavedAutonomyWork()
+    {
+        return !adding && autonomyTab != null && isDisplayable() && autonomyTab.isDirty();
+    }
+
     private void changed()
     {
         // Add is always pressable: it refuses a blank name and says why
@@ -1714,6 +1720,11 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             super(new GridBagLayout());
 
             length.setName("autonomy.length");
+            // Digits only (OB-575), ungrouped so 1000 shows; the value set again moves the formatter onto the new document
+            javax.swing.JFormattedTextField typed = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+            ((JSpinner.NumberEditor) length.getEditor()).getFormat().setGroupingUsed(false);
+            typed.setDocument(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.digitsOnlyDocument(null));
+            typed.setValue(typed.getValue());
             reversible.setName("autonomy.reversible");
             active.setName("autonomy.active");
             departure.addActionListener(e ->

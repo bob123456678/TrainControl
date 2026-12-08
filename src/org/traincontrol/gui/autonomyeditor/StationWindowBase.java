@@ -65,8 +65,8 @@ abstract class StationWindowBase extends JDialog
     /** True while controls are being set from the setup, when their listeners must not act. */
     boolean reading;
 
-    /** What holds the setup now, in words, or null. */
-    private String held;
+    /** What holds the setup now, in words, or null: the strip's text, and a grayed pencil's tooltip. */
+    String held;
 
     /** The width the reason at the top wraps at, for a window that keeps its width; 0 leaves it on one line. */
     int stripWrapsAt;
@@ -340,7 +340,7 @@ abstract class StationWindowBase extends JDialog
 
         showTheStrip();
 
-        if (getHeight() > 0 && getPreferredSize().height > getHeight()) pack();
+        if (isVisible() && getHeight() > 0 && getPreferredSize().height > getHeight()) pack();
     }
 
     /** Names the stations picked together in the green banner at the top, `tip` on hover; null takes it down. */
@@ -439,7 +439,6 @@ abstract class StationWindowBase extends JDialog
         if (!stillAbout())
         {
             goAway();
-
             return true;
         }
 
@@ -459,10 +458,17 @@ abstract class StationWindowBase extends JDialog
     /** Done Editing: closes as the user does, but stays open while a typed value is refused, saying why. */
     private void done()
     {
-        commitFields();
+        if (settled()) goAway();
+    }
 
-        if (!refusesAValue()) goAway();
-        else showTheRefusal();
+    /** Applies what is typed or chosen; false while a typed value is refused, its reason brought into view. */
+    final boolean settled()
+    {
+        commitFields();
+        if (!refusesAValue()) return true;
+
+        showTheRefusal();
+        return false;
     }
 
     /** Whether a typed value is refused, its reason showing; the base types nothing. */
@@ -565,7 +571,6 @@ abstract class StationWindowBase extends JDialog
     static Dimension noWidth(Dimension asked)
     {
         asked.width = 1;
-
         return asked;
     }
 

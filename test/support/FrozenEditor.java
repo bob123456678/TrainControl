@@ -72,7 +72,15 @@ public final class FrozenEditor implements AutoCloseable
 
             SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
 
-            ui[0].setViewListener(model, new CountDownLatch(1));
+            // On the event thread, as the application calls it: off it, the build deadlocks against a resize.
+            final MarklinControlStation station = model;
+
+            Components.onTheEventThread(() ->
+            {
+                ui[0].setViewListener(station, new CountDownLatch(1));
+
+                return null;
+            });
 
             return new FrozenEditor(sandbox, model, ui[0]);
         }

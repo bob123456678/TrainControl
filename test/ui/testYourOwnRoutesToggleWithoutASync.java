@@ -86,7 +86,7 @@ public class testYourOwnRoutesToggleWithoutASync
         {
             int before = syncsAskedFor();
 
-            ui.enableOrDisableRoute(own, true);
+            ui.routeListPanel().enableOrDisableRoute(own, true);
 
             assertTrue(until(() -> isEnabled(own), 10000), "precondition: the toggle never reached the route");
 
@@ -98,7 +98,7 @@ public class testYourOwnRoutesToggleWithoutASync
                 + " routes too, both single and bulk.\"");
 
             // THE CONTROL: a route the station carried still syncs, so a sync is something this test can see.
-            ui.enableOrDisableRoute(station, true);
+            ui.routeListPanel().enableOrDisableRoute(station, true);
 
             assertTrue(until(() -> syncsAskedFor() > before, 10000), "a route the Central Station carried was"
                 + " toggled and no sync was asked for, so this test cannot see a sync at all and the claim above"

@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -71,6 +72,7 @@ import org.traincontrol.gui.Preference;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -154,6 +156,13 @@ public class AutonomyEditorPanel extends JPanel
 
     /** What to do about a finding on another page: open an editor that shows it. */
     private Consumer<TileKey> onJumpToPage;
+
+    private Consumer<Collection<TileKey>> onShowAboveTheNotice;
+    /** @param action scrolls the squares a pick waits for into view above the notice that asks for them */
+    public void setOnShowAboveTheNotice(Consumer<Collection<TileKey>> action)
+    {
+        this.onShowAboveTheNotice = action;
+    }
 
     /** @param action given the square of a finding on another page */
     public void setOnJumpToPage(Consumer<TileKey> action)
@@ -1082,8 +1091,8 @@ public class AutonomyEditorPanel extends JPanel
             try
             {
                 if (settings == null || stationWindows.openOn(station) != settings) return;
-                if (guarded != null) pairGuardSignals(guard, guarded);
-                else promptBlockingPoints(held);
+                if (guarded != null) signalPairing.pairGuardSignals(guard, guarded);
+                else prompts.promptBlockingPoints(held);
             }
             finally
             {
@@ -1106,6 +1115,12 @@ public class AutonomyEditorPanel extends JPanel
     public boolean pickOrReturnInProgress()
     {
         return signalFor != null || blockingFor != null || pickReturning;
+    }
+
+    /** Whether a guard, Unavailable while or tail pick waits for a click on the diagram, Station Settings aside for it. */
+    public boolean awaitsAPick()
+    {
+        return signalFor != null || blockingFor != null || tailFor != null;
     }
 
     /** Whether a tool is armed or a gesture half made: one definition for `putToolsDown` and `cancelPendingGesture`. */
@@ -1502,7 +1517,7 @@ public class AutonomyEditorPanel extends JPanel
 
             boolean leftOut = session != null && session.getStore().getExcludedPages().contains(page);
 
-            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignLengths());
+            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignment.massAssignLengths());
 
             massAssign.setEnabled(piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0);
 
@@ -1518,7 +1533,8 @@ public class AutonomyEditorPanel extends JPanel
             int stationsToLimit = session == null ? 0 : session.stationsWithoutAMaximumOn(page).size();
 
             massAssignMaximum =
-                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"), () -> massAssignMaxTrainLengths());
+                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"),
+                    () -> massAssignment.massAssignMaxTrainLengths());
 
             massAssignMaximum.setEnabled(stationsToLimit > 0);
 
@@ -1534,7 +1550,8 @@ public class AutonomyEditorPanel extends JPanel
             // Never grayed, the count in its label (MT-533: *"This option should never be greyed out completely (show
             // the number of missing trains in parens)"*).
             massAssignTrains = item(
-                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure), () -> massAssignTrainLengths());
+                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure),
+                () -> massAssignment.massAssignTrainLengths());
 
             massAssignTrains.setName("massAssignTrainLengths");
 
@@ -1672,10 +1689,9 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** The model's train of this name, or null (FR-126). */
-    private Locomotive modelTrain(String name)
+    Locomotive modelTrain(String name)
     {
         TrainControlUI window = parentWindow();
-
         return window == null || window.getModel() == null ? null : window.getModel().getLocByName(name);
     }
 
@@ -1683,7 +1699,6 @@ public class AutonomyEditorPanel extends JPanel
     boolean isPaused(String name, Set<String> listed)
     {
         Locomotive train = modelTrain(name);
-
         return train != null ? train.isAutonomyPaused() : listed.contains(name);
     }
 
@@ -1911,7 +1926,6 @@ public class AutonomyEditorPanel extends JPanel
     String pointTitle(TileKey tile)
     {
         String name = session.getStore().getPointName(tile);
-
         return name == null || name.trim().isEmpty() ? describeTile(tile) : name.trim();
     }
 
@@ -1924,7 +1938,6 @@ public class AutonomyEditorPanel extends JPanel
     String menuHeading(TileKey target, LayoutDiagramComponent component)
     {
         boolean isPoint = session.getReducer() != null && session.getReducer().getPoints().containsKey(target);
-
         return isPoint ? pointTitle(target) : component == null ? target.getX() + "," + target.getY()
             : component.getUserFriendlyTypeName();
     }
@@ -1965,9 +1978,14 @@ public class AutonomyEditorPanel extends JPanel
      */
     boolean refusedWhileRunning()
     {
-        TrainControlUI window = parentWindow();
+        return refusedWhileRunning(owner());
+    }
 
-        return window != null && window.refuseWhileARunHoldsTheSetup(owner());
+    /** The same, said over the window whose answer is about to be stored. */
+    boolean refusedWhileRunning(Component over)
+    {
+        TrainControlUI window = parentWindow();
+        return window != null && window.refuseWhileARunHoldsTheSetup(over);
     }
 
     /**
@@ -2019,7 +2037,6 @@ public class AutonomyEditorPanel extends JPanel
     public static String wrappedAt(String text, int width)
     {
         if (text == null || width <= 0) return text;
-
         return "<html><body style='width: " + width + "px'>"
             + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             + "</body></html>";
@@ -2064,7 +2081,6 @@ public class AutonomyEditorPanel extends JPanel
     public static String wrappedIfLong(String text)
     {
         if (text == null || text.trim().toLowerCase().startsWith("<html") || fitsOnOneLine(text)) return text;
-
         return wrapped(text);
     }
 
@@ -2100,7 +2116,6 @@ public class AutonomyEditorPanel extends JPanel
     private static int wrappingWidth()
     {
         int dpi = java.awt.GraphicsEnvironment.isHeadless() ? 96 : Toolkit.getDefaultToolkit().getScreenResolution();
-
         return dpi > 0 ? (int) Math.round(TOOLTIP_WIDTH * dpi / 96.0) : TOOLTIP_WIDTH;
     }
 
@@ -2225,7 +2240,6 @@ public class AutonomyEditorPanel extends JPanel
         if (refused != null)
         {
             if (!refused.isEmpty()) say(hint, refused);
-
             return false;
         }
 
@@ -2551,7 +2565,6 @@ public class AutonomyEditorPanel extends JPanel
         if (!offersStationSettings(tile))
         {
             if (tile != null && session.getGraph() != null) say(hint, I18n.t("autosetup.ui.infoNoStationSettings"));
-
             return null;
         }
 
@@ -2578,7 +2591,6 @@ public class AutonomyEditorPanel extends JPanel
     private static StationSettingsWindow showTab(StationSettingsWindow window, boolean train)
     {
         if (window != null) window.showTab(train);
-
         return window;
     }
 
@@ -2618,6 +2630,16 @@ public class AutonomyEditorPanel extends JPanel
         refresh();
     }
 
+    /**
+     * Whether an editor may open over this surface's Station Settings: what it holds typed applies first, and a refused
+     * value keeps it open, saying why.
+     */
+    public boolean stationSettingsLetGo()
+    {
+        StationSettingsWindow open = stationWindows.stationWindow();
+        return open == null || open.settled();
+    }
+
     /** Closes this surface's windows, whose square may be about to move. */
     public void closeStationWindows()
     {
@@ -2644,9 +2666,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (!setUsage(tile, preset.stops, preset.runsThrough)) return false;
 
-        if (preset.fullAutonomy != null) session.setAutoDestination(tile, preset.fullAutonomy);
-
-        setTurning(tile, preset.may, preset.must);
+        session.applyPreset(tile, preset);
 
         setupChanged();
 
@@ -2822,7 +2842,12 @@ public class AutonomyEditorPanel extends JPanel
      */
     void armTailPick(TileKey target)
     {
-        if (needsTheGrid(target)) return;
+        // Handed over, Station Settings comes back on Train Placement, where the pick began
+        if (handedToTheEditor(target, panel ->
+        {
+            panel.openTrainTab(target);
+            panel.armTailPick(target);
+        })) return;
 
         Layout running = runningLayout == null ? null : runningLayout.get();
 
@@ -2854,8 +2879,10 @@ public class AutonomyEditorPanel extends JPanel
         highlightedSignals.addAll(tailPicks.keySet());
 
         waitFor(I18n.f("autosetup.ui.promptClickTailCrossed", describeTile(target)));
-
         refresh();
+        // After this turn, once the prompt has its lines (two in German)
+        final List<TileKey> outlined = new ArrayList<>(tailPicks.keySet());
+        if (onShowAboveTheNotice != null) SwingUtilities.invokeLater(() -> onShowAboveTheNotice.accept(outlined));
     }
 
     /**
@@ -2965,6 +2992,25 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
+     * Hands a pick to the editor from the track diagram (OB-571), opened on the station with its Station Settings.
+     */
+    boolean handedToTheEditor(TileKey station, Consumer<AutonomyEditorPanel> then)
+    {
+        if (!menuOnly) return false;
+        final TrainControlUI main = parentWindow();
+        final StationSettingsWindow here = stationWindows.openOn(station);
+        if (main == null) return true;
+        if (here != null) here.handedOver = true;
+        // The opening settles and closes this window, as every door into the editor does
+        main.editorWindows().openAutonomyEditor(station, null, panel ->
+        {
+            panel.openStationSettings(station);
+            then.accept(panel);
+        });
+        return true;
+    }
+
+    /**
      * One of the exclusive answers to a question about the square, as a radio item; with no group, a plain item that
      * writes the setup the same way, such as Change Direction (FR-181).
      */
@@ -2996,28 +3042,15 @@ public class AutonomyEditorPanel extends JPanel
     /** Applies the turning answer, clearing both flags and writing only what is meant, so "may" and "must" agree. */
     void setTurning(TileKey tile, boolean may, boolean must)
     {
-        session.setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, may && !must);
-        session.setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, must ? Boolean.TRUE : null);
+        session.setTurning(tile, may, must);
 
         setupChanged();
     }
 
-    /** Opens or shuts one side of a station to arriving trains, stored as barred sides so a new side arrives open. */
-    void setArrivalAllowed(TileKey tile, TilePorts.Side side,
-        boolean allowed)
+    /** Opens or shuts one side of a station to arriving trains (`AutonomySession.setArrivalAllowed`). */
+    void setArrivalAllowed(TileKey tile, TilePorts.Side side, boolean allowed)
     {
-        Set<TilePorts.Side> barred = new LinkedHashSet<>(session.getBarredArrivals(tile));
-
-        if (allowed)
-        {
-            barred.remove(side);
-        }
-        else
-        {
-            barred.add(side);
-        }
-
-        session.setBarredArrivals(tile, barred);
+        session.setArrivalAllowed(tile, side, allowed);
 
         setupChanged();
     }
@@ -3061,7 +3094,6 @@ public class AutonomyEditorPanel extends JPanel
     private boolean hasAName(TileKey tile)
     {
         String name = session.getStore().getPointName(tile);
-
         return name != null && !name.trim().isEmpty();
     }
 
@@ -3120,61 +3152,24 @@ public class AutonomyEditorPanel extends JPanel
         annotationsChanged();
     }
 
-    /**
-     * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  Public and static so it can be tested
-     * without the modal prompt.
-     * @param key the point property being written
-     * @param value the number typed
-     * @return the sentence to show, already translated, or null when the number is fine
-     */
-    public static String whyNotThisNumber(String key, int value)
-    {
-        if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
-
-        return null;
-    }
-
-    void promptNumber(TileKey tile, String key, String promptKey, int unset)
-    {
-        prompts.promptNumber(tile, key, promptKey, unset);
-    }
-
-    String applyNumber(TileKey tile, String key, String entered, int unset)
-    {
-        return prompts.applyNumber(tile, key, entered, unset);
-    }
-
     /** A stored number for a point, or the value meaning "not set". */
     int number(TileKey tile, String key, int fallback)
     {
         Object value = session.getPointProperty(tile, key);
-
         return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
-    /** The speed multiplier as a percentage; the model stores a factor in (0, 2] and refuses anything else. */
-    int percent(TileKey tile)
-    {
-        Object stored = session.getPointProperty(tile, "speedMultiplier");
-
-        return stored instanceof Number
-            ? (int) Math.round(((Number) stored).doubleValue() * 100) : 100;
-    }
-
     /**
-     * Sets the speed multiplier from what was typed; 100% is the default, stored as nothing.
+     * Sets the speed multiplier from what was typed (`AutonomySession.setSpeedPercent`).
      * @return why it was refused, with nothing written, or null
      */
     String applyPercent(TileKey tile, String entered)
     {
         try
         {
-            int value = Integer.parseInt(entered.trim());
+            String refused = session.setSpeedPercent(tile, Integer.parseInt(entered.trim()));
 
-            if (value <= 0 || value > 200) return I18n.t("autolayout.ui.errorInvalidSpeedMultiplier");
-
-            session.setPointProperty(tile, "speedMultiplier", value == 100 ? null : value / 100.0);
+            if (refused != null) return refused;
         }
         catch (NumberFormatException e)
         {
@@ -3184,18 +3179,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
 
         return null;
-    }
-
-    /**
-     * Which locomotive calls this point home, or null.  One: Point.homeLoc is a single String, and an array would be
-     * read by parseAuto as the literal text ["BR 111"].
-     */
-    String homeOf(TileKey tile)
-    {
-        Object stored = session.getPointProperty(tile, "home");
-
-        return stored instanceof String && !((String) stored).trim().isEmpty()
-            ? (String) stored : null;
     }
 
     /**
@@ -3354,11 +3337,6 @@ public class AutonomyEditorPanel extends JPanel
     /** One station's row height in the blocked-points picker, and so one wheel notch. */
     static final int BLOCKED_ROW_HEIGHT = 24;
 
-    void promptBlockingPoints(TileKey station)
-    {
-        prompts.promptBlockingPoints(station);
-    }
-
     /**
      * The Pick on the Diagram button as the "nothing to list" message shows it, grayed (MT-376), for a test.
      * @return a disabled button carrying the option's own words
@@ -3384,9 +3362,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Hands the next click to this station's blocking list (FR-025): one method for both doors into the gesture. */
     void armBlockerPick(TileKey station)
     {
-        // In the deep menu, needsTheGrid jumps to the page instead.
-        if (needsTheGrid(station)) return;
-
+        if (handedToTheEditor(station, panel -> panel.armBlockerPick(station))) return;
         // One-Way Run down first, or it would take the pick's clicks
         putOneWayRunDown();
         blockingFor = station;
@@ -3463,7 +3439,7 @@ public class AutonomyEditorPanel extends JPanel
 
     void promptHome(TileKey tile)
     {
-        String current = homeOf(tile);
+        String current = session.getHome(tile);
 
         List<String> names = homeChoices(I18n.t("autosetup.ui.labelNone"), placedLocomotives(), current);
 
@@ -3940,7 +3916,6 @@ public class AutonomyEditorPanel extends JPanel
     public boolean setupIsHeldByARun()
     {
         TrainControlUI window = parentWindow();
-
         return window != null && window.aRunHoldsTheSetup();
     }
 
@@ -4019,12 +3994,6 @@ public class AutonomyEditorPanel extends JPanel
         return chosen;
     }
 
-    /** `side` null for the square's one list, else that side's Stop or Run through cell (FR-260). */
-    boolean promptTrainList(TileKey tile, TilePorts.Side side, boolean through, AutonomySession.WhichTrains which)
-    {
-        return prompts.promptTrainList(tile, side, through, which);
-    }
-
     /**
      * Allowed trains (FR-111), the square's one list for a null `side`, else one cell (FR-260), asking about a home the
      * choice would break as the list does (OB-022); running through breaks none.
@@ -4048,9 +4017,6 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * The home this exclusion list would break, or null: allowed, but shown rather than found at the end of a run
      * (MT-112).
-     * @param home the locomotive homed at this station, or null
-     * @param excluded the locomotives being shut out of it
-     * @return the home that would be broken, or null
      */
     public static String homeBrokenBy(String home, List<String> excluded)
     {
@@ -4059,33 +4025,24 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * The same, read in the list's mode (FR-121): a named home where it shuts out, an unnamed one where it allows only.
-     * @param home the station's home locomotive, or null
-     * @param chosen the locomotives the list names
-     * @param allowOnly whether the list names the only locomotives allowed
-     * @return the home that would be contradicted, or null
      */
     public static String homeBrokenBy(String home, List<String> chosen, boolean allowOnly)
     {
         if (home == null || chosen == null) return null;
-
         return chosen.contains(home) != allowOnly ? home : null;
     }
 
     /**
      * What the home list offers (MT-112): "None", the station's current home if autonomy no longer runs it (or OK would
      * clear it unasked, a combo cannot preselect what it lacks), then the locomotives autonomy runs.
-     * @param none the label for "no home"
-     * @param placed the locomotives autonomy runs
-     * @param current the home this station has, or null
-     * @return what the list should offer, in order
      */
     public static List<String> homeChoices(String none, List<String> placed, String current)
     {
         List<String> names = new ArrayList<>();
 
         names.add(none);
-
         if (placed != null) names.addAll(placed);
+        names.subList(1, names.size()).sort(String.CASE_INSENSITIVE_ORDER);
 
         if (current != null && !names.contains(current)) names.add(1, current);
 
@@ -4188,29 +4145,31 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Control+B: the maximum train length of the station under the pointer (Adam: *"map it to the station maximum train
-     * length, and add a tooltip."*), through the menu item's method and `offersAMaximumTrainLength`; a refusal says
-     * which reason.
+     * length, and add a tooltip."*), where `offersAMaximumTrainLength` allows; a refusal says which reason.
      */
     public void promptMaxTrainLengthFor(TileKey tile)
     {
-        if (heldByARun()) return;
+        if (!keyActsOn(tile, this::offersAMaximumTrainLength, "autosetup.ui.infoNotAStationHere")) return;
 
-        // A gesture in progress is put down first.
+        prompts.promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
+            "autolayout.ui.promptEnterMaxTrainLength", 0);
+    }
+
+    /** Whether a key may ask the menu's question `offers`; where it may not, it says why (else `nothingHere`). */
+    boolean keyActsOn(TileKey tile, Predicate<TileKey> offers, String nothingHere)
+    {
+        if (heldByARun()) return false;
+
         cancelPendingGesture();
 
-        if (!offersAMaximumTrainLength(tile))
-        {
-            if (tile != null && session != null && session.getGraph() != null)
-            {
-                say(hint, isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNotAStationHere"));
-            }
+        if (offers.test(tile)) return true;
 
-            return;
+        if (tile != null && session != null && session.getGraph() != null)
+        {
+            say(hint, I18n.t(isIgnored(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
         }
 
-        promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
-            "autolayout.ui.promptEnterMaxTrainLength", 0);
+        return false;
     }
 
     /**
@@ -4295,11 +4254,6 @@ public class AutonomyEditorPanel extends JPanel
         return null;
     }
 
-    void promptLinkName(TileKey tile)
-    {
-        prompts.promptLinkName(tile);
-    }
-
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
     void pairFromList(TileKey tile)
     {
@@ -4372,21 +4326,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    /**
-     * Whether a square can be a station's protecting signal: a SIGNAL with an address (isSignal() is true of a lamp).
-     */
-    boolean isPairableSignal(LayoutDiagramComponent component)
-    {
-        return component != null
-            && component.getType() == LayoutDiagramComponent.componentType.SIGNAL
-            && component.getAccessory() != null;
-    }
-
-    void pairGuardSignals(Guard guard, TileKey station)
-    {
-        signalPairing.pairGuardSignals(guard, station);
-    }
-
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
      * canceled, and Escape afterward brings no window back (MT-948). */
     void endGuardPick(TileKey station)
@@ -4430,7 +4369,6 @@ public class AutonomyEditorPanel extends JPanel
         Rectangle screen)
     {
         boolean room = window.x + window.width + dialog.width <= screen.x + screen.width;
-
         return onScreen(new java.awt.Point(window.x + window.width - (room ? 0 : dialog.width), room ? window.y : top), dialog, screen);
     }
 
@@ -4471,24 +4409,7 @@ public class AutonomyEditorPanel extends JPanel
             ? besideTheWindow(bounds, bounds.y, size, screen) : besideOwner(bounds, size);
     }
 
-    /**
-     * A guard signal refused, said in a popup too (MT-505; Adam: *"any rejection errors should trigger a popup."*): the
-     * guard window covers the gray line.
-     * @param why the sentence
-     */
-    private void refuseGuard(String why)
-    {
-        say(hint, why);
-
-        JOptionPane.showMessageDialog(owner(), why);
-    }
-
-    private String addGuardSignal(Guard guard, TileKey station, TileKey signal, boolean redraw)
-    {
-        return signalPairing.addGuardSignal(guard, station, signal, redraw);
-    }
-
-    String signalAddresses(List<TileKey> signals)
+    String signalAddresses(List<AutonomyCompanionStore.GuardSignal> signals)
     {
         return signalPairing.signalAddresses(signals);
     }
@@ -4537,21 +4458,69 @@ public class AutonomyEditorPanel extends JPanel
 
                     return after <= maxDigits;
                 }
-
-                private boolean digits(String text)
-                {
-                    if (text == null) return true;
-
-                    for (char c : text.toCharArray())
-                    {
-                        if (!Character.isDigit(c)) return false;
-                    }
-
-                    return true;
-                }
             });
 
         return field;
+    }
+
+    private static boolean digits(String text)
+    {
+        return text == null || text.chars().allMatch(Character::isDigit);
+    }
+
+    private static final int MAX_TRAIN_LENGTH_DIGITS = 5;
+    /** Set on the event thread while `showAsIs` writes a box, whose document then takes the text unfiltered. */
+    private static volatile boolean asIs;
+
+    /** Whether `text` is `word` or the start of it in any case, as the word is typed letter by letter. */
+    private static boolean spelling(String text, String word)
+    {
+        return word != null && word.regionMatches(true, 0, text, 0, text.length());
+    }
+
+    /** Shows `text` as is: a length box filters only what the user types or pastes, so a stored 123456 still shows. */
+    public static void showAsIs(javax.swing.text.JTextComponent box, String text)
+    {
+        asIs = true;
+        try
+        {
+            box.setText(text);
+        }
+        finally
+        {
+            asIs = false;
+        }
+    }
+
+    /**
+     * A train length box's document: at most 5 ASCII digits, typed or pasted (a paste that would pass 5 is refused
+     * whole, MT-1178), or `word`, or the English Any, in any case, typed whole or letter by letter (word null for none);
+     * nothing mixed.  Text written through `showAsIs` is taken as is.
+     */
+    public static javax.swing.text.PlainDocument digitsOnlyDocument(String word)
+    {
+        return new javax.swing.text.PlainDocument()
+        {
+            @Override
+            public void insertString(int offset, String text, AttributeSet attr) throws BadLocationException
+            {
+                if (takes(offset, 0, text)) super.insertString(offset, text, attr);
+            }
+
+            @Override
+            public void replace(int offset, int length, String text, AttributeSet attr) throws BadLocationException
+            {
+                if (takes(offset, length, text)) super.replace(offset, length, text, attr);
+            }
+
+            private boolean takes(int offset, int length, String text) throws BadLocationException
+            {
+                String now = getText(0, getLength());
+                String after = now.substring(0, offset) + (text == null ? "" : text) + now.substring(offset + length);
+                return asIs || (after.length() <= MAX_TRAIN_LENGTH_DIGITS && after.matches("[0-9]*"))
+                    || spelling(after, word) || (word != null && spelling(after, I18n.root(EditorPrompts.ANY)));
+            }
+        };
     }
 
     /**
@@ -4947,7 +4916,7 @@ public class AutonomyEditorPanel extends JPanel
             TileKey station = signalFor;
 
             // Stays armed for another click, as the blocker pick does (FR-283)
-            if (!isPairableSignal(component))
+            if (!AutonomySession.isPairableSignal(component))
             {
                 refuseAndAskAgain(I18n.t("autosetup.ui.errorNotASignal"), () -> signalFor == station
                     ? I18n.f(signalForGuard.click, describeTile(station)) : null);
@@ -4957,15 +4926,16 @@ public class AutonomyEditorPanel extends JPanel
             Guard guard = signalForGuard;
 
             // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
-            String refused = addGuardSignal(guard, station, tile, true);
+            String refused = signalPairing.addGuardSignal(guard, station, tile, true);
 
-            // Said before the list comes back over it (MT-505).
-            if (refused != null) refuseGuard(refused);
+            // On the line, and in a popup over the list once it is back: *"any rejection errors should trigger a popup."*
+            if (refused != null) say(hint, refused);
 
             signalFor = null;
 
             // And back to the list, where the signal now appears.
-            pairGuardSignals(guard, station);
+            signalPairing.refuseOverTheList(refused);
+            signalPairing.pairGuardSignals(guard, station);
             return;
         }
 
@@ -4998,7 +4968,7 @@ public class AutonomyEditorPanel extends JPanel
             placementChanged(null);
 
             // And back to the list, the square now ticked.
-            promptBlockingPoints(station);
+            prompts.promptBlockingPoints(station);
             return;
         }
 
@@ -5093,7 +5063,6 @@ public class AutonomyEditorPanel extends JPanel
     private boolean isALink(TileKey target)
     {
         LayoutDiagramComponent here = session.getGraph() == null ? null : session.getGraph().getTiles().get(target);
-
         return here != null && TilePorts.hasPortal(here.getType());
     }
 
@@ -5156,7 +5125,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // A run that could not be set must not report success.
         say(hint, changed == 0 ? I18n.t("autosetup.ui.oneWayNoPath")
-            : I18n.f("autosetup.ui.cycledTo", describeTile(target), describe(next, route)));
+            : I18n.f("autosetup.ui.cycledTo", describeTile(target), describeDirection(next, route)));
 
         if (changed != 0) showRestrictionsIfHidden();
 
@@ -5295,7 +5264,6 @@ public class AutonomyEditorPanel extends JPanel
         TilePorts.Side two)
     {
         boolean oneIsNorthOrSouth = one == TilePorts.Side.N || one == TilePorts.Side.S;
-
         return oneIsNorthOrSouth ? one.toString() + two : two.toString() + one;
     }
 
@@ -5406,7 +5374,6 @@ public class AutonomyEditorPanel extends JPanel
         List<TilePorts.Side> sides)
     {
         TileGraph graph = session.getGraph();
-
         return graph == null ? 0 : graph.armMask(target, routes, sides);
     }
 
@@ -5433,7 +5400,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** What a direction means, in words, naming the side. */
-    private String describe(Direction direction, TilePorts.Route route)
+    private String describeDirection(Direction direction, TilePorts.Route route)
     {
         switch (direction)
         {
@@ -5912,7 +5879,7 @@ public class AutonomyEditorPanel extends JPanel
         // While picking a signal, everything else is grayed, and nothing for its track (OB-353).
         boolean pickable = false;
 
-        if (focused) { pickable = isPairableSignal(componentAt(tile)); ignored = !pickable; stationless = false; }
+        if (focused) { pickable = AutonomySession.isPairableSignal(componentAt(tile)); ignored = !pickable; stationless = false; }
 
         // An ignored link carries no trains, so no arrows.
         LayoutDiagramComponent atTile =
@@ -5925,7 +5892,7 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         // A follower draws no arrows of its own, but is not shaded: it is usable.
-        boolean follower = isFollower(tile);
+        boolean follower = session.followsItsRun(tile);
 
         if (isShowingDirections() && !focused && session.getGraph() != null && !ignored && !follower && !stationless)
         {
@@ -5953,7 +5920,7 @@ public class AutonomyEditorPanel extends JPanel
 
         TileAnnotation annotation =
             new TileAnnotation(marks, length, outlined,
-            badgeFor(tile), shaded, isCurved(tile), isPairedPortal(tile),
+            badgeFor(tile), shaded, session.isCurveSquare(tile), isPairedPortal(tile),
             traces.get(tile), directionsView() == 1,
             ignored ? null
                 : session.arrivalMarks(tile, directionsView() == VIEW_ARRIVALS));
@@ -6042,13 +6009,6 @@ public class AutonomyEditorPanel extends JPanel
         return component != null
             && TilePorts.hasPortal(component.getType())
             && session.getStore().getPortalPartner(tile) != null;
-    }
-
-    /** Whether this square's track is drawn as a chord: curves and double curves, by type. */
-    private boolean isCurved(TileKey tile)
-    {
-        // The sensor curves too (MT-712).
-        return session.isCurveSquare(tile);
     }
 
     /**
@@ -6256,12 +6216,6 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         return run;
-    }
-
-    /** Whether this tile takes its direction from another. */
-    private boolean isFollower(TileKey tile)
-    {
-        return session.followsItsRun(tile);
     }
 
     /** The tile that actually gets set when the user acts on this one. */
@@ -6739,24 +6693,9 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    private void massAssignLengths()
-    {
-        massAssignment.massAssignLengths();
-    }
-
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";
     static final String MAXIMA_TITLE = "autosetup.ui.menuMassAssignMaxTrainLengths";
     static final String TRAINS_TITLE = "autosetup.ui.menuMassAssignTrainLengths";
-
-    private void massAssignMaxTrainLengths()
-    {
-        massAssignment.massAssignMaxTrainLengths();
-    }
-
-    private void massAssignTrainLengths()
-    {
-        massAssignment.massAssignTrainLengths();
-    }
 
     /** Whether a typed train length is one the railway takes: 1 to the locomotive menu's maximum. */
     public static boolean acceptsATrainLength(int units)

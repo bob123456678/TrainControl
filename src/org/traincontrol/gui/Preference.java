@@ -48,6 +48,7 @@ public enum Preference
     LAST_USED_FOLDER(TrainControlUI.LAST_USED_FOLDER, workingFolder(), "choosers open in the working folder at first"),
     LAST_USED_ICON_FOLDER(TrainControlUI.LAST_USED_ICON_FOLDER, workingFolder(), "the same, for icons"),
     PAGE_TITLES(TrainControlUI.LAYOUT_TITLES_PREF, "", "no diagram windows to reopen; read per page size"),
+    DIAGRAM_SQUARE_SIZE("MainDiagramSquareSize", TrainControlUI.SMALL_TILE_SIZE, "Small, as the main window opened"),
     // The autonomy editor's view
     EDITOR_DIRECTIONS("autonomyEditorDirections", 1, "restrictions only: open track is most of a layout"),
     EDITOR_LENGTHS("autonomyEditorLengths", false, "lengths only once asked for"),

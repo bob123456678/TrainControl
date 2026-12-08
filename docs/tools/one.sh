@@ -331,6 +331,7 @@ JAVA_FLAGS="$JAVA_FLAGS ${TC_JAVA_HEAP:--Xmx768m}"
 JAVA_FLAGS="$JAVA_FLAGS -XX:+ExitOnOutOfMemoryError"
 
 . "$(dirname "$0")/java21.sh"
+. "$(dirname "$0")/threaddump.sh"
 
 # ------------------------------------------------------------------------------------------------
 # THIS RUN'S OWN STATE: copies of the locomotive database and the UI state, and a preference node of
@@ -470,6 +471,9 @@ do
 
     if [ -n "$HUNG" ]
     then
+        # ITS THREADS FIRST, so the HUNG line names the dump that shows where it stuck (docs/tools/threaddump.sh).
+        HUNG="$HUNG; $(dump_threads "$JVM" "$S/${T%%:*}.jstack.txt")"
+
         reap
 
         kill -9 "$JVM" 2>/dev/null

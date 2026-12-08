@@ -185,8 +185,8 @@ public final class RunGates
      */
     static String whyNoTrainMayBeSent(TrainControlUI ui, boolean startingAutonomy)
     {
-        // OR ON ITS WAY: the editor is built in a posted task, and a send that ran in between passed this
-        if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
+        String editing = whyEditingHoldsARun(ui);
+        if (editing != null) return editing;
 
         // NOR WHILE THE DIAGRAM RELOADS AFTER A PAGE DOOR: the reset at its end forgot a run started meanwhile
         if (ui.refreshesUnderWay.get() > 0) return I18n.t("autosetup.ui.errorDiagramRefreshing");
@@ -203,6 +203,21 @@ public final class RunGates
         if (ui.getModel() == null || !ui.getModel().getPowerState()) return I18n.t("autolayout.ui.powerOnToStart");
 
         return null;
+    }
+
+    /**
+     * Why no run may start during a setup edit, or null: an editor, Station Settings, or unsaved Autonomy tab typing.
+     */
+    static String whyEditingHoldsARun(TrainControlUI ui)
+    {
+        if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
+        if (ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null)
+        {
+            return I18n.t("autosetup.ui.errorStationSettingsOpen");
+        }
+        LocomotiveSettingsWindow settings = ui.locomotiveSettings;
+        return settings != null && settings.holdsUnsavedAutonomyWork()
+            ? I18n.t("autosetup.ui.errorLocomotiveSettingsUnsaved") : null;
     }
 
     /**

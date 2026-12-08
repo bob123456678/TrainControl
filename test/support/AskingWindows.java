@@ -547,4 +547,24 @@ public final class AskingWindows
             Components.waitFor(() -> !left.isDisplayable(), 10000);
         }
     }
+
+    /**
+     * What Start Autonomous Operation, Execute Timetable and Return Home say, each question answered with its first
+     * button, then Start's second look over `over`, which must refuse; every question asked, in order.
+     */
+    public static List<String> whatTheStartDoorsSay(TrainControlUI ui, Window over) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            Reflect.pressLater(TrainControlUI.class, ui, "startAutonomyActionPerformed");
+            Reflect.pressLater(TrainControlUI.class, ui, "executeTimetableActionPerformed");
+            SwingUtilities.invokeLater(ui::requestReturnToHome);
+
+            Assert.assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
+            Assert.assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(over)),
+                "Start's second look let a run begin: " + answering.asked());
+
+            return new java.util.ArrayList<>(answering.asked());
+        }
+    }
 }

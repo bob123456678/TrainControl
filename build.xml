@@ -304,6 +304,7 @@
         <test-one-class class="testAMayTurnStationIsNotATerminus"/>
         <test-one-class class="testTheArrivalHonoursTheAnswer"/>
         <test-one-class class="testTheApiExamplesRun"/>
+        <test-one-class class="testThePythonExampleStillWorks"/>
         <test-one-class class="testAPasteDoesNotTurnTheTrainRound"/>
         <test-one-class class="testAStationsSizeIsAnAllowance"/>
         <test-one-class class="testAnAnsweredZeroIsNotMissing"/>
@@ -747,6 +748,13 @@
         <test-one-class class="testTheDefaultsAgree"/>
         <test-one-class class="testCancelingASync"/>
         <test-one-class class="testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont"/>
+        <test-one-class class="testAutonomySetupThroughTheStation"/>
+        <test-one-class class="testAutonomySetupInTheApp"/>
+        <test-one-class class="testTilesLookAsTheyDid"/>
+        <test-one-class class="testTranslationsKeepTheirShape"/>
+        <test-one-class class="testASlowStationCannotHangTheWindow"/>
+        <test-one-class class="testStandingRulesForChosenTrains"/>
+        <test-one-class class="testAGuardSavedByAddressOpensInAnOlderBuild"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

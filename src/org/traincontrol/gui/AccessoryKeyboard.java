@@ -10,6 +10,8 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.LayoutManager;
 import java.awt.event.MouseEvent;
 import javax.swing.AbstractButton;
@@ -20,6 +22,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import org.traincontrol.gui.locomotive.SegmentedControl;
 import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.gui.widgets.HandPointer;
 
@@ -51,10 +54,9 @@ public class AccessoryKeyboard extends JPanel
 
     private static final Font NUMBER_FONT = FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 12));
     public static final Font COUNT_FONT = FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 11));
-    private static final int KEY_HEIGHT = 43;
-    private static final int NUMBER_HEIGHT = 16;
-    private static final int TAB_HEIGHT = 26;
-    private static final int GAP = 3;
+    private static final int KEY_HEIGHT = 54;
+    private static final int NUMBER_HEIGHT = 24;
+    private static final int BAR_HEIGHT = 47;
     private static final int KEY_GAP = 4;
     private static final Color OUTLINE = new Color(0xBBBBBB);
     private static final Color KEY_BACKGROUND = new Color(0xFAFAFA);
@@ -95,18 +97,27 @@ public class AccessoryKeyboard extends JPanel
         this.setBackground(Color.WHITE);
         this.setFocusable(false);
 
-        JPanel tabRows = new JPanel(new Columns(2, PAGES / 2, KEY_GAP, GAP));
+        JPanel tabRows = new RangeBar();
+        tabRows.setLayout(new Columns(2, PAGES / 2, KEY_GAP, 0));
         tabRows.setOpaque(false);
         tabRows.setFocusable(false);
 
         ButtonGroup group = new ButtonGroup();
-
         for (int p = 1; p <= PAGES; p++)
         {
             final int chosen = p;
             JToggleButton tab = new JToggleButton((rangeStart(p)) + "-" + (rangeStart(p) + KEYS - 1));
 
             tab.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            tab.setContentAreaFilled(false);
+            tab.setBorderPainted(false);
+            tab.addItemListener(e ->
+            {
+                tab.setForeground(tab.isSelected() ? Color.WHITE : new Color(0x33, 0x33, 0x33));
+                tab.setFont(tab.getFont().deriveFont(tab.isSelected() ? Font.BOLD : Font.PLAIN));
+            });
+            tab.addChangeListener(e -> tabRows.repaint());
+            tab.setRolloverEnabled(true);
             tab.setMargin(new java.awt.Insets(1, 2, 1, 2));
             tab.setFocusable(false);
             tab.addActionListener(e -> this.listener.pageChosen(chosen));
@@ -116,7 +127,7 @@ public class AccessoryKeyboard extends JPanel
         }
 
         this.tabs[0].setSelected(true);
-        tabRows.setPreferredSize(new Dimension(width, 2 * TAB_HEIGHT + GAP));
+        tabRows.setPreferredSize(new Dimension(width, BAR_HEIGHT));
 
         this.grid.setOpaque(false);
         this.grid.setFocusable(false);
@@ -126,7 +137,7 @@ public class AccessoryKeyboard extends JPanel
         this.add(tabRows, BorderLayout.NORTH);
         this.add(this.grid, BorderLayout.CENTER);
 
-        int height = 2 * TAB_HEIGHT + GAP + 6 + ROWS * KEY_HEIGHT + (ROWS - 1) * KEY_GAP;
+        int height = BAR_HEIGHT + 6 + ROWS * KEY_HEIGHT + (ROWS - 1) * KEY_GAP;
 
         this.setPreferredSize(new Dimension(width, height));
         this.setMinimumSize(new Dimension(width, height));
@@ -407,6 +418,46 @@ public class AccessoryKeyboard extends JPanel
         @Override
         public void removeLayoutComponent(Component comp)
         {
+        }
+    }
+
+    /** The range buttons' strip. */
+    private static final class RangeBar extends JPanel
+    {
+        /** One rounded outline round the 16 ranges, thin dividers between them, the chosen one filled with the accent. */
+        @Override
+        protected void paintComponent(Graphics g0)
+        {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            RoundRectangle2D outline = new RoundRectangle2D.Float(0.5f, 0.5f, this.getWidth() - 1.5f, this.getHeight() - 1.5f, 10, 10);
+            g.setColor(Color.WHITE);
+            g.fill(outline);
+            g.clip(outline);
+            Color line = SegmentedControl.themeColor(new Color(0xB8BEC6), "Component.borderColor", "Button.borderColor");
+            g.setColor(line);
+            int middle = this.getComponent(8).getY();
+            g.drawLine(0, middle, this.getWidth(), middle);
+            for (int i = 0; i < PAGES; i++)
+            {
+                Component b = this.getComponent(i);
+                int left = i % (PAGES / 2) == 0 ? 0 : b.getX() - KEY_GAP / 2;
+                int right = i % (PAGES / 2) == PAGES / 2 - 1 ? this.getWidth() : b.getX() + b.getWidth() + KEY_GAP / 2;
+                Color fill = SegmentedControl.stateFill((JToggleButton) b);
+                if (fill != null)
+                {
+                    g.setColor(fill);
+                    g.fillRect(left, b.getY(), right - left, b.getHeight());
+                    g.setColor(line);
+                    // A hover or press fill keeps the line between the rows (MT-1170); only the chosen range covers it
+                    if (!((JToggleButton) b).isSelected()) g.drawLine(left, middle, right, middle);
+                }
+                if (left > 0 && !((JToggleButton) b).isSelected()) g.drawLine(left, b.getY(), left, b.getY() + b.getHeight());
+            }
+            g.setClip(null);
+            g.setColor(line);
+            g.draw(outline);
+            g.dispose();
         }
     }
 

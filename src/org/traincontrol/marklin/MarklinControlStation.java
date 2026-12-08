@@ -51,6 +51,8 @@ import javax.swing.JTextField;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
@@ -88,7 +90,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.5";
+    public static final String RAW_VERSION = "3.1.6";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
@@ -3004,7 +3006,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
      *
      * A signal and a switch are one physical decoder, but only the name the accessory was created as is registered;
      * without the fallback a route or autonomy edge naming the other one never commands it.  Only the type prefix is
-     * swapped.  Never creates anything.
+     * swapped.  A name with a Turkish dotless or dotted i, as a Turkish setting writes them, is read as its ASCII
+     * spelling first.  Never creates anything.
      */
     @Override
     public final MarklinAccessory getAccessoryByName(String name)
@@ -3013,6 +3016,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (accessory != null || name == null) return accessory;
 
+        String ascii = name.replace('\u0131', 'i').replace('\u0130', 'I');
+        if (!ascii.equals(name) && (accessory = this.accDB.getByName(ascii)) != null) return accessory;
+        name = ascii;
         String switchPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH);
         String signalPrefix = Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL);
 
@@ -3644,17 +3650,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public void stopAllLocs()
     {	    	
-        this.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_HALT
-            }
-        ));
+        this.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_HALT));
         
         for (MarklinLocomotive l : this.locDB.getItems())
         {
@@ -3709,17 +3705,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public void stop()
     {	    	    
-        this.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_STOP
-            }
-        ));
+        this.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_STOP));
     }
 
     /**
@@ -3728,17 +3714,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public final void go()
     {	    
-        this.exec(new CS2Message(
-            CS2Message.CMD_SYSTEM,
-            new byte[]
-            {
-              (byte) (UID >> 24), 
-              (byte) (UID >> 16), 
-              (byte) (UID >> 8), 
-              (byte) UID,
-              CS2Message.CMD_SYSSUB_GO
-            }
-        ));
+        this.exec(CS2Message.forUid(CS2Message.CMD_SYSTEM, UID, CS2Message.CMD_SYSSUB_GO));
     }
     
     /**
@@ -4741,6 +4717,157 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     /**
+     * The autonomy editor's setup, to read and change from a program (FR-327).  With the window open it is the
+     * window's own setup, and a save rebuilds the running railway from it.  Without a window it is read from the local
+     * layout folder the pages came from, again on each call, and a save only writes it.
+     * @return the setup
+     * @throws IllegalStateException where the pages did not come from a local folder, or the setup cannot be read
+     */
+    public AutonomySetup getAutonomySetup()
+    {
+        if (view instanceof TrainControlUI)
+        {
+            SetupHost host = new SetupHost((TrainControlUI) view);
+            host.session();
+            return AutonomySetup.over(host::session, host);
+        }
+
+        String folder;
+        synchronized (this.layoutRefreshLock)
+        {
+            folder = this.layoutFolderRead;
+        }
+        AutonomySession session = folder == null ? null : new AutonomySession(new File(folder));
+        if (session == null || !session.isUsable()) throw new IllegalStateException(I18n.t("autosetup.ui.errorNoSetupToEdit"));
+
+        List<LayoutDiagram> pages = new ArrayList<>();
+        for (String name : getLayoutListByName()) pages.add(getLayout(name));
+        try
+        {
+            session.open(pages);
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+        session.setTrainLengthSource(name -> getLocByName(name) == null ? null : getLocByName(name).getTrainLength());
+        session.setLocomotiveSource(this::getLocByName);
+        return AutonomySetup.over(() -> session, new SetupHost(null));
+    }
+
+    /** The setup's answers: the window's where there is one (`ui` not null), else this station's alone. */
+    private final class SetupHost implements AutonomySetup.Host
+    {
+        private final TrainControlUI ui;
+
+        SetupHost(TrainControlUI ui)
+        {
+            this.ui = ui;
+        }
+
+        @Override
+        public boolean editorOpen()
+        {
+            return ui != null && ui.anEditorIsOpenOrOnItsWay();
+        }
+
+        @Override
+        public boolean running()
+        {
+            return ui != null ? ui.aRunHoldsTheSetup() : TrainControlUI.somethingIsRunning(MarklinControlStation.this, false);
+        }
+
+        @Override
+        public String whyNonAtomicRoutesAreRefused()
+        {
+            return ui == null ? null : ui.whyNonAtomicRoutesAreRefused();
+        }
+
+        @Override
+        public boolean isLocomotive(String name)
+        {
+            return getLocByName(name) != null;
+        }
+
+        @Override
+        public boolean simulating()
+        {
+            Layout railway = getAutoLayoutIfLoaded();
+            return railway != null && railway.isSimulate();
+        }
+
+        @Override
+        public void foldTheRailway()
+        {
+            // The railway is read on this thread; never on a busy event thread, where the saved settings stand (OB-192)
+            if (ui == null || editorOpen() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
+                return;
+            Layout railway = getAutoLayoutIfLoaded();
+            String settings = ui.settingsAtRest(railway);
+            withTheWindow(window -> window.foldTheRailwaysSettings(railway, settings));
+        }
+
+        @Override
+        public void saved()
+        {
+            withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
+        }
+
+        @Override
+        public ViewListener model()
+        {
+            return MarklinControlStation.this;
+        }
+
+        /** With the window, on the event thread, where the window reads the session. */
+        @Override
+        public <T> T write(Supplier<T> task)
+        {
+            if (ui == null) return task.get();
+            try
+            {
+                return onTheEventThread(task);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+
+        /** The window's session as it is now, built on the event thread where it has none yet; refused where it has none. */
+        AutonomySession session()
+        {
+            AutonomySession now = ui.autonomySession();
+            return now != null ? now : write(() ->
+            {
+                AutonomySession built = ui.getAutonomySession();
+                if (built == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
+                    ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
+                return built;
+            });
+        }
+
+        /** Runs `task` on the event thread with the window; nothing without one. */
+        private void withTheWindow(java.util.function.Consumer<TrainControlUI> task)
+        {
+            if (ui == null) return;
+            try
+            {
+                onTheEventThread(() ->
+                {
+                    task.accept(ui);
+                    return null;
+                });
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /**
      * The layout names sorted by name: the list an arrow's number indexes into, whatever order the pages are shown in
      * (`getLayoutList`).  A fresh list each call.
      * @return the names, sorted
@@ -5603,9 +5730,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
             final CountDownLatch latch = new CountDownLatch(1);
 
-            // Whether the window was actually built: invokeLater only enqueues, so the try/catch around it never sees
-            // what the posted lambda throws.  A failed build would leave a live process with no window and display()
-            // throwing.
+            // Whether the window was built: invokeLater keeps what the posted lambda throws from the code around it.
             final java.util.concurrent.atomic.AtomicBoolean built =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
 
@@ -5613,10 +5738,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 try
                 {
-                    // NULL, not the latch: setViewListener's LAST statement counts the latch down, which would release
-                    // the waiter one statement before `built` was set and could exit an application whose window was
-                    // fully built.  So there is exactly one release, in the finally below, and it fires after this flag
-                    // either way.
+                    // null, not the latch: the one release is the finally's, after `built` is set.
                     theUI.setViewListener(model, null);
 
                     built.set(true);
@@ -5636,46 +5758,35 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 }
                 finally
                 {
-                    // Counted down whatever happened (OB-077): anything that stops setViewListener before its last
-                    // statement would leave the latch at one, and the wait below has no timeout, so the application
-                    // would hang with no window.  Throwable for the same reason.  Counting down after a FAILED build is
-                    // deliberate: it hands control back to a caller that logs and exits (see `built` and the check
-                    // after await()).
+                    // Counted down whatever happened, a failed build too, or the untimed wait below hangs (OB-077).
                     latch.countDown();
 
-                    // Nothing here takes the notice down: it is ON the window, and hiding it only to show it again from
-                    // `display()` made the window close and reopen.  A FAILED build takes the window with it.
+                    // The notice stays: it is on the window, and hiding it here made the window close and reopen.
                 }
             });
 
-            // await() itself can throw InterruptedException, so the catch below takes the notice down on
-            // that path too.
+            // await() can throw too, so its catch takes the notice down.
             try
             {
                 latch.await();
             }
             catch (InterruptedException interrupted)
             {
-                // The notice goes only on the way OUT, not on every path: on the ordinary path `display()` replaces
-                // it with the application.
+                // Only on the way out: on the ordinary path `display()` replaces the notice.
                 if (theUI != null) theUI.connectingFailed();
 
                 throw interrupted;
             }
 
-            // A start-up that never reaches the window build must not leave the notice on screen either; closing it is
-            // safe to repeat.  NOT ON THE SUCCESS PATH: there, `display()` replaces the notice with the application.
+            // A start-up that never built the window takes the notice down; on success `display()` replaces it.
             if (!built.get() && theUI != null) theUI.connectingFailed();
 
-            // A failed build stops here: display() would throw again on the event thread and leave a process with
-            // nothing on screen.  Whatever went wrong was already logged where it was caught.
+            // A failed build stops here, already logged: display() would throw again and leave nothing on screen.
             if (!built.get())
             {
                 model.logf("ui.fatalErrorInitializing");
 
-                // 1, not 0: whatever launched this should be told the start-up failed.  The log line reaches the window
-                // through invokeLater, which this exit usually beats; the log file is the reason the message is seen at
-                // all.
+                // 1: whatever launched this is told the start-up failed; the log file carries the message.
                 System.exit(1);
             }
 
@@ -5706,16 +5817,16 @@ public class MarklinControlStation implements ViewListener, ModelListener
                         
         // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
         // exactly as before
-        if (model.isCS3() && model.getNetworkCommState())
-        {
-            proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
-        }
+        final boolean confirms = model.isCS3() && model.getNetworkCommState();
+        if (confirms) proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
+
+        // The start-up sync ran before the proxy had its model: its sensors are asked once it has (OB-418), and that
+        // pass holds routes from before setModel delivers the socket's backlog (D133)
+        if (confirms) proxy.beginTheConnectPass();
 
         // Start execution
         proxy.setModel(model);
-
-        // The start-up sync ran before the proxy had its model: its sensors are asked now (OB-418)
-        if (model.isCS3() && model.getNetworkCommState()) proxy.syncSensors();
+        if (confirms) proxy.syncSensors();
         
         // Connection failed - ask for IP on next run
         if (forgetsTheAddress(simulate, model.getNetworkCommState()))

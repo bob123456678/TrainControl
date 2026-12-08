@@ -375,7 +375,7 @@ final class EditorTileMenus
         if (component != null && (component.isLink()
             || component.getType() == LayoutDiagramComponent.componentType.TUNNEL))
         {
-            menu.add(editor.item(I18n.t("autosetup.ui.menuSetName"), () -> editor.promptLinkName(target)));
+            menu.add(editor.item(I18n.t("autosetup.ui.menuSetName"), () -> editor.prompts.promptLinkName(target)));
         }
 
         // On the square's own menu (OB-013): a length belongs to any square, not only a station.  Offered where
@@ -979,8 +979,8 @@ final class EditorTileMenus
         menu.add(editor.radio(group, I18n.t("autosetup.ui.tailCrossedNotKnown"), "autosetup.ui.hintTailCrossed",
             ticked == null, () -> editor.recordTailRoad(target, null)));
 
-        // CLICKING IS THE EDITOR'S: on the track diagram's menu this panel has no grid to be clicked on.
-        if (!editor.menuOnly && editor.page != null)
+        // From the track diagram the editor opens on the station for the click (`handedToTheEditor`)
+        if (editor.menuOnly || editor.page != null)
         {
             menu.add(editor.item(I18n.t("autosetup.ui.menuPickTailCrossed"), () -> editor.armTailPick(target)));
         }

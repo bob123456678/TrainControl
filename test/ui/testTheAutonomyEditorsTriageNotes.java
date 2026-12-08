@@ -69,6 +69,9 @@ public class testTheAutonomyEditorsTriageNotes
         support.FrozenEditor.dispose(editor);
 
         editor = null;
+        java.util.Set<String> pages = excluded();
+        pages.clear();
+        pages.addAll(asLoaded);
     }
 
     @AfterClass(alwaysRun = true)
@@ -495,7 +498,8 @@ public class testTheAutonomyEditorsTriageNotes
         StationSettingsWindow window = pick.window;
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
-        Components.onTheEventThread(() -> { field.setText("abc"); return null; });
+        StationDoors.unfilter(window, "station.maxLength");
+        Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
 
         for (int press = 1; press <= 2; press++)
         {
@@ -508,7 +512,7 @@ public class testTheAutonomyEditorsTriageNotes
             assertEquals(barred(at, side), !barred, "press " + press + " on the arrive-from box was lost");
         }
 
-        assertEquals(Components.onTheEventThread(field::getText), "abc", "the refused length lost its text");
+        assertEquals(Components.onTheEventThread(field::getText), "99999999999", "the refused length lost its text");
     }
 
     /**
@@ -1104,9 +1108,10 @@ public class testTheAutonomyEditorsTriageNotes
     /**
      * Station Settings stays up behind the guard window, steps aside only while a click on the diagram is awaited, and
      * comes back where it was with the guard window, showing the signal picked; Done, Escape or the close box then
-     * leave it where it was (MT-956, FR-283).
+     * leave it where it was (MT-956, FR-283), at the width it was given, the pick's notice in full.
      *
-     * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), and this fails.
+     * MUTATION: have `StationWindowBase.stepAside` leave the window showing (drop its `setVisible`), or drop
+     * `isVisible()` from `StationWindowBase.sayOnTheStrip`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testStationSettingsStepsAsideWhileItsGuardsArePicked() throws Exception
@@ -1118,6 +1123,11 @@ public class testTheAutonomyEditorsTriageNotes
         {
             StationSettingsWindow window = StationDoors.open(panel, station);
             java.awt.Point where = Components.onTheEventThread(window::getLocation);
+            int width = Components.onTheEventThread(() ->
+            {
+                window.setSize(window.getWidth() + 160, window.getHeight());
+                return window.getWidth();
+            });
             String before = StationDoors.said(window, "station.exitGuard");
 
             JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -1167,11 +1177,15 @@ public class testTheAutonomyEditorsTriageNotes
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isShowing), 10000),
                 route + ": Station Settings went when the guard window closed");
             assertEquals(Components.onTheEventThread(window::getLocation), where, route + ": Station Settings came back elsewhere");
+            assertEquals(Components.onTheEventThread(window::getWidth), Integer.valueOf(width), route + ": the width given");
 
             if (route.equals("Done"))
             {
                 assertTrue(Components.onTheEventThread(() -> session.getProtectingSignals(station).contains(signal)),
                     "precondition: the click did not pair the signal");
+                assertFalse(StationDoors.said(window, "station.strip").isEmpty(), "the pick's notice is not on the strip");
+                assertTrue(Components.onTheEventThread(() -> window.getHeight() >= window.getPreferredSize().height),
+                    "the strip's notice is cut");
                 StationDoors.current(window);
                 assertFalse(StationDoors.said(window, "station.exitGuard").equals(before),
                     "Station Settings came back without the guard picked: " + before);
@@ -1387,55 +1401,166 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * A guard on another page, as one typed by address may be, names that page in its row; one on the station's own page
-     * reads as before (D364).
+     * A guard on another page, as one typed by address may be, names that page in its row (D364); one on the station's
+     * own page names its square there and counts its copies on other pages (D376).
      *
      * MUTATION: in `EditorSignals.whereIs`, always answer the square alone, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAGuardOnAnotherPageNamesItsPage() throws Exception
     {
+        // Its copies are on pages the snapshot excludes, which a row leaves out (MT-1156)
+        excluded().clear();
         TileKey station = stations().get(0);
-        TileKey here = aSignalOn(true);
-        TileKey there = aSignalOn(false);
+        TileKey here = signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) == 1).findFirst().orElse(null);
+        TileKey there = aSignalOnAnotherPage();
+        long more = carrying(drawnAt(here), null) - 1;
 
         assertNotNull(there, "precondition: no signal with an address on another page");
         Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
 
+        List<String> rows = guardRows(station);
+
+        int address = drawnAt(here).getAddress();
+        assertEquals(rows, java.util.Arrays.asList(more == 0 ? row(here, session.describeTile(here))
+            : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), address, session.describeTile(here), more),
+            row(there, I18n.f("autosetup.ui.signalOnPage", session.describeTile(there), there.getPage()))), "the guard rows");
+    }
+
+    /**
+     * A guard drawn on several pages reads its squares on the station's page, then a count of the rest; hovering the
+     * count lists every square page by page, and the diagram outlines them all (D376).
+     *
+     * MUTATION: have `EditorSignals.describe` name every page's squares in the row, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardOnSeveralPagesNamesItsOwnPageAndCountsTheRest() throws Exception
+    {
+        // Its copies are on pages the snapshot excludes, which a row leaves out (MT-1156)
+        excluded().clear();
+        TileKey station = stations().get(0);
+        TileKey signal = mostCopied();
+        List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
+        java.util.Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
+        pages.put(PAGE, new ArrayList<>());
+        for (TileKey one : all) pages.computeIfAbsent(one.getPage(), p -> new ArrayList<>()).add(session.describeTile(one));
+        long more = all.size() - pages.get(PAGE).size();
+        StringBuilder byPage = new StringBuilder("<html>");
+        pages.forEach((page, on) -> byPage.append(byPage.length() > 6 ? "<br>" : "").append(page).append(": ").append(I18n.andJoined(on)));
+
+        assertTrue(more > 0, "precondition: the signal is on no other page");
+        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+
+        StationSettingsWindow window = StationDoors.open(panel, station);
+        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+        javax.swing.JList<?> list = Components.find(guard, javax.swing.JList.class, null);
+        java.awt.Rectangle cell = Components.onTheEventThread(() -> list.getCellBounds(0, 0));
+        int y = cell.y + cell.height / 2;
+
+        assertEquals(Components.onTheEventThread(() -> String.valueOf(list.getModel().getElementAt(0))),
+            I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), drawnAt(signal).getAddress(),
+            I18n.andJoined(pages.get(PAGE)), more), "the guard's row");
+        assertEquals(Components.onTheEventThread(() -> list.getToolTipText(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED,
+            new java.awt.Point(cell.x + cell.width - 40, y)))), byPage.toString(), "hovering the count");
+        assertNull(Components.onTheEventThread(() -> list.getToolTipText(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED,
+            new java.awt.Point(8, y)))), "the squares named have a hover list");
+        for (TileKey one : all)
+        {
+            assertTrue(Components.onTheEventThread(() -> panel.isOutlined(one)), one + " is not outlined as the guard's");
+        }
+    }
+
+    /**
+     * A guard's row names and counts only squares on pages in autonomy (Adam: "only name pages with active autonomy
+     * (i.e. not excluded)"); one only on excluded pages reads as not on the diagram (MT-1156).
+     *
+     * MUTATION: drop the `removeIf` over the excluded pages in `EditorSignals.describe`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardRowLeavesOutPagesExcludedFromAutonomy() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey signal = mostCopied();
+        TileKey there = aSignalOnAnotherPage();
+        List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
+        java.util.Set<String> left = new java.util.LinkedHashSet<>();
+        List<String> here = new ArrayList<>();
+        for (TileKey one : all)
+        {
+            if (PAGE.equals(one.getPage())) here.add(session.describeTile(one));
+            else left.add(one.getPage());
+        }
+
+        assertNotNull(there, "precondition: no signal with an address on another page");
+        assertFalse(left.isEmpty(), "precondition: the signal is on no other page");
+        left.add(there.getPage());
+        Components.onTheEventThread(() ->
+        {
+            session.setProtectingSignals(station, java.util.Arrays.asList(signal, there));
+            excluded().addAll(left);
+            return null;
+        });
+
+        assertEquals(guardRows(station), java.util.Arrays.asList(row(signal, I18n.andJoined(here)),
+            I18n.f("autosetup.ui.signalListEntryOffDiagram", drawnAt(there).getAddress())), "the guard rows");
+    }
+
+    /** The store's excluded pages, changed in place: un-excluding through the store marks a page kept despite repeats. */
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<String> excluded() throws Exception
+    {
+        java.util.Set<String> pages = (java.util.Set<String>) support.Reflect.get(
+            org.traincontrol.automationui.AutonomyCompanionStore.class, session.getStore(), "excludedPages");
+        if (asLoaded == null) asLoaded = new java.util.LinkedHashSet<>(pages);
+        return pages;
+    }
+
+    /** The snapshot's excluded pages (2, 3 and 4), put back after every claim. */
+    private static java.util.Set<String> asLoaded;
+
+    /** The signal on the most squares, two or more on this page: Signal 81 on the live layout. */
+    private static TileKey mostCopied()
+    {
+        return signals(1000).stream().filter(k -> carrying(drawnAt(k), PAGE) > 1)
+            .max(java.util.Comparator.comparingLong(k -> carrying(drawnAt(k), null)))
+            .orElseThrow(() -> new AssertionError("precondition: no signal is on two squares of " + PAGE));
+    }
+
+    /** The rows of the station's Exit Guard Signal window, opened from its Station Settings. */
+    private List<String> guardRows(TileKey station) throws Exception
+    {
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
         javax.swing.JList<?> list = Components.inside(guard, javax.swing.JList.class);
-        List<String> rows = Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
             List<String> out = new ArrayList<>();
-
             for (int i = 0; i < list.getModel().getSize(); i++) out.add(String.valueOf(list.getModel().getElementAt(i)));
-
             return out;
         });
-
-        assertEquals(rows, java.util.Arrays.asList(row(here, session.describeTile(here)),
-            row(there, I18n.f("autosetup.ui.signalOnPage", session.describeTile(there), there.getPage()))), "the guard rows");
     }
 
     private static String row(TileKey signal, String where)
     {
-        return I18n.f("autosetup.ui.signalListEntry", Components.onTheEventThread(() -> session.getGraph().getTiles().get(signal).getAddress()), where);
+        return I18n.f("autosetup.ui.signalListEntry", drawnAt(signal).getAddress(), where);
     }
 
-    /** A signal with an address on the page, or on another page. */
-    private static TileKey aSignalOn(boolean thisPage)
+    /** A signal with an address on another page, the only square carrying it. */
+    private static TileKey aSignalOnAnotherPage()
     {
         return Components.onTheEventThread(() ->
         {
-            for (java.util.Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> each : session.getGraph().getTiles().entrySet())
+            for (org.traincontrol.base.LayoutDiagram page : session.getPages())
             {
-                boolean signal = each.getValue().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.SIGNAL
-                    && each.getValue().getAccessory() != null;
-
-                if (signal && PAGE.equals(each.getKey().getPage()) == thisPage) return each.getKey();
+                for (org.traincontrol.base.LayoutDiagramComponent one : PAGE.equals(page.getName())
+                    ? java.util.Collections.<org.traincontrol.base.LayoutDiagramComponent>emptyList() : page.getAll())
+                {
+                    if (one.isSignal() && one.getAddress() > 0 && carrying(one, null) == 1)
+                    {
+                        return new TileKey(page.getName(), one.getX(), one.getY());
+                    }
+                }
             }
-
             return null;
         });
     }
@@ -1647,6 +1772,105 @@ public class testTheAutonomyEditorsTriageNotes
         {
             Components.onTheEventThread(() -> { window.removeComponentListener(watch); return null; });
         }
+    }
+
+    /**
+     * A guard whose address no square carries any more reads "not on the diagram" in the guard window, and is still
+     * commanded (FR-326): the window looks a guard up by its address, not by the square it was picked on.
+     *
+     * MUTATION: have `EditorSignals.describe` name the square the guard was picked on, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardOnNoSquareReadsNotOnTheDiagram() throws Exception
+    {
+        TileKey station = stations().get(0);
+        TileKey signal = signals(1).get(0);
+        org.traincontrol.base.LayoutDiagramComponent drawn = drawnAt(signal);
+        org.traincontrol.base.Accessory.accessoryDecoderType was = drawn.getProtocol();
+        int address = drawn.getAddress();
+        // Every signal on this page is drawn on another page too, so the guard takes an address no square carries
+        int fresh = Components.onTheEventThread(() -> java.util.stream.IntStream.rangeClosed(1, 250).filter(a -> session.getPages()
+            .stream().flatMap(p -> p.getAll().stream()).noneMatch(c -> c.isAccessory() && c.getAddress() == a)).findFirst().getAsInt());
+        String label = fresh + org.traincontrol.base.Accessory.getProtocolStringForName(was.name());
+
+        try
+        {
+            Components.onTheEventThread(() -> { drawn.setLogicalAddress(fresh, was, false); return null; });
+            Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+
+            assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), java.util.Collections.singletonList(signal),
+                "precondition: the signal is not the station's exit guard");
+
+            // The signal takes its own address back behind the setup's back, so no square carries the guard's any more
+            Components.onTheEventThread(() -> { drawn.setLogicalAddress(address, was, false); return null; });
+
+            StationSettingsWindow window = StationDoors.open(panel, station);
+            JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            javax.swing.JList<?> list = Components.find(guard, javax.swing.JList.class, null);
+
+            assertEquals(Components.onTheEventThread(() -> String.valueOf(list.getModel().getElementAt(0))),
+                I18n.f("autosetup.ui.signalListEntryOffDiagram", label), "the guard's row");
+            assertEquals(Components.onTheEventThread(() -> session.protectingSignalNames().get(station)),
+                java.util.Collections.singletonList("Signal " + label), "the guard on no square is not commanded");
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { drawn.setLogicalAddress(address, was, false); return null; });
+        }
+    }
+
+    /**
+     * While a guard is picked on the diagram a signal with no address is gray, as a click cannot take it, and one with
+     * an address is in color; the guard window's (i) says a signal needs an address (FR-326).
+     *
+     * MUTATION: drop the `InfoMark` from the guard window's buttons, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testASignalWithNoAddressIsGrayWhilePickingAndTheWindowSaysWhy() throws Exception
+    {
+        TileKey station = stations().get(0);
+        List<TileKey> two = signals(2);
+        org.traincontrol.base.LayoutDiagramComponent bare = drawnAt(two.get(0));
+        org.traincontrol.base.Accessory accessory = bare.getAccessory();
+        String why = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.signalNeedsAnAddress"));
+
+        StationSettingsWindow window = StationDoors.open(panel, station);
+        JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+
+        assertFalse(Components.onTheEventThread(() -> Components.all(guard, JLabel.class, l -> why.equals(l.getToolTipText())))
+            .isEmpty(), "the guard window has no (i) saying a signal needs an address");
+
+        try
+        {
+            // A signal whose address was never set carries no accessory
+            Components.onTheEventThread(() -> { bare.setAccessory(null); return null; });
+
+            pressByClick(guard);
+
+            assertTrue(Components.onTheEventThread(() -> panel.annotationFor(two.get(0)).isInGray()),
+                "a signal with no address is in color while picking, as if a click could take it");
+            assertFalse(Components.onTheEventThread(() -> panel.annotationFor(two.get(1)).isInGray()),
+                "precondition: a signal with an address is gray while picking");
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { bare.setAccessory(accessory); return null; });
+        }
+    }
+
+    /** The component drawn on a square of the main page, as the editor reads it. */
+    private static org.traincontrol.base.LayoutDiagramComponent drawnAt(TileKey square)
+    {
+        return Components.onTheEventThread(() -> session.getPages().stream().filter(p -> p.getName().equals(square.getPage()))
+            .findFirst().get().getComponent(square.getX(), square.getY()));
+    }
+
+    /** How many accessories on this page, or on any for null, carry this one's address and protocol. */
+    private static long carrying(org.traincontrol.base.LayoutDiagramComponent drawn, String page)
+    {
+        return Components.onTheEventThread(() -> session.getPages().stream()
+            .filter(p -> page == null || p.getName().equals(page)).flatMap(p -> p.getAll().stream())
+            .filter(c -> c.isAccessory() && c.getAddress() == drawn.getAddress() && c.getProtocol() == drawn.getProtocol()).count());
     }
 
     /** Presses the guard window's Click It on the Diagram, which hands the next click to the diagram. */

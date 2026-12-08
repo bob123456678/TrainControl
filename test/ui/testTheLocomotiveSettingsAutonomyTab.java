@@ -337,6 +337,71 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * No run starts while Locomotive Settings holds unsaved Autonomy tab typing (Adam: "Refuse a run while Locomotive
+     * Settings has unsaved Autonomy-tab changes"): Start Autonomous Operation, Execute Timetable, Return Home and Start's
+     * second look each say to save or cancel it.  Canceled, saved, typed on another tab only, or given up for the Add
+     * Locomotive form, it holds no run.
+     *
+     * MUTATION: drop the Locomotive Settings half of `RunGates.whyEditingHoldsARun`, or `!adding` from
+     * `LocomotiveSettingsWindow.holdsUnsavedAutonomyWork`, and this fails.
+     */
+    @Test
+    public void testNoRunStartsOverUnsavedAutonomyTabTyping() throws Exception
+    {
+        startFrom(4, false, null, null);
+
+        String saveFirst = I18n.t("autosetup.ui.errorLocomotiveSettingsUnsaved");
+
+        try
+        {
+            openTheTab();
+            setTheTab(5, false, -1, -1, null);
+
+            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
+                java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
+
+            SettingsWindow.cancelDiscarding();
+            assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");
+            assertEquals(whyEditingHoldsARun(), null, "canceled typing still holds a run");
+
+            openTheTab();
+            SettingsWindow.type("settings.name", TRAIN + " typed");
+            assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: the name typed lit no Save");
+            assertEquals(whyEditingHoldsARun(), null, "typing on another tab held a run");
+            SettingsWindow.cancelDiscarding();
+
+            openTheTab();
+            setTheTab(6, false, -1, -1, null);
+            assertEquals(whyEditingHoldsARun(), saveFirst, "precondition: the typing held no run");
+            save();
+            assertEquals(whyEditingHoldsARun(), null, "saved typing still holds a run");
+
+            // Add Locomotive over unsaved typing, answered Discard: the blank form holds nothing
+            openTheTab();
+            setTheTab(7, false, -1, -1, null);
+            LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+            assertTrue(Components.onTheEventThread(ui::openAddLocomotive), "the Add form did not show");
+            Components.settle();
+            assertEquals(whyEditingHoldsARun(), null, "the Add form holds a run");
+        }
+        finally
+        {
+            LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            SettingsWindow.closeIfOpen();
+            startFrom(4, false, null, null);
+        }
+    }
+
+    /** What `RunGates.whyEditingHoldsARun` answers now, the question every door that starts a run asks. */
+    private static String whyEditingHoldsARun() throws Exception
+    {
+        java.lang.reflect.Method asked = support.Reflect.method(Class.forName("org.traincontrol.gui.RunGates"),
+            "whyEditingHoldsARun", TrainControlUI.class);
+
+        return Components.onTheEventThread(() -> (String) asked.invoke(null, ui));
+    }
+
+    /**
      * The tab opens locked as the others do, while the train moves with the power on and while autonomy runs: the strip
      * says why, and Save stays gray with the tab's changes kept.
      *
@@ -427,6 +492,85 @@ public class testTheLocomotiveSettingsAutonomyTab
             regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
             fixture.quiet();
         }
+    }
+
+    /**
+     * Train Length takes digits only, typed or pasted (OB-575), and what it takes is still applied as it is typed.
+     *
+     * MUTATION: drop the `digitsOnlyDocument` from Train Length in `LocomotiveSettingsWindow.AutonomyTab`, and this fails.
+     */
+    @Test
+    public void testTrainLengthTakesDigitsOnly() throws Exception
+    {
+        startFrom(5, false, null, null);
+
+        try
+        {
+            openTheTab();
+
+            JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
+            javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+
+            Components.onTheEventThread(() ->
+            {
+                field.selectAll();
+                for (char c : "-1a2".toCharArray())
+                {
+                    field.dispatchEvent(new java.awt.event.KeyEvent(field, java.awt.event.KeyEvent.KEY_TYPED,
+                        System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
+                }
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(Components.onTheEventThread(field::getText), "12", "Train Length took a minus or a letter");
+            assertEquals(Components.onTheEventThread(length::getValue), 12, "the digits typed were not applied");
+
+            Components.onTheEventThread(() -> { field.selectAll(); field.replaceSelection("-3"); return null; });
+
+            assertEquals(Components.onTheEventThread(field::getText), "12", "Train Length took a pasted minus");
+
+            Components.onTheEventThread(() -> { field.selectAll(); field.replaceSelection("12345"); field.replaceSelection("6"); return null; });
+
+            assertEquals(Components.onTheEventThread(field::getText), "12345", "Train Length took a sixth digit");
+        }
+        finally
+        {
+            SettingsWindow.closeIfOpen();
+        }
+    }
+
+    /**
+     * A train length of 1000 or more, which only a file or a script gives, shows in Train Length as its digits, and an
+     * untouched box keeps it.
+     *
+     * MUTATION: let Train Length's number format group its digits again (no `setGroupingUsed(false)`), and the box
+     * opens empty.
+     */
+    @Test
+    public void testALongTrainLengthShowsAndIsKept() throws Exception
+    {
+        startFrom(1000, false, null, null);
+
+        try
+        {
+            openTheTab();
+
+            JSpinner length = SettingsWindow.part("autonomy.length", JSpinner.class);
+            javax.swing.JFormattedTextField field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+
+            assertEquals(Components.onTheEventThread(field::getText), "1000", "Train Length does not show 1000");
+
+            Components.onTheEventThread(() -> { field.setValue(field.getValue()); return null; });
+
+            assertEquals(Components.onTheEventThread(length::getValue), 1000, "the untouched box lost 1000");
+        }
+        finally
+        {
+            SettingsWindow.closeIfOpen();
+        }
+
+        assertEquals(train.getTrainLength(), Integer.valueOf(1000), "closing the untouched tab changed the train length");
     }
 
     /**

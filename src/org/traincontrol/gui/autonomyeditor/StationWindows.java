@@ -66,7 +66,7 @@ final class StationWindows
      */
     void followTheGuardPick()
     {
-        if (station != null) station.stepAside(editor.signalFor != null || editor.blockingFor != null || editor.tailPickFor() != null);
+        if (station != null) station.stepAside(editor.awaitsAPick());
     }
 
     /** Station Settings open on this square, which its pencils' windows hang off and open over (FR-283); else null. */
@@ -141,8 +141,8 @@ final class StationWindows
         if (station != null && station.tile != null && !editor.isPickingStations())
         {
             now.add(station.tile);
-            now.addAll(session.getProtectingSignals(station.tile));
-            now.addAll(session.getEntrySignals(station.tile));
+            now.addAll(session.squaresOfAll(session.getGuards(station.tile, false)));
+            now.addAll(session.squaresOfAll(session.getGuards(station.tile, true)));
         }
 
         if (now.equals(outlined)) return;

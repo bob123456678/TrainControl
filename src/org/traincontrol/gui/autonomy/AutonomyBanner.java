@@ -578,17 +578,13 @@ public class AutonomyBanner extends JPanel
 
             // Now, so the viewport's edges are this layout's and not the last one's
             diagram.doLayout();
-
             if (!band.isVisible()) return;
-
             java.awt.Rectangle view = SwingUtilities.convertRectangle(diagram, diagram.getViewport().getBounds(), deck);
 
             // At the viewport's width first: how tall a wrapped message is depends on how wide it is
             band.setBounds(view.x, band.getY(), view.width, Math.max(1, band.getHeight()));
             band.validate();
-
             int high = Math.min(band.getPreferredSize().height, view.height);
-
             band.setBounds(view.x, view.y + view.height - high, view.width, high);
         }
 

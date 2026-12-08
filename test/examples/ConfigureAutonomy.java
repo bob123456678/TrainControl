@@ -1,0 +1,73 @@
+package examples;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.StationPreset;
+import org.traincontrol.marklin.MarklinControlStation;
+
+/**
+ * Changes the autonomy setup the editor uses: a station's settings and two of the Autonomy tab's settings, then saves.
+ *
+ * The station names are the ones the autonomy editor shows for your layout; "BottomMainC" is a station of the sample
+ * layout the examples test runs on.  The setup is read from the local layout folder the station loaded its pages from.
+ */
+public final class ConfigureAutonomy
+{
+    private ConfigureAutonomy()
+    {
+    }
+
+    /**
+     * Sets a few settings, saves, and reads them back from a fresh copy of the setup.
+     *
+     * @param station an open station whose pages came from a local layout folder with an autonomy setup
+     * @return one line per thing it did
+     */
+    public static List<String> run(MarklinControlStation station) throws Exception
+    {
+        List<String> said = new ArrayList<>();
+
+        AutonomySetup setup = station.getAutonomySetup();
+        said.add("stations: " + setup.getStationNames().size());
+
+        // One station: trains stop and turn here, at most 30 long, slowed to 80% on the way in
+        AutonomySetup.Station platform = setup.station("BottomMainC");
+        platform.setPreset(StationPreset.TERMINUS);
+        platform.setMaxTrainLength(30);
+        platform.setSpeedPercent(80);
+
+        // Two settings of the Autonomy tab
+        setup.setDefaultLocSpeed(40);
+        setup.setPrioritizeAfterMinutes(5);
+
+        // A bad value is refused with the editor's own message, and nothing is written
+        try
+        {
+            platform.setMaxTrainLength(-1);
+        }
+        catch (IllegalArgumentException refused)
+        {
+            said.add("refused: " + refused.getMessage());
+        }
+
+        setup.save();
+
+        // Read again from the folder: what was saved is there
+        AutonomySetup again = station.getAutonomySetup();
+        AutonomySetup.Station saved = again.station("BottomMainC");
+        said.add("BottomMainC: " + saved.getPreset() + ", max length " + saved.getMaxTrainLength() + ", speed "
+            + saved.getSpeedPercent() + "%");
+        said.add("default speed " + again.getDefaultLocSpeed() + ", prioritize after " + again.getPrioritizeAfterMinutes()
+            + " minutes");
+
+        return said;
+    }
+
+    public static void main(String[] args) throws Exception
+    {
+        for (String line : run(SimulatedStation.open())) System.out.println(line);
+
+        System.exit(0);
+    }
+}

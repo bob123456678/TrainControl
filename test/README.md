@@ -4,14 +4,14 @@ The folders, by what a test is FOR rather than by what it happens to import.
 
 | Folder | What lives there | Files |
 |---|---|---|
-| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 200 |
+| `core/` | The model, the protocol, the files, the graph. What the program **is**. | 201 |
 | `ui/` | Drives a window or a Swing component. Needs a display, or tests view logic. | 150 |
 | `regression/` | Written for one named defect, to stop it coming back. | 165 |
 | `unit/` | Unit tests: one class through its own API, with no window, station, port or railway. All run in one JVM. | 19 |
 | `support/` | Not tests. Fixtures the others use. | 80 |
-| `examples/` | Not tests. Sample programs for the Java API, which `core/testTheApiExamplesRun` runs and AutomationAPI.md points to. | 7 |
+| `examples/` | Not tests. Sample programs for the Java API, which `core/testTheApiExamplesRun` runs and AutomationAPI.md points to. | 8 |
 | `layouts/` | Not tests either. Checked-in **railways**, one folder per shape (see below). | 8 |
-| `fixtures/` | Not tests. Long literal data a test reads, one folder per test class, through `support.Fixtures`. | 1 |
+| `fixtures/` | Not tests. Long literal data a test reads, one folder per test class, through `support.Fixtures`; `tiles/` holds today's tile pictures, which `support.TileMatch` reads. | 127 |
 
 ---
 
@@ -130,6 +130,7 @@ what a test may rely on and what it may not, opened in one call by `support.Scen
 | `live-snapshot/` | Adam's whole railway, taken from `git show HEAD:` and frozen | Complex pathing and random movement, against ground truth that cannot move.  The base for mutations |
 | `one-page/` | The sample layout cut down to its first page, with nothing set up | The setup moving onto a one-page layout (`testASetupMovesToAOnePageLayout`) |
 | `saved-by-3-1-0/` | `single-switch` as 3.1.0 saves it with FR-111's new settings | Opening a newer setup in an older build (`docs/tools/old-setups.sh --opens-in`) |
+| `saved-by-3-1-6/` | `single-switch` with a guard picked on a square and one typed by address, as 3.1.6 saves them (FR-326) | Opening a newer setup in an older build (`docs/tools/old-setups.sh --opens-in`) |
 | `autonomy-bundles/` | Not a railway: three setups Adam exported, imported over another fixture's pages | `testRouteInventory`'s bundle claims, which read his gitignored `tc_backup/` and skipped everywhere else |
 
 **Lengths, train placements and locomotive properties are never in a scenario.**  A test sets them itself, so no two

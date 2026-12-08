@@ -38,11 +38,8 @@ public final class RouteListPanel
     interface Main
     {
         org.traincontrol.model.ViewListener getModel();
-        java.awt.Window dialogParent();
         javax.swing.JFileChooser getFileChooser(int type, String extension);
         void redrawRouteSquaresOrRebuild(LayoutDiagram before);
-        boolean refuseWhileEditorOpen();
-        boolean refuseWhileEditorOpen(java.awt.Window asked);
         void repaintLoc();
         LayoutDiagram shownDiagram();
         int syncAfterAnEdit();
@@ -281,15 +278,10 @@ public final class RouteListPanel
     }
 
     /**
-     * Opens the named route in the route editor, asking over the window the call came from.
+     * Opens the named route in the route editor, also while the layout editor is open.
      */
     public void editRoute(String routeName)
     {
-        // Another window's door hears the refusal over it, on the event thread, ahead of the worker's
-        final java.awt.Window askedFrom = this.ui.dialogParent();
-
-        if (askedFrom != this.ui && this.ui.refuseWhileEditorOpen(askedFrom)) return;
-
         new Thread(()->
         {  
             Route asked = routeName == null ? null : this.ui.getModel().getRoute(routeName);
@@ -309,8 +301,6 @@ public final class RouteListPanel
                         routeName,
                         currentRoute.getId()
                     );
-
-                    if (this.ui.refuseWhileEditorOpen()) return;
 
                     SwingUtilities.invokeLater(() ->
                     {
@@ -462,7 +452,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.deleteRoute`'s body. */
-    void deleteRoute(String routeName)
+    public void deleteRoute(String routeName)
     {
         Route route = this.ui.getModel().getRoute(routeName);
         
@@ -514,7 +504,7 @@ public final class RouteListPanel
     }
 
     /** Prompts for a new route ID; the model refuses one already taken, and a non-numeric answer is said as such. */
-    void changeRouteId(String routeName)
+    public void changeRouteId(String routeName)
     {        
         try
         {
@@ -568,7 +558,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.getRouteAtCursor`'s body. */
-    Route getRouteAtCursor(MouseEvent evt)
+    public Route getRouteAtCursor(MouseEvent evt)
     {
         try
         {
@@ -583,7 +573,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.enableOrDisableRoute`'s body. */
-    void enableOrDisableRoute(String routeName, boolean enable)
+    public void enableOrDisableRoute(String routeName, boolean enable)
     {
         new Thread(() ->
         {

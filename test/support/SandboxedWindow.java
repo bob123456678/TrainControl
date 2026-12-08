@@ -52,7 +52,12 @@ public final class SandboxedWindow
     {
         TrainControlUI opened = Components.onTheEventThread(TrainControlUI::new);
 
-        opened.setViewListener(station, new java.util.concurrent.CountDownLatch(1));
+        Components.onTheEventThread(() ->
+        {
+            opened.setViewListener(station, new java.util.concurrent.CountDownLatch(1));
+
+            return null;
+        });
 
         return hold(opened);
     }

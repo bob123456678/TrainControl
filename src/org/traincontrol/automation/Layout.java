@@ -571,6 +571,17 @@ public class Layout
      */
     public Layout(ViewListener control)
     {
+        this(control, true);
+    }
+
+    /** A blank Layout to try settings on (`AutonomySetup`): it retires no other, and is never the current one. */
+    public static Layout forSettings()
+    {
+        return new Layout(null, false);
+    }
+
+    private Layout(ViewListener control, boolean current)
+    {
         this.control = control;
         this.edges = new HashMap<>();
         this.points = new HashMap<>();
@@ -592,17 +603,20 @@ public class Layout
         this.homeStations = new LinkedHashMap<>();
         this.locomotivePendingS88 = new ConcurrentHashMap<>();
         this.activateRouteIDs = new LinkedList<>();
-        
-        synchronized (VERSIONS)
+
+        if (!current) this.version = -1;
+        else
         {
-            Layout.layoutVersion += 1;
-            this.version = Layout.layoutVersion;
+            synchronized (VERSIONS)
+            {
+                Layout.layoutVersion += 1;
+                this.version = Layout.layoutVersion;
+            }
+
+            // Every journey of a railway this retires asks again whether to go on waiting, as `retireEveryLayout` says.
+            Locomotive.wakeEveryWait();
+            Layout.lastError = "";
         }
-
-        // Every journey of a railway this retires asks again whether to go on waiting, as `retireEveryLayout` says.
-        Locomotive.wakeEveryWait();
-
-        Layout.lastError = "";
     }
     
     /**
@@ -1714,6 +1728,17 @@ public class Layout
         }
     }
 
+    /** Ends a run its railway can no longer dispatch, saying why unless stopped already. */
+    private void endTheRun(String why)
+    {
+        synchronized (this.stopLock)
+        {
+            if (!this.running) return;
+            this.stopLocomotives();
+        }
+        this.control.logf(why);
+    }
+
     /** Set by the first train to find the track power off, so the wait is logged once; cleared when it reads on. */
     private final java.util.concurrent.atomic.AtomicBoolean waitingForThePower =
         new java.util.concurrent.atomic.AtomicBoolean();
@@ -1802,19 +1827,59 @@ public class Layout
         return (least + Math.round(Math.random() * (most - least))) * 1000L;
     }
     
+    /** A door's claim (claimRun) no run has taken up yet; guarded by stopLock. */
+    private boolean claimed;
+
     /**
-     * Starts locomotives as configured
+     * Claims the railway in one step: false while a run, a train or (unless `staging`) a staging flow holds it.  A run's
+     * claim sets `running`, so a graceful stop counts from then on; a staging flow claims to plan, then its run.
+     */
+    public boolean claimRun(boolean staging)
+    {
+        synchronized (this.stopLock)
+        {
+            if (this.isRunning() || this.stagingInProgress && !staging) return false;
+            if (staging && !this.stagingInProgress) this.stagingInProgress = true;
+            else this.running = this.claimed = true;
+            return true;
+        }
+    }
+
+    /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
+    private boolean takeTheClaim()
+    {
+        final boolean doors;
+        final boolean now;
+        synchronized (this.stopLock)
+        {
+            doors = this.claimed;
+            now = doors ? this.running : this.claimRun(false);
+            this.claimed = false;
+        }
+        if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        if (!now) return false;
+        boolean applied = false;
+        try
+        {
+            this.reindexBlocks();
+            // Every run holds to the configuration's route list, unless its Activate Routes box is off
+            if (this.control != null) this.control.applyAutonomyRouteActivations();
+            applied = true;
+        }
+        finally
+        {
+            // A route list that threw gives the claim back: nothing would run to clear it
+            if (!applied) this.stopLocomotives();
+        }
+        return true;
+    }
+
+    /**
+     * Starts locomotives as configured, on a door's claim or one made here
      */
     public void runLocomotives()
     {
-        // Every run holds to the configuration's route list, unless its Activate Routes box is off
-        if (this.control != null) this.control.applyAutonomyRouteActivations();
-
-        synchronized (this.activeLocomotives)
-        {
-            this.running = true;
-        }
-
+        if (!this.takeTheClaim()) return;
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -2163,17 +2228,17 @@ public class Layout
     {
         lastError = message;
 
-        if (!log) return;
-        
-        if (control.isDebug())
+        if (log && control.isDebug())
         {
-            this.control.logf(
-                "autolayout.errorLocomotivePathInvalid",
-                loc.getName(),
-                message,
-                this.pathToString(path)
-            );
+            this.control.logf("autolayout.errorLocomotivePathInvalid", loc.getName(), message, this.pathToString(path));
         }
+    }
+
+    /** logPathError, then false: each refusal in isPathClear is one `return refuse(...)`. */
+    private boolean refuse(Locomotive loc, List<Edge> path, boolean log, String message)
+    {
+        logPathError(loc, path, log, message);
+        return false;
     }
 
     /**
@@ -2376,76 +2441,49 @@ public class Layout
         if (!byHand && !this.sentByHand.contains(loc)
             && this.maxActiveTrains > 0 && this.isAutoRunning() && trainsUnderway() >= this.maxActiveTrains)
         {
-            logPathError(
-                loc,
-                path,
-                logFailures,
-                I18n.f("autolayout.errorMaxActiveTrainsExceeded", this.maxActiveTrains)
-            );
-            return false;
+            return refuse(loc, path, logFailures, I18n.f("autolayout.errorMaxActiveTrainsExceeded",
+                this.maxActiveTrains));
         }
         
         for (Edge e : path)
         {
             if (e.isOccupied(loc))
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorEdgeOccupied", placeNameOf(e))
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorEdgeOccupied", placeNameOf(e)));
             }
 
-            // The same edge going in the opposite direction
-            if (this.getEdge(e.getOppositeName()) != null && this.getEdge(e.getOppositeName()).isOccupied(loc))
+            Edge back = this.getEdge(e.getOppositeName());
+
+            if (back != null && back.isOccupied(loc))
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorEdgeOccupied", placeNameOf(this.getEdge(e.getOppositeName())))
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorEdgeOccupied", placeNameOf(back)));
             }
 
             // Excluded points cannot be traversed, nor left onward from (see HomeStaging.canEnter)
             if (barsPassing(e.getStart(), loc))
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorIntermediatePointExcluded", placeNameOf(e.getStart()))
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorIntermediatePointExcluded",
+                    placeNameOf(e.getStart())));
             }
 
-            // Terminus stations may only be at the end of a path
             if (e.getStart().isTerminus() && !e.getStart().equals(path.get(0).getStart()))
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorIntermediateTerminusStation")
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorIntermediateTerminusStation"));
             }
 
-            // Inactive points not allowed in auto running
             if (this.isAutoRunning() && (!e.getStart().isActive() || !e.getEnd().isActive()))
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorInactivePointInAutoRun")
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorInactivePointInAutoRun"));
             }
 
-            // Starting point is not a station - do not pick it in fully autonomous mode
             if (this.isAutoRunning() && !e.getStart().isDestination() && e.getStart().equals(path.get(0).getStart()))
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorStartWithNonStation")
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorStartWithNonStation"));
             }
 
             if (control.getFeedbackState(e.getEnd().getS88()) != false)
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorFeedbackNotClear", e.getEnd().getS88())
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorFeedbackNotClear", e.getEnd().getS88()));
             }
 
             // Nor a sensor another train's journey waits on: two places on one sensor (OB-238) would take two trains.
@@ -2453,10 +2491,8 @@ public class Layout
 
             if (awaiting != null)
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorFeedbackAwaitedByAnotherTrain", e.getEnd().getS88(), awaiting.getName())
-                );
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorFeedbackAwaitedByAnotherTrain",
+                    e.getEnd().getS88(), awaiting.getName()));
             }
 
             // No lock edge another route is running over: run over, not held (OB-269), or a candidate sharing no rail
@@ -2465,10 +2501,7 @@ public class Layout
             {
                 if (e2.isRunOver(loc))
                 {
-                    logPathError(loc, path, logFailures,
-                        I18n.f("autolayout.errorLockEdgeOccupied", placeNameOf(e2))
-                    );
-                    return false;
+                    return refuse(loc, path, logFailures, I18n.f("autolayout.errorLockEdgeOccupied", placeNameOf(e2)));
                 }
             }
 
@@ -2481,22 +2514,14 @@ public class Layout
                 // A train never blocks itself (behaviour/tail.md 5c): Return Home holds the rail its earlier legs took.
                 if (railHeldByThisTrain(sameRailBack, loc)) continue;
 
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorLockEdgeOccupied", placeNameOf(sameRailBack))
-                );
-
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorLockEdgeOccupied",
+                    placeNameOf(sameRailBack)));
             }
         }
         
         String switchedOff = whySwitchedOffAlong(path);
 
-        if (switchedOff != null)
-        {
-            logPathError(loc, path, logFailures, switchedOff);
-
-            return false;
-        }
+        if (switchedOff != null) return refuse(loc, path, logFailures, switchedOff);
 
         // The station's own capacity is asked with the track room further down (MT-262), so a berth both switched off
         // and too short reports as switched off.
@@ -2504,12 +2529,7 @@ public class Layout
         // Trains must stop here (FR-111).  Past the inactive rules, so a square switched off reports as switched off.
         Point mustStopAt = goingHome || this.returningHome.contains(loc) ? null : stopOnlyStationRunThrough(path);
 
-        if (mustStopAt != null)
-        {
-            logPathError(loc, path, logFailures, whyNotThroughStopOnly(mustStopAt));
-
-            return false;
-        }
+        if (mustStopAt != null) return refuse(loc, path, logFailures, whyNotThroughStopOnly(mustStopAt));
 
         // No terminus rule here (Adam: "In manual operation, non reversing trains must be able to back into a terminus
         // if the graph makes that possible."): pickPath filters at selection, and HomeStaging keeps a stricter rule.
@@ -2557,48 +2577,26 @@ public class Layout
 
             if (lyingAcross == null) continue;
 
-            logPathError(
-                loc,
-                path,
-                logFailures,
-                I18n.f("autolayout.errorTrackCoveredByStandingTrain", lyingAcross.getName(),
-                    placeNameOf(e))
-            );
-
-            return false;
+            return refuse(loc, path, logFailures, I18n.f("autolayout.errorTrackCoveredByStandingTrain",
+                lyingAcross.getName(), placeNameOf(e)));
         }
 
         // A train too long for the track it would stand on, at every destination and in every tier (MT-262).
         // measuredRoomAtTheEndOf is the one walk, shared with the staging planner.
         String tooLong = whyTooLongForThisRoute(path, loc);
 
-        if (tooLong != null)
-        {
-            logPathError(loc, path, logFailures, tooLong);
-
-            return false;
-        }
+        if (tooLong != null) return refuse(loc, path, logFailures, tooLong);
 
         // And a parking berth may not block a road (Adam's ruling); whyABerthCannotHoldIt is pure, so the planner asks
         // it too.
         String foulsARoad = whyABerthCannotHoldIt(path, loc);
 
-        if (foulsARoad != null)
-        {
-            logPathError(loc, path, logFailures, foulsARoad);
-
-            return false;
-        }
+        if (foulsARoad != null) return refuse(loc, path, logFailures, foulsARoad);
 
         // And not round a loop into its own tail (OB-294): the checks above pass a train's own tail.
         String ownTail = pass.whyItWouldMeetItsOwnTail(path);
 
-        if (ownTail != null)
-        {
-            logPathError(loc, path, logFailures, ownTail);
-
-            return false;
-        }
+        if (ownTail != null) return refuse(loc, path, logFailures, ownTail);
 
         // A square held back while another has a train standing on it (FR-001, OB-295), for every square the route
         // arrives at; the route half is lock edges.  Two restrictions set against each other hold both trains until one
@@ -2610,29 +2608,18 @@ public class Layout
 
             if (held != null)
             {
-                logPathError(loc, path, logFailures,
-                    I18n.f("autolayout.errorDestinationBlockedByPoint",
-                        placeNameOf(held[0]), placeNameOf(held[1])));
-
-                return false;
+                return refuse(loc, path, logFailures, I18n.f("autolayout.errorDestinationBlockedByPoint",
+                    placeNameOf(held[0]), placeNameOf(held[1])));
             }
         }
 
         EdgeConfigurationState validity = previewConfiguration(path);
 
-        // Invalid state means the commands conflicted, or referenced an accessory we do not have -
-        // either way this path would not work as intended, so it must not be offered
+        // Conflicting commands, or an accessory we lack: the path would not work, so it is not offered.
         if (!validity.configIsValid)
         {
-            logPathError(
-                loc,
-                path,
-                logFailures,
-                validity.errorMessage != null
-                    ? validity.errorMessage
-                    : I18n.f("autolayout.errorConflictingAccessoryCommands", validity.invalidConfigs.toString())
-            );
-            return false;
+            return refuse(loc, path, logFailures, validity.errorMessage != null ? validity.errorMessage
+                : I18n.f("autolayout.errorConflictingAccessoryCommands", validity.invalidConfigs.toString()));
         }
               
         return true;
@@ -2835,7 +2822,7 @@ public class Layout
 
         if (p.getCurrentLocomotive() != null) p.setLocomotive(null);
 
-        // Remove from db
+        this.reblock(p, p.getBlock(), null);
         this.points.remove(name);
     }
     
@@ -3342,6 +3329,8 @@ public class Layout
                 return false;
             }
 
+            // Retired since the outer check
+            if (!this.isCurrentLayout()) return false;
             // Moved only from where this dispatch found it: another may have moved it since.
             if (stood != null && !loc.equals(stood.getCurrentLocomotive()))
             {
@@ -4038,6 +4027,12 @@ public class Layout
             {
             while(running)
             {                
+                // A railway made invalid or retired refuses every dispatch
+                if (!this.isValid() || !this.isCurrentLayout())
+                {
+                    this.endTheRun(this.isValid() ? "autolayout.infoRunEndedRetired" : "autolayout.infoRunEndedInvalid");
+                    break;
+                }
                 // Nothing chosen or sent while the track power is off; once it is back, ask again whether the run goes.
                 if (this.waitWhileThePowerIsOff()) continue;
 
@@ -4137,10 +4132,7 @@ public class Layout
         return milestones.get(milestones.size() - 1);
     }
        
-    /**
-     * Picks a random (valid and unoccupied) path for a given locomotive
-     * and returns the path
-     */
+    /** A clear path for the locomotive by the path preference, or null. */
     public List<Edge> pickPath(Locomotive loc)
     {
         if (loc.isAutonomyPaused()) return null;
@@ -4154,20 +4146,18 @@ public class Layout
             // Equal, always, for the rule that ignores priority (OB-156), so the shuffle survives untouched.
             if (this.pathPreference == PathPreference.RANDOM_ANY_STATION) return 0;
 
-            // Random order if equivalent
             if (p1.getPriority() == p2.getPriority())
             {
                 return 0;
             }
 
-            // Points with higher priority will come first
             return p2.getPriority() < p1.getPriority() ? -1 : 1;
         });
 
         for (Point standing : this.points.values())
         {
             if (loc.equals(standing.getCurrentLocomotive()) 
-                    && standing.isActive() && standing.isDestination() // not needed from a validation perspective, but will speed things up
+                    && standing.isActive() && standing.isDestination()
             )
             {
                 Point start = setsOffFrom(standing, loc);
@@ -4199,7 +4189,6 @@ public class Layout
                     {
                         try 
                         {
-                            // If the first shortest path is invalid, check all alternatives                            
                             List<Edge> path;
                             List<List<Edge>> seenPaths = new LinkedList<>();
 
@@ -4207,33 +4196,30 @@ public class Layout
                             {
                                 path = this.bfs(start, end, seenPaths);
 
-                                if (path != null && !this.reversesAlongTheWay(path)
+                                if (path != null)
+                                {
+                                    if (!this.reversesAlongTheWay(path)
                                         && this.isPathClear(path, loc, false, false, false, pass))
-                                {
-                                    // Random rules take whatever works, at once; ranked rules enumerate alternatives.
-                                    if (this.pathPreference == PathPreference.RANDOM
-                                        || this.pathPreference == PathPreference.RANDOM_ANY_STATION)
                                     {
-                                        return path;
+                                        // Random rules take whatever works at once; ranked rules weigh every one.
+                                        if (this.pathPreference == PathPreference.RANDOM
+                                            || this.pathPreference == PathPreference.RANDOM_ANY_STATION)
+                                        {
+                                            return path;
+                                        }
+
+                                        int cost = this.costOf(path);
+
+                                        if (cost < bestCost)
+                                        {
+                                            bestCost = cost;
+                                            best = path;
+                                        }
                                     }
 
-                                    int cost = this.costOf(path);
-
-                                    if (cost < bestCost)
-                                    {
-                                        bestCost = cost;
-                                        best = path;
-                                    }
-
-                                    // Recorded even when accepted, or bfs hands back the same route for ever.
+                                    // Recorded taken or refused, or bfs hands back the same route for ever.
                                     seenPaths.add(path);
                                 }
-                                else if (path != null)
-                                {
-                                    // Get another path other than the one we just saw
-                                    seenPaths.add(path);
-                                }
-
                             } while (path != null);
                         }
                         catch (Exception e)
@@ -4457,14 +4443,38 @@ public class Layout
      */
     public StandingRules standingRulesAt(java.util.Collection<String> copies)
     {
-        List<Point> found = new ArrayList<>();
+        return standingRulesAt(copies, java.util.Collections.<Locomotive>emptyList());
+    }
 
-        for (String name : copies)
+    /**
+     * `standingRulesAt` for these trains (FR-325): each Some trains is settled by their length, the train lists and
+     * reversing, not by their routes; none is any train.
+     */
+    public StandingRules standingRulesAt(java.util.Collection<String> copies, java.util.Collection<Locomotive> trains)
+    {
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations, trains).at(found);
+    }
+
+    /**
+     * How many lines each row of `standingRulesAt` may draw, for any trains chosen, read from these copies' settings
+     * without a route search (D367); none where no copy is on this railway.
+     */
+    public Map<StandingRules.Row, Integer> standingLinesAt(java.util.Collection<String> copies)
+    {
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? new HashMap<>()
+            : new LayoutStandingRules(this, layoutExplanations, java.util.Collections.<Locomotive>emptyList()).lines(found);
+    }
+
+    private List<Point> pointsNamed(java.util.Collection<String> names)
+    {
+        List<Point> found = new ArrayList<>();
+        for (String name : names)
         {
             if (this.getPoint(name) != null) found.add(this.getPoint(name));
         }
-
-        return found.isEmpty() ? null : new LayoutStandingRules(this, layoutExplanations).at(found);
+        return found;
     }
 
     /** The standing bar on this square, for no train in particular, or null. */
@@ -5023,13 +5033,11 @@ public class Layout
                 List<Edge> path;
                 List<List<Edge>> seenPaths = new LinkedList<>();
 
-                // If the first shortest path is invalid, check all alternatives
                 do
                 {
                     path = this.bfs(start, end, seenPaths, false, goingHome);
 
                     if (path != null && clear.test(path) && take.test(path)) return true;
-                    // Get another path other than the one we just saw
                     if (path != null) seenPaths.add(path);
                 } while (path != null);
             }
@@ -5098,9 +5106,11 @@ public class Layout
     }
 
     /**
-     * Fetches the starting station for a given locomotive
+     * Fetches the starting station for a given locomotive.  Not synchronized: the timetable is a copy-on-write list of
+     * entries whose train and start never change, so the event thread reads this while a search holds the monitor
+     * (OB-570).
      */
-    synchronized public Point getTimetableStartingPoint(Locomotive l)
+    public Point getTimetableStartingPoint(Locomotive l)
     {
         if (l != null)
         {
@@ -5165,7 +5175,8 @@ public class Layout
      *
      * @return false if a move was abandoned because its path would not clear.  Reachable in BOTH
      *         modes: sequential gives up after a few attempts, parallel after TIMETABLE_STUCK_MS of
-     *         being refused.  A graceful stop is not an abandonment and returns true.
+     *         being refused, or where a run holds the railway.  A graceful stop is not an abandonment and returns true,
+     *         as does a refusal while Return Home plans.
      */
     public boolean executeTimetable()
     {
@@ -5183,8 +5194,7 @@ public class Layout
      */
     public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice)
     {
-        // As runLocomotives: the route list holds for the run
-        if (this.control != null) this.control.applyAutonomyRouteActivations();
+        if (!this.takeTheClaim()) return !this.isRunning();
 
         // The flag is set here rather than inside, so that nothing thrown from the run can leave it
         // set - which would silently disable timetable capture for the rest of the session.
@@ -5202,9 +5212,10 @@ public class Layout
 
     private boolean executeTimetableInternal(int stopsAtChoice, int gracefulAtChoice)
     {
-        // Before running is set: with no entry no thread would clear it.
+        // With no entry no thread would give the claim back.
         if (this.timetable.isEmpty())
         {
+            this.stopLocomotives();
             this.control.logf("autolayout.infoTimetableExecutionFinished");
             return true;
         }
@@ -5214,8 +5225,6 @@ public class Layout
         // Not after a stop since the run was chosen: the counts are asked under stopLock, so no stop falls between.
         synchronized (this.stopLock)
         {
-            this.running = true;
-
             if (this.stopsOrdered.get() != stopsAtChoice || this.gracefulStops.get() != gracefulAtChoice)
             {
                 this.stopLocomotives();
@@ -6891,6 +6900,8 @@ public class Layout
             this.turnedPartWay.remove(loc);
             this.clearedEdges.remove(loc);
             this.releasedEarly.remove(loc);
+            // Its route no longer holds the station's guards, so one it came in past turns RED over the train.
+            this.refreshProtectingSignal(arrived);
 
             // Now the train may be moved onto the copy it faces: after the unlock, inside the monitor.
             if (restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
@@ -7342,7 +7353,7 @@ public class Layout
      */
     void throwEntryGuard(Point arrived)
     {
-        if (arrived == null || this.control == null) return;
+        if (arrived == null || this.control == null || !this.isCurrentLayout()) return;
 
         for (String accessory : arrived.getEntrySignals())
         {
@@ -7420,9 +7431,9 @@ public class Layout
     {
         if (point == null || this.control == null) return;
 
-        // Only while trains are being run, so arranging the railway by hand throws no real signals.  isRunning, not
-        // isAutoRunning: a hand-driven train's arrival still protects its platform.
-        if (!this.isRunning()) return;
+        // Only while trains are being run on the railway in use, so arranging it by hand throws no real signals.
+        // isRunning: a hand-driven train's arrival still protects its platform.
+        if (!this.isRunning() || !this.isCurrentLayout()) return;
 
         List<String> accessories = point.getProtectingSignals();
 
@@ -7708,25 +7719,37 @@ public class Layout
         for (String accessory : seen) refreshOneSignal(accessory);
     }
 
-    /**
-     * Whoever is standing on another copy of this block, or null.  Walked, not indexed: an index would have to follow
-     * renames and rebuilds.
-     */
-    Locomotive locomotiveInBlock(String block, Point except)
+    /** Each block's copies, kept by Point.setBlock and deletePoint, rebuilt by reindexBlocks; by identity (renames). */
+    private volatile Map<String, List<Point>> copiesByBlock = new ConcurrentHashMap<>();
+
+    /** Rebuilds the copies from the points in one pass and swaps them in whole, so a missed hook lasts until then. */
+    void reindexBlocks()
+    {
+        Map<String, List<Point>> copies = new ConcurrentHashMap<>();
+        for (Point p : this.points.values()) if (p.getBlock() != null) copies.computeIfAbsent(p.getBlock(),
+            b -> new CopyOnWriteArrayList<>()).add(p);
+        this.copiesByBlock = copies;
+    }
+
+    /** Moves a Point of this layout from one block's copies to another's; either block may be null. */
+    void reblock(Point p, String from, String to)
+    {
+        if (from != null) this.copiesByBlock.computeIfPresent(from, (b, copies) ->
+            copies.removeIf(c -> c == p) && copies.isEmpty() ? null : copies);
+        if (to != null) this.copiesByBlock.computeIfAbsent(to, b -> new CopyOnWriteArrayList<>()).add(p);
+    }
+
+    /** Whoever is standing on a copy of this block, or null. */
+    Locomotive locomotiveInBlock(String block)
     {
         if (block == null) return null;
 
-        for (Point other : this.points.values())
+        for (Point other : this.copiesByBlock.getOrDefault(block, Collections.emptyList()))
         {
-            if (other == except) continue;
-
-            if (!block.equals(other.getBlock())) continue;
-
             Locomotive there = other.getCurrentLocomotive();
 
             if (there != null) return there;
         }
-
         return null;
     }
 
@@ -8487,6 +8510,7 @@ public class Layout
             file.readTimetable();
             file.resolve();
         }
+        layout.reindexBlocks();
 
         return layout;
     }
@@ -8741,6 +8765,25 @@ public class Layout
                 Point.ALLOW_ONLY_LISTED.equals(cell.optString(Point.EXCLUDED_LOCS_MODE, null)));
         }
 
+        /** A point's guards, each accessory created where the program has none yet (D380); one it cannot read is logged and left out. */
+        private List<String> guards(JSONObject point, String key) throws Exception
+        {
+            List<String> names = new ArrayList<>();
+            for (String name : oneOrMany(point, key))
+            {
+                try
+                {
+                    Edge.validateConfigCommand(name, Accessory.accessorySetting.GREEN.toString(), control);
+                    names.add(name);
+                }
+                catch (Exception e)
+                {
+                    control.logf("autolayout.errorEdgeAccessoryCouldNotBeAdded", name, e.getMessage());
+                }
+            }
+            return names;
+        }
+
         private void readPoint(JSONObject point)
         {
             String s88 = null;
@@ -8788,13 +8831,13 @@ public class Layout
                 // Signals thrown to red while this platform is claimed.
                 if (point.has("protectingSignal"))
                 {
-                    layout.getPoint(point.getString("name")).setProtectingSignals(oneOrMany(point, "protectingSignal"));
+                    layout.getPoint(point.getString("name")).setProtectingSignals(guards(point, "protectingSignal"));
                 }
 
                 // The entry guard (FR-096), read in the same two shapes.
                 if (point.has("entrySignal"))
                 {
-                    layout.getPoint(point.getString("name")).setEntrySignals(oneOrMany(point, "entrySignal"));
+                    layout.getPoint(point.getString("name")).setEntrySignals(guards(point, "entrySignal"));
                 }
 
                 // Where the tail is, applied after the trains are placed.

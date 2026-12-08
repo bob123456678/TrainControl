@@ -99,27 +99,34 @@ public final class Rendered
 
                 layoutEverything(host);
 
-                image[0] = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-
-                Graphics2D g = image[0].createGraphics();
-
-                try
-                {
-                    g.setColor(Color.WHITE);
-                    g.fillRect(0, 0, width, height);
-
-                    // paint, not printAll or paintAll: both begin with an isShowing() check and do
-                    // nothing for a component that is not on screen, which is every component here.
-                    host.paint(g);
-                }
-                finally
-                {
-                    g.dispose();
-                }
+                image[0] = onWhite(host, width, height);
             }
         });
 
         return image[0];
+    }
+
+    /**
+     * `c` painted on white into a new image: `paint`, not `printAll` or `paintAll`, which begin with an isShowing()
+     * check and do nothing for a component that is not on screen.  Call it on the event thread.
+     */
+    public static BufferedImage onWhite(java.awt.Component c, int width, int height)
+    {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+
+        try
+        {
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, width, height);
+            c.paint(g);
+        }
+        finally
+        {
+            g.dispose();
+        }
+
+        return image;
     }
 
     /**
@@ -242,8 +249,7 @@ public final class Rendered
 
     /**
      * Whether this tile is drawing the mark that says a train is lying across it (MT-309), asked by painting the tile.
-     * By hue rather than against `LayoutLabel.TRAIN_MARK`, which would agree with any value it was changed to; `paint`
-     * and not `printAll`, which do nothing for a component that is not on screen.
+     * By hue rather than against `LayoutLabel.TRAIN_MARK`, which would agree with any value it was changed to.
      */
     public static boolean showsTheTrainMark(final java.awt.Component tile) throws Exception
     {
@@ -260,22 +266,7 @@ public final class Rendered
                 int height = Math.max(1, tile.getHeight() > 0 ? tile.getHeight() : TILE);
 
                 tile.setSize(width, height);
-
-                shot[0] = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-
-                Graphics2D g = shot[0].createGraphics();
-
-                try
-                {
-                    g.setColor(Color.WHITE);
-                    g.fillRect(0, 0, width, height);
-
-                    tile.paint(g);
-                }
-                finally
-                {
-                    g.dispose();
-                }
+                shot[0] = onWhite(tile, width, height);
             }
         });
 

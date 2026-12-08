@@ -759,7 +759,7 @@ public final class CS2File
                     item = new HashMap<>();
 
                     // Lower-cased, so the readers of "_type" work whatever the file's casing.
-                    item.put("_type", s.toLowerCase());
+                    item.put("_type", s.toLowerCase(java.util.Locale.ROOT));
 
                     // The file's own spelling is kept: `exportToCS2TextFormat` writes `_type` back as the block name
                     // for blocks this program does not model.  Two keys rather than case-insensitive comparisons at
@@ -2532,114 +2532,31 @@ public final class CS2File
      */
     private LayoutDiagramComponent.componentType getComponentType(String name, int address) throws Exception
     {
-        switch(name)
+        for (LayoutDiagramComponent.componentType type : LayoutDiagramComponent.componentType.values())
         {
-            case "entkuppler":
-            case "entkuppler_1":
-                return LayoutDiagramComponent.componentType.UNCOUPLER;
-            case "prellbock":
-                return LayoutDiagramComponent.componentType.END;                
-            case "s88kontakt":
-                return LayoutDiagramComponent.componentType.FEEDBACK;
-            case "s88bogen":
-                return LayoutDiagramComponent.componentType.FEEDBACK_CURVE;
-            case "s88doppelbogen":
-                return LayoutDiagramComponent.componentType.FEEDBACK_DOUBLE_CURVE;
-            case "gerade":
-                return LayoutDiagramComponent.componentType.STRAIGHT;
-            case "signal":        // Standard signals
-            case "signal_sh01":
-            case "signal_hp02":   // TODO - add support for green/yellow signals
-            case "signal_hp012":
-            case "signal_hp012s":
-            case "signal_p_hp012":
-            case "signal_f_hp01": // Semaphore style signals
-            case "signal_f_hp012":
-            case "signal_f_hp02":
-            case "signal_f_hp012s":
-            case "std_rot_gruen_0":
-            case "std_rot_gruen_1":
-            case "std_rot":
-            case "k84_einfach":    
-            case "sonstige_gbs":
-            case "standard":       
-                return LayoutDiagramComponent.componentType.SIGNAL;
-            case "doppelbogen":
-                return LayoutDiagramComponent.componentType.DOUBLE_CURVE;
-            case "bogen":
-                return LayoutDiagramComponent.componentType.CURVE;
-            case "tunnel":
-                return LayoutDiagramComponent.componentType.TUNNEL;
-            case "kreuzung":
-                return LayoutDiagramComponent.componentType.CROSSING;
-            case "unterfuehrung":
-                return LayoutDiagramComponent.componentType.OVERPASS;
-            case "dkweiche":
-            case "dkweiche_2":
-            case "andreaskreuz":// Special double slip ?
-                return LayoutDiagramComponent.componentType.SWITCH_CROSSING;
-            case "drehscheibe": // Turntable
-                return LayoutDiagramComponent.componentType.TURNTABLE;
-            case "lampe":       // Lamp
-            case "lampe_rt":    // Red light
-            case "lampe_bl":    // Blue light
-            case "lampe_gn":    // Green light
-            case "lampe_ge":    // Yellow light
-            case "bahnschranke":// Railroad crossing - TODO add dedicated icon
-                return LayoutDiagramComponent.componentType.LAMP;
-            case "fahrstrasse": // Route
-                return LayoutDiagramComponent.componentType.ROUTE;
-            case "text":        // Standalone text
-                return LayoutDiagramComponent.componentType.TEXT;
-            case "pfeil":       // Link to another page
-                return LayoutDiagramComponent.componentType.LINK;
-            
-            // If these have an address, make them switchable, otherwise default to a permanent crossing
-            case "linksweiche":
-            // CS3 double slip switch 2 is just two of these
-            case "dkw3_li_2":
-            case "dkw3_li":
-                if (address > 0) return LayoutDiagramComponent.componentType.SWITCH_LEFT;
-            case "custom_perm_left":
-                return LayoutDiagramComponent.componentType.CUSTOM_PERM_LEFT;
-            
-            // If these have an address, make them switchable, otherwise default to a permanent crossing
-            case "rechtsweiche":
-            // CS3 double slip switch 2 is just two of these
-            case "dkw3_re":
-            case "dkw3_re_2":
-                // CS3 double slip switch 2. If these have an address, make them switchable, otherwise default to a permanent crossing
-                if (address > 0) return LayoutDiagramComponent.componentType.SWITCH_RIGHT;
-            case "custom_perm_right":
-                return LayoutDiagramComponent.componentType.CUSTOM_PERM_RIGHT;
-            
-            // Y switch.  If these have an address, make them switchable, otherwise default to a permanent crossing
-            case "yweiche":
-                if (address > 0) return LayoutDiagramComponent.componentType.SWITCH_Y;
-            case "custom_perm_y":
-                return LayoutDiagramComponent.componentType.CUSTOM_PERM_Y;
-             
-            case "dreiwegweiche":
-                if (address > 0) return LayoutDiagramComponent.componentType.SWITCH_THREE;
-            case "custom_perm_threeway":
-                return LayoutDiagramComponent.componentType.CUSTOM_PERM_THREEWAY;
-                
-            case "hosentraeger":
-            case "custom_scissors":
-                if (address > 0) return LayoutDiagramComponent.componentType.CUSTOM_SCISSORS;
-            case "custom_perm_scissors":
-                return LayoutDiagramComponent.componentType.CUSTOM_PERM_SCISSORS;
-                
-            // Custom (non-CS2) components
-            default:
-                logMessage(
-                    I18n.f("layout.warningComponentNotSupported", name)
-                );
-                
-                return null;
+            for (String word : type.getFileWords())
+            {
+                if (name.equals(word)) return address > 0 ? type : unaddressed(type);
+            }
         }
-        
-        //throw new Exception("Unsupported component: " + name);        
+
+        logMessage(I18n.f("layout.warningComponentNotSupported", name));
+
+        return null;
+    }
+
+    /** The permanent kind a turnout's word reads as when the file gives it no address. */
+    private static LayoutDiagramComponent.componentType unaddressed(LayoutDiagramComponent.componentType type)
+    {
+        switch (type)
+        {
+            case SWITCH_LEFT: return LayoutDiagramComponent.componentType.CUSTOM_PERM_LEFT;
+            case SWITCH_RIGHT: return LayoutDiagramComponent.componentType.CUSTOM_PERM_RIGHT;
+            case SWITCH_Y: return LayoutDiagramComponent.componentType.CUSTOM_PERM_Y;
+            case SWITCH_THREE: return LayoutDiagramComponent.componentType.CUSTOM_PERM_THREEWAY;
+            case CUSTOM_SCISSORS: return LayoutDiagramComponent.componentType.CUSTOM_PERM_SCISSORS;
+            default: return type;
+        }
     }
     
     public List<MarklinAccessory> getMagList(boolean local) throws Exception

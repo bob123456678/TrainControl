@@ -120,7 +120,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
             selectionMenu.add(wholeColumn);
 
             JMenuItem everything = new JMenuItem(I18n.t("layout.ui.menuSelectAll"));
-            everything.addActionListener(event -> edit.selectAll());
+            everything.addActionListener(event -> edit.selectionOps.selectAll());
             selectionMenu.add(everything);
 
             // And the way out, beside the three ways in: Escape does it too, but this menu is where a user who has
@@ -182,7 +182,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
         add(menuItem);
 
         menuItem = keyed(I18n.t("ui.redo"), LayoutEditor.REDO_KEY, edit::redo);
-        menuItem.setEnabled(edit.canRedo());
+        menuItem.setEnabled(edit.undoOps.canRedo());
         add(menuItem);
         
         if (component != null)
@@ -355,10 +355,10 @@ final class LayoutEditorContextMenu extends JPopupMenu
         // Grayed where they would refuse, with the reason - the same treatment Shrink gets above, and
         // asking the editor's own predicate rather than restating it here.
         addShift(diagramSubmenu, "layout.ui.shiftUp", "layout.ui.tooltip.shiftDiagramUp",
-            () -> edit.shiftUp(), edit.canShiftUp());
+            () -> edit.shiftUp(), edit.reshapeOps.canShiftUp());
 
         addShift(diagramSubmenu, "layout.ui.shiftLeft", "layout.ui.tooltip.shiftDiagramLeft",
-            () -> edit.shiftLeft(), edit.canShiftLeft());
+            () -> edit.shiftLeft(), edit.reshapeOps.canShiftLeft());
 
         diagramSubmenu.addSeparator();
         

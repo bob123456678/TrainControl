@@ -395,7 +395,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     /**
      * With an editor open, Layouts and Autonomy both start with Go to the Opened Editor and a divider; it brings the
      * editor back; every item the editor grays says "Close the editor to use this."; New
-     * Route... refuses as Add Route does.  Closed, Layouts hides the two and gives each item its own tooltip back.
+     * Route... opens the route editor as Add Route does.  Closed, Layouts hides the two and gives each item its own tooltip back.
      *
      * MUTATION: drop the divider, leave a grayed item without the reason, keep the reason after the editor closes, or
      * leave the Autonomy menu's items live (`part.setEnabled(false)` in `AutonomyMenu.guardWhileEditing`), and this
@@ -474,16 +474,12 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
             assertNull(itemCalled(theAutonomyMenu(ui), t("ui.menu.autonomyGuide")), "the Autonomy menu offers the guide,"
                 + " which is in Help only (OB-468)");
 
-            // NEW ROUTE... REFUSES AS ADD ROUTE DOES
-            try (Doors doors = new Doors())
-            {
-                assertEquals(doors.click(itemCalled(menuCalled(ui, "ui.main.toolbar.routes"), t("route.ui.menuNewRoute"))),
-                    t("autosetup.ui.menuEditorOpen"), "with an editor open, New Route... did not refuse as Add Route"
-                        + " does");
-
-                assertFalse(aRouteEditorTitled(t("route.ui.dialogAddNewRoute")), "with an editor open, New Route..."
-                    + " opened the route editor");
-            }
+            // NEW ROUTE... OPENS THE ROUTE EDITOR AS ADD ROUTE DOES (Adam: "Allow the route editor while the autonomy
+            // editor is open")
+            SwingUtilities.invokeLater(itemCalled(menuCalled(ui, "ui.main.toolbar.routes"), t("route.ui.menuNewRoute"))::doClick);
+            assertTrue(Components.waitFor(() -> aRouteEditorTitled(t("route.ui.dialogAddNewRoute")), 20000),
+                "with an editor open, New Route... did not open the route editor");
+            support.RouteEditing.closeEditors();
 
             // CLOSED: the two hidden, and every tooltip back
             SwingUtilities.invokeAndWait(editor::dispose);

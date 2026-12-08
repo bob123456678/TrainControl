@@ -268,6 +268,42 @@ public class testAccessory
             "creating an accessory must not register one at the address below it");
     }
 
+    /**
+     * A signal named as 3.1.5 wrote it under a Turkish setting, "S\u0131gnal 286", over a switch: the command is
+     * taken as "Signal 286" is, and the switch at that address stays the same switch.
+     *
+     * MUTATION: drop the ASCII retry from `MarklinControlStation.getAccessoryByName`, and a new Signal 286 replaces it.
+     */
+    @Test
+    public void testATurkishWrittenSignalNameLeavesTheSwitchAtItsAddress() throws Exception
+    {
+        MarklinAccessory before = model.newSwitch(286, MM2, false);
+
+        Edge.validateConfigCommand("S\u0131gnal 286", "red", model);
+
+        MarklinAccessory after = model.getAccessoryByName("Switch 286");
+        assertSame(after, before, "the accessory at 286 was replaced by " + (after == null ? null : after.getName()));
+        assertTrue(after.isSwitch(), "the switch at 286 became a signal");
+        assertSame(model.getAccessoryByName("S\u0131gnal 286"), before, "the Turkish name does not find the switch");
+    }
+
+    /**
+     * A switch named as 3.1.5 wrote it under a Turkish setting, "Sw\u0131tch 287": the command is taken as
+     * "Switch 287" is, and the accessory object stays the one the diagram holds.
+     *
+     * MUTATION: drop the ASCII retry from `MarklinControlStation.getAccessoryByName`, and the switch is replaced and
+     * the command refused.
+     */
+    @Test
+    public void testATurkishWrittenSwitchNameKeepsTheAccessory() throws Exception
+    {
+        MarklinAccessory before = model.newSwitch(287, MM2, false);
+
+        Edge.validateConfigCommand("Sw\u0131tch 287", "stra\u0131ght", model);
+
+        assertSame(model.getAccessoryByName("Switch 287"), before, "the accessory at 287 was replaced");
+    }
+
     @Test
     public void testRouteCommand() throws Exception
     {   

@@ -85,7 +85,7 @@ public class TrainControl
 
             String said = at.getMessage();
 
-            if (said != null && said.toLowerCase().contains("address already in use")) return true;
+            if (said != null && org.traincontrol.util.Util.foldCase(said).contains("address already in use")) return true;
 
             if (at.getCause() == at) break;
         }

@@ -9,6 +9,7 @@ import org.traincontrol.util.I18n;
 import java.awt.Component;
 import java.awt.Frame;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** The window's editors: opening and closing the layout and autonomy editors, and whether the diagram may be edited. */
 public final class EditorWindows
@@ -69,7 +70,14 @@ public final class EditorWindows
     public void openAutonomyEditor(final TileGraph.TileKey tile,
         final List<TileGraph.TileKey> related)
     {
-        openLayoutEditor(tile == null ? null : tile.getPage(), Boolean.TRUE, tile, false, related);
+        openAutonomyEditor(tile, related, null);
+    }
+
+    /** As above, then hands {@code then} the editor's autonomy tools once the square is drawn; refused, nothing runs. */
+    public void openAutonomyEditor(final TileGraph.TileKey tile, final List<TileGraph.TileKey> related,
+        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
+    {
+        openLayoutEditor(tile == null ? null : tile.getPage(), Boolean.TRUE, tile, false, related, then);
     }
 
     /** Selects the page being edited before a window is built, since the editor edits one page. */
@@ -210,13 +218,14 @@ public final class EditorWindows
     void openLayoutEditor(String page, Boolean autonomy,
         final TileGraph.TileKey reveal, boolean remember)
     {
-        openLayoutEditor(page, autonomy, reveal, remember, null);
+        openLayoutEditor(page, autonomy, reveal, remember, null, null);
     }
 
     /** As above, with {@code outline}: the squares a finding names beside the revealed one (or null). */
     private void openLayoutEditor(String page, Boolean autonomy,
         final TileGraph.TileKey reveal, boolean remember,
-        final List<TileGraph.TileKey> outline)
+        final List<TileGraph.TileKey> outline,
+        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
     {
         if (!ui.isLocalLayout())
         {
@@ -266,6 +275,12 @@ public final class EditorWindows
             return;
         }
 
+        // Folds where the trains are into the setup before the editor snapshots it (OB-144), and before the settle
+        // below, whose typing a fold of the railway not yet rebuilt would undo.  A no-op with no session or a run going.
+        ui.captureRunningLayout();
+
+        // Every door settles the track diagram's Station Settings first, and the editor closes it once open
+        if (ui.autonomyTileMenus != null && !ui.autonomyTileMenus.stationSettingsLetGo()) return;
         setEditLayoutEnabled(false);
 
         // the editor edits one page, so the page has to be selected before it is opened
@@ -276,10 +291,6 @@ public final class EditorWindows
         {
             TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, wantsAutonomy);
         }
-
-        // Folds where the trains are into the setup before the editor snapshots it (OB-144), or Save would write back
-        // where they STARTED.  Before the constructor takes the undo point; a no-op with no session or a run going.
-        ui.captureRunningLayout();
 
         final AutonomySession opening = wantsAutonomy ? session : null;
 
@@ -327,6 +338,15 @@ public final class EditorWindows
                 // Runs after render()'s own posted task shows the editor
                 SwingUtilities.invokeLater(() -> ui.editorOnItsWay = false);
 
+                // Once the editor shows, the track diagram's Station Settings goes; not under an editor closed since
+                SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
+                {
+                    if (editor.isDisplayable() && ui.openEditor == editor && ui.autonomyTileMenus != null)
+                    {
+                        ui.autonomyTileMenus.closeStationWindows();
+                    }
+                }));
+
                 // Posted twice: render() only queues the work that builds the grid, so reveal must wait
                 if (reveal != null)
                 {
@@ -334,12 +354,14 @@ public final class EditorWindows
                         SwingUtilities.invokeLater(() ->
                         {
                             editor.reveal(reveal);
-
                             // Outline what the finding names beside it (OB-352), if any
                             if (outline != null && editor.getAutonomyPanel() != null)
                             {
                                 editor.getAutonomyPanel().outlineTheNotice(reveal, outline);
                             }
+                            // Not into an editor closed before this ran
+                            if (then != null && editor.isDisplayable() && ui.openEditor == editor
+                                && editor.getAutonomyPanel() != null) then.accept(editor.getAutonomyPanel());
                         }));
                 }
             }

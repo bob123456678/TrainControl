@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -19,6 +20,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -52,10 +54,18 @@ final class StationMatrixPanel extends JPanel
     /** The width its lines wrap at, the problem's too, and the panel's. */
     private final int lineWidth;
 
-    StationMatrixPanel()
+    /** Information for (FR-325): the trains the table answers for, cut to the room left; none is General. */
+    private final JLabel chosenLine = new StationWindowBase.RoomyLabel();
+    private final JPanel line = new JPanel(new BorderLayout(8, 0));
+    private final JButton back;
+    private List<String> chosen = new ArrayList<>();
+
+    /** With the Information for line's pencil, which picks the trains, and its X back to General. */
+    StationMatrixPanel(JButton pick, JButton back)
     {
         super(new BorderLayout(0, 6));
 
+        this.back = back;
         JPanel heading = new JPanel();
 
         heading.setLayout(new BoxLayout(heading, BoxLayout.X_AXIS));
@@ -63,8 +73,32 @@ final class StationMatrixPanel extends JPanel
         heading.add(UiStyle.heading(I18n.t("autosetup.ui.stationMatrixHeading")));
         heading.add(Box.createHorizontalStrut(4));
         heading.add(mark(I18n.t("autosetup.ui.stationMatrixHelp")));
+        heading.setAlignmentX(LEFT_ALIGNMENT);
+        // The pencil and X padded and spaced as the guard rows' (MT-1164); the X's room kept while hidden, so the pencil stays
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        JPanel room = new JPanel(new BorderLayout());
+        tools.setOpaque(false);
+        room.setOpaque(false);
+        room.setPreferredSize(back.getPreferredSize());
+        room.add(back);
+        tools.add(pick);
+        tools.add(Box.createHorizontalStrut(10));
+        tools.add(room);
+        chosenLine.setName("station.trainsFor");
+        chosenLine.setFont(UiStyle.TEXT_FONT);
+        chosenLine.setHorizontalAlignment(JLabel.RIGHT);
+        line.setOpaque(false);
+        line.add(UiStyle.blackLabel(I18n.t("autosetup.ui.stationInfoFor")), BorderLayout.WEST);
+        line.add(chosenLine, BorderLayout.CENTER);
+        line.add(tools, BorderLayout.EAST);
+        line.setAlignmentX(LEFT_ALIGNMENT);
+        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, line.getPreferredSize().height));
+        Box top = Box.createVerticalBox();
+        top.add(heading);
+        top.add(Box.createVerticalStrut(4));
+        top.add(line);
 
-        add(heading, BorderLayout.NORTH);
+        add(top, BorderLayout.NORTH);
 
         table.setName("station.matrix");
         table.setBackground(Color.WHITE);
@@ -86,6 +120,7 @@ final class StationMatrixPanel extends JPanel
         add(table, BorderLayout.CENTER);
 
         lineWidth = lockTheColumns();
+        choose(chosen);
         // Its rows and headings blank until the railway answers, so the window opens at its size (OB-563)
         show(null, null, null);
     }
@@ -171,6 +206,19 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
+    /** Room for the lines each row may draw (`Layout.standingLinesAt`), so no answer grows the window (D367). */
+    void keepRoomFor(Map<Row, Integer> lines)
+    {
+        int[] heights = new int[1 + Row.values().length];
+        for (Map.Entry<Row, Integer> each : lines.entrySet())
+        {
+            heights[1 + each.getKey().ordinal()] = each.getValue() < 2 ? 0
+                : each.getValue() * line(Answer.YES, "X").getPreferredSize().height + cellGap().top + cellGap().bottom;
+        }
+        ((GridBagLayout) table.getLayout()).rowHeights = heights;
+        table.revalidate();
+    }
+
     private static Insets cellGap()
     {
         return new Insets(5, 8, 5, 8);
@@ -185,6 +233,27 @@ final class StationMatrixPanel extends JPanel
     {
         return withMark(I18n.t("autosetup.ui.stationMatrixManually"), I18n.t("autosetup.ui.stationMatrixManualHelp")
             + "  " + I18n.t("autosetup.ui.stationMatrixHomeHelp"));
+    }
+
+    /** Shows the trains the table is to answer for: General for none, the name of one, how many of several. */
+    void choose(List<String> trains)
+    {
+        chosen = new ArrayList<>(trains);
+        chosenLine.setText(trains.isEmpty() ? I18n.t("autosetup.ui.stationInfoGeneral") : trains.size() == 1
+            ? trains.get(0) : I18n.f("autosetup.ui.stationInfoTrains", trains.size()));
+        chosenLine.setToolTipText(trains.isEmpty() ? null : I18n.andJoined(trains));
+        back.setVisible(!trains.isEmpty());
+    }
+
+    List<String> chosen()
+    {
+        return new ArrayList<>(chosen);
+    }
+
+    /** The Information for line, which the pencil's window opens level with. */
+    JComponent informationLine()
+    {
+        return line;
     }
 
     /** As wide as the table, whatever the lines under it hold. */
@@ -258,7 +327,6 @@ final class StationMatrixPanel extends JPanel
 
         Map<String, Cell> auto = rules == null ? null : rules.cells(row, false);
         Map<String, Cell> hand = rules == null ? null : rules.cells(row, true);
-
         String name = I18n.t(labelKey);
 
         c.gridx = 1;
@@ -482,7 +550,6 @@ final class StationMatrixPanel extends JPanel
     private static Icon iconOf(Answer answer)
     {
         if (answer == Answer.YES) return RowIcons.answer(14, RowIcons.Answer.YES, new Color(31, 122, 58));
-
         return answer == Answer.SOME ? RowIcons.answer(14, RowIcons.Answer.SOME, new Color(154, 91, 11))
             : RowIcons.answer(14, RowIcons.Answer.NO, GRAY_NO);
     }

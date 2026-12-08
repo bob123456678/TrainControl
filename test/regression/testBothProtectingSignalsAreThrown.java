@@ -9,6 +9,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
@@ -16,6 +17,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
+import static support.Fixtures.underTurkish;
 
 /**
  * A platform with two protecting signals throws BOTH of them (MT-023): they are commanded together and show the same
@@ -656,6 +658,71 @@ public class testBothProtectingSignalsAreThrown
     }
 
     /**
+     * A railway written under a Turkish language setting keeps the word "straight" and reads back valid (final316 B2).
+     *
+     * MUTATION: lowercase with the default locale in `Edge.toJSON`, and this fails.
+     */
+    @Test
+    public void testARailwayWrittenUnderATurkishSettingReadsBack() throws Exception
+    {
+        Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "straight"), model);
+
+        assertTrue(layout.isValid(), "precondition: the layout is invalid: " + Layout.getLastError());
+
+        underTurkish(() ->
+        {
+            String written = layout.toJSON();
+            assertTrue(written.contains("\"straight\""), "the switch's setting is not written as straight: " + written);
+            assertTrue(Layout.fromJSON(written, model).isValid(), "invalid under tr-TR: " + Layout.getLastError());
+            return null;
+        });
+    }
+
+    /**
+     * A railway 3.1.5 wrote under a Turkish language setting, a switch set "stra\u0131ght", is read as before in any
+     * language (final316 C4).  Its accessory names are found by name, as before.
+     *
+     * MUTATION: drop the Turkish I from `Util.foldCase`, and this fails.
+     */
+    @Test
+    public void testARailwayAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
+    {
+        java.util.concurrent.Callable<Object> check = () ->
+        {
+            Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "stra\u0131ght"), model);
+            assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /**
+     * The same railway with the accessory named as 3.1.5 wrote it under a Turkish setting, "Sw\u0131tch 5": it reads,
+     * and the switch at that address is the one the program already had.
+     *
+     * MUTATION: drop the ASCII retry from `MarklinControlStation.getAccessoryByName`, and this fails.
+     */
+    @Test
+    public void testAnAccessoryNameAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
+    {
+        Accessory before = model.getAccessoryByName("Switch 5");
+
+        Layout layout = Layout.fromJSON(withASwitchCommand("Sw\u0131tch 5", "stra\u0131ght"), model);
+
+        assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
+        assertSame(model.getAccessoryByName("Switch 5"), before, "the accessory at 5 was replaced");
+    }
+
+    /** The layout below with the edge setting one accessory. */
+    private String withASwitchCommand(String accessory, String state)
+    {
+        return twoSignalLayout().replace("\"length\": 1}",
+            "\"length\": 1, \"commands\": [{\"acc\": \"" + accessory + "\", \"state\": \"" + state + "\"}]}");
+    }
+
+    /**
      * A layout with one platform guarded at each end.  The s88 numbers and the run-wide delays are here because
      * `fromJSON` invalidates the WHOLE layout over a missing one, which reads like the signals having been dropped.
      */
@@ -669,6 +736,60 @@ public class testBothProtectingSignalsAreThrown
             + "],"
             + "\"edges\": [{\"start\": \"APPROACH\", \"end\": \"PLATFORM\", \"length\": 1}],"
             + "\"minDelay\": 1, \"maxDelay\": 2, \"defaultLocSpeed\": 35}";
+    }
+
+    /**
+     * A guard whose address the program has no accessory for, typed or kept by address, gets one as the layout is read,
+     * as a route command's does, and is thrown (D380).  Above the simulator's MM2 range, which it fills with switches.
+     *
+     * MUTATION: `Layout`'s point reader not creating the guards' accessories.
+     */
+    @Test
+    public void testAGuardTheProgramHasNoAccessoryForIsCreatedAndThrown() throws Exception
+    {
+        assertNull(model.getAccessoryByName("Signal 1999"), "precondition: the program already has Signal 1999");
+        assertNull(model.getAccessoryByName("Signal 1998"), "precondition: the program already has Signal 1998");
+
+        Layout layout = Layout.fromJSON(twoSignalLayout().replace(near.getName() + "\", \"" + far.getName(), "Signal 1999")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Signal 1998\""), model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+
+        Accessory exit = model.getAccessoryByName("Signal 1999");
+
+        assertNotNull(exit, "the exit guard's accessory was not created, so the run never throws it");
+        assertNotNull(model.getAccessoryByName("Signal 1998"), "the entry guard's accessory was not created");
+
+        layout.getPoint("PLATFORM").setLocomotive(model.getLocByName(model.getLocList().get(0)));
+
+        try
+        {
+            layout.refreshAllProtectingSignals();
+
+            assertTrue(exit.isSwitched(), "the created exit guard was not thrown over the occupied platform");
+        }
+        finally
+        {
+            layout.getPoint("PLATFORM").setLocomotive(null);
+        }
+    }
+
+    /**
+     * A guard name the program cannot read, from a file written by hand, is logged and left out; the configuration
+     * stays valid and the readable guard is kept, as before D380.
+     *
+     * MUTATION: in `Layout`'s `guards`, rethrow instead of logging and the layout is invalid.
+     */
+    @Test
+    public void testAGuardNameThatDoesNotParseIsLeftOutAndTheLayoutStaysValid() throws Exception
+    {
+        Layout layout = Layout.fromJSON(twoSignalLayout().replace("\"" + far.getName() + "\"", "\"Semaphore North\"")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Semaphore South\""), model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+        assertEquals(layout.getPoint("PLATFORM").getProtectingSignals(), Arrays.asList(near.getName()),
+            "the readable guard was not kept, or the unreadable one was");
+        assertTrue(layout.getPoint("APPROACH").getEntrySignals().isEmpty(), "the unreadable entry guard was kept");
     }
 
     // ------------------------------------------------------------------------------------ FR-096: the entry guard
@@ -702,6 +823,104 @@ public class testBothProtectingSignalsAreThrown
         {
             layout.getPoint("EG B").setLocomotive(null);
             layout.getPoint("EG A").setLocomotive(null);
+        }
+    }
+
+    /**
+     * A train arriving on a railway retired since its last check throws neither the entry guard of its destination nor
+     * the protecting signal of the platform it left: both would be set from a railway no longer in use, over platforms
+     * the new one may hold.  Retired by the arrival's own repaint callback, which runs after that check.
+     *
+     * MUTATION: in `Layout.throwEntryGuard`, take out `|| !this.isCurrentLayout()`.  And: the same in
+     * `Layout.refreshProtectingSignal`.
+     */
+    @Test
+    public void testARailwayRetiredAsATrainArrivesThrowsNoSignal() throws Exception
+    {
+        Layout layout = entryGuardLine();
+        Point arrival = layout.getPoint("EG B");
+
+        arrival.setEntrySignals(Arrays.asList(far.getName()));
+        layout.getPoint("EG A").setProtectingSignal(near.getName());
+
+        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+
+        assertTrue(layout.moveLocomotive(loc.getName(), "EG A", false), "precondition - the train must start at A");
+
+        final java.util.concurrent.atomic.AtomicBoolean retired = new java.util.concurrent.atomic.AtomicBoolean();
+
+        layout.setCallback("retires at the arrival", (edges, l, flag) ->
+        {
+            List<Point> reached = l == null ? null : layout.getReachedMilestones(l);
+
+            if (reached != null && reached.contains(arrival) && retired.compareAndSet(false, true))
+            {
+                // The platform left held by the new railway, as far as the signal shows
+                near.setState(Accessory.accessorySetting.RED);
+                far.setState(Accessory.accessorySetting.GREEN);
+
+                Layout.retireEveryLayout();
+            }
+
+            return null;
+        });
+
+        try
+        {
+            layout.executePath(edgesAlong(layout, "EG A", "EG B"), loc, 30, null);
+
+            assertTrue(retired.get(), "precondition: the railway was not retired at the arrival");
+            assertFalse(far.isSwitched(), "a railway retired as the train arrived threw the entry guard");
+            assertTrue(near.isSwitched(), "a railway retired as the train arrived cleared a protecting signal");
+        }
+        finally
+        {
+            arrival.setLocomotive(null);
+            layout.getPoint("EG A").setLocomotive(null);
+
+            near.setState(Accessory.accessorySetting.GREEN);
+            far.setState(Accessory.accessorySetting.GREEN);
+        }
+    }
+
+    /**
+     * A railway retired before a path is locked commands no switch: the lock's own monitor asks again, as the check
+     * before it can be stale.
+     *
+     * MUTATION: in `Layout.configureAndLockPath`, take out the `isCurrentLayout()` return inside the monitor.
+     */
+    @Test
+    public void testARetiredRailwayCommandsNothingAsItLocks() throws Exception
+    {
+        clearFeedbacks("47467", "47468");
+
+        Layout layout = instantLayout();
+
+        layout.createPoint("RT A", true, "47467");
+        layout.createPoint("RT B", true, "47468");
+
+        List<Edge> path = createEdgesAlong(layout, "RT A", "RT B");
+
+        path.get(0).addConfigCommand(near.getName(), Accessory.accessorySetting.RED);
+
+        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+
+        assertTrue(layout.moveLocomotive(loc.getName(), "RT A", false), "precondition - the train must start at A");
+
+        near.setState(Accessory.accessorySetting.GREEN);
+
+        try
+        {
+            Layout.retireEveryLayout();
+
+            assertFalse(layout.configureAndLockPath(path, loc), "a retired railway locked a path");
+            assertFalse(near.isSwitched(), "a retired railway commanded its path's switch");
+        }
+        finally
+        {
+            layout.getPoint("RT A").setLocomotive(null);
+
+            near.setState(Accessory.accessorySetting.GREEN);
         }
     }
 
@@ -771,6 +990,8 @@ public class testBothProtectingSignalsAreThrown
 
         assertTrue(layout.getPoint("TWO").getProtectingSignals().isEmpty(),
             "the entry guard was read into the protecting signals - two lists that are thrown at different moments");
+        assertFalse(layout.getPoint("TWO").toJSON().has("protectingSignal"),
+            "a point with no protecting signal wrote an empty list of them");
     }
 
     /** A line A - B - C, this class's own feedbacks 47461-47463, simulated and with no delays. */
@@ -991,6 +1212,60 @@ public class testBothProtectingSignalsAreThrown
 
             layout.getPoint("TX B").setLocomotive(null);
             layout.getPoint("TX T").setLocomotive(null);
+        }
+    }
+
+    /**
+     * A station reached from both ends, `near` at its west end and `far` at its east, both its exit guards: a train
+     * arriving from the east passes `far` on GREEN, held by its route, and both are RED once it stands there (twoside).
+     *
+     * MUTATION: drop the refresh once the arrival lets go of its route, and this fails.
+     */
+    @Test
+    public void testATrainArrivingAtATwoEndedStationPassesItsFarExitGuardOnGreen() throws Exception
+    {
+        clearFeedbacks("47502", "47503");
+
+        final Layout layout = instantLayout();
+
+        layout.createPoint("TE M", true, "47502");
+        layout.createPoint("TE E", true, "47503");
+        layout.getPoint("TE M").setProtectingSignals(Arrays.asList(near.getName(), far.getName()));
+        layout.createEdge("TE E", "TE M").addConfigCommand(far.getName(), Accessory.accessorySetting.GREEN);
+
+        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive.locDirection facing = loc.getDirection();
+        final String[] read = {"not read"};
+
+        assertTrue(layout.moveLocomotive(loc.getName(), "TE E", false), "precondition - the train must start east");
+
+        near.setState(Accessory.accessorySetting.RED);
+        far.setState(Accessory.accessorySetting.RED);
+
+        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        {
+            // Asked again while the route holds its edges, as another train's change would
+            layout.refreshAllProtectingSignals();
+
+            read[0] = aspects() + (Boolean.FALSE.equals(layout.getActiveAccSettings().get(far)) ? ", far held" : "");
+        });
+
+        try
+        {
+            assertTrue(layout.executePath(edgesAlong(layout, "TE E", "TE M"), loc, 30, null), "the arrival did not complete");
+            assertEquals(layout.getPoint("TE M").getCurrentLocomotive(), loc, "precondition - the train must stand there");
+
+            assertEquals(read[0], "near RED, far GREEN, far held", "a train arriving at a station from the east did not"
+                + " pass the station's east exit guard GREEN, held by its route");
+            assertEquals(aspects(), "near RED, far RED", "a train standing at a station it arrived at from the east left"
+                + " an exit guard GREEN over it");
+        }
+        finally
+        {
+            loc.setCallback(Layout.CB_ROUTE_START, startWas);
+            loc.setDirection(facing);
+
+            for (String point : Arrays.asList("TE M", "TE E")) layout.getPoint(point).setLocomotive(null);
         }
     }
 

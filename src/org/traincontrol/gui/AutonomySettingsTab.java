@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import javax.swing.GroupLayout;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -124,10 +125,28 @@ final class AutonomySettingsTab
         }
     }
 
+    /** A setting written to the railway from its control's value, refused as a `Setting` is. */
+    private interface ValueSetting<T>
+    {
+        void write(Layout auto, T value) throws Exception;
+    }
+
+    /** A slider, let go: `letGo` writing its value. */
+    private void letGo(MouseEvent evt, JSlider slider, ValueSetting<Integer> setting)
+    {
+        letGo(evt, () -> setting.write(this.ui.getModel().getAutoLayout(), slider.getValue()));
+    }
+
+    /** A box, let go: `letGo` writing whether it is ticked. */
+    private void letGo(MouseEvent evt, JCheckBox box, ValueSetting<Boolean> setting)
+    {
+        letGo(evt, () -> setting.write(this.ui.getModel().getAutoLayout(), box.isSelected()));
+    }
+
     /** The trains-at-once slider, let go. */
     void maxActiveTrainsMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setMaxActiveTrains(this.ui.maxActiveTrains().getValue()));
+        letGo(evt, ui.maxActiveTrains(), Layout::setMaxActiveTrains);
     }
 
     /** The maximum latency slider, let go. */
@@ -143,15 +162,13 @@ final class AutonomySettingsTab
     /** The functions-on-departure box, let go. */
     void turnOnFunctionsOnDepartureMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setTurnOnFunctionsOnDeparture(this.ui.turnOnFunctionsOnDeparture().isSelected()));
+        letGo(evt, ui.turnOnFunctionsOnDeparture(), Layout::setTurnOnFunctionsOnDeparture);
     }
 
     /** The functions-off-on-arrival box, let go. */
     void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setTurnOffFunctionsOnArrival(this.ui.turnOffFunctionsOnArrival().isSelected()));
+        letGo(evt, ui.turnOffFunctionsOnArrival(), Layout::setTurnOffFunctionsOnArrival);
     }
 
     /**
@@ -185,33 +202,31 @@ final class AutonomySettingsTab
     /** The pre-arrival speed reduction slider, let go. */
     void preArrivalSpeedReductionMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setPreArrivalSpeedReduction(Double.valueOf(this.ui.preArrivalSpeedReduction().getValue()) / 100));
+        letGo(evt, ui.preArrivalSpeedReduction(), (auto, v) -> auto.setPreArrivalSpeedReduction(v / 100.0));
     }
 
     /** The default speed slider, let go. */
     void defaultLocSpeedMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setDefaultLocSpeed(this.ui.defaultLocSpeed().getValue()));
+        letGo(evt, ui.defaultLocSpeed(), Layout::setDefaultLocSpeed);
     }
 
     /** The maximum delay slider, let go. */
     void maxDelayMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setMaxDelay(this.ui.maxDelay().getValue()));
+        letGo(evt, ui.maxDelay(), Layout::setMaxDelay);
     }
 
     /** The inactive-minutes slider, let go. */
     void maxLocInactiveSecondsMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout()
-            .setMaxLocInactiveSeconds(this.ui.maxLocInactiveSeconds().getValue() * 60));
+        letGo(evt, ui.maxLocInactiveSeconds(), (auto, v) -> auto.setMaxLocInactiveSeconds(v * 60));
     }
 
     /** The minimum delay slider, let go. */
     void minDelayMouseReleased(MouseEvent evt)
     {
-        letGo(evt, () -> this.ui.getModel().getAutoLayout().setMinDelay(this.ui.minDelay().getValue()));
+        letGo(evt, ui.minDelay(), Layout::setMinDelay);
     }
 
     /**

@@ -8,10 +8,12 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JDialog;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.UIManager;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -39,16 +41,35 @@ final class EditorPrompts
     {
         Object current = editor.session.getPointProperty(tile, key);
 
+        // An input dialog whose field takes at most 5 digits or Any, so a "-" or a letter cannot be typed (MT-1178).
         // I18n.f, not t: two of these prompts name the point they are about, and I18n.t does no substitution.
-        String entered = JOptionPane.showInputDialog(editor.owner(),
-            I18n.f(promptKey, editor.describeTile(tile)),
-            current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        JOptionPane pane = new JOptionPane(I18n.f(promptKey, editor.describeTile(tile)), JOptionPane.QUESTION_MESSAGE,
+            JOptionPane.OK_CANCEL_OPTION);
+        pane.setWantsInput(true);
+        JTextField field = fieldOf(pane);
+        field.setDocument(AutonomyEditorPanel.digitsOnlyDocument(I18n.t(ANY)));
+        AutonomyEditorPanel.showAsIs(field, current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        pane.selectInitialValue();
+        JDialog dialog = pane.createDialog(editor.owner(), UIManager.getString("OptionPane.inputDialogTitle"));
+        dialog.setVisible(true);
+        dialog.dispose();
+        if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(pane.getValue())) return;
 
-        if (entered == null) return;
-
-        String refused = applyNumber(tile, key, entered, unset);
+        String refused = applyNumber(tile, key, String.valueOf(pane.getInputValue()), unset);
 
         if (refused != null) JOptionPane.showMessageDialog(editor.owner(), refused);
+    }
+
+    /** The text field an input dialog made. */
+    private static JTextField fieldOf(java.awt.Container parent)
+    {
+        for (java.awt.Component c : parent.getComponents())
+        {
+            if (c instanceof JTextField) return (JTextField) c;
+            JTextField inside = c instanceof java.awt.Container ? fieldOf((java.awt.Container) c) : null;
+            if (inside != null) return inside;
+        }
+        return null;
     }
 
     /**
@@ -62,11 +83,9 @@ final class EditorPrompts
             int value = Integer.parseInt(("maxTrainLength".equals(key) ? lengthTyped(entered) : entered).trim());
 
             // Refused before it is written, rather than by the layer that loads it.
-            String refused = AutonomyEditorPanel.whyNotThisNumber(key, value);
+            String refused = editor.session.setPointNumber(tile, key, value, unset);
 
             if (refused != null) return refused;
-
-            editor.session.setPointProperty(tile, key, value == unset ? null : value);
         }
         catch (NumberFormatException e)
         {
@@ -249,8 +268,9 @@ final class EditorPrompts
 
         int chose = java.util.Arrays.asList(answers).indexOf(pane.getValue());
 
-        // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing.
-        if (chose != 0 && chose != 1) return;
+        // Anything that is not one of the two doing answers - Cancel, Escape, the close box - changes nothing; nor do
+        // they once a run has begun while the list was open.
+        if (chose != 0 && chose != 1 || editor.refusedWhileRunning(editor.stationWindows.openOn(station))) return;
 
         List<TileKey> chosen = new ArrayList<>();
 
@@ -285,8 +305,7 @@ final class EditorPrompts
 
     /**
      * Asks which locomotives are on a square's one list (FR-111), or on one cell of its grid per side (FR-260), as a
-     * multi-select list rather than typed names: a name that does not match the roster exactly would silently do
-     * nothing.  OK puts the list in force under `which`.
+     * multi-select list, as a typed name off the roster would do nothing.  OK puts the list in force under `which`.
      *
      * @param tile the square
      * @param side the cell's side, or null for the one list
@@ -337,14 +356,15 @@ final class EditorPrompts
                 editor.describeTile(tile));
 
         if (JOptionPane.showConfirmDialog(editor.owner(), new JScrollPane(list), title,
-            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION
+            || editor.refusedWhileRunning())
         {
             return false;
         }
 
         List<String> picked = list.getSelectedValuesList();
 
-        if (!through && !homeMayBeBroken(tile, picked, which)) return false;
+        if (!through && !homeMayBeBroken(tile, picked, which) || editor.refusedWhileRunning()) return false;
 
         if (side == null) editor.session.setWhichTrains(tile, which, picked);
         else editor.session.setWhichTrains(tile, side, through, which, picked);
@@ -364,7 +384,7 @@ final class EditorPrompts
     boolean homeMayBeBroken(TileKey tile, List<String> chosen,
         AutonomySession.WhichTrains which)
     {
-        String broken = AutonomyEditorPanel.homeBrokenBy(editor.homeOf(tile), chosen,
+        String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.getHome(tile), chosen,
             which == AutonomySession.WhichTrains.WHITELIST);
 
         return broken == null || JOptionPane.showOptionDialog(editor.owner(),
@@ -375,31 +395,14 @@ final class EditorPrompts
     }
 
     /**
-     * Sets the length of the square under the pointer, from outside this panel (FR-066): Control+E, the key handler
-     * living in `LayoutEditor`.  It asks `offersALength`, the menu's own question, and writes where the menu writes
-     * (`leaderOf(tile)`), so a key cannot measure a run through both doors and count it twice; where the menu offers
-     * nothing it says a sentence (MT-313).
+     * Sets the length of the square under the pointer (FR-066): Control+E, from `LayoutEditor`.  It asks the menu's
+     * question (`offersALength`) and writes where the menu writes, so a run is never measured twice (MT-313).
      *
      * @param tile the square to measure, ignored when null
      */
     void promptLengthFor(TileKey tile)
     {
-        // NOT WHILE A RUN HOLDS THE SETUP - see `heldByARun`
-        if (editor.heldByARun()) return;
-
-        // A GESTURE IN PROGRESS IS PUT DOWN FIRST, as the right-click menu and Control+N do.
-        editor.cancelPendingGesture();
-
-        if (!editor.offersALength(tile))
-        {
-            if (tile != null && editor.session != null && editor.session.getGraph() != null)
-            {
-                editor.say(editor.hint, editor.isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
-                    : I18n.t("autosetup.ui.infoNothingToMeasureHere"));
-            }
-
-            return;
-        }
+        if (!editor.keyActsOn(tile, editor::offersALength, "autosetup.ui.infoNothingToMeasureHere")) return;
 
         editor.applyLength(editor.squareTheLengthWouldGoOn(tile));
     }

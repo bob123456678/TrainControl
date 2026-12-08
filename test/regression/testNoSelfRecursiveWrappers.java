@@ -50,10 +50,7 @@ public class testNoSelfRecursiveWrappers
         for (int i = 0; i < lines.size(); i++)
         {
             String declaration = lines.get(i).trim();
-
-            if (!declaration.startsWith("public ") || !declaration.contains("(")) continue;
-
-            String name = nameOf(declaration);
+            String name = publicNameOf(declaration);
 
             if (name == null || !forwardsToTheModel(lines, name)) continue;
 
@@ -122,8 +119,6 @@ public class testNoSelfRecursiveWrappers
         { "prompts", "src/org/traincontrol/gui/autonomyeditor/EditorPrompts.java", "EditorPrompts", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
         { "signalPairing", "src/org/traincontrol/gui/autonomyeditor/EditorSignals.java", "EditorSignals", AUTONOMY_EDITOR,
-            "AutonomyEditorPanel", "editor." },
-        { "massAssignment", "src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java", "EditorMassAssign", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
         { "whyAnswers", "src/org/traincontrol/gui/autonomyeditor/EditorWhy.java", "EditorWhy", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
@@ -384,11 +379,7 @@ public class testNoSelfRecursiveWrappers
 
         for (int i = 0; i < lines.size(); i++)
         {
-            String declaration = lines.get(i).trim();
-
-            if (!declaration.startsWith("public ") || !declaration.contains("(")) continue;
-
-            String name = nameOf(declaration);
+            String name = publicNameOf(lines.get(i).trim());
 
             if (name == null) continue;
 
@@ -570,7 +561,7 @@ public class testNoSelfRecursiveWrappers
                 + " checks nothing");
         }
 
-        assertEquals(rows, 5, "the panel is expected to hand to five helpers");
+        assertEquals(rows, 4, "the panel is expected to hand to four helpers");
     }
 
     /**
@@ -789,6 +780,12 @@ public class testNoSelfRecursiveWrappers
         }
 
         return body;
+    }
+
+    /** The method name from a public declaration line, or null when the line is not one. */
+    private static String publicNameOf(String declaration)
+    {
+        return declaration.startsWith("public ") && declaration.contains("(") ? nameOf(declaration) : null;
     }
 
     /**

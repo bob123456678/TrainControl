@@ -50,6 +50,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.StandingRules;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.StationBoxes;
+import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -58,6 +60,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.InfoMark;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
@@ -92,6 +95,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private int row;
     /** Rows from the first heading down are a heading's rows; Trains can pass through has rows only per side. */
     private boolean underHeading;
+    /** A pencil from the track diagram has put the editor on its way. */
+    boolean handedOver;
     private JSeparator throughLine;
 
     /** The form's width once locked, for a line across it. */
@@ -131,6 +136,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
     /** Whether the last pack was for several squares; the width is kept only while that stays so. */
     private Boolean packedSeveral;
+    /** The width the window fitted at, the least a drag may leave it, so the form is never cut (D400). */
+    private volatile int leastWidth;
 
     /** Each row's (i), by the row's name, whose flyover follows the value. */
     private final Map<String, JLabel> marks = new LinkedHashMap<>();
@@ -146,7 +153,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
     private final JCheckBox stops = sectionBox("station.stops", "autosetup.ui.stationSectionStop");
     private final JCheckBox fullAutonomy = box("station.fullAutonomy", "autosetup.ui.stationMayChoose");
-    private final JTextField maxLength = field("station.maxLength", 5);
+    private final JTextField maxLength = styled(new JTextField(AutonomyEditorPanel.digitsOnlyDocument(
+        I18n.t(EditorPrompts.ANY)), null, 5), "station.maxLength", REGULAR);
     private final JPanel arrivals = new RoomyPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JLabel exitGuard = setting("station.exitGuard");
     private final JLabel entryGuard = setting("station.entryGuard");
@@ -210,7 +218,11 @@ public final class StationSettingsWindow extends StationWindowBase
     private final List<JComponent> throughSection = new ArrayList<>();
     private final List<JComponent> otherControls = new ArrayList<>();
 
-    private final StationMatrixPanel matrix = new StationMatrixPanel();
+    /** Information for's pencil and X (FR-325). */
+    private final JButton trainsFor = flat("station.trainsForPick", "autosetup.ui.stationInfoPick");
+    private final JButton trainsForBack = cross("station.trainsForBack");
+
+    private final StationMatrixPanel matrix = new StationMatrixPanel(trainsFor, trainsForBack);
 
     private final StationPicture picture = new StationPicture();
 
@@ -226,6 +238,9 @@ public final class StationSettingsWindow extends StationWindowBase
         super(editor, owner);
         form.setName("station.form");
 
+        trainsForBack.setToolTipText(I18n.t("autosetup.ui.stationInfoBack"));
+        trainsFor.addActionListener(e -> pickTrains());
+        trainsForBack.addActionListener(e -> trainsFor(new ArrayList<>()));
         buildForm();
 
         lockTheWidth();
@@ -450,13 +465,17 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         int kept = isVisible() && Boolean.valueOf(isSeveral()).equals(packedSeveral) ? getWidth() : 0;
 
-        // A stale least height would hold the window taller than it now asks
+        // A stale least size would hold the window taller or wider than it now asks
+        if (kept == 0) leastWidth = 0;
         holdTheHeight(AutonomyEditorPanel.screenOf(this));
         super.pack();
-
         packedSeveral = isSeveral();
-
         if (kept > 0) setSize(kept, getHeight());
+        else
+        {
+            leastWidth = getWidth();
+            holdTheHeight(AutonomyEditorPanel.screenOf(this));
+        }
     }
 
     /** Re-measured on every layout, so the least height follows whatever comes or goes. */
@@ -476,11 +495,12 @@ public final class StationSettingsWindow extends StationWindowBase
         return pane;
     }
 
-    /** A drag stops at the layout's least height, so the picture is never cut, but `usable` caps it (D262). */
+    /** A drag stops at the least width and the layout's least height, so nothing is cut, but `usable` caps both (D262). */
     void holdTheHeight(java.awt.Rectangle usable)
     {
-        int least = Math.min(getLayout().minimumLayoutSize(this).height, usable.height);
-        if (!isMinimumSizeSet() || getMinimumSize().height != least) setMinimumSize(new Dimension(0, least));
+        Dimension least = new Dimension(Math.min(leastWidth, usable.width),
+            Math.min(getLayout().minimumLayoutSize(this).height, usable.height));
+        if (!isMinimumSizeSet() || !getMinimumSize().equals(least)) setMinimumSize(least);
     }
 
     /** A picked square that has gone (its page left out, say) is dropped from the picks; the window goes with the last. */
@@ -499,7 +519,6 @@ public final class StationSettingsWindow extends StationWindowBase
         if (!isSeveral() || left.isEmpty())
         {
             editor.keepOnlyTheseStationPicks(left);
-
             return false;
         }
 
@@ -621,7 +640,6 @@ public final class StationSettingsWindow extends StationWindowBase
             if (!reading) act(() ->
             {
                 for (TileKey each : targets()) editor.session.setAutoDestination(each, fullAutonomy.isSelected());
-
                 return true;
             });
         });
@@ -630,7 +648,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         typedRow("autosetup.ui.stationMaxLength", "maxLength", maxLength, leftAligned(lengthArrows), stopSection,
             each -> EditorPrompts.lengthShown(editor.number(each, "maxTrainLength", 0)),
-            (each, typed) -> editor.applyNumber(each, "maxTrainLength", typed, 0));
+            (each, typed) -> editor.prompts.applyNumber(each, "maxTrainLength", typed, 0));
         stopSection.add(lengthArrows);
         mixedMarks.get(maxLength).setToolTipText(mixedTip(LENGTH_BLANK));
 
@@ -699,7 +717,7 @@ public final class StationSettingsWindow extends StationWindowBase
         speedRow.add(new JLabel("%"));
 
         typedRow("autosetup.ui.stationSpeed", "speed", speed, speedRow, otherControls,
-            each -> String.valueOf(editor.percent(each)), (each, typed) -> editor.applyPercent(each, typed));
+            each -> String.valueOf(editor.session.getSpeedPercent(each)), (each, typed) -> editor.applyPercent(each, typed));
 
         whichAll.addActionListener(e -> pressWhich(WhichTrains.ALL));
         whichBlack.addActionListener(e -> pressWhich(WhichTrains.BLACKLIST));
@@ -754,7 +772,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         JButton unavailableChoose = flat("station.unavailableChoose", "autosetup.ui.stationChoose");
 
-        unavailableChoose.addActionListener(e -> actAlone(() -> editor.promptBlockingPoints(tile)));
+        unavailableChoose.addActionListener(e -> pressPencil(() -> editor.prompts.promptBlockingPoints(tile)));
 
         rowOf("autosetup.ui.stationUnavailable", "unavailable", fitted(unavailable, withReset(unavailableChoose,
             unavailableReset, otherControls)), null, otherControls);
@@ -842,7 +860,7 @@ public final class StationSettingsWindow extends StationWindowBase
         Function<TileKey, String> stored, String property, String blankKey)
     {
         typedRow(labelKey, markName, part, leftAligned(part), section, stored,
-            (each, typed) -> editor.applyNumber(each, property, blankIsZero(typed), 0));
+            (each, typed) -> editor.prompts.applyNumber(each, property, blankIsZero(typed), 0));
 
         mixedMarks.get(part).setToolTipText(mixedTip(blankKey));
     }
@@ -1139,21 +1157,29 @@ public final class StationSettingsWindow extends StationWindowBase
     }
 
     /** A pencil with no border until hovered, as the route editor's strip; what it does is in its tooltip. */
-    private static JButton flat(String partName, String tipKey)
+    private JButton flat(String partName, String tipKey)
     {
         return flat(partName, tipKey, RowIcons.pencil(16), RowIcons.pencil(16, GRAY_ICON));
     }
 
     /** The X that resets a pencil's choice, drawn as the pencil is. */
-    private static JButton cross(String partName)
+    private JButton cross(String partName)
     {
         return flat(partName, "autosetup.ui.stationReset", RowIcons.cross(16),
             new javax.swing.ImageIcon(grayed(RowIcons.cross(16), 16, 16)));
     }
 
-    private static JButton flat(String partName, String tipKey, javax.swing.Icon icon, javax.swing.Icon grayIcon)
+    private JButton flat(String partName, String tipKey, javax.swing.Icon icon, javax.swing.Icon grayIcon)
     {
-        JButton out = new JButton(icon);
+        JButton out = new JButton(icon)
+        {
+            // Grayed by a run or an open editor, it says why, as the strip does
+            @Override
+            public String getToolTipText()
+            {
+                return isEnabled() || held == null ? super.getToolTipText() : held;
+            }
+        };
 
         out.setDisabledIcon(grayIcon);
         out.setCursor(HandPointer.cursor());
@@ -1221,7 +1247,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private Object lengthStep(int by)
     {
         long next = maxLength.getText().trim().isEmpty() ? 0 : (long) lengthNow() + by;
-
         return next > Integer.MAX_VALUE ? null : (int) Math.max(next, 0);
     }
 
@@ -1254,8 +1279,7 @@ public final class StationSettingsWindow extends StationWindowBase
             // Several squares' names, shown, are not a value to put back
             if (!part.isEditable()) return;
 
-            part.setText(shown(part));
-
+            AutonomyEditorPanel.showAsIs(part, shown(part));
             showProblem(part, null);
         }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_FOCUSED);
     }
@@ -1264,7 +1288,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private String shown(JTextField part)
     {
         String common = agreed(storedValues.get(part));
-
         return common == null ? "" : common;
     }
 
@@ -1303,7 +1326,6 @@ public final class StationSettingsWindow extends StationWindowBase
         actOnEach(each -> true, each ->
         {
             refused[0] = typedDoors.get(part).apply(each, typed);
-
             return refused[0] == null;
         }, false);
 
@@ -1409,7 +1431,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private String nameInStore(TileKey square)
     {
         String stored = editor.session.getStore().getPointName(square);
-
         return stored == null ? "" : stored;
     }
 
@@ -1496,8 +1517,8 @@ public final class StationSettingsWindow extends StationWindowBase
         {
             fillArrivals(boxes.stops && !readOnly);
 
-            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getProtectingSignals(tile), true);
-            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getEntrySignals(tile), false);
+            fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getGuards(tile, false), true);
+            fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getGuards(tile, true), false);
 
             fillHome();
 
@@ -1520,7 +1541,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         showTyped(speed);
 
-        Integer pace = agreed(editor::percent);
+        Integer pace = agreed(session::getSpeedPercent);
 
         fly("speed", pace == null ? mixedTip() : StationFlyovers.speed(pace));
 
@@ -1633,7 +1654,6 @@ public final class StationSettingsWindow extends StationWindowBase
     private static String mixedTip(String blankKey)
     {
         String said = I18n.t("autosetup.ui.stationMixedTip");
-
         return AutonomyEditorPanel.wrapped(blankKey == null ? said : said + "  " + I18n.t(blankKey));
     }
 
@@ -1646,7 +1666,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** A value read from the setup, except over a field showing a refusal, which keeps what was typed. */
     private void keepTyping(JTextField part, String stored)
     {
-        if (!problems.get(part).isVisible()) part.setText(stored);
+        if (!problems.get(part).isVisible()) AutonomyEditorPanel.showAsIs(part, stored);
     }
 
     private static void enable(List<JComponent> parts, boolean on)
@@ -1737,18 +1757,22 @@ public final class StationSettingsWindow extends StationWindowBase
         return allow;
     }
 
-    private void fillGuard(JLabel shown, JButton reset, String markName, List<TileKey> signals, boolean exit)
+    private void fillGuard(JLabel shown, JButton reset, String markName, List<AutonomyCompanionStore.GuardSignal> signals,
+        boolean exit)
     {
         String addresses = signals.isEmpty() ? null : editor.signalAddresses(signals);
-
+        List<String> rows = new ArrayList<>();
+        for (AutonomyCompanionStore.GuardSignal one : signals) rows.add(editor.signalPairing.describe(one, tile));
         shown.setText(addresses == null ? noneShown : addresses);
+        // Where each is, on every page or none (FR-326)
+        shown.setToolTipText(rows.isEmpty() ? null : String.join("; ", rows));
         reset.setVisible(addresses != null);
         fly(markName, exit ? StationFlyovers.exitGuard(addresses) : StationFlyovers.entryGuard(addresses));
     }
 
     private void fillHome()
     {
-        String current = editor.homeOf(tile);
+        String current = editor.session.getHome(tile);
 
         List<String> names = AutonomyEditorPanel.homeChoices(I18n.t("autosetup.ui.labelNone"), editor.placedLocomotives(), current);
 
@@ -1903,18 +1927,25 @@ public final class StationSettingsWindow extends StationWindowBase
         actOnEach(each ->
         {
             StationBoxes now = StationBoxes.of(editor.session, each);
-
             return editor.setUsage(each, pressed == stops ? wanted : now.stops, pressed == runsThrough ? wanted : now.runsThrough);
         });
     }
 
     private void pressGuard(AutonomyEditorPanel.Guard guard)
     {
-        // The track diagram has no grid to click a signal on: the editor opens at this square
-        actAlone(() ->
+        final TileKey at = tile;
+        // The track diagram has no grid to click a signal on: the editor opens on this station, its guard window on top
+        pressPencil(() ->
         {
-            if (!editor.needsTheGrid(tile)) editor.pairGuardSignals(guard, tile);
+            java.util.function.Consumer<AutonomyEditorPanel> pair = panel -> panel.signalPairing.pairGuardSignals(guard, at);
+            if (!editor.handedToTheEditor(at, pair)) pair.accept(editor);
         });
+    }
+
+    /** A pencil's press; a second one while this window's hand-over has the editor opening or open does nothing. */
+    void pressPencil(Runnable door)
+    {
+        if (!handedOver || !editor.parentWindow().anEditorIsOpenOrOnItsWay()) actAlone(door);
     }
 
     private void pressHome()
@@ -1922,7 +1953,7 @@ public final class StationSettingsWindow extends StationWindowBase
         final String chosen = (String) home.getSelectedItem();
         final String picked = home.getSelectedIndex() <= 0 ? null : chosen;
 
-        if (Objects.equals(picked, editor.homeOf(tile))) return;
+        if (Objects.equals(picked, editor.session.getHome(tile))) return;
 
         act(() -> { editor.applyHome(tile, picked); return true; });
     }
@@ -1948,14 +1979,15 @@ public final class StationSettingsWindow extends StationWindowBase
         // column the one list does not stand for, and the strip says so (FR-260)
         boolean whole = actOnEach(each -> bySide.contains(each) || which != session.getWhichTrains(each),
             each -> which != WhichTrains.ALL && session.getTrainList(each).isEmpty()
-                ? editor.promptTrainList(each, null, false, which) : editor.setWhichTrains(each, null, false, which));
+                ? editor.prompts.promptTrainList(each, null, false, which)
+                : editor.setWhichTrains(each, null, false, which));
         if (whole && !bySide.isEmpty()) sayOnTheStrip(I18n.f("autosetup.ui.stationWhichKeptSides", namesOf(bySide)));
     }
 
     private void pressChoose()
     {
         final WhichTrains which = editor.session.getWhichTrains(tile);
-        act(() -> editor.promptTrainList(tile, null, false, which));
+        act(() -> editor.prompts.promptTrainList(tile, null, false, which));
     }
 
     /** Ticked shows the lists per side, writing nothing; unticked, lists that differ are put to the line's X first. */
@@ -1975,7 +2007,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private void pressCell(TilePorts.Side side, boolean through, WhichTrains which)
     {
         act(() -> which != WhichTrains.ALL && editor.session.getTrainList(tile, side, through).isEmpty()
-            ? editor.promptTrainList(tile, side, through, which) : editor.setWhichTrains(tile, side, through, which));
+            ? editor.prompts.promptTrainList(tile, side, through, which)
+            : editor.setWhichTrains(tile, side, through, which));
     }
 
     /** The one row's radios and pencil, or while set per side, its line and the rows per side; one station only. */
@@ -2032,7 +2065,7 @@ public final class StationSettingsWindow extends StationWindowBase
         pencil.addActionListener(e ->
         {
             WhichTrains now = editor.session.getWhichTrains(tile, side, through);
-            act(() -> editor.promptTrainList(tile, side, through, now));
+            act(() -> editor.prompts.promptTrainList(tile, side, through, now));
         });
         controls.add(choice);
         controls.add(Box.createHorizontalStrut(4));
@@ -2216,19 +2249,33 @@ public final class StationSettingsWindow extends StationWindowBase
         final Layout railway = editor.builtRailway();
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
         final String error = editor.whyTheSetupStopsThisSquare(tile);
+        matrix.keepRoomFor(error != null || railway == null ? Collections.<StandingRules.Row, Integer>emptyMap() : railway.standingLinesAt(copies));
         final String stuck = editor.whyTrainsCannotLeave(tile);
+        final List<org.traincontrol.base.Locomotive> trains = new ArrayList<>();
+        final List<String> named = new ArrayList<>();
+        for (String name : matrix.chosen())
+        {
+            if (editor.modelTrain(name) != null) trains.add(editor.modelTrain(name));
+            if (editor.modelTrain(name) != null) named.add(name);
+        }
+        // A train renamed or deleted meanwhile leaves the line, which says whom the table answers for
+        if (named.size() < matrix.chosen().size()) matrix.choose(named);
 
         editor.offTheEventThread(() ->
         {
+            StandingRules general = null;
             StandingRules answer = null;
 
             try
             {
-                answer = error == null && railway != null ? railway.standingRulesAt(copies) : null;
+                // The picture always shows any train (D339); the table, the trains chosen
+                general = error == null && railway != null ? railway.standingRulesAt(copies) : null;
+                answer = general == null || trains.isEmpty() ? general : railway.standingRulesAt(copies, trains);
             }
             finally
             {
                 final StandingRules rules = answer;
+                final StandingRules anyTrain = general;
 
                 SwingUtilities.invokeLater(() ->
                 {
@@ -2239,7 +2286,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
                     matrix.show(rules, shown, stuck);
 
-                    shownRules = error == null ? rules : null;
+                    shownRules = error == null ? anyTrain : null;
 
                     picture.showWays(shownRules);
 
@@ -2249,6 +2296,29 @@ public final class StationSettingsWindow extends StationWindowBase
                 });
             }
         });
+    }
+
+    /** Information for's pencil (FR-325): the trains the table answers for, picked in a window beside the table. */
+    private void pickTrains()
+    {
+        List<String> picked = new ChosenTrainsPicker(editor.placedLocomotives(), editor.allLocomotives(),
+            matrix.chosen()).ask(this, this::besideTheTable);
+        if (picked != null) trainsFor(picked);
+    }
+
+    private void trainsFor(List<String> trains)
+    {
+        matrix.choose(trains);
+        askTheRailway();
+    }
+
+    /** Left of the table, its top level with the Information for line, on the screen's usable area (D386). */
+    private java.awt.Point besideTheTable(Dimension size)
+    {
+        java.awt.GraphicsConfiguration screen = getGraphicsConfiguration();
+        return ChosenTrainsPicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
+            new java.awt.Point(matrix.getLocationOnScreen().x - 16 - size.width,
+                matrix.informationLine().getLocationOnScreen().y), size);
     }
 
     // ------------------------------------------------------------------------------------------------- for tests
@@ -2307,7 +2377,6 @@ public final class StationSettingsWindow extends StationWindowBase
     public String pictureMarkAtForTest(java.awt.Point at)
     {
         StationPicture.Mark mark = picture.markAtForTest(at);
-
         return mark == null ? null : keyOf(mark);
     }
 

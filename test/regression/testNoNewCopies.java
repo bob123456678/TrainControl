@@ -31,63 +31,47 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 49;
+    private static final int GROUPS_ALLOWED = 33;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
      * removes copies need not touch it.  Never raise it; `docs/tools/codesize.py` prints the figure now, to lower it to.
      */
-    private static final long TEST_COPIED_TOKENS_ALLOWED = 140156;
+    private static final long TEST_COPIED_TOKENS_ALLOWED = 137335;
 
     /** Each group: the classes holding its copies with how many each, and the tokens of its longest copy. */
     private static final String[] GROUPS = {
         "AutonomyBuilder:1,AutonomyChecks:1 (75)",
-        "AutonomyChecks:2 (63)",
         "AutonomyCompanionStore:2 (65)",
         "AutonomyCompanionStore:2 (64)",
-        "AutonomyEditorPanel:1,EditorPrompts:1 (80)",
         "AutonomyEditorPanel:2 (66)",
         "AutonomyEditorPanel:3 (98)",
         "AutonomySession:2 (76)",
         "AutonomySession:2 (70)",
-        "AutonomySession:2 (68)",
-        "AutonomySession:2 (67)",
         "AutonomySession:2 (67)",
         "AutonomySession:2 (64)",
         "AutonomySession:2 (64)",
         "AutonomySession:2 (63)",
         "AutonomySession:3 (67)",
-        "AutonomySettingsTab:2 (119)",
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
         "CS2Message:2 (242)",
-        "Conversion:2 (79)",
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
-        "HomeStaging:2 (60)",
         "Layout:1,TrainControlUI:1 (94)",
-        "LayoutDiagramComponent:2 (189)",
-        "LayoutDiagramComponent:2 (171)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",
         "LocomotiveIconCropDialog:2 (66)",
         "LocomotiveButtonSlot:1,MarklinAccessory:1,TimetablePath:1 (105)",
-        "MarklinControlStation:3 (64)",
-        "MarklinLocomotive:2 (75)",
-        "MarklinRoute:2 (85)",
         "MarklinSimpleComponent:2 (88)",
         "NodeAnd:1,NodeOr:1 (82)",
-        "NodeExpression:2 (69)",
         "RouteCommand:1,TrainControlUI:1 (130)",
         "RouteCommand:2 (105)",
-        "RouteEditorWindow:2 (65)",
         "RowIcons:2 (64)",
         "TileAnnotation:1,TileOverlay:1 (101)",
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
         "TileGraph:1,TileSelection:1 (72)",
-        "TrainControlUI:2 (225)",
         "TrainControlUI:2 (209)",
         "TrainControlUI:4 (179)", // the form-accessor runs the gui collaborators read through, lately AutonomyLifecycle
-        "TrainControlUI:2 (93)",
         "TrainControlUI:2 (81)",
         "TrainControlUI:3 (107)",
     };

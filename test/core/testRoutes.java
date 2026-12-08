@@ -2,6 +2,8 @@ package core;
 
 import java.util.LinkedList;
 import java.util.Collections;
+import java.util.concurrent.Callable;
+import static support.Fixtures.underTurkish;
 import org.traincontrol.base.RouteCommand;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_ACCESSORY;
 import static org.traincontrol.base.RouteCommand.commandType.TYPE_FUNCTION;
@@ -1341,7 +1343,392 @@ public class testRoutes
         assertEquals(MarklinAccessory.switchedToAccessorySetting(true, Accessory.accessoryType.SIGNAL), Accessory.accessorySetting.RED);
         assertEquals(MarklinAccessory.switchedToAccessorySetting(false, Accessory.accessoryType.SIGNAL), Accessory.accessorySetting.GREEN);
     }
-    
+
+    /**
+     * A typed setting is read whatever its case and spaces; anything else is no setting, and the true/false reading
+     * refuses it, naming what was typed.
+     *
+     * MUTATION: drop the `trim()` in `Accessory.stringToAccessorySetting`, or read GREEN as true in
+     * `stringAccessorySettingToSetting`, and this fails.
+     */
+    @Test
+    public void testATypedAccessorySettingIsReadAsBefore() throws Exception
+    {
+        for (Accessory.accessorySetting a : Accessory.accessorySetting.values())
+        {
+            String name = a.toString();
+            assertEquals(Accessory.stringToAccessorySetting(name), a);
+            assertEquals(Accessory.stringToAccessorySetting(" " + name.toLowerCase(java.util.Locale.ROOT) + " "), a);
+            assertEquals(Accessory.stringToAccessorySetting(name.charAt(0) + name.substring(1).toLowerCase(java.util.Locale.ROOT)), a);
+            assertEquals(Accessory.stringAccessorySettingToSetting(" " + name + " "), a == Accessory.accessorySetting.RED
+                || a == Accessory.accessorySetting.TURN, "red and turn are true, green and straight false");
+        }
+
+        assertNull(Accessory.stringToAccessorySetting(null));
+        assertNull(Accessory.stringToAccessorySetting("blah"));
+        assertNull(Accessory.stringToAccessorySetting("tur n"));
+
+        for (String bad : new String[] {null, " Blah "})
+        {
+            Exception refused = expectThrows(Exception.class, () -> Accessory.stringAccessorySettingToSetting(bad));
+            assertEquals(refused.getMessage(), org.traincontrol.util.I18n.f("acc.invalidAccessorySetting",
+                bad == null ? null : "blah"), "the refusal names what was typed, trimmed and in lower case");
+        }
+    }
+
+
+    /**
+     * Under a Turkish language setting a capital I lowercases to a dotless one, and the settings with an I in them are
+     * still read (D352).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessorySetting`, and this fails.
+     */
+    @Test
+    public void testATypedAccessorySettingIsReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (String typed : new String[] {"straight", "STRAIGHT", " Straight "})
+            {
+                assertEquals(Accessory.stringToAccessorySetting(typed), Accessory.accessorySetting.STRAIGHT, typed);
+                assertFalse(Accessory.stringAccessorySettingToSetting(typed), typed);
+            }
+
+            assertTrue(Accessory.stringAccessorySettingToSetting("TURN"));
+            return null;
+        });
+    }
+
+    /**
+     * A typed accessory type is read under a Turkish language setting (FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.stringToAccessoryType`, and this fails.
+     */
+    @Test
+    public void testATypedAccessoryTypeIsReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (String typed : new String[] {"switch", "SWITCH", " Switch "})
+            {
+                assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SWITCH, typed);
+            }
+
+            for (String typed : new String[] {"signal", "SIGNAL", " Signal "})
+            {
+                assertEquals(Accessory.stringToAccessoryType(typed), Accessory.accessoryType.SIGNAL, typed);
+            }
+            return null;
+        });
+    }
+
+    /**
+     * The custom track kinds keep their icon file names under a Turkish language setting (FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `LayoutDiagramComponent.getTypeName`, and this fails.
+     */
+    @Test
+    public void testTheCustomIconNamesAreTheSameUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (org.traincontrol.base.LayoutDiagramComponent.componentType type
+                : org.traincontrol.base.LayoutDiagramComponent.componentType.values())
+            {
+                String name = new org.traincontrol.base.LayoutDiagramComponent(type, 0, 0, 0, 0, 0, 0,
+                    Accessory.accessoryDecoderType.MM2).getTypeName();
+                assertFalse(name.contains("\u0131"), type + " got " + name);
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * A page index written in capitals keeps its page ids and blocks under a Turkish language setting (D384), and so
+     * does one with the Turkish dotless or dotted I (final316 C4).
+     *
+     * MUTATION: lowercase with the default locale in `LayoutDiagram.readLayoutIndexIds`, and this fails; the same with
+     * Locale.ROOT alone in any of the three key and block checks.
+     */
+    @Test
+    public void testACapitalizedPageIndexIsReadUnderATurkishLocale() throws Exception
+    {
+        java.io.File folder = java.nio.file.Files.createTempDirectory("turkishIndex").toFile();
+        java.io.File config = new java.io.File(folder, "config");
+        java.io.File index = new java.io.File(config, "gleisbild.cs2");
+        folder.deleteOnExit();
+        config.deleteOnExit();
+        index.deleteOnExit();
+        assertTrue(config.mkdir());
+        for (String i : new String[] {"I", "\u0131", "\u0130"})
+        {
+            java.nio.file.Files.write(index.toPath(), java.util.Arrays.asList(
+                "[gleisbild]", "VERS" + i + "ON", " .MAJOR=1", "SEITE", " ." + i + "D=7", " .NAME=Main", " .XOFFSET=2"));
+
+            underTurkish(() ->
+            {
+                String path = folder.getAbsolutePath();
+                assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexIds(path),
+                    Collections.singletonMap("Main", 7), "the page id, " + i);
+                assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexPageExtras(path),
+                    Collections.singletonMap("Main", Collections.singletonList(" .XOFFSET=2")), "the page's keys, " + i);
+                assertEquals(org.traincontrol.base.LayoutDiagram.readLayoutIndexExtras(path), Collections.emptyList(),
+                    "the blocks TrainControl writes itself are not kept as foreign ones, " + i);
+                return null;
+            });
+        }
+    }
+
+    /**
+     * Block names written in capitals are read under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase `_type` with the default locale in `CS2File.parseFile`, and this fails.
+     */
+    @Test
+    public void testCapitalizedBlockNamesAreReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            List<String> types = new ArrayList<>();
+
+            for (java.util.Map<String, String> block : CS2File.parseFile(new java.io.BufferedReader(
+                new java.io.StringReader("[gleisbild]\nARTIKEL\n .id=1\nSEITE\n .id=2\n"))))
+            {
+                types.add(block.get("_type"));
+            }
+
+            assertEquals(types, java.util.Arrays.asList("artikel", "seite"));
+            return null;
+        });
+    }
+
+    /**
+     * Route lines typed in capitals are read, and kept apart per locomotive, under a Turkish language setting (D384),
+     * also with the Turkish dotless or dotted I (final316 C4).
+     *
+     * MUTATION: lowercase with the default locale in `RouteCommand.parseLine`'s direction prefix, and this fails; the
+     * same with Locale.ROOT alone there or in `RouteCapture.identifyingFieldsOf`.
+     */
+    @Test
+    public void testCapitalizedRouteLinesAreReadUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            assertEquals(RouteCommand.fromLine("LOCDIR,Big Boy,BACKWARD", false),
+                RouteCommand.RouteCommandLocomotiveDirection("Big Boy", DIR_BACKWARD));
+            assertEquals(org.traincontrol.base.RouteCapture.filterConfigCommands("LOCDIR,A,forward\nLOCDIR,B,forward"),
+                "LOCDIR,A,forward\nLOCDIR,B,forward", "two locomotives' directions merged into one");
+            assertEquals(RouteCommand.fromLine("LOCD\u0131R,Big Boy,BACKWARD", false),
+                RouteCommand.RouteCommandLocomotiveDirection("Big Boy", DIR_BACKWARD));
+            assertEquals(org.traincontrol.base.RouteCapture.filterConfigCommands("LOCD\u0130R,A,forward\nLOCD\u0130R,B,forward"),
+                "LOCD\u0130R,A,forward\nLOCD\u0130R,B,forward", "two directions with a Turkish I merged into one");
+            return null;
+        });
+    }
+
+    /**
+     * The speed, function and auto locomotive lines are read in capitals and mixed case, in any language (D387).
+     *
+     * MUTATION: match `locspeed,`, `locfunc,` or `autoloc,` without lowercasing in `RouteCommand.parseLine`, and this
+     * fails.
+     */
+    @Test
+    public void testSpeedFunctionAndAutoLinesAreReadInAnyCase() throws Exception
+    {
+        underTurkish(() ->
+        {
+            for (String line : new String[] {"locspeed,Big Boy,40,2", "locfunc,Big Boy,3,1", "autoloc,Big Boy,5,0"})
+            {
+                String word = line.substring(0, line.indexOf(','));
+
+                for (String typed : new String[] {word.toUpperCase(java.util.Locale.ROOT),
+                    word.substring(0, 3).toUpperCase(java.util.Locale.ROOT) + word.substring(3)})
+                {
+                    assertEquals(RouteCommand.fromLine(typed + line.substring(word.length()), false),
+                        RouteCommand.fromLine(line, false), typed);
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * A program using the Java API reads the locomotive lines typed in capitals, and an autoloc condition typed in
+     * capitals, in the default language and under Turkish (D387, MT-1184).
+     *
+     * MUTATION: match `locspeed,` without lowercasing in `RouteCommand.parseLine`, and this fails in the default
+     * language.
+     */
+    @Test
+    public void testTheApiReadsCapitalizedLocomotiveLinesInAnyLanguage() throws Exception
+    {
+        Callable<Object> check = () ->
+        {
+            for (String line : new String[] {"locspeed,Big Boy,40,2", "locfunc,Big Boy,3,1", "autoloc,Big Boy,5,0",
+                "locdir,Big Boy,backward"})
+            {
+                int comma = line.indexOf(',');
+                String typed = line.substring(0, comma).toUpperCase(java.util.Locale.ROOT) + line.substring(comma);
+                assertEquals(RouteCommand.fromLine(typed, false), RouteCommand.fromLine(line, false), typed);
+            }
+
+            assertEquals(NodeExpression.toTextRepresentation(NodeExpression.fromTextRepresentation(
+                "AUTOLOC,Big Boy,5,0\nAND\nAutoLoc,Big Boy,6", null), null), "autoloc,Big Boy,5,0\nAND\nautoloc,Big Boy,6");
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /**
+     * The accessory names and lines the program builds read back under a Turkish language setting (D384, FR-328).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.accessoryTypeToPrettyString`, and this fails;
+     * the same in `Accessory.toAccessorySettingString`, and the round trip fails.
+     */
+    @Test
+    public void testAccessoryNamesAndLinesReadBackUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            assertEquals(Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL), "Signal");
+            assertEquals(Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SWITCH), "Switch");
+            String line = Accessory.toAccessorySettingString(Accessory.accessoryType.SWITCH, 5, "MM2", false);
+            assertEquals(line, "Switch 5,straight");
+            assertEquals(RouteCommand.fromLine(line, true).getType(), TYPE_ACCESSORY, line);
+            return null;
+        });
+    }
+
+    /**
+     * An accessory's printed state keeps its plain letters under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `Accessory.toString`, and this fails.
+     */
+    @Test
+    public void testAnAccessoryPrintsItsStateUnderATurkishLocale() throws Exception
+    {
+        underTurkish(() ->
+        {
+            String printed = new MarklinAccessory(model, 3998, Accessory.accessoryType.SWITCH, MM2, "Sw", false, 0).toString();
+            assertTrue(printed.contains("State: straight"), printed);
+            return null;
+        });
+    }
+
+    /**
+     * The log line for an accessory's echo keeps its plain letters under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale in `MarklinAccessory.parseMessage`'s log line, and this fails.
+     */
+    @Test
+    public void testAnAccessoryEchoIsLoggedUnderATurkishLocale() throws Exception
+    {
+        final List<String> logged = new ArrayList<>();
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        java.util.logging.Handler handler = new java.util.logging.Handler()
+        {
+            @Override
+            public void publish(java.util.logging.LogRecord record)
+            {
+                logged.add(record.getMessage());
+            }
+
+            @Override
+            public void flush()
+            {
+            }
+
+            @Override
+            public void close()
+            {
+            }
+        };
+        logger.addHandler(handler);
+
+        try
+        {
+            underTurkish(() ->
+            {
+                MarklinAccessory acc = new MarklinAccessory(model, 3999, Accessory.accessoryType.SWITCH, MM2,
+                    "Sw Turkish echo", true, 0);
+                acc.parseMessage(support.Packets.accessoryEcho(acc, false));
+                return null;
+            });
+        }
+        finally
+        {
+            logger.removeHandler(handler);
+        }
+
+        assertTrue(logged.toString().contains("Sw Turkish echo straight"), logged.toString());
+    }
+
+    /**
+     * A route line 3.1.5 wrote under a Turkish language setting, with the dotless i, is read as before in any language,
+     * and so is a setting with the dotted capital I (final316 C4).
+     *
+     * MUTATION: drop the Turkish I from `Util.foldCase` or from `RouteCommand.parseLine`'s accessory pattern, or use
+     * Locale.ROOT alone in `Accessory.stringToAccessorySetting` or `Accessory.stringToAccessoryType`, and this fails.
+     */
+    @Test
+    public void testALineWrittenUnderATurkishSettingIsReadAsBefore() throws Exception
+    {
+        Callable<Object> check = () ->
+        {
+            assertEquals(RouteCommand.fromLine("Sw\u0131tch 5,stra\u0131ght", false),
+                RouteCommand.fromLine("Switch 5,straight", false));
+            assertEquals(Accessory.stringToAccessoryType(RouteCommand.fromLine("Sw\u0131tch 5,stra\u0131ght", true)
+                .getAccessoryType()), Accessory.accessoryType.SWITCH);
+            assertEquals(Accessory.stringToAccessoryType(RouteCommand.fromLine("S\u0131gnal 6,red", true).getAccessoryType()),
+                Accessory.accessoryType.SIGNAL);
+            assertEquals(Accessory.stringToAccessorySetting("STRA\u0130GHT"), Accessory.accessorySetting.STRAIGHT);
+            return null;
+        };
+
+        check.call();
+        underTurkish(check);
+    }
+
+    /**
+     * The route word is taken off in any case, so the route is found by its name (D387).
+     *
+     * MUTATION: strip the word with a case-sensitive replace in `RouteCommand.parseLine`, and this fails.
+     */
+    @Test
+    public void testTheRouteWordIsTakenOffInAnyCase() throws Exception
+    {
+        for (String typed : new String[] {"Route Yard", "ROUTE Yard", "route Yard", "rOUTE Yard"})
+        {
+            RouteCommand command = RouteCommand.fromLine(typed, false);
+            assertEquals(command.getType(), TYPE_ROUTE, typed);
+            assertEquals(command.getName(), "Yard", typed);
+        }
+    }
+
+    /**
+     * A second copy's port clash is still recognized by its message under a Turkish language setting (D384).
+     *
+     * MUTATION: lowercase with the default locale, or Locale.ROOT alone, in `TrainControl.isPortInUse`, and this fails.
+     */
+    @Test
+    public void testAPortClashIsRecognizedUnderATurkishLocale() throws Exception
+    {
+        java.lang.reflect.Method inUse = Class.forName("TrainControl").getDeclaredMethod("isPortInUse",
+            Throwable.class);
+        inUse.setAccessible(true);
+
+        underTurkish(() ->
+        {
+            assertEquals(inUse.invoke(null, new Exception("Address Already In Use")), true);
+            assertEquals(inUse.invoke(null, new Exception("Address Already \u0130n Use")), true, "the dotted I");
+            return null;
+        });
+    }
+
     /**
      * Exporting route to JSON
      * @throws IllegalArgumentException

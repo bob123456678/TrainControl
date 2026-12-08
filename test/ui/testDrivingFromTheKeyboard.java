@@ -2277,6 +2277,65 @@ public class testDrivingFromTheKeyboard
         return count;
     }
 
+    /**
+     * The keyboard tab's tables: F0 to F31 are functions 0 to 31 both ways; each letter's key code, slider (both ways)
+     * and label are its own; and the keys lie in QWERTY order, the order `keyButtons` walks.
+     *
+     * MUTATION: swap Y and Z in the TrainControlUI constructor's QWERTY order, and the keys and labels lie out of order.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testEveryLetterAndFunctionKeepsItsOwnButtonsSliderAndLabel() throws Exception
+    {
+        Map<JToggleButton, Integer> functions = (Map<JToggleButton, Integer>) field("functionMapping");
+        Map<Integer, JToggleButton> numbers = (Map<Integer, JToggleButton>) field("rFunctionMapping");
+
+        assertEquals(functions.size(), 32, "the function buttons");
+        assertEquals(numbers.size(), 32, "the function numbers");
+
+        for (int i = 0; i < 32; i++)
+        {
+            assertEquals(functions.get(field("F" + i)), Integer.valueOf(i), "F" + i + "'s number");
+            assertTrue(numbers.get(i) == field("F" + i), "function " + i + "'s button");
+        }
+
+        Map<JButton, JSlider> sliders = (Map<JButton, JSlider>) field("sliderMapping");
+        Map<JSlider, JButton> keysOf = (Map<JSlider, JButton>) field("rSliderMapping");
+        Map<JButton, ?> labels = (Map<JButton, ?>) field("labelMapping");
+
+        assertEquals(letters().size(), 26, "the key codes");
+        assertEquals(sliders.size(), 26, "the sliders");
+        assertEquals(keysOf.size(), 26, "the sliders' keys");
+        assertEquals(labels.size(), 26, "the labels");
+
+        for (char c = 'A'; c <= 'Z'; c++)
+        {
+            Object button = field(c + "Button");
+
+            assertTrue(letters().get(KeyEvent.VK_A + c - 'A') == button, c + "'s key code");
+            assertTrue(sliders.get(button) == field(c + "Slider"), c + "'s slider");
+            assertTrue(keysOf.get(field(c + "Slider")) == button, c + "'s slider's key");
+            assertTrue(labels.get(button) == field(c + "Label"), c + "'s label");
+        }
+
+        StringBuilder order = new StringBuilder();
+
+        for (JButton key : ui.keyButtons()) order.append((char) ('A' + indexOf(key)));
+
+        assertEquals(order.toString(), "QWERTYUIOPASDFGHJKLZXCVBNM", "the keys' order on the keyboard");
+    }
+
+    /** The letter, 0 for A, whose button `key` is. */
+    private static int indexOf(JButton key) throws Exception
+    {
+        for (char c = 'A'; c <= 'Z'; c++)
+        {
+            if (field(c + "Button") == key) return c - 'A';
+        }
+
+        return -1;
+    }
+
     /** The tabbed pane that holds the keyboard, where the window's key map listens. */
     private static Component keyboard()
     {

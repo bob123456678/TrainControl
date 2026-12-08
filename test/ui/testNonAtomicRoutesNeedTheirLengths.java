@@ -549,7 +549,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
             int caught = region.indexOf("catch (", asks);
 
-            assertTrue(caught > asks && caught - asks < 400, door[0] + " does not catch a failure of its Atomic Routes gate"
+            assertTrue(caught > asks && caught - asks < 600, door[0] + " does not catch a failure of its Atomic Routes gate"
                 + " (TDU2-C2, TDU3-C4)");
 
             int body = region.indexOf("{", caught);

@@ -180,6 +180,19 @@ public final class StationDoors
         }
     }
 
+    /** Lets a named field hold what its box refuses to take (a length past 5 digits), to reach the refusal behind it. */
+    public static void unfilter(Component window, String name) throws Exception
+    {
+        final JTextField field = part(window, name, JTextField.class);
+
+        Components.onTheEventThread(() ->
+        {
+            field.setDocument(new javax.swing.text.PlainDocument());
+
+            return null;
+        });
+    }
+
     /** Types into a named field and presses Enter. */
     public static void typeAndEnter(Component window, String name, final String text) throws Exception
     {

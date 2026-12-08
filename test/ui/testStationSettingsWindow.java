@@ -18,6 +18,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -36,7 +37,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.autonomyeditor.StationPreset;
+import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.SegmentedControl;
@@ -357,6 +358,680 @@ public class testStationSettingsWindow
         StationDoors.close(window);
 
         frozen.putBack();
+    }
+
+    /**
+     * Opened from the track diagram, either guard's pencil opens the editor on the station with its own Station Settings
+     * and the guard window on top, so Click It on the Diagram picks in the editor at once (Adam: "it should just open
+     * the popup, and the editor, so it flows organically.").
+     *
+     * MUTATION: have `StationSettingsWindow.pressGuard` only jump to the editor (`needsTheGrid`), and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramGuardPencilOpensTheEditorWithTheGuardWindow() throws Exception
+    {
+        closeTheEditor();
+
+        TileKey square = aStation();
+
+        for (boolean entry : new boolean[] {false, true})
+        {
+            // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+
+            StationSettingsWindow window = openedFromTheDiagramsMenu(square);
+
+            try
+            {
+                Components.press(StationDoors.part(window, entry ? "station.entryGuardChange" : "station.exitGuardChange",
+                    AbstractButton.class));
+
+                assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 10000),
+                    "the guard window did not open from the track diagram");
+
+                javax.swing.JDialog guard = StationDoors.guardWindow();
+                java.awt.Window settings = guard.getOwner();
+
+                assertEquals(guard.getTitle(), I18n.t(entry ? "autosetup.ui.menuPairEntrySignal"
+                    : "autosetup.ui.menuPairSignal"), "the pencil opened the other guard's window");
+                assertTrue(settings instanceof StationSettingsWindow && settings != window
+                    && settings.getOwner() instanceof LayoutEditor, "the guard window is not over the editor's Station Settings");
+
+                LayoutEditor opened = (LayoutEditor) settings.getOwner();
+                AutonomyEditorPanel own = Components.onTheEventThread(() -> opened.getAutonomyPanel());
+
+                Components.press(Components.withText(guard, I18n.t(entry ? "autosetup.ui.optionSignalsDone"
+                    : "autosetup.ui.optionClickSignal")));
+
+                assertTrue(Components.waitFor(() -> StationDoors.guardWindow() == null, 10000), "the guard window stayed open");
+                assertEquals((boolean) Components.onTheEventThread(own::isFocusedOnSignals), !entry,
+                    "Click It on the Diagram did not wait for a signal in the editor, or Done did");
+            }
+            finally
+            {
+                support.AskingWindows.closeEveryDialog();
+                support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+                StationDoors.close(window);
+            }
+        }
+    }
+
+    /**
+     * Two quick presses on the guard pencils (a double-click) from the track diagram open the editor once and show no
+     * message: no modal dialog but the guard window opens, not even one closed with the track diagram's Station Settings.
+     *
+     * MUTATION: drop the `handedOver` test from `StationSettingsWindow.pressPencil`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTwoQuickGuardPencilPressesLeaveNoMessage() throws Exception
+    {
+        closeTheEditor();
+        TileKey square = aStation();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(square);
+        try (ModalsOpened modals = new ModalsOpened())
+        {
+            Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            Components.press(StationDoors.part(window, "station.entryGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            Components.settle();
+
+            modals.titles.remove(I18n.t("autosetup.ui.menuPairSignal"));
+            assertEquals(modals.titles.toString(), "[]", "the second press showed a message");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * During a run the track diagram's guard pencils stay gray, and a press says why and opens neither the editor nor
+     * the guard window: no setup edit and no editor while trains run (OB-047).
+     *
+     * MUTATION: drop `|| editor.refusedWhileRunning()` from `StationWindowBase.refused` and the run check before the
+     * posted build in `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATrackDiagramGuardPencilOpensNothingDuringARun() throws Exception
+    {
+        closeTheEditor();
+        // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        TileKey square = aStation();
+
+        Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
+
+        StationSettingsWindow window = null;
+
+        try
+        {
+            window = openedFromTheDiagramsMenu(square);
+
+            for (String pencil : new String[] {"station.exitGuardChange", "station.entryGuardChange", "station.unavailableChoose"})
+            {
+                StationDoors.current(window);
+
+                assertFalse(StationDoors.live(window, pencil), pencil + " is live during a run");
+
+                List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(window, pencil, AbstractButton.class));
+
+                Components.settle();
+
+                assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    pencil + " did not say why during a run: " + said);
+                assertNull(StationDoors.guardWindow(), pencil + " opened the guard window during a run");
+                assertNull(dialogTitled(BLOCKERS), pencil + " opened the Unavailable while list during a run");
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
+                    pencil + " opened the editor during a run");
+            }
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            if (window != null) StationDoors.close(window);
+        }
+    }
+
+    private static final String BLOCKERS = "autosetup.ui.menuBlockedByPointsTitle";
+
+    /** The titles of the modal dialogs opened while it is open, also one closed again with its owner. */
+    private static final class ModalsOpened implements AutoCloseable
+    {
+        final List<String> titles = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        private final java.awt.event.AWTEventListener seen = event ->
+        {
+            Object source = event.getSource();
+            if (event.getID() == java.awt.event.WindowEvent.WINDOW_OPENED && source instanceof javax.swing.JDialog
+                && ((javax.swing.JDialog) source).isModal()) titles.add(String.valueOf(((javax.swing.JDialog) source).getTitle()));
+        };
+
+        ModalsOpened()
+        {
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(seen, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+        }
+
+        @Override
+        public void close()
+        {
+            java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(seen);
+        }
+    }
+
+    /** Station Settings through the track diagram's menu, with no editor open. */
+    private StationSettingsWindow fromTheDiagramWithNoEditor() throws Exception
+    {
+        closeTheEditor();
+        // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        return openedFromTheDiagramsMenu(aStation());
+    }
+
+    /** The editor a hand-over opened, once its panel has a pick waiting for a click on its grid; else null. */
+    private static AutonomyEditorPanel awaitingAPick() throws Exception
+    {
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        final AutonomyEditorPanel[] waiting = new AutonomyEditorPanel[1];
+        Components.waitFor(() -> (waiting[0] = Components.onTheEventThread(() ->
+        {
+            LayoutEditor opened = (LayoutEditor) open.get(ui);
+            return opened != null && opened.getAutonomyPanel().awaitsAPick() ? opened.getAutonomyPanel() : null;
+        })) != null, 15000);
+        return waiting[0];
+    }
+
+    /**
+     * Opened from the track diagram, Unavailable while's Pick on the Diagram goes on in the editor: it opens on the
+     * station with its Station Settings and waits for the click there, after which the list comes back over that Station
+     * Settings with the square ticked; the track diagram's Station Settings closes (Adam: "finish it for the other
+     * flows").
+     *
+     * MUTATION: have `AutonomyEditorPanel.armBlockerPick` only jump to the editor (`needsTheGrid`), and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickGoesOnInTheEditor() throws Exception
+    {
+        closeTheEditor();
+        TileKey square = aStation();
+        TileKey other = aSecondStation(square);
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(square);
+        final java.util.concurrent.atomic.AtomicInteger lists = new java.util.concurrent.atomic.AtomicInteger();
+
+        try (Answering answering = Answering.start(message -> lists.getAndIncrement() == 0
+            ? Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"))
+            : Answering.press(javax.swing.UIManager.getString("OptionPane.cancelButtonText"))))
+        {
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+            AutonomyEditorPanel own = awaitingAPick();
+
+            assertNotNull(own, "Pick on the Diagram from the track diagram left no pick waiting in an editor");
+            assertFalse(Components.onTheEventThread(() -> own.isFocusedOnSignals()), "the editor waits for a signal instead");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
+
+            javax.swing.SwingUtilities.invokeLater(() -> own.tileClicked(other, session.getGraph().getTiles().get(other), false));
+
+            assertTrue(answering.awaitAsked(2, 10000), "the list did not come back after the pick: " + answering.asked());
+            java.awt.Window over = answering.questions().get(1).owner;
+            assertTrue(over instanceof StationSettingsWindow && over.getOwner() instanceof LayoutEditor,
+                "the list came back over " + over + ", not the editor's Station Settings");
+            assertTrue(Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getBlockingPoints(square).contains(other)),
+                "the click in the editor did not tick the square");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A pencil handing over to the editor closes the track diagram's Station Settings, so only the editor's shows (Adam:
+     * "3 yes").
+     *
+     * MUTATION: drop the posted `closeStationWindows()` from `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAHandOverClosesTheTrackDiagramsStationSettings() throws Exception
+    {
+        closeTheEditor();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+
+        try
+        {
+            Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            assertNotSame(StationDoors.guardWindow().getOwner(), window, "the guard window is over the track diagram's Station Settings");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * Open the Full Editor... in the track diagram's menu closes the track diagram's Station Settings once the editor
+     * shows, so only the editor's own can show (Adam: "Every way of opening the editor closes the track diagram's Station
+     * Settings first, as the pencils do").
+     *
+     * MUTATION: drop the posted `closeStationWindows()` from `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testOpenTheFullEditorClosesTheTrackDiagramsStationSettings() throws Exception
+    {
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(0));
+    }
+
+    /** The same through Edit on the Layout tab. */
+    @Test(timeOut = 180000)
+    public void testTheLayoutTabsEditClosesTheTrackDiagramsStationSettings() throws Exception
+    {
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(1));
+    }
+
+    /** The same through the Autonomy menu's page under Edit Autonomy, and the Autonomy tab's Edit. */
+    @Test(timeOut = 180000)
+    public void testTheAutonomyDoorsCloseTheTrackDiagramsStationSettings() throws Exception
+    {
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(2));
+        aDoorClosesTheTrackDiagramsStationSettings(doorsIntoTheEditor(aStation()).get(3));
+    }
+
+    /**
+     * A refused value typed in the track diagram's Station Settings stops every door into the editor, as it stops a
+     * pencil: the window stays, says why, and the value is not stored.
+     *
+     * MUTATION: drop the `stationSettingsLetGo` check from `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARefusedValueStopsEveryDoorIntoTheEditor() throws Exception
+    {
+        TileKey square = aStation();
+        Object had = Components.onTheEventThread(() -> session.getPointProperty(square, "maxTrainLength"));
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+
+        try
+        {
+            StationDoors.unfilter(window, "station.maxLength");
+            for (java.util.function.Supplier<Runnable> door : doorsIntoTheEditor(square))
+            {
+                Runnable press = door.get();
+                Components.onTheEventThread(() -> { field.setText("99999999999"); press.run(); return null; });
+                Components.settle();
+
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()),
+                    "a door opened the editor over a refused value");
+                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed over a refused value");
+                assertTrue(visible(window, "station.maxLengthProblem"), "the window did not say why");
+            }
+            assertEquals(Components.onTheEventThread(() -> session.getPointProperty(square, "maxTrainLength")), had,
+                "the refused length was written");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * A valid value typed in the track diagram's Station Settings, not yet applied, is stored by each door into the
+     * editor and stays stored after the editor's Cancel: the door's fold of the railway does not put the old one back.
+     *
+     * MUTATION: move `ui.captureRunningLayout()` in `EditorWindows.openLayoutEditor` back below the settle, and this
+     * fails.
+     */
+    @Test(timeOut = 240000)
+    public void testAValidValueTypedIsKeptByEveryDoorIntoTheEditor() throws Exception
+    {
+        TileKey square = aStation();
+        List<java.util.function.Supplier<Runnable>> doors = doorsIntoTheEditor(square);
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        String opensAutonomy = org.traincontrol.gui.Preference.EDIT_OPENS_AUTONOMY.key;
+        boolean had = TrainControlUI.getPrefs().getBoolean(opensAutonomy, false);
+
+        // Edit opens the autonomy editor here: the track editor's Cancel loads a new setup under the class's session
+        TrainControlUI.getPrefs().putBoolean(opensAutonomy, true);
+
+        try
+        {
+            for (int i = 0; i < doors.size(); i++)
+            {
+                String typed = String.valueOf(40 + i);
+                StationSettingsWindow window = fromTheDiagramWithNoEditor();
+
+                try (Answering answering = Answering.start(message -> null))
+                {
+                    StationDoors.unfilter(window, "station.maxLength");
+                    JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+                    Runnable press = doors.get(i).get();
+                    Components.onTheEventThread(() -> { field.setText(typed); press.run(); return null; });
+                    assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                        open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "door " + i + " opened no editor");
+                    Components.settle();
+                    assertEquals(numberOf(session.getPointProperty(square, "maxTrainLength")), 40.0 + i,
+                        "door " + i + " lost the length typed");
+
+                    LayoutEditor opened = (LayoutEditor) Components.onTheEventThread(() -> open.get(ui));
+                    Reflect.pressLater(LayoutEditor.class, opened, "cancelButtonActionPerformed");
+                    assertTrue(Components.waitFor(() -> !opened.isDisplayable(), 15000), "Cancel did not close the editor");
+                    Components.settle();
+                    assertEquals(numberOf(session.getPointProperty(square, "maxTrainLength")), 40.0 + i,
+                        "the editor's Cancel after door " + i + " lost the length typed");
+                }
+                finally
+                {
+                    putAwayAHandOver(window);
+                }
+            }
+        }
+        finally
+        {
+            TrainControlUI.getPrefs().putBoolean(opensAutonomy, had);
+        }
+    }
+
+    /** Opens the editor by `door` over the track diagram's Station Settings: once it shows, only its own can show. */
+    private void aDoorClosesTheTrackDiagramsStationSettings(java.util.function.Supplier<Runnable> door) throws Exception
+    {
+        TileKey square = aStation();
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+
+        try
+        {
+            javax.swing.SwingUtilities.invokeLater(door.get());
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                open.get(ui) != null && ((LayoutEditor) open.get(ui)).isShowing()), 15000), "the door opened no editor");
+            Components.settle();
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
+
+            AutonomyEditorPanel own = Components.onTheEventThread(() -> ((LayoutEditor) open.get(ui)).getAutonomyPanel());
+            if (own != null) StationDoors.open(own, square);
+            List<java.awt.Window> showing = Components.onTheEventThread(() ->
+            {
+                List<java.awt.Window> out = new java.util.ArrayList<>();
+                for (java.awt.Window each : java.awt.Window.getWindows())
+                {
+                    if (each instanceof StationSettingsWindow && each.isShowing()) out.add(each);
+                }
+                return out;
+            });
+            assertEquals(showing.size(), own == null ? 0 : 1, "Station Settings windows showing: " + showing);
+            if (own != null) assertTrue(showing.get(0).getOwner() instanceof LayoutEditor, "the one showing is not the editor's");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * The doors into the editor from the main window, each pressed as the user does: the track diagram's Open the Full
+     * Editor..., the Layout tab's Edit, the Autonomy menu's page under Edit Autonomy, and the Autonomy tab's Edit.
+     */
+    private static List<java.util.function.Supplier<Runnable>> doorsIntoTheEditor(TileKey square)
+    {
+        return Arrays.asList(
+            () -> found(Components.withText(diagramMenu(square), I18n.t("autosetup.ui.menuOpenFullEditor"))),
+            () -> Reflect.press(TrainControlUI.class, ui, "editLayoutButtonActionPerformed"),
+            () -> found(Components.withText(Components.withText(theAutonomyMenu(),
+                I18n.t("autosetup.ui.menuEditAutonomy")), PAGE)),
+            () -> Reflect.press(TrainControlUI.class, ui, "editAutonomyFromSettingsActionPerformed"));
+    }
+
+    private static javax.swing.JPopupMenu diagramMenu(TileKey square)
+    {
+        try
+        {
+            return StationDoors.diagramMenu(ui, square);
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** The press of a door found, to run on the event thread. */
+    private static Runnable found(AbstractButton item)
+    {
+        assertNotNull(item, "precondition: the door is not there");
+        return item::doClick;
+    }
+
+    /** The Autonomy menu of the main window's menu bar, opened as the user opens it, so its items are built. */
+    private static javax.swing.JMenu theAutonomyMenu()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.JMenuBar bar = (javax.swing.JMenuBar) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
+            for (int i = 0; i < bar.getMenuCount(); i++)
+            {
+                javax.swing.JMenu menu = bar.getMenu(i);
+                if (menu == null || !I18n.t("autosetup.ui.menuAutonomy").equals(menu.getText())) continue;
+                for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
+                return menu;
+            }
+            throw new AssertionError("precondition: the menu bar has no Autonomy menu");
+        });
+    }
+
+    /**
+     * A run that begins inside the editor's posted build refuses the track diagram's hand-over and keeps the window; once
+     * the run ends, the same pencil hands over.
+     *
+     * MUTATION: drop `!editor.parentWindow().anEditorIsOpenOrOnItsWay()` from `StationSettingsWindow.pressPencil`, and
+     * this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARunBegunInsideTheHandOversBuildLeavesThePencilWorking() throws Exception
+    {
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+
+        try
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                Components.onTheEventThread(() ->
+                {
+                    pencil.doClick();
+                    staging.set(ui, true);
+                    return null;
+                });
+                assertTrue(answering.awaitAsked(1, 15000), "the refusal said nothing");
+                Components.settle();
+                assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened");
+                assertTrue(answering.asked().get(0).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    "the refusal did not say why: " + answering.asked());
+                assertNull(StationDoors.guardWindow(), "the guard window opened during a run");
+                assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed on a refusal");
+            }
+            Components.onTheEventThread(() ->
+            {
+                staging.set(ui, false);
+                return null;
+            });
+            Components.settle();
+            Components.press(pencil);
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000),
+                "after the run, the pencil of a refused hand-over did nothing");
+            assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's window stayed");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                staging.set(ui, false);
+                return null;
+            });
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * An editor closed after it shows but before the hand-over's posted callback runs gets no Station Settings or guard
+     * window over it, and the track diagram's Station Settings stays.
+     *
+     * MUTATION: drop `editor.isDisplayable() && ui.openEditor == editor` from the callback in
+     * `EditorWindows.openLayoutEditor`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAnEditorClosedBeforeTheHandOverEndsGetsNoWindow() throws Exception
+    {
+        final StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+        final java.util.concurrent.atomic.AtomicReference<LayoutEditor> closed = new java.util.concurrent.atomic.AtomicReference<>();
+
+        try
+        {
+            // Closed after the editor shows, ahead of its doubly posted reveal, as a close click queued while it builds
+            Components.onTheEventThread(() ->
+            {
+                pencil.doClick();
+                javax.swing.SwingUtilities.invokeLater(() -> javax.swing.SwingUtilities.invokeLater(() ->
+                {
+                    try
+                    {
+                        closed.set((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+                    }
+                    catch (ReflectiveOperationException e)
+                    {
+                        throw new AssertionError(e);
+                    }
+                    if (closed.get() != null) closed.get().dispatchEvent(new java.awt.event.WindowEvent(closed.get(), java.awt.event.WindowEvent.WINDOW_CLOSING));
+                }));
+                return null;
+            });
+            Components.waitFor(() -> StationDoors.guardWindow() != null, 5000);
+            Components.settle();
+            assertNotNull(closed.get(), "no editor was built to close");
+            assertFalse(Components.onTheEventThread(() -> closed.get().isDisplayable() && closed.get().isVisible()), "the editor did not close");
+            javax.swing.JDialog guard = StationDoors.guardWindow();
+            assertNull(guard, "a guard window opened over the closed editor, owner " + (guard == null ? null : guard.getOwner()));
+            assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's window closed though the editor is gone");
+        }
+        finally
+        {
+            if (closed.get() != null) support.FrozenEditor.dispose(closed.get());
+            putAwayAHandOver(window);
+        }
+    }
+
+    /**
+     * A second press on Unavailable while's pencil while its pick has the editor on its way from the track diagram does
+     * nothing, leaving no message behind the editor.
+     *
+     * MUTATION: have the Unavailable while pencil call `actAlone` rather than `pressPencil`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testASecondUnavailableWhilePressDuringTheHandOverLeavesNoMessage() throws Exception
+    {
+        closeTheEditor();
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        StationSettingsWindow window = openedFromTheDiagramsMenu(aStation());
+        AbstractButton pencil = StationDoors.part(window, "station.unavailableChoose", AbstractButton.class);
+
+        try
+        {
+            Components.press(pencil);
+            assertTrue(Components.waitFor(() -> dialogTitled(BLOCKERS) != null, 10000), "the list did not open");
+            javax.swing.JDialog list = dialogTitled(BLOCKERS);
+
+            try (ModalsOpened modals = new ModalsOpened())
+            {
+                // Pressed again before the editor's posted build runs: queued while the list's own press is still going
+                Components.onTheEventThread(() ->
+                {
+                    Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
+                    javax.swing.SwingUtilities.invokeLater(pencil::doClick);
+                    return null;
+                });
+                assertNotNull(awaitingAPick(), "the pick did not go on in the editor");
+                Components.settle();
+                assertEquals(modals.titles.toString(), "[]", "the second press showed a message");
+            }
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A run begun while the track diagram's Unavailable while list is open: Pick on the Diagram stores none of the ticks,
+     * opens no editor and says why, and the track diagram's Station Settings stays (OB-047; Adam: "it should never be
+     * possible to edit during a run or start a run while editing").  OK stores none of them either.
+     *
+     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptBlockingPoints`, or ask it of the editor
+     * rather than Station Settings, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickOpensNoEditorOnceARunBegins() throws Exception
+    {
+        unavailableWhileStoresNothingOnceARunBegins(true);
+    }
+
+    /** The same through OK. */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhileOkStoresNothingOnceARunBegins() throws Exception
+    {
+        unavailableWhileStoresNothingOnceARunBegins(false);
+    }
+
+    private void unavailableWhileStoresNothingOnceARunBegins(boolean pick) throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+
+        try (Answering answering = Answering.start(message -> asked.getAndIncrement() == 0 && pick
+            ? Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram")) : Answering.pressAt(0)))
+        {
+            // The run begins while the list is up, a square ticked, before the answer is pressed
+            answering.looking(dialog ->
+            {
+                if (!I18n.t(BLOCKERS).equals(dialog.getTitle())) return;
+                aRunHolds(true);
+                Components.inside(dialog.getContentPane(), javax.swing.JCheckBox.class).setSelected(true);
+            });
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+
+            assertTrue(answering.awaitAsked(2, 15000), (pick ? "Pick on the Diagram" : "OK") + " during a run said nothing: "
+                + answering.asked());
+            Components.settle();
+            assertTrue(answering.asked().get(1).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                "the refusal did not say why: " + answering.asked());
+            assertSame(answering.questions().get(1).owner, window, "the refusal does not hang off Station Settings");
+            assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getBlockingPoints(aStation())),
+                new java.util.ArrayList<TileKey>(), "a square ticked while the run began was stored");
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
+            assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings closed");
+        }
+        finally
+        {
+            aRunHolds(false);
+            support.AskingWindows.closeEveryDialog();
+            support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            StationDoors.close(window);
+            frozen.putBack();
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------- the two boxes
@@ -739,9 +1414,10 @@ public class testStationSettingsWindow
 
         StationSettingsWindow window = StationDoors.open(panel, first);
 
-        StationDoors.typeAndEnter(window, "station.maxLength", "-5");
+        StationDoors.unfilter(window, "station.maxLength");
+        StationDoors.typeAndEnter(window, "station.maxLength", "99999999999");
 
-        assertTrue(visible(window, "station.maxLengthProblem"), "precondition: a negative length was not refused");
+        assertTrue(visible(window, "station.maxLengthProblem"), "precondition: a length past the largest number was not refused");
 
         Components.onTheEventThread(() -> panel.openStationSettings(second));
 
@@ -823,12 +1499,13 @@ public class testStationSettingsWindow
         assertFalse(stillOpen, "Done did nothing: a refusal on a grayed field it cannot commit holds the window open");
     }
 
-    /** Types a negative Max Length and presses Done, which must stay open over it; returns the field. */
+    /** Types a Max Length past the largest number and presses Done, which must stay open over it; returns the field. */
     private static JTextField refuseALength(StationSettingsWindow window) throws Exception
     {
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
 
-        Components.onTheEventThread(() -> { field.setText("-5"); return null; });
+        StationDoors.unfilter(window, "station.maxLength");
+        Components.onTheEventThread(() -> { field.setText("99999999999"); return null; });
 
         StationDoors.close(window);
 
@@ -896,7 +1573,8 @@ public class testStationSettingsWindow
 
     /**
      * A drag stops at the layout's least height (D262): the window's minimum is set, so Windows holds it, and it follows
-     * Advanced opened and closed, Different per side ticked, and a line on the strip that brings no pack.
+     * Advanced opened and closed and a line on the strip that brings no pack.  Different per side is ticked first, so the
+     * form, not the table's column, sets the least height on Java 8 and 21 alike.
      *
      * MUTATION: have `StationSettingsWindow.createRootPane` return a plain JRootPane, or drop the `holdTheHeight` call
      * in `pack` (the stale least height holds the window tall), and this fails.
@@ -905,7 +1583,9 @@ public class testStationSettingsWindow
     public void testADragStopsAtTheLeastHeight() throws Exception
     {
         StationSettingsWindow window = StationDoors.open(panel, aStationWithTwoWaysIn());
-        int opened = heldAtItsLeast(window, "as opened");
+        StationDoors.press(window, "station.whichPerSide");
+        StationDoors.current(window);
+        int opened = heldAtItsLeast(window, "with Different per side ticked");
         int high = Components.onTheEventThread(window::getHeight);
 
         StationDoors.press(window, "station.advanced");
@@ -917,9 +1597,6 @@ public class testStationSettingsWindow
         StationDoors.current(window);
         assertEquals(heldAtItsLeast(window, "with Advanced closed again"), opened, "closing Advanced kept its least height");
         assertEquals(closed, high, "closing Advanced kept the window's height");
-        StationDoors.press(window, "station.whichPerSide");
-        StationDoors.current(window);
-        int perSide = heldAtItsLeast(window, "with Different per side ticked");
 
         // Taller than it asks, so the strip's line brings no pack
         Components.onTheEventThread(() ->
@@ -936,7 +1613,7 @@ public class testStationSettingsWindow
             return null;
         });
         Components.settle();
-        assertTrue(heldAtItsLeast(window, "with a line on the strip") > perSide, "precondition: the strip's line added no height");
+        assertTrue(heldAtItsLeast(window, "with a line on the strip") > opened, "precondition: the strip's line added no height");
 
         StationDoors.close(window);
     }
@@ -950,7 +1627,7 @@ public class testStationSettingsWindow
 
         assertTrue(heights[1] <= heights[2], "precondition: " + state + ", the least height passes the screen's");
         assertEquals(heights[0], heights[1], state + ": the minimum height a drag stops at (-1 for none)");
-        assertEquals(heights[3], 0, state + ": the width stays free, as before");
+        assertTrue(heights[3] > 0, state + ": no least width (D400)");
 
         return heights[0];
     }
@@ -1015,7 +1692,8 @@ public class testStationSettingsWindow
         JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
         javax.swing.JTabbedPane tabs = StationDoors.part(window, "station.tabs", javax.swing.JTabbedPane.class);
 
-        Components.onTheEventThread(() -> { field.setText("-5"); tabs.setSelectedIndex(tabs.getTabCount() - 1); return null; });
+        StationDoors.unfilter(window, "station.maxLength");
+        Components.onTheEventThread(() -> { field.setText("99999999999"); tabs.setSelectedIndex(tabs.getTabCount() - 1); return null; });
 
         Components.settle();
 
@@ -1220,21 +1898,67 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The up arrow stops at the largest length a number can hold, rather than turning it negative (FR-234).
+     * The up arrow stops at the largest length the box holds, 5 digits (FR-234, MT-1178), rather than going past it.
      *
-     * MUTATION: have `StationSettingsWindow.lengthStep` add in int, and the step wraps past the largest length to Any.
+     * MUTATION: drop the 5-digit cap from `AutonomyEditorPanel.digitsOnlyDocument`, and the step goes on to 100000.
      */
     @Test(timeOut = 120000)
     public void testTheUpArrowStopsAtTheLargestLength() throws Exception
     {
-        String largest = String.valueOf(Integer.MAX_VALUE);
-        StationSettingsWindow window = openAtALength(aStation(), Integer.MAX_VALUE);
+        String largest = String.valueOf(99999);
+        StationSettingsWindow window = openAtALength(aStation(), 99999);
 
         lengthArrow(window, true);
 
         assertEquals(StationDoors.text(window, "station.maxLength"), largest, "the up arrow went past the largest length");
 
         StationDoors.close(window);
+    }
+
+    /**
+     * A stored length the box would not take typed, over 5 digits or negative (from 3.1.5, the API or the file), shows
+     * as stored in the window that last showed another station; Enter in the untouched box and closing keep it, and
+     * Escape puts it back over what was typed.
+     *
+     * MUTATION: have `StationSettingsWindow.keepTyping`, or its Escape, write with `setText` again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testALengthTheBoxWouldNotTakeTypedIsShownAndKept() throws Exception
+    {
+        TileKey first = aStation();
+        TileKey second = aSecondStation(first);
+
+        for (int stored : new int[] { 123456, -5 })
+        {
+            openAtALength(first, 50);
+            StationSettingsWindow window = openAtALength(second, stored);
+            JTextField field = StationDoors.part(window, "station.maxLength", JTextField.class);
+
+            assertEquals(StationDoors.text(window, "station.maxLength"), String.valueOf(stored), "the box does not show "
+                + stored + " after another station's 50");
+
+            Components.onTheEventThread(() -> { field.postActionEvent(); return null; });
+            StationDoors.current(window);
+
+            assertEquals(lengthOf(second), stored, "Enter in the untouched box changed " + stored);
+
+            Components.onTheEventThread(() ->
+            {
+                field.selectAll();
+                field.replaceSelection("7");
+                field.getActionForKeyStroke(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0))
+                    .actionPerformed(new java.awt.event.ActionEvent(field, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+                return null;
+            });
+
+            assertEquals(StationDoors.text(window, "station.maxLength"), String.valueOf(stored), "Escape did not put "
+                + stored + " back");
+
+            StationDoors.close(window);
+
+            assertEquals(lengthOf(second), stored, "closing changed " + stored);
+            assertEquals(lengthOf(first), 50, "the other station's length changed");
+        }
     }
 
     /**
@@ -1709,6 +2433,181 @@ public class testStationSettingsWindow
 
         assertEquals((int) Components.onTheEventThread(window[0]::getHeight), before,
             "Station Settings grew when its matrix answered");
+    }
+
+    /**
+     * Station Settings keeps its height as its table's answers change (D367): a row whose two sides may answer
+     * differently keeps room for a line per side from the blank table on, so Yes on one side and Some trains on the
+     * other, for any train or for the trains chosen, moves neither the table nor the window; a station of one copy,
+     * whose sides always agree, keeps no such room.
+     *
+     * MUTATION: drop the `keepRoomFor` call from `askTheRailway`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheTableKeepsItsHeightWhenTheSidesAnswerDifferently() throws Exception
+    {
+        TileKey square = aStationWithTwoWaysIn();
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        final StationSettingsWindow[] window = new StationSettingsWindow[1];
+        List<Integer> blank;
+
+        // Only the first train may stop arriving by one side, and the other side has no limit
+        StationSettingsWindow listing = StationDoors.open(panel, noLimits(square));
+        listToStop(listing, square, 1, two.get(0).getName());
+        StationDoors.close(listing);
+
+        final java.util.concurrent.CountDownLatch held = holdTheMatrixWorker();
+
+        try
+        {
+            window[0] = Components.onTheEventThread(() -> panel.openStationSettings(square));
+            Components.settle();
+            blank = heights(window[0]);
+        }
+        finally
+        {
+            held.countDown();
+        }
+
+        StationDoors.current(window[0]);
+        assertTrue(splitCells(window[0]) > 0, "precondition: no cell answers differently by side for any train");
+        assertEquals(heights(window[0]), blank, "table and window, blank and then answered for any train");
+
+        pick(window[0], two.get(1).getName());
+
+        assertEquals(splitCells(window[0]), 0, "precondition: a cell answers differently by side for the train not listed");
+        assertEquals(heights(window[0]), blank, "table and window, for the train not listed");
+
+        pick(window[0], two.get(0).getName(), two.get(1).getName());
+
+        assertTrue(splitCells(window[0]) > 0, "precondition: no cell answers differently by side for both trains");
+        assertEquals(heights(window[0]), blank, "table and window, for both trains");
+
+        StationDoors.close(window[0]);
+
+        TileKey one = Components.onTheEventThread(() ->
+        {
+            for (TileKey each : session.getReducer().getPoints().keySet())
+            {
+                if (PAGE.equals(each.getPage()) && session.getStore().isStation(each) && copiesOf(each) == 1) return each;
+            }
+            throw new AssertionError("precondition: no station of one copy on " + PAGE);
+        });
+        StationSettingsWindow single = StationDoors.open(panel, one);
+
+        assertEquals(keptRoom(single).get(1), java.util.Collections.emptyList(),
+            "rows kept two lines tall on a station whose sides always agree");
+
+        StationDoors.close(single);
+    }
+
+    /**
+     * Station Settings keeps room for a second line only in a row whose two sides may answer differently, read from the
+     * copies' settings (D367): a stop list on one side of a station with a copy per side keeps it in Sent Here alone, the
+     * one row that list can split, so the table is one line taller, not four; the same list on both sides keeps none.
+     *
+     * MUTATION: in `LayoutStandingRules.lines`, keep a line per side wherever two sides may say other than No; or note
+     * each cell rather than its limits in `may`; and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARowKeepsRoomOnlyWhereItsSidesCanDiffer() throws Exception
+    {
+        TileKey square = aStationWithTwoWaysIn();
+        String first = twoPlaced().get(0).getName();
+        StationSettingsWindow window = StationDoors.open(panel, noLimits(square));
+        List<Object> none = keptRoom(window);
+
+        assertEquals(none.get(1), java.util.Collections.emptyList(), "precondition: rows kept tall with no list");
+
+        listToStop(window, square, 1, first);
+        List<Object> one = keptRoom(window);
+
+        assertEquals(one.get(1), Arrays.asList("SENT_HERE"), "the rows kept two lines tall, a list on one side");
+        assertEquals((int) one.get(0) - (int) none.get(0), none.get(2), "the table grew by other than one line");
+
+        listToStop(window, square, 2, first);
+        List<Object> both = keptRoom(window);
+
+        assertEquals(both.get(1), java.util.Collections.emptyList(), "rows kept two lines tall, the same list on both sides");
+        assertEquals(both.get(0), none.get(0), "the table's height with the same list on both sides");
+        StationDoors.close(window);
+    }
+
+    /** A station with a copy per side, with no length limit and every train allowed. */
+    private static TileKey noLimits(TileKey square)
+    {
+        assertTrue(copiesOf(square) > 1, "precondition: the station has no copy per side");
+        Components.onTheEventThread(() ->
+        {
+            session.setPointProperty(square, "maxTrainLength", null);
+            session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.emptyList());
+            return null;
+        });
+        return square;
+    }
+
+    /** Lists this train alone to stop by each of the first `sides` sides, through the window's lists per side. */
+    private static void listToStop(StationSettingsWindow window, TileKey square, int sides, String train) throws Exception
+    {
+        if (!Components.onTheEventThread(() -> Components.named(window, "station.whichPerSide", AbstractButton.class)
+            .isSelected())) StationDoors.press(window, "station.whichPerSide");
+        for (int i = 0; i < sides; i++)
+        {
+            final int at = i;
+            StationDoors.pickAndAnswer(window, "station.which." + Components.onTheEventThread(() ->
+                session.arrivalSides(square).get(at).name()) + ".stop", I18n.t("autosetup.ui.stationWhichWhite"),
+                message -> StationDoors.choosing(train));
+        }
+    }
+
+    private static List<Object> keptRoom(StationSettingsWindow window)
+    {
+        StationDoors.current(window);
+
+        return Components.onTheEventThread(() ->
+        {
+            List<String> tall = new java.util.ArrayList<>();
+            int line = 0;
+            for (StandingRules.Row row : StandingRules.Row.values())
+            {
+                JComponent cell = Components.named(window, "station.cell." + row + ".hand", JComponent.class);
+                line = cell.getComponent(0).getPreferredSize().height;
+                if (cell.getHeight() >= 2 * line) tall.add(row.name());
+            }
+            return Arrays.<Object>asList(Components.named(window, "station.matrix", JComponent.class).getPreferredSize()
+                .height, tall, line);
+        });
+    }
+
+    private static int copiesOf(TileKey square)
+    {
+        return session.getStationIndex().pointNamesAt(square).size();
+    }
+
+    /** The table's height and the window's. */
+    private static List<Integer> heights(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() -> Arrays.asList(Components.named(window, "station.matrix",
+            JComponent.class).getHeight(), window.getHeight()));
+    }
+
+    /** How many cells draw a line per side: two sides saying different answers, neither of them No. */
+    private static int splitCells(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            int out = 0;
+            for (StandingRules.Row row : StandingRules.Row.values())
+            {
+                for (String tier : new String[] {"auto", "hand"})
+                {
+                    Set<StandingRules.Answer> said = new LinkedHashSet<>(window.drawnForTest(row, tier).values());
+                    said.remove(StandingRules.Answer.NO);
+                    if (said.size() > 1) out++;
+                }
+            }
+            return out;
+        });
     }
 
     /**
@@ -2412,6 +3311,421 @@ public class testStationSettingsWindow
 
             return out;
         });
+    }
+
+    // ------------------------------------------------------------------------------------------- information for (FR-325)
+
+    /** The lengths `openListing` changed, which `putBackLengths` puts back. */
+    private static final Map<org.traincontrol.base.Locomotive, Integer> lengthsWere = new LinkedHashMap<>();
+
+    /**
+     * Station Settings on a station up to 30 long that lists the first two trains on the layout, made 45 and 20 long, as
+     * a plain station.
+     */
+    private StationSettingsWindow openListing(TileKey square, List<org.traincontrol.base.Locomotive> two) throws Exception
+    {
+        for (org.traincontrol.base.Locomotive each : two) lengthsWere.put(each, each.getTrainLength());
+        two.get(0).setTrainLength(45);
+        two.get(1).setTrainLength(20);
+        Components.onTheEventThread(() ->
+        {
+            session.setPointProperty(square, "maxTrainLength", 30);
+            session.setWhichTrains(square, WhichTrains.WHITELIST, Arrays.asList(two.get(0).getName(), two.get(1).getName()));
+            return null;
+        });
+        StationSettingsWindow window = StationDoors.open(panel, square);
+        StationDoors.press(window, "station.preset." + StationPreset.STATION.name(), message -> Answering.pressAt(0));
+        StationDoors.current(window);
+        return window;
+    }
+
+    private static List<org.traincontrol.base.Locomotive> twoPlaced()
+    {
+        List<String> placed = new java.util.ArrayList<>(new LinkedHashSet<>(session.trainsWhereTheyStand().values()));
+        return Arrays.asList(model.getLocByName(placed.get(0)), model.getLocByName(placed.get(1)));
+    }
+
+    private static void putBackLengths()
+    {
+        for (Map.Entry<org.traincontrol.base.Locomotive, Integer> each : lengthsWere.entrySet())
+        {
+            each.getKey().setTrainLength(each.getValue());
+        }
+        lengthsWere.clear();
+    }
+
+    /** The window showing with this title (a bundle key), or null. */
+    private static javax.swing.JDialog dialogTitled(String key)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (each.isShowing() && each instanceof javax.swing.JDialog
+                    && I18n.t(key).equals(((javax.swing.JDialog) each).getTitle()))
+                {
+                    return (javax.swing.JDialog) each;
+                }
+            }
+            return null;
+        });
+    }
+
+    /** Presses a button of a window that opens another with this title, which comes back once showing. */
+    private static javax.swing.JDialog pressFor(java.awt.Window window, String button, String titleKey)
+    {
+        javax.swing.SwingUtilities.invokeLater(() -> Components.named(window, button, AbstractButton.class).doClick());
+        assertTrue(Components.waitFor(() -> dialogTitled(titleKey) != null, 10000), button + " opened no " + titleKey);
+        return dialogTitled(titleKey);
+    }
+
+    /** Presses the pencil, sets the ticks to these trains alone, presses OK and waits for the table; where it opened. */
+    private static java.awt.Rectangle pick(StationSettingsWindow window, String... trains)
+    {
+        javax.swing.JDialog dialog = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        java.awt.Rectangle shown = Components.onTheEventThread(() ->
+        {
+            java.awt.Rectangle at = dialog.getBounds();
+            Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+            for (String train : trains) Components.named(dialog, "trainsFor.train." + train, AbstractButton.class).doClick();
+            Components.named(dialog, "trainsFor.ok", AbstractButton.class).doClick();
+            return at;
+        });
+        String expected = trains.length == 1 ? trains[0] : I18n.f("autosetup.ui.stationInfoTrains", trains.length);
+        assertTrue(Components.waitFor(() -> expected.equals(StationDoors.text(window, "station.trainsFor")), 10000),
+            "the line does not read " + expected + ": " + StationDoors.text(window, "station.trainsFor"));
+        StationDoors.current(window);
+        return shown;
+    }
+
+    /** The hover of the Information for line; null for none. */
+    private static String lineHover(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() -> Components.named(window, "station.trainsFor", JComponent.class)
+            .getToolTipText());
+    }
+
+    /** What Sent Here, Automatically, says on a side. */
+    private static StandingRules.Answer sentHere(StationSettingsWindow window, String side)
+    {
+        return Components.onTheEventThread(() -> window.drawnForTest(StandingRules.Row.SENT_HERE, "auto").get(side));
+    }
+
+    /** The side Sent Here, Automatically, says this on, or null. */
+    private static String sideSaying(StationSettingsWindow window, StandingRules.Answer answer)
+    {
+        Map<String, StandingRules.Answer> drawn = Components.onTheEventThread(() ->
+            window.drawnForTest(StandingRules.Row.SENT_HERE, "auto"));
+        for (Map.Entry<String, StandingRules.Answer> each : drawn.entrySet())
+        {
+            if (each.getValue() == answer) return each.getKey();
+        }
+        return null;
+    }
+
+    /**
+     * Information for (FR-325): the pencil opens a window left of the table, level with the line, and the trains ticked
+     * there settle Some trains: the short listed one alone says Yes; with the 45-long one too, Some trains, naming it and
+     * how many may.  The line names one train, or says how many, and never asks for width (D337: "Be sure to manage the
+     * width").
+     *
+     * MUTATION: have `askTheRailway` ask for no train, place the window at the line's right in `besideTheTable`, or make
+     * the line's choice a plain `JLabel`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testInformationForAnswersForTheTrainsPicked() throws Exception
+    {
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+
+        try
+        {
+            StationSettingsWindow window = openListing(aStation(), two);
+            String side = sideSaying(window, StandingRules.Answer.SOME);
+
+            assertNotNull(side, "Sent here says Some trains on no side for any train");
+            assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line at first");
+            assertNull(lineHover(window), "General has a hover");
+
+            int wide = Components.onTheEventThread(() -> window.getWidth());
+            java.awt.Rectangle shown = pick(window, two.get(1).getName());
+            java.awt.Rectangle[] parts = Components.onTheEventThread(() ->
+            {
+                JComponent table = Components.named(window, "station.matrix", JComponent.class);
+                JComponent line = (JComponent) Components.named(window, "station.trainsFor", JComponent.class).getParent();
+                return new java.awt.Rectangle[] {new java.awt.Rectangle(table.getLocationOnScreen(), table.getSize()),
+                    new java.awt.Rectangle(line.getLocationOnScreen(), line.getSize()),
+                    window.getGraphicsConfiguration().getBounds()};
+            });
+
+            assertTrue(shown.x + shown.width <= parts[0].x || shown.x == parts[2].x, "Information For covers the table: "
+                + shown + " over " + parts[0]);
+            assertEquals(shown.y, parts[1].y, "Information For is not level with the line");
+            assertEquals(sentHere(window, side), StandingRules.Answer.YES, "the short listed train alone");
+            assertEquals(lineHover(window), two.get(1).getName(), "the hover names the one train");
+
+            pick(window, two.get(0).getName(), two.get(1).getName());
+
+            assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "one of the two too long");
+
+            String a = two.get(0).getName();
+            String b = two.get(1).getName();
+
+            assertTrue(Arrays.asList(I18n.andJoined(Arrays.asList(a, b)), I18n.andJoined(Arrays.asList(b, a)))
+                .contains(lineHover(window)), "the hover names both, joined with 'and': " + lineHover(window));
+
+            String line = StationDoors.text(window, "station.trainsFor");
+            String hovered = lineHover(window);
+
+            javax.swing.JDialog dialog = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+
+            Components.onTheEventThread(() ->
+            {
+                Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+                Components.named(dialog, "trainsFor.cancel", AbstractButton.class).doClick();
+                return null;
+            });
+
+            assertTrue(Components.waitFor(() -> dialogTitled("autosetup.ui.trainsForTitle") == null, 10000),
+                "Cancel left the picker open");
+            StationDoors.current(window);
+
+            assertEquals(StationDoors.text(window, "station.trainsFor"), line, "Cancel changed the line");
+            assertEquals(lineHover(window), hovered, "Cancel changed the hover");
+            assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "Cancel changed the table");
+
+            String hover = String.join(" / ", someTrainsHovers(window));
+
+            assertTrue(hover.contains(I18n.f("autolayout.rules.trainTooLong", two.get(0).getName(), 45, 30))
+                && hover.contains(I18n.t("autolayout.rules.othersMayOne")), "the hover: " + hover);
+            assertTrue(Components.onTheEventThread(() -> Components.named(window, "station.trainsFor", JComponent.class)
+                .getPreferredSize().width) <= 1, "the line asks for the width of its words");
+            assertEquals((int) Components.onTheEventThread(() -> window.getWidth()), wide, "the window's width");
+        }
+        finally
+        {
+            putBackLengths();
+        }
+    }
+
+    /**
+     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164), and the pencil
+     * keeps its place as the X shows.
+     *
+     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, or add the
+     * X to `tools` itself rather than to its `room`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheInformationLinesPencilAndXMatchTheGuardRows() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+
+        try
+        {
+            // A train chosen, so the X shows
+            Object matrix = support.Reflect.get(StationSettingsWindow.class, window, "matrix");
+            java.lang.reflect.Method choose = matrix.getClass().getDeclaredMethod("choose", List.class);
+            choose.setAccessible(true);
+            JComponent pick = StationDoors.part(window, "station.trainsForPick", JComponent.class);
+            int before = Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x);
+            List<String> measured = Components.onTheEventThread(() ->
+            {
+                choose.invoke(matrix, java.util.Collections.singletonList("A"));
+                window.validate();
+                List<String> out = new java.util.ArrayList<>();
+                for (String[] pair : new String[][] {{"station.trainsForPick", "station.trainsForBack"},
+                    {"station.exitGuardChange", "station.exitGuardReset"}})
+                {
+                    JComponent pencil = Components.named(window, pair[0], JComponent.class);
+                    JComponent x = Components.named(window, pair[1], JComponent.class);
+                    int gap = javax.swing.SwingUtilities.convertPoint(x, 0, 0, pencil).x - pencil.getWidth();
+                    out.add(pencil.getInsets() + " " + x.getInsets() + " gap " + gap);
+                }
+                return out;
+            });
+
+            assertEquals(measured.get(0), measured.get(1), "the Information for line against the Exit guard row");
+            assertEquals((int) Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x),
+                before, "the pencil moved as the X showed");
+        }
+        finally
+        {
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * The station's picture always shows what any train may do (D339), the X puts the table back to General, and so
+     * does closing the window (D338).
+     *
+     * MUTATION: give the picture the table's answers in `askTheRailway`, have the X keep the trains, or keep the choice
+     * in a static field of `StationMatrixPanel`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testThePictureAndAReopenedWindowShowGeneral() throws Exception
+    {
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        TileKey square = aStation();
+
+        try
+        {
+            StationSettingsWindow window = openListing(square, two);
+            String side = sideSaying(window, StandingRules.Answer.SOME);
+            Set<String> ways = Components.onTheEventThread(() -> window.pictureWaysInForTest());
+
+            assertTrue(ways.contains(side), "the picture has no way in to stop where Sent here says Some trains");
+
+            pick(window, two.get(0).getName());
+
+            assertEquals(Components.onTheEventThread(() ->
+                window.drawnForTest(StandingRules.Row.SENT_HERE, "hand").get(side)), StandingRules.Answer.NO,
+                "the 45-long train sent here by hand");
+            assertEquals(Components.onTheEventThread(() -> window.pictureWaysInForTest()), ways,
+                "the picture follows the train chosen");
+            assertTrue(Components.onTheEventThread(() -> Components.named(window, "station.trainsForBack",
+                JComponent.class).isVisible()), "no X with a train chosen");
+
+            StationDoors.press(window, "station.trainsForBack");
+            StationDoors.current(window);
+
+            assertEquals(StationDoors.text(window, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line after the X");
+            assertNull(lineHover(window), "the hover after the X");
+            assertEquals(sentHere(window, side), StandingRules.Answer.SOME, "the table after the X");
+            assertFalse(Components.onTheEventThread(() -> Components.named(window, "station.trainsForBack",
+                JComponent.class).isVisible()), "the X shows with General");
+
+            pick(window, two.get(0).getName());
+            StationDoors.close(window);
+
+            StationSettingsWindow again = StationDoors.open(panel, square);
+
+            assertEquals(StationDoors.text(again, "station.trainsFor"), I18n.t("autosetup.ui.stationInfoGeneral"),
+                "the line once the window opens again");
+            assertEquals(sentHere(again, side), StandingRules.Answer.SOME, "the table once the window opens again");
+        }
+        finally
+        {
+            putBackLengths();
+        }
+    }
+
+    /**
+     * With 45 trains on the layout the pencil's window shows a scrolling list, and OK and Cancel stay inside the usable
+     * screen (FR-325).
+     *
+     * MUTATION: size the list pane to the whole list in `ChosenTrainsPicker.fill`, as before the cap, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testALongListScrollsAndKeepsOkOnTheScreen() throws Exception
+    {
+        List<String> roster = model.getLocList();
+
+        assertTrue(roster.size() >= 45, "precondition: this data has " + roster.size() + " locomotives");
+
+        Components.onTheEventThread(() ->
+        {
+            java.util.Iterator<TileKey> squares = session.getReducer().getPoints().keySet().iterator();
+
+            for (String each : roster.subList(0, 45))
+            {
+                TileKey square = squares.next();
+
+                while (session.getLocomotiveNameAt(square) != null && squares.hasNext()) square = squares.next();
+                session.placeLocomotive(square, each);
+            }
+            return null;
+        });
+
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        javax.swing.JDialog dialog = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        String said = Components.onTheEventThread(() ->
+        {
+            java.awt.GraphicsConfiguration screen = dialog.getGraphicsConfiguration();
+            int usable = screen.getBounds().y + screen.getBounds().height
+                - java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen).bottom;
+            int low = 0;
+
+            for (String button : new String[] {"trainsFor.ok", "trainsFor.cancel"})
+            {
+                AbstractButton each = Components.named(dialog, button, AbstractButton.class);
+
+                low = Math.max(low, each.getLocationOnScreen().y + each.getHeight());
+            }
+            javax.swing.JScrollPane scroller = Components.inside(dialog.getContentPane(), javax.swing.JScrollPane.class);
+            boolean scrolls = scroller.getVerticalScrollBar().isVisible();
+
+            return (scrolls && low <= usable ? "FITS " : "CUT ") + "scrolls=" + scrolls + " dialog=" + dialog.getBounds()
+                + " lowest button bottom=" + low + " usable bottom=" + usable;
+        });
+
+        Components.onTheEventThread(() ->
+        {
+            Components.named(dialog, "trainsFor.cancel", AbstractButton.class).doClick();
+            return null;
+        });
+        assertTrue(said.startsWith("FITS"), said);
+    }
+
+    /**
+     * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
+     * ticked under Other locomotives, and OK makes the table answer for it.
+     *
+     * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, list the layout's trains too, or lose the selection
+     * when Find changes, or drop either picker's `applyWindowIcon`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
+    {
+        List<String> off = new java.util.ArrayList<>(model.getLocList());
+
+        off.removeAll(session.trainsWhereTheyStand().values());
+
+        String pick = off.get(off.size() - 1);
+        String first = off.get(0);
+
+        assertFalse(first.toLowerCase().contains(pick.toLowerCase()), "precondition: Find for the pick also shows " + first);
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        javax.swing.JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        javax.swing.JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        assertFalse(Components.onTheEventThread(() -> popup.getIconImages().isEmpty()
+            || another.getIconImages().isEmpty()), "a locomotive picker opens with Java's icon, not the application's");
+
+        List<String> offered = Components.onTheEventThread(() ->
+        {
+            @SuppressWarnings("unchecked")
+            JList<String> list = Components.named(another, "trainsFor.anotherList", JList.class);
+            List<String> all = new java.util.ArrayList<>();
+            for (int i = 0; i < list.getModel().getSize(); i++) all.add(list.getModel().getElementAt(i));
+            list.setSelectedValue(first, false);
+            Components.named(another, "trainsFor.anotherFind", JTextField.class).setText(pick);
+            for (int i = 0; i < list.getModel().getSize(); i++)
+            {
+                if (list.getModel().getElementAt(i).equals(pick)) list.addSelectionInterval(i, i);
+            }
+            Components.named(another, "trainsFor.ok", AbstractButton.class).doClick();
+            return all;
+        });
+
+        assertEquals(offered, off, "Another Locomotive... offers other than the roster less the layout's trains");
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+        {
+            AbstractButton box = Components.named(popup, "trainsFor.train." + pick, AbstractButton.class);
+            return box != null && box.isSelected();
+        }), 10000), "the pick is not ticked in Information For");
+        assertTrue(Components.onTheEventThread(() -> Components.named(popup, "trainsFor.train." + first,
+            AbstractButton.class).isSelected()), "a train picked before Find changed lost its tick");
+
+        Components.onTheEventThread(() ->
+        {
+            Components.named(popup, "trainsFor.ok", AbstractButton.class).doClick();
+            return null;
+        });
+
+        String both = I18n.f("autosetup.ui.stationInfoTrains", 2);
+
+        assertTrue(Components.waitFor(() -> both.equals(StationDoors.text(window, "station.trainsFor")), 10000),
+            "the line does not count both picks: " + StationDoors.text(window, "station.trainsFor"));
     }
 
     /** What the lines under the picture show. */
@@ -7473,6 +8787,327 @@ public class testStationSettingsWindow
 
             throw new AssertionError("precondition: no nameless sensor on " + PAGE);
         });
+    }
+
+    /**
+     * A run begun while the editor's guard window is open: its red X and Enter Its Address... change no guard, and the
+     * X says why over the guard window (Adam: "it should never be possible to edit during a run or start a run while
+     * editing").
+     *
+     * MUTATION: drop the run check from the guard window's remove, or from `EditorSignals.pairSignalsByAddress`, and
+     * this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheGuardWindowStoresNothingOnceARunBegins() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() -> session.addGuard(square, false, session.typedGuard(97, null)));
+        final int guards = Components.onTheEventThread(() -> session.getGuards(square, false).size());
+        StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
+        String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+
+        try (Answering answering = Answering.start(message -> message.equals(I18n.t("autosetup.ui.promptSignalAddress"))
+            ? Answering.type("98") : Answering.pressAt(0)))
+        {
+            Components.press(StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            javax.swing.JDialog window = StationDoors.guardWindow();
+            aRunHolds(true);
+
+            // The X from the keyboard, on the chosen row, as a click on it does
+            JList<?> list = Components.onTheEventThread(() -> Components.inside(window.getContentPane(), JList.class));
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                list.setSelectedIndex(0);
+                list.getActionMap().get("removeChosen").actionPerformed(null);
+            });
+            assertTrue(answering.awaitAsked(1, 10000), "the X during a run said nothing");
+            Components.press(Components.onTheEventThread(() ->
+                Components.withText(window, I18n.t("autosetup.ui.optionSignalAddress"))));
+            assertTrue(answering.awaitAsked(3, 10000), "Enter Its Address... during a run said nothing: " + answering.asked());
+            Components.settle();
+
+            assertEquals(answering.asked().get(0), why, "the X during a run did not say why");
+            assertSame(answering.questions().get(0).owner, window, "the X's refusal does not hang off the guard window");
+            assertEquals(answering.asked().get(2), why, "Enter Its Address... during a run did not say why");
+            assertEquals(Components.onTheEventThread(() -> session.getGuards(square, false).size()), Integer.valueOf(guards),
+                "a guard was added or removed during a run");
+        }
+        finally
+        {
+            aRunHolds(false);
+            support.AskingWindows.closeEveryDialog();
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A guard added or removed in the guard window is said on Station Settings' strip too, "also guards" and all, since the
+     * window covers the editor's line unless the editor is maximized (D399).  By address and the X here; a pick on the
+     * diagram says it through the same `EditorSignals.addGuardSignal`.
+     *
+     * MUTATION: drop the strip's line from `EditorSignals.sayAbout`, or the square check in `StationWindows.openOn`, and
+     * this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testAGuardsNoticeShowsInStationSettings() throws Exception
+    {
+        TileKey square = aStation();
+        TileKey other = Components.onTheEventThread(() -> session.getReducer().getPoints().keySet().stream().filter(k ->
+            !k.equals(square) && session.getStore().isStation(k) && session.getStore().getPointName(k) != null).findFirst().get());
+        Components.onTheEventThread(() -> session.addGuard(other, false, session.typedGuard(97, null)));
+        StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
+        String also = Components.onTheEventThread(() -> I18n.f("autosetup.ui.signalAlsoGuards",
+            session.typedGuard(97, null).label(), session.describeTile(other)));
+
+        try (Answering answering = Answering.start(message -> Answering.type("97")))
+        {
+            // One added for another station is not said here
+            Object pairing = Reflect.get(AutonomyEditorPanel.class, panel, "signalPairing");
+            Class<?> guard = Class.forName(AutonomyEditorPanel.class.getName() + "$Guard");
+            Components.onTheEventThread(() -> Reflect.method(pairing.getClass(), "addGuardSignal", guard, TileKey.class,
+                session.typedGuard(96, null).getClass(), boolean.class).invoke(pairing, guard.getEnumConstants()[0], other,
+                session.typedGuard(96, null), true));
+            assertEquals(StationDoors.said(settings, "station.strip"), "", "the strip after another station's add");
+
+            Components.press(StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+            javax.swing.JDialog window = StationDoors.guardWindow();
+            Components.press(Components.onTheEventThread(() ->
+                Components.withText(window, I18n.t("autosetup.ui.optionSignalAddress"))));
+            assertTrue(answering.awaitAsked(1, 10000), "Enter Its Address... asked nothing");
+            Components.settle();
+            String added = StationDoors.said(settings, "station.strip");
+
+            assertTrue(added.endsWith(also), "the strip after the add by address: " + added);
+
+            JList<?> list = Components.onTheEventThread(() -> Components.inside(window.getContentPane(), JList.class));
+            javax.swing.SwingUtilities.invokeLater(() ->
+            {
+                for (int i = 0; i < list.getModel().getSize(); i++)
+                {
+                    if (String.valueOf(list.getModel().getElementAt(i)).contains("97")) list.setSelectedIndex(i);
+                }
+                list.getActionMap().get("removeChosen").actionPerformed(null);
+            });
+            assertTrue(Components.waitFor(() -> !added.equals(StationDoors.said(settings, "station.strip")), 10000),
+                "the strip did not follow the X");
+            assertTrue(StationDoors.said(settings, "station.strip").contains(session.describeTile(square)),
+                "the strip after the X: " + StationDoors.said(settings, "station.strip"));
+            assertTrue(Components.onTheEventThread(() -> Components.named(settings, "station.strip", JComponent.class)
+                .isShowing()), "the strip is not on show");
+        }
+        finally
+        {
+            support.AskingWindows.closeEveryDialog();
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * A pencil grayed by a run says why on its hover, the strip's words (FR-111), and its own once the run ends; one
+     * grayed by All trains keeps its own.
+     *
+     * MUTATION: drop the `getToolTipText` override in `StationSettingsWindow.flat`, or its `held == null`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAGrayedPencilSaysWhyOnItsHover() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
+        String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+        AbstractButton choose = StationDoors.part(window, "station.whichChoose", AbstractButton.class);
+
+        try
+        {
+            assertFalse(Components.onTheEventThread(choose::isEnabled), "precondition: All trains does not gray Choose...");
+            assertEquals(Components.onTheEventThread(() -> choose.getToolTipText()), I18n.t("autosetup.ui.stationChoose"),
+                "the hover of a pencil grayed by All trains");
+            aRunHolds(true);
+            assertTrue(Components.waitFor(() -> !Components.onTheEventThread(pencil::isEnabled), 10000), "precondition: not gray");
+            assertEquals(Components.onTheEventThread(() -> pencil.getToolTipText()), why, "a grayed pencil's hover");
+            aRunHolds(false);
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(pencil::isEnabled), 10000), "still gray");
+            assertEquals(Components.onTheEventThread(() -> pencil.getToolTipText()), I18n.t("autosetup.ui.stationChange"),
+                "the pencil's hover after the run");
+        }
+        finally
+        {
+            aRunHolds(false);
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * A narrowed window stops at the width it fitted at, so the form keeps its values in view (D400).
+     *
+     * MUTATION: leave the width out of `StationSettingsWindow.holdTheHeight`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testANarrowedWindowKeepsTheWidthItFitted() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+
+        try
+        {
+            int[] widths = Components.onTheEventThread(() ->
+            {
+                int fitted = window.getWidth();
+                window.setSize(fitted - 300, window.getHeight());
+                return new int[] {fitted, window.getWidth(), window.getLayout().preferredLayoutSize(window).width};
+            });
+
+            assertEquals(widths[1], widths[0], "narrowed by 300 px");
+            assertEquals(widths[0], widths[2], "the width it fitted at is not the width it asks");
+        }
+        finally
+        {
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * Locomotives picked under Information for and then renamed leave the line, one at a time, so the line and its hover
+     * do not name a train the table no longer answers for.
+     *
+     * MUTATION: drop the `matrix.choose(named)` line in `StationSettingsWindow.askTheRailway`, or run it only once every
+     * pick is gone, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARenamedLocomotiveLeavesInformationFor() throws Exception
+    {
+        List<org.traincontrol.base.Locomotive> two = twoPlaced();
+        String kept = two.get(0).getName();
+        String name = two.get(1).getName();
+
+        try
+        {
+            StationSettingsWindow window = openListing(aStation(), two);
+            pick(window, kept, name);
+
+            for (String each : new String[] {name, kept})
+            {
+                assertTrue(Components.onTheEventThread(() -> model.renameLoc(each, each + " renamed")),
+                    "precondition: no rename");
+                StationDoors.press(window, "station.preset." + StationPreset.STATION.name(), message -> Answering.pressAt(0));
+                StationDoors.current(window);
+                assertEquals(StationDoors.text(window, "station.trainsFor"), each.equals(name) ? kept
+                    : I18n.t("autosetup.ui.stationInfoGeneral"), "the line after renaming " + each);
+            }
+            assertNull(lineHover(window), "the hover after the renames");
+            StationDoors.close(window);
+        }
+        finally
+        {
+            for (String each : new String[] {name, kept})
+            {
+                Components.onTheEventThread(() -> model.renameLoc(each + " renamed", each));
+            }
+            putBackLengths();
+        }
+    }
+
+    /**
+     * A run begun while a Kept out list of the track diagram's Station Settings is open, or while the home warning after
+     * it is: the list keeps as it was, and a refusal says why.
+     *
+     * MUTATION: drop the run check after the list closes in `EditorPrompts.promptTrainList`, or the one after the home
+     * warning, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrainListStoresNothingOnceARunBegins() throws Exception
+    {
+        trainListStoresNothingOnceARunBegins(false);
+        trainListStoresNothingOnceARunBegins(true);
+    }
+
+    private void trainListStoresNothingOnceARunBegins(boolean atTheHomeWarning) throws Exception
+    {
+        TileKey square = aStation();
+        final String home = model.getLocList().get(0);
+        final List<String> kept = java.util.Collections.singletonList(model.getLocList().get(1));
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().setHome(square, home);
+            ui.getAutonomySession().setWhichTrains(square, WhichTrains.BLACKLIST, kept);
+            return null;
+        });
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+
+        // Every locomotive chosen; the run begins while the list is up, or while the home warning is
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
+        {
+            JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
+            if (names != null) names.setSelectionInterval(0, names.getModel().getSize() - 1);
+            if (names != null != atTheHomeWarning) aRunHolds(true);
+        }))
+        {
+            Components.press(StationDoors.part(window, "station.whichChoose", AbstractButton.class));
+
+            assertTrue(answering.awaitAsked(2, 15000), "OK during a run said nothing: " + answering.asked());
+            Components.settle();
+            assertTrue(answering.asked().contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)) || atTheHomeWarning,
+                "OK during a run did not say why: " + answering.asked());
+            assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getTrainList(square)), kept,
+                "the list chosen while the run began was stored; asked " + answering.asked());
+        }
+        finally
+        {
+            aRunHolds(false);
+            putAwayAHandOver(window);
+            Components.onTheEventThread(() ->
+            {
+                ui.getAutonomySession().setHome(square, null);
+                return null;
+            });
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * No run starts while the track diagram's Station Settings is open (Adam: "it should never be possible to edit
+     * during a run or start a run while editing"): Start Autonomous Operation, Execute Timetable and Return Home each
+     * say to close it, as does the look Start takes again once its worker comes back.
+     *
+     * MUTATION: drop the Station Settings half of `RunGates.whyEditingHoldsARun`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testNoRunStartsWhileTheTrackDiagramsStationSettingsIsOpen() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        String close = I18n.t("autosetup.ui.errorStationSettingsOpen");
+
+        try
+        {
+            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, window), Arrays.asList(close, close, close, close),
+                "a start door did not say why");
+            assertFalse(Components.onTheEventThread(() -> model.getAutoLayout().isRunning()), "a run began");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+        }
+    }
+
+    /** A run holding the setup, or none, as a timetable starting does (`stagingFlowActive`). */
+    private static void aRunHolds(boolean holds)
+    {
+        try
+        {
+            Reflect.field(TrainControlUI.class, "stagingFlowActive").set(ui, holds);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Closes what a hand-over from the track diagram may have left open: dialogs, the editor and this window. */
+    private static void putAwayAHandOver(StationSettingsWindow window) throws Exception
+    {
+        support.AskingWindows.closeEveryDialog();
+        support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+        StationDoors.close(window);
     }
 
     /** The window through the Station Settings... item of the menu the diagram builds. */

@@ -453,6 +453,78 @@ public class testTheTailCanBeGivenInTheEditor
     }
 
     /**
+     * The pick scrolls its outlined sensors into view above the prompt floating over the diagram's bottom, however many
+     * lines the prompt takes (two in German at the editor's opening size).
+     *
+     * MUTATION: drop the `onShowAboveTheNotice` call in `AutonomyEditorPanel.armTailPick`, and this fails.
+     */
+    @Test
+    public void testThePickShowsItsSensorsAboveThePrompt() throws Exception
+    {
+        Fixture f = Fixture.open();
+
+        try
+        {
+            org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.openTrain(f.panel, f.tile);
+            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) support.Reflect.get(LayoutEditor.class, f.editor, "jScrollPane1");
+            javax.swing.JComponent band = (javax.swing.JComponent) support.Reflect.get(LayoutEditor.class, f.editor, "autonomyBanner");
+
+            // Short, so the diagram scrolls under the prompt
+            Components.onTheEventThread(() ->
+            {
+                f.editor.setSize(f.editor.getWidth(), 480);
+                f.editor.validate();
+                return null;
+            });
+            pressPick(f, window);
+            List<TileKey> outlined = new ArrayList<>(f.panel.tailPickSquares());
+            pressPick(f, window);
+
+            // The lowest outlined sensor at the diagram's bottom edge, where the prompt floats
+            Components.onTheEventThread(() ->
+            {
+                int bottom = 0;
+                for (TileKey each : outlined)
+                {
+                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class,
+                        f.editor, "grid")).getValueAt(each.getX(), each.getY());
+                    java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
+                        new java.awt.Rectangle(label.getSize()), scroll.getViewport().getView());
+                    bottom = Math.max(bottom, at.y + at.height);
+                }
+                scroll.getViewport().setViewPosition(new java.awt.Point(scroll.getViewport().getViewPosition().x,
+                    Math.max(0, bottom - scroll.getViewport().getHeight())));
+                return null;
+            });
+            pressPick(f, window);
+            Components.drain(8);
+
+            List<String> hidden = Components.onTheEventThread(() ->
+            {
+                List<String> out = new ArrayList<>();
+                java.awt.Rectangle clear = new java.awt.Rectangle(scroll.getViewport().getSize());
+                if (band.isVisible()) clear.height -= band.getHeight();
+                for (TileKey each : f.panel.tailPickSquares())
+                {
+                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class, f.editor, "grid")).getValueAt(each.getX(), each.getY());
+                    java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
+                        new java.awt.Rectangle(label.getSize()), scroll.getViewport());
+                    if (!clear.contains(at)) out.add(each + " at " + at + " outside " + clear);
+                }
+                return out;
+            });
+
+            assertEquals(hidden, new ArrayList<String>(), "outlined sensors not in view above the prompt, view "
+                + Components.onTheEventThread(() -> scroll.getViewport().getViewRect() + " of " + scroll.getViewport().getViewSize()));
+            support.StationDoors.close(window);
+        }
+        finally
+        {
+            f.close();
+        }
+    }
+
+    /**
      * Pick on the Diagram stays pressed in while the pick waits; pressing it again ends the pick and takes the outlines
      * down, and the window stays open (MT-959).
      *
@@ -486,6 +558,145 @@ public class testTheTailCanBeGivenInTheEditor
         {
             f.close();
         }
+    }
+
+    /**
+     * From the track diagram's Station Settings, the Train tab's Pick on the Diagram hands the pick to the editor as
+     * Unavailable while's does (Adam: "yes, same flow for tail crossed"): the editor opens on the station with the tail
+     * pick waiting, and the track diagram's window closes; a second press meanwhile says nothing.  During a run it
+     * opens nothing and says why.
+     *
+     * MUTATION: have `AutonomyEditorPanel.armTailPick` only jump to the editor (`needsTheGrid`), or the Train tab's
+     * press call `actAlone` rather than `pressPencil`, or drop `openTrainTab` from its hand-over, and this fails.
+     */
+    @Test
+    public void testPickOnTheDiagramFromTheTrackDiagramGoesOnInTheEditor() throws Exception
+    {
+        Fixture f = Fixture.open();
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+
+        try
+        {
+            window = openTheDiagramsTrainTab(f);
+            javax.swing.AbstractButton pick = support.StationDoors.part(window, "train.tailPick", javax.swing.AbstractButton.class);
+            assertNotNull(pick, "the track diagram's Train tab offers no Pick on the Diagram");
+
+            staging.set(ui, true);
+            List<String> said = support.StationDoors.pressThoughGrayed(pick);
+            Components.drain(8);
+            assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                "Pick on the Diagram during a run did not say why: " + said);
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
+            staging.set(ui, false);
+            final org.traincontrol.gui.autonomyeditor.StationSettingsWindow diagrams = window;
+            assertTrue(Components.waitFor(() -> support.StationDoors.live(diagrams, "train.tailPick"), 10000),
+                "Pick on the Diagram stayed gray after the run");
+
+            // Pressed twice quickly: the second press, with the editor on its way, says nothing
+            javax.swing.AbstractButton live = support.StationDoors.part(window, "train.tailPick", javax.swing.AbstractButton.class);
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    live.doClick();
+                    live.doClick();
+                });
+                awaitTheTailPickInTheEditor(f);
+                assertEquals(answering.asked(), new ArrayList<String>(), "a second press during the hand-over said something");
+            }
+            assertFalse(Components.onTheEventThread(diagrams::isDisplayable), "the track diagram's Station Settings stayed open");
+            assertThePickEndsOnTheTrainTab();
+        }
+        finally
+        {
+            closeAfterTheDiagramPick(staging, window, f);
+        }
+    }
+
+    /**
+     * The track diagram's right-click menu offers the tail's Pick on the diagram... too, with the same hand-over: the
+     * editor opens on the station with the tail pick waiting, the track diagram's Station Settings closes, and the menu
+     * then offers nothing to press again.  During a run it opens nothing and says why.
+     *
+     * MUTATION: have `AutonomyEditorPanel.armTailPick` hand over without arming the pick (`panel.openStationSettings(target)`),
+     * and this fails.
+     */
+    @Test
+    public void testPickOnTheDiagramFromTheTrackDiagramsMenuGoesOnInTheEditor() throws Exception
+    {
+        Fixture f = Fixture.open();
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
+        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final String title = I18n.f("autosetup.ui.menuTailCrossedGroup", f.train.getName());
+
+        try
+        {
+            window = openTheDiagramsTrainTab(f);
+            javax.swing.JMenu tail = Components.find(support.StationDoors.diagramMenu(ui, f.tile), javax.swing.JMenu.class,
+                m -> title.equals(m.getText()));
+            assertNotNull(tail, "precondition: the track diagram's menu does not ask how far back the tail reaches");
+            final JMenuItem pick = find(tail, I18n.t("autosetup.ui.menuPickTailCrossed"));
+            assertNotNull(pick, "the track diagram's menu does not offer picking the tail's sensor. Items: " + texts(tail));
+
+            staging.set(ui, true);
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+            {
+                SwingUtilities.invokeAndWait(pick::doClick);
+                Components.settle();
+                assertTrue(answering.asked().contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                    "Pick on the diagram during a run did not say why: " + answering.asked());
+            }
+            assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
+            staging.set(ui, false);
+
+            SwingUtilities.invokeLater(pick::doClick);
+            awaitTheTailPickInTheEditor(f);
+            final org.traincontrol.gui.autonomyeditor.StationSettingsWindow diagrams = window;
+            assertFalse(Components.onTheEventThread(diagrams::isDisplayable), "the track diagram's Station Settings stayed open");
+            assertNull(Components.find(support.StationDoors.diagramMenu(ui, f.tile), javax.swing.JMenu.class,
+                m -> title.equals(m.getText())), "with the editor open, the track diagram's menu still offers the tail");
+            assertThePickEndsOnTheTrainTab();
+        }
+        finally
+        {
+            closeAfterTheDiagramPick(staging, window, f);
+        }
+    }
+
+    private org.traincontrol.gui.autonomyeditor.StationSettingsWindow openTheDiagramsTrainTab(Fixture f) throws Exception
+    {
+        f.closeTheEditorForTheDiagram();
+        // A bare dispose does not give Edit back as closing the editor does
+        SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
+        // The track diagram menu's item for the train
+        Components.onTheEventThread(() ->
+        {
+            ui.trainWindowItem(f.tile).doClick();
+            return null;
+        });
+        return support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+    }
+
+    private void awaitTheTailPickInTheEditor(Fixture f) throws Exception
+    {
+        final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+        {
+            LayoutEditor opened = (LayoutEditor) open.get(ui);
+            return opened != null && f.tile.equals(opened.getAutonomyPanel().tailPickFor());
+        }), 15000), "no tail pick waits in an editor");
+        Components.drain(8);
+    }
+
+    private void closeAfterTheDiagramPick(java.lang.reflect.Field staging, org.traincontrol.gui.autonomyeditor.StationSettingsWindow window,
+        Fixture f) throws Exception
+    {
+        staging.set(ui, false);
+        support.AskingWindows.closeEveryDialog();
+        support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+        if (window != null) support.StationDoors.close(window);
+        f.close();
     }
 
     /**
@@ -553,6 +764,17 @@ public class testTheTailCanBeGivenInTheEditor
         {
             f.close();
         }
+    }
+
+    /** Ends the handed-over pick as Escape does: the editor's Station Settings is back on Train Placement. */
+    private static void assertThePickEndsOnTheTrainTab() throws Exception
+    {
+        final LayoutEditor opened = (LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor");
+        SwingUtilities.invokeAndWait(() -> opened.getAutonomyPanel().putToolsDown());
+        Components.drain(8);
+        java.awt.Window back = support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+        assertNotNull(back, "the editor's Station Settings did not come back when the pick ended");
+        assertTrue(support.StationDoors.showsTheTrainTab(back), "the handed-over tail pick came back on the Settings tab");
     }
 
     /** Presses the Train tab's Pick on the Diagram, as a click does, and waits for the window to read it back. */
@@ -859,14 +1081,18 @@ public class testTheTailCanBeGivenInTheEditor
 
         static Fixture open(boolean needsAJunction) throws Exception
         {
-            final org.json.JSONObject asFound = session.snapshotSetup();
+            final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.snapshotSetup());
 
-            for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
+            // On the event thread: a findings refresh still posted there reads the lengths
+            SwingUtilities.invokeAndWait(() ->
             {
-                session.setTileLength(square, 1);
-            }
+                for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
+                {
+                    session.setTileLength(square, 1);
+                }
 
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+                ui.rebuildRunningLayoutFromSetup();
+            });
 
             Components.drain(8);
 
