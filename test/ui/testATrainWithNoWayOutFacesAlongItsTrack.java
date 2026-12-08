@@ -568,7 +568,8 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      * And the diagram's Place there is saved: read back from disk, the setup stands the train on TunnelLeftPark, where
      * no copy gives a facing (OB-373).
      *
-     * MUTATION: save only where a copy gives a facing (put `facing != null &&` back in `placeFacing`), and this fails.
+     * MUTATION: save only where a copy gives a facing (`facingChosen != null &&` before the save in `rememberPlacement`),
+     * and this fails.
      */
     @Test
     public void testTheDiagramsPlaceThereIsSaved() throws Exception
@@ -608,7 +609,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      * And a save that fails there is logged with debug mode off, as the paste and the locomotive dialog log theirs
      * (OB-373).  A read-only setup file is the failure; read from the station's logger, which every log line passes.
      *
-     * MUTATION: log the failure in `placeFacing` only in debug mode again, and this fails.
+     * MUTATION: log the failure in `rememberPlacement` only in debug mode again, and this fails.
      */
     @Test
     public void testAFailedSaveOfTheDiagramsPlaceIsLogged() throws Exception
@@ -701,35 +702,20 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         panel.setLayoutSource(() -> model.getAutoLayout());
         panel.setLocomotiveNames(() -> model.getLocList());
 
+        // The method the Train tab's choice and the right-click Place both call
         final java.lang.reflect.Method place =
-            Reflect.method(AutonomyEditorPanel.class, "placeLocomotive", TileKey.class);
+            Reflect.method(AutonomyEditorPanel.class, "placeLocomotive", TileKey.class, String.class);
 
         SwingUtilities.invokeLater(() ->
         {
             try
             {
-                place.invoke(panel, PLATFORM);
+                place.invoke(panel, PLATFORM, OUR_TRAIN);
             }
             catch (ReflectiveOperationException failed)
             {
                 throw new IllegalStateException(failed);
             }
-        });
-
-        final javax.swing.JDialog asked = awaitDialogStarting(I18n.t("autosetup.ui.menuAddToAutonomy"));
-
-        final javax.swing.JList<?> list = Components.inside(asked.getContentPane(), javax.swing.JList.class);
-        final javax.swing.JOptionPane pane = Components.inside(asked.getContentPane(), javax.swing.JOptionPane.class);
-
-        assertTrue(list != null && pane != null, "precondition: the editor's Place asks no list of locomotives");
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            list.setSelectedValue(OUR_TRAIN, true);
-
-            assertEquals(list.getSelectedValue(), OUR_TRAIN, "precondition: the editor's Place does not offer the train");
-
-            pane.setValue(Integer.valueOf(javax.swing.JOptionPane.OK_OPTION));
         });
 
         for (long end = System.currentTimeMillis() + 10000; !OUR_TRAIN.equals(session.getLocomotiveNameAt(PLATFORM))
@@ -857,27 +843,6 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
                 if (point.getCurrentLocomotive() == train) point.setLocomotive(null);
             }
         });
-    }
-
-    private static javax.swing.JDialog awaitDialogStarting(String title) throws Exception
-    {
-        for (long end = System.currentTimeMillis() + 15000; System.currentTimeMillis() < end; )
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()
-                    && String.valueOf(((javax.swing.JDialog) window).getTitle()).startsWith(title))
-                {
-                    return (javax.swing.JDialog) window;
-                }
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail("no dialog titled \"" + title + "...\" appeared");
-
-        return null;
     }
 
     /**

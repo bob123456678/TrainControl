@@ -499,7 +499,7 @@ public class testTheTrainWindow
 
         Map<TileKey, String> others = session.placementsAutonomyWillWrite();
 
-        StationDoors.pick(window, "train.train", train);
+        StationDoors.pickTrain(window, train);
 
         assertEquals(session.getLocomotiveNameAt(square), train, "the list did not put the train on the square");
 
@@ -512,6 +512,114 @@ public class testTheTrainWindow
         StationDoors.pick(window, "train.train", I18n.t("autosetup.ui.labelNone"));
 
         assertNull(session.getLocomotiveNameAt(square), "None left the train on the square");
+    }
+
+    /**
+     * In the editor's Station Settings the Train list holds None, the train here and the trains placed elsewhere, then
+     * Another Locomotive..., whose picker over the window offers the rest of the roster (Adam on OB-574: "picker for if
+     * adding a train"): Enter on it opens the picker, Cancel keeps the train shown, a choice is placed as the list's is.
+     *
+     * MUTATION: have `AutonomyEditorPanel.trainChoices` add `trainsLeftOut(tile)` again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveOpensThePickerInTheEditor() throws Exception
+    {
+        TileKey square = anEmptyStation();
+
+        anotherLocomotive(StationDoors.openTrain(theEditorsPanel(), square), square);
+    }
+
+    /**
+     * The same in the track diagram's Station Settings, opened from its menu on an empty station.
+     *
+     * MUTATION: have `TrainTab.pressTrain` place `withoutMark(chosen)` for the last row too, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveOpensThePickerOnTheDiagram() throws Exception
+    {
+        TileKey square = anEmptyStation();
+
+        AskingWindows.showThePageOf(ui, square);
+        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), placeHere()));
+        Components.settle();
+
+        StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
+
+        assertNotNull(window, "Place a Locomotive Here did not open Station Settings from the track diagram");
+
+        anotherLocomotive(window, square);
+    }
+
+    /** The Train list's short list, its Another Locomotive... by the keyboard and canceled, then a train chosen in it. */
+    private static void anotherLocomotive(StationSettingsWindow window, TileKey square) throws Exception
+    {
+        String none = I18n.t("autosetup.ui.labelNone");
+        String another = I18n.t("autosetup.ui.trainsForAnother");
+        String left = aTrainNotPlaced();
+        java.util.Set<String> placed = new java.util.TreeSet<>(session.placementsAutonomyWillWrite().values());
+
+        javax.swing.JComboBox<?> list = StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
+
+        java.util.List<String> items = Components.onTheEventThread(() ->
+        {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (int i = 0; i < list.getItemCount(); i++) out.add(String.valueOf(list.getItemAt(i)));
+            return out;
+        });
+
+        java.util.Set<String> marked = new java.util.TreeSet<>();
+        for (String each : placed) marked.add(I18n.f("autosetup.ui.locomotiveElsewhere", each));
+
+        assertEquals(items.get(0), none, "the Train list does not start with None");
+        assertEquals(items.get(items.size() - 1), another, "the Train list does not end with Another Locomotive...");
+        assertEquals(new java.util.TreeSet<>(items.subList(1, items.size() - 1)), marked,
+            "between None and Another Locomotive... the Train list holds more or less than the trains placed elsewhere");
+
+        // Down to the last row shows it and places nothing; Enter opens the picker, and Cancel puts the list back
+        java.util.List<String> offered = new java.util.ArrayList<>();
+
+        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(I18n.t("ui.cancel")))
+            .looking(dialog ->
+            {
+                for (AbstractButton row : Components.all(dialog, AbstractButton.class,
+                    b -> b.getName() != null && b.getName().contains(".train."))) offered.add(row.getText());
+            }))
+        {
+            for (int i = 1; i < items.size(); i++) support.Keys.press(list, java.awt.event.KeyEvent.VK_DOWN);
+
+            assertEquals(Components.onTheEventThread(list::getSelectedItem), another, "precondition: Down did not reach the last row");
+            assertEquals(answering.asked().size(), 0, "stepping to Another Locomotive... opened the picker");
+
+            support.Keys.press(list, java.awt.event.KeyEvent.VK_ENTER);
+
+            assertEquals(answering.questions().size(), 1, "Enter on Another Locomotive... opened no picker");
+            assertSame(answering.questions().get(0).owner, window, "the picker does not hang off Station Settings");
+            assertEquals(answering.questions().get(0).title, I18n.t("autosetup.ui.trainsForAnotherTitle"), "the picker's title");
+        }
+
+        java.util.Set<String> rest = new java.util.TreeSet<>(model.getLocList());
+        rest.removeAll(placed);
+
+        assertEquals(new java.util.TreeSet<>(offered), rest, "the picker does not offer exactly the locomotives the list leaves out");
+        assertNull(session.getLocomotiveNameAt(square), "Cancel in the picker placed a train");
+        assertEquals(Components.onTheEventThread(list::getSelectedItem), none, "Cancel in the picker did not put the list back");
+
+        org.traincontrol.gui.TailCrossedPrompt.answerForTests(org.traincontrol.gui.TailCrossedPrompt.DISMISSED);
+
+        try
+        {
+            StationDoors.pickTrain(window, left);
+
+            assertEquals(session.getLocomotiveNameAt(square), left, "the train chosen in the picker is not on the square");
+            assertEquals(Components.onTheEventThread(list::getSelectedItem), left, "the list does not show the train chosen");
+
+            StationDoors.pick(window, "train.train", none);
+        }
+        finally
+        {
+            org.traincontrol.gui.TailCrossedPrompt.answerForTests(null);
+            StationDoors.close(window);
+        }
     }
 
     /**
@@ -681,7 +789,7 @@ public class testTheTrainWindow
 
                 org.traincontrol.gui.TailCrossedPrompt.answerForTests(org.traincontrol.gui.TailCrossedPrompt.DISMISSED);
 
-                StationDoors.pick(window, "train.train", pick != null ? pick : I18n.t("autosetup.ui.labelNone"));
+                StationDoors.pickTrain(window, pick != null ? pick : I18n.t("autosetup.ui.labelNone"));
 
                 Components.drain(8);
                 Components.settle();
@@ -828,7 +936,7 @@ public class testTheTrainWindow
 
                 StationSettingsWindow window = StationDoors.openTrain(panel, square);
 
-                StationDoors.pick(window, "train.train", train);
+                StationDoors.pickTrain(window, train);
 
                 assertEquals(session.getLocomotiveNameAt(square), train, "the list did not put the train on " + each[0]);
 
@@ -987,6 +1095,28 @@ public class testTheTrainWindow
         }
     }
 
+    /** A press of Active during a run: whether the train alone is paused after it, and the setup as it was. */
+    private static void pressActive(StationSettingsWindow window, Locomotive train, boolean pauses) throws Exception
+    {
+        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+        StationDoors.press(window, "train.active", message -> null);
+
+        assertEquals(train.isAutonomyPaused(), pauses, "Active's press on the train alone, run on");
+        assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+            "Active's press wrote to the setup");
+    }
+
+    /** The route stopped, the train going again and its window closed. */
+    private static void endTheRun(Locomotive train, StationSettingsWindow window) throws Exception
+    {
+        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+        train.setAutonomyPaused(false);
+
+        SwingUtilities.invokeAndWait(window::dispose);
+    }
+
     /** The train window on this square, opened from the track diagram's menu. */
     private static StationSettingsWindow theDiagramsTrainWindow(TileKey square) throws Exception
     {
@@ -1028,13 +1158,111 @@ public class testTheTrainWindow
 
             assertTrue(StationDoors.live(window, "train.active"), "Active is gray while a route runs");
 
-            String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+            pressActive(window, train, true);
+        }
+        finally
+        {
+            endTheRun(train, window);
+        }
+    }
 
-            StationDoors.press(window, "train.active");
+    /**
+     * With a route running and the track diagram editor open, the diagram's train window keeps Active gray: the editor's
+     * draft would undo a pause of the train alone, so the press changes neither the train nor the setup.
+     *
+     * MUTATION: in `TrainControlUI.isActivePausesAlone`, return `aRunHoldsTheSetup()` alone, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARunWithTheEditorOpenKeepsADiagramWindowsActiveGray() throws Exception
+    {
+        TileKey square = aSquareWithATrain();
 
-            assertTrue(train.isAutonomyPaused(), "unticking Active while a route runs did not pause the train");
-            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
-                "Active while a route runs edited the setup");
+        Locomotive train = model.getLocByName(session.getLocomotiveNameAt(square));
+
+        StationSettingsWindow window = theDiagramsTrainWindow(square);
+
+        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+
+        try
+        {
+            assertTrue(Components.waitFor(() -> StationDoors.live(window, "train.active"), 10000),
+                "precondition: Active is gray while a route runs at the diagram");
+
+            editor = support.FrozenEditor.editorOn(model, ui, session, PAGE);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 10000),
+                "precondition: the editor did not open");
+            assertTrue(Components.onTheEventThread(window::isShowing), "precondition: the editor closed the window");
+
+            // The window looks again within the second
+            assertTrue(Components.waitFor(() -> !StationDoors.live(window, "train.active"), 10000),
+                "Active is live while a route runs and the editor is open");
+
+            pressActive(window, train, false);
+        }
+        finally
+        {
+            endTheRun(train, window);
+        }
+    }
+
+    /**
+     * Both Is Active doors that decide, the track diagram's tick and the train window's Active: at rest each records
+     * the pause in the setup, and while a route runs each pauses the train alone and leaves the setup as it was
+     * (FR-117, FR-187).
+     *
+     * MUTATION: have `TrainControlUI.isActivePausesAlone` answer always true, or always false, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testIsActiveRecordsAtRestAndPausesTheTrainAloneWhileARouteRuns() throws Exception
+    {
+        TileKey square = aSquareWithATrain();
+        String name = session.getLocomotiveNameAt(square);
+        Locomotive train = model.getLocByName(name);
+        String tick = I18n.f("autolayout.ui.menuLocomotiveActive", name);
+
+        StationSettingsWindow window = theDiagramsTrainWindow(square);
+
+        try
+        {
+            for (boolean runs : new boolean[] {false, true})
+            {
+                regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, runs);
+
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly) == runs, 5000),
+                    "the window's read-only state does not follow the route");
+
+                String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+                for (String door : new String[] {"diagram", "window"})
+                {
+                    for (boolean pause : new boolean[] {true, false})
+                    {
+                        if (door.equals("diagram"))
+                        {
+                            Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), tick));
+                        }
+                        else StationDoors.press(window, "train.active");
+
+                        String what = "the " + door + "'s Is Active " + (pause ? "unticked" : "ticked") + (runs
+                            ? " while a route runs" : " at rest");
+
+                        assertTrue(Components.waitFor(() -> train.isAutonomyPaused() == pause, 5000), what
+                            + " left the train " + (pause ? "going" : "paused"));
+                        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session
+                            .getPausedLocomotives().contains(name) == (pause && !runs)), 5000), what + ": the setup's"
+                            + " paused list is " + session.getPausedLocomotives());
+
+                        if (runs)
+                        {
+                            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+                                what + " edited the setup");
+                        }
+                    }
+                }
+
+                Mouse.closeMenus();
+            }
         }
         finally
         {
@@ -2426,7 +2654,7 @@ public class testTheTrainWindow
     @Test(timeOut = 120000)
     public void testTheArrivedRowDoesNotSayFromTwice() throws Exception
     {
-        for (String language : new String[] {"en", "da", "de", "es", "fr", "it", "nl", "pl"})
+        for (String language : support.LanguageFit.BUNDLED)
         {
             java.util.ResourceBundle bundle = java.util.ResourceBundle.getBundle("org.traincontrol.resources.messages",
                 new java.util.Locale(language));
@@ -3067,7 +3295,7 @@ public class testTheTrainWindow
         {
             StationSettingsWindow window = StationDoors.openTrain(panel, support.StandingTrain.squareNamed(session, "Tunnel"));
 
-            StationDoors.pick(window, "train.train", name);
+            StationDoors.pickTrain(window, name);
 
             return window;
         };

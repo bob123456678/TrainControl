@@ -2,7 +2,13 @@ package org.traincontrol.gui.widgets;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.util.function.Function;
+import java.util.function.IntFunction;
+import java.util.function.Supplier;
+import javax.swing.AbstractSpinnerModel;
 import javax.swing.JLabel;
+import javax.swing.JSpinner;
+import javax.swing.JTextField;
 
 /** The owner's label style (docs/UI-standards.md), for windows that hand-build their labels. */
 public final class UiStyle
@@ -76,5 +82,38 @@ public final class UiStyle
     {
         l.setFont(LABEL_FONT);
         l.setForeground(BLUE);
+    }
+
+    /**
+     * Arrows for a plain text box, which keeps what is typed as typed; the caller makes the box its editor.  An arrow,
+     * or the Up or Down key, writes `shown` of where `step` (1 or -1) goes, and stays for null; `value` is the box's.
+     */
+    public static JSpinner arrows(JTextField box, Supplier<Object> value, IntFunction<Object> step,
+        Function<Object, String> shown)
+    {
+        return new JSpinner(new AbstractSpinnerModel()
+        {
+            @Override
+            public Object getValue()
+            {
+                return value.get();
+            }
+            @Override
+            public Object getNextValue()
+            {
+                return step.apply(1);
+            }
+            @Override
+            public Object getPreviousValue()
+            {
+                return step.apply(-1);
+            }
+            @Override
+            public void setValue(Object to)
+            {
+                box.setText(shown.apply(to));
+                fireStateChanged();
+            }
+        });
     }
 }

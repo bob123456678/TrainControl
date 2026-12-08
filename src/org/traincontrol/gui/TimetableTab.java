@@ -272,11 +272,9 @@ public final class TimetableTab
         {
             if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
             
-            // Check if a reset will do anything
-            if (this.ui.getModel().getAutoLayout().getUnfinishedTimetablePathIndex() == 0
-                && !this.ui.getModel().getAutoLayout().getTimetable().isEmpty()
-                && this.ui.getModel().getAutoLayout().getTimetable().get(0).getExecutionTime() == 0
-            )
+            // Check if a reset will do anything: no entry has run
+            List<TimetablePath> entries = this.ui.getModel().getAutoLayout().getTimetable();
+            if (!entries.isEmpty() && entries.stream().noneMatch(TimetablePath::isExecuted))
             {
                 JOptionPane.showMessageDialog(
                     this.ui,

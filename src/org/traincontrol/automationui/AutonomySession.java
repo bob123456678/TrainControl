@@ -60,6 +60,8 @@ public class AutonomySession
     volatile GraphReducer reducer;
 
     boolean dirty = false;
+    /** Whether a program's writes through `AutonomySetup` wait for its save; set and cleared there. */
+    volatile boolean programWrote;
 
     private final SessionImport sessionImport = new SessionImport(this);
 
@@ -91,6 +93,11 @@ public class AutonomySession
     public boolean isDirty()
     {
         return dirty;
+    }
+    /** Whether a program's setup writes wait for its save: a fold of the railway must save them first. */
+    public boolean holdsAProgramsWrites()
+    {
+        return programWrote;
     }
 
     /** A page was renamed since these LayoutDiagrams were handed over: `captureFromLayout` refuses until `open`. */
@@ -2052,6 +2059,11 @@ public class AutonomySession
         }
 
         return out;
+    }
+    /** Whether a station shows its name on no square, so a caption can go on without moving one (MT-116). */
+    public boolean lacksACaption(TileKey tile)
+    {
+        return store.isStation(tile) && !getLabelledStationTiles().contains(tile);
     }
 
     /**
@@ -4069,7 +4081,7 @@ public class AutonomySession
     }
 
     /** Replaces a station's entry or exit guards, by address (FR-326). */
-    public void setGuards(TileKey station, boolean entry, List<GuardSignal> guards)
+    void setGuards(TileKey station, boolean entry, List<GuardSignal> guards)
     {
         store.setGuards(station, entry, guards);
         touched();
@@ -4581,11 +4593,8 @@ public class AutonomySession
         setBarredArrivals(tile, barred);
     }
 
-    /**
-     * Why this number cannot be stored under this key, or null.  Only maximum train length has a floor, 0:
-     * `Layout.fromJSON` invalidates the whole configuration on a negative one.  The sentence comes translated.
-     */
-    public static String whyNotThisNumber(String key, int value)
+    /** Why this number cannot be stored under this key, or null: maximum train length floors at 0 (`Layout.fromJSON`). */
+    private static String whyNotThisNumber(String key, int value)
     {
         if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
         return null;
@@ -4916,6 +4925,7 @@ public class AutonomySession
         Map<String, TilePorts.Side> facings = naming.facingByName();
 
         Set<TileKey> diagram = squaresOfTheDiagram();
+        Set<String> lifted = placementsOnly ? placementsStillLifted() : Collections.<String>emptySet();
 
         JSONObject points = new JSONObject();
 
@@ -4956,6 +4966,9 @@ public class AutonomySession
                     extras.put(key, point.get(key));
                 }
 
+                // A train a program took off and has not saved yet stays off
+                if (lifted.contains(nameOfPlacedLocomotive(extras.opt("loc"))))
+                    for (String key : PLACEMENT_KEYS) extras.remove(key);
                 // The facing: the copy's own where the railway says, else the naming's.
                 TilePorts.Side facing = sideNamed(point.optString(AutonomyBuilder.COPY_FACING, null));
 
@@ -5162,6 +5175,7 @@ public class AutonomySession
         JSONObject now = globalsOf(root);
 
         JSONObject globals = storedGlobals(configuration);
+        boolean changed = false;
 
         for (String key : now.keySet())
         {
@@ -5169,6 +5183,8 @@ public class AutonomySession
 
             // Not the timetable while pages are stale: the railway still has the old Point names.
             if ((pagesStale || squaresMoved) && "timetable".equals(key)) continue;
+
+            changed = true;
 
             if (Layout.PAUSED_LOCOMOTIVES.equals(key))
             {
@@ -5194,6 +5210,8 @@ public class AutonomySession
             {
                 if (now.has(key)) continue;
 
+                changed = true;
+
                 if (Layout.PAUSED_LOCOMOTIVES.equals(key))
                 {
                     takePausesByTrain(configurationName, globals, asBuilt.opt(key), JSONObject.NULL, false);
@@ -5209,7 +5227,8 @@ public class AutonomySession
             }
         }
 
-        dirty = true;
+        // Only a real change: a read's fold must not make the next configuration step rebuild the railway
+        if (changed) dirty = true;
     }
 
     /**
@@ -6935,6 +6954,20 @@ public class AutonomySession
         return I18n.f("autosetup.ui.errorNameEndsWithAHeading", name.trim());
     }
 
+    /** A typed name as stored: trimmed, without quotation marks, which the running layout drops. */
+    public static String asAName(String typed)
+    {
+        return typed.replace("\"", "").trim();
+    }
+
+    /** Why a typed name may not go on this square, as unusable or as another square's (FR-120), or null. */
+    public String whyNotNamed(TileKey tile, String name)
+    {
+        String refused = whyNotAPointName(name);
+        if (refused == null && isPointNameTaken(name, tile)) refused = I18n.f("autosetup.ui.errorPointNameTaken", name.trim());
+        return refused;
+    }
+
     public void setStation(TileKey tile, boolean station)
     {
         // A demoted square keeps its station settings (maximum train length, caption, barred arrivals, guards, the old
@@ -7016,6 +7049,26 @@ public class AutonomySession
         deriveStationIndex();
 
         return placed.size();
+    }
+
+    /** Locomotives a program took off the setup since the last save, for that save's rebuild to leave off. */
+    private final Set<String> placementsEdited = new LinkedHashSet<>();
+    void notePlacementsEdited(Collection<String> names)
+    {
+        placementsEdited.addAll(names);
+    }
+    /** Those `notePlacementsEdited` named since the last call that no door has placed again since, then none. */
+    Set<String> takePlacementsEdited()
+    {
+        Set<String> taken = placementsStillLifted();
+        placementsEdited.clear();
+        return taken;
+    }
+    private Set<String> placementsStillLifted()
+    {
+        Set<String> lifted = new LinkedHashSet<>(placementsEdited);
+        lifted.removeAll(placedLocomotives().values());
+        return lifted;
     }
 
     /** One thing a configuration held of a locomotive the database does not have, and let go of (OB-349). */
@@ -7139,6 +7192,71 @@ public class AutonomySession
             .thenComparing(left -> left.what).thenComparing(left -> left.square.toString()));
 
         return out;
+    }
+
+    /** The same against the database of `model`, said in its log as one entry; nothing without a model. */
+    public List<LocomotiveLeftOut> forgetLocomotivesNotInTheDatabase(String configuration,
+        org.traincontrol.model.ViewListener model)
+    {
+        if (model == null) return Collections.emptyList();
+        List<LocomotiveLeftOut> leftOut = forgetLocomotivesNotIn(configuration, new HashSet<>(model.getLocList()));
+        logLocomotivesLeftOut(configuration, leftOut, model);
+        return leftOut;
+    }
+
+    /** The locomotives a configuration was left without, as one log entry: a line each, saying what it lost where. */
+    public void logLocomotivesLeftOut(String configuration, List<LocomotiveLeftOut> leftOut,
+        org.traincontrol.model.ViewListener model)
+    {
+        if (leftOut.isEmpty() || model == null) return;
+        model.log(listForTheLog(I18n.f("autosetup.ui.locomotivesLeftOut", configuration), leftOutLines(leftOut)));
+    }
+
+    /** One line for each locomotive, in name order: its name, and what it lost where. */
+    public List<String> leftOutLines(List<LocomotiveLeftOut> leftOut)
+    {
+        Map<String, List<String>> lost = new TreeMap<>();
+
+        for (LocomotiveLeftOut one : leftOut)
+        {
+            String where = describeTile(one.square);
+
+            String what;
+
+            switch (one.what)
+            {
+                case STANDING: what = I18n.f("autosetup.ui.leftOutStanding", where); break;
+                case HOME: what = I18n.f("autosetup.ui.leftOutHome", where); break;
+                case ALLOWED: what = I18n.f("autosetup.ui.leftOutAllowed", where); break;
+                default: what = I18n.f("autosetup.ui.leftOutExcluded", where); break;
+            }
+
+            List<String> its = lost.computeIfAbsent(one.locomotive, name -> new ArrayList<>());
+
+            if (!its.contains(what)) its.add(what);
+        }
+
+        List<String> lines = new ArrayList<>();
+
+        for (Map.Entry<String, List<String>> one : lost.entrySet())
+        {
+            lines.add(I18n.f("autosetup.ui.leftOutLine", one.getKey(), String.join(", ", one.getValue())));
+        }
+
+        return lines;
+    }
+
+    /**
+     * A list for the log as one entry (heading, then each line indented): the log puts its newest entry on top, so a
+     * heading logged on its own would sit below its lines.  Plain spaces, so a typed search finds a listed name.
+     */
+    public static String listForTheLog(String heading, List<String> lines)
+    {
+        StringBuilder entry = new StringBuilder(heading);
+
+        for (String line : lines) entry.append("\n  ").append(line);
+
+        return entry.toString().replace('\u00A0', ' ');
     }
 
     /**
@@ -7685,7 +7803,7 @@ public class AutonomySession
      * Whether a train standing anywhere on this square could move at all.
      *
      * About the SQUARE, not one copy: a dead copy beside a live one must not decide it
-     * (`DiagramAutonomyContextMenu.placeableCopies` asks the same).
+     * (`DiagramTrainKeys.place` asks it).
      *
      * @param running the layout
      * @param tile the square
@@ -8807,6 +8925,34 @@ public class AutonomySession
         touched();
     }
 
+    /**
+     * Whether autonomy ignores this square: an excluded page, an unroutable type (turntables, scissors), or a tile with
+     * no line of its own; all drawn alike.
+     */
+    public boolean ignores(TileKey tile)
+    {
+        if (store.getExcludedPages().contains(tile.getPage())) return true;
+        LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(tile);
+        if (component == null || component.getType() == LayoutDiagramComponent.componentType.LAMP) return true;
+        // A route button on a running line is track (OB-332): only one with no track through it is grayed.
+        if (TilePorts.isTransparent(component.getType())) return getRoutes(tile).isEmpty();
+        return TilePorts.isDisqualified(component.getType());
+    }
+    /** Whether a square is a link or a tunnel. */
+    boolean isLink(TileKey tile)
+    {
+        LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(tile);
+        return component != null
+            && (component.isLink() || component.getType() == LayoutDiagramComponent.componentType.TUNNEL);
+    }
+    /** Whether link `a` pairs with `b`: like with like, and a tunnel only within its own page (MT-047). */
+    public boolean pairable(TileKey a, TileKey b)
+    {
+        if (!isLink(a) || !isLink(b) || a.equals(b)) return false;
+        LayoutDiagramComponent.componentType type = graph.getTiles().get(a).getType();
+        return type == graph.getTiles().get(b).getType()
+            && (type != LayoutDiagramComponent.componentType.TUNNEL || a.getPage().equals(b.getPage()));
+    }
     public void setLinkName(TileKey tile, String name)
     {
         store.setLinkName(tile, name);
@@ -9034,6 +9180,19 @@ public class AutonomySession
                 : new ArrayList<TileAnnotation.Arrival>());
     }
 
+    /**
+     * The one way trains can leave a station's road where its track runs out on the other side (OB-472), which May
+     * depart grays; null where it is free, or where an old arrow shuts that way, so it can be changed.
+     */
+    public Direction departForced(TileKey tile, RouteId routeId)
+    {
+        Route route = getRoutes(tile).get(routeId);
+        Side end = deadEndSide(tile);
+        Direction only = route == null || end == null ? null
+            : end == route.getA() ? Direction.TOWARD_B : end == route.getB() ? Direction.TOWARD_A : null;
+        Direction current = only == null ? null : TileGraph.inForce(directionAsDrawn(tile, routeId), route);
+        return current == Direction.BOTH || current == only ? only : null;
+    }
     /**
      * The side of a square's road whose drawn track runs out before another sensor, or null (FR-118): a station there
      * is drawn as a terminus against it.  Asked of the track as drawn, not the built edges.

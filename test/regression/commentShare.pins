@@ -51,7 +51,7 @@ src/org/traincontrol/gui/AutonomyLifecycle.java	304	3
 src/org/traincontrol/gui/AutonomyMenu.java	333	8
 src/org/traincontrol/gui/AutonomyOverlayToggle.java	460	4
 src/org/traincontrol/gui/AutonomySettingsTab.java	-	2
-src/org/traincontrol/gui/AutonomyConfigurationsPanel.java	349	17
+src/org/traincontrol/gui/AutonomyConfigurationsPanel.java	349	13
 src/org/traincontrol/gui/CaptionVisibility.java	497	4
 src/org/traincontrol/gui/CoalescedWorker.java	552	2
 src/org/traincontrol/gui/ConnectingNotice.java	404	4
@@ -65,7 +65,7 @@ src/org/traincontrol/gui/LayoutGrid.java	261	5
 src/org/traincontrol/gui/LayoutLabel.java	334	20
 src/org/traincontrol/gui/LayoutMenus.java	-	11
 src/org/traincontrol/gui/LayoutPopupWindow.java	338	8
-src/org/traincontrol/gui/DiagramAutonomyContextMenu.java	403	24
+src/org/traincontrol/gui/DiagramAutonomyContextMenu.java	403	17
 src/org/traincontrol/gui/LocomotiveIconActions.java	331	12
 src/org/traincontrol/gui/LocomotiveActions.java	-	4
 src/org/traincontrol/gui/LocomotiveCsvImport.java	-	1
@@ -97,7 +97,7 @@ src/org/traincontrol/gui/autonomy/DiagramMonitorDriver.java	432	2
 src/org/traincontrol/gui/autonomy/DiagramTileRegistry.java	515	0
 src/org/traincontrol/gui/autonomy/FacingPrompt.java	534	3
 src/org/traincontrol/gui/autonomy/ManualReversalPrompt.java	541	0
-src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	75
+src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	71
 src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java	288	8
 src/org/traincontrol/gui/autonomyeditor/EditorPrompts.java	379	6
 src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	10
@@ -109,7 +109,7 @@ src/org/traincontrol/gui/autonomyeditor/StationPicture.java	-	5
 src/org/traincontrol/gui/autonomyeditor/StationSettingsWindow.java	-	8
 src/org/traincontrol/gui/autonomyeditor/StationWindowBase.java	266	6
 src/org/traincontrol/gui/autonomyeditor/StationWindows.java	285	2
-src/org/traincontrol/gui/autonomyeditor/TrainTab.java	-	2
+src/org/traincontrol/gui/autonomyeditor/TrainTab.java	-	1
 src/org/traincontrol/gui/layouteditor/FindAPointPrompt.java	-	2
 src/org/traincontrol/gui/layouteditor/LayoutEditor.java	291	71
 src/org/traincontrol/gui/layouteditor/LayoutEditorAddressPopup.java	-	2

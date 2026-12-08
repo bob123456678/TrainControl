@@ -1436,6 +1436,7 @@ public class testAutonomyDiagramStore
     {
         AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
         store.lacksAll(record, "Was", "Kept");
+        assertTrue(new File(layout, "config/gleisbilder").mkdirs(), "the layout's pages folder was not made");
         assertFalse(AutonomyCompanionStore.saveOnDisk(layout, record), "a folder with no setup was written");
         assertFalse(owes(record), "a folder with no setup still owes the rename");
 
@@ -2047,7 +2048,8 @@ public class testAutonomyDiagramStore
     @Test
     public void testAGuardsSquareGoesWhenTheSignalsTileDoesAndItsAddressStays()
     {
-        store.setSignalLookup(square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
+        support.Narrowed.setSignalLookup(store,
+            square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
 
         TileKey station = new TileKey("1 - Main", 6, 6);
         TileKey stays = new TileKey("1 - Main", 7, 6);
@@ -2062,9 +2064,9 @@ public class testAutonomyDiagramStore
         assertEquals(store.getProtectingSignals(station), java.util.Arrays.asList(stays),
             "the pairing with the deleted signal survived. Draw anything with an address at those "
             + "coordinates later and autonomy throws an accessory nobody paired (UR-13)");
-        assertEquals(store.getGuards(station, false).size(), 2, "the guard whose square went was dropped, not kept by address");
-        assertEquals(store.getGuards(station, false).get(1).address, 80, "the guard kept lost its address");
-        assertNull(store.getGuards(station, false).get(1).square, "the guard kept still names the deleted square");
+        assertEquals(support.Narrowed.getGuards(store, station, false).size(), 2, "the guard whose square went was dropped, not kept by address");
+        assertEquals(support.Narrowed.getGuards(store, station, false).get(1).address, 80, "the guard kept lost its address");
+        assertNull(support.Narrowed.getGuards(store, station, false).get(1).square, "the guard kept still names the deleted square");
     }
 
     /**
@@ -2076,7 +2078,8 @@ public class testAutonomyDiagramStore
     @Test
     public void testAnEntryGuardsSquareGoesWhenTheSignalsTileDoesAndItsAddressStays()
     {
-        store.setSignalLookup(square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
+        support.Narrowed.setSignalLookup(store,
+            square -> new AutonomyCompanionStore.GuardSignal(square.getX() * 10, null, square));
 
         TileKey station = new TileKey("1 - Main", 6, 10);
         TileKey stays = new TileKey("1 - Main", 7, 10);
@@ -2090,7 +2093,7 @@ public class testAutonomyDiagramStore
 
         assertEquals(store.getEntrySignals(station), java.util.Arrays.asList(stays),
             "the entry-guard pairing with the deleted signal survived - autonomy would throw an accessory nobody paired");
-        assertEquals(store.getGuards(station, true).size(), 2, "the entry guard whose square went was not kept by address");
+        assertEquals(support.Narrowed.getGuards(store, station, true).size(), 2, "the entry guard whose square went was not kept by address");
     }
 
     /**
@@ -2484,13 +2487,14 @@ public class testAutonomyDiagramStore
     public void testRepairingALayoutWithNoSetupCreatesNothing() throws IOException
     {
         File bare = Files.createTempDirectory("tc-no-setup").toFile();
+        assertTrue(new File(bare, "config/gleisbilder").mkdirs(), "the layout's pages folder was not made");
 
         try
         {
             assertFalse(AutonomyCompanionStore.repairLocomotiveOnDisk(bare, "Old Name", "New Name", null),
                 "a layout with no setup reported that it had repaired one");
 
-            assertFalse(new File(bare, "config").exists(),
+            assertFalse(new File(bare, "config/autonomy").exists(),
                 "renaming a locomotive created an autonomy setup on a layout that never had one");
         }
         finally

@@ -521,7 +521,7 @@ public class testMessageBundles
     {
         File[] bundles = new File("src" + BUNDLE_DIR).listFiles((d, n) -> n.startsWith("messages") && n.endsWith(".properties"));
 
-        assertTrue(bundles != null && bundles.length >= 8, "the bundles were not found");
+        assertTrue(bundles != null && bundles.length >= support.LanguageFit.BUNDLED.length, "the bundles were not found");
 
         StringBuilder wrong = new StringBuilder();
 
@@ -1174,6 +1174,7 @@ public class testMessageBundles
         nouns.put("messages_it.properties", new String[] {"locomotive", "tratti"});
         nouns.put("messages_nl.properties", new String[] {"locomotieven", "spoorstukken"});
         nouns.put("messages_pl.properties", new String[] {"lokomotyw", "odcink"});
+        nouns.put("messages_sv.properties", new String[] {"lok", "sp\u00e5r"});
 
         List<String> wrong = new ArrayList<>();
 
@@ -1279,7 +1280,8 @@ public class testMessageBundles
         File[] files = new File("src" + BUNDLE_DIR).listFiles((folder, name) -> name.matches("messages.*\\.properties"));
         List<String> over = new ArrayList<>();
 
-        assertEquals(files == null ? 0 : files.length, 8, "precondition: the eight bundles");
+        assertEquals(files == null ? 0 : files.length, support.LanguageFit.BUNDLED.length,
+            "precondition: a bundle for each of LanguageFit.BUNDLED");
 
         for (File file : files)
         {
@@ -1298,5 +1300,32 @@ public class testMessageBundles
         }
 
         assertTrue(over.isEmpty(), "a locomotive card's line is too long for the card:\n" + String.join("\n", over));
+    }
+
+    /**
+     * The end-of-line finding sends the user to a control that exists: Changing direction set to Must, in Station
+     * Settings, each in its own bundle's words.
+     *
+     * MUTATION: put back "Mark it Trains Must Change Direction Here" in any bundle, and this fails.
+     */
+    @Test
+    public void testTheEndOfALineFindingNamesRealControls() throws Exception
+    {
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : bundles())
+        {
+            java.util.Properties values = valuesOf(bundle);
+            String said = values.getProperty("autosetup.ui.checkStationAtTheEndOfALine").toLowerCase(java.util.Locale.ROOT);
+
+            for (String label : new String[] {"autosetup.ui.stationTurning", "autosetup.ui.stationTurnMust",
+                "autosetup.ui.menuStationSettings"})
+            {
+                String named = values.getProperty(label).replaceAll("[.\u2026]+$", "").toLowerCase(java.util.Locale.ROOT);
+                if (!said.contains(named)) wrong.add(bundle.getName() + " does not name " + label + " (" + named + ")");
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "the end-of-line finding names a control that does not exist: " + wrong);
     }
 }

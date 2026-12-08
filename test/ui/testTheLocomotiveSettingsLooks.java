@@ -26,7 +26,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
     /** As long as a name may be, in the widest letter. */
     private static final String WIDEST = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
-    private static final String[] LANGUAGES = {"en", "de", "da", "es", "fr", "it", "nl", "pl"};
+    private static final String[] LANGUAGES = support.LanguageFit.BUNDLED;
 
 
     @Override

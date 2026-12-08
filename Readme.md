@@ -6,7 +6,7 @@
 
 **Free, open-source software for controlling and fully automating your Märklin (Marklin), Trix, or DCC model railroad from your computer.**  Runs on Windows, macOS, and Linux.
 
-Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 Polski · 🇫🇷 Français · 🇮🇹 Italiano · 🇪🇸 Español · 🇳🇱 Nederlands
+Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 Polski · 🇫🇷 Français · 🇮🇹 Italiano · 🇪🇸 Español · 🇳🇱 Nederlands · 🇸🇪 Svenska
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TrainControl-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/traincontrol)
 
@@ -420,6 +420,7 @@ TrainControl uses your computer's language automatically.  To run it in a differ
 * ```java -Duser.language=it -Duser.country=IT -jar TrainControl.jar``` (Force Italian locale/language)
 * ```java -Duser.language=es -Duser.country=ES -jar TrainControl.jar``` (Force Spanish locale/language)
 * ```java -Duser.language=nl -Duser.country=NL -jar TrainControl.jar``` (Force Dutch locale/language)
+* ```java -Duser.language=sv -Duser.country=SE -jar TrainControl.jar``` (Force Swedish locale/language)
 
 **Updating TrainControl:**
 
@@ -466,6 +467,41 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.7
+    - New Features
+        - Autonomy
+            - `Allowed Locomotives` and `Locomotive Exclusions` now use check boxes and a `Find` box, list the trains on this layout first, and open over `Station Settings`.
+            - `Set Home Locomotive...` (Ctrl+H) now has `(none)` above a `Find` box, and Up and Down move from `Find` into the list.
+            - The `Train` list on the `Train Placement` tab of `Station Settings` is now short: `(none)`, the train there and the trains already in autonomy, then `Another Locomotive...`, which opens a list with a `Find` box for the rest of your locomotives.
+            - For emergencies, such as after moving trains by hand, the `Autonomy` menu now has `Force End Autonomy...` while autonomy runs: with the track power off, it ends the run within a few seconds and records each moving train at the station it was heading to.  A timetable executed again afterwards also runs the entries whose trains had not yet set off.
+            - `Pick on the Diagram...` for `Unavailable while` in the track diagram's `Station Settings` now opens the autonomy editor sooner, most of all on large pages.
+        - Interface
+            - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
+        - Track Diagram
+            - The `Edit Address` window in the track diagram editor now has up and down arrows beside the address of a switch, signal, uncoupler or s88 sensor, and the Up and Down keys do the same: each step is one, within the range the square takes.
+        - Automation API
+            - Programs that use the Java API can now also copy, rename, export, import, choose and delete autonomy configurations, rename stations, show or take away their names on the track diagram, leave pages out of autonomy, name, pair and switch off links, make one-way runs, choose which way trains may depart, give track lengths as `Mass Assign Lengths` does, pause trains and use most of the `Bulk Tools`, as the `Autonomy` menu and the autonomy editor do.
+    - Bug Fixes
+        - Autonomy
+            - Fixed a bug where the finding about a station at the end of a line named a setting that does not exist, instead of `Changing direction` set to `Must` in its `Station Settings`, when you checked the setup in the autonomy editor.
+            - Fixed a bug where sides and corners showed as English letters, such as E or NW-SE, in other languages when you clicked a crossing or opened a square's menu in the autonomy editor.
+            - Fixed a bug where TrainControl could stop responding for a moment when the locomotive list on the `Autonomy` tab refreshed with a locomotive off the track or just after a run ended.
+            - Fixed a bug where quotation marks typed into a name were kept when naming sensors with `Name Everything...` in the autonomy editor.
+            - Fixed a bug where `Execute Timetable` asked you to move a locomotive to its start when the timetable would stop before sending it, at an entry through a station with `Trains can pass through` unticked.
+            - Fixed a bug where nothing visible happened when you pressed Delete, Ctrl+X or Ctrl+V over a station on the track diagram during a run.  TrainControl now says why, as its right-click menu does.
+            - Fixed a bug where `Remove <name>` left the train in the autonomy setup, and `Place <name> Here` did nothing, when you right-clicked a station on the track diagram with the `Autonomy Controls` box unticked.
+            - Fixed a bug where `Execute Timetable` could be clicked again while its timetable was running when you pressed it twice quickly on the `Autonomy` tab.
+            - Fixed a bug where `Start Autonomous Operation` became available again while the timetable was running when you pressed it and `Execute Timetable` at almost the same moment on the `Autonomy` tab.
+            - Fixed a bug where `Start Autonomous Operation` became available with no autonomy configuration in use when you chose `Stop Using Autonomy` from the `Autonomy` menu while the trains were still coming to rest after `Graceful Stop`.
+        - Routes
+            - Fixed a bug where the route squares on your track diagram pages stopped working, and autonomy could go on switching the old route number, when you used `Change Route ID` on the `Routes` tab.
+            - Fixed a bug where some track diagram pages or the autonomy setup kept a route's old number, without telling you, when they could not be saved after you used `Change Route ID` on the `Routes` tab.  TrainControl now says so and writes the new number the next time it saves them, or when you close it.
+            - Fixed a bug where saving in the route editor could overwrite another route when the route you were editing was deleted, or replaced by `Import Routes`, and another route took its number.
+        - Track Diagram
+            - Fixed a bug where the `Edit Address` window closed and lost what you typed when you entered an address that was out of range, or not a number, in the track diagram editor.  TrainControl now says why and shows the window again with your typing.
+            - Fixed a bug where a plain track square was given an address when you pressed Ctrl+A over it in the track diagram editor.  Ctrl+A now edits the address only of a square that has one.
+        - Automation API
+            - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
+            - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or chose `Stop Using Autonomy`.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy

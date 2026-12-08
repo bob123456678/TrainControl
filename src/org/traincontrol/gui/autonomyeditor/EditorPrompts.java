@@ -5,15 +5,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import javax.swing.BoxLayout;
-import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
-import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -282,12 +281,20 @@ final class EditorPrompts
 
         editor.session.getStore().setBlockingPoints(station, chosen);
 
+        // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
+        // applying would quietly undo the operator's work in this dialog.  From the track diagram the editor takes the
+        // pick and shows first: the redraws below are posted past its build, its show and the pick it hands over.
+        if (chose == 1 && editor.menuOnly)
+        {
+            editor.armBlockerPick(station);
+            SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
+                SwingUtilities.invokeLater(() -> editor.placementChanged(null))));
+            return;
+        }
+
         // The restriction is built into the configuration as lock edges, so the running layout has to
         // be regenerated for it to mean anything - the same seam every other setup edit uses.
         editor.placementChanged(null);
-
-        // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
-        // applying would quietly undo the operator's work in this dialog.
         if (chose == 1) editor.armBlockerPick(station);
     }
 
@@ -304,8 +311,8 @@ final class EditorPrompts
     }
 
     /**
-     * Asks which locomotives are on a square's one list (FR-111), or on one cell of its grid per side (FR-260), as a
-     * multi-select list, as a typed name off the roster would do nothing.  OK puts the list in force under `which`.
+     * Asks which locomotives are on a square's one list (FR-111), or on one cell of its grid per side (FR-260), ticked in
+     * the locomotive picker (OB-574) over the Station Settings that asked.  OK puts the list in force under `which`.
      *
      * @param tile the square
      * @param side the cell's side, or null for the one list
@@ -323,30 +330,14 @@ final class EditorPrompts
             return false;
         }
 
-        DefaultListModel<String> model = new DefaultListModel<>();
-
-        for (String name : names) model.addElement(name);
-
-        JList<String> list = new JList<>(model);
-
-        // Tall enough to choose from without scrolling on an ordinary roster.
-        list.setVisibleRowCount(Math.max(8, Math.min(18, names.size())));
-        AutonomyEditorPanel.control(list);
-
-        List<String> chosen = side == null ? editor.session.getTrainList(tile)
-            : editor.session.getTrainList(tile, side, through);
-        List<Integer> indexes = new ArrayList<>();
-
-        for (int i = 0; i < names.size(); i++)
-        {
-            if (chosen.contains(names.get(i))) indexes.add(i);
-        }
-
-        int[] selection = new int[indexes.size()];
-
-        for (int i = 0; i < indexes.size(); i++) selection[i] = indexes.get(i);
-
-        list.setSelectedIndices(selection);
+        // The layout's trains first, then the rest; a name off the roster is not offered, and OK drops it
+        List<String> placed = new ArrayList<>(editor.placedLocomotives());
+        placed.retainAll(names);
+        List<String> rest = new ArrayList<>(names);
+        rest.removeAll(placed);
+        List<String> chosen = new ArrayList<>(side == null ? editor.session.getTrainList(tile)
+            : editor.session.getTrainList(tile, side, through));
+        chosen.retainAll(names);
 
         // Titled by what the list does: the trains it keeps out, or the only ones it lets in
         boolean allowed = which == AutonomySession.WhichTrains.WHITELIST;
@@ -355,14 +346,15 @@ final class EditorPrompts
             : I18n.f(allowed ? "autosetup.ui.labelLocomotivesAllowedAt" : "autosetup.ui.labelLocomotiveExclusionsAt",
                 editor.describeTile(tile));
 
-        if (JOptionPane.showConfirmDialog(editor.owner(), new JScrollPane(list), title,
-            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION
-            || editor.refusedWhileRunning())
-        {
-            return false;
-        }
+        List<String> ticked = new LocomotivePicker("trains", false).group(I18n.t("autosetup.ui.trainsForPlaced"), placed)
+            .group(I18n.t("autosetup.ui.trainsForOthers"), rest).sortedAsRead().chosen(chosen).caretInFind()
+            .askOver(editor.ownerWindow(), title);
 
-        List<String> picked = list.getSelectedValuesList();
+        if (ticked == null || editor.refusedWhileRunning()) return false;
+
+        // Stored in the roster's order, as before the picker
+        List<String> picked = new ArrayList<>(names);
+        picked.retainAll(ticked);
 
         if (!through && !homeMayBeBroken(tile, picked, which) || editor.refusedWhileRunning()) return false;
 

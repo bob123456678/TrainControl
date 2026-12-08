@@ -66,6 +66,9 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     private final JLabel tailMark = InfoMark.label("");
     private final JLabel tailLabel = UiStyle.blackLabel(I18n.t("autosetup.ui.trainTail"));
 
+    /** The locomotives the list's last row, Another Locomotive..., offers in the picker; none hides that row. */
+    private List<String> leftOut = java.util.Collections.emptyList();
+
     /** What the tab last showed, so the watch redraws only when a train moved. */
     private String shown;
 
@@ -173,6 +176,9 @@ final class TrainTab extends StationWindowBase.RoomyPanel
 
         if (standing != null && !names.contains(standing)) names.add(1, standing);
 
+        leftOut = standing == null || station ? editor.trainsLeftOut(tile) : java.util.Collections.<String>emptyList();
+        if (!leftOut.isEmpty()) names.add(I18n.t("autosetup.ui.trainsForAnother"));
+
         train.setModel(new DefaultComboBoxModel<>(names.toArray(new String[0])));
         train.setSelectedItem(standing == null ? names.get(0) : standing);
         train.setEnabled(!readOnly && (station || standing != null));
@@ -212,15 +218,12 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         shown = signature(standing, model);
     }
 
-    /**
-     * Whether Active pauses the train alone, as the diagram's Is Active does: a run holds the setup and no editor does,
-     * whose draft would undo a pause it does not hold.
-     */
+    /** Whether Active pauses the train alone: in the track diagram's window, when the main window's rule says so. */
     private boolean pausesAlone()
     {
         TrainControlUI main = editor.parentWindow();
 
-        return editor.menuOnly && main != null && !main.editorWindows().isLayoutEditorOpen() && main.aRunHoldsTheSetup();
+        return editor.menuOnly && main != null && main.isActivePausesAlone();
     }
 
     private Locomotive train(String name)
@@ -384,9 +387,24 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             return;
         }
 
+        if (at == train.getItemCount() - 1 && !leftOut.isEmpty())
+        {
+            // Asked after the refusals; Cancel places nothing, and the reload puts the list back
+            window.actAlone(this::placeAnother);
+            return;
+        }
+
         final String name = editor.withoutMark(chosen);
 
         if (!name.equals(standing)) window.actAlone(() -> editor.placeLocomotive(window.tile, name));
+    }
+
+    /** Another Locomotive...: the picker, with Find, over the window; the choice is placed as the list's would be. */
+    private void placeAnother()
+    {
+        List<String> picked = new LocomotivePicker("train.another", true).group(null, leftOut).sortedAsRead()
+            .caretInFind().askOver(window, I18n.t("autosetup.ui.trainsForAnotherTitle"));
+        if (picked != null && !picked.isEmpty()) editor.placeLocomotive(window.tile, picked.get(0));
     }
 
     private void pressSettings()
@@ -412,8 +430,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
 
         if (model != null && pausesAlone())
         {
-            // Decided at the click, as the diagram's Is Active is: during a run, the train alone (FR-059)
-            editor.parentWindow().pauseTrainWhileRunning(model, !on);
+            // Decided at the click, as the diagram's Is Active is (FR-059)
+            editor.parentWindow().pressIsActive(editor.session, model, on);
         }
         else
         {

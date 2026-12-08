@@ -22,6 +22,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import support.Diagrams;
+import support.Narrowed;
 import support.Reflect;
 import support.SourceOf;
 import support.Trees;
@@ -2594,13 +2595,13 @@ public class testMassAssignLengths
     @Test
     public void testANegativeMaximumTrainLengthIsRefused() throws IOException
     {
-        assertNotNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", -3),
+        assertNotNull(Narrowed.whyNotThisNumber("maxTrainLength", -3),
             "the door takes a negative maximum, which stops the configuration loading");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", 0), "0 is any length, and is allowed");
-        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("maxTrainLength", 5), "a real maximum is allowed");
+        assertNull(Narrowed.whyNotThisNumber("maxTrainLength", 0), "0 is any length, and is allowed");
+        assertNull(Narrowed.whyNotThisNumber("maxTrainLength", 5), "a real maximum is allowed");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.whyNotThisNumber("priority", -3),
+        assertNull(Narrowed.whyNotThisNumber("priority", -3),
             "a negative priority is meaningful and was refused with the maximum");
 
         openBerthBehindASwitch(key(5, 1));
@@ -2938,14 +2939,15 @@ public class testMassAssignLengths
 
     private static final String BERTH_GIVEN_NO_ROOM = "autosetup.ui.checkBerthTrackGivenNoLength";
 
-    /** The berth's own sentence is in all eight languages and says the track was given no length. */
+    /** The berth's own sentence is in all nine languages and says the track was given no length. */
     @Test
     public void testTheBerthGivenNoRoomIsSaidInEveryLanguage() throws Exception
     {
         java.io.File[] bundles = new java.io.File("src/org/traincontrol/resources").listFiles(
             (dir, name) -> name.startsWith("messages") && name.endsWith(".properties"));
 
-        assertTrue(bundles != null && bundles.length == 8, "precondition: the eight message bundles are not where"
+        assertTrue(bundles != null && bundles.length == support.LanguageFit.BUNDLED.length, "precondition: the message"
+            + " bundles of LanguageFit.BUNDLED are not where"
             + " this looks for them");
 
         for (java.io.File bundle : bundles)

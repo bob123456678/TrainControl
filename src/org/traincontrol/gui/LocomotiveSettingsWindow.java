@@ -111,7 +111,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
-        void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
+        void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         int syncAfterAnEdit();
         void syncLocomotiveFrom(Locomotive l, java.awt.Component asked, Runnable after);
         void applyTrainLength(Locomotive l, int units);
@@ -1889,7 +1889,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             if (active.isSelected() != loadedActive)
             {
-                main.setLocomotiveActive(main.getAutonomySession(), loc, active.isSelected());
+                main.pressIsActive(main.getAutonomySession(), loc, active.isSelected());
             }
 
             main.repaintAutoLocList(false);

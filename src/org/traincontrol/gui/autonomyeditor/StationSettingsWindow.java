@@ -574,7 +574,7 @@ public final class StationSettingsWindow extends StationWindowBase
         severalLine.setVisible(false);
         wide(severalLine);
 
-        typedRow("autosetup.ui.stationName", null, name, name, otherControls, this::nameInStore, this::applyTypedName);
+        typedRow("autosetup.ui.stationName", null, name, name, otherControls, this::nameInStore, editor::applyName);
 
         nameRow.addAll(rowsFrom(row - 2));
         nameRow.remove(problems.get(name));
@@ -1026,19 +1026,8 @@ public final class StationSettingsWindow extends StationWindowBase
      */
     private JSpinner lengthArrows()
     {
-        JSpinner out = new JSpinner(new javax.swing.AbstractSpinnerModel()
-        {
-            @Override public Object getValue() { return lengthNow(); }
-            @Override public Object getNextValue() { return lengthStep(1); }
-            @Override public Object getPreviousValue() { return lengthStep(-1); }
-
-            @Override
-            public void setValue(Object value)
-            {
-                maxLength.setText(EditorPrompts.lengthShown(((Number) value).intValue()));
-                fireStateChanged();
-            }
-        });
+        JSpinner out = UiStyle.arrows(maxLength, this::lengthNow, this::lengthStep,
+            value -> EditorPrompts.lengthShown(((Number) value).intValue()));
 
         out.setName("station.maxLengthArrows");
         out.setEditor(maxLength);
@@ -1420,12 +1409,6 @@ public final class StationSettingsWindow extends StationWindowBase
         Toolkit.getDefaultToolkit().removeAWTEventListener(pressAway);
 
         super.removeNotify();
-    }
-
-    private String applyTypedName(TileKey square, String typed)
-    {
-        // No quotes, as `promptName` takes them out
-        return editor.applyName(square, typed.replace("\"", ""));
     }
 
     private String nameInStore(TileKey square)
@@ -1832,25 +1815,22 @@ public final class StationSettingsWindow extends StationWindowBase
             if (TileGraph.directionIsPossible(Direction.TOWARD_A, route))
             {
                 answers.add(Direction.TOWARD_A);
-                labels.add(I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getA())));
+                labels.add(I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getA())));
             }
 
             if (TileGraph.directionIsPossible(Direction.TOWARD_B, route))
             {
                 answers.add(Direction.TOWARD_B);
-                labels.add(I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getB())));
+                labels.add(I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getB())));
             }
 
             Direction current = TileGraph.inForce(session.directionAsDrawn(tile, entry.getKey()), route);
 
-            Direction only = end == route.getA() ? Direction.TOWARD_B : end == route.getB() ? Direction.TOWARD_A : null;
+            Direction forced = session.departForced(tile, entry.getKey());
 
-            // Grayed only where that one way is open: an old arrow shutting it stays to be changed
-            boolean forced = only != null && (current == Direction.BOTH || current == only);
-
-            if (forced)
+            if (forced != null)
             {
-                current = only;
+                current = forced;
                 why = I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side" + end.name()));
             }
 
@@ -1859,7 +1839,7 @@ public final class StationSettingsWindow extends StationWindowBase
                     labels.toArray(new String[0]));
 
             choice.setName("station.depart." + y);
-            choice.setEnabled(live && carries && !forced);
+            choice.setEnabled(live && carries && forced == null);
 
             // Closed, from an older version, shows as no pick: the list only offers ways to leave (D144)
             choice.setSelectedIndex(answers.indexOf(current));
@@ -2301,8 +2281,19 @@ public final class StationSettingsWindow extends StationWindowBase
     /** Information for's pencil (FR-325): the trains the table answers for, picked in a window beside the table. */
     private void pickTrains()
     {
-        List<String> picked = new ChosenTrainsPicker(editor.placedLocomotives(), editor.allLocomotives(),
-            matrix.chosen()).ask(this, this::besideTheTable);
+        List<String> placed = editor.placedLocomotives();
+        List<String> others = new ArrayList<>(editor.allLocomotives());
+        others.removeAll(placed);
+        String another = I18n.t("autosetup.ui.trainsForAnother");
+        List<String> picked = new LocomotivePicker("trainsFor", false)
+            .prompt(AutonomyEditorPanel.wrappedAt(I18n.f("autosetup.ui.trainsForExplain", another), 270))
+            .none(I18n.t("autosetup.ui.trainsForGeneral"))
+            .group(I18n.t("autosetup.ui.trainsForPlaced"), placed)
+            .group(I18n.t("autosetup.ui.trainsForOthers"), Collections.emptyList())
+            .chosen(matrix.chosen())
+            .extra("trainsFor.another", another, owner -> LocomotivePicker.several(owner, "trainsFor",
+                I18n.t("autosetup.ui.trainsForAnotherTitle"), I18n.t("autosetup.ui.trainsForAnotherExplain"), others))
+            .ask(this, I18n.t("autosetup.ui.trainsForTitle"), this::besideTheTable, java.awt.Dialog.ModalityType.DOCUMENT_MODAL);
         if (picked != null) trainsFor(picked);
     }
 
@@ -2316,7 +2307,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private java.awt.Point besideTheTable(Dimension size)
     {
         java.awt.GraphicsConfiguration screen = getGraphicsConfiguration();
-        return ChosenTrainsPicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
+        return LocomotivePicker.within(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen),
             new java.awt.Point(matrix.getLocationOnScreen().x - 16 - size.width,
                 matrix.informationLine().getLocationOnScreen().y), size);
     }

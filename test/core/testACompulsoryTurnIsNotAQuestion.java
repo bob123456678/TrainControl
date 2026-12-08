@@ -1143,7 +1143,7 @@ public class testACompulsoryTurnIsNotAQuestion
                 + " start stood the train on " + on + ", not on another copy of " + entry.getStart() + "'s square - this"
                 + " does not pose RSA53-B1");
 
-            org.traincontrol.automation.TimetablePath notThere = org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(again);
+            org.traincontrol.automation.TimetablePath notThere = again.aTrainNotAtItsStart();
 
             assertTrue(notThere == null, "Execute Timetable says the train must be moved to " + entry.getStart()
                 + " while it stands on that square facing that way, on " + on + " (RSA53-B1)");
@@ -1229,7 +1229,7 @@ public class testACompulsoryTurnIsNotAQuestion
                 + other.getCopyFacing() + ", was counted as at the start " + turning + ", facing "
                 + turning.getCopyFacing() + " - the entry would run it off the way its decoder does not drive");
 
-            assertTrue(org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(rail) != null, "Execute Timetable does"
+            assertTrue(rail.aTrainNotAtItsStart() != null, "Execute Timetable does"
                 + " not ask for a train facing the other way on its entry's start square to be moved");
 
             // AND NOT WHERE ANOTHER TRAIN HOLDS THE START COPY: stood there, that train would be swept off it

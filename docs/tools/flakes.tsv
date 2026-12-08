@@ -35,3 +35,6 @@ date	commit	class	outcome	first failure
 2026-12-07	f573f5033	regression.testAPendingTurnSurvivesTheRebuild	flaky	regression.testAPendingTurnSurvivesTheRebuild: Total tests run: 16, Failures: 1, Skips: 0 (testAPopUpKeepsItsSizeAndPlaceWhenACaptionChanges)
 2026-12-07	f573f5033	ui.testPagesFollowTheFileOrder	flaky	ui.testPagesFollowTheFileOrder: Total tests run: 12, Failures: 1, Skips: 0 (testSortPagesByNameWritesNameOrderOnce)
 2026-12-07	f573f5033	ui.testTheSyncAsksAboutRenamedLocomotives	flaky	ui.testTheSyncAsksAboutRenamedLocomotives: Total tests run: 35, Failures: 1, Skips: 0 (testLocomotiveSettingsSyncShowsItsOwnRowAndApplyRenamesIt)
+2026-12-08	f969fd802	regression.testAPendingTurnSurvivesTheRebuild	flaky	regression.testAPendingTurnSurvivesTheRebuild: Total tests run: 16, Failures: 1, Skips: 0 (testAPopUpKeepsItsSizeAndPlaceWhenACaptionChanges)
+2026-12-08	0213ddef3	ui.testADiagramClickAsksFirst	flaky	ui.testADiagramClickAsksFirst: Total tests run: 9, Failures: 1, Skips: 0 (testOkSetsTheProtectingSignalGreen)
+2026-12-08	0213ddef3	ui.testATimetableEntryKeepsItsSquaresThroughRenames	flaky	ui.testATimetableEntryKeepsItsSquaresThroughRenames: Total tests run: 9, Failures: 1, Skips: 0 (testAShiftOfTheTrackThenCancel)

@@ -1147,7 +1147,7 @@ public class testTheActiveTickPausesATrain
 
             final Layout opened = railway();
 
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, train, false));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, train, false));
 
             assertTrue(train.isAutonomyPaused() && session.getPausedLocomotives().contains(HIS_TRAIN), "precondition: the"
                 + " door did not pause " + HIS_TRAIN + " and list it");
@@ -2118,7 +2118,7 @@ public class testTheActiveTickPausesATrain
             final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
 
             // PAUSED THROUGH THE DOOR, as a configuration loaded with it paused leaves it: the train and the setup together
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, away, false));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, away, false));
 
             Components.drain(1);
 
@@ -2711,7 +2711,7 @@ public class testTheActiveTickPausesATrain
             // ONE PAUSED BY HAND FIRST, through the tick, so that the two tools have different counts to tell apart
             final Locomotive alco = model.getLocByName("ALCO UP");
 
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, alco, false));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, alco, false));
 
             Components.drain(1);
 
@@ -2841,7 +2841,7 @@ public class testTheActiveTickPausesATrain
 
             // NOT ON THE LAYOUT: one paused as a configuration load leaves it, the train, the list and the window's
             // record agreeing (no card has a button to pause it), and a name with no train at all
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, away, false));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, away, false));
 
             session.setLocomotivePaused(GHOST, true);
 
@@ -2939,7 +2939,7 @@ public class testTheActiveTickPausesATrain
 
             final Locomotive alco = model.getLocByName("ALCO UP");
 
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, alco, false));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, alco, false));
 
             Components.drain(1);
 
@@ -3023,14 +3023,14 @@ public class testTheActiveTickPausesATrain
             // THE TICK'S OWN DOOR, which asks for no rebuild of the railway: the diagram is told by the door itself
             final Locomotive strayTrain = model.getLocByName(stray);
 
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, strayTrain, false));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, strayTrain, false));
 
             Components.drain(1);
 
             assertTrue(pausedOnNoPointOnTheDiagram().contains(mainA), "the diagram does not draw " + stray + ", paused by the"
                 + " Is Active door and standing on no Point, grey: " + pausedOnNoPointOnTheDiagram());
 
-            SwingUtilities.invokeAndWait(() -> ui.setLocomotiveActive(session, strayTrain, true));
+            SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, strayTrain, true));
 
             Components.drain(1);
 

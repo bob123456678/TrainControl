@@ -1118,7 +1118,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Whether a guard, Unavailable while or tail pick waits for a click on the diagram, Station Settings aside for it. */
-    public boolean awaitsAPick()
+    boolean awaitsAPick()
     {
         return signalFor != null || blockingFor != null || tailFor != null;
     }
@@ -2049,11 +2049,20 @@ public class AutonomyEditorPanel extends JPanel
     public static String menuSide(String side)
     {
         String word = I18n.t("autosetup.ui.side" + ArrivalSidePrompt.recognized(side));
-
         String language = I18n.getLocale().getLanguage();
 
         return (language.isEmpty() || "en".equals(language)) && !word.isEmpty()
             ? Character.toUpperCase(word.charAt(0)) + word.substring(1) : word;
+    }
+
+    /** Compass letters ("NW-SE", "N, W") as the bundle writes them; saved data and logs keep N, E, S, W. */
+    static String compass(Object letters)
+    {
+        String[] keys = {"autosetup.ui.compassN", "autosetup.ui.compassE", "autosetup.ui.compassS", "autosetup.ui.compassW"};
+        StringBuilder out = new StringBuilder();
+        for (char c : String.valueOf(letters).toCharArray())
+            out.append("NESW".indexOf(c) < 0 ? String.valueOf(c) : I18n.t(keys["NESW".indexOf(c)]));
+        return out.toString();
     }
 
     /**
@@ -2611,7 +2620,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (tile == null || session == null || session.getGraph() == null || session.getReducer() == null) return false;
 
-        if (isIgnored(tile)) return false;
+        if (session.ignores(tile)) return false;
 
         return session.getReducer().getPoints().containsKey(leaderOf(tile));
     }
@@ -3063,19 +3072,15 @@ public class AutonomyEditorPanel extends JPanel
     boolean setUsage(TileKey tile, boolean stops, boolean runsThrough)
     {
         // A nameless sensor is named as it becomes a station (FR-120); Cancel or blank changes nothing.
-        if (stops && !session.getStore().isStation(tile) && !hasAName(tile))
+        if (stops && !session.getStore().isStation(tile) && !hasAName(tile) && !askTheNewStationsName(tile))
         {
-            String name = askTheNewStationsName(tile);
-
-            if (name == null) return false;
-
-            session.setPointName(tile, name);
+            return false;
         }
 
         session.setStopsAndRunsThrough(tile, stops, runsThrough);
 
-        // A new station gets its name on the diagram at once, only where it has no caption (OB-310).
-        if (stops && !session.getLabelledStationTiles().contains(tile)) placeLabelFor(tile);
+        // A new station gets its name on the diagram at once (OB-310).
+        if (stops) captionIfNone(tile);
 
         // A demoted sensor keeps its "terminus" flag, read only of stations, and its active state.
 
@@ -3098,10 +3103,10 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Asks a sensor becoming a station for its name (FR-120), again with the reason for an unusable or taken name.
-     * Writes nothing; null for Cancel or a blank name.
+     * Asks a sensor becoming a station for its name (FR-120), again with the reason for an unusable or taken name, and
+     * names it; false for Cancel or a blank name.
      */
-    private String askTheNewStationsName(TileKey tile)
+    private boolean askTheNewStationsName(TileKey tile)
     {
         String prompt = oneOfSeveral ? I18n.f("autosetup.ui.promptNewStationNameAt", describeTile(tile))
             : I18n.t("autosetup.ui.promptNewStationName");
@@ -3112,36 +3117,15 @@ public class AutonomyEditorPanel extends JPanel
         {
             String answer = askForAName.apply(message, typed);
 
-            if (answer == null) return null;
+            if (answer == null || AutonomySession.asAName(answer).isEmpty()) return false;
 
-            // No quotes, as `promptName` takes them out
-            String name = answer.replace("\"", "").trim();
+            String refused = applyName(tile, answer);
 
-            if (name.isEmpty()) return null;
-
-            String refused = whyNotNamed(tile, name);
-
-            if (refused == null) return name;
+            if (refused == null) return true;
 
             message = refused + "  " + prompt;
-            typed = name;
+            typed = AutonomySession.asAName(answer);
         }
-    }
-
-    /**
-     * Why a typed name may not go on this square, as unusable or as another square's (FR-120), or null; every prompt
-     * that names a square asks this.
-     */
-    String whyNotNamed(TileKey tile, String name)
-    {
-        String refused = AutonomySession.whyNotAPointName(name);
-
-        if (refused == null && session.isPointNameTaken(name, tile))
-        {
-            refused = I18n.f("autosetup.ui.errorPointNameTaken", name.trim());
-        }
-
-        return refused;
     }
 
     void setAllBranches(TileKey tile, Direction direction)
@@ -3179,159 +3163,6 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
 
         return null;
-    }
-
-    /**
-     * One of the picker's shortcut buttons: choose `name` (button text `label`), leave it in `answer`, close `pane`.
-     */
-    private static JButton shortcut(String label, final String name,
-        final String[] answer, final JOptionPane pane)
-    {
-        JButton pick = new JButton(label);
-
-        pick.addActionListener(e ->
-        {
-            answer[0] = name;
-
-            pane.setValue(JOptionPane.OK_OPTION);
-        });
-
-        return pick;
-    }
-
-    /** The gap between the picker's shortcut buttons (OB-188), which edge to edge read as one control. */
-    private static final int SHORTCUT_GAP = 8;
-
-    /**
-     * The strip the picker's shortcut buttons sit on, public so a test elsewhere can measure the spacing.
-     * @return an empty row, laid out left to right with a gap between whatever is added to it
-     */
-    public static JPanel shortcutRow()
-    {
-        return new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
-    }
-
-    /**
-     * Asks for one locomotive from a filterable list (FR-010, FR-011), as a combo box is useless for sixty; one
-     * component for homes and for adding to autonomy, which differ in which shortcut buttons make sense.
-     * @param useActive the locomotive being driven, behind a "use active" button, or null for none
-     * @param useParked the locomotive standing at this station, behind a "use current" button, or null for none
-     * @return the chosen name, or null if the dialog was canceled
-     */
-    static String pickLocomotive(Component owner, String title, String prompt,
-        List<String> names, String current, final String useActive, final String useParked)
-    {
-        final DefaultListModel<String> shown = new DefaultListModel<>();
-
-        for (String name : names) shown.addElement(name);
-
-        final JList<String> list = new JList<>(shown);
-
-        list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        list.setVisibleRowCount(12);
-        list.setSelectedValue(current == null ? (names.isEmpty() ? null : names.get(0)) : current, true);
-
-        final JTextField filter = new JTextField();
-
-        filter.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipFilterLocomotives")));
-
-        // Re-filtered on every keystroke against all the names, so deleting brings entries back.
-        final List<String> all = new ArrayList<>(names);
-
-        filter.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-        {
-            private void refilter()
-            {
-                String was = list.getSelectedValue();
-                String wanted = filter.getText().trim().toLowerCase();
-
-                shown.clear();
-
-                for (String name : all)
-                {
-                    if (wanted.isEmpty() || name.toLowerCase().contains(wanted)) shown.addElement(name);
-                }
-
-                // Keep a selection that still exists, else select the first match, so Enter means the obvious thing.
-                if (was != null && shown.contains(was)) list.setSelectedValue(was, true);
-                else if (!shown.isEmpty()) list.setSelectedIndex(0);
-            }
-
-            @Override
-            public void insertUpdate(DocumentEvent e) { refilter(); }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) { refilter(); }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) { refilter(); }
-        });
-
-        JPanel panel = new JPanel(new BorderLayout(0, 6));
-
-        JPanel top = new JPanel(new BorderLayout(0, 4));
-
-        top.add(new JLabel(prompt), BorderLayout.NORTH);
-        top.add(filter, BorderLayout.CENTER);
-
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(new JScrollPane(list), BorderLayout.CENTER);
-
-        // By hand, not showInputDialog: "use current" is a third answer.
-        final JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
-
-        final String[] answer = new String[1];
-
-        // Two shortcuts (Adam: *"'use current' should be the train currently parked at the station.  Rename the current
-        // behavior to 'use active', and add a second button for 'use current' if a train is parked there."*), each
-        // only when its locomotive is in the list.
-        JPanel row = shortcutRow();
-
-        if (useParked != null && names.contains(useParked))
-        {
-            row.add(shortcut(I18n.f("autosetup.ui.btnUseParkedLocomotive", useParked),
-                useParked, answer, pane));
-        }
-
-        if (useActive != null && names.contains(useActive) && !useActive.equals(useParked))
-        {
-            row.add(shortcut(I18n.f("autosetup.ui.btnUseActiveLocomotive", useActive),
-                useActive, answer, pane));
-        }
-
-        // Only when there is something in it.
-        if (row.getComponentCount() > 0) panel.add(row, BorderLayout.SOUTH);
-
-        // Double-click chooses, as OK does.
-        list.addMouseListener(OnMouse.clicked(e ->
-        {
-            if (e.getClickCount() == 2 && list.getSelectedValue() != null)
-            {
-                answer[0] = list.getSelectedValue();
-
-                pane.setValue(JOptionPane.OK_OPTION);
-            }
-        }));
-
-        JDialog dialog = pane.createDialog(owner, title);
-
-        // The filter has the caret: typing is what this dialog is for
-        dialog.addWindowListener(new java.awt.event.WindowAdapter()
-        {
-            @Override
-            public void windowOpened(java.awt.event.WindowEvent e) { filter.requestFocusInWindow(); }
-        });
-
-        dialog.setVisible(true);
-        dialog.dispose();
-
-        if (answer[0] != null) return answer[0];
-
-        Object chose = pane.getValue();
-
-        if (!(chose instanceof Integer) || (Integer) chose != JOptionPane.OK_OPTION) return null;
-
-        return list.getSelectedValue();
     }
 
     /** One station's row height in the blocked-points picker, and so one wheel notch. */
@@ -3417,7 +3248,7 @@ public class AutonomyEditorPanel extends JPanel
         if (!offersAHome(tile))
         {
             // Its own reason
-            say(hint, isIgnored(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
+            say(hint, session.ignores(tile) ? I18n.t("autosetup.ui.infoTileIgnored")
                 : I18n.t("autosetup.ui.infoNotAStationForAHome"));
 
             return;
@@ -3456,13 +3287,18 @@ public class AutonomyEditorPanel extends JPanel
         // And the one standing here, from the setup, which the diagram draws.
         String parked = locomotiveAt(tile);
 
-        String chosen = pickLocomotive(owner(), I18n.t("autosetup.ui.menuHomeNone"),
-            I18n.t("autosetup.ui.promptHomeFor"), names,
-            current == null ? names.get(0) : current, driving, parked);
+        // Adam: *"'use current' should be the train currently parked at the station.  Rename the current behavior to
+        // 'use active', and add a second button for 'use current' if a train is parked there."*
+        List<String> chosen = new LocomotivePicker("home", true).prompt(I18n.t("autosetup.ui.promptHomeFor"))
+            .none(names.get(0)).group(null, names.subList(1, names.size()))
+            .chosen(current == null ? Collections.<String>emptyList() : Collections.singletonList(current))
+            .shortcut(I18n.f("autosetup.ui.btnUseParkedLocomotive", parked), parked)
+            .shortcut(I18n.f("autosetup.ui.btnUseActiveLocomotive", driving), driving)
+            .caretInFind().askOver(ownerWindow(), I18n.t("autosetup.ui.menuHomeNone"));
 
         if (chosen == null) return;
 
-        applyHome(tile, names.get(0).equals(chosen) ? null : chosen);
+        applyHome(tile, chosen.isEmpty() ? null : chosen.get(0));
     }
 
     /** Makes this locomotive the square's home, or none for null, after the warnings a home can raise. */
@@ -3616,7 +3452,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (window != null && train != null)
         {
-            window.setLocomotiveActive(session, train, active);
+            window.pressIsActive(session, train, active);
         }
         else
         {
@@ -3636,17 +3472,6 @@ public class AutonomyEditorPanel extends JPanel
     public String locomotiveAt(TileKey tile)
     {
         return session == null ? null : session.getLocomotiveNameAt(tile);
-    }
-
-    /**
-     * Puts a locomotive on a square, chosen from the whole roster with those autonomy runs marked first; choosing one
-     * moves it (OB-009).  A train dragged here (FR-160) is the choice already made.
-     */
-    void placeLocomotive(TileKey tile)
-    {
-        String name = trainBeingDropped != null ? trainBeingDropped : askWhichTrain(tile);
-
-        if (name != null) placeLocomotive(tile, name);
     }
 
     /** Puts this locomotive on the square: the one placement door, whichever control chose it (OB-373). */
@@ -3818,67 +3643,38 @@ public class AutonomyEditorPanel extends JPanel
     /** The train being dragged onto a square, for the length of `dropTrain`; null otherwise. */
     private String trainBeingDropped;
 
-    /** The trains a square may be given, with those autonomy already runs first and marked: a move is the commoner. */
-    private List<String> trainsToChooseFrom(TileKey tile)
+    /** Station Settings' Train tab's list: "none", the train here, then those autonomy runs elsewhere, marked (OB-574). */
+    List<String> trainChoices(TileKey tile, String none)
     {
-        List<String> placed = placedLocomotives();
-
+        List<String> names = new ArrayList<>();
         String here = locomotiveAt(tile);
 
-        List<String> names = new ArrayList<>();
+        names.add(none);
+        if (here != null) names.add(here);
 
-        for (String name : placed)
+        for (String name : placedLocomotives())
         {
             if (!name.equals(here)) names.add(I18n.f("autosetup.ui.locomotiveElsewhere", name));
-        }
-
-        for (String name : allLocomotives())
-        {
-            if (!placed.contains(name)) names.add(name);
         }
 
         return names;
     }
 
-    /** That list for Station Settings' Train tab: "none", then the train here, then the rest. */
-    List<String> trainChoices(TileKey tile, String none)
+    /** The rest of the roster, which that list leaves to its Another Locomotive... picker. */
+    List<String> trainsLeftOut(TileKey tile)
     {
-        List<String> names = new ArrayList<>();
+        List<String> out = new ArrayList<>(allLocomotives());
 
-        names.add(none);
+        out.removeAll(placedLocomotives());
+        out.remove(locomotiveAt(tile));
 
-        if (locomotiveAt(tile) != null) names.add(locomotiveAt(tile));
-
-        names.addAll(trainsToChooseFrom(tile));
-
-        return names;
+        return out;
     }
 
     /** The plain name behind a row of that list. */
     String withoutMark(String chosen)
     {
         return unmark(chosen, placedLocomotives());
-    }
-
-    /** The picker: which train goes on the square, or null when none was chosen. */
-    private String askWhichTrain(TileKey tile)
-    {
-        List<String> placed = placedLocomotives();
-
-        List<String> names = trainsToChooseFrom(tile);
-
-        if (names.isEmpty())
-        {
-            JOptionPane.showMessageDialog(owner(),
-                I18n.t("autosetup.ui.infoAllLocomotivesInAutonomy"));
-            return null;
-        }
-
-        // FR-011: without "use current", as the driven train is rarely in this list.
-        String chosen = pickLocomotive(owner(), I18n.t("autosetup.ui.menuAddToAutonomy"),
-            I18n.t("autosetup.ui.promptAddToAutonomy"), names, names.get(0), null, null);
-
-        return chosen == null ? null : unmark(chosen, placed);
     }
 
     /**
@@ -3892,14 +3688,14 @@ public class AutonomyEditorPanel extends JPanel
 
         if (from.getPage() == null || !from.getPage().equals(to.getPage())) return false;
 
-        if (locomotiveAt(from) == null || !session.getStore().isStation(to) || isIgnored(from) || isIgnored(to))
+        if (locomotiveAt(from) == null || !session.getStore().isStation(to) || session.ignores(from) || session.ignores(to))
         {
             return false;
         }
 
         if (anythingIsArmed() || setupIsHeldByARun()) return false;
 
-        // Without a railway to paste onto the picker's door does the placing, and asks the railway nothing
+        // Without a railway to paste onto the editor's Place does the placing, and asks the railway nothing
         TrainControlUI window = parentWindow();
 
         return window == null || window.getModel() == null || !window.getModel().hasAutoLayout()
@@ -3922,8 +3718,8 @@ public class AutonomyEditorPanel extends JPanel
     /**
      * Moves the train standing on a square to another station as a copy and paste of it does (FR-160): through the
      * window's paste, which walks the road, picks the copy and records the facing and the tail.  Where no railway is
-     * loaded to paste onto, through `placeLocomotive`, which the menu's Add to Autonomy uses.  Nothing happens, and
-     * nothing is said, where `canDropTrain` says no, and the drag never waits on a question a paste would ask.
+     * loaded to paste onto, through the editor's Place, with no tail question.  Nothing happens, and nothing is said,
+     * where `canDropTrain` says no, and the drag never waits on a question a paste would ask.
      */
     public boolean dropTrain(TileKey from, TileKey to)
     {
@@ -3947,7 +3743,7 @@ public class AutonomyEditorPanel extends JPanel
 
         try
         {
-            placeLocomotive(to);
+            placeLocomotive(to, name);
         }
         finally
         {
@@ -4077,7 +3873,7 @@ public class AutonomyEditorPanel extends JPanel
         // Only where the running diagram draws
         if (pageOf(tile) != null && (onPage == null || onPage.isText())) return session.isInTheDrawnArea(tile);
 
-        if (isIgnored(tile)) return false;
+        if (session.ignores(tile)) return false;
 
         if (menuOnly || !mayCarryACaption(onPage) || !session.isInTheDrawnArea(tile)) return false;
 
@@ -4099,7 +3895,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (!offersAStationName(tile))
         {
-            if (isIgnored(tile)) say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            if (session.ignores(tile)) say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
 
             return;
         }
@@ -4140,7 +3936,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (pageOf(tile) != null && (onPage == null || onPage.isText())) return false;
 
-        return !isIgnored(tile);
+        return !session.ignores(tile);
     }
 
     /**
@@ -4166,7 +3962,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (tile != null && session != null && session.getGraph() != null)
         {
-            say(hint, I18n.t(isIgnored(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
+            say(hint, I18n.t(session.ignores(tile) ? "autosetup.ui.infoTileIgnored" : nothingHere));
         }
 
         return false;
@@ -4218,7 +4014,6 @@ public class AutonomyEditorPanel extends JPanel
         if (name.contains("\""))
         {
             JOptionPane.showMessageDialog(owner(), I18n.t("autosetup.ui.warnQuotesStrippedFromName"));
-            name = name.replace("\"", "");
         }
 
         // A name ending like a builder copy's, or another square's, is refused, and said.
@@ -4228,30 +4023,31 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Names the square.
+     * Names the square as typed, the one path of every door that names one (OB-578): `asAName`, then `whyNotNamed`.
      * @return why the name is refused, with nothing written, or null
      */
-    String applyName(TileKey tile, String name)
+    String applyName(TileKey tile, String typed)
     {
-        String refused = whyNotNamed(tile, name);
+        String name = AutonomySession.asAName(typed);
+        String refused = session.whyNotNamed(tile, name);
 
         if (refused != null) return refused;
 
         // Cannot fail: captions point at the square.
-        session.setPointName(tile, name.trim());
-
-        // A new name goes on the diagram only where the station has no caption (MT-116); `placeCaption` would move one.
-        if (session.getStore().isStation(tile)
-            && !session.getLabelledStationTiles().contains(tile))
-        {
-            placeLabelFor(tile);
-        }
+        session.setPointName(tile, name);
+        captionIfNone(tile);
 
         // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
         // too (MT-246).
         setupChanged();
 
         return null;
+    }
+
+    /** A station's name goes on the diagram only where it has no caption (MT-116): `placeCaption` would move one. */
+    private void captionIfNone(TileKey tile)
+    {
+        if (session.lacksACaption(tile)) placeLabelFor(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */
@@ -4269,15 +4065,7 @@ public class AutonomyEditorPanel extends JPanel
         for (Map.Entry<TileKey, LayoutDiagramComponent> entry
             : session.getGraph().getTiles().entrySet())
         {
-            LayoutDiagramComponent component = entry.getValue();
-
-            if (component == null || entry.getKey().equals(tile)) continue;
-
-            if (component.getType() != from.getType()) continue;
-
-            // A tunnel pairs only within its own page (MT-047).
-            if (from.getType() == LayoutDiagramComponent.componentType.TUNNEL
-                && !entry.getKey().getPage().equals(tile.getPage())) continue;
+            if (!session.pairable(tile, entry.getKey())) continue;
 
             String named = session.getStore().getLinkName(entry.getKey());
 
@@ -4479,7 +4267,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Shows `text` as is: a length box filters only what the user types or pastes, so a stored 123456 still shows. */
-    public static void showAsIs(javax.swing.text.JTextComponent box, String text)
+    static void showAsIs(javax.swing.text.JTextComponent box, String text)
     {
         asIs = true;
         try
@@ -4831,7 +4619,7 @@ public class AutonomyEditorPanel extends JPanel
             if (needsTheGrid(tile)) return;
 
             // Not on a square autonomy ignores (OB-235).
-            if (isIgnored(tile))
+            if (session.ignores(tile))
             {
                 say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
 
@@ -4973,7 +4761,7 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         // A square autonomy ignores: a route button's connections are inferred, so setting them would be discarded.
-        if (isIgnored(tile))
+        if (session.ignores(tile))
         {
             say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
             return;
@@ -5033,7 +4821,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public boolean clickChangesDirections(TileKey tile)
     {
-        if (tile == null || session.getGraph() == null || anythingIsArmed() || isIgnored(tile)) return false;
+        if (tile == null || session.getGraph() == null || anythingIsArmed() || session.ignores(tile)) return false;
 
         TileKey target = leaderOf(tile);
 
@@ -5238,11 +5026,11 @@ public class AutonomyEditorPanel extends JPanel
 
             boolean nearFirst = near.contains("N") || !far.contains("N") && near.contains("W");
 
-            said[2 * i] = nearFirst ? near + "-" + far : far + "-" + near;
+            said[2 * i] = compass(nearFirst ? near + "-" + far : far + "-" + near);
 
             said[2 * i + 1] = next[i] == Direction.BOTH ? I18n.t("autosetup.ui.dirBoth")
                 : next[i] == Direction.NONE ? I18n.t("autosetup.ui.dirNone")
-                : I18n.f("autosetup.ui.dirToward", next[i] == onto[i] ? far : near);
+                : I18n.f("autosetup.ui.dirToward", compass(next[i] == onto[i] ? far : near));
         }
 
         say(hint, I18n.f("autosetup.ui.cycledCrossing", describeTile(clicked), said[0], said[1], said[2], said[3]));
@@ -5384,7 +5172,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (mask == (1 << sides.size()) - 1) return I18n.t("autosetup.ui.dirBoth");
 
-        return I18n.f("autosetup.ui.dirOpenArms", TileGraph.armsInWords(mask, sides));
+        return I18n.f("autosetup.ui.dirOpenArms", compass(TileGraph.armsInWords(mask, sides)));
     }
 
     /** The next state: both ways, one way, the other way, closed. */
@@ -5404,8 +5192,8 @@ public class AutonomyEditorPanel extends JPanel
     {
         switch (direction)
         {
-            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", String.valueOf(route.getA()));
-            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", String.valueOf(route.getB()));
+            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", compass(route.getA()));
+            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", compass(route.getB()));
             case NONE: return I18n.t("autosetup.ui.dirNone");
             default: return I18n.t("autosetup.ui.dirBoth");
         }
@@ -5868,7 +5656,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         List<TileAnnotation.Mark> marks = new ArrayList<>();
 
-        boolean ignored = isIgnored(tile);
+        boolean ignored = session.ignores(tile);
 
         // Stationless track is grayed and arrowless (OB-353), but still editable.
         boolean stationless = !ignored && session.reachesNoStation(tile);
@@ -5927,7 +5715,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // Unticked, a square autonomy ignores is left empty; picking a signal still grays the rest (FR-197).  A page left
         // out of autonomy stays drawn, so the user sees the page to put back (OB-500).
-        if (shaded && !showIgnored.isSelected() && isIgnored(tile)
+        if (shaded && !showIgnored.isSelected() && session.ignores(tile)
             && !session.getStore().getExcludedPages().contains(tile.getPage())) annotation.leftEmpty();
 
         // None where a crossing's squares meet (OB-322)
@@ -6033,13 +5821,13 @@ public class AutonomyEditorPanel extends JPanel
         if (TileGraph.directionIsPossible(Direction.TOWARD_A, route))
         {
             items.add(directionItem(tile, routeId, Direction.TOWARD_A,
-                I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getA())), current));
+                I18n.f("autosetup.ui.menuRouteToward", compass(route.getA())), current));
         }
 
         if (TileGraph.directionIsPossible(Direction.TOWARD_B, route))
         {
             items.add(directionItem(tile, routeId, Direction.TOWARD_B,
-                I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getB())), current));
+                I18n.f("autosetup.ui.menuRouteToward", compass(route.getB())), current));
         }
 
         items.add(directionItem(tile, routeId, Direction.NONE,
@@ -6224,31 +6012,6 @@ public class AutonomyEditorPanel extends JPanel
         TileKey leader = runLeaders.get(tile);
 
         return leader == null ? tile : leader;
-    }
-
-    /**
-     * Whether autonomy ignores this square: an excluded page, an unroutable type (turntables, scissors), or a tile with
-     * no line of its own; all drawn alike.
-     */
-    boolean isIgnored(TileKey tile)
-    {
-        if (session.getStore().getExcludedPages().contains(tile.getPage())) return true;
-
-        LayoutDiagramComponent component = session.getGraph() == null ? null : session.getGraph().getTiles().get(tile);
-
-        if (component == null) return true;
-
-        // A lamp is decoration, grayed.
-        if (component.getType() == LayoutDiagramComponent.componentType.LAMP) return true;
-
-        // A route button on a running line is track (OB-332; Adam: *"We need the direction arrows to be editable and
-        // clickable."*): only one with no track through it is grayed.
-        if (TilePorts.isTransparent(component.getType()))
-        {
-            return session.getRoutes(tile).isEmpty();
-        }
-
-        return TilePorts.isDisqualified(component.getType());
     }
 
     /** The diagram square at a key, from the page: the graph omits excluded pages. */
@@ -6662,8 +6425,8 @@ public class AutonomyEditorPanel extends JPanel
             String name = askForName(question);
             String refused;
 
-            // Asked again on a refusal; a name given earlier in this walk is already stored, so it counts as taken.
-            while (name != null && !name.trim().isEmpty() && (refused = whyNotNamed(tile, name)) != null)
+            // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
+            while (name != null && !AutonomySession.asAName(name).isEmpty() && (refused = applyName(tile, name)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
@@ -6672,25 +6435,11 @@ public class AutonomyEditorPanel extends JPanel
 
             // Cancel stops the walk; Skip skips.
             if (name == null) break;
-
-            if (name.trim().isEmpty()) continue;
-
-            session.setPointName(tile, name.trim());
-
-            // A caption only where it has none (MT-116), as the single rename does.
-            if (session.getStore().isStation(tile)
-                && !session.getLabelledStationTiles().contains(tile))
-            {
-                placeLabelFor(tile);
-            }
         }
 
         selection.clear();
 
         refresh();
-
-        // OB-034, in bulk.
-        setupChanged();
     }
 
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";

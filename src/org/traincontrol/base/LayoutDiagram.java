@@ -697,6 +697,55 @@ public class LayoutDiagram
         }
     }
 
+    /**
+     * Gives the route squares naming route `from` the id `to`, here and in the page's local file (OB-577).  The file is
+     * changed line by line, not saved from here, so an open editor's unsaved changes to the page are not written.
+     */
+    public synchronized void renumberRouteSquares(int from, int to) throws Exception
+    {
+        renumber(this.getAll(), from, to);
+        boolean local = !this.unreadable && this.url != null && this.url.startsWith("file:");
+        if (local) renumberRouteSquaresIn(getFilePath(), from, to);
+    }
+
+    /** The same in a page file, every other byte as it was (ISO-8859-1 maps each byte to one char and back). */
+    public static void renumberRouteSquaresIn(Path file, int from, int to) throws IOException
+    {
+        if (!Files.isRegularFile(file)) return;
+        String[] lines = new String(Files.readAllBytes(file), java.nio.charset.StandardCharsets.ISO_8859_1)
+            .split("(?<=\n)", -1);
+        boolean route = false;
+        int named = -1;
+        boolean changed = false;
+        for (int i = 0; i <= lines.length; i++)
+        {
+            String key = i < lines.length ? lines[i].trim() : "";
+            // A line that is not a key ends the block before it
+            if (!key.startsWith("."))
+            {
+                if (route && named >= 0) lines[named] = lines[named].replace("=" + from, "=" + to);
+                changed |= route && named >= 0;
+                route = false;
+                named = -1;
+            }
+            else if (".typ=fahrstrasse".equals(key)) route = true;
+            else if ((".artikel=" + from).equals(key)) named = i;
+        }
+        if (!changed) return;
+        final byte[] bytes = String.join("", lines).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        backUpOnce(file);
+        Util.writeAtomically(file.toFile(), out -> out.write(bytes));
+    }
+
+    /** Gives these squares naming route `from` the id `to`: a page's, or an editor's undo step. */
+    public static void renumber(Iterable<LayoutDiagramComponent> squares, int from, int to) throws Exception
+    {
+        for (LayoutDiagramComponent c : squares)
+        {
+            if (c != null && c.isRoute() && c.getAddress() == from) c.setLogicalAddress(to, null, false);
+        }
+    }
+
     /** Copies a page file beside itself as `.bak` the first time it is rewritten. */
     private static void backUpOnce(Path file)
     {

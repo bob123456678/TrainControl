@@ -229,6 +229,187 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * A run Start began and a program stopped with `Layout.stopEveryTrainWhereItIs` gives the run buttons back as
+     * Graceful Stop does: Start offered, Graceful Stop grayed (D420).
+     *
+     * MUTATION: in `startAutonomyActionPerformed`, drop `waitWhileItRuns(starting);` after `runLocomotives(claim)`.
+     */
+    @Test
+    public void testARunAProgramStopsGivesTheRunButtonsBack() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+
+        layout.stopEveryTrainWhereItIs();
+
+        assertRestsWithNothingHeld(layout, "a program's stopEveryTrainWhereItIs");
+        assertTrue(Settle.until(() -> !gracefulStop().isEnabled(), 5000), "Graceful Stop is still offered after a"
+            + " program stopped the run");
+    }
+
+    /**
+     * A program that stops Start's run and starts its own at once keeps the run buttons for its run, and gets them back
+     * when it stops that run too: Start's end waits out a run begun on its railway meanwhile (D420).
+     *
+     * MUTATION: in `TrainControlUI.giveBackOnceItRests`, give the buttons back without `!isAutonomyBusy()`; or set
+     * `again[0]` to false, so a run begun meanwhile is not waited out.
+     */
+    @Test
+    public void testAProgramsRunJustAfterItsStopHoldsTheRunButtonsTillItEnds() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+        final CountDownLatch release = new CountDownLatch(1);
+
+        // The event thread held, so Start's end lands after the program's run has claimed the railway
+        holdTheEventThread(release);
+
+        try
+        {
+            stopsStartsRun(layout);
+            layout.runLocomotives();
+            assertTrue(layout.isAutoRunning(), "precondition: the program's run did not start");
+        }
+        finally
+        {
+            release.countDown();
+        }
+
+        Components.settle();
+        assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
+            gracefulStop().isEnabled())), java.util.Arrays.asList(false, true), "Start's end gave the run buttons back"
+            + " over the program's run (Start, Graceful Stop)");
+
+        try
+        {
+            layout.stopEveryTrainWhereItIs();
+            assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the program's run did not stop");
+            assertTheRunButtonsComeBack("once the program stopped its own run too");
+        }
+        finally
+        {
+            restsAfter(layout, "the program's stop of its own run");
+        }
+    }
+
+    /**
+     * A program that stops Start's run and asks Return Home at once, whose flow then claims nothing (its gate fails),
+     * gets the run buttons back: Start's end waits out the planning on its railway too (D420).
+     *
+     * MUTATION: in `TrainControlUI.giveBackOnceItRests`, drop `|| this.stagingFlowActive`.
+     */
+    @Test
+    public void testAProgramsReturnHomeThatRunsNothingJustAfterItsStopEndsAtRest() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+        final CountDownLatch release = new CountDownLatch(1);
+        final Edge rail = layout.getEdges().stream().filter(edge -> edge.getEnd() != null && edge.getEnd()
+            .isDestination() && edge.getEnd().isActive()).findFirst().orElse(null);
+        final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
+        final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final java.util.logging.Handler failing = support.LogTap.failingAt(key.substring(0, key.indexOf("{0}")), failed);
+
+        assertNotNull(rail, "precondition: no rail of his railway reaches a station");
+
+        // The event thread held, so Start's end is asked while Return Home plans
+        holdTheEventThread(release);
+
+        logger.addHandler(failing);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            try
+            {
+                stopsStartsRun(layout);
+                rail.setLength(0);
+                layout.setAtomicRoutes(false);
+                ui.requestReturnToHome();
+            }
+            finally
+            {
+                release.countDown();
+            }
+
+            assertTrue(Settle.until(failed::get, 60000), "precondition: Return Home's gate did not fail: "
+                + answering.asked());
+            assertTrue(Settle.until(() -> !ui.isAutonomyBusy() && !layout.isRunning(), 30000), "precondition: Return"
+                + " Home's flow did not end");
+            assertTheRunButtonsComeBack("with nothing running after a program's Return Home that claimed nothing");
+        }
+        finally
+        {
+            logger.removeHandler(failing);
+            restsAfter(layout, "Return Home's refused flow");
+        }
+    }
+
+    /** Start offered and Graceful Stop grayed, waited for. */
+    private static void assertTheRunButtonsComeBack(String when)
+    {
+        Settle.until(() -> start().isEnabled() && !gracefulStop().isEnabled(), 10000);
+        assertEquals(Components.onTheEventThread(() -> java.util.Arrays.asList(start().isEnabled(),
+            gracefulStop().isEnabled())), java.util.Arrays.asList(true, false), "the run buttons " + when + " (Start,"
+            + " Graceful Stop)");
+    }
+
+    /** Graceful Stop if it is still offered, then the railway at rest with nothing held. */
+    private static void restsAfter(Layout layout, String how) throws Exception
+    {
+        if (Components.onTheEventThread(() -> gracefulStop().isEnabled())) press(gracefulStop(), message -> null);
+        assertRestsWithNothingHeld(layout, how);
+    }
+
+    /** Holds the event thread until `release`, so what is posted meanwhile runs after it. */
+    private static void holdTheEventThread(CountDownLatch release)
+    {
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    /** A program's stop of Start's run, waited for until Start's thread no longer waits for the run. */
+    private static void stopsStartsRun(Layout layout)
+    {
+        layout.stopEveryTrainWhereItIs();
+        assertTrue(Settle.until(() -> !layout.isRunning() && noRunIsWaitedOut(), 20000),
+            "precondition: Start's run did not end");
+    }
+
+    /**
+     * Stop Using Autonomy answered Yes during Start's run offers no Start once the run has ended: nothing is loaded
+     * (D420).
+     *
+     * MUTATION: in `TrainControlUI.giveBackOnceItRests`, give the buttons back without `loaded &&`.
+     */
+    @Test
+    public void testStopUsingAutonomyDuringStartsRunOffersNoStart() throws Exception
+    {
+        startTheRun(() -> press(start(), message -> null));
+
+        try
+        {
+            stopUsingAutonomy();
+            assertTrue(Settle.until(() -> noRunIsWaitedOut(), 20000), "precondition: Start's run did not end");
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(() -> start().isEnabled()), "Start is offered after Stop Using"
+                + " Autonomy, with nothing loaded");
+        }
+        finally
+        {
+            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
+            session = ui.getAutonomySession();
+        }
+    }
+
+    /**
      * The track diagram's right-click menu starts the run, and its Gracefully Stop Autonomy brings it to rest.
      *
      * MUTATION: have the menu's Gracefully Stop Autonomy do nothing, and the run never comes to rest.
@@ -274,6 +455,290 @@ public class testStartingAutonomyFromTheWindow
         assertTrue(live.containsAll(java.util.Arrays.asList(I18n.t("autosetup.ui.menuAutonomySetup"),
             I18n.t("autolayout.ui.menuSimulateAutonomy"))) && live.stream().anyMatch(text -> text.startsWith(remove)),
             "after the trains came in, the menu on " + standing + " is not the menu at rest: " + live);
+    }
+
+    // ---------------------------------------------------------------- Force End Autonomy (FR-330)
+
+    /**
+     * Force End Autonomy is in the Autonomy menu only while a run is on: absent at rest, the menu's last item and in
+     * the red of Delete Route once Start runs, and gone again once Graceful Stop has brought the run to rest.
+     *
+     * MUTATION: drop `if (!ui.isAutonomyBusy()) return;` in `AutonomyMenu.rebuild`, and the item shows at rest.
+     */
+    @Test
+    public void testForceEndIsOfferedOnlyWhileARunIsOn() throws Exception
+    {
+        assertEquals(forceEnd(), null, "Force End Autonomy is offered with no run on");
+
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+
+        javax.swing.JMenuItem item = forceEnd();
+
+        assertNotNull(item, "Force End Autonomy is not offered while the run is on");
+
+        assertEquals(item.getForeground(), java.awt.Color.RED, "Force End Autonomy is not the other red items' red");
+
+        press(gracefulStop(), message -> null);
+
+        assertRestsWithNothingHeld(layout, "Graceful Stop");
+
+        assertEquals(forceEnd(), null, "Force End Autonomy is still offered after Graceful Stop ended the run");
+    }
+
+    /**
+     * While the run is on and the track power is on, Force End Autonomy is grayed and says to turn the power off;
+     * with the power off it is offered.
+     *
+     * MUTATION: in `AutonomyMenu.rebuild`, `end.setEnabled(true)`, and the item is live with the power on.
+     */
+    @Test
+    public void testForceEndIsGrayedWhileThePowerIsOn() throws Exception
+    {
+        startTheRun(() -> press(start(), message -> null));
+
+        javax.swing.JMenuItem item = forceEnd();
+
+        assertFalse(item.isEnabled(), "Force End Autonomy is live with the track power on");
+
+        assertEquals(item.getToolTipText(), I18n.t("autosetup.ui.tooltipForceEndPowerOn"),
+            "the grayed Force End Autonomy does not say to turn the power off");
+
+        power(false);
+
+        try
+        {
+            assertTrue(forceEnd().isEnabled(), "Force End Autonomy is grayed with the track power off");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * Cancel at the question changes nothing: the run goes on with the same trains under way, and nothing is logged.
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, go on whatever the answer, and the run ends.
+     */
+    @Test
+    public void testForceEndCanceledChangesNothing() throws Exception
+    {
+        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+
+        try
+        {
+            List<String> asked = new ArrayList<>();
+            List<String> log = logged(() -> asked.addAll(forceEndAnswering(
+                message -> Answering.press(I18n.t("ui.cancel")), 1)));
+
+            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
+                "Force End Autonomy did not ask first");
+
+            assertTrue(model.getAutoLayout().isAutoRunning() && underWay.equals(model.getAutoLayout()
+                .getActiveLocomotives()), "Cancel changed the run: " + model.getAutoLayout().getActiveLocomotives());
+
+            assertFalse(log.contains(I18n.t("autolayout.log.runEndedNow")), "Cancel logged a forced end: " + log);
+        }
+        finally
+        {
+            letTheHeldRunGo();
+        }
+    }
+
+    /**
+     * OK ends the run at once with the power off: each moving train is recorded at the station it was heading to,
+     * each standing train stays where it was, nothing is held, Start is offered, the log says so, and a new run starts.
+     *
+     * The new run's trains still wait for their sensors: the forced end answers only journeys sent before it.
+     *
+     * MUTATION: in `Layout.awaitTheSensor`, drop `|| stopsAtDispatch < this.stopsArrived`, and the trains never arrive.
+     * MUTATION: in `Layout.endTheRunNow`, `stopsArrived = stopsOrdered.get() + 1`, and the new run's trains arrive unseen.
+     */
+    @Test
+    public void testForceEndRecordsEachMovingTrainAtItsNextStation() throws Exception
+    {
+        forceEndAHeldRun(message -> Answering.press(I18n.t("ui.ok")), () ->
+        {
+            power(true);
+
+            Layout layout = startTheRun(() -> press(start(), message -> null));
+            org.traincontrol.base.Locomotive train = layout.getActiveLocomotives().keySet().iterator().next();
+
+            assertFalse(Settle.until(() -> !layout.getActiveLocomotives().containsKey(train)
+                || layout.getReachedMilestones(train) == null || layout.getReachedMilestones(train).size() > 1, 3000),
+                "the new run's " + train.getName() + " passed a sensor nothing answered");
+
+            return null;
+        });
+    }
+
+    /**
+     * OK while a train is still in its departure functions: it never set off, so it stays where it started, and the
+     * run comes to rest with nothing held.  Adam: "if train was stationary, then no action is needed".
+     *
+     * MUTATION: in `Layout.awaitTheSensor`, drop `setOffAt < 0 ||`, and the train is recorded at its destination.
+     */
+    @Test
+    public void testForceEndLeavesATrainNotYetSetOffWhereItStood() throws Exception
+    {
+        forceEndBeforeTheTrainsSetOff(false);
+    }
+
+    /**
+     * A train given its speed after the power went off never set off either: OK leaves it where it started.
+     *
+     * MUTATION: in `Layout.awaitTheSensor`, drop `|| setOffAt == this.epochAtEnd`, and the train is recorded at its
+     * destination.
+     */
+    @Test
+    public void testForceEndLeavesATrainSentIntoADeadTrackWhereItStood() throws Exception
+    {
+        forceEndBeforeTheTrainsSetOff(true);
+    }
+
+    /**
+     * `Layout.endTheRunNow`, the API's door, with the track power on only says why: the run goes on, its trains under
+     * way.
+     *
+     * MUTATION: in `Layout.endTheRunNow`, drop the `getPowerState()` return, and the run ends with the power on.
+     */
+    @Test
+    public void testEndTheRunNowWithThePowerOnOnlySaysWhy() throws Exception
+    {
+        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        Layout layout = model.getAutoLayout();
+
+        try
+        {
+            power(true);
+
+            List<String> log = logged(() ->
+            {
+                layout.endTheRunNow();
+
+                return null;
+            });
+
+            assertTrue(log.contains(I18n.t("autolayout.log.runNotEndedPowerOn")) && !log.contains(I18n.t(
+                "autolayout.log.runEndedNow")), "endTheRunNow with the power on did not say why: " + log);
+
+            assertTrue(layout.isAutoRunning() && layout.getActiveLocomotives().keySet().containsAll(underWay.keySet()),
+                "endTheRunNow with the power on ended the run: " + layout.getActiveLocomotives().keySet());
+        }
+        finally
+        {
+            letTheHeldRunGo();
+        }
+    }
+
+    /**
+     * A Graceful Stop pressed while the question is open, its trains held with the power off, does not keep OK from
+     * ending the run at once.
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, call `endTheRunNow` inside the `try` after `requestStopAutonomy`,
+     * and the stop under way leaves the trains held.
+     */
+    @Test
+    public void testForceEndDuringAGracefulStopEndsTheRun() throws Exception
+    {
+        forceEndAHeldRun(message ->
+        {
+            Components.onTheEventThread(() ->
+            {
+                gracefulStop().doClick();
+
+                return null;
+            });
+
+            return Answering.press(I18n.t("ui.ok"));
+        }, () -> null);
+    }
+
+    /**
+     * A run the API stops while the question is open, and which comes to rest, is left as it ended when OK is pressed:
+     * nothing is asked or logged and Start is offered.
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, drop `|| !isAutonomyBusy()`, and a forced end is logged.
+     */
+    @Test
+    public void testForceEndAfterTheRunEndedLeavesItAlone() throws Exception
+    {
+        Layout layout = startTheRun(() -> press(start(), message -> null));
+
+        power(false);
+
+        try
+        {
+            List<String> asked = new ArrayList<>();
+            List<String> log = logged(() -> asked.addAll(forceEndAnswering(message ->
+            {
+                try
+                {
+                    ui.requestStopAutonomy();
+                }
+                catch (Exception e)
+                {
+                    throw new AssertionError("the API could not stop the run", e);
+                }
+
+                assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "the run the API stopped did not come to rest");
+
+                return Answering.press(I18n.t("ui.ok"));
+            }, 1)));
+
+            assertEquals(asked.size(), 1, "OK over a run already ended asked more: " + asked);
+
+            assertFalse(log.contains(I18n.t("autolayout.log.runEndedNow")), "OK logged a forced end of a run already"
+                + " ended: " + log);
+
+            assertRestsWithNothingHeld(layout, "the API's stop and a late OK");
+        }
+        finally
+        {
+            power(true);
+        }
+    }
+
+    /**
+     * The power turned back on while the question is open: OK says to turn it off and the run goes on.
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, drop the `why != null` return, and the run ends with the power on.
+     */
+    @Test
+    public void testForceEndWithThePowerBackOnSaysWhy() throws Exception
+    {
+        aRunHeldWithThePowerOff();
+
+        try
+        {
+            List<String> asked = forceEndAnswering(message ->
+            {
+                if (message.equals(I18n.t("autosetup.ui.confirmForceEnd")))
+                {
+                    try
+                    {
+                        power(true);
+                    }
+                    catch (Exception e)
+                    {
+                        throw new AssertionError("the power could not be turned on", e);
+                    }
+
+                    return Answering.press(I18n.t("ui.ok"));
+                }
+
+                return null;
+            }, 2);
+
+            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
+                I18n.t("autosetup.ui.tooltipForceEndPowerOn")), "OK with the power back on did not say why");
+
+            assertTrue(model.getAutoLayout().isAutoRunning(), "OK with the power back on ended the run");
+        }
+        finally
+        {
+            letTheHeldRunGo();
+        }
     }
 
     // ---------------------------------------------------------------- a page window through a session reset (OB-519)
@@ -522,6 +987,44 @@ public class testStartingAutonomyFromTheWindow
     private static Object sessionNow()
     {
         return Components.onTheEventThread(() -> ui.getAutonomySession());
+    }
+
+    /**
+     * Stop Using Autonomy answered Yes while a Graceful Stop's trains coast to rest offers no Start once they have:
+     * nothing is loaded (D431).
+     *
+     * MUTATION: in `gracefulStopActionPerformed`'s worker, light Start without asking that `stopping` is still loaded.
+     */
+    @Test
+    public void testStopUsingAutonomyDuringAGracefulStopOffersNoStart() throws Exception
+    {
+        final Layout layout = startTheRun(() -> press(start(), message -> null));
+
+        try
+        {
+            press(gracefulStop(), message -> null);
+            assertTrue(layout.isRunning(), "precondition: the trains came to rest before Stop Using Autonomy");
+
+            stopUsingAutonomy();
+            assertTrue(Settle.until(() -> noRunIsWaitedOut(), 20000), "precondition: Graceful Stop's worker did not"
+                + " end");
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(() -> start().isEnabled()), "Start is offered after Stop Using"
+                + " Autonomy during a Graceful Stop, with nothing loaded");
+        }
+        finally
+        {
+            if (ui.getActiveDiagramConfiguration() == null) loadAgain();
+            session = ui.getAutonomySession();
+        }
+    }
+
+    /** Whether no thread waits out a run: Start's and Graceful Stop's workers have given their buttons back. */
+    private static boolean noRunIsWaitedOut()
+    {
+        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> java.util.Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().equals("waitWhileItRuns")));
     }
 
     /** Stop Using Autonomy, as the Autonomy menu's item does it, answering Yes to stopping the trains. */
@@ -1466,6 +1969,227 @@ public class testStartingAutonomyFromTheWindow
         assertEquals(held, new ArrayList<String>(), "track is still held after " + how);
 
         assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again after " + how);
+    }
+
+    /** The Autonomy menu's Force End Autonomy, the menu opened as a click opens it, or null; it must be the last item. */
+    private static javax.swing.JMenuItem forceEnd()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.JMenu autonomy = (javax.swing.JMenu) Components.withText(ui.getJMenuBar(),
+                I18n.t("autosetup.ui.menuAutonomy"));
+
+            autonomy.setSelected(true);
+            autonomy.setSelected(false);
+
+            java.awt.Component[] items = autonomy.getMenuComponents();
+            AbstractButton item = Components.withText(autonomy.getPopupMenu(), I18n.t("autosetup.ui.menuForceEndAutonomy"));
+
+            if (item != null) assertTrue(item == items[items.length - 1], "Force End Autonomy is not the menu's last item");
+
+            return (javax.swing.JMenuItem) item;
+        });
+    }
+
+    /**
+     * Presses Force End Autonomy, answering each question by `rule`, and returns what was asked once the last question
+     * has closed and the event thread has done what its answer started: `press` returns once a question is asked.
+     */
+    private static List<String> forceEndAnswering(java.util.function.Function<String, Answering.Answer> rule,
+        int questions) throws Exception
+    {
+        List<String> asked = press(forceEnd(), rule, questions);
+
+        assertTrue(Settle.until(() -> java.util.Arrays.stream(java.awt.Window.getWindows()).noneMatch(window ->
+            window instanceof javax.swing.JDialog && window.isShowing() && Components.all(window,
+            javax.swing.JOptionPane.class, null).size() > 0), Settle.PATIENCE_MS), "a question is still open: " + asked);
+
+        Components.settle();
+
+        return asked;
+    }
+
+    /**
+     * A run whose trains wait for sensors nothing answers, then the power off: trains held part way, as a hand on the
+     * track leaves them.  Returns each train under way with its route.
+     */
+    private static java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> aRunHeldWithThePowerOff() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+
+        // The station's echoes, so the switches are confirmed with the railway's simulation off
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        layout.setSimulate(false);
+
+        startTheRun(() -> press(start(), message -> null));
+
+        // Set off with the power on, or a forced end leaves it where it stood; one sent as the power goes off may not
+        assertTrue(Settle.until(() -> layout.getActiveLocomotives().keySet().stream().allMatch(train ->
+            train.getSpeed() > 0), 30000), "precondition: a train under way did not set off");
+
+        movingAtThePowerOff = layout.getActiveLocomotives().keySet().stream().filter(train -> train.getSpeed() > 0)
+            .collect(java.util.stream.Collectors.toSet());
+
+        powerOffOnceNoRouteIsBeingSet(layout);
+
+        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
+            new java.util.HashMap<>(layout.getActiveLocomotives());
+
+        assertFalse(underWay.isEmpty(), "precondition: no train is held under way");
+
+        return underWay;
+    }
+
+    /** The power off; returns once a route being set as it went has been given back unrun. */
+    private static void powerOffOnceNoRouteIsBeingSet(Layout layout) throws Exception
+    {
+        power(false);
+
+        assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
+            layout.isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
+            "precondition: a route was still being set with the power off");
+    }
+
+    /** The trains a held run had moving just before the power went off. */
+    private static java.util.Set<org.traincontrol.base.Locomotive> movingAtThePowerOff;
+
+    /** Where each train not under way stands, by name. */
+    private static java.util.Map<String, String> standingTrains(java.util.Set<org.traincontrol.base.Locomotive> underWay)
+    {
+        java.util.Map<String, String> standing = new java.util.TreeMap<>();
+
+        for (Point point : model.getAutoLayout().getPoints())
+        {
+            org.traincontrol.base.Locomotive train = point.getCurrentLocomotive();
+
+            if (train != null && !underWay.contains(train))
+            {
+                standing.put(train.getName(), model.getAutoLayout().getLocomotiveLocation(train).getName());
+            }
+        }
+
+        return standing;
+    }
+
+    /**
+     * Force End Autonomy over a held run, answered by `rule`: the run must end at once, each train that was moving at the
+     * station it was heading to and the standing ones unmoved.  `after` runs before the held run is let go.
+     */
+    private static void forceEndAHeldRun(java.util.function.Function<String, Answering.Answer> rule,
+        java.util.concurrent.Callable<?> after) throws Exception
+    {
+        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay = aRunHeldWithThePowerOff();
+        java.util.Map<String, String> standing = standingTrains(underWay.keySet());
+        Layout layout = model.getAutoLayout();
+
+        try
+        {
+            List<String> log = logged(() -> forceEndAnswering(rule, 1));
+
+            assertTrue(Settle.idle(layout, 10000), "Force End Autonomy did not end the run at once: trains under way "
+                + layout.getActiveLocomotives().keySet());
+
+            assertFalse(movingAtThePowerOff.isEmpty(), "precondition: no train was moving as the power went off");
+
+            for (org.traincontrol.base.Locomotive train : movingAtThePowerOff)
+            {
+                Point at = layout.getLocomotiveLocation(train);
+                List<Edge> path = underWay.get(train);
+
+                assertEquals(at == null ? null : Layout.withoutArrivalSuffix(at.getName()),
+                    Layout.withoutArrivalSuffix(path.get(path.size() - 1).getEnd().getName()),
+                    train.getName() + " is not recorded at the station it was heading to");
+            }
+
+            assertEquals(standingTrains(underWay.keySet()), standing, "Force End Autonomy moved a standing train");
+
+            assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
+                + log);
+
+            assertRestsWithNothingHeld(layout, "Force End Autonomy");
+
+            assertEquals(forceEnd(), null, "Force End Autonomy is still offered after it ended the run");
+
+            after.call();
+        }
+        finally
+        {
+            letTheHeldRunGo();
+        }
+    }
+
+    /**
+     * A run whose trains wait 5 s at departure, the power turned off at once and, if `deadTrack`, their speeds written
+     * into the dead track; then OK: every train under way must stay where it started, the rest unmoved.
+     */
+    private static void forceEndBeforeTheTrainsSetOff(boolean deadTrack) throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final boolean departureWas = layout.isTurnOnFunctionsOnDeparture();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        layout.setSimulate(false);
+        layout.setMaxDelay(5);
+        layout.setMinDelay(5);
+        layout.setTurnOnFunctionsOnDeparture(true);
+
+        try
+        {
+            startTheRun(() -> press(start(), message -> null));
+
+            powerOffOnceNoRouteIsBeingSet(layout);
+
+            java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
+                new java.util.HashMap<>(layout.getActiveLocomotives());
+            java.util.Map<String, String> standing = standingTrains(underWay.keySet());
+
+            assertTrue(underWay.keySet().stream().allMatch(train -> train.getSpeed() == 0),
+                "precondition: a train set off before the power went off");
+
+            if (deadTrack) assertTrue(Settle.until(() -> underWay.keySet().stream().allMatch(train ->
+                train.getSpeed() > 0), 30000), "precondition: a train's speed was not written with the power off");
+
+            forceEndAnswering(message -> Answering.press(I18n.t("ui.ok")), 1);
+
+            assertRestsWithNothingHeld(layout, "Force End Autonomy");
+
+            for (java.util.Map.Entry<org.traincontrol.base.Locomotive, List<Edge>> journey : underWay.entrySet())
+            {
+                Point at = layout.getLocomotiveLocation(journey.getKey());
+
+                assertEquals(at == null ? null : Layout.withoutArrivalSuffix(at.getName()),
+                    Layout.withoutArrivalSuffix(journey.getValue().get(0).getStart().getName()),
+                    journey.getKey().getName() + ", which had not set off, was moved");
+            }
+
+            assertEquals(standingTrains(underWay.keySet()), standing, "Force End Autonomy moved a standing train");
+        }
+        finally
+        {
+            letTheHeldRunGo();
+            layout.setTurnOnFunctionsOnDeparture(departureWas);
+        }
+    }
+
+    /** The track power turned off or on as the station's echo turns it, so its epoch moves as on a real railway. */
+    private static void power(boolean on) throws Exception
+    {
+        Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, on);
+        support.SettingsWindow.power(ui, model, on);
+    }
+
+    /** Ends whatever a held run left waiting, and turns the power and the echoes back as they were. */
+    private static void letTheHeldRunGo() throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+
+        layout.stopEveryTrainWhereItIs();
+        layout.endTheStoppedJourneys();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+        power(true);
+
+        Settle.idle(layout, Settle.PATIENCE_MS);
     }
 
     /** A route armed to run when a sensor is occupied, which Start asks about. */

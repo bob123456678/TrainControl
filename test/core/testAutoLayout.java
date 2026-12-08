@@ -2109,7 +2109,7 @@ public class testAutoLayout
      * A failure part way along a path stops the run, says so, and gives the track back.
      *
      * The rule is Adam's: *"force a graceful stop, alert the user, then unlock."*  The handler stops everything first,
-     * which makes releasing safe, then tells the operator (all eight languages) because the model frees track a train
+     * which makes releasing safe, then tells the operator (in every language) because the model frees track a train
      * may be standing on.
      *
      * MUTATION: removing the `unlockPath` call from the handler fails the occupancy assertion; removing

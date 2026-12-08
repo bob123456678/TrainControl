@@ -62,7 +62,7 @@ offered. Such a square with more than one way out is one copy per way out; with 
 - a square whose **occupant changed** (`Point.setLocomotive` drops the side);
 - a square with no named copies at all;
 - a square with **three or more ways in** where neither the facing nor the compass opposite separates them;
-- and a dismissed placement prompt, which `placeFacing` treats as "do not place the train".
+- and a dismissed placement prompt, which `DiagramTrainKeys.place` treats as "do not place the train".
 
 **Every hand-placement door works it out**: the right-click "Place locomotive" item and Station Settings' Train tab too, so the
 same placement blocks the same track whichever menu it is made from. Adam: *"the missing arrival side should be set -

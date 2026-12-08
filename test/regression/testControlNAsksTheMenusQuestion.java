@@ -55,7 +55,7 @@ public class testControlNAsksTheMenusQuestion
                 "the key offers no station name on plain track where the menu does: " + itemNames(menu));
 
             // The squares the menu sends to its text menu (a label, an empty square) carry no track and count as
-            // ignored; a predicate asking `isIgnored` before the text branch would refuse them.
+            // ignored; a predicate asking `ignores` before the text branch would refuse them.
             for (TileKey square : new TileKey[] { new TileKey("main", 3, 3), new TileKey("main", 4, 2) })
             {
                 javax.swing.JPopupMenu there = panel.buildTileMenu(square, null);
@@ -619,7 +619,7 @@ public class testControlNAsksTheMenusQuestion
         catch (NoSuchMethodException none)
         {
             fail("AutonomyEditorPanel has no offersAStationName: Control+N asks its own question, which is not the"
-                + " menu's - it does not ask isIgnored (MFR-B3)");
+                + " menu's - it does not ask ignores (MFR-B3)");
 
             return false;
         }

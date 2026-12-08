@@ -370,55 +370,32 @@ public class testNonAtomicRoutesNeedTheirLengths
     }
 
     /**
-     * The Start button asks the same question, for the reason only it gives: a TRAIN length is written on the live
-     * layout by `applyTrainLength` and `GraphLocAssign.commitChanges`, neither rebuilding anything, so a length cleared
-     * after unticking puts `behind >= trainLength` back to `0 >= 0`.  A text claim (pressing Start would dispatch
-     * Adam's trains): the handler asks before it hands anything to `runLocomotives`.
-     *
-     * MUTATION: delete the call from `startAutonomyActionPerformed`; move it below `runLocomotives` (the half a
-     * `contains` would miss).
-     */
-    @Test
-    public void testStartAsksBeforeItDispatchesAnything() throws Exception
-    {
-        String source = SourceOf.declaration("private void startAutonomyActionPerformed(");
-
-        int dispatch = source.indexOf("runLocomotives();");
-
-        assertTrue(dispatch > 0,
-            "the Start handler no longer calls runLocomotives, so what this rule is about has moved"
-            + " and the question has to move with it");
-
-        int asks = source.indexOf("keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()");
-
-        assertTrue(asks > 0 && asks < dispatch,
-            "Start does not ask whether the railway could release track under a train before it"
-            + " dispatches.  A train length can be cleared on the live layout long after the checkbox"
-            + " was unticked honestly - applyTrainLength takes 0, and GraphLocAssign defaults to it -"
-            + " and then every edge is handed back as that train's head passes it");
-    }
-
-    /**
      * Every door that dispatches a train asks the gate, and this is the list: the release lives in
      * `Layout.executePathInternal`, which Execute Timetable, Return Home and the hand dispatch reach without Start.  A
-     * source-shape rule only knows the doors it names, so a new door must be added here.
+     * source-shape rule only knows the doors it names, so a new door must be added here.  Execute Timetable and Return
+     * Home ask it through their shared start, before its claim.  That a failing gate stops each run door is held by
+     * behavior: `regression.testTheRunDoorsShareOneStart` (Start, Return Home) and
+     * `testTheTimetableAnswersItsMenu.testExecuteTimetableWhoseGateFailsStartsNothingAndGivesTheButtonBack`.
      *
-     * MUTATION: delete the call from any one of the four.
+     * MUTATION: delete the call from any one of the four doors, or from `claimTheRunPastTheGate`.
      */
     @Test
     public void testEveryDispatchDoorAsksTheGate() throws Exception
     {
         String gate = "keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()";
+        String shared = "claimTheRunPastTheGate(";
 
-        // Each door's own text, found by its declaration, so a dispatch elsewhere cannot stand in for it.
+        // Each door's own text, found by its declaration, so a dispatch elsewhere cannot stand in for it; then how it
+        // asks the gate.
         String[][] doors =
         {
-            {"TrainControlUI", "private void startAutonomyActionPerformed(", "runLocomotives();"},
-            {"TrainControlUI", "private void executeTimetableActionPerformed(", "executeTimetable("},
-            {"ReturnHomeController", "    void requestReturnToHome()", "executeTimetable("},
+            {"TrainControlUI", "private void startAutonomyActionPerformed(", "runLocomotives(", gate},
+            {"TrainControlUI", "private void executeTimetableActionPerformed(", "executeTimetable(", shared},
+            {"ReturnHomeController", "    void requestReturnToHome()", "executeTimetable(", shared},
             // THE TWO HAND DOORS ARE ONE: both send through `sendATrainByHand`, which dispatches through
             // `executePathByHand`
-            {"TrainControlUI", "void sendATrainByHand(", "executePathByHand("},
+            {"TrainControlUI", "void sendATrainByHand(", "executePathByHand(", gate},
+            {"TrainControlUI", "int claimTheRunPastTheGate(", "claimTheRun(", gate},
         };
 
         for (String[] door : doors)
@@ -431,7 +408,7 @@ public class testNonAtomicRoutesNeedTheirLengths
                 + " and no longer dispatches with " + door[2]
                 + " - if the dispatch moved, this rule has to move with it");
 
-            int asks = source.indexOf(gate);
+            int asks = source.indexOf(door[3]);
 
             assertTrue(asks > 0 && asks < dispatch,
                 door[0] + ": the door at " + door[1] + " dispatches a train without asking whether"
@@ -453,7 +430,7 @@ public class testNonAtomicRoutesNeedTheirLengths
     {
         String handler = SourceOf.declaration("private void executeTimetableActionPerformed(");
 
-        int asks = handler.indexOf("keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()");
+        int asks = handler.indexOf("claimTheRunPastTheGate(");
         int busy = handler.indexOf("RunGates.WAIT_FOR_THE_TRAINS");
         int empty = handler.indexOf("timetable.ui.errorNoEntriesCaptureCommandsFirst");
 
@@ -493,7 +470,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         // THE POWER IS THE ONE GATE'S: `refusedToSendATrain` asks it for every door that sends a train
         int homePower = returnHome.indexOf("refusedToSendATrain(");
-        int homeGate = returnHome.indexOf(gate);
+        int homeGate = returnHome.indexOf("claimTheRunPastTheGate(");
 
         assertTrue(homeBusy > 0 && homePower > 0 && homeGate > 0, "precondition: Return Home no longer refuses a busy"
             + " railway and one with the power off, or no longer asks the gate");
@@ -520,52 +497,6 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         assertTrue(asks > power && asks > none, "Start asks the Atomic Routes gate before it refuses - so a refused press"
             + " still switches the running railway's setting (TDU-C8, GUI-A1)");
-    }
-
-    /**
-     * A gate that fails stops every run door, and gives its button back: a door that carried on past a failure would
-     * run non-atomic over unmeasured track.  One door at a time, each named when it fails.
-     *
-     * MUTATION: take the `return` out of any door's catch, or Execute Timetable's `setEnabled(true)`, and this fails
-     * naming the door.
-     */
-    @Test
-    public void testAGateThatFailsStopsEveryRunDoor() throws Exception
-    {
-        String gate = "keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()";
-
-        String[][] doors = {
-            {"Start", "private void startAutonomyActionPerformed(", null},
-            {"Return Home", "    void requestReturnToHome()", null},
-            {"Execute Timetable", "private void executeTimetableActionPerformed(", "this.executeTimetable.setEnabled(true);"}};
-
-        for (String[] door : doors)
-        {
-            String region = SourceOf.declaration(door[1]);
-
-            int asks = region.indexOf(gate);
-
-            assertTrue(asks > 0, "precondition: " + door[0] + " no longer asks the Atomic Routes gate");
-
-            int caught = region.indexOf("catch (", asks);
-
-            assertTrue(caught > asks && caught - asks < 600, door[0] + " does not catch a failure of its Atomic Routes gate"
-                + " (TDU2-C2, TDU3-C4)");
-
-            int body = region.indexOf("{", caught);
-            int closes = region.indexOf("}", body);
-
-            String handler = region.substring(body, closes);
-
-            assertTrue(handler.contains("return;"), door[0] + " carries on when its Atomic Routes gate fails - the run goes"
-                + " on without the question answered (TDU2-C2)");
-
-            if (door[2] != null)
-            {
-                assertTrue(handler.contains(door[2]), door[0] + " keeps its button greyed when its Atomic Routes gate fails"
-                    + " (TDU3-C4)");
-            }
-        }
     }
 
     /** How many times one string occurs in another. */

@@ -48,6 +48,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.Narrowed;
 import support.Reflect;
 import support.StationDoors;
 
@@ -542,7 +543,7 @@ public class testStationSettingsWindow
         Components.waitFor(() -> (waiting[0] = Components.onTheEventThread(() ->
         {
             LayoutEditor opened = (LayoutEditor) open.get(ui);
-            return opened != null && opened.getAutonomyPanel().awaitsAPick() ? opened.getAutonomyPanel() : null;
+            return opened != null && Narrowed.awaitsAPick(opened.getAutonomyPanel()) ? opened.getAutonomyPanel() : null;
         })) != null, 15000);
         return waiting[0];
     }
@@ -591,6 +592,108 @@ public class testStationSettingsWindow
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
             frozen.putBack();
+        }
+    }
+
+    /**
+     * Unavailable while's Pick on the Diagram from the track diagram: the editor shows before the main window redraws
+     * its diagram for the answer, which it still does, behind the editor.
+     *
+     * MUTATION: in `EditorPrompts.promptBlockingPoints`, run `placementChanged` before the hand-over, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickShowsTheEditorFirst() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        final javax.swing.JPanel diagram = (javax.swing.JPanel) support.WindowField.of(ui, "InnerLayoutPanel");
+        final java.util.concurrent.atomic.AtomicReference<Boolean> editorFirst = new java.util.concurrent.atomic.AtomicReference<>();
+        final java.awt.event.ContainerListener redrawn = new java.awt.event.ContainerAdapter()
+        {
+            @Override
+            public void componentAdded(java.awt.event.ContainerEvent e)
+            {
+                LayoutEditor shown = (LayoutEditor) support.WindowField.of(ui, "openEditor");
+                editorFirst.compareAndSet(null, shown != null && shown.isShowing());
+            }
+        };
+        javax.swing.SwingUtilities.invokeAndWait(() -> diagram.addContainerListener(redrawn));
+
+        try
+        {
+            assertNotNull(pickedFromTheTrackDiagram(window, null), "Pick on the Diagram left no pick waiting in an editor");
+            assertTrue(Components.waitFor(() -> editorFirst.get() != null, 15000),
+                "the main window did not redraw its diagram for the answer");
+            assertTrue(editorFirst.get(), "the main window redrew its diagram before the editor showed");
+        }
+        finally
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> diagram.removeContainerListener(redrawn));
+            putAwayAHandOver(window);
+            frozen.putBack();
+        }
+    }
+
+    /**
+     * The ticks Unavailable while's Pick on the Diagram carries from the track diagram are in the setup the editor opens
+     * on, so the editor's Cancel keeps them.
+     *
+     * MUTATION: in `EditorPrompts.promptBlockingPoints`, store the ticks with the posted redraws, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testATrackDiagramUnavailableWhilePickOpensTheEditorOnTheTicks() throws Exception
+    {
+        StationSettingsWindow window = fromTheDiagramWithNoEditor();
+        TileKey square = aStation();
+        // Named, as the list offers only named squares
+        TileKey other = Components.onTheEventThread(() -> session.getStore().getNamedTiles().stream()
+            .filter(each -> session.getStore().isStation(each) && !each.equals(square)).findFirst().orElse(null));
+        assertNotNull(other, "precondition: only one named station");
+        assertFalse(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(square).contains(other)),
+            "precondition: the square is already ticked");
+
+        try
+        {
+            assertNotNull(pickedFromTheTrackDiagram(window, Components.onTheEventThread(() -> session.describeTile(other))),
+                "Pick on the Diagram left no pick waiting in an editor");
+            support.AskingWindows.cancelTheEditor((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            assertTrue(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(square).contains(other)),
+                "the editor's Cancel dropped a tick given before it opened");
+        }
+        finally
+        {
+            putAwayAHandOver(window);
+            frozen.putBack();
+        }
+    }
+
+    /** Unavailable while's pencil, `tick` (or null) ticked, then Pick on the Diagram; nothing else may be asked. */
+    private static AutonomyEditorPanel pickedFromTheTrackDiagram(StationSettingsWindow window, String tick) throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicInteger lists = new java.util.concurrent.atomic.AtomicInteger();
+
+        try (Answering answering = Answering.start(message ->
+        {
+            String cancel = javax.swing.UIManager.getString("OptionPane.cancelButtonText");
+
+            if (lists.getAndIncrement() > 0) return Answering.press(cancel);
+
+            if (tick != null) Components.onTheEventThread(() ->
+            {
+                for (java.awt.Window each : java.awt.Window.getWindows())
+                {
+                    javax.swing.JCheckBox box = each instanceof javax.swing.JDialog && each.isShowing() ? Components.inside(
+                        (javax.swing.JDialog) each, javax.swing.JCheckBox.class, b -> tick.equals(b.getText())) : null;
+                    if (box != null && !box.isSelected()) box.doClick();
+                }
+                return null;
+            });
+            return Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"));
+        }))
+        {
+            Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
+            AutonomyEditorPanel waiting = awaitingAPick();
+            assertEquals(answering.asked().size(), 1, "the hand-over asked more than the list: " + answering.asked());
+            return waiting;
         }
     }
 
@@ -2224,6 +2327,238 @@ public class testStationSettingsWindow
     }
 
     /**
+     * The list of trains is the locomotive picker (OB-574) over the Station Settings that asked: check boxes, the
+     * layout's trains first under their heading, then the rest; Find narrows it, and OK stores what is ticked.
+     *
+     * MUTATION: open the list over `editor.ownerWindow()` alone, or drop its layout group, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheListOfTrainsIsThePickerOverTheWindow() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        assertEquals(session.getWhichTrains(square), WhichTrains.ALL, "precondition: the square has a list");
+        StationSettingsWindow window = StationDoors.open(panel, square);
+        List<String> placed = placedTrains();
+        assertFalse(placed.isEmpty(), "precondition: no train on the layout");
+
+        javax.swing.JDialog dialog = pressFor(window, "station.whichBlack", "autosetup.ui.labelLocomotiveExclusions");
+        try
+        {
+            assertSame(dialog.getOwner(), window, "the list hangs off another window than the Station Settings that asked");
+            assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.APPLICATION_MODAL, "the picker leaves the"
+                + " main window usable, where a rename would leave it a stale name (V317-C B1)");
+            @SuppressWarnings("unchecked")
+            java.util.function.Function<java.awt.Dimension, java.awt.Point> over =
+                (java.util.function.Function<java.awt.Dimension, java.awt.Point>) Reflect.method(Class.forName(StationDoors.PICKER), "over",
+                java.awt.Window.class).invoke(null, window);
+            assertEquals(dialog.getLocation(), Components.onTheEventThread(() -> over.apply(dialog.getSize())),
+                "the list is not centered over the Station Settings that asked");
+
+            List<String> rows = rowsOf(dialog);
+            List<String> layoutFirst = new java.util.ArrayList<>(placed);
+            layoutFirst.sort(org.traincontrol.util.Util::compareAsRead);
+            layoutFirst.add(0, "# " + I18n.t("autosetup.ui.trainsForPlaced"));
+            layoutFirst.add("# " + I18n.t("autosetup.ui.trainsForOthers"));
+            assertEquals(rows.subList(0, layoutFirst.size()), layoutFirst, "the layout's trains are not first, as read");
+            assertSame(Components.onTheEventThread(() -> tabFrom(dialog)), Components.onTheEventThread(() ->
+                Components.named(dialog, "trains.ok", AbstractButton.class)), "Tab from the list does not reach OK");
+            assertTrue(Components.onTheEventThread(() -> Components.named(dialog, "trains.train." + placed.get(0),
+                AbstractButton.class)) instanceof javax.swing.JCheckBox, "the list's rows are not check boxes");
+
+            Components.onTheEventThread(() ->
+            {
+                Components.named(dialog, "trains.find", JTextField.class).setText(placed.get(0));
+                return null;
+            });
+            for (String row : rowsOf(dialog))
+            {
+                assertTrue(row.startsWith("# ") || row.toLowerCase().contains(placed.get(0).toLowerCase()),
+                    "Find left " + row + " in the list");
+            }
+
+            Components.onTheEventThread(() ->
+            {
+                Components.named(dialog, "trains.train." + placed.get(0), AbstractButton.class).doClick();
+                Components.named(dialog, "trains.ok", AbstractButton.class).doClick();
+                return null;
+            });
+            Components.settle();
+
+            assertEquals(session.getWhichTrains(square), WhichTrains.BLACKLIST, "OK did not put the list in force");
+            assertEquals(session.getTrainList(square), Arrays.asList(placed.get(0)), "OK did not store the tick");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (dialog.isShowing()) dialog.dispose();
+                session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.<String>emptyList());
+                return null;
+            });
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * Control+H is the locomotive picker (OB-574) over the editor, blocking every window: None chosen for no home,
+     * Find choosing its first match and Enter setting it, the home chosen on opening and OK keeping it, None and OK
+     * clearing it, Cancel nothing, and Use current answering the train standing there.
+     *
+     * MUTATION: make the picker document-modal, open Ctrl+H with nothing chosen (V317-C's v1-home-not-chosen), drop
+     * `.none(` or the parked `.shortcut(` from `promptHome`, or apply the picker's first row for None,
+     * and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheHomeKeyIsThePicker() throws Exception
+    {
+        TileKey square = aStation();
+        List<String> placed = placedTrains();
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        java.awt.Window editor = Components.onTheEventThread(() ->
+            (java.awt.Window) Reflect.method(AutonomyEditorPanel.class, "ownerWindow").invoke(panel));
+        String standing = Components.onTheEventThread(() -> session.getLocomotiveNameAt(square));
+        java.lang.reflect.Field active = TrainControlUI.class.getDeclaredField("activeLoc");
+        active.setAccessible(true);
+        Object wasActive = active.get(ui);
+        String driven = placed.stream().filter(name -> !name.equals(standing)).findFirst().get();
+        active.set(ui, model.getLocByName(driven));
+
+        try
+        {
+            // CANCEL: nothing set; Tab from a row goes to the first of the two shortcuts
+            javax.swing.JDialog dialog = homeKey(square);
+            if (standing != null && placed.contains(standing))
+            {
+                assertSame(Components.onTheEventThread(() -> tabFrom(dialog)), Components.onTheEventThread(() ->
+                    Components.named(dialog, "home.use." + standing, AbstractButton.class)), "Tab skipped Use current");
+            }
+            assertSame(dialog.getOwner(), editor, "Control+H's picker hangs off another window than the editor");
+            assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.APPLICATION_MODAL, "the picker leaves the"
+                + " main window usable, where a rename would leave it a stale name (V317-C B1)");
+            assertTrue(Components.onTheEventThread(() -> Components.named(dialog, "home.none", AbstractButton.class)
+                .isSelected()), "None is not chosen for a square with no home");
+            Components.press(Components.onTheEventThread(() -> Components.named(dialog, "home.cancel", AbstractButton.class)));
+            assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), "Cancel left the picker open");
+            assertNull(session.getHome(square), "Cancel set a home");
+
+            // FIND, THEN ENTER: typing a train's name off None chooses the first row Find shows, as int317's list did
+            String typed = placed.get(placed.size() - 1);
+            javax.swing.JDialog finding = homeKey(square);
+            Components.onTheEventThread(() ->
+            {
+                Components.named(finding, "home.find", JTextField.class).setText(typed);
+                return null;
+            });
+            String first = rowsOf(finding).get(0);
+            assertTrue(Components.onTheEventThread(() -> Components.named(finding, "home.train." + first,
+                AbstractButton.class).isSelected()), "Find did not choose its first row, " + first);
+            Components.press(Components.onTheEventThread(() -> finding.getRootPane().getDefaultButton()));
+            // The warnings a home can raise, once the picker has gone, answered yes
+            try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+            {
+                assertTrue(Components.waitFor(() -> first.equals(session.getHome(square)), 10000), "OK after Find set "
+                    + session.getHome(square) + ", not " + first + "; asked " + yes.asked());
+            }
+
+            // A HOME CHOSEN ON OPENING, AND OK KEEPS IT
+            javax.swing.JDialog homed = homeKey(square);
+            assertTrue(Components.onTheEventThread(() -> Components.named(homed, "home.train." + first, AbstractButton.class)
+                .isSelected()), "Control+H did not open with the station's home " + first + " chosen");
+            assertFalse(Components.onTheEventThread(() -> Components.named(homed, "home.none", AbstractButton.class)
+                .isSelected()), "Control+H opened with None chosen on a station with a home");
+            Components.press(Components.onTheEventThread(() -> Components.named(homed, "home.ok", AbstractButton.class)));
+            try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+            {
+                assertTrue(Components.waitFor(() -> !homed.isShowing(), 10000), "OK left the picker open");
+                Components.settle();
+                assertEquals(session.getHome(square), first, "OK on the home it opened with changed it");
+            }
+
+            // NONE, THEN OK: no home
+            javax.swing.JDialog clearing = homeKey(square);
+            Components.onTheEventThread(() ->
+            {
+                Components.named(clearing, "home.none", AbstractButton.class).doClick();
+                Components.named(clearing, "home.ok", AbstractButton.class).doClick();
+                return null;
+            });
+            assertTrue(Components.waitFor(() -> session.getHome(square) == null, 10000), "None and OK left "
+                + session.getHome(square) + " the home");
+
+            // USE CURRENT: the train standing there, at once
+            String parked = Components.onTheEventThread(() -> session.getLocomotiveNameAt(square));
+            if (parked != null && placed.contains(parked) && !parked.equals(first))
+            {
+                javax.swing.JDialog shortcut = homeKey(square);
+                Components.press(Components.onTheEventThread(() -> Components.named(shortcut, "home.use." + parked,
+                    AbstractButton.class)));
+                try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+                {
+                    assertTrue(Components.waitFor(() -> parked.equals(session.getHome(square)), 10000), "Use current"
+                        + " set " + session.getHome(square) + ", not " + parked + "; asked " + yes.asked());
+                }
+            }
+        }
+        finally
+        {
+            active.set(ui, wasActive);
+            Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        }
+    }
+
+    /** Where Tab on the picker's first row sends the keyboard, read off its focus hook; on the event thread. */
+    @SuppressWarnings("unchecked")
+    private static java.awt.Component tabFrom(javax.swing.JDialog dialog) throws Exception
+    {
+        java.awt.Container picker = StationDoors.picker(dialog.getContentPane());
+        java.lang.reflect.Field focus = Class.forName(StationDoors.PICKER).getDeclaredField("focus");
+        focus.setAccessible(true);
+        Object was = focus.get(picker);
+        List<java.awt.Component> sent = new java.util.ArrayList<>();
+        focus.set(picker, (java.util.function.Consumer<java.awt.Component>) sent::add);
+        AbstractButton row = Components.find(picker, AbstractButton.class,
+            b -> b.getName() != null && b.getName().contains(".train."));
+        row.getActionMap().get("picker.TAB").actionPerformed(null);
+        focus.set(picker, was);
+        return sent.isEmpty() ? null : sent.get(0);
+    }
+
+    /** Control+H on a square, once its picker shows. */
+    private javax.swing.JDialog homeKey(TileKey square)
+    {
+        javax.swing.SwingUtilities.invokeLater(() -> panel.promptHomeFor(square));
+        assertTrue(Components.waitFor(() -> dialogTitled("autosetup.ui.menuHomeNone") != null, 10000),
+            "Control+H opened no picker");
+        return dialogTitled("autosetup.ui.menuHomeNone");
+    }
+
+    /** The trains on the layout, as the editor lists them. */
+    @SuppressWarnings("unchecked")
+    private List<String> placedTrains()
+    {
+        return Components.onTheEventThread(() -> (List<String>) Reflect.method(AutonomyEditorPanel.class,
+            "placedLocomotives").invoke(panel));
+    }
+
+    /** A picker window's list as shown: each heading as "# heading", each row its text. */
+    private static List<String> rowsOf(javax.swing.JDialog dialog)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new java.util.ArrayList<>();
+            javax.swing.JScrollPane scroll = Components.inside(StationDoors.picker(dialog.getContentPane()),
+                javax.swing.JScrollPane.class);
+            for (java.awt.Component each : ((java.awt.Container) scroll.getViewport().getView()).getComponents())
+            {
+                if (each instanceof AbstractButton) out.add(((AbstractButton) each).getText());
+                else if (each instanceof javax.swing.JLabel) out.add("# " + ((javax.swing.JLabel) each).getText());
+            }
+            return out;
+        });
+    }
+
+    /**
      * The two share one list, and All keeps it: Blacklist after All asks nothing and finds the same names.
      *
      * MUTATION: have `setWhichTrains(ALL)` clear the list, and this fails.
@@ -3386,7 +3721,12 @@ public class testStationSettingsWindow
         java.awt.Rectangle shown = Components.onTheEventThread(() ->
         {
             java.awt.Rectangle at = dialog.getBounds();
-            Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+            // Information For blocks only its own windows: it writes no setup
+            assertEquals(dialog.getModalityType(), java.awt.Dialog.ModalityType.DOCUMENT_MODAL, "Information For's"
+                + " modality");
+            assertSame(tabFrom(dialog), Components.named(dialog, "trainsFor.another", AbstractButton.class),
+                "Tab from the list skips Another Locomotive...");
+            Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
             for (String train : trains) Components.named(dialog, "trainsFor.train." + train, AbstractButton.class).doClick();
             Components.named(dialog, "trainsFor.ok", AbstractButton.class).doClick();
             return at;
@@ -3481,7 +3821,7 @@ public class testStationSettingsWindow
 
             Components.onTheEventThread(() ->
             {
-                Components.named(dialog, "trainsFor.general", AbstractButton.class).doClick();
+                Components.named(dialog, "trainsFor.none", AbstractButton.class).doClick();
                 Components.named(dialog, "trainsFor.cancel", AbstractButton.class).doClick();
                 return null;
             });
@@ -3614,7 +3954,7 @@ public class testStationSettingsWindow
      * With 45 trains on the layout the pencil's window shows a scrolling list, and OK and Cancel stay inside the usable
      * screen (FR-325).
      *
-     * MUTATION: size the list pane to the whole list in `ChosenTrainsPicker.fill`, as before the cap, and this fails.
+     * MUTATION: size the list pane to the whole list in `LocomotivePicker.fill`, as before the cap, and this fails.
      */
     @Test(timeOut = 120000)
     public void testALongListScrollsAndKeepsOkOnTheScreen() throws Exception
@@ -3671,8 +4011,8 @@ public class testStationSettingsWindow
      * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
      * ticked under Other locomotives, and OK makes the table answer for it.
      *
-     * MUTATION: have `ChosenTrainsPicker.another` return nothing on OK, list the layout's trains too, or lose the selection
-     * when Find changes, or drop either picker's `applyWindowIcon`, and this fails.
+     * MUTATION: have `LocomotivePicker.several` return nothing on OK, list the layout's trains too (`pickTrains`), or lose
+     * the selection when Find changes, or drop either window's `applyWindowIcon`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
@@ -4604,7 +4944,7 @@ public class testStationSettingsWindow
      * shows that way and says why (Adam: "can be set except when a one direction run is forced, such as a terminus").
      * An old arrow shutting that one way leaves it live, so the arrow can be changed.
      *
-     * MUTATION: drop `deadEndSide` from `StationSettingsWindow.fillDepart`, and this fails.
+     * MUTATION: have `AutonomySession.departForced` return null, and this fails.
      */
     @Test(timeOut = 120000)
     public void testMayDepartIsGrayAtATrackEndAndShowsTheOnlyWayOut() throws Exception
@@ -4699,15 +5039,7 @@ public class testStationSettingsWindow
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
-        java.util.List<String> offered = Components.onTheEventThread(() ->
-        {
-            javax.swing.JComboBox<?> list = StationDoors.part(window, "station.depart.0", javax.swing.JComboBox.class);
-            java.util.List<String> out = new java.util.ArrayList<>();
-
-            for (int i = 0; i < list.getItemCount(); i++) out.add(String.valueOf(list.getItemAt(i)));
-
-            return out;
-        });
+        java.util.List<String> offered = departOffers(window);
 
         org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
             session.getRoutes(square).get(road));
@@ -4769,6 +5101,59 @@ public class testStationSettingsWindow
             + "run through: " + said);
 
         StationDoors.close(window);
+    }
+
+    /**
+     * May depart names its ways in the language on show: Swedish says One Way toward V or \u00d6, never W or E.
+     *
+     * MUTATION: pass `String.valueOf(route.getA())` to menuRouteToward in StationSettingsWindow again, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testMayDepartNamesItsWaysInTheLanguageOnShow() throws Exception
+    {
+        TileKey square = aPlainStationWhere(each -> session.getRoutes(each).values().iterator().next()
+            .touches(org.traincontrol.automationui.TilePorts.Side.W), "with a way west");
+        java.util.Locale was = I18n.getLocale();
+        java.util.List<String> offered;
+        java.util.List<String> expected = new java.util.ArrayList<>();
+        org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
+            session.getRoutes(square).values().iterator().next());
+        java.util.Map<String, String> swedish = new java.util.HashMap<>();
+        swedish.put("N", "N");
+        swedish.put("E", String.valueOf((char) 0xD6));
+        swedish.put("S", "S");
+        swedish.put("W", "V");
+
+        try
+        {
+            I18n.setLocale(new java.util.Locale("sv"));
+            StationSettingsWindow window = StationDoors.open(panel, square);
+            offered = departOffers(window);
+            StationDoors.close(window);
+            expected.add(I18n.t("autosetup.ui.menuRouteBoth"));
+            expected.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(String.valueOf(route.getA()))));
+            expected.add(I18n.f("autosetup.ui.menuRouteToward", swedish.get(String.valueOf(route.getB()))));
+        }
+        finally
+        {
+            I18n.setLocale(was);
+        }
+
+        assertEquals(offered, expected, "May depart names its ways in English letters while the window speaks Swedish");
+    }
+
+    /** The answers May depart offers, as shown. */
+    private static java.util.List<String> departOffers(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.JComboBox<?> list = StationDoors.part(window, "station.depart.0", javax.swing.JComboBox.class);
+            java.util.List<String> out = new java.util.ArrayList<>();
+
+            for (int i = 0; i < list.getItemCount(); i++) out.add(String.valueOf(list.getItemAt(i)));
+
+            return out;
+        });
     }
 
     /** A plain station of the page with one road, running both ways, that the railway sends trains out of both ways. */
@@ -9037,8 +9422,8 @@ public class testStationSettingsWindow
         // Every locomotive chosen; the run begins while the list is up, or while the home warning is
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)).looking(dialog ->
         {
-            JList<?> names = Components.inside(dialog.getContentPane(), JList.class);
-            if (names != null) names.setSelectionInterval(0, names.getModel().getSize() - 1);
+            java.awt.Component names = StationDoors.picker(dialog.getContentPane());
+            if (names != null) StationDoors.tickRows(names, train -> true);
             if (names != null != atTheHomeWarning) aRunHolds(true);
         }))
         {
