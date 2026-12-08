@@ -1552,10 +1552,7 @@ public class Layout
     }
     /** Journeys dispatched before this stop count are taken to their destinations unseen (`endTheRunNow`). */
     private volatile int stopsArrived;
-    /**
-     * Ends the run now (FR-330): no train is sent again, and each journey under way finishes as if every sensor left
-     * on its route had answered, so its train is recorded at its destination; a standing train stays where it is.
-     */
+    /** Ends the run now (FR-330): each journey under way arrives at its destination; standing trains stay. */
     public void endTheRunNow()
     {
         stopEveryTrainWhereItIs();
@@ -1563,10 +1560,7 @@ public class Layout
         Locomotive.wakeEveryWait();
         this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
     }
-    /**
-     * A journey's sensor wait, given up on a retired railway or an ended stop, which leaves by JourneyEnded; taken as
-     * answered after `endTheRunNow`.
-     */
+    /** A journey's sensor wait: given up on a retired railway or an ended stop, answered after `endTheRunNow`. */
     private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch)
     {
         loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,

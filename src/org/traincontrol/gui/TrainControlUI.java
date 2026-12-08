@@ -16023,10 +16023,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return this.model.getPowerState() ? I18n.t("autosetup.ui.tooltipForceEndPowerOn") : null;
     }
-    /**
-     * Force End Autonomy (FR-330): asked first, then the run is stopped as Graceful Stop stops it and ended at once,
-     * each train under way recorded at its next station.  A run that ended while it asked is left as it ended.
-     */
+    /** Force End Autonomy (FR-330): asks, then stops the run as Graceful Stop does and ends every journey at once. */
     void forceEndAutonomy()
     {
         if (JOptionPane.showOptionDialog(this, I18n.t("autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"),
