@@ -56,8 +56,8 @@ public final class AutonomySetup
         /** Before a global is read or written: the window folds what the railway's settings changed since its build. */
         void foldTheRailway();
 
-        /** After a save: the window rebuilds the railway. */
-        void saved();
+        /** After a save: the window rebuilds the railway, leaving the locomotives in `placementsEdited` off it. */
+        void saved(Set<String> placementsEdited);
 
         /** The control station, for its accessory list and its log; null where there is none. */
         ViewListener model();
@@ -78,6 +78,11 @@ public final class AutonomySetup
         /** After a delete leaves the window's railway nothing to save into: the window lets it go. */
         default void configurationDeleted()
         {
+        }
+        /** Inside `write`: loads a configuration quietly, as the Autonomy tab's choice; false without a window. */
+        default boolean load(String name, boolean imported)
+        {
+            return false;
         }
         /** Runs a read or write of the session and answers it: with a window, on its event thread (directly when already there). */
         default <T> T write(Supplier<T> task)
@@ -190,8 +195,7 @@ public final class AutonomySetup
     /** Captions a station no square names, as the editor does; `refused` says why there was no room. */
     private static void caption(AutonomySession s, TileKey tile, boolean refused)
     {
-        boolean none = s.getStore().isStation(tile) && !s.getLabelledStationTiles().contains(tile);
-        String why = none ? s.placeCaption(tile) : null;
+        String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
         if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
     }
     /** One station's Station Settings rows. */
@@ -650,6 +654,15 @@ public final class AutonomySetup
     {
         return answer(AutonomySession::homeEveryPlacedTrain);
     }
+    /** As Clear Locomotives: every train off the setup, and off the railway at the next save; @return how many */
+    public int clearEveryPlacement()
+    {
+        return answer(s ->
+        {
+            s.notePlacementsEdited(s.placementsAutonomyWillWrite().values());
+            return s.clearEveryPlacement();
+        });
+    }
     /** @return the configurations, as the Autonomy tab lists them */
     public List<String> getConfigurationNames()
     {
@@ -757,6 +770,73 @@ public final class AutonomySetup
             return s.getStore().exportBundle(name);
         });
         Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
+    }
+    /**
+     * Chooses the configuration in use, as the Autonomy tab does, and saves at once.  With the window it is loaded and
+     * runs; one that cannot be built is refused, and the one in use stays.  Without one, the next start loads it.
+     */
+    public void setActiveConfiguration(String name) throws IOException
+    {
+        configure(name, s ->
+        {
+            known(s, name);
+            if (host.load(name, false))
+            {
+                boolean loaded = name.equals(s.getStore().getActiveConfiguration());
+                refuse(loaded ? null : I18n.f("autosetup.api.errorConfigurationNotLoaded", name));
+                return;
+            }
+            s.getStore().setActiveConfiguration(name);
+            s.save();
+        });
+    }
+    /**
+     * Reads a file Export wrote in as a new configuration and saves at once, as the Autonomy tab's Import does; what it
+     * says goes to the log.  What is in use is loaded again; with nothing running, the import is.
+     * @return how many settings the file filled in
+     */
+    public int importConfiguration(String name, File file) throws IOException
+    {
+        String typed = named(name);
+        JSONObject read = importable(file);
+        int[] filled = new int[1];
+        configure(typed, s ->
+        {
+            String inUse = host.runningConfiguration();
+            refuse(typed.equals(inUse) ? I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,
+                I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse)) : null);
+            boolean taken = s.getStore().getConfigurationNames().contains(typed);
+            refuse(taken ? I18n.f("autosetup.ui.errorNameInUse", typed) : null);
+            filled[0] = s.importBundle(typed, read);
+            List<String> said = new ArrayList<>(s.takeSquaresBroughtToTheirArrows());
+            List<String> notHere = s.getPagesLeftOutOfLastImport();
+            if (!notHere.isEmpty()) said.add(I18n.f("autosetup.ui.warnImportPagesNotHere", String.join(", ", notHere)));
+            if (host.model() != null) for (String line : said) host.model().log(line);
+            s.forgetLocomotivesNotInTheDatabase(typed, host.model());
+            s.save();
+            String toLoad = AutonomySession.configurationToLoadAfterImport(inUse, typed);
+            s.getStore().setActiveConfiguration(toLoad);
+            if (!host.load(toLoad, true)) s.save();
+        });
+        return filled[0];
+    }
+    /** A file the Import takes; one unreadable or of another kind is refused, and an old autonomy.json is the tab's. */
+    private static JSONObject importable(File file) throws IOException
+    {
+        String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        JSONObject read;
+        try
+        {
+            read = new JSONObject(text);
+        }
+        catch (RuntimeException e)
+        {
+            throw new IllegalArgumentException(I18n.f("autosetup.ui.errorImportUnreadable", e.getMessage()), e);
+        }
+        AutonomySession.ImportFormat format = AutonomySession.detectImportFormat(read);
+        refuse(format == AutonomySession.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
+        refuse(format == AutonomySession.ImportFormat.LEGACY_GRAPH ? I18n.t("autosetup.api.errorImportLegacy") : null);
+        return read;
     }
     private Object global(String key)
     {
@@ -1023,18 +1103,21 @@ public final class AutonomySetup
     {
         try
         {
+            Set<String> lifted = new LinkedHashSet<>();
             AutonomyCompanionStore.Reconciliation tidied = answer(s ->
             {
                 try
                 {
-                    return s.save();
+                    AutonomyCompanionStore.Reconciliation done = s.save();
+                    lifted.addAll(s.takePlacementsEdited());
+                    return done;
                 }
                 catch (IOException e)
                 {
                     throw new UncheckedIOException(e);
                 }
             });
-            host.saved();
+            host.saved(lifted);
             return tidied;
         }
         catch (UncheckedIOException e)

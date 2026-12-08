@@ -553,6 +553,66 @@ public class testAutonomySetupThroughTheStation
         assertEquals(again.getActiveConfiguration(), inUse, "the configuration in use did not come back");
     }
 
+    /**
+     * An import and a choice of the configuration in use are on disk at once, as the Autonomy tab's are: a setup read
+     * again from the folder lists the import as the one in use, then the one chosen after it.
+     *
+     * MUTATION: in `AutonomySetup.importConfiguration`, skip `setActiveConfiguration(toLoad)` and the import is not in
+     * use.  MUTATION: in `AutonomySetup.setActiveConfiguration`, skip `s.save()` and the choice is gone on a reload.
+     */
+    @Test
+    public void testAnImportAndAChoiceAreOnDiskAtOnce() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        String inUse = setup.getActiveConfiguration();
+        File file = File.createTempFile("fr327", ".json");
+        file.deleteOnExit();
+        setup.exportConfiguration(inUse, file);
+
+        try
+        {
+            setup.importConfiguration("API import", file);
+            AutonomySetup again = station.getAutonomySetup();
+            assertTrue(again.getConfigurationNames().contains("API import"), "the import is not saved");
+            assertEquals(again.getActiveConfiguration(), "API import", "the import is not the one in use");
+            again.setActiveConfiguration(inUse);
+            assertEquals(station.getAutonomySetup().getActiveConfiguration(), inUse, "the choice is not saved");
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            back.setActiveConfiguration(inUse);
+            if (back.getConfigurationNames().contains("API import")) back.deleteConfiguration("API import");
+        }
+    }
+
+    /**
+     * Clear Locomotives through the setup takes every train off, and a save keeps it so: a setup read again finds none.
+     *
+     * MUTATION: in `AutonomySetup.clearEveryPlacement`, return 0 without clearing and the reload finds the trains.
+     */
+    @Test
+    public void testClearLocomotivesSurvivesASaveAndAReload() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        String inUse = setup.getActiveConfiguration();
+        setup.saveConfigurationAs("API trains");
+
+        try
+        {
+            assertEquals(setup.getActiveConfiguration(), "API trains", "precondition: the copy is in use");
+            assertTrue(setup.clearEveryPlacement() >= 1, "precondition: the sample layout places trains");
+            setup.save();
+            assertEquals(station.getAutonomySetup().clearEveryPlacement(), 0, "a train came back on a reload");
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            back.setActiveConfiguration(inUse);
+            back.deleteConfiguration("API trains");
+        }
+    }
+
     /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter, and others. */
     private static final String[] ROWS = {
         "autosetup.ui.stationTurning getMayTurn setTurning",
@@ -579,15 +639,15 @@ public class testAutonomySetupThroughTheStation
     private static final Set<String> LATER_ON_THE_TAB = new LinkedHashSet<>();
 
     /** What 3.1.7 adds, listed so it is visible rather than silently missing. */
-    static final List<String> FOR_3_1_7 = Arrays.asList("configurations (import, choosing the one in use)",
-        "Mass Assign Lengths and Clear Locomotives", "link names, portals and pairing", "One-Way Run",
-        "timetable editing", "pausing locomotives", "run direction (Depart)");
+    static final List<String> FOR_3_1_7 = Arrays.asList("Mass Assign Lengths", "link names, portals and pairing",
+        "One-Way Run", "timetable editing", "pausing locomotives", "run direction (Depart)");
 
     /** The editor's tools the facade has, beside the rows: captions, pages and the bulk tools. */
     private static final String[] TOOLS = {"Station hasCaption showCaption removeCaptions",
         "AutonomySetup getPageNames isPageEnabled setPageEnabled allowEveryPath clearEveryTrackLength "
             + "clearEveryMaxTrainLength clearEveryHome homeEveryPlacedTrain getConfigurationNames getActiveConfiguration "
-            + "newConfiguration saveConfigurationAs renameConfiguration deleteConfiguration exportConfiguration"};
+            + "newConfiguration saveConfigurationAs renameConfiguration deleteConfiguration exportConfiguration "
+            + "importConfiguration setActiveConfiguration clearEveryPlacement"};
 
     private static Set<String> named(Class<?> type)
     {

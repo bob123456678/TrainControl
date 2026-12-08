@@ -9,7 +9,8 @@ import org.traincontrol.marklin.MarklinControlStation;
 
 /**
  * Changes the autonomy setup the editor uses: a station's settings, two of the Autonomy tab's settings, a station's
- * name, a page and the editor's bulk tools, then saves; then copies, renames, exports and deletes a configuration.
+ * name, a page and the editor's bulk tools, then saves; then copies, renames, exports, imports, chooses and deletes
+ * configurations.
  *
  * The station names are the ones the autonomy editor shows for your layout; "BottomMainC" is a station of the sample
  * layout the examples test runs on.  The setup is read from the local layout folder the station loaded its pages from.
@@ -98,7 +99,16 @@ public final class ConfigureAutonomy
         again.exportConfiguration("Sunday", file);
         said.add("in use: " + again.getActiveConfiguration() + ", exported: " + (file.length() > 0));
         again.deleteConfiguration("Sunday");
-        said.add("configurations: " + again.getConfigurationNames());
+
+        // The file read back in under another name, which nothing running makes the one in use; then every train off
+        // it, as Clear All Locomotives does; then the first one chosen again and the import deleted
+        again.importConfiguration("Monday", file);
+        said.add("imported, in use: " + again.getActiveConfiguration() + ", trains taken off: "
+            + again.clearEveryPlacement());
+        again.save();
+        again.setActiveConfiguration("Main");
+        again.deleteConfiguration("Monday");
+        said.add("configurations: " + again.getConfigurationNames() + ", in use: " + again.getActiveConfiguration());
         file.delete();
 
         return said;

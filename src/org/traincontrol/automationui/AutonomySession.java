@@ -2053,6 +2053,11 @@ public class AutonomySession
 
         return out;
     }
+    /** Whether a station shows its name on no square, so a caption can go on without moving one (MT-116). */
+    public boolean lacksACaption(TileKey tile)
+    {
+        return store.isStation(tile) && !getLabelledStationTiles().contains(tile);
+    }
 
     /**
      * The station a caption on this square is about; null when that square is not a station now.  A demoted station's
@@ -7029,6 +7034,20 @@ public class AutonomySession
         return placed.size();
     }
 
+    /** Locomotives a program took off the setup since the last save, for that save's rebuild to leave off. */
+    private final Set<String> placementsEdited = new LinkedHashSet<>();
+    public void notePlacementsEdited(Collection<String> names)
+    {
+        placementsEdited.addAll(names);
+    }
+    /** The locomotives `notePlacementsEdited` named since the last call, then none. */
+    public Set<String> takePlacementsEdited()
+    {
+        Set<String> taken = new LinkedHashSet<>(placementsEdited);
+        placementsEdited.clear();
+        return taken;
+    }
+
     /** One thing a configuration held of a locomotive the database does not have, and let go of (OB-349). */
     public static final class LocomotiveLeftOut
     {
@@ -7150,6 +7169,71 @@ public class AutonomySession
             .thenComparing(left -> left.what).thenComparing(left -> left.square.toString()));
 
         return out;
+    }
+
+    /** The same against the database of `model`, said in its log as one entry; nothing without a model. */
+    public List<LocomotiveLeftOut> forgetLocomotivesNotInTheDatabase(String configuration,
+        org.traincontrol.model.ViewListener model)
+    {
+        if (model == null) return Collections.emptyList();
+        List<LocomotiveLeftOut> leftOut = forgetLocomotivesNotIn(configuration, new HashSet<>(model.getLocList()));
+        logLocomotivesLeftOut(configuration, leftOut, model);
+        return leftOut;
+    }
+
+    /** The locomotives a configuration was left without, as one log entry: a line each, saying what it lost where. */
+    public void logLocomotivesLeftOut(String configuration, List<LocomotiveLeftOut> leftOut,
+        org.traincontrol.model.ViewListener model)
+    {
+        if (leftOut.isEmpty() || model == null) return;
+        model.log(listForTheLog(I18n.f("autosetup.ui.locomotivesLeftOut", configuration), leftOutLines(leftOut)));
+    }
+
+    /** One line for each locomotive, in name order: its name, and what it lost where. */
+    public List<String> leftOutLines(List<LocomotiveLeftOut> leftOut)
+    {
+        Map<String, List<String>> lost = new TreeMap<>();
+
+        for (LocomotiveLeftOut one : leftOut)
+        {
+            String where = describeTile(one.square);
+
+            String what;
+
+            switch (one.what)
+            {
+                case STANDING: what = I18n.f("autosetup.ui.leftOutStanding", where); break;
+                case HOME: what = I18n.f("autosetup.ui.leftOutHome", where); break;
+                case ALLOWED: what = I18n.f("autosetup.ui.leftOutAllowed", where); break;
+                default: what = I18n.f("autosetup.ui.leftOutExcluded", where); break;
+            }
+
+            List<String> its = lost.computeIfAbsent(one.locomotive, name -> new ArrayList<>());
+
+            if (!its.contains(what)) its.add(what);
+        }
+
+        List<String> lines = new ArrayList<>();
+
+        for (Map.Entry<String, List<String>> one : lost.entrySet())
+        {
+            lines.add(I18n.f("autosetup.ui.leftOutLine", one.getKey(), String.join(", ", one.getValue())));
+        }
+
+        return lines;
+    }
+
+    /**
+     * A list for the log as one entry (heading, then each line indented): the log puts its newest entry on top, so a
+     * heading logged on its own would sit below its lines.  Plain spaces, so a typed search finds a listed name.
+     */
+    public static String listForTheLog(String heading, List<String> lines)
+    {
+        StringBuilder entry = new StringBuilder(heading);
+
+        for (String line : lines) entry.append("\n  ").append(line);
+
+        return entry.toString().replace(' ', ' ');
     }
 
     /**

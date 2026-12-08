@@ -150,6 +150,140 @@ public class testAutonomySetupInTheApp
         }
     }
 
+    private static final String TRAIN = "FR327 app train";
+
+    /** Puts TRAIN on BottomMainC in the setup and on the railway; @return the placements to put back after */
+    private static java.util.Map<TileKey, String> trainOnBottomMainC() throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        Components.onTheEventThread(() ->
+        {
+            for (TileKey tile : session.getStore().getNamedTiles())
+                if ("BottomMainC".equals(session.getStore().getPointName(tile))) session.placeLocomotive(tile, TRAIN);
+            ui.rebuildRunningLayoutFromSetup(false, java.util.Collections.singleton(TRAIN));
+            return null;
+        });
+        assertNotNull(standing(TRAIN), "precondition: the train stands on the railway");
+        return before;
+    }
+
+    /** The railway's point the locomotive `name` stands on, or null. */
+    private static Point standing(String name)
+    {
+        for (Point point : model.getAutoLayout().getPoints())
+        {
+            org.traincontrol.base.Locomotive on = point.getCurrentLocomotive();
+            if (on != null && name.equals(on.getName())) return point;
+        }
+        return null;
+    }
+
+    /** The placements `before` back in the setup and on the railway, and TRAIN gone. */
+    private static void putBack(java.util.Map<TileKey, String> before) throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        Components.onTheEventThread(() ->
+        {
+            for (java.util.Map.Entry<TileKey, String> now : session.placementsAutonomyWillWrite().entrySet())
+                if (TRAIN.equals(now.getValue())) session.placeLocomotive(now.getKey(), null);
+            for (java.util.Map.Entry<TileKey, String> was : before.entrySet())
+                session.placeLocomotive(was.getKey(), was.getValue());
+            ui.rebuildRunningLayoutFromSetup(false, new java.util.HashSet<>(before.values()));
+            return null;
+        });
+        model.deleteLoc(TRAIN);
+    }
+
+    /**
+     * Clear Locomotives through the setup, then a save: the rebuilt railway has no train, as after the editor's Clear
+     * Locomotives, rather than each put back where it stood.
+     *
+     * MUTATION: in `AutonomySetup.save`, skip `lifted.addAll(s.takePlacementsEdited())` and the trains come back.
+     */
+    @Test(timeOut = 120000)
+    public void testClearLocomotivesInTheAppLeavesTheRailwayWithoutTrains() throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+
+        try
+        {
+            AutonomySetup setup = model.getAutonomySetup();
+            assertTrue(setup.clearEveryPlacement() >= 1);
+            setup.save();
+            Components.settle();
+
+            for (Point point : model.getAutoLayout().getPoints())
+                assertNull(point.getCurrentLocomotive(), point.getName() + " has its train back");
+        }
+        finally
+        {
+            putBack(before);
+        }
+    }
+
+    /**
+     * Save As in the app folds the railway into the configuration it runs first, as the tab's does: a train taken off
+     * the railway is off the setup too.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.captureRunningLayout`, do nothing and the setup still places it.
+     */
+    @Test(timeOut = 120000)
+    public void testASaveAsInTheAppFoldsTheRailwayFirst() throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        try
+        {
+            Components.onTheEventThread(() -> standing(TRAIN).setLocomotive(null));
+            setup.saveConfigurationAs(running + " folded");
+            assertFalse(ui.getAutonomySession().placementsAutonomyWillWrite().containsValue(TRAIN),
+                "the train taken off the railway is still placed in the setup");
+        }
+        finally
+        {
+            setup.deleteConfiguration(running + " folded");
+            putBack(before);
+        }
+    }
+
+    /**
+     * Choosing a configuration through the setup in the app loads it, as the Autonomy tab's choice does: the window
+     * runs it.  Deleting the one the window runs then lets the window go, as the tab's Delete does.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.load`, answer false and the window keeps running the old one.
+     * MUTATION: in `MarklinControlStation.SetupHost.configurationDeleted`, do nothing and the window runs the deleted
+     * one.
+     */
+    @Test(timeOut = 120000)
+    public void testAChoiceInTheAppIsTheWindowsAndSoIsItsDelete() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.saveConfigurationAs(running + " chosen");
+
+        try
+        {
+            setup.setActiveConfiguration(running + " chosen");
+            assertEquals(ui.getActiveDiagramConfiguration(), running + " chosen", "the window does not run the choice");
+            setup.deleteConfiguration(running + " chosen");
+            assertNull(ui.getActiveDiagramConfiguration(), "the window runs a deleted configuration");
+        }
+        finally
+        {
+            boolean left = setup.getConfigurationNames().contains(running + " chosen");
+            if (left) setup.deleteConfiguration(running + " chosen");
+            setup.setActiveConfiguration(running);
+        }
+
+        assertEquals(ui.getActiveDiagramConfiguration(), running, "the window does not run the one chosen back");
+    }
+
     /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */
     private static void builtThenSlid(int percent) throws Exception
     {

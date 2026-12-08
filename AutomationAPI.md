@@ -42,7 +42,7 @@ setup.save();
 
 ### Configurations, names, captions, pages and the editor's tools
 
-*Since v3.1.7.*  The configurations on the `Autonomy` tab can be copied, renamed, exported and deleted.  Each of these is saved at once, as on the tab.  `newConfiguration` copies the configuration in use without its trains and timetable, and `saveConfigurationAs` copies it with them.  While the window runs a configuration, it stays the one in use; otherwise the copy becomes the one your other calls change.  A name another configuration has is refused with the tab's message.  `exportConfiguration` writes the file the tab's `Import` reads.
+*Since v3.1.7.*  The configurations on the `Autonomy` tab can be copied, renamed, exported, imported, chosen and deleted.  Each of these is saved at once, as on the tab.  `newConfiguration` copies the configuration in use without its trains and timetable, and `saveConfigurationAs` copies it with them.  While the window runs a configuration, it stays the one in use; otherwise the copy becomes the one your other calls change.  A name another configuration has is refused with the tab's message.  `exportConfiguration` writes the file the tab's `Import` reads.
 
 ```java
 System.out.println(setup.getConfigurationNames() + ", in use: " + setup.getActiveConfiguration());
@@ -50,6 +50,13 @@ setup.saveConfigurationAs("Weekend");
 setup.renameConfiguration("Weekend", "Sunday");
 setup.exportConfiguration("Sunday", new File("Sunday.json"));
 setup.deleteConfiguration("Sunday");
+```
+
+`importConfiguration` reads a file `Export` wrote in as a new configuration, as the tab's `Import` does, and returns how many settings it filled in.  Locomotives your database does not have are left out, and what the import has to say goes to the log.  While the window runs a configuration, that one is loaded again; otherwise the import becomes the one in use.  A name another configuration has is refused, and so is an `autonomy.json` from an older version: import that one on the `Autonomy` tab.  `setActiveConfiguration` chooses the configuration in use, as choosing it on the tab does.  With the window open it is loaded and runs, and one that cannot be built is refused while the one before stays in use; without the window, the next start loads it.
+
+```java
+int filled = setup.importConfiguration("Monday", new File("Sunday.json"));
+setup.setActiveConfiguration("Monday");
 ```
 
 A station is renamed as its `Name` row in `Station Settings` renames it.  Quotation marks are dropped and spaces around the name trimmed; a name another square has is refused with the editor's message.  The `Station` you hold follows the new name, and so do the squares showing it.
@@ -77,12 +84,13 @@ setup.setPageEnabled("Yard", false);
 setup.save();
 ```
 
-Most of the editor's `Bulk Tools` are on the setup too, each returning how many squares or stations it changed, without the editor's question first: `allowEveryPath()`, `clearEveryTrackLength()`, `clearEveryMaxTrainLength()`, `clearEveryHome()` and `homeEveryPlacedTrain()`.
+Most of the editor's `Bulk Tools` are on the setup too, each returning how many squares or stations it changed, without the editor's question first: `allowEveryPath()`, `clearEveryTrackLength()`, `clearEveryMaxTrainLength()`, `clearEveryHome()`, `homeEveryPlacedTrain()` and `clearEveryPlacement()`, which is `Clear All Locomotives`: at the next save the trains leave the running railway too, as they do in the editor.
 
 ```java
 int opened = setup.allowEveryPath();   // every one-way or closed piece of track open both ways
 setup.clearEveryHome();
 setup.homeEveryPlacedTrain();   // each placed train's square becomes its home
+setup.clearEveryPlacement();    // then every train off the setup
 setup.save();
 ```
 
@@ -114,7 +122,7 @@ Besides the program above, the folder [`test/examples`](test/examples) holds sev
 * [`BuildAGraph`](test/examples/BuildAGraph.java): builds the two-station layout below in code, asks it questions, changes it, and saves and reloads it.
 * [`RunTrainsOnAGraph`](test/examples/RunTrainsOnAGraph.java): lets the layout drive a train, and shows where the train started, which sensors it passed and when it arrived.
 * [`ReactToEvents`](test/examples/ReactToEvents.java): switches something when a train trips a sensor, starts a stored route from a sensor, and counts the commands the program sends.
-* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back; then renames a station, leaves a page out and back in, uses the editor's bulk tools, and copies, renames, exports and deletes a configuration.
+* [`ConfigureAutonomy`](test/examples/ConfigureAutonomy.java): changes a station's settings and two of the Autonomy tab's settings in the autonomy editor's setup, saves, and reads them back; then renames a station, leaves a page out and back in, uses the editor's bulk tools, and copies, renames, exports, imports, chooses and deletes a configuration.
 
 Each program has a `run` method that takes the station as its only argument, so you can hand it your own.  Its `main` method uses a simulated station that sends nothing, so running one by itself is safe.  To use one on your railway, call `run` with the station you get from `MarklinControlStation.init("192.168.1.10", false, false, true, false)`, with your Central Station's address in place of the sample one.  Caution: the examples' graph, sensors, switch and signal addresses and the "Example train" are invented, so on a real railway replace them with your own track's first.  Run as they are, they drive whatever decoder answers to the address, throw those switch addresses and, in `KnowYourStation`, cut the track power.
 

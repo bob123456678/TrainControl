@@ -31,6 +31,8 @@ public class testAutonomySetup
         int writes;
         boolean insideWrite;
         String runs;
+        boolean window;
+        final Set<String> lifted = new HashSet<>();
         final java.util.List<String> told = new java.util.ArrayList<>();
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
@@ -71,9 +73,10 @@ public class testAutonomySetup
         }
 
         @Override
-        public void saved()
+        public void saved(Set<String> placementsEdited)
         {
             saves++;
+            lifted.addAll(placementsEdited);
         }
 
         @Override
@@ -98,6 +101,13 @@ public class testAutonomySetup
         public void configurationDeleted()
         {
             told.add("deleted");
+        }
+
+        @Override
+        public boolean load(String name, boolean imported)
+        {
+            told.add((imported ? "loaded import " : "loaded ") + name);
+            return window;
         }
 
         @Override
@@ -595,6 +605,86 @@ public class testAutonomySetup
         assertEquals(AutonomySession.detectImportFormat(file), AutonomySession.ImportFormat.BUNDLE);
         refused(() -> configure(() -> setup.exportConfiguration("Nowhere", out)), IllegalArgumentException.class,
             I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
+    }
+
+    /**
+     * Import takes what Export writes, as a new configuration that is the one in use where none runs; a name in use,
+     * the running configuration, an old autonomy.json and a file of another kind are refused with the tab's sentences.
+     *
+     * MUTATION: in `AutonomySetup.importConfiguration`, drop the name-in-use refusal and the import replaces "Night".
+     */
+    @Test
+    public void testAnImportIsTheTabs() throws Exception
+    {
+        File out = Files.createTempFile("fr327", ".json").toFile();
+        out.deleteOnExit();
+        setup.exportConfiguration("Main", out);
+
+        assertTrue(setup.importConfiguration(" Night ", out) >= 0);
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"));
+        assertEquals(setup.getActiveConfiguration(), "Night", "with none running, the import is not the one in use");
+        assertEquals(host.told, Collections.singletonList("loaded import Night"));
+        refused(() -> configure(() -> setup.importConfiguration("Night", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorNameInUse", "Night"));
+
+        host.runs = "Main";
+        refused(() -> configure(() -> setup.importConfiguration("Main", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", "Main",
+                I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", "Main")));
+
+        Files.write(out.toPath(), "{\"points\": []}".getBytes("UTF-8"));
+        refused(() -> configure(() -> setup.importConfiguration("Old", out)), IllegalArgumentException.class,
+            I18n.t("autosetup.api.errorImportLegacy"));
+        Files.write(out.toPath(), "{}".getBytes("UTF-8"));
+        refused(() -> configure(() -> setup.importConfiguration("Odd", out)), IllegalArgumentException.class,
+            I18n.t("autosetup.ui.errorImportUnrecognised"));
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"), "a refused import left something");
+    }
+
+    /**
+     * Choosing the configuration in use: without a window the store's choice, saved; with one, the window's load, and a
+     * load that leaves the one before in use is refused with the reason to look at the Auto tab.
+     *
+     * MUTATION: in `AutonomySetup.setActiveConfiguration`, drop the not-loaded refusal and the failed load passes.
+     */
+    @Test
+    public void testChoosingAConfigurationIsTheTabsLoad() throws Exception
+    {
+        setup.saveConfigurationAs("Night");
+        setup.setActiveConfiguration("Main");
+        assertEquals(setup.getActiveConfiguration(), "Main");
+        refused(() -> configure(() -> setup.setActiveConfiguration("Nowhere")), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
+
+        host.window = true;
+        refused(() -> configure(() -> setup.setActiveConfiguration("Night")), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorConfigurationNotLoaded", "Night"));
+        assertEquals(host.told.get(host.told.size() - 1), "loaded Night", "the window was not asked to load it");
+        assertEquals(setup.getActiveConfiguration(), "Main");
+
+        host.editorOpen = true;
+        refused(() -> configure(() -> setup.setActiveConfiguration("Main")), IllegalStateException.class,
+            I18n.t("autosetup.ui.menuEditorOpen"));
+    }
+
+    /**
+     * Clear Locomotives takes every train off the setup, and the save names them, so the window's rebuild leaves them
+     * off the railway rather than putting them back where they stand.
+     *
+     * MUTATION: in `AutonomySetup.clearEveryPlacement`, skip `notePlacementsEdited` and the save names no train.
+     */
+    @Test
+    public void testClearLocomotivesNamesTheTrainsToTheSave() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        assertEquals(setup.clearEveryPlacement(), 1);
+        assertEquals(setup.clearEveryPlacement(), 0, "a second clear found a train");
+
+        setup.save();
+        assertEquals(host.lifted, Collections.singleton("BR 111"), "the save did not name the train taken off");
+        host.lifted.clear();
+        setup.save();
+        assertTrue(host.lifted.isEmpty(), "a later save named it again");
     }
 
     /**

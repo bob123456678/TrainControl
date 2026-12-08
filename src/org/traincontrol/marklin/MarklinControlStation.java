@@ -4943,9 +4943,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
-        public void saved()
+        public void saved(Set<String> placementsEdited)
         {
-            withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
+            withTheWindow(window -> window.rebuildRunningLayoutFromSetup(false, placementsEdited));
         }
 
         @Override
@@ -4973,6 +4973,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         public void configurationDeleted()
         {
             if (ui != null) ui.autonomySetupDeleted();
+        }
+        @Override
+        public boolean load(String name, boolean imported)
+        {
+            if (ui == null || ui.getAutonomyViewerPanel() == null) return false;
+            ui.getAutonomyViewerPanel().load(name, false);
+            if (imported) javax.swing.SwingUtilities.invokeLater(ui::repaintLayout);
+            return true;
         }
         /** With the window, on the event thread, where the window reads the session. */
         @Override
