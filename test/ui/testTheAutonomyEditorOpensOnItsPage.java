@@ -14,6 +14,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
@@ -143,6 +144,35 @@ public class testTheAutonomyEditorOpensOnItsPage
         assertEquals(pageOf(editor), PAGE, "the editor edits another page");
     }
 
+    /**
+     * Opened on a square of a page the main window does not show, as a finding or the track diagram's Open in Editor
+     * does, the main window turns to that page and the editor edits it.
+     *
+     * MUTATION: in `EditorWindows.openLayoutEditor`, select the page only when no square is to be revealed, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testOpeningOnASquareOfAnotherPageTurnsTheMainWindowToIt() throws Exception
+    {
+        showInTheMainWindow(OTHER_PAGE);
+
+        TileKey square = Components.onTheEventThread(() ->
+        {
+            for (TileKey each : ui.getAutonomySession().getReducer().getPoints().keySet())
+            {
+                if (PAGE.equals(each.getPage())) return each;
+            }
+
+            throw new AssertionError("precondition: no point on " + PAGE);
+        });
+
+        LayoutEditor editor = openedBy(() -> ui.editorWindows().openAutonomyEditor(square));
+
+        assertEquals(Components.onTheEventThread(() -> String.valueOf(pages().getSelectedItem())), PAGE,
+            "the main window stayed on " + OTHER_PAGE);
+        assertEquals(pageOf(editor), PAGE, "the editor edits another page");
+    }
+
     private static void showInTheMainWindow(String page) throws Exception
     {
         Components.select(pages(), page);
@@ -153,9 +183,15 @@ public class testTheAutonomyEditorOpensOnItsPage
     /** The Autonomy menu's Edit > page item, which runs this; waits for the editor to show and the diagrams to settle. */
     private static LayoutEditor openedOn(String page) throws Exception
     {
+        return openedBy(() -> ui.editorWindows().openAutonomyEditorOnPage(page));
+    }
+
+    /** Opens the editor through a door, on the event thread; waits for it to show and the diagrams to settle. */
+    private static LayoutEditor openedBy(Runnable door) throws Exception
+    {
         Components.onTheEventThread(() ->
         {
-            ui.editorWindows().openAutonomyEditorOnPage(page);
+            door.run();
             return null;
         });
 
