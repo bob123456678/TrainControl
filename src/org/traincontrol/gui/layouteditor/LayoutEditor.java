@@ -2803,7 +2803,8 @@ public class LayoutEditor extends PositionAwareJFrame
     {               
         LayoutDiagramComponent lc = layout.getComponent(getX(label), getY(label));
                     
-        if (lc != null)
+        // Only where double-click and the right-click menu offer it: Control+A comes here over any square
+        if (lc != null && lc.isClickable())
         {     
             try
             {

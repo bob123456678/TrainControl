@@ -18,6 +18,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
@@ -714,6 +715,45 @@ public class testTheTrackEditorByHand
         assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), was,
             "closing the window took the address typed");
         assertFalse(editor.canUndo(), "Escape or closing the window left an undo step");
+    }
+
+    /** Each kind of square Control+A is tried over, and whether double-click and the right-click menu edit its address. */
+    @DataProvider
+    public static Object[][] squares()
+    {
+        return new Object[][] {{LayoutDiagramComponent.componentType.STRAIGHT, false},
+            {LayoutDiagramComponent.componentType.SWITCH_LEFT, true}, {LayoutDiagramComponent.componentType.SIGNAL, true},
+            {LayoutDiagramComponent.componentType.UNCOUPLER, true}, {LayoutDiagramComponent.componentType.FEEDBACK, true}};
+    }
+
+    /**
+     * Control+A opens Edit Address only over a square whose address double-click and the right-click menu edit: over a
+     * plain track it asks nothing and leaves no undo step (FR-333).
+     *
+     * MUTATION: drop `lc.isClickable()` from `LayoutEditor.editAddress`, and Control+A over a straight asks an address.
+     */
+    @Test(dataProvider = "squares")
+    public void testControlAEditsAnAddressOnlyWhereTheSquareHasOne(LayoutDiagramComponent.componentType type,
+        boolean asks) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("FR-333", 12, 6, null, null);
+
+        page.addComponent(type, 3, 2, 0, 0, 1, 2, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null);
+
+        LayoutEditor editor = anEditorOf(page);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
+        {
+            Mouse.enter(square(editor, 3, 2));
+            key(editor, KeyEvent.VK_A, true);
+
+            assertEquals(answering.awaitAsked(1, asks ? 10000 : 2000), asks, type + " asked " + answering.asked());
+            assertFalse(editor.canUndo(), type + " left an undo step");
+        }
+        finally
+        {
+            dispose(editor);
+        }
     }
 
     /**
@@ -1879,6 +1919,12 @@ public class testTheTrackEditorByHand
             org.traincontrol.base.Accessory.accessoryDecoderType.MM2, TEXT);
         support.Diagrams.straight(page, 1, 4);
 
+        return anEditorOf(page);
+    }
+
+    /** A track editor on this page, in memory, once it has drawn the square at 3,2. */
+    private static LayoutEditor anEditorOf(final LayoutDiagram page) throws Exception
+    {
         final LayoutEditor editor = Components.onTheEventThread(() ->
         {
             LayoutEditor made = new LayoutEditor(page, 40, ui, 0);

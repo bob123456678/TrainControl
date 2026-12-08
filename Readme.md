@@ -487,6 +487,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where saving in the route editor could overwrite another route when the route you were editing was deleted, or replaced by `Import Routes`, and another route took its number.
         - Track Diagram
             - Fixed a bug where the `Edit Address` window closed and lost what you typed when you entered an address that was out of range, or not a number, in the track diagram editor.  TrainControl now says why and shows the window again with your typing.
+            - Fixed a bug where a plain track square was given an address when you pressed Ctrl+A over it in the track diagram editor.  Ctrl+A now edits the address only of a square that has one.
 * v3.1.6 [12/07/2026]
     - New Features
         - Autonomy
