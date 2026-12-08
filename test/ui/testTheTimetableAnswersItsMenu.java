@@ -512,7 +512,7 @@ public class testTheTimetableAnswersItsMenu
      * is sent, Start comes back, Graceful Stop is grayed and nothing is said.  The hook holds the run's thread there
      * until the stop's worker is done.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimTheRun` and its refusal, and drop the
+     * MUTATION: in `claimTheRunPastTheGate`, take out the `claimTheRun` and its refusal, and drop the
      * `gracefulStops` comparison in `executeTimetableInternal`: the train goes.
      */
     @Test
@@ -598,8 +598,8 @@ public class testTheTimetableAnswersItsMenu
     /**
      * A failure while Execute Timetable prepares the run is logged, starts nothing, and gives the button back.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `this.executeTimetable.setEnabled(true);` in
-     * `catch (RuntimeException gate)`.
+     * MUTATION: in `claimTheRunPastTheGate`, take out the `this.executeTimetable.setEnabled(true);` under
+     * `if (claim == 0)`; or move `railway.claimTheRun(staging)` above the gate's try, so a failing gate keeps the claim.
      */
     @Test
     public void testExecuteTimetableWhoseGateFailsStartsNothingAndGivesTheButtonBack() throws Exception
@@ -672,6 +672,8 @@ public class testTheTimetableAnswersItsMenu
             + " failed");
 
         assertTrue(Components.onTheEventThread(execute::isEnabled), "Execute Timetable is greyed after its gate failed");
+
+        assertFalse(railway().isRunning(), "the failed gate left the railway claimed with no run");
     }
 
     /**

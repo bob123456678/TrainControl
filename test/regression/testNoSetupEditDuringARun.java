@@ -1584,7 +1584,7 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Execute Timetable: its run is claimed on the event thread before the stop is offered.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, take out the `claimTheRun` and its refusal, and drop the
+     * MUTATION: in `claimTheRunPastTheGate`, take out the `claimTheRun` and its refusal, and drop the
      * `gracefulStops` comparison in `executeTimetableInternal`: `executeTimetable` then claims on the timetable's thread.
      */
     @Test
@@ -1596,7 +1596,7 @@ public class testNoSetupEditDuringARun
     /**
      * The same for Return Home: its run is claimed in the gate's turn that offers the stop, after the plan.
      *
-     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's `claimTheRun(true)` to just before
+     * MUTATION: in `ReturnHomeController.requestReturnToHome`, move the run's claim in `claimTheRunPastTheGate` to just before
      * `executeTimetable`, and drop the `gracefulStops` comparison in `executeTimetableInternal`.
      */
     @Test
@@ -1987,7 +1987,7 @@ public class testNoSetupEditDuringARun
      * The same for Execute Timetable, refused as its busy check refuses: its claim on the event thread is one step with
      * the railway's own check.
      *
-     * MUTATION: in `executeTimetableActionPerformed`, ignore what `claimTheRun` answers.
+     * MUTATION: in `claimTheRunPastTheGate`, ignore what `claimTheRun` answers.
      */
     @Test
     public void testExecuteTimetableIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
