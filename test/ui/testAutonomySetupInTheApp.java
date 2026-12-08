@@ -600,11 +600,7 @@ public class testAutonomySetupInTheApp
         try
         {
             station.setPriority(priority + 4);
-            try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))).choosing(file))
-            {
-                SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().exportConfiguration());
-                assertTrue(Components.waitFor(() -> file.length() > 0, 15000), "the tab's Export wrote nothing");
-            }
+            exportOnTheTab(file);
             assertEquals(station.getPriority(), priority + 4, "the tab's Export undid an unsaved priority");
 
             setup.setDefaultLocSpeed(speed + 3);
@@ -807,11 +803,7 @@ public class testAutonomySetupInTheApp
             String to = movedByARun();
             setup.setDefaultLocSpeed(speed + 9);
             stationSettingsOpen();
-            try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))).choosing(file))
-            {
-                SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().exportConfiguration());
-                assertTrue(Components.waitFor(() -> file.length() > 0, 15000), "the tab's Export wrote nothing");
-            }
+            exportOnTheTab(file);
             TileKey placed = assertPlacedOn(to, "after the tab's Export over Station Settings");
             org.json.JSONObject points = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8)).getJSONObject("configuration").getJSONObject("points");
@@ -859,6 +851,16 @@ public class testAutonomySetupInTheApp
         {
             closeStationSettings();
             putBack(before);
+        }
+    }
+
+    /** The `Autonomy` tab's Export of the configuration it shows, its file chooser answered with `file`. */
+    private static void exportOnTheTab(java.io.File file) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))).choosing(file))
+        {
+            SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().exportConfiguration());
+            assertTrue(Components.waitFor(() -> file.length() > 0, 15000), "the tab's Export wrote nothing");
         }
     }
 
