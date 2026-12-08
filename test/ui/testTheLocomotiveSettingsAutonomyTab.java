@@ -272,7 +272,7 @@ public class testTheLocomotiveSettingsAutonomyTab
      * Unticking Active pauses the train in the setup as the station menu's Is Active does, and a load keeps it paused;
      * ticking it again sets it going.
      *
-     * MUTATION: leave `setLocomotiveActive` out of `AutonomyTab.apply`, and this fails.
+     * MUTATION: leave `pressIsActive` out of `AutonomyTab.apply`, and this fails.
      */
     @Test
     public void testActiveIsSavedAndSurvivesAReload() throws Exception
@@ -307,7 +307,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            ui.setLocomotiveActive(session, train, true);
+            ui.pressIsActive(session, train, true);
         }
     }
 

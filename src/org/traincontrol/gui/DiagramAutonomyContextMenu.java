@@ -36,11 +36,10 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
         void jumpToAutonomyLocTab();
         boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
-        void pauseTrainWhileRunning(Locomotive train, boolean paused);
+        void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
-        void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
         StationCaptionText stationCaptions();
@@ -535,7 +534,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         active.setToolTipText(I18n.t("autolayout.ui.hintLocomotiveActive"));
 
-        active.addActionListener(event -> setActive(train, active.isSelected()));
+        active.addActionListener(event -> ui.pressIsActive(session, train, active.isSelected()));
 
         add(active);
     }
@@ -882,16 +881,6 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         item.addActionListener(event -> ui.sendATrainByHand(railway, path, locomotive));
 
         return item;
-    }
-
-    /**
-     * The Is Active tick (FR-117), decided at the click: while a run holds the setup it pauses the train alone, as the
-     * card's button does (FR-187); at rest the setup records it.
-     */
-    private void setActive(Locomotive train, boolean active)
-    {
-        if (ui.aRunHoldsTheSetup()) ui.pauseTrainWhileRunning(train, !active);
-        else ui.setLocomotiveActive(session, train, active);
     }
 
     /**

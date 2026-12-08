@@ -1170,6 +1170,80 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
+     * Add Route opens the route editor on a new route, titled as new and offered the first free name; while it is open,
+     * Add Route, Routes > New Route..., Edit Route and a row click with the power off each say only one route can be
+     * edited at a time and open no second editor.
+     *
+     * MUTATION: drop the one-at-a-time check or the `proposeName` from `RouteListPanel.openEditor`, and this fails.
+     */
+    @Test
+    public void testEveryRouteEditorDoorOpensOneEditorAtATime() throws Exception
+    {
+        final String route = aQuickRoute(PREFIX + "one door", 246);
+        final String adding = org.traincontrol.util.I18n.t("route.ui.dialogAddNewRoute");
+        final String proposed = org.traincontrol.util.I18n.t("route.ui.route") + " %s";
+
+        int free = 1;
+
+        while (model.getRoute(String.format(proposed, free)) != null) free++;
+
+        final javax.swing.AbstractButton add = support.Components.withText(ui,
+            org.traincontrol.util.I18n.t("ui.main.addRoute"));
+
+        assertNotNull(add, "precondition: the Routes tab has no Add Route button");
+
+        try
+        {
+            SwingUtilities.invokeLater(add::doClick);
+
+            assertTrue(until(() -> routeEditorsTitled(adding) == 1, 10000), "Add Route opened no editor titled \""
+                + adding + "\"");
+
+            org.traincontrol.gui.RouteEditorWindow opened = (org.traincontrol.gui.RouteEditorWindow)
+                support.RouteListDoors.editorsShowing().get(0);
+
+            assertEquals(support.Components.onTheEventThread(() -> ((javax.swing.JTextField) editorField(opened,
+                "nameField")).getText()), String.format(proposed, free), "Add Route offered another name");
+
+            for (String door : new String[] {"Add Route", "New Route...", "Edit Route", "a row click with the power off"})
+            {
+                try (support.Answering answering = support.Answering.start(message -> null))
+                {
+                    if (door.equals("Add Route")) SwingUtilities.invokeLater(add::doClick);
+                    else if (door.equals("New Route...")) SwingUtilities.invokeLater(ui::newRoute);
+                    else if (door.equals("Edit Route"))
+                    {
+                        support.Mouse.choose((javax.swing.JMenuItem) support.Components.withText(rightClickTheRoute(
+                            route), org.traincontrol.util.I18n.t("route.ui.menuEditRoute")));
+                    }
+                    else
+                    {
+                        thePowerIs(false);
+
+                        clickTheRoute(route, false, java.awt.event.MouseEvent.MOUSE_CLICKED, false);
+                    }
+
+                    assertTrue(answering.awaitAsked(1, 10000), door + " with an editor open said nothing");
+
+                    assertEquals(answering.asked().get(0),
+                        org.traincontrol.util.I18n.t("route.ui.errorOnlyOneRouteEditorAllowed"), door + " said");
+
+                    Components.settle();
+                }
+
+                assertEquals(support.RouteListDoors.editorsShowing().size(), 1, door + " opened a second editor");
+                assertTrue(opened.isShowing(), door + " closed the open editor");
+            }
+        }
+        finally
+        {
+            thePowerIs(true);
+
+            closeTheEditors();
+        }
+    }
+
+    /**
      * The right-click menu's Change Route ID, answered with an id no route has, gives the route that id.
      *
      * MUTATION: in `RouteListPanel.changeRouteId`, `if (newId != currentRoute.getId())` to `if (false)`.

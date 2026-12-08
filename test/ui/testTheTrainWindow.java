@@ -1047,6 +1047,74 @@ public class testTheTrainWindow
     }
 
     /**
+     * Both Is Active doors that decide, the track diagram's tick and the train window's Active: at rest each records
+     * the pause in the setup, and while a route runs each pauses the train alone and leaves the setup as it was
+     * (FR-117, FR-187).
+     *
+     * MUTATION: have `TrainControlUI.isActivePausesAlone` answer always true, or always false, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testIsActiveRecordsAtRestAndPausesTheTrainAloneWhileARouteRuns() throws Exception
+    {
+        TileKey square = aSquareWithATrain();
+        String name = session.getLocomotiveNameAt(square);
+        Locomotive train = model.getLocByName(name);
+        String tick = I18n.f("autolayout.ui.menuLocomotiveActive", name);
+
+        StationSettingsWindow window = theDiagramsTrainWindow(square);
+
+        try
+        {
+            for (boolean runs : new boolean[] {false, true})
+            {
+                regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, runs);
+
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly) == runs, 5000),
+                    "the window's read-only state does not follow the route");
+
+                String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+                for (String door : new String[] {"diagram", "window"})
+                {
+                    for (boolean pause : new boolean[] {true, false})
+                    {
+                        if (door.equals("diagram"))
+                        {
+                            Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), tick));
+                        }
+                        else StationDoors.press(window, "train.active");
+
+                        String what = "the " + door + "'s Is Active " + (pause ? "unticked" : "ticked") + (runs
+                            ? " while a route runs" : " at rest");
+
+                        assertTrue(Components.waitFor(() -> train.isAutonomyPaused() == pause, 5000), what
+                            + " left the train " + (pause ? "going" : "paused"));
+                        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session
+                            .getPausedLocomotives().contains(name) == (pause && !runs)), 5000), what + ": the setup's"
+                            + " paused list is " + session.getPausedLocomotives());
+
+                        if (runs)
+                        {
+                            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+                                what + " edited the setup");
+                        }
+                    }
+                }
+
+                Mouse.closeMenus();
+            }
+        }
+        finally
+        {
+            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+            train.setAutonomyPaused(false);
+
+            SwingUtilities.invokeAndWait(window::dispose);
+        }
+    }
+
+    /**
      * A train stepped to in the list is placed when the keyboard moves on in the window (Tab, another control clicked),
      * as a typed field applies on leaving, and the choice still shown when the window closes is applied too.
      *
