@@ -18,6 +18,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
@@ -563,6 +564,196 @@ public class testTheTrackEditorByHand
         assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), was);
 
         assertFalse(editor.canUndo(), "a cancelled address left an undo step");
+    }
+
+    /**
+     * The address box's arrows and the Up and Down keys step the turnout's address by one, from nothing typed to 1, and
+     * stop at 1 and at the top of the protocol picked, 320 for MM2 and 2048 for DCC (FR-333).
+     *
+     * MUTATION: drop the cap at `highest()` in `LayoutEditorAddressPopup.step`, and Up from 320 on MM2 gives 321.
+     */
+    @Test
+    public void testTheAddressArrowsStepWithinTheProtocolsRange() throws Exception
+    {
+        Mouse.enter(square(open(), SWITCH_X, SWITCH_Y));
+        key(editorOpen(), KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+
+        final java.awt.Window popup = SwingUtilities.getWindowAncestor(addressField());
+
+        assertEquals(stepped(addressField(), "MM2", "+", "-1", "+1", "u2", "d3", "+319", "+320", "u320", "-320"),
+            " 1 1 2 3 2 320 320 320 319", "the arrows and keys on MM2");
+        assertEquals(stepped(addressField(), "DCC", "+320", "u2047", "+2048", "u2048", "d2048", "d1"),
+            " 321 2048 2048 2048 2047 1", "the arrows and keys on DCC");
+
+        Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
+
+        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "Cancel did not close the popup");
+    }
+
+    /**
+     * A three-way switch is two decoders, at its address and the next, so its arrows stop one short of the top: 319 on
+     * MM2 and 2047 on DCC (FR-333).
+     *
+     * MUTATION: `refusalOf` asks `Accessory.isValidLogicalAddress` instead of the square, and the arrows reach 320.
+     */
+    @Test
+    public void testAThreeWaysArrowsStopOneShortOfTheTop() throws Exception
+    {
+        final LayoutDiagramComponent threeWay = new LayoutDiagramComponent(
+            LayoutDiagramComponent.componentType.SWITCH_THREE, 0, 0, 0, 0, 1, 2,
+            org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
+
+        JTextField field = Components.find(Components.onTheEventThread(() -> new LayoutEditorAddressPopup(threeWay, ui)),
+            JTextField.class, JTextField::isVisible);
+
+        assertEquals(stepped(field, "MM2", "+318", "+319", "u319") + stepped(field, "DCC", "+2046", "+2047", "u2047"),
+            " 319 319 319 2047 2047 2047", "the three-way's arrows");
+    }
+
+    /**
+     * A sensor's box has the arrows too, and they stop at 1 and at 65535, the highest s88 contact a station's sensor
+     * message can carry (FR-333).
+     *
+     * MUTATION: a sensor's top at `Integer.MAX_VALUE` in `LayoutEditorAddressPopup.highest`, and Up from 65535 gives
+     * 65536.
+     */
+    @Test
+    public void testASensorsArrowsStopAtBothEndsOfItsRange() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        assertTrue(editor.getMarklinLayout().getComponent(3, 3).isFeedback(), "the square is not a sensor");
+
+        Mouse.enter(square(editor, 3, 3));
+        key(editor, KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+
+        assertEquals(stepped(addressField(), null, "+", "-1", "d1", "u2", "+65534", "+65535", "u65535", "d65535",
+            "-99999"), " 1 1 1 3 65535 65535 65535 65534 65535", "the sensor's arrows and keys");
+
+        given(null, field -> pressIn(field, I18n.t("ui.cancel")));
+    }
+
+    /**
+     * OK on an address the square cannot take says why and brings the same popup back with what was typed and the
+     * protocol picked, for each kind: nothing, not a number, 0, over MM2's 320, over DCC's 2048, and a sensor's
+     * negative contact.  Cancel then leaves the address and the undo stack alone, and an address put right is taken
+     * (FR-333).
+     *
+     * MUTATION: `LayoutEditorAddressPopup.ask` returns true on the first OK whatever was typed, and the popup is not
+     * shown again.
+     */
+    @Test
+    public void testAnAddressTheSquareCannotTakeIsAskedAgain() throws Exception
+    {
+        final int sensorX = 3, sensorY = 3;
+
+        Object[][] cases = {
+            {SWITCH_X, SWITCH_Y, "MM2", "", I18n.t("layout.ui.addressNotANumber")},
+            {SWITCH_X, SWITCH_Y, "MM2", "4x2", I18n.t("layout.ui.addressNotANumber")},
+            {SWITCH_X, SWITCH_Y, "MM2", "0", I18n.f("layout.ui.addressOutOfRange", 0, "MM2", 320)},
+            {SWITCH_X, SWITCH_Y, "MM2", "321", I18n.f("layout.ui.addressOutOfRange", 321, "MM2", 320)},
+            {SWITCH_X, SWITCH_Y, "DCC", "2049", I18n.f("layout.ui.addressOutOfRange", 2049, "DCC", 2048)},
+            {sensorX, sensorY, null, "-5", I18n.t("acc.invalidAddressPositive")}};
+
+        LayoutEditor editor = open();
+
+        for (Object[] c : cases)
+        {
+            int x = (Integer) c[0], y = (Integer) c[1];
+            int was = editor.getMarklinLayout().getComponent(x, y).getLogicalAddress();
+
+            List<String> again = askedTwice(editor, x, y, (String) c[2], (String) c[3], null);
+
+            assertEquals(again.subList(0, 2), Arrays.asList(c[4], c[3] + "|" + c[2]), "\"" + c[3] + "\" was not refused"
+                + " and asked again as typed: " + again);
+
+            assertEquals(editor.getMarklinLayout().getComponent(x, y).getLogicalAddress(), was, "\"" + c[3] + "\"");
+            assertFalse(editor.canUndo(), "a refused, then cancelled, address left an undo step");
+        }
+
+        askedTwice(editor, SWITCH_X, SWITCH_Y, "MM2", "321", "44");
+
+        assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), 44,
+            "the address put right was not taken");
+
+        discard(editor);
+    }
+
+    /**
+     * Escape on the address popup, and closing its window when it is shown again after a refusal, take nothing typed
+     * and leave nothing to undo.  The refusal is a warning titled as the popup (FR-333).
+     *
+     * MUTATION: `LayoutEditorAddressPopup.ask` loops while the answer is `!= 1` (anything but Cancel is OK), and Escape
+     * takes the 77 typed.
+     */
+    @Test
+    public void testEscapeAndClosingTheAddressPopupTakeNothing() throws Exception
+    {
+        LayoutEditor editor = open();
+        int was = editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress();
+
+        Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+        key(editor, KeyEvent.VK_A, true);
+        given("77", field -> field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+            KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED)));
+        assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), was,
+            "Escape took the address typed");
+
+        key(editor, KeyEvent.VK_A, true);
+        given("321", field ->
+        {
+            pressIn(field, "MM2");
+            pressIn(field, TrainControlUI.OK_CANCEL_OPTS[0]);
+        });
+        assertEquals(refusalAnswered(), I18n.t("layout.ui.editAddress") + "|" + javax.swing.JOptionPane.WARNING_MESSAGE
+            + "|" + I18n.f("layout.ui.addressOutOfRange", 321, "MM2", 320), "the refusal");
+
+        given("78", field -> SwingUtilities.getWindowAncestor(field).dispatchEvent(new java.awt.event.WindowEvent(
+            SwingUtilities.getWindowAncestor(field), java.awt.event.WindowEvent.WINDOW_CLOSING)));
+        assertEquals(editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress(), was,
+            "closing the window took the address typed");
+        assertFalse(editor.canUndo(), "Escape or closing the window left an undo step");
+    }
+
+    /** Each kind of square Control+A is tried over, and whether double-click and the right-click menu edit its address. */
+    @DataProvider
+    public static Object[][] squares()
+    {
+        return new Object[][] {{LayoutDiagramComponent.componentType.STRAIGHT, false},
+            {LayoutDiagramComponent.componentType.SWITCH_LEFT, true}, {LayoutDiagramComponent.componentType.SIGNAL, true},
+            {LayoutDiagramComponent.componentType.UNCOUPLER, true}, {LayoutDiagramComponent.componentType.FEEDBACK, true}};
+    }
+
+    /**
+     * Control+A opens Edit Address only over a square whose address double-click and the right-click menu edit: over a
+     * plain track it asks nothing and leaves no undo step (FR-333).
+     *
+     * MUTATION: drop `lc.isClickable()` from `LayoutEditor.editAddress`, and Control+A over a straight asks an address.
+     */
+    @Test(dataProvider = "squares")
+    public void testControlAEditsAnAddressOnlyWhereTheSquareHasOne(LayoutDiagramComponent.componentType type,
+        boolean asks) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("FR-333", 12, 6, null, null);
+
+        page.addComponent(type, 3, 2, 0, 0, 1, 2, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null);
+
+        LayoutEditor editor = anEditorOf(page);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
+        {
+            Mouse.enter(square(editor, 3, 2));
+            key(editor, KeyEvent.VK_A, true);
+
+            assertEquals(answering.awaitAsked(1, asks ? 10000 : 2000), asks, type + " asked " + answering.asked());
+            assertFalse(editor.canUndo(), type + " left an undo step");
+        }
+        finally
+        {
+            dispose(editor);
+        }
     }
 
     /**
@@ -1728,6 +1919,12 @@ public class testTheTrackEditorByHand
             org.traincontrol.base.Accessory.accessoryDecoderType.MM2, TEXT);
         support.Diagrams.straight(page, 1, 4);
 
+        return anEditorOf(page);
+    }
+
+    /** A track editor on this page, in memory, once it has drawn the square at 3,2. */
+    private static LayoutEditor anEditorOf(final LayoutDiagram page) throws Exception
+    {
         final LayoutEditor editor = Components.onTheEventThread(() ->
         {
             LayoutEditor made = new LayoutEditor(page, 40, ui, 0);
@@ -1969,6 +2166,89 @@ public class testTheTrackEditorByHand
         return out;
     }
 
+    /**
+     * With the protocol picked in the address popup (null: as it is), what its box holds after each move, each after a space.  A move
+     * is how, then the text to start from: "+" or "-" its up or down arrow, "u" or "d" the Up or Down key in the box.
+     */
+    private static String stepped(JTextField field, String protocol, String... moves)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.JSpinner arrows = (javax.swing.JSpinner) SwingUtilities.getAncestorOfClass(
+                javax.swing.JSpinner.class, field);
+            StringBuilder out = new StringBuilder();
+
+            if (protocol != null) Components.withText(arrows.getParent(), protocol).doClick();
+
+            for (String move : moves)
+            {
+                char how = move.charAt(0);
+
+                field.setText(move.substring(1));
+
+                if (how == '+' || how == '-')
+                {
+                    Components.find(arrows, AbstractButton.class, b -> (how == '+' ? "Spinner.nextButton"
+                        : "Spinner.previousButton").equals(b.getName())).doClick();
+                }
+                else
+                {
+                    field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+                        how == 'u' ? KeyEvent.VK_UP : KeyEvent.VK_DOWN, KeyEvent.CHAR_UNDEFINED));
+                }
+
+                out.append(' ').append(field.getText());
+            }
+
+            return out.toString();
+        });
+    }
+
+    /**
+     * Control+A over the square, `typed` given on the protocol picked (null for none) and refused, then on the popup
+     * shown again `fixed` given, or Cancel when null.  The reason given, and what the popup shown again held as
+     * "text|protocol".
+     */
+    private static List<String> askedTwice(LayoutEditor editor, int x, int y, final String protocol, final String typed,
+        final String fixed) throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicInteger shown = new java.util.concurrent.atomic.AtomicInteger();
+        final List<String> out = new java.util.ArrayList<>();
+
+        Mouse.enter(square(editor, x, y));
+
+        try (Answering answering = Answering.start(message -> shown.get() == 1 ? Answering.type(typed)
+            : shown.get() == 2 ? Answering.pressAt(0)
+            : fixed == null ? Answering.press(I18n.t("ui.cancel")) : Answering.type(fixed)).looking(dialog ->
+            {
+                AbstractButton picked = protocol == null ? null : Components.withText(dialog, protocol);
+
+                if (shown.incrementAndGet() == 1 && picked != null) picked.doClick();
+
+                if (shown.get() == 2)
+                {
+                    out.add(((javax.swing.JOptionPane) Components.find(dialog, javax.swing.JOptionPane.class, null))
+                        .getMessage().toString());
+                }
+
+                if (shown.get() == 3)
+                {
+                    out.add(Components.find(dialog, JTextField.class, JTextField::isVisible).getText() + "|"
+                        + (picked != null && picked.isSelected() ? protocol : null));
+                }
+            }))
+        {
+            key(editor, KeyEvent.VK_A, true);
+
+            assertTrue(answering.awaitAsked(3, 10000), "Control+A did not ask, refuse and ask again: "
+                + answering.asked());
+        }
+
+        Components.settle();
+
+        return out;
+    }
+
     private static JTextField addressField()
     {
         return Components.onTheEventThread(() ->
@@ -1984,5 +2264,54 @@ public class testTheTrackEditorByHand
 
             return null;
         });
+    }
+
+    /** The address popup, once shown, given `typed` (null: as it is) and then `then`; returns once it has gone. */
+    private static void given(final String typed, final java.util.function.Consumer<JTextField> then)
+    {
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+
+        final JTextField field = addressField();
+
+        SwingUtilities.invokeLater(() ->
+        {
+            if (typed != null) field.setText(typed);
+            then.accept(field);
+        });
+
+        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "the address popup stayed");
+        Components.settle();
+    }
+
+    /** Clicks the button that says this in the window the box is in. */
+    private static void pressIn(JTextField box, Object says)
+    {
+        Components.find(SwingUtilities.getWindowAncestor(box), AbstractButton.class, b -> says.equals(b.getText()))
+            .doClick();
+    }
+
+    /** The refusal on screen, once it shows, as "title|message type|message", answered with its OK. */
+    private static String refusalAnswered()
+    {
+        final String[] seen = new String[1];
+
+        assertTrue(Components.waitFor(() -> (seen[0] = Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window window : java.awt.Window.getWindows())
+            {
+                javax.swing.JOptionPane pane = window instanceof JDialog && window.isShowing() ? Components.find(window,
+                    javax.swing.JOptionPane.class, p -> p.getMessage() instanceof String) : null;
+
+                if (pane == null) continue;
+
+                Components.find(pane, AbstractButton.class, null).doClick();
+
+                return ((JDialog) window).getTitle() + "|" + pane.getMessageType() + "|" + pane.getMessage();
+            }
+
+            return null;
+        })) != null, 10000), "no refusal shown");
+
+        return seen[0];
     }
 }

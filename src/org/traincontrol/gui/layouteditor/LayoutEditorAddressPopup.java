@@ -1,14 +1,19 @@
 package org.traincontrol.gui.layouteditor;
 
+import java.awt.Component;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.swing.DefaultComboBoxModel;
+import javax.swing.GroupLayout;
 import javax.swing.JCheckBox;
+import javax.swing.JOptionPane;
+import javax.swing.JSpinner;
 import javax.swing.Timer;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
 
 public class LayoutEditorAddressPopup extends javax.swing.JPanel
@@ -127,6 +132,13 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         else
         {
             this.helpLabel.setVisible(false);
+        }
+        // Arrows, and the Up and Down keys, step the address within what the square takes (FR-333)
+        if (lc.isAccessory() || lc.isFeedback())
+        {
+            JSpinner arrows = UiStyle.arrows(this.address, this.address::getText, this::step, String::valueOf);
+            ((GroupLayout) super.getLayout()).replace(this.address, arrows);
+            arrows.setEditor(this.address);
         }
     }
 
@@ -274,6 +286,76 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     public JCheckBox getGreenButton()
     {
         return greenButton;
+    }
+
+    /** Shows this window over `over` until it is canceled, or OK'd on an address the square takes; true for OK. */
+    boolean ask(Component over)
+    {
+        while (JOptionPane.showOptionDialog(over, this, I18n.t("layout.ui.editAddress"), JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE, null, TrainControlUI.OK_CANCEL_OPTS, TrainControlUI.OK_CANCEL_OPTS[0])
+            == JOptionPane.OK_OPTION)
+        {
+            String why = refusal();
+            if (why == null) return true;
+            // The same window comes back with what was typed, so the address can be put right
+            JOptionPane.showMessageDialog(over, why, I18n.t("layout.ui.editAddress"), JOptionPane.WARNING_MESSAGE);
+        }
+        return false;
+    }
+
+    /** Why the square cannot take the address typed, or null when it can or the box is not shown. */
+    private String refusal()
+    {
+        if (!this.address.isVisible()) return null;
+        Integer typed = typed();
+        if (typed == null) return I18n.t("layout.ui.addressNotANumber");
+        String why = refusalOf(typed);
+        return why == null || !lc.isAccessory() ? why
+            : I18n.f("layout.ui.addressOutOfRange", typed, getProtocol().name(), highest());
+    }
+
+    /** What setting this address on the square would say against it, or null when it would take it. */
+    private String refusalOf(int at)
+    {
+        try
+        {
+            new LayoutDiagramComponent(lc).setLogicalAddress(at, getProtocol(), false);
+            return null;
+        }
+        catch (Exception refused)
+        {
+            return refused.getMessage();
+        }
+    }
+
+    /** The highest address the square takes in the protocol picked; a sensor's s88 contact travels in two bytes. */
+    private int highest()
+    {
+        if (lc.isFeedback()) return 0xFFFF;
+        int top = 1;
+        while (refusalOf(top + 1) == null) top++;
+        return top;
+    }
+
+    /** Where an arrow steps from the number typed (none counts as 0): at most the highest, null under 1. */
+    private Integer step(int by)
+    {
+        Integer typed = typed();
+        int to = Math.min((typed == null ? 0 : typed) + by, highest());
+        return to >= 1 ? to : null;
+    }
+
+    /** The number in the box, or null when it holds none. */
+    private Integer typed()
+    {
+        try
+        {
+            return Integer.parseInt(this.address.getText());
+        }
+        catch (NumberFormatException notANumber)
+        {
+            return null;
+        }
     }
   
     /**
