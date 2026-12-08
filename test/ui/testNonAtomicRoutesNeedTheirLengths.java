@@ -453,7 +453,7 @@ public class testNonAtomicRoutesNeedTheirLengths
     {
         String handler = SourceOf.declaration("private void executeTimetableActionPerformed(");
 
-        int asks = handler.indexOf("keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()");
+        int asks = handler.indexOf("claimTheRunPastTheGate(");
         int busy = handler.indexOf("RunGates.WAIT_FOR_THE_TRAINS");
         int empty = handler.indexOf("timetable.ui.errorNoEntriesCaptureCommandsFirst");
 
@@ -493,7 +493,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         // THE POWER IS THE ONE GATE'S: `refusedToSendATrain` asks it for every door that sends a train
         int homePower = returnHome.indexOf("refusedToSendATrain(");
-        int homeGate = returnHome.indexOf(gate);
+        int homeGate = returnHome.indexOf("claimTheRunPastTheGate(");
 
         assertTrue(homeBusy > 0 && homePower > 0 && homeGate > 0, "precondition: Return Home no longer refuses a busy"
             + " railway and one with the power off, or no longer asks the gate");
