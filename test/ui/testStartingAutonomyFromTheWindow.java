@@ -406,8 +406,8 @@ public class testStartingAutonomyFromTheWindow
     /**
      * A train given its speed after the power went off never set off either: OK leaves it where it started.
      *
-     * MUTATION: in `Layout.awaitTheSensor`, drop `|| setOffAt == this.control.getPowerEpoch() && ...`, and the train is
-     * recorded at its destination.
+     * MUTATION: in `Layout.awaitTheSensor`, drop `|| setOffAt == this.epochAtEnd`, and the train is recorded at its
+     * destination.
      */
     @Test
     public void testForceEndLeavesATrainSentIntoADeadTrackWhereItStood() throws Exception

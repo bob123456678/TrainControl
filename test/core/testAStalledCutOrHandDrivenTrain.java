@@ -947,7 +947,7 @@ public class testAStalledCutOrHandDrivenTrain
         }
 
         /** TB turns trains; TB2 is the other copy of its square, facing on from the side the train comes in by. */
-        Journey turningAtTB()
+        Journey turningAtTB() throws Exception
         {
             Point tb = rail.getPoint("TB");
 
