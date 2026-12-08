@@ -16,7 +16,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.widgets.TileArt;
-import org.traincontrol.gui.widgets.TrainArt;
+import support.Narrowed;
 import support.TileMatch;
 
 /**
@@ -366,7 +366,7 @@ public class testTilesLookAsTheyDid
         Graphics2D g = image.createGraphics();
         g.scale(scale, scale);
         g.translate(tile / 2, tile / 2);
-        TrainArt.paint(g, -side / 2, -side / 2, side, halo, paused);
+        Narrowed.trainPaint(g, -side / 2, -side / 2, side, halo, paused);
         g.dispose();
         return image;
     }

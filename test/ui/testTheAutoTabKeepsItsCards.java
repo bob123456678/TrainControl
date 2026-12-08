@@ -25,6 +25,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
+import support.Narrowed;
 import support.Reflect;
 
 /**
@@ -364,14 +365,14 @@ public class testTheAutoTabKeepsItsCards
         org.traincontrol.automation.Point at = railway().getLocomotiveLocation(alpha);
         List<List<Edge>> routes = card.findPaths();
 
-        SwingUtilities.invokeAndWait(() -> card.updateState(alpha, routes));
+        SwingUtilities.invokeAndWait(() -> Narrowed.updateState(card, alpha, routes));
 
         assertSame(Components.onTheEventThread(badge::getBorder), blue, "an unchanged refresh set a new border");
 
         for (boolean active : new boolean[] {false, true})
         {
             at.setActive(active);
-            SwingUtilities.invokeAndWait(() -> card.updateState(alpha, routes));
+            SwingUtilities.invokeAndWait(() -> Narrowed.updateState(card, alpha, routes));
 
             String border = Components.onTheEventThread(() -> ((FlatLineBorder) badge.getBorder()).getLineColor() + " on "
                 + badge.getBackground());
@@ -709,7 +710,7 @@ public class testTheAutoTabKeepsItsCards
 
             List<List<Edge>> found = fresh[0].findPaths();
 
-            SwingUtilities.invokeAndWait(() -> fresh[0].updateState(train, found));
+            SwingUtilities.invokeAndWait(() -> Narrowed.updateState(fresh[0], train, found));
 
             assertEquals(Components.onTheEventThread(() -> look(card)),
                 Components.onTheEventThread(() -> look(fresh[0])), "the card of " + train.getName()

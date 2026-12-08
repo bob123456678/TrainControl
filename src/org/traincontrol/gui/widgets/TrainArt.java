@@ -11,10 +11,9 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 /**
- * The running train's marker, a locomotive facing east, drawn in code at any size and under any turn (FR-232, D307):
- * a dark body with a white cab window, edged in white, and a white halo round it (FR-130); gray when paused (FR-117).
+ * The running train's marker, a locomotive facing east, drawn in code at any size and turn (FR-232, D307).
  */
-public final class TrainArt
+final class TrainArt
 {
     /** The body in 64ths of the marker: roof, cab, boiler, dome, chimney, frame and wheels; the window cut from it. */
     private static final Area BODY = body();

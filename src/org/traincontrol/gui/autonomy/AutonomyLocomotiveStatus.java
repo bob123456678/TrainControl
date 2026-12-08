@@ -195,12 +195,8 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         }
     }
 
-    /**
-     * Draws the card on the event thread; never searches there (OB-572).
-     *
-     * @param found paths worked out by findPaths off the event thread, or null for no answer: the card waits for one
-     */
-    public void updateState(Locomotive someLoc, List<List<Edge>> found)
+    /** Draws the card on the event thread, never searching there (OB-572); `found` null means no answer yet. */
+    private void updateState(Locomotive someLoc, List<List<Edge>> found)
     {
         // We only need to update if the callback corresponding to our locomotive was fired
         if (someLoc == null || someLoc.equals(locomotive))

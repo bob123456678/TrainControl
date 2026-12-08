@@ -38,6 +38,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.AskingWindows;
 import support.Components;
+import support.Narrowed;
 import support.Reflect;
 import support.Settle;
 import support.StandInStation;
@@ -188,7 +189,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(free))))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(route.getName()));
+                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), route.getName()));
             }
 
             Settle.theDiagram(ui);
@@ -206,7 +207,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             // Back, which the station could have issued, so it syncs, reading the pages again
             try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(id))))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(route.getName()));
+                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), route.getName()));
             }
 
             Settle.theDiagram(ui);
@@ -365,7 +366,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().deleteRoute(name));
+                SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
             }
 
             Settle.theDiagram(ui);
@@ -1178,7 +1179,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             try (Answering answering = Answering.start(message -> Answering.type(free)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(name));
+                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), name));
             }
 
             Settle.theDiagram(ui);
@@ -1193,7 +1194,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().deleteRoute(name));
+                SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
             }
 
             Settle.theDiagram(ui);
@@ -1953,7 +1954,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Disarms a route made here, which writes it anew, and waits for the diagram it draws. */
     private static void disarm(MarklinRoute route) throws Exception
     {
-        ui.routeListPanel().enableOrDisableRoute(route.getName(), false);
+        Narrowed.enableOrDisableRoute(ui.routeListPanel(), route.getName(), false);
 
         assertTrue(Components.waitFor(() -> model.getRoute(route.getName()) != route, 20000),
             "precondition: disarming did not write the route anew");
@@ -2083,7 +2084,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             duringARun(train ->
             {
-                ui.routeListPanel().enableOrDisableRoute(route.getName(), false);
+                Narrowed.enableOrDisableRoute(ui.routeListPanel(), route.getName(), false);
 
                 assertTrue(Components.waitFor(() -> model.getRoute(route.getName()) != route, 30000),
                     "precondition: disarming did not write the route anew");

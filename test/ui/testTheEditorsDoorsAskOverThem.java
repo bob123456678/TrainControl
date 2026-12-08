@@ -29,6 +29,7 @@ import support.Answering;
 import support.AskingWindows;
 import support.Components;
 import support.Mouse;
+import support.Narrowed;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
@@ -1209,7 +1210,7 @@ public class testTheEditorsDoorsAskOverThem
     {
         try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(to))))
         {
-            SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(name));
+            SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), name));
         }
 
         Components.settle();

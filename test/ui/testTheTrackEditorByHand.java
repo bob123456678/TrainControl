@@ -39,6 +39,7 @@ import support.AskingWindows;
 import support.Components;
 import support.Display;
 import support.Mouse;
+import support.Narrowed;
 import support.Reflect;
 import support.Settle;
 import support.Teardown;
@@ -778,7 +779,7 @@ public class testTheTrackEditorByHand
             }
             finally
             {
-                session.setGuards(station, false, before);
+                Narrowed.setGuards(session, station, false, before);
             }
         }
     }
