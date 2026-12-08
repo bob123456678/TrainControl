@@ -1021,7 +1021,8 @@ public class testTheEditorsDoorsAskOverThem
      * A setup the open session could not save at Change Route ID stays owed it, so a setup built again takes it; a save
      * that writes the file pays the debt, so a setup built after that does not take it again (OB-579).
      *
-     * MUTATION: leave out `lacking.files.remove` in `AutonomyCompanionStore.save`, and this fails.
+     * MUTATION: leave out both `lacking.files.remove` and `lacksNothing(false)` in `AutonomyCompanionStore.save`, and
+     * this fails (either alone clears the debt).
      */
     @Test
     public void testASetupSavedSinceIsNotRenumberedAgain() throws Exception
