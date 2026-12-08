@@ -3569,9 +3569,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The setup and the running railway kept in step: the folds, the rebuild and the settings as built. */
     final RunningLayoutSync runningLayoutSync = new RunningLayoutSync(this);
 
-    /** The windows this one opens follow its always-on-top, heard from the window's own property. */
+    /** The windows this one opens follow its always-on-top, heard from its own property; once closed, it moves none. */
     private void childWindowsFollowAlwaysOnTop(boolean onTop)
     {
+        if (!isDisplayable()) return;
         for (Window window : Window.getWindows())
         {
             if (window == this || !window.isDisplayable()) continue;
