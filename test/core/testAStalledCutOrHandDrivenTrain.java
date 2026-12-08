@@ -3,7 +3,9 @@ package core;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
@@ -792,42 +794,290 @@ public class testAStalledCutOrHandDrivenTrain
 
     /**
      * Force End Autonomy in a timetable whose entries overlap, while the first entry's train is still in its departure
-     * functions and the second's is under way: the first entry keeps its stamp, so Start Timetable goes on with the
-     * third and is not refused over the second train, which has already run its entry.
+     * functions and the second's is under way: the first entry no longer reads as run, Start Timetable is not refused,
+     * and the resumed run takes the first and third trains but not the second, whose entry has already run (FR-335).
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop `&& !aLaterEntryRan(ttp)`, and Start is refused over FR330 97.
+     * MUTATION: in `Layout.executeTimetableInternal`, drop `if (!sends[i]) continue;`, and the resume sends FR330 97
+     * again.
      */
     @Test(timeOut = 120000)
-    public void testAForcedEndInAnOverlappingTimetableDoesNotRunAnEntryAgain() throws Exception
+    public void testAForcedEndInAnOverlappingTimetableResumesWithTheEntriesNotRun() throws Exception
     {
-        Journey x = aJourney(null, 96, "XXA", "XXB", "XXC");
-        Journey y = aJourney(x.rail, 97, "YYA", "YYB", "YYC");
-        Journey z = aJourney(x.rail, 98, "ZZA", "ZZB", "ZZC");
+        aForcedEndInAnOverlappingTimetable(96, false);
+    }
 
+    /**
+     * And when the entry held in its departure functions comes after one already run: it no longer reads as run, and
+     * the resume sends it alone (FR-335).
+     *
+     * MUTATION: in `Layout.executePath`'s catch, add `&& this.timetable.indexOf(ttp) == 0` to the never-set-off clear's
+     * condition, and FR330 117's entry still reads as run.
+     */
+    @Test(timeOut = 120000)
+    public void testAForcedEndWithALaterEntryHeldAtDepartureResumesWithIt() throws Exception
+    {
+        aForcedEndInAnOverlappingTimetable(116, true);
+    }
+
+    /** Force End over [x held, y under way, z], or [x run, y held, z under way] when `heldSecond`, then a resume. */
+    private static void aForcedEndInAnOverlappingTimetable(int address, boolean heldSecond) throws Exception
+    {
+        Journey x = aJourney(null, address, "XXA", "XXB", "XXC");
+        Journey y = aJourney(x.rail, address + 1, "YYA", "YYB", "YYC");
+        Journey z = aJourney(x.rail, address + 2, "ZZA", "ZZB", "ZZC");
+        Journey held = heldSecond ? y : x;
+        Journey underWay = heldSecond ? z : y;
+
+        if (heldSecond) x.ranItsEntry();
         x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
 
         try
         {
-            x.sendHeldAtDeparture(4000);
-            y.send(y.entry);
+            held.sendHeldAtDeparture(4000);
+            underWay.send(underWay.entry);
 
-            assertTrue(until(() -> y.train.getSpeed() > 0, WAIT_MS), "precondition: the second train never set off");
+            assertTrue(until(() -> underWay.train.getSpeed() > 0, WAIT_MS), "precondition: the train under way never "
+                + "set off");
 
-            assertEquals(forceEnd(x), Boolean.TRUE, "the forced end did not end the first journey as asked");
-            assertEquals(y.end(), Boolean.TRUE, "the forced end did not end the second journey as an arrival");
-            x.assertStandsOnlyAt("XXA", "a forced end before the first train set off");
-            y.assertFreed("YYC");
+            assertEquals(forceEnd(held), Boolean.TRUE, "the forced end did not end the held journey as asked");
+            assertEquals(underWay.end(), Boolean.TRUE, "the forced end did not end the journey under way as an "
+                + "arrival");
+            held.assertStandsOnlyAt(heldSecond ? "YYA" : "XXA", "a forced end before the held train set off");
+            underWay.assertFreed(heldSecond ? "ZZC" : "YYC");
 
-            TimetablePath refused = org.traincontrol.gui.TrainControlUI.aTrainNotAtItsStart(x.rail);
+            assertFalse(held.entry.isExecuted(), "the entry whose train never set off still reads as run, so a resume "
+                + "skips it");
+
+            TimetablePath refused = x.rail.aTrainNotAtItsStart();
 
             assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc()
                 .getName()) + ", whose entry has already run");
-            assertEquals(x.rail.getUnfinishedTimetablePathIndex(), 2, "a resume does not go on with the third entry");
+
+            // RESUMED
+            power(true);
+            held.train.setCallback(Layout.CB_ROUTE_START, l -> { });
+
+            CompletableFuture<Boolean> run = resume(x.rail);
+
+            held.arrives();
+            if (!heldSecond) z.arrives();
+
+            assertEquals(run.get(WAIT_MS, TimeUnit.MILLISECONDS), Boolean.TRUE, "the resumed run did not finish");
+            underWay.assertNeverSentAgain();
+            if (heldSecond) x.assertNeverSentAgain();
         }
         finally
         {
+            x.rail.stopLocomotives();
             power(true);
         }
+    }
+
+    /**
+     * A resumed timetable whose last two entries have already run, as a Force End inside a resume can leave it, ends
+     * once the entry before them arrives, and not before: the last entry the run sends ends the run (FR-335).
+     *
+     * MUTATION: in `Layout.executeTimetableInternal`, `while (!sends[last]) last--;` to `if (!sends[last]) last--;`,
+     * and the run never ends.
+     */
+    @Test(timeOut = 120000)
+    public void testAResumeWhoseLastEntriesHaveRunEndsWhenTheOneBeforeThemArrives() throws Exception
+    {
+        Journey x = aJourney(null, 100, "VVA", "VVB", "VVC");
+        Journey y = aJourney(x.rail, 101, "WWA", "WWB", "WWC").ranItsEntry();
+        Journey z = aJourney(x.rail, 102, "UUA", "UUB", "UUC").ranItsEntry();
+
+        x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
+
+        CompletableFuture<Boolean> run = resume(x.rail);
+
+        try
+        {
+            assertTrue(support.Settle.underWay(x.rail, x.train, WAIT_MS), "the resume never sent " + x.train.getName());
+            assertFalse(run.isDone(), "the run ended before its only entry to run had arrived");
+
+            x.arrives();
+
+            assertEquals(run.get(WAIT_MS, TimeUnit.MILLISECONDS), Boolean.TRUE, "the resumed run did not finish");
+            y.assertNeverSentAgain();
+            z.assertNeverSentAgain();
+        }
+        finally
+        {
+            x.rail.stopLocomotives();
+        }
+    }
+
+    /**
+     * A one-at-a-time timetable resumed after its first entry ran runs the other two in turn, the third waiting for the
+     * second to arrive, as before FR-335.
+     *
+     * MUTATION: in `Layout.executeTimetableInternal`, `&& this.activeLocomotives.containsKey(previous.getLoc())` to
+     * `&& false`, and the third train sets off before the second arrives.
+     */
+    @Test(timeOut = 120000)
+    public void testAOneAtATimeResumeRunsTheRestInTurn() throws Exception
+    {
+        aOneAtATimeResume(106, 0);
+    }
+
+    /**
+     * And when the entry already run lies between the two to run, the third waits for the first to arrive, not for the
+     * one skipped (FR-335).
+     *
+     * MUTATION: in `Layout.executeTimetableInternal`, `containsKey(previous.getLoc())` to
+     * `containsKey(this.timetable.get(i - 1).getLoc())`, and the third train sets off before the first arrives.
+     */
+    @Test(timeOut = 120000)
+    public void testAOneAtATimeResumeSkipsAnEntryRunBetweenTheOthers() throws Exception
+    {
+        aOneAtATimeResume(109, 1);
+    }
+
+    /** Three entries run one at a time on one railway, entry `ran` already run: a resume runs the other two in turn. */
+    private void aOneAtATimeResume(int address, int ran) throws Exception
+    {
+        Journey a = aJourney(null, address, "SA", "SB", "SC");
+        List<Journey> all = new ArrayList<>(Arrays.asList(a, aJourney(a.rail, address + 1, "TA", "TB", "TC"),
+            aJourney(a.rail, address + 2, "UA", "UB", "UC")));
+
+        a.rail.setTimetable(Arrays.asList(all.get(0).entry, all.get(1).entry, all.get(2).entry));
+        a.rail.setTimetableSequential(true);
+
+        Journey skipped = all.remove(ran).ranItsEntry();
+        Journey first = all.get(0);
+        Journey second = all.get(1);
+
+        CompletableFuture<Boolean> run = resume(a.rail);
+
+        try
+        {
+            assertTrue(support.Settle.underWay(a.rail, first.train, WAIT_MS), "the resume never sent "
+                + first.train.getName());
+
+            // A bound, not a pace: with no delay set the run asks again every COMPLETION_POLL
+            assertFalse(until(() -> a.rail.getActiveLocomotives().containsKey(second.train), 1000),
+                second.train.getName() + " set off before " + first.train.getName() + " arrived");
+
+            first.arrives();
+            second.arrives();
+
+            assertEquals(run.get(WAIT_MS, TimeUnit.MILLISECONDS), Boolean.TRUE, "the resumed run did not finish");
+            skipped.assertNeverSentAgain();
+        }
+        finally
+        {
+            a.rail.stopLocomotives();
+        }
+    }
+
+    /**
+     * Start Timetable on a resume is refused over the first entry the run would send whose train is not at its start,
+     * not over an entry already run; once every entry has run, the run starts afresh and all are judged (FR-335).
+     *
+     * MUTATION: in `Layout.entriesTheRunSends`, `fresh || !this.timetable.get(i).isExecuted()` to `true`, and it is
+     * refused over FR330 113.
+     */
+    @Test(timeOut = 120000)
+    public void testStartIsRefusedOverTheEntryTheResumeWouldSend() throws Exception
+    {
+        Journey x = aJourney(null, 112, "XXA", "XXB", "XXC");
+        Journey y = aJourney(x.rail, 113, "YYA", "YYB", "YYC").ranItsEntry();
+        Journey z = aJourney(x.rail, 114, "ZZA", "ZZB", "ZZC");
+
+        x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
+        z.atItsEnd();
+
+        assertSame(x.rail.aTrainNotAtItsStart(), z.entry, "Start Timetable is not refused over the third train, the "
+            + "first the resume sends away from its start");
+
+        x.entry.setExecutionTime(System.currentTimeMillis());
+        z.entry.setExecutionTime(System.currentTimeMillis());
+
+        assertSame(x.rail.aTrainNotAtItsStart(), y.entry, "with every entry run, Start Timetable is not refused over "
+            + "the second train, away from its start");
+    }
+
+    /**
+     * Start Timetable is not refused over a train the run never sets off: the run stops at an entry through a station
+     * trips must stop at, so neither that entry's train nor a later one's need stand at its start (D429).
+     *
+     * MUTATION: in `Layout.entriesTheRunSends`, drop `if (sends[i] && whyEntryCannotRun(this.timetable.get(i)) !=
+     * null) break;`, and it is refused over FR330 128.
+     */
+    @Test(timeOut = 120000)
+    public void testStartIsNotRefusedOverATrainBeyondWhereTheRunStops() throws Exception
+    {
+        Journey x = aJourney(null, 126, "XXA", "XXB", "XXC");
+        Journey y = aJourney(x.rail, 127, "YYA", "YYB", "YYC").atItsEnd();
+        Journey z = aJourney(x.rail, 128, "ZZA", "ZZB", "ZZC").atItsEnd();
+
+        x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
+        x.rail.getPoint("YYB").setStopOnly(true);
+
+        TimetablePath refused = x.rail.aTrainNotAtItsStart();
+
+        assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc().getName())
+            + ", which the run never sets off: it stops at the entry through a stop-only station");
+    }
+
+    /** Runs the railway's timetable, as Start Timetable does, with no delays between its tries. */
+    private static CompletableFuture<Boolean> resume(Layout rail) throws Exception
+    {
+        rail.setMinDelay(0);
+        rail.setMaxDelay(0);
+
+        return CompletableFuture.supplyAsync(rail::executeTimetable);
+    }
+
+    /**
+     * A timetable built through the API that lists its two entries twice, out, home, out and home again, runs all four
+     * legs: the entries a run sends are decided as it starts, not by stamps made while it runs (FR-335).
+     *
+     * MUTATION: in `Layout.executeTimetableInternal`, `if (!sends[i]) continue;` to `if (ttp.isExecuted()) continue;`,
+     * and the third leg is never sent.
+     */
+    @Test(timeOut = 120000)
+    public void testATimetableThatListsItsEntriesTwiceRunsEveryLeg() throws Exception
+    {
+        Journey a = aJourney(null, 124, "RRA", "RRB", "RRC");
+        a.rail.createPoint("RRD", false, aSensor());
+        List<Edge> back = Arrays.asList(a.rail.createEdge("RRC", "RRD"), a.rail.createEdge("RRD", "RRA"));
+        TimetablePath home = new TimetablePath(a.train, back, 0);
+        long stuckWas = Layout.TIMETABLE_STUCK_MS;
+
+        // A leg sent twice gives up after this, well inside the claim's time
+        Layout.TIMETABLE_STUCK_MS = 6000;
+        a.rail.setTimetable(Arrays.asList(a.entry, home, a.entry, home));
+
+        CompletableFuture<Boolean> run = resume(a.rail);
+
+        try
+        {
+            drives(a.rail, a.train, a.path, "leg 1");
+            drives(a.rail, a.train, back, "leg 2");
+            drives(a.rail, a.train, a.path, "leg 3");
+            drives(a.rail, a.train, back, "leg 4");
+
+            assertEquals(run.get(WAIT_MS, TimeUnit.MILLISECONDS), Boolean.TRUE, "the run did not finish");
+        }
+        finally
+        {
+            Layout.TIMETABLE_STUCK_MS = stuckWas;
+            a.rail.stopLocomotives();
+        }
+    }
+
+    /** Once a timetable sends `train` along `path`, makes its sensors, and once it has arrived clears them again. */
+    private static void drives(Layout rail, Locomotive train, List<Edge> path, String leg)
+    {
+        assertTrue(support.Settle.underWay(rail, train, WAIT_MS), leg + " was never sent");
+
+        for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), true);
+
+        assertTrue(until(() -> !rail.getActiveLocomotives().containsKey(train), WAIT_MS), leg + " never arrived");
+
+        for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), false);
     }
 
     /**
@@ -897,6 +1147,9 @@ public class testAStalledCutOrHandDrivenTrain
     private static Journey aJourney(Layout rail, int address, String... names) throws Exception
     {
         Locomotive train = new MarklinLocomotive(model, address, MarklinLocomotive.decoderType.MM2, "FR330 " + address);
+
+        // The speed a timetable sends it at
+        train.setPreferredSpeed(SPEED);
 
         return rail == null ? new Journey(train, names) : new Journey(rail, train, names);
     }
@@ -1048,6 +1301,44 @@ public class testAStalledCutOrHandDrivenTrain
             path.get(0).setEntrySide("W");
 
             return this;
+        }
+
+        /** Its entry stamped as run, the train recorded at the end of its line. */
+        Journey ranItsEntry()
+        {
+            entry.setExecutionTime(System.currentTimeMillis());
+
+            return atItsEnd();
+        }
+
+        /** The train recorded at the end of its line, as after its journey. */
+        Journey atItsEnd()
+        {
+            path.get(0).getStart().setLocomotive(null);
+            path.get(path.size() - 1).getEnd().setLocomotive(train);
+
+            return this;
+        }
+
+        /** Once a timetable sends the train, makes every sensor on its way, and returns once it has arrived. */
+        void arrives()
+        {
+            assertTrue(support.Settle.underWay(rail, train, WAIT_MS), "the resume never sent " + train.getName());
+
+            for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), true);
+
+            assertTrue(until(() -> !rail.getActiveLocomotives().containsKey(train), WAIT_MS), train.getName()
+                + " never arrived");
+            assertFreed(path.get(path.size() - 1).getEnd().getName());
+        }
+
+        /** A timetable never sent the train again for its entry, already run, and it stands where that left it. */
+        void assertNeverSentAgain()
+        {
+            assertFalse(logged.contains(I18n.f("autolayout.infoStartingTimetableRoute", entry.toString())),
+                "the resume sent " + train.getName() + " again, for an entry already run");
+            assertSame(path.get(path.size() - 1).getEnd().getCurrentLocomotive(), train, train.getName()
+                + " no longer stands at the end of its line");
         }
 
         /** Waits for the journey's thread to end, and gives its outcome. */
