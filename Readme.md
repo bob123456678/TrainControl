@@ -491,6 +491,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Remove <name>` left the train in the autonomy setup, and `Place <name> Here` did nothing, when you right-clicked a station on the track diagram with the `Autonomy Controls` box unticked.
             - Fixed a bug where `Execute Timetable` could be clicked again while its timetable was running when you pressed it twice quickly on the `Autonomy` tab.
             - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
+            - Fixed a bug where changes a Java API program had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor or used the `Autonomy` tab.
             - Fixed a bug where `Start Autonomous Operation` became available again while the timetable was running when you pressed it and `Execute Timetable` at almost the same moment on the `Autonomy` tab.
             - Fixed a bug where `Start Autonomous Operation` became available with no autonomy configuration in use when you chose `Stop Using Autonomy` from the `Autonomy` menu while the trains were still coming to rest after `Graceful Stop`.
         - Routes
