@@ -51,7 +51,7 @@ src/org/traincontrol/gui/AutonomyLifecycle.java	304	3
 src/org/traincontrol/gui/AutonomyMenu.java	333	8
 src/org/traincontrol/gui/AutonomyOverlayToggle.java	460	4
 src/org/traincontrol/gui/AutonomySettingsTab.java	-	2
-src/org/traincontrol/gui/AutonomyConfigurationsPanel.java	349	16
+src/org/traincontrol/gui/AutonomyConfigurationsPanel.java	349	13
 src/org/traincontrol/gui/CaptionVisibility.java	497	4
 src/org/traincontrol/gui/CoalescedWorker.java	552	2
 src/org/traincontrol/gui/ConnectingNotice.java	404	4
