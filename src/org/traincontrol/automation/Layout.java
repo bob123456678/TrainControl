@@ -6513,7 +6513,6 @@ public class Layout
         
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
         final int setOffAt = drive(loc, speed, stopsAtDispatch) ? this.control.getPowerEpoch() : -1;
-
         if (setOffAt >= 0) this.control.logf("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
