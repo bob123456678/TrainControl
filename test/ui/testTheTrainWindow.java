@@ -1047,6 +1047,56 @@ public class testTheTrainWindow
     }
 
     /**
+     * With a route running and the track diagram editor open, the diagram's train window keeps Active gray: the editor's
+     * draft would undo a pause of the train alone, so the press changes neither the train nor the setup.
+     *
+     * MUTATION: in `TrainControlUI.isActivePausesAlone`, return `aRunHoldsTheSetup()` alone, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testARunWithTheEditorOpenKeepsADiagramWindowsActiveGray() throws Exception
+    {
+        TileKey square = aSquareWithATrain();
+
+        Locomotive train = model.getLocByName(session.getLocomotiveNameAt(square));
+
+        StationSettingsWindow window = theDiagramsTrainWindow(square);
+
+        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+
+        try
+        {
+            assertTrue(Components.waitFor(() -> StationDoors.live(window, "train.active"), 10000),
+                "precondition: Active is gray while a route runs at the diagram");
+
+            editor = support.FrozenEditor.editorOn(model, ui, session, PAGE);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 10000),
+                "precondition: the editor did not open");
+            assertTrue(Components.onTheEventThread(window::isShowing), "precondition: the editor closed the window");
+
+            // The window looks again within the second
+            assertTrue(Components.waitFor(() -> !StationDoors.live(window, "train.active"), 10000),
+                "Active is live while a route runs and the editor is open");
+
+            String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+
+            StationDoors.press(window, "train.active", message -> null);
+
+            assertFalse(train.isAutonomyPaused(), "Active paused the train alone with the editor open");
+            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+                "Active with the editor open wrote to the setup");
+        }
+        finally
+        {
+            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+            train.setAutonomyPaused(false);
+
+            SwingUtilities.invokeAndWait(window::dispose);
+        }
+    }
+
+    /**
      * Both Is Active doors that decide, the track diagram's tick and the train window's Active: at rest each records
      * the pause in the setup, and while a route runs each pauses the train alone and leaves the setup as it was
      * (FR-117, FR-187).
