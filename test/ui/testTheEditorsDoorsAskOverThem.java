@@ -697,7 +697,7 @@ public class testTheEditorsDoorsAskOverThem
         File page = mainPage();
         List<String> asked = renumberedWithThePageReadOnly(id, to);
 
-        assertTrue(asked.size() == 2 && asked.get(1).contains(I18n.f("route.ui.idNotWritten", id, to))
+        assertTrue(asked.size() == 2 && asked.get(1).contains(I18n.f("route.ui.idNotWritten", to))
             && asked.get(1).contains(PAGE + ".cs2"), "Change Route ID did not say once that the page kept " + id
             + ": " + asked);
         assertTrue(textOf(page.toPath()).contains(".artikel=" + id + "\r\n"), "precondition: the page was written");
@@ -769,7 +769,7 @@ public class testTheEditorsDoorsAskOverThem
             configuration.setWritable(true);
         }
 
-        assertTrue(asked.size() == 2 && asked.get(1).contains(I18n.f("route.ui.idNotWritten", id, to))
+        assertTrue(asked.size() == 2 && asked.get(1).contains(I18n.f("route.ui.idNotWritten", to))
             && asked.get(1).contains(setup.getPath()), "Change Route ID did not say once that the setup kept " + id
             + ": " + asked);
         assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup was written");
@@ -912,7 +912,7 @@ public class testTheEditorsDoorsAskOverThem
         }
         askedAsItReads(1, 3000);
 
-        assertTrue(asked.size() == 1 && asked.get(0).contains(I18n.f("route.ui.idNotWritten", id, last)),
+        assertTrue(asked.size() == 1 && asked.get(0).contains(I18n.f("route.ui.idNotWritten", last)),
             "the read did not say once that the page kept " + id + ", not " + last + ": " + asked);
         assertTrue(textOf(heldPage()).contains(".artikel=" + last + "\r\n"), "the page: " + textOf(heldPage()));
     }
@@ -1164,8 +1164,8 @@ public class testTheEditorsDoorsAskOverThem
         File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
         List<Answering.Question> asked = leftReadOnlyThenRetriedAtExit(id, to, null);
 
-        assertTrue(asked.size() == 1 && asked.get(0).message.startsWith(I18n.t("route.ui.exitIdsNotWritten"))
-            && asked.get(0).message.contains(page.getPath()) && asked.get(0).message.contains(configuration.getPath()),
+        assertTrue(asked.size() == 1 && asked.get(0).message.startsWith(I18n.t("route.ui.exitIdsNotWritten") + "  "
+            + I18n.t("ui.exitCloseThenRetry")) && asked.get(0).message.contains(page.getPath()) && asked.get(0).message.contains(configuration.getPath()),
             "the exit did not ask once, naming the page and the setup: " + asked);
         assertTrue(textOf(page.toPath()).contains(".artikel=" + to + "\r\n"), "Retry did not write the page");
         assertEquals(activatedOnDisk(), Collections.singletonList(to), "Retry did not write the setup");
@@ -1262,6 +1262,112 @@ public class testTheEditorsDoorsAskOverThem
         assertTrue(logged.contains(I18n.f("route.log.idsDroppedAtExit", pages.getPath()))
             && logged.contains(I18n.f("route.log.idsDroppedAtExit", setup.getPath())), "Exit Anyway did not log them: "
             + logged);
+    }
+
+    /**
+     * A held folder whose `config` is gone at exit has its setup named in the question too, and Retry once `config`
+     * is back writes the new id to the setup as well as the page (OB-579).
+     *
+     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, take a layout folder that is there for one with no setup
+     * (`store.isUsable()`); and this fails.
+     */
+    @Test
+    public void testAHeldFolderWithItsConfigGoneAtExitIsRetriedWithItsSetup() throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        String path = ui.localLayoutPath();
+        File config = new File(path, "config"), away = new File(path, "config-away");
+        List<Answering.Question> asked;
+
+        activate(id);
+        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
+
+        int to = aFreeLocalRouteId();
+
+        assertTrue(config.renameTo(away), "precondition: the folder could not be taken out of reach");
+        try
+        {
+            whileHeld(path, () -> model.changeRouteId(name, to));
+            Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
+            asked = atExit(message ->
+            {
+                if (!away.renameTo(config)) return Answering.press(I18n.t("ui.exitAnyway"));
+                return Answering.press(I18n.t("ui.exitSaveRetry"));
+            });
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
+            if (away.exists()) assertTrue(away.renameTo(config), "the folder could not be put back");
+        }
+
+        assertTrue(asked.size() == 1 && asked.get(0).message.contains(new File(path, "config/autonomy").getPath()),
+            "the exit did not ask once, naming the setup: " + messagesOf(asked));
+        assertTrue(textOf(heldPage()).contains(".artikel=" + to + "\r\n"), "Retry did not write the page");
+        assertEquals(activatedOnDisk(), Collections.singletonList(to), "Retry did not write the setup");
+    }
+
+    /**
+     * The note a crash left with the editor open, put back as the setup is built after a held folder reads, takes the
+     * held renumber too: memory and disk keep the new id (OB-579).
+     *
+     * MUTATION: leave out the note's rewrite in `AutonomyCompanionStore.load()`, and this fails.
+     */
+    @Test
+    public void testACrashNotePutBackAfterAHeldRenumberKeepsTheNewId() throws Exception
+    {
+        crashNotePutBackKeepsTheNewId(true);
+    }
+
+    /**
+     * The same with the folder not held: the renumber rewrites the note, which is put back with the new id once
+     * (OB-579).
+     *
+     * MUTATION: leave out the note's rewrite in `AutonomyCompanionStore.routeRenumbered`, and this fails.
+     */
+    @Test
+    public void testACrashNotePutBackAfterARenumberKeepsTheNewId() throws Exception
+    {
+        crashNotePutBackKeepsTheNewId(false);
+    }
+
+    /** A pre-edit note on disk, Change Route ID with no setup built (`held` or not), the folder read, a setup built. */
+    private void crashNotePutBackKeepsTheNewId(boolean held) throws Exception
+    {
+        int id = aRoutedSquareId();
+        String name = model.getRoute(id).getName();
+        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+
+        activate(id);
+        assertTrue(Components.onTheEventThread(() -> ui.getAutonomySession().getStore()
+            .rememberBeforeEdit(ui.getAutonomySession().getStore().snapshotSetup())), "precondition: the note");
+
+        int to = aFreeLocalRouteId();
+
+        try
+        {
+            if (held) whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
+            else Components.onTheEventThread(() ->
+            {
+                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                return model.changeRouteId(name, to);
+            });
+            askedAsItReads(1, 3000);
+            Components.onTheEventThread(() ->
+            {
+                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                return null;
+            });
+
+            assertEquals(activatedInTheSession(), Collections.singletonList(to), "the setup built since");
+            assertFalse(note.isFile(), "precondition: the note was not put back");
+            assertEquals(activatedOnDisk(), Collections.singletonList(to), "the setup on disk");
+        }
+        finally
+        {
+            note.delete();
+        }
     }
 
     private static List<String> messagesOf(List<Answering.Question> asked)
@@ -1390,7 +1496,7 @@ public class testTheEditorsDoorsAskOverThem
         {
             List<String> asked = askedAsItReads(1, PATIENCE_MS);
 
-            assertTrue(asked.size() == 1 && asked.get(0).contains(I18n.f("route.ui.idNotWritten", id, to))
+            assertTrue(asked.size() == 1 && asked.get(0).contains(I18n.f("route.ui.idNotWritten", to))
                 && asked.get(0).contains(heldPage().toFile().getPath()),
                 "the read did not say the page held open kept " + id + ": " + asked);
         }

@@ -762,7 +762,7 @@ public class AutonomyCompanionStore
         if (!exists())
         {
             // A folder that reads with no setup owes it nothing
-            if (isUsable()) lacking.folders.remove(folder());
+            if (isUsable() && new File(layoutFolder, "config").isDirectory()) lacking.folders.remove(folder());
             clear();
             return;
         }
@@ -850,6 +850,16 @@ public class AutonomyCompanionStore
                     else repairLocomotiveIn(c.getValue(), r[0], r[1]);
                 }
             }
+            // The pre-edit note was out of reach with its folder, so it owes the same, once
+            if (owed != null) rewriteTheUnfinishedEditNote(note ->
+            {
+                for (String[] r : owed)
+                {
+                    if (r.length > 2) renumberRouteInSetup(note, Integer.parseInt(r[0]), Integer.parseInt(r[1]));
+                    else repairLocomotiveInSetup(note, r[0], r[1]);
+                }
+                return true;
+            });
         }
         catch (RuntimeException e)
         {
@@ -1341,8 +1351,9 @@ public class AutonomyCompanionStore
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
-            if (store.isUsable()) store.lacking.folders.remove(store.folder());
-            if (store.isUsable() || held != null && held.isEmpty()) return false;
+            boolean noSetup = new File(layoutFolder, "config").isDirectory();
+            if (noSetup) store.lacking.folders.remove(store.folder());
+            if (noSetup || held != null && held.isEmpty()) return false;
             throw new NotWritten(held != null ? held : Collections.singletonList(layoutFolder.getPath()),
                 new IOException(I18n.t(ERROR_NOT_LOCAL)));
         }

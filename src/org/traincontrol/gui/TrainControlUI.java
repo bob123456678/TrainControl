@@ -2735,7 +2735,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // Posted: a held folder's payment calls inside the layout's lock
         SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
-            org.traincontrol.gui.widgets.DetailsArea.message(I18n.f("route.ui.idNotWritten", from, to), files),
+            org.traincontrol.gui.widgets.DetailsArea.message(I18n.f("route.ui.idNotWritten", to), files),
             UIManager.getString("OptionPane.messageDialogTitle"), JOptionPane.WARNING_MESSAGE));
     }
 
