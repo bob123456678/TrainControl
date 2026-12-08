@@ -16018,6 +16018,38 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
+    /** Why Force End Autonomy is grayed, or null: Adam, "Power must be off." */
+    String whyAutonomyCannotBeForceEnded()
+    {
+        return this.model.getPowerState() ? I18n.t("autosetup.ui.tooltipForceEndPowerOn") : null;
+    }
+    /**
+     * Force End Autonomy (FR-330): asked first, then the run is stopped as Graceful Stop stops it and ended at once,
+     * each train under way recorded at its next station.  A run that ended while it asked is left as it ended.
+     */
+    void forceEndAutonomy()
+    {
+        if (JOptionPane.showOptionDialog(this, I18n.t("autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"),
+            JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) != 0) return;
+        final Layout railway = this.model.getAutoLayoutIfLoaded();
+        if (railway == null || !isAutonomyBusy()) return;
+        final String why = whyAutonomyCannotBeForceEnded();
+        if (why != null)
+        {
+            JOptionPane.showMessageDialog(this, why);
+            return;
+        }
+        // Graceful Stop first, so its flag is up before any train is recorded and its worker gives Start back.
+        try
+        {
+            requestStopAutonomy();
+        }
+        catch (Exception stopping)
+        {
+            // A stop already under way, or a hand send: their own workers give the buttons back.
+        }
+        railway.endTheRunNow();
+    }
     
     /**
      * Asks a yes/no question on the event thread and waits, for worker threads that cannot go on until it is answered.

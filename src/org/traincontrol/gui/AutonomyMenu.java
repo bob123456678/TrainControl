@@ -159,6 +159,16 @@ public class AutonomyMenu extends JMenu
         guardWhileRunning();
 
         guardWhileEditing();
+        // Force End Autonomy (FR-330), last and red, only while autonomy is busy, and after both guards: it saves and
+        // rebuilds nothing.  Grayed with the reason while the track power is on.
+        if (!ui.isAutonomyBusy()) return;
+        String why = ui.whyAutonomyCannotBeForceEnded();
+        JMenuItem end = item(I18n.t("autosetup.ui.menuForceEndAutonomy"), ui::forceEndAutonomy);
+        end.setForeground(new java.awt.Color(204, 0, 0));
+        end.setEnabled(why == null);
+        end.setToolTipText(why);
+        addSeparator();
+        add(end);
     }
 
     /**
