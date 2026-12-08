@@ -608,11 +608,9 @@ public class testThePlaceDoorsKeepTheHeading
 
             if ("Remove".equals(door))
             {
-                final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, mainB);
-                final String label = I18n.f("layout.ui.menuRemoveLocomotive", HIS_TRAIN);
-                final javax.swing.JMenuItem remove = Components.onTheEventThread(() -> itemNamed(menu, label));
+                final javax.swing.JMenuItem remove = menuItem(mainB, I18n.f("layout.ui.menuRemoveLocomotive", HIS_TRAIN));
 
-                assertNotNull(remove, "the right-click menu on BottomMainB has no " + label + " item");
+                assertNotNull(remove, "the right-click menu on BottomMainB has no Remove");
 
                 SwingUtilities.invokeAndWait(remove::doClick);
 
@@ -665,12 +663,7 @@ public class testThePlaceDoorsKeepTheHeading
         }
         else
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                Point was = railway().getLocomotiveLocation(train);
-
-                if (was != null) railway().moveLocomotive(null, was.getName(), false);
-            });
+            SwingUtilities.invokeAndWait(() -> lift());
         }
 
         final Layout railway = railway();
@@ -710,9 +703,7 @@ public class testThePlaceDoorsKeepTheHeading
         }
         else
         {
-            final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
-            final String label = I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN);
-            final javax.swing.JMenuItem place = Components.onTheEventThread(() -> itemNamed(menu, label));
+            final javax.swing.JMenuItem place = menuItem(square, I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN));
 
             if (place == null) return null;
 
@@ -841,11 +832,9 @@ public class testThePlaceDoorsKeepTheHeading
     /** Right-clicks the square on the track diagram and chooses Place (the active train), as the steps do. */
     private static void placeByRightClick(TileKey square) throws Exception
     {
-        final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
-
         final String label = I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN);
 
-        final javax.swing.JMenuItem[] place = {support.Components.onTheEventThread(() -> itemNamed(menu, label))};
+        final javax.swing.JMenuItem[] place = {menuItem(square, label)};
 
         assertNotNull(place[0], "the right-click menu on " + name(square) + " has no " + label + " item");
 
@@ -863,6 +852,14 @@ public class testThePlaceDoorsKeepTheHeading
 
         assertTrue(standsOn(square), "the right-click Place did not put " + HIS_TRAIN + " on " + name(square)
             + "; showing: " + showing());
+    }
+
+    /** The item of this label on the square's right-click menu on the track diagram, or null. */
+    private static javax.swing.JMenuItem menuItem(TileKey square, String label) throws Exception
+    {
+        final javax.swing.JPopupMenu menu = support.StationDoors.diagramMenu(ui, square);
+
+        return Components.onTheEventThread(() -> itemNamed(menu, label));
     }
 
     /** Which way the diagram's Change Direction on this square says the train there faces (FR-181). */
@@ -989,9 +986,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         SwingUtilities.invokeAndWait(() ->
         {
-            Point was = railway().getLocomotiveLocation(train);
-
-            if (was != null) railway().moveLocomotive(null, was.getName(), false);
+            lift();
 
             railway().moveLocomotive(HIS_TRAIN, onto, false, true);
         });
@@ -999,6 +994,14 @@ public class testThePlaceDoorsKeepTheHeading
         Components.drain(1);
 
         assertTrue(standsOn(square), "precondition: " + HIS_TRAIN + " could not be stood on " + onto);
+    }
+
+    /** Takes his train off the railway, on the event thread. */
+    private static void lift()
+    {
+        Point was = railway().getLocomotiveLocation(train);
+
+        if (was != null) railway().moveLocomotive(null, was.getName(), false);
     }
 
     private static boolean standsOn(TileKey square)
