@@ -599,7 +599,7 @@ public final class AutonomyLifecycle
             {
                 boolean named = session.getStore().routeRenumbered(from, to);
                 if (session.getStore().didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING,
-                    "autosetup.log.noteRepairFailed");
+                    "autosetup.log.noteRouteRepairFailed", from, to);
                 if (named) session.getStore().save();
             }
             // No session: the files, without building one (OB-062)

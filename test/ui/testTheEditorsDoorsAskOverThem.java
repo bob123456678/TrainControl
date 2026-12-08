@@ -98,12 +98,6 @@ public class testTheEditorsDoorsAskOverThem
 
                 Components.onTheEventThread(() ->
                 {
-                    // Its start-up raise can fire once it is closed, and this listener moves every window, the next
-                    // method's route editor included, off top under that method's own raised window
-                    for (java.beans.PropertyChangeListener l : closing.getPropertyChangeListeners("alwaysOnTop"))
-                    {
-                        closing.removePropertyChangeListener("alwaysOnTop", l);
-                    }
                     closing.dispose();
 
                     return null;
@@ -782,11 +776,11 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
-     * With the autonomy editor open, Change Route ID that cannot rewrite the pre-edit note logs so, once: a later one
-     * that rewrites it logs nothing (OB-579).
+     * With the autonomy editor open, Change Route ID that cannot rewrite the pre-edit note logs so once, naming the
+     * route ids: a later one that rewrites it logs nothing (OB-579).
      *
-     * MUTATION: leave out the note check in `AutonomyLifecycle.repairAutonomyRoute`, or let `didTheNoteRepairFail`
-     * keep its flag, and this fails.
+     * MUTATION: leave out the note check in `AutonomyLifecycle.repairAutonomyRoute` or log the locomotive key there, or
+     * let `didTheNoteRepairFail` keep its flag, and this fails.
      */
     @Test
     public void testChangeRouteIdThatCannotRewriteThePreEditNoteLogsItOnce() throws Exception
@@ -799,23 +793,29 @@ public class testTheEditorsDoorsAskOverThem
 
         String name = model.getRoute(id).getName();
         File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+        int to = aFreeLocalRouteId(), last;
 
         assertTrue(note.isFile() && note.setReadOnly(), "precondition: no pre-edit note to make read-only");
         try (AutoCloseable tap = logInto(logged))
         {
-            renumber(name, aFreeLocalRouteId());
+            renumber(name, to);
             assertTrue(note.setWritable(true), "precondition: the note could not be made writable");
             // Another line between, as the log drops a repeat of its last line
             model.log("the note is writable again");
-            renumber(name, aFreeLocalRouteId());
+            renumber(name, last = aFreeLocalRouteId());
         }
         finally
         {
             note.setWritable(true);
         }
 
-        assertEquals(Collections.frequency(logged, I18n.f("autosetup.log.noteRepairFailed")), 1,
-            "the note's missed rewrite was not logged once: " + logged);
+        List<String> said = new ArrayList<>(logged);
+
+        said.retainAll(Arrays.asList(I18n.f("autosetup.log.noteRepairFailed"),
+            I18n.f("autosetup.log.noteRouteRepairFailed", id, to),
+            I18n.f("autosetup.log.noteRouteRepairFailed", to, last)));
+        assertEquals(said, Collections.singletonList(I18n.f("autosetup.log.noteRouteRepairFailed", id, to)),
+            "the note's missed rewrite was not logged once, as a route's: " + logged);
     }
 
     /**
