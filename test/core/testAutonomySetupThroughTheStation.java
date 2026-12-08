@@ -521,6 +521,38 @@ public class testAutonomySetupThroughTheStation
         assertTrue(setup.homeEveryPlacedTrain() >= 0);
     }
 
+    /**
+     * A configuration made, renamed and deleted through the setup is on disk at once, as the Autonomy tab's are: a setup
+     * read again from the folder lists it, under its new name, then not at all.
+     *
+     * MUTATION: in `AutonomySetup.copyConfiguration`, skip `s.save()` and the reload lists no copy.
+     */
+    @Test
+    public void testAConfigurationIsOnDiskAtOnce() throws Exception
+    {
+        AutonomySetup setup = station.getAutonomySetup();
+        String inUse = setup.getActiveConfiguration();
+
+        setup.saveConfigurationAs("API copy");
+
+        try
+        {
+            assertTrue(station.getAutonomySetup().getConfigurationNames().contains("API copy"), "the copy is not saved");
+            station.getAutonomySetup().renameConfiguration("API copy", "API night");
+            assertTrue(station.getAutonomySetup().getConfigurationNames().contains("API night"), "the rename is not saved");
+        }
+        finally
+        {
+            AutonomySetup back = station.getAutonomySetup();
+            for (String name : back.getConfigurationNames()) if (name.startsWith("API ")) back.deleteConfiguration(name);
+        }
+
+        AutonomySetup again = station.getAutonomySetup();
+
+        assertFalse(again.getConfigurationNames().contains("API night"), "the delete is not saved");
+        assertEquals(again.getActiveConfiguration(), inUse, "the configuration in use did not come back");
+    }
+
     /** Each Station Settings row, by its label key or section mark, then the facade's getter and setter, and others. */
     private static final String[] ROWS = {
         "autosetup.ui.stationTurning getMayTurn setTurning",
@@ -547,14 +579,15 @@ public class testAutonomySetupThroughTheStation
     private static final Set<String> LATER_ON_THE_TAB = new LinkedHashSet<>();
 
     /** What 3.1.7 adds, listed so it is visible rather than silently missing. */
-    static final List<String> FOR_3_1_7 = Arrays.asList("configurations (create, rename, delete, import, export, active)",
+    static final List<String> FOR_3_1_7 = Arrays.asList("configurations (import, choosing the one in use)",
         "Mass Assign Lengths and Clear Locomotives", "link names, portals and pairing", "One-Way Run",
         "timetable editing", "pausing locomotives", "run direction (Depart)");
 
     /** The editor's tools the facade has, beside the rows: captions, pages and the bulk tools. */
     private static final String[] TOOLS = {"Station hasCaption showCaption removeCaptions",
         "AutonomySetup getPageNames isPageEnabled setPageEnabled allowEveryPath clearEveryTrackLength "
-            + "clearEveryMaxTrainLength clearEveryHome homeEveryPlacedTrain"};
+            + "clearEveryMaxTrainLength clearEveryHome homeEveryPlacedTrain getConfigurationNames getActiveConfiguration "
+            + "newConfiguration saveConfigurationAs renameConfiguration deleteConfiguration exportConfiguration"};
 
     private static Set<String> named(Class<?> type)
     {

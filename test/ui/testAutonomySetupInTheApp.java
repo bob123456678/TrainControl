@@ -98,6 +98,32 @@ public class testAutonomySetupInTheApp
         assertEquals(model.getAutonomySetup().station("BottomMainC").getMaxTrainLength(), 30);
     }
 
+    /**
+     * Renaming the configuration the window runs through the setup leaves the window running it under the new name, as
+     * the Autonomy tab's Rename does, so its next fold and save go to the renamed file.
+     *
+     * MUTATION: in `MarklinControlStation.SetupHost.configurationRenamed`, do nothing and the window keeps the old name.
+     */
+    @Test(timeOut = 120000)
+    public void testARenameOfTheRunningConfigurationIsTheWindows() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        String running = ui.getActiveDiagramConfiguration();
+
+        assertNotNull(running, "precondition: the window runs a configuration");
+        setup.renameConfiguration(running, running + " by API");
+
+        try
+        {
+            assertEquals(ui.getActiveDiagramConfiguration(), running + " by API", "the window kept the old name");
+            assertEquals(setup.getActiveConfiguration(), running + " by API");
+        }
+        finally
+        {
+            setup.renameConfiguration(running + " by API", running);
+        }
+    }
+
     /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */
     private static void builtThenSlid(int percent) throws Exception
     {

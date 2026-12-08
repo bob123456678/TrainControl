@@ -30,6 +30,8 @@ public class testAutonomySetup
         int folds;
         int writes;
         boolean insideWrite;
+        String runs;
+        final java.util.List<String> told = new java.util.ArrayList<>();
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
         @Override
@@ -78,6 +80,24 @@ public class testAutonomySetup
         public org.traincontrol.model.ViewListener model()
         {
             return null;
+        }
+
+        @Override
+        public String runningConfiguration()
+        {
+            return runs;
+        }
+
+        @Override
+        public void configurationRenamed(String from, String to)
+        {
+            told.add("renamed " + from + " " + to);
+        }
+
+        @Override
+        public void configurationDeleted()
+        {
+            told.add("deleted");
         }
 
         @Override
@@ -488,9 +508,93 @@ public class testAutonomySetup
             refused(setup::clearEveryMaxTrainLength, IllegalStateException.class, why);
             refused(setup::clearEveryHome, IllegalStateException.class, why);
             refused(setup::homeEveryPlacedTrain, IllegalStateException.class, why);
+            refused(() -> configure(() -> setup.newConfiguration("Spare")), IllegalStateException.class, why);
+            refused(() -> configure(() -> setup.saveConfigurationAs("Spare")), IllegalStateException.class, why);
+            refused(() -> configure(() -> setup.renameConfiguration("Main", "Spare")), IllegalStateException.class, why);
+            refused(() -> configure(() -> setup.deleteConfiguration("Main")), IllegalStateException.class, why);
+            assertEquals(setup.getConfigurationNames(), Collections.singletonList("Main"));
 
             assertEquals(station.getName(), "Ashby", "reading works, and nothing was written");
         }
+    }
+
+    private interface Step
+    {
+        void run() throws Exception;
+    }
+
+    private static void configure(Step step)
+    {
+        try
+        {
+            step.run();
+        }
+        catch (RuntimeException e)
+        {
+            throw e;
+        }
+        catch (Exception e)
+        {
+            throw new IllegalStateException("not a refusal: " + e, e);
+        }
+    }
+
+    /**
+     * The Autonomy tab's configuration steps: New and Save As copy the one in use, which a running configuration stays
+     * and none running makes the copy; a name in use, a blank name and an unknown configuration are refused with the
+     * tab's sentences; the window is told of a rename, and of a delete that leaves it nothing to save into.
+     *
+     * MUTATION: in `AutonomySetup.renameConfiguration`, drop `host.configurationRenamed` and the window is not told.
+     */
+    @Test
+    public void testTheConfigurationStepsAreTheTabs() throws Exception
+    {
+        host.runs = "Main";
+        setup.newConfiguration(" Spare ");
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Spare"));
+        assertEquals(setup.getActiveConfiguration(), "Main", "a copy took the place of the running configuration");
+
+        refused(() -> configure(() -> setup.saveConfigurationAs("Spare ")), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorNameInUse", "Spare"));
+        refused(() -> configure(() -> setup.newConfiguration(" ")), IllegalArgumentException.class,
+            I18n.t("autosetup.api.errorConfigurationNameEmpty"));
+        refused(() -> configure(() -> setup.renameConfiguration("Nowhere", "Night")), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
+
+        setup.renameConfiguration("Spare", "Night");
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"));
+        assertEquals(host.told, Collections.singletonList("renamed Spare Night"));
+
+        setup.deleteConfiguration("Night");
+        assertEquals(host.told.size(), 1, "the window was told of a delete that left its railway something");
+
+        host.runs = null;
+        setup.saveConfigurationAs("Copy");
+        assertEquals(setup.getActiveConfiguration(), "Copy", "with none running, the copy is not the one in use");
+        setup.deleteConfiguration("Copy");
+        setup.deleteConfiguration("Main");
+        assertTrue(setup.getConfigurationNames().isEmpty());
+        assertEquals(host.told.get(host.told.size() - 1), "deleted", "the last delete was not told");
+    }
+
+    /**
+     * Export writes the bundle the tab's Export writes, which Import reads back as a configuration.
+     *
+     * MUTATION: in `AutonomySetup.exportConfiguration`, write `getConfiguration` instead of `exportBundle` and the
+     * file is no bundle.
+     */
+    @Test
+    public void testExportWritesWhatImportReads() throws Exception
+    {
+        File out = Files.createTempFile("fr327", ".json").toFile();
+        out.deleteOnExit();
+        setup.exportConfiguration("Main", out);
+
+        org.json.JSONObject file = new org.json.JSONObject(new String(Files.readAllBytes(out.toPath()), "UTF-8"));
+
+        assertEquals(AutonomySession.detectImportFormat(file), AutonomySession.ImportFormat.BUNDLE);
+        refused(() -> configure(() -> setup.exportConfiguration("Nowhere", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
     }
 
     /**

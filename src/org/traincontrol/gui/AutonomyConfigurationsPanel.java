@@ -884,7 +884,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // Only a name collision is reported as one: initialize() also SAVES, so a full disk is not a name in use.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name, String.valueOf(e.getMessage())));
+            JOptionPane.showMessageDialog(ui,
+                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
 
@@ -1085,7 +1086,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A COLLISION IS NOT AN UNREADABLE FILE: the store reports its refusals as message keys, and the one an
             // import can hit is a name sharing another configuration's file; say that.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui, AutonomyCompanionStore.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
         }
 
@@ -1099,30 +1100,6 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             if (ui.getModel() != null) ui.getModel().log(line);
         }
-    }
-
-    /**
-     * What to tell somebody whose configuration name the store refused, or `otherwise` for any other failure.  The
-     * store reports its refusals as message keys (a name another configuration HAS, or one that would be saved in
-     * another's FILE: "Night_ Yard" beside "Night: Yard"), translated here for the five doors that take a name.
-     *
-     * @param e what was thrown
-     * @param name the name that was typed, or null
-     * @param otherwise what to say for anything else
-     * @return the sentence
-     */
-    private static String nameRefused(Exception e, String name, String otherwise)
-    {
-        String typed = name == null ? "" : name.trim();
-
-        if (e instanceof AutonomyCompanionStore.NameSharesAFile)
-        {
-            return I18n.f("autosetup.ui.errorNameSharesAFile", typed,
-                ((AutonomyCompanionStore.NameSharesAFile) e).getSharedWith());
-        }
-
-        return AutonomyCompanionStore.ERROR_NAME_IN_USE.equals(e.getMessage())
-            ? I18n.f("autosetup.ui.errorNameInUse", typed) : otherwise;
     }
 
     /** A blank line between two paragraphs of a dialog: "\n", which a text area breaks at, not the system's ending. */
@@ -1316,7 +1293,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A NAME IN USE IS NOT AN UNREADABLE FILE: a configuration file of that name already sits beside
             // the setup, under another name that shares its file.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui, AutonomyCompanionStore.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
 
             return;
@@ -1623,7 +1600,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // As in initialize: a collision is a collision, and anything else is reported as itself
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name, String.valueOf(e.getMessage())));
+            JOptionPane.showMessageDialog(ui,
+                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
 
@@ -1664,7 +1642,8 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // The store reports its refusals as message KEYS, translated here rather than shown raw.
-            JOptionPane.showMessageDialog(ui, nameRefused(e, name, String.valueOf(e.getMessage())));
+            JOptionPane.showMessageDialog(ui,
+                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
         }
 
         refresh();

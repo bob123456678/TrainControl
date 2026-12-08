@@ -1,7 +1,10 @@
 package org.traincontrol.automationui;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -13,6 +16,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
@@ -57,6 +61,27 @@ public final class AutonomySetup
 
         /** The control station, for its accessory list and its log; null where there is none. */
         ViewListener model();
+
+        /** Before a configuration is copied or exported: the window folds its railway into the one it runs. */
+        default void captureRunningLayout()
+        {
+        }
+
+        /** The configuration the window runs, or null; null without a window. */
+        default String runningConfiguration()
+        {
+            return null;
+        }
+
+        /** After a rename: the window follows the name of the configuration it runs. */
+        default void configurationRenamed(String from, String to)
+        {
+        }
+
+        /** After a delete leaves the window's railway nothing to save into: the window lets it go. */
+        default void configurationDeleted()
+        {
+        }
 
         /** Runs a read or write of the session and answers it: with a window, on its event thread (directly when already there). */
         default <T> T write(Supplier<T> task)
@@ -641,6 +666,126 @@ public final class AutonomySetup
     public int homeEveryPlacedTrain()
     {
         return answer(AutonomySession::homeEveryPlacedTrain);
+    }
+
+    /** @return the configurations, as the Autonomy tab lists them */
+    public List<String> getConfigurationNames()
+    {
+        return read(s -> new ArrayList<>(s.getStore().getConfigurationNames()));
+    }
+
+    /** @return the configuration in use, which the other calls change and the next start loads */
+    public String getActiveConfiguration()
+    {
+        return read(s -> s.getStore().getActiveConfiguration());
+    }
+
+    /** A step of the Autonomy tab's configuration list, which saves at once. */
+    private interface Configure
+    {
+        void on(AutonomySession s) throws IOException;
+    }
+
+    /** Runs `write` as `edit` does; a name the store refuses is its sentence, `named` the name typed. */
+    private void configure(String named, Configure write) throws IOException
+    {
+        try
+        {
+            edit(s ->
+            {
+                try
+                {
+                    write.on(s);
+                }
+                catch (IOException e)
+                {
+                    refuse(AutonomyCompanionStore.nameRefused(e, named, null));
+                    throw new UncheckedIOException(e);
+                }
+            });
+        }
+        catch (UncheckedIOException e)
+        {
+            throw e.getCause();
+        }
+    }
+
+    private static String named(String name)
+    {
+        String typed = name == null ? "" : name.trim();
+        refuse(typed.isEmpty() ? I18n.t("autosetup.api.errorConfigurationNameEmpty") : null);
+        return typed;
+    }
+
+    private static void known(AutonomySession s, String name)
+    {
+        boolean listed = s.getStore().getConfigurationNames().contains(name);
+        refuse(listed ? null : I18n.f("autosetup.api.errorNoSuchConfiguration", name));
+    }
+
+    /** New Configuration: the one in use without its trains or timetable, saved at once; a name in use is refused. */
+    public void newConfiguration(String name) throws IOException
+    {
+        copyConfiguration(named(name), false);
+    }
+
+    /** Save As: a copy of the one in use with its trains and timetable, saved at once; a name in use is refused. */
+    public void saveConfigurationAs(String name) throws IOException
+    {
+        copyConfiguration(named(name), true);
+    }
+
+    /** As the tab's copy: the window's running configuration stays in use; with none running, the copy is. */
+    private void copyConfiguration(String name, boolean withTrains) throws IOException
+    {
+        configure(name, s ->
+        {
+            host.captureRunningLayout();
+            String from = s.getStore().getActiveConfiguration();
+            s.getStore().createConfiguration(name, from, withTrains || from == null);
+            String inUse = host.runningConfiguration();
+            s.getStore().setActiveConfiguration(inUse != null ? inUse : name);
+            s.save();
+        });
+    }
+
+    /** Renames a configuration and saves at once, as the Autonomy tab's Rename; a name in use is refused. */
+    public void renameConfiguration(String from, String to) throws IOException
+    {
+        String typed = named(to);
+        configure(typed, s ->
+        {
+            known(s, from);
+            s.getStore().renameConfiguration(from, typed);
+            s.save();
+            host.configurationRenamed(from, typed);
+        });
+    }
+
+    /** Deletes a configuration and saves at once, as the Autonomy tab's Delete; the last one may go too. */
+    public void deleteConfiguration(String name) throws IOException
+    {
+        configure(name, s ->
+        {
+            known(s, name);
+            boolean wasRunning = name.equals(host.runningConfiguration());
+            s.getStore().deleteConfiguration(name);
+            s.save();
+            boolean none = s.getStore().getConfigurationNames().isEmpty();
+            if (none || wasRunning && host.runningConfiguration() != null) host.configurationDeleted();
+        });
+    }
+
+    /** Writes a configuration with the track decisions it uses to a file Import takes, as the Autonomy tab's Export. */
+    public void exportConfiguration(String name, File file) throws IOException
+    {
+        JSONObject bundle = answer(s ->
+        {
+            known(s, name);
+            host.captureRunningLayout();
+            return s.getStore().exportBundle(name);
+        });
+        Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
     }
 
     private Object global(String key)

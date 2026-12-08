@@ -1,5 +1,6 @@
 package examples;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.automationui.AutonomySetup;
@@ -8,7 +9,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 
 /**
  * Changes the autonomy setup the editor uses: a station's settings, two of the Autonomy tab's settings, a station's
- * name, a page and one of the editor's bulk tools, then saves.
+ * name, a page and the editor's bulk tools, then saves; then copies, renames, exports and deletes a configuration.
  *
  * The station names are the ones the autonomy editor shows for your layout; "BottomMainC" is a station of the sample
  * layout the examples test runs on.  The setup is read from the local layout folder the station loaded its pages from.
@@ -88,6 +89,17 @@ public final class ConfigureAutonomy
             + ", homes from placed trains: " + again.homeEveryPlacedTrain() + ", lengths cleared: "
             + again.clearEveryTrackLength());
         again.save();
+
+        // The Autonomy tab's configurations: each step is saved at once.  With no window running one, a copy is the
+        // one in use until it is deleted.
+        again.saveConfigurationAs("Weekend");
+        again.renameConfiguration("Weekend", "Sunday");
+        File file = File.createTempFile("Sunday", ".json");
+        again.exportConfiguration("Sunday", file);
+        said.add("in use: " + again.getActiveConfiguration() + ", exported: " + (file.length() > 0));
+        again.deleteConfiguration("Sunday");
+        said.add("configurations: " + again.getConfigurationNames());
+        file.delete();
 
         return said;
     }
