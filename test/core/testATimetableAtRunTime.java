@@ -408,8 +408,8 @@ public class testATimetableAtRunTime
     @Test(timeOut = 150000)
     public void testEveryLaterEntryRunsWhenAnEarlierEntrysTrainIsDeleted() throws Exception
     {
-        Locomotive gone = scenario.newTrain("Deleted earlier", 2312);
         String branch = fromTheBranch();
+        Locomotive gone = scenario.newTrain("Deleted earlier", 2312);
 
         // The gap holds the loop on the second entry while the first train arrives and is deleted.
         Layout railway = saved(entry(gone.getName(), 0, "BranchPlatform", branch),

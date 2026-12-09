@@ -503,6 +503,7 @@ Tab icons provided by Freepik.
         - Automation API
             - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
             - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or chose `Stop Using Autonomy`.
+            - Fixed a bug where `Execute Timetable` could skip an entry and kept running until stopped by hand when a program that uses the Java API deleted a locomotive in the timetable while it ran.
     - Notes
         - If you go back to 3.1.6 or older after `Force End Autonomy...` ended a timetable, executing that timetable again there can run some entries a second time: those that had run after an entry whose train had not yet set off.
         - For developers: some public methods that were never part of the documented Java API changed, so Java code that used them must be updated: `TrainControlUI.aTrainNotAtItsStart(Layout)` is now `Layout.aTrainNotAtItsStart()`, `Layout.claimRun` is now `claimTheRun`, `AutonomySetup.Host`'s `editorOpen()` and `saved()` are replaced by `whyAnEditHoldsTheSetup()` and `saved(Set)`, `View` and `ViewListener` have new methods, and `AutonomySession.setGuards` and `whyNotThisNumber` and `StationPreset.may` and `must` are no longer public.
