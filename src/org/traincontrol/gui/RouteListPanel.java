@@ -36,7 +36,7 @@ import org.traincontrol.util.Util;
 public final class RouteListPanel
 {
     /** What the list asks of the main window; its widgets and route fields stay on `TrainControlUI` (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         javax.swing.JFileChooser getFileChooser(int type, String extension);
@@ -49,7 +49,7 @@ public final class RouteListPanel
     }
     private final TrainControlUI ui;
 
-    RouteListPanel(TrainControlUI ui)
+    public RouteListPanel(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -157,7 +157,7 @@ public final class RouteListPanel
     }
 
     /** `known` is the accessory and reason key when the caller already has them; null to ask the route itself. */
-    TrainControlUI.RouteConflict askAboutRouteConflict(MarklinRoute route, java.awt.Component over, String[] known)
+    public TrainControlUI.RouteConflict askAboutRouteConflict(MarklinRoute route, java.awt.Component over, String[] known)
     {
         if (route == null) return TrainControlUI.RouteConflict.REFUSED;
 
@@ -295,7 +295,7 @@ public final class RouteListPanel
     }
 
     /** Add Route and Routes > New Route...: the route editor on a new route, offered the first free "Route n". */
-    void addRoute()
+    public void addRoute()
     {
         new Thread(() ->
         {
@@ -385,7 +385,7 @@ public final class RouteListPanel
     /**
      * Asks for a search string, then enables or disables every route whose name matches.
      */
-    void BulkEnableOrDisable(boolean enable)
+    public void BulkEnableOrDisable(boolean enable)
     {
         // The question is asked on the event thread: a modal JOptionPane raised inside `new Thread(...)` pumps events
         // from a thread Swing does not expect and can come up behind the window or not at all.  The thread below stays
@@ -621,7 +621,7 @@ public final class RouteListPanel
      * whole cell opens the route's editor and asks nothing (FR-140, FR-164).  `TrainControlUI.RouteListMouseClicked`'s
      * body.
      */
-    void RouteListMouseClicked(MouseEvent evt)
+    public void RouteListMouseClicked(MouseEvent evt)
     {
         // Three answers, one for each way of clicking a route (FR-043, MT-217; Adam: "if play button is hit, route
         // executes without confirming.  If route is left-clicked elsewhere, pop up the confirmation first.  If
@@ -681,7 +681,7 @@ public final class RouteListPanel
     }
 
     /** Whether the route list opens a route's editor rather than running it: the power is off (FR-140, FR-164). */
-    boolean routeListEditsRoutes()
+    public boolean routeListEditsRoutes()
     {
         return this.ui.getModel() != null && !this.ui.getModel().getPowerState();
     }
@@ -691,7 +691,7 @@ public final class RouteListPanel
      * cell's own rectangle, as the renderer paints it at the right-hand end, not from anything the renderer remembers:
      * it is one component reused for every cell, so it would answer for whichever cell was painted last.
      */
-    boolean isOverTheRoutePlayButton(MouseEvent evt)
+    public boolean isOverTheRoutePlayButton(MouseEvent evt)
     {
         int row = this.ui.routeList().rowAtPoint(evt.getPoint());
         int column = this.ui.routeList().columnAtPoint(evt.getPoint());
@@ -712,7 +712,7 @@ public final class RouteListPanel
      * Asks for a route by name and goes to it (FR-044): matched case-insensitively, and on a unique CONTAINS when
      * nothing matches exactly; ambiguity is never resolved by guessing (MT-218 asks).
      */
-    void findRoute()
+    public void findRoute()
     {
         String asked = JOptionPane.showInputDialog(this.ui, I18n.t("route.ui.promptFindRoute"),
             I18n.t("route.ui.menuFindRoute"), JOptionPane.PLAIN_MESSAGE);
@@ -781,7 +781,7 @@ public final class RouteListPanel
     }
 
     /** Forgets the found route, so the highlight does not outlive the question it answered. */
-    void clearFoundRoute()
+    public void clearFoundRoute()
     {
         if (this.ui.foundRoute == null) return;
 
@@ -792,7 +792,7 @@ public final class RouteListPanel
     /**
      * `TrainControlUI.routeNamedIn`'s body.
      */
-    static String routeNamedIn(List<String> names, String wanted)
+    public static String routeNamedIn(List<String> names, String wanted)
     {
         List<String> matches = TrainControlUI.routesMatchingIn(names, wanted);
 
@@ -862,7 +862,7 @@ public final class RouteListPanel
     }
 
     /** Routes > Import Routes: the file, the replace question, the re-arm question, then the import under BusyDialog. */
-    void importRoutes()
+    public void importRoutes()
     {
         // The chooser stays on the event thread (OB-137): a modal JFileChooser shown from another thread is painted
         // from two threads at once.  The slow half (parsing, the Central Station sync) runs off it under BusyDialog.

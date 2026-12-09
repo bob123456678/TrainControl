@@ -377,7 +377,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
     // How many columns to show in the route UI
-    static final int ROUTE_UI_COLS = 3;
+    public static final int ROUTE_UI_COLS = 3;
     
     // Keyboard colors
     // The teal the graph outlines a station with when its home locomotive is standing there, shared so
@@ -560,7 +560,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // source can tell another railway from the same one chosen again.  Null until the window has its model.
     private String railwaySource;
 
-    RouteEditorWindow routeEditor;
+    public RouteEditorWindow routeEditor;
 
     /** The Locomotive Settings window while it is open, or null (FR-048). */
     volatile LocomotiveSettingsWindow locomotiveSettings;
@@ -2172,7 +2172,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.routesMenu;
     }
 
-    JTabbedPane keyboardTab()
+    public JTabbedPane keyboardTab()
     {
         return this.KeyboardTab;
     }
@@ -16218,7 +16218,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_importRoutesMenuItemActionPerformed
 
     /** Routes > Import Routes, which the route list disables while the import runs. */
-    javax.swing.JMenuItem importRoutesMenuItem()
+    public javax.swing.JMenuItem importRoutesMenuItem()
     {
         return this.importRoutesMenuItem;
     }
@@ -17533,12 +17533,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.routeListPanel;
     }
 
-    javax.swing.JTable routeList()
+    public javax.swing.JTable routeList()
     {
         return this.RouteList;
     }
 
-    javax.swing.JPanel routePanel()
+    public javax.swing.JPanel routePanel()
     {
         return this.RoutePanel;
     }
@@ -18425,7 +18425,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * Routes whose play button is a spinner (FR-043), by name: the table is rebuilt constantly, so a cell's object is
      * not the one the run started against.  Written from route threads, read by the renderer on the event thread.
      */
-    final java.util.Set<String> routesExecuting =
+    public final java.util.Set<String> routesExecuting =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private final RouteRunningMarks routeMarks = new RouteRunningMarks(() -> this.RouteList,
@@ -18438,7 +18438,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** When each running route was marked, so the debug line can say how long it lasted. */
-    final java.util.Map<String, Long> startedRunningAt =
+    public final java.util.Map<String, Long> startedRunningAt =
         new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
@@ -18452,7 +18452,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * How long a pressed play button stays gray at least, in milliseconds: long enough to register as a state, short
      * enough not to gate firing several routes in a row.
      */
-    static final int ROUTE_MINIMUM_VISIBLE_MS = 600;
+    public static final int ROUTE_MINIMUM_VISIBLE_MS = 600;
 
     /**
      * Where the play button sits inside a cell; one answer for the renderer that draws it and the click that hits it,
@@ -18480,7 +18480,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * The route Find Route last landed on, highlighted until something else happens (FR-044).  A name rather than a
      * cell, because the table is rebuilt and re-sorted constantly.
      */
-    String foundRoute;
+    public String foundRoute;
 
     /**
      * Background of the route Find Route landed on: pale yellow, not selection blue, which would invite the next click
