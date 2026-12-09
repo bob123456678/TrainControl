@@ -398,13 +398,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // the locomotive list can say the same thing in the same color
     public static final Color COLOR_AT_HOME = new Color(0, 200, 210);
 
-    JCheckBoxMenuItem greyStationLabelsMenuItem;
+    public JCheckBoxMenuItem greyStationLabelsMenuItem;
 
     private JCheckBoxMenuItem showPageNumbersMenuItem;
 
     JMenuItem importLocsFromCSVMenuItem;
 
-    JCheckBoxMenuItem restrictionArrowsMenuItem;
+    public JCheckBoxMenuItem restrictionArrowsMenuItem;
 
     // Internal fields /////////////
     
@@ -2112,7 +2112,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Layouts > Edit/Add Pages..., in place of the hidden menu of that name. */
-    JMenuItem managePagesItem;
+    public JMenuItem managePagesItem;
 
     /** The autonomy menu, built in code as its items are rebuilt from the configurations on disk at each opening. */
     public AutonomyMenu autonomyMenu;
@@ -3075,7 +3075,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
 
-    final StationCaptionText stationCaptions = new StationCaptionText(this);
+    public final StationCaptionText stationCaptions = new StationCaptionText(this);
 
     public StationCaptionText stationCaptions()
     {
@@ -3616,7 +3616,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The diagram's keyboard gestures and the turns they write. */
-    final DiagramTrainKeys diagramLocGestures = new DiagramTrainKeys(this);
+    public final DiagramTrainKeys diagramLocGestures = new DiagramTrainKeys(this);
 
     public DiagramTrainKeys diagramLocGestures()
     {
@@ -3684,21 +3684,21 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Which side the train being placed came in by, decided before the drop, so a dismissed question changes nothing.
      */
-    String tailAtTheLanding;
+    public String tailAtTheLanding;
 
-    List<Edge> roadBeforeTheLanding;
+    public List<Edge> roadBeforeTheLanding;
 
-    String sideBeforeTheLanding;
+    public String sideBeforeTheLanding;
 
-    TileGraph.TileKey squareBeforeTheLanding;
+    public TileGraph.TileKey squareBeforeTheLanding;
 
     /**
      * Which way the train being placed will face on its landing square, worked out before the drag moves it.
      */
-    TilePorts.Side facingAtTheLanding;
+    public TilePorts.Side facingAtTheLanding;
 
     /** The operator's chosen facing; null where not asked, and the write then uses `facingAfterAPaste`. */
-    TilePorts.Side facingChosenAtTheLanding;
+    public TilePorts.Side facingChosenAtTheLanding;
 
     /**
      * The diagram squares a standing train is lying across, as of the last refresh.  Cached, as the diagram asks once
@@ -6704,7 +6704,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return result[0];
     }
 
-    JMenuItem exportDiagramItem;
+    public JMenuItem exportDiagramItem;
 
     public ExecutorService getTileImageLoader()
     {
@@ -6775,7 +6775,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** Which way each locomotive was last seen running, by name; only a CHANGE relates it to the facing. */
-    final Map<String, Boolean> lastSeenDirection = new ConcurrentHashMap<>();
+    public final Map<String, Boolean> lastSeenDirection = new ConcurrentHashMap<>();
 
     /** Turns held while a route alone held the setup, by locomotive name; a second change removes it.  EDT-written. */
     private final Set<String> turnsHeldByARoute = ConcurrentHashMap.newKeySet();
@@ -16485,7 +16485,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_rememberLocationMenuItemActionPerformed
 
     /** Preferences > Remember Window Locations, which the menu tips setting sits under. */
-    javax.swing.JMenuItem rememberLocationMenuItem()
+    public javax.swing.JMenuItem rememberLocationMenuItem()
     {
         return this.rememberLocationMenuItem;
     }
@@ -17568,7 +17568,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.LayoutList;
     }
 
-    javax.swing.JMenuItem initializeLocalLayoutMenuItem()
+    public javax.swing.JMenuItem initializeLocalLayoutMenuItem()
     {
         return this.initializeLocalLayoutMenuItem;
     }
@@ -17578,32 +17578,32 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.layoutMenu;
     }
 
-    javax.swing.JMenu interfaceMenu()
+    public javax.swing.JMenu interfaceMenu()
     {
         return this.interfaceMenu;
     }
 
-    javax.swing.JMenu autonomyToolbarMenu()
+    public javax.swing.JMenu autonomyToolbarMenu()
     {
         return this.autonomyToolbarMenu;
     }
 
-    javax.swing.JMenuItem chooseLocalDataFolderMenuItem()
+    public javax.swing.JMenuItem chooseLocalDataFolderMenuItem()
     {
         return this.chooseLocalDataFolderMenuItem;
     }
 
-    javax.swing.JMenuItem switchCSLayoutMenuItem()
+    public javax.swing.JMenuItem switchCSLayoutMenuItem()
     {
         return this.switchCSLayoutMenuItem;
     }
 
-    javax.swing.JMenuItem downloadCSLayoutMenuItem()
+    public javax.swing.JMenuItem downloadCSLayoutMenuItem()
     {
         return this.downloadCSLayoutMenuItem;
     }
 
-    javax.swing.JMenu modifyLocalLayoutMenu()
+    public javax.swing.JMenu modifyLocalLayoutMenu()
     {
         return this.modifyLocalLayoutMenu;
     }
@@ -17623,22 +17623,22 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.editAutonomyFromSettings;
     }
 
-    javax.swing.JMenuItem openCS3AppMenuItem()
+    public javax.swing.JMenuItem openCS3AppMenuItem()
     {
         return this.openCS3AppMenuItem;
     }
 
-    javax.swing.JMenuItem popUpAllMenuItem()
+    public javax.swing.JMenuItem popUpAllMenuItem()
     {
         return this.popUpAllMenuItem;
     }
 
-    javax.swing.JMenuItem showCurrentLayoutFolderMenuItem()
+    public javax.swing.JMenuItem showCurrentLayoutFolderMenuItem()
     {
         return this.showCurrentLayoutFolderMenuItem;
     }
 
-    javax.swing.JPanel innerLayoutPanel()
+    public javax.swing.JPanel innerLayoutPanel()
     {
         return this.InnerLayoutPanel;
     }
@@ -18314,7 +18314,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final InheritableThreadLocal<java.awt.Window> routeStartedFrom = new InheritableThreadLocal<>();
 
     /** Says which window a route this thread goes on to start was started from (OB-324). */
-    void routesStartHereFrom(java.awt.Window from)
+    public void routesStartHereFrom(java.awt.Window from)
     {
         routeStartedFrom.set(from);
     }
@@ -19202,7 +19202,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     static final int SMALL_TILE_SIZE = 30, LARGE_TILE_SIZE = 60;
 
     // Lap strings in the size dropdown to icon sizes
-    Map<String, Integer> layoutSizes = Stream.of(new String[][] 
+    public Map<String, Integer> layoutSizes = Stream.of(new String[][] 
         {
             { I18n.t("layout.ui.small"), String.valueOf(SMALL_TILE_SIZE) },
             // FR-122: drawn from the Large art scaled down until it has its own (LayoutDiagramComponent.artSize)
@@ -19275,7 +19275,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** How many folders Layouts &gt; Recent Layouts lists (FR-145). */
-    static final int RECENT_LAYOUTS_SHOWN = 5;
+    public static final int RECENT_LAYOUTS_SHOWN = 5;
 
     /**
      * A chooser for a layout folder, opening BESIDE this computer's last one (OB-308), as inside it shows only its
@@ -19549,7 +19549,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The page as its file would read, or null where it cannot be written. */
-    static String textOf(LayoutDiagram page)
+    public static String textOf(LayoutDiagram page)
     {
         try
         {

@@ -20,7 +20,7 @@ import org.traincontrol.util.I18n;
 public final class DiagramTrainKeys
 {
     /** What the keys ask of the main window; the cut and landing fields stay on `TrainControlUI` (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
@@ -36,7 +36,7 @@ public final class DiagramTrainKeys
     }
     private final TrainControlUI ui;
 
-    DiagramTrainKeys(TrainControlUI ui)
+    public DiagramTrainKeys(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -83,7 +83,7 @@ public final class DiagramTrainKeys
      *
      * @return whether the train now stands on that square in the setup
      */
-    boolean dropByPaste(Locomotive train, TileGraph.TileKey to)
+    public boolean dropByPaste(Locomotive train, TileGraph.TileKey to)
     {
         Locomotive cutWas = ui.cutLocomotive;
         TilePorts.Side facingWas = ui.cutFacing;
@@ -132,7 +132,7 @@ public final class DiagramTrainKeys
      * without remembering.  Same keys as the locomotive buttons, told apart by the pointer.  Refused while autonomy is
      * busy.  True when this handled the key, so the caller must not also act on it.
      */
-    boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)
+    public boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)
     {
         TileGraph.TileKey over = hoveredDiagramTile;
 

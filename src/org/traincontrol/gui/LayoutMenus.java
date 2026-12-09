@@ -26,7 +26,7 @@ public final class LayoutMenus
 {
     private final TrainControlUI ui;
     /** What the Layouts menu asks of the main window; the widgets it reads on the window itself (FR-259). */
-    interface Main
+    public interface Main
     {
         boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
@@ -47,7 +47,7 @@ public final class LayoutMenus
         void showStaticAutonomyLayer(boolean show);
     }
 
-    LayoutMenus(TrainControlUI ui)
+    public LayoutMenus(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -245,7 +245,7 @@ public final class LayoutMenus
      * simulation answers every command as a Central Station would (MT-488).  An unattended test sets the flag in code,
      * so there the stored choice is neither read into it nor written from it.
      */
-    void mountDebugMenu()
+    public void mountDebugMenu()
     {
         if (ui.getModel() == null || !ui.getModel().isDebug() || !ui.getModel().isSimulation()) return;
 
@@ -282,7 +282,7 @@ public final class LayoutMenus
     }
 
     /** A disabled bold item as a label (as DiagramAutonomyContextMenu): a plain grayed item looks unavailable. */
-    JMenuItem menuHeading(String text)
+    public JMenuItem menuHeading(String text)
     {
         JMenuItem heading = new JMenuItem(text);
 
@@ -324,7 +324,7 @@ public final class LayoutMenus
      * The tooltip a menu item shows for its state: its description when lit (a null key for none), and why when
      * grayed.  Asked after whatever decides the item's state.
      */
-    static void sayWhy(JMenuItem item, String descriptionKey, String whyKey)
+    public static void sayWhy(JMenuItem item, String descriptionKey, String whyKey)
     {
         String key = item.isEnabled() ? descriptionKey : whyKey;
 
@@ -417,7 +417,7 @@ public final class LayoutMenus
      * Empties the track diagram panel when there is no longer a diagram (OB-128), as a grayed tab holding the last
      * railway looks live.  The page cache stays: its pages may come back with their captions.
      */
-    void clearLayoutPanel()
+    public void clearLayoutPanel()
     {
         if (ui.innerLayoutPanel() == null) return;
 
@@ -446,7 +446,7 @@ public final class LayoutMenus
     /**
      * The three settings that decide what an autonomy setup DRAWS on the ordinary track diagram; none needs a setup.
      */
-    void buildDiagramDrawingMenu()
+    public void buildDiagramDrawingMenu()
     {
         final JMenu autonomyToolbarMenu = ui.autonomyToolbarMenu();
 
@@ -532,7 +532,7 @@ public final class LayoutMenus
     }
 
     /** Preferences > Hide Hover Tooltips (FR-168); read when a menu opens, so it needs no refresh. */
-    void mountRightClickTipsMenu()
+    public void mountRightClickTipsMenu()
     {
         HoverTooltips.install();
 
@@ -555,7 +555,7 @@ public final class LayoutMenus
     }
 
     /** "Save diagram as a picture", on the Layout menu; built by hand so the feature is one method and one class. */
-    void buildDiagramExportMenu()
+    public void buildDiagramExportMenu()
     {
         if (ui.layoutMenu() == null) return;
 
@@ -683,7 +683,7 @@ public final class LayoutMenus
     }
 
     /** The recorded layout folders, most recent first, without `open` and without repeats (by `File.equals`). */
-    static List<String> recentLayoutsWithout(String open)
+    public static List<String> recentLayoutsWithout(String open)
     {
         List<String> kept = new ArrayList<>();
 

@@ -127,13 +127,13 @@ public class LayoutPopupWindow extends PositionAwareJFrame
      * Whether the setup still gives every square of the grid on screen the caption it was drawn with (OB-341); false
      * for a window not drawn yet.
      */
-    boolean captionsAreAsBuilt()
+    public boolean captionsAreAsBuilt()
     {
         return this.grid != null && this.grid.captionsAreAsBuilt();
     }
 
     /** The grid on screen, or null before the first drawing. */
-    LayoutGrid grid()
+    public LayoutGrid grid()
     {
         return this.grid;
     }
@@ -142,7 +142,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
      * Whether the model holds this window's page as a new object, found as `pageNow` finds it: a sync from a local
      * folder reads every page again, a page renamed there too.
      */
-    boolean showsAPageReadAgain()
+    public boolean showsAPageReadAgain()
     {
         LayoutDiagram now = pageNow();
 
@@ -150,7 +150,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
     }
 
     /** Whether the model has this window's page no longer (OB-466). */
-    boolean showsAPageThatIsGone()
+    public boolean showsAPageThatIsGone()
     {
         return pageNow() == null;
     }
@@ -173,7 +173,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
     }
 
     /** Closes the window for good, its grid stopped first. */
-    void close()
+    public void close()
     {
         if (this.grid != null) this.grid.discard();
 
@@ -193,7 +193,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
      * @param locomotive what follows the page: the active locomotive's text, or ""
      * @return the title
      */
-    String titleWith(String locomotive)
+    public String titleWith(String locomotive)
     {
         String configuration = this.parent.getActiveDiagramConfiguration();
 
@@ -205,7 +205,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
      * Sets the title again, for a configuration loaded, switched, renamed or unloaded while the window is open (FR-127).
      * Event thread only.
      */
-    void refreshTitle()
+    public void refreshTitle()
     {
         setTitle(titleWith(this.parent.getWindowTitleString()));
     }
@@ -253,7 +253,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
      * Draws the page again for the captions on it alone, keeping the window's size and place and saving nothing
      * (OB-341); a page that draws as the one on screen keeps its grid.
      */
-    void refreshCaptions()
+    public void refreshCaptions()
     {
         this.goToLayoutPage(shownPlace(), false, true);
     }

@@ -794,7 +794,7 @@ public final class LayoutLabel extends JLabel
      * Puts every picture the main window shows of `page` at `size` in the image cache; completes when they are in (at
      * once if the page is being reloaded or edited).
      */
-    static CompletableFuture<Void> decodePage(org.traincontrol.base.LayoutDiagram page, int size, TrainControlUI tcUI)
+    public static CompletableFuture<Void> decodePage(org.traincontrol.base.LayoutDiagram page, int size, TrainControlUI tcUI)
     {
         java.util.List<CompletableFuture<Void>> pending = new java.util.ArrayList<>();
 
@@ -817,7 +817,7 @@ public final class LayoutLabel extends JLabel
     }
 
     /** Decodes every picture the pages show at `size` ahead of their first draw, off the event thread. */
-    static void warmUp(TrainControlUI tcUI, int size)
+    public static void warmUp(TrainControlUI tcUI, int size)
     {
         tcUI.getTileImageLoader().execute(() ->
         {

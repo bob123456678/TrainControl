@@ -43,7 +43,7 @@ public final class LayoutFileActions
 {
     private final TrainControlUI ui;
     /** What the layout file actions ask of the main window; the widgets they read on the window itself (FR-259). */
-    interface Main
+    public interface Main
     {
         AutonomySession autonomySession();
         void captureRunningLayout();
@@ -63,7 +63,7 @@ public final class LayoutFileActions
         void showLayoutTab();
     }
 
-    LayoutFileActions(TrainControlUI ui)
+    public LayoutFileActions(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -99,7 +99,7 @@ public final class LayoutFileActions
     }
 
     /** Delete Current Page once confirmed; `from` (the editor that asked, or null) is told which page to show. */
-    void deleteConfirmedPage(String going, LayoutEditor from)
+    public void deleteConfirmedPage(String going, LayoutEditor from)
     {
         final Component over = from == null ? this.ui : from;
 
@@ -175,7 +175,7 @@ public final class LayoutFileActions
     }
 
     /** Unzips an empty layout to the current folder and returns the path. */
-    String initializeEmptyLayout(String folderName)
+    public String initializeEmptyLayout(String folderName)
     {
         try
         {
@@ -220,7 +220,7 @@ public final class LayoutFileActions
         TrainControlUI.LAST_LOCAL_LAYOUT_PREF, TrainControlUI.RECENT_LAYOUTS_PREF};
 
     /** Remembers the preferences a switch of the layout in use writes; the answer puts them back. */
-    Runnable switchPrefsPutBack()
+    public Runnable switchPrefsPutBack()
     {
         final String[] was = new String[SWITCH_PREFS.length];
 
@@ -239,7 +239,7 @@ public final class LayoutFileActions
     /**
      * Makes `folder` the layout in use; asked after its sync, the answer is whether it read, and if not puts all back.
      */
-    java.util.function.BooleanSupplier switchTo(String folder)
+    public java.util.function.BooleanSupplier switchTo(String folder)
     {
         final Runnable putBack = switchPrefsPutBack();
         final List<LayoutDiagram> pages = everyLoadedPage();
@@ -344,7 +344,7 @@ public final class LayoutFileActions
     /**
      * Layouts > Create New Layout: `TrainControlUI.initializeLocalLayoutMenuItemActionPerformed`'s body.
      */
-    void initializeLocalLayoutMenuItemActionPerformed()
+    public void initializeLocalLayoutMenuItemActionPerformed()
     {
         // Not while autonomy runs, before its folder window (MT-141): a folder chosen would switch the layout and reset
         // the session under moving trains.
@@ -386,7 +386,7 @@ public final class LayoutFileActions
      * written, not optionally: left included, every square would mint a second Point for a sensor and a parallel set of
      * edges.
      */
-    void combineLinkedPages(final LayoutEditor editor)
+    public void combineLinkedPages(final LayoutEditor editor)
     {
         final Component over = editor == null ? this.ui : editor;
 
@@ -726,7 +726,7 @@ public final class LayoutFileActions
      * Duplicates or renames the current layout page, optionally clearing it; `from` is the layout editor that asked
      * (FR-109), or null.
      */
-    void duplicateOrRenameCurrentLayout(String newLayoutName, boolean rename, boolean duplicate, boolean blank,
+    public void duplicateOrRenameCurrentLayout(String newLayoutName, boolean rename, boolean duplicate, boolean blank,
         final LayoutEditor from)
     {
         final Component over = from == null ? this.ui : from;
@@ -792,7 +792,7 @@ public final class LayoutFileActions
     /**
      * Layouts > Download Central Station Layout: `TrainControlUI.downloadCSLayoutMenuItemActionPerformed`'s body.
      */
-    void downloadCSLayoutMenuItemActionPerformed()
+    public void downloadCSLayoutMenuItemActionPerformed()
     {
         // The download switches the layout, which an open editor must not see.
         if (this.ui.refuseWhileEditorOpen()) return;

@@ -97,7 +97,7 @@ public final class EditorWindows
     }
 
     /** Lights or grays everything that edits the track diagram; call it on every transition that changes the answer. */
-    void applyLayoutEditingAvailability()
+    public void applyLayoutEditingAvailability()
     {
         // Also no editor window: a switch's hand-over says none is open while its window still is
         boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited();
@@ -401,7 +401,7 @@ public final class EditorWindows
      * An editor window of this window's that is still there, or null (newest first); asked of the windows, not the
      * button.
      */
-    LayoutEditor anEditorWindow()
+    public LayoutEditor anEditorWindow()
     {
         if (ui.openEditor != null && ui.openEditor.isDisplayable()) return ui.openEditor;
 
