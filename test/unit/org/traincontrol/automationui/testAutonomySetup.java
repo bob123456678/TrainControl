@@ -784,7 +784,8 @@ public class testAutonomySetup
      * A program's write is held for its save, which the window's folds then make first; its save, and a configuration
      * step, which saves at once, let it go, and a read holds nothing.
      *
-     * MUTATION: in `AutonomySetup.answer`, drop `s.programWrote = s.isDirty()` and a write is not held.
+     * MUTATION: in `AutonomySetup.answer`, drop `s.programWrote |= s.isDirty()` and a write is not held (or in `save`,
+     * drop `s.programWrote = false` and the save does not let it go).
      */
     @Test
     public void testAProgramsWritesAreHeldUntilItsSave() throws Exception
