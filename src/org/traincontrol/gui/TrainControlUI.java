@@ -154,6 +154,7 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.CurrentKeyRow;
 import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
 import org.traincontrol.gui.locomotive.LocomotiveButtonSlot;
+import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
 import org.traincontrol.gui.locomotive.LocomotivePlaceholder;
 import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveStats;

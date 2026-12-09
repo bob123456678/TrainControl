@@ -198,7 +198,7 @@ DM_CONVERT_CASE	org.traincontrol.base.RouteCommand	parseLine		1
 DM_CONVERT_CASE	org.traincontrol.base.ThreeWaySwitch	wordFor		1
 DM_CONVERT_CASE	org.traincontrol.gui.LayoutGrid	<init>		1
 DM_CONVERT_CASE	org.traincontrol.gui.LayoutMenus	exportDiagram		1
-DM_CONVERT_CASE	org.traincontrol.gui.LocomotiveFunctionsTab	lambda$customChoices		1
+DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	lambda$customChoices		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomy.ArrivalSidePrompt	arrivedFrom		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomy.ArrivalSidePrompt	opposite		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	wrapped		1
@@ -536,7 +536,7 @@ REC_CATCH_EXCEPTION	org.traincontrol.gui.AutonomyConfigurationsPanel	loadPrepare
 REC_CATCH_EXCEPTION	org.traincontrol.gui.AutonomyLifecycle	getAutonomySession		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.CoveredTrackView	workOutCoveredTrack		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.LocomotiveActions	findSimilarLocs		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.LocomotiveFunctionsTab	imageKey		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	imageKey		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.route.RouteEditorWindow	lambda$testAgainstTheRailway		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.RunningLayoutSync	captureRunningLayout		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.RunningLayoutSync	noteTheRailwaysSettingsAsBuilt		1
@@ -563,7 +563,7 @@ RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompa
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompanionStore	save		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.base.LayoutDiagram	writeLayoutIndex		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.LayoutFileActions	initializeEmptyLayout		1
-RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.LocomotiveFunctionsTab	loadStandardIcons		1
+RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	loadStandardIcons		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.LocomotiveIconActions	deleteLocIconFile		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.TimetableTab	repaintTimetable		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.app.BackupAction	writeTheBackup		1
@@ -594,9 +594,9 @@ SE_BAD_FIELD	org.traincontrol.gui.LayoutLabel		component	1
 SE_BAD_FIELD	org.traincontrol.gui.LayoutLabel		square	1
 SE_BAD_FIELD	org.traincontrol.gui.LayoutPopupWindow		grid	1
 SE_BAD_FIELD	org.traincontrol.gui.LayoutPopupWindow		layout	1
-SE_BAD_FIELD	org.traincontrol.gui.LocomotiveFunctionsTab		copiedFrom	1
-SE_BAD_FIELD	org.traincontrol.gui.LocomotiveFunctionsTab		rows	1
-SE_BAD_FIELD	org.traincontrol.gui.LocomotiveFunctionsTab		setAside	1
+SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		copiedFrom	1
+SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		rows	1
+SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		setAside	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyBanner		followingViewport	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		layout	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		paths	1
@@ -697,9 +697,9 @@ SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyCompanionS
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.LayoutGrid$N	<init>		2
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.LayoutLabel$N	<init>		3
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.LayoutPopupWindow$N	render		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.LocomotiveNotesPanel$N	<init>		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveNotesPanel$N	<init>		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.LocomotiveSettingsWindow$N	<init>	strip	1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.MultiUnitPanel$N	buildRow		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.MultiUnitPanel$N	buildRow		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	actOnRowMarks		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	build		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	greyWhatCannotBeEdited		1

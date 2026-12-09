@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -20,6 +20,7 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.UiStyle;

@@ -421,7 +421,7 @@ public class testEveryLanguageFitsTheSettingsWindows
      */
     private static void functionIconsLoaded() throws Exception
     {
-        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"),
+        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab"),
             null, "ICON_LOADER")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
         Components.settle();
     }
@@ -429,7 +429,7 @@ public class testEveryLanguageFitsTheSettingsWindows
     /** The Functions table's right-click menu for its first row, as a right-click builds it. */
     private static JPopupMenu rowMenu(LocomotiveSettingsWindow window) throws Exception
     {
-        Class<?> tab = Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab");
+        Class<?> tab = Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab");
         Object functions = Components.find(window.getContentPane(), java.awt.Component.class, tab::isInstance);
 
         assertNotNull(functions, "Locomotive Settings has no Functions tab");
@@ -438,7 +438,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
         assertFalse(rows.isEmpty(), "precondition: the Functions table has no rows");
 
-        Class<?> row = Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab$Row");
+        Class<?> row = Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab$Row");
 
         return (JPopupMenu) Reflect.method(tab, "rowMenu", row).invoke(functions, rows.get(0));
     }

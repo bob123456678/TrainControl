@@ -201,7 +201,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
 
         final JTable table = table();
         final java.awt.Container tab = javax.swing.SwingUtilities.getAncestorOfClass(
-            Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"), table);
+            Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab"), table);
         final javax.swing.Timer spinner = (javax.swing.Timer) support.Reflect.get(tab.getClass(), tab, "spinner");
 
         try
