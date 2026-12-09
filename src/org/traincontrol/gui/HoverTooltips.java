@@ -44,7 +44,7 @@ public final class HoverTooltips
             && Preference.HIDE_HOVER_TOOLTIPS.flag(TrainControlUI.getPrefs());
     }
 
-    /** Starts watching the menus and dialogs that open; once per program. */
+    /** Starts watching the menus that open; once per program. */
     public static synchronized void install()
     {
         if (installed) return;
@@ -52,8 +52,7 @@ public final class HoverTooltips
         installed = true;
 
         MenuSelectionManager.defaultManager().addChangeListener(e -> apply());
-        // A window a key opens under the resting pointer would sit under the square's tooltip (OB-584): hidden as the
-        // window is made, before it shows; a popup's own window, a tooltip's or a menu's, is left alone.
+        // The pointer's tooltip goes as a window is made, not under one a key opens (OB-584)
         java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(e ->
         {
             ToolTipManager tips = ToolTipManager.sharedInstance();

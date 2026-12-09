@@ -575,20 +575,14 @@ public class testTheTrackEditorByHand
     @Test
     public void testTheAddressArrowsStepWithinTheProtocolsRange() throws Exception
     {
-        Mouse.enter(square(open(), SWITCH_X, SWITCH_Y));
-        key(editorOpen(), KeyEvent.VK_A, true);
-        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
-
-        final java.awt.Window popup = SwingUtilities.getWindowAncestor(addressField());
+        final java.awt.Window popup = editAddressOfTheSwitch(false);
 
         assertEquals(stepped(addressField(), "MM2", "+", "-1", "+1", "u2", "d3", "+319", "+320", "u320", "-320"),
             " 1 1 2 3 2 320 320 320 319", "the arrows and keys on MM2");
         assertEquals(stepped(addressField(), "DCC", "+320", "u2047", "+2048", "u2048", "d2048", "d1"),
             " 321 2048 2048 2048 2047 1", "the arrows and keys on DCC");
 
-        Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
-
-        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "Cancel did not close the popup");
+        cancelTheAddress(popup);
     }
 
     /**
@@ -601,11 +595,8 @@ public class testTheTrackEditorByHand
     @Test
     public void testTheAddressNumberHasAPlainBoxsLeftInset() throws Exception
     {
-        Mouse.enter(square(open(), SWITCH_X, SWITCH_Y));
-        key(editorOpen(), KeyEvent.VK_A, true);
-        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+        final java.awt.Window popup = editAddressOfTheSwitch(false);
         final JTextField field = addressField();
-        final java.awt.Window popup = SwingUtilities.getWindowAncestor(field);
 
         int[] got = Components.onTheEventThread(() ->
         {
@@ -625,8 +616,7 @@ public class testTheTrackEditorByHand
         assertEquals(got[0], got[1], "the address starts " + got[0] + " px in from its box's edge, a plain box's text "
             + got[1] + " px");
 
-        Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
-        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "Cancel did not close the popup");
+        cancelTheAddress(popup);
     }
 
     /**
@@ -638,16 +628,26 @@ public class testTheTrackEditorByHand
     @Test
     public void testControlAClosesTheSquaresTooltip() throws Exception
     {
-        LayoutLabel square = square(open(), SWITCH_X, SWITCH_Y);
-        Mouse.enter(square);
-        assertTrue(Mouse.restForItsTooltip(square), "precondition: the switch shows no tooltip");
-
-        key(editorOpen(), KeyEvent.VK_A, true);
-        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
-        final java.awt.Window popup = SwingUtilities.getWindowAncestor(addressField());
+        final java.awt.Window popup = editAddressOfTheSwitch(true);
         assertTrue(Components.waitFor(() -> !Mouse.aTooltipShows(), 5000),
             "the switch's tooltip stayed over Edit Address");
 
+        cancelTheAddress(popup);
+    }
+
+    /** Control+A over the switch, its tooltip showing first where asked; the Edit Address window it opens. */
+    private static java.awt.Window editAddressOfTheSwitch(boolean tip) throws Exception
+    {
+        LayoutLabel square = square(open(), SWITCH_X, SWITCH_Y);
+        Mouse.enter(square);
+        if (tip) assertTrue(Mouse.restForItsTooltip(square), "precondition: the switch shows no tooltip");
+        key(editorOpen(), KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+        return SwingUtilities.getWindowAncestor(addressField());
+    }
+
+    private static void cancelTheAddress(java.awt.Window popup)
+    {
         Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
         assertTrue(Components.waitFor(() -> addressField() == null, 10000), "Cancel did not close the popup");
     }
