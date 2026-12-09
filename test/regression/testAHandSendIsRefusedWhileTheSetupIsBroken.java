@@ -417,7 +417,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     public void testTheMenuAsksTheSetupOnceWhereStartIsOffered() throws Exception
     {
         // The menu is built by its constructor; the Return Home item is the whole of ReturnHomeMenuItem's file.
-        String menu = code("private DiagramAutonomyContextMenu(");
+        String menu = code("private DiagramAutonomyContextMenu(TrainControlUI ui,\n");
         String item = SourceOf.withoutComments(SourceOf.fileDeclaring("final class ReturnHomeMenuItem"));
 
         assertTrue(menu.contains("canStart ? null : ui.whyStartAndAHandSendAreRefused()"), "the right-click menu does"

@@ -38,3 +38,4 @@ date	commit	class	outcome	first failure
 2026-12-08	f969fd802	regression.testAPendingTurnSurvivesTheRebuild	flaky	regression.testAPendingTurnSurvivesTheRebuild: Total tests run: 16, Failures: 1, Skips: 0 (testAPopUpKeepsItsSizeAndPlaceWhenACaptionChanges)
 2026-12-08	0213ddef3	ui.testADiagramClickAsksFirst	flaky	ui.testADiagramClickAsksFirst: Total tests run: 9, Failures: 1, Skips: 0 (testOkSetsTheProtectingSignalGreen)
 2026-12-08	0213ddef3	ui.testATimetableEntryKeepsItsSquaresThroughRenames	flaky	ui.testATimetableEntryKeepsItsSquaresThroughRenames: Total tests run: 9, Failures: 1, Skips: 0 (testAShiftOfTheTrackThenCancel)
+2026-12-09	a547d96ed	regression.testNoSetupEditDuringARun	flaky	regression.testNoSetupEditDuringARun: Total tests run: 51, Failures: 1, Skips: 0 (testAGracefulStopPressedAsTheRunStartsIsObeyed)
