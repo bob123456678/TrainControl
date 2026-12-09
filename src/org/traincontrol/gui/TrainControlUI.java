@@ -15982,22 +15982,41 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
-    /** Why Force End Autonomy is grayed, or null: Adam, "Power must be off." */
-    String whyAutonomyCannotBeForceEnded()
-    {
-        return this.model.getPowerState() ? I18n.t("autosetup.ui.tooltipForceEndPowerOn") : null;
-    }
-    /** Force End Autonomy (FR-330): asks, then stops the run as Graceful Stop does and ends every journey at once. */
+    /** Force End Autonomy (FR-330): asks; with the power on, OK sends Stop All, then the power off (OB-583). */
     void forceEndAutonomy()
     {
-        if (JOptionPane.showOptionDialog(this, I18n.t("autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"),
-            JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) != 0) return;
+        final boolean powerOn = this.model.getPowerState();
+        if (JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
+            : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) != 0 || !isAutonomyBusy()) return;
+        if (!powerOn)
+        {
+            forceEndTheRun();
+            return;
+        }
+        new Thread(() ->
+        {
+            this.model.stopAllLocs();
+            this.model.stop();
+            try
+            {
+                this.model.waitForPowerState(false, org.traincontrol.marklin.MarklinControlStation.POWER_STATE_TIMEOUT);
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+            javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
+        }).start();
+    }
+    /** Stops the run as Graceful Stop does and ends every journey at once; with the power on, only says why. */
+    private void forceEndTheRun()
+    {
         final Layout railway = this.model.getAutoLayoutIfLoaded();
         if (railway == null || !isAutonomyBusy()) return;
-        final String why = whyAutonomyCannotBeForceEnded();
-        if (why != null)
+        if (this.model.getPowerState())
         {
-            JOptionPane.showMessageDialog(this, why);
+            JOptionPane.showMessageDialog(this, I18n.t("autosetup.ui.tooltipForceEndPowerOn"));
             return;
         }
         // Graceful Stop first, so its flag is up before any train is recorded and its worker gives Start back.
