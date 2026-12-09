@@ -1742,7 +1742,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // When the running layout came from the diagram, what changed while it ran is lifted back into its
         // configuration, so it loads next time, by the window's one fold; autonomy.json is not written (OB-254).  Not
         // on backup: the session is an event-thread object.
-        if (captureSession) captureRunningLayout();
+        if (captureSession && this.activeDiagramConfiguration != null) captureRunningLayout();
 
         // autonomy.json is not written on any layout (OB-254).
 
