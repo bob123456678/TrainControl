@@ -22,7 +22,6 @@ public final class DiagramTrainKeys
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
-        boolean aRunHoldsTheSetup();
         java.awt.Window dialogParent();
         EditorWindows editorWindows();
         String getActiveDiagramConfiguration();

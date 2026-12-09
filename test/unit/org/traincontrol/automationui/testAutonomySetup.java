@@ -784,7 +784,8 @@ public class testAutonomySetup
      * A program's write is held for its save, which the window's folds then make first; its save, and a configuration
      * step, which saves at once, let it go, and a read holds nothing.
      *
-     * MUTATION: in `AutonomySetup.answer`, drop `s.programWrote = s.isDirty()` and a write is not held.
+     * MUTATION: in `AutonomySetup.answer`, drop `s.programWrote |= s.isDirty()` and a write is not held (or in `save`,
+     * drop `s.programWrote = false` and the save does not let it go).
      */
     @Test
     public void testAProgramsWritesAreHeldUntilItsSave() throws Exception
@@ -799,6 +800,46 @@ public class testAutonomySetup
         setup.setDefaultLocSpeed(45);
         setup.saveConfigurationAs("Copy");
         assertFalse(session.holdsAProgramsWrites(), "Save As, saved at once, still holds the write");
+    }
+
+    /**
+     * A write a door saved (Is Active saves the setup, building nothing) is held until the program's save builds it: a
+     * later call that changes nothing does not let it go, or the window's next fold would write the older railway over it.
+     *
+     * MUTATION: in `AutonomySetup.answer`, set `s.programWrote = s.isDirty()` and the call that changes nothing lets it go.
+     */
+    @Test
+    public void testAWriteADoorSavedIsHeldUntilItIsBuilt() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.setDefaultLocSpeed(44);
+        setup.setLocomotiveActive("BR 111", false);
+        assertEquals(host.saves, 0, "Is Active built the railway");
+        assertTrue(session.holdsAProgramsWrites(), "Is Active's save let the write go");
+
+        assertEquals(setup.clearEveryHome(), 0);
+        assertEquals(host.saves, 0, "something built the railway");
+        assertTrue(session.holdsAProgramsWrites(),
+            "the write was saved by a door and never built, and a fold no longer saves and builds it first");
+    }
+
+    /**
+     * A configuration step saves and builds a write a door saved first, as it does an unsaved one, since the step's
+     * load folds the railway: Rename here.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, ask `isDirty` alone and Rename builds nothing first.
+     */
+    @Test
+    public void testAConfigurationStepBuildsAWriteADoorSavedFirst() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.setDefaultLocSpeed(44);
+        setup.setLocomotiveActive("BR 111", false);
+        setup.renameConfiguration("Main", "Day");
+        assertEquals(host.saves, 1, "Rename did not save and build the write a door saved first");
+        assertFalse(session.holdsAProgramsWrites(), "the write is still held once built");
     }
 
     /**
