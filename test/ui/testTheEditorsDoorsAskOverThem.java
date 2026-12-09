@@ -244,6 +244,93 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
+     * Edit Route on a route square's menu on the track diagram opens that square's route in the route editor, as the
+     * Routes tab's does (FR-336).
+     *
+     * MUTATION: drop the action listener in `DiagramAutonomyContextMenu.addRouteItem`, and this fails.
+     */
+    @Test
+    public void testEditRouteOnARouteSquaresMenuOpensItsRoute() throws Exception
+    {
+        LayoutLabel square = aRouteSquareOnTheMainWindow(true);
+        String name = model.getRoute(square.getComponent().getAddress()).getName();
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+
+            assertNotNull(menu, "the route square's menu did not open");
+            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
+            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(I18n.f("route.ui.dialogEditRouteWithId",
+                name, model.getRouteId(name))) == 1, PATIENCE_MS), "Edit Route opened no editor on " + name);
+            assertEquals(answering.asked().toString(), "[]", "Edit Route on the route square asked something");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * On a route square whose ID no route has, Edit Route is grayed and says why (FR-336).
+     *
+     * MUTATION: drop `edit.setEnabled(route != null)` in `DiagramAutonomyContextMenu.addRouteItem`, and this fails.
+     */
+    @Test
+    public void testEditRouteIsGrayedWithWhyOnASquareWithNoRoute() throws Exception
+    {
+        LayoutLabel square = aRouteSquareOnTheMainWindow(false);
+        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+
+        assertNotNull(menu, "the route square's menu did not open");
+
+        javax.swing.JMenuItem edit = AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute"));
+
+        assertFalse(edit.isEnabled(), "Edit Route is offered on a square whose ID no route has");
+
+        String why = I18n.f("layout.ui.tooltipNoRouteWithId", "" + square.getComponent().getAddress());
+
+        assertTrue(edit.getToolTipText() != null && edit.getToolTipText().contains(why),
+            "the grayed Edit Route does not say why: " + edit.getToolTipText());
+        Mouse.closeMenus();
+    }
+
+    /** The first route square the main window shows, its ID given a route, or taken from it, as asked. */
+    private LayoutLabel aRouteSquareOnTheMainWindow(boolean routed) throws Exception
+    {
+        final LayoutLabel[] tile = new LayoutLabel[1];
+        final java.util.function.BooleanSupplier found = () ->
+        {
+            tile[0] = Components.find(ui, LayoutLabel.class, label -> label.isShowing() && label.getComponent() != null
+                && label.getComponent().isRoute());
+
+            return tile[0] != null;
+        };
+
+        assertTrue(Components.waitFor(found, PATIENCE_MS), "precondition: the main window shows no route square");
+
+        int id = tile[0].getComponent().getAddress();
+
+        if (routed && model.getRoute(id) == null)
+        {
+            List<RouteCommand> commands = new ArrayList<>();
+
+            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+            assertTrue(model.newRoute(ROUTE, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+                "precondition: the route was not added");
+        }
+
+        if (!routed && model.getRoute(id) != null) model.deleteRoute(model.getRoute(id).getName());
+
+        Components.settle();
+        assertTrue(Components.waitFor(found, PATIENCE_MS) && tile[0].getComponent().getAddress() == id,
+            "precondition: the route square is gone");
+        assertEquals(model.getRoute(id) != null, routed, "precondition: route " + id + " is not as asked");
+
+        return tile[0];
+    }
+
+    /**
      * A route renamed and saved in the route editor while the autonomy editor is open keeps its new name, id and
      * commands through that editor's Save, and through its Cancel of a setup change: neither writes routes back.
      *

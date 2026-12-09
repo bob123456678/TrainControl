@@ -38,6 +38,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
+        RouteListPanel routeListPanel();
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
         String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
@@ -108,7 +109,8 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
             {
                 if (options != null) options.sortAsRead(ui.getAutonomySession());
 
-                DiagramAutonomyContextMenu menu = new DiagramAutonomyContextMenu(ui, station, here, options);
+                DiagramAutonomyContextMenu menu = new DiagramAutonomyContextMenu(ui, station, here, options,
+                    at instanceof LayoutLabel ? ((LayoutLabel) at).getComponent() : null);
 
                 // An empty menu is not worth showing.
                 if (menu.getComponentCount() > 0)
@@ -266,12 +268,13 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
      * `station` is the sensor the caption is about, or null for the diagram-wide menu: a square rather than a name,
      * since a station is several Points and none is called what the caption says.  `here` is the square that was
      * clicked, or null where the click was not on one.  `options` is what `showFor` gathered off the event thread, or
-     * null where there is nothing to list.  NOTHING IN THIS CONSTRUCTOR MAY ASK THE RAILWAY ITSELF (see `showFor`).
+     * null where there is nothing to list; `square` is what the clicked label draws, or null.  NOTHING IN THIS
+     * CONSTRUCTOR MAY ASK THE RAILWAY ITSELF (see `showFor`).
      */
     private DiagramAutonomyContextMenu(TrainControlUI ui,
         org.traincontrol.automationui.TileGraph.TileKey station,
         org.traincontrol.automationui.TileGraph.TileKey here,
-        PathOptions options)
+        PathOptions options, org.traincontrol.base.LayoutDiagramComponent square)
     {
         this.ui = ui;
         this.station = station;
@@ -316,6 +319,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         JMenuItem settings = ui.stationSettingsItem(here);
 
         if (settings != null) add(settings);
+        addRouteItem(square);
 
         addSeparator();
 
@@ -397,6 +401,23 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         }
 
         tidy(this);
+    }
+
+    /**
+     * A route square's Edit Route (FR-336): the Routes tab's own item and door, grayed with why where no route has the
+     * square's ID.
+     */
+    private void addRouteItem(org.traincontrol.base.LayoutDiagramComponent square)
+    {
+        if (square == null || !square.isRoute()) return;
+
+        // By ID: an edit replaces the Route the square was drawn with
+        final org.traincontrol.base.Route route = ui.getModel().getRoute(square.getAddress());
+        JMenuItem edit = add(I18n.t(route != null && route.isLocked() ? "route.ui.menuViewRouteDetails"
+            : "route.ui.menuEditRoute"));
+        edit.setEnabled(route != null);
+        if (route == null) edit.setToolTipText(I18n.f("layout.ui.tooltipNoRouteWithId", "" + square.getAddress()));
+        else edit.addActionListener(event -> ui.routeListPanel().editRoute(route.getName()));
     }
 
     /** No divider first, last or twice in a row: each group above adds its own, empty or not. */
