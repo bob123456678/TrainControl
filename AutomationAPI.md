@@ -72,6 +72,7 @@ setup.save();
 A station's caption is its name drawn on the track diagram.  As in the editor, a station you make with `setStopsAndRunsThrough` or `setPreset`, or rename, gets one where it has none.  `showCaption` puts one where the editor would, and is refused where there is no room; `removeCaptions` takes the name off every square showing it and returns how many did.
 
 ```java
+AutonomySetup.Station ashby = setup.station("Ashby Junction");
 AutonomySetup.Station shed = setup.station("Shed");
 shed.removeCaptions();
 if (!ashby.hasCaption()) ashby.showCaption();
@@ -98,7 +99,7 @@ setup.save();
 
 ### Links, One-Way Run, May depart, lengths and pausing
 
-*Since v3.1.7.*  A square that is not a station is named as the editor's messages show it: the page, a space, then the square's column and row, such as `"1 - Main 14,5"`.  `getLinks()` lists every link and tunnel that way.  A link is named, switched off and on (its partner follows), paired and unpaired as its right-click menu does it.  `pairLinks` pairs a link only with a link, and a tunnel only with a tunnel on its own page, as `Pair with a Link...` offers them; pairing switches both on.  A square with no link, or a name in another form, is refused.
+*Since v3.1.7.*  A square that is not a station is named as the editor's messages show it: the page, a space, then the square's column and row, such as `"1 - Main 14,5"`.  `getLinks()` lists every link and tunnel that way.  A link is named, switched off and on (its partner follows), paired and unpaired as its right-click menu does it; `getLinkName` and `isLinkUsed` read its name and whether autonomy uses it.  `pairLinks` pairs a link only with a link, and a tunnel only with a tunnel on its own page, as `Pair with a Link...` offers them; pairing switches both on.  A square with no link, or a name in another form, is refused.
 
 ```java
 String link = "1 - Main 14,5";
@@ -110,17 +111,17 @@ setup.pairLinks("1 - Main 0,0", "1 - Main 3,6");
 setup.save();
 ```
 
-`setOneWayRun(from, to)` is the editor's `One-Way Run`: trains may run along the track joining the two squares only from the first toward the second.  It returns how many squares changed, and is refused where the first square is one autonomy ignores, where both are the same square, or where no track joins them.  A station's `May depart` is set per road: `getRoads()` lists its roads by their two compass ends, and `setDepartToward` takes a road's two ends and the end trains leave by, or `null` for both ways.  A road whose track runs out one way stays as it is, refused with the window's reason.
+`setOneWayRun(from, to)` is the editor's `One-Way Run`: trains may run along the track joining the two squares only from the first toward the second.  It returns how many squares changed, and is refused where the first square is one autonomy ignores, where both are the same square, or where no track joins them.  A station's `May depart` is set per road: `getRoads()` lists its roads by their two compass ends, each a `TilePorts.Side` (in `org.traincontrol.automationui`), and `setDepartToward` takes a road's two ends and the end trains leave by, or `null` for both ways.  A road whose track runs out one way stays as it is, refused with the window's reason.
 
 ```java
 setup.setOneWayRun("1 - Main 21,14", "1 - Main 17,14");
 AutonomySetup.Station c = setup.station("BottomMainC");
-for (List<Side> road : c.getRoads()) System.out.println(road + " departs " + c.getDepartToward(road.get(0), road.get(1)));
-c.setDepartToward(Side.E, Side.W, null);   // both ways again
+for (List<TilePorts.Side> road : c.getRoads()) System.out.println(road + " departs " + c.getDepartToward(road.get(0), road.get(1)));
+c.setDepartToward(TilePorts.Side.E, TilePorts.Side.W, null);   // both ways again
 setup.save();
 ```
 
-`getPiecesNeedingALength(page)` gives the steps of `Mass Assign Lengths` on a page, in its order: each piece of track with no length (`TRACK`, with the squares it runs from and to), then the page's switches together (`SWITCHES`), then its crossings (`CROSSINGS`).  `setLength` answers a step as the editor's prompt does: a piece's whole length is shared over its squares, and switches and crossings each get the length.  0 is an answer: track of no length.  It returns false for a piece measured meanwhile.
+`getPiecesNeedingALength(page)` gives the steps of `Mass Assign Lengths` on a page, in its order: each piece of track with no length (`TRACK`; `getFrom()` and `getTo()` name the squares it runs from and to), then the page's switches together (`SWITCHES`), then its crossings (`CROSSINGS`), each with `getKind()`, and `getSquares()` listing its squares.  `setLength` answers a step as the editor's prompt does: a piece's whole length is shared over its squares, and switches and crossings each get the length.  0 is an answer: track of no length.  It returns false for a piece measured meanwhile.
 
 ```java
 for (AutonomySetup.Piece piece : setup.getPiecesNeedingALength("1 - Main"))
