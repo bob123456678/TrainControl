@@ -266,7 +266,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         if (!settingsFirst) insert(new JPopupMenu.Separator(), 1);
     }
 
-    /** The station's name, where the menu is about a station rather than the square. */
+    /** The heading when set: the station's name over a station, or a route-only menu's square kind (D434). */
     private String headingText;
 
     /**
