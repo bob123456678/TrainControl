@@ -77,15 +77,15 @@ public class testDeleteForgetsTheWholeSquare
         // square is only usable here if the editor's two directions agree about it.
         java.lang.reflect.Field gridField = Reflect.field(LayoutEditor.class, "grid");
 
-        final org.traincontrol.gui.LayoutLabel[] found = new org.traincontrol.gui.LayoutLabel[1];
+        final org.traincontrol.gui.layout.LayoutLabel[] found = new org.traincontrol.gui.layout.LayoutLabel[1];
         final TileKey[] chosen = new TileKey[1];
 
         SwingUtilities.invokeAndWait(() ->
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
                 if (grid == null) return;
 
@@ -95,7 +95,7 @@ public class testDeleteForgetsTheWholeSquare
                     {
                         if (page.getComponent(x, y) == null) continue;
 
-                        org.traincontrol.gui.LayoutLabel label = grid.getValueAt(x, y);
+                        org.traincontrol.gui.layout.LayoutLabel label = grid.getValueAt(x, y);
 
                         if (label == null) continue;
 
@@ -139,8 +139,8 @@ public class testDeleteForgetsTheWholeSquare
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
                 editor.delete(grid.getValueAt(square.getX(), square.getY()));
             }

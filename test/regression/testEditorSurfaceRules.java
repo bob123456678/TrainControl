@@ -555,7 +555,7 @@ public class testEditorSurfaceRules
 
         // AND THE DOOR DOES NOT ASK IT AGAIN.  Counting every mention would be wrong: the cell painter and the hover
         // read the same set to decide what to DRAW, the affordance rather than the guard.
-        String door = codeOf("    void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
+        String door = codeOf("    public void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
 
         // NOT VACUOUS WHEN THE HANDLER MOVES: this is a NetBeans `//GEN-FIRST` method that gets regenerated, and an
         // empty string contains nothing; `SourceOf.declaration` fails loudly wherever the handler has gone.
@@ -1175,7 +1175,8 @@ public class testEditorSurfaceRules
     @Test
     public void testARebuildLeavesTheTrainsWhereTheyAre() throws Exception
     {
-        String rebuild = codeOf("    void rebuildRunningLayoutFromSetup(boolean sayIfDeclined,");
+        String rebuild = codeOf("    public void rebuildRunningLayoutFromSetup(boolean sayIfDeclined,"
+            + "\n        Set<String> placementsJustEdited, Map<String, String[]> standingBefore)");
 
         int read = rebuild.indexOf("whereTheTrainsAre()");
         int loaded = rebuild.indexOf("getAutonomyViewerPanel().load(");
@@ -3565,7 +3566,7 @@ public class testEditorSurfaceRules
     public void testTheToolsCopyHoldsTheEditorsLock() throws Exception
     {
         assertTrue(java.lang.reflect.Modifier.isSynchronized(LayoutEditor.class
-            .getMethod("executeTool", org.traincontrol.gui.LayoutLabel.class).getModifiers()),
+            .getMethod("executeTool", org.traincontrol.gui.layout.LayoutLabel.class).getModifiers()),
             "executeTool no longer holds the editor's monitor around the copy");
 
         assertTrue(codeOf("public void executeTool(LayoutLabel label)").contains("selectionOps.execCopy("),

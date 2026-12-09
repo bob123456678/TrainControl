@@ -19,10 +19,10 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.AutonomyLifecycle;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
@@ -1708,13 +1708,13 @@ public class testTheTailIsPickedOnTheDiagram
     /** The diagram's right-click on this square, as a right-click builds it. */
     private static javax.swing.JPopupMenu rightClickMenu(TileKey square) throws Exception
     {
-        final Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
+        final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         final java.lang.reflect.Method gather =
             Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
 
         final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
-            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions"));
+            TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
 
         make.setAccessible(true);
 

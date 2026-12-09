@@ -3,7 +3,6 @@ package org.traincontrol.gui.locomotive;
 import java.awt.event.MouseEvent;
 import javax.swing.JMenuItem;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 

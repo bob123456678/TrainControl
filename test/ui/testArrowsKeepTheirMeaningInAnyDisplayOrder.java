@@ -21,8 +21,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.LayoutPopupWindow;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup;
 import org.traincontrol.util.I18n;
 import support.Components;
@@ -288,7 +288,7 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         final org.traincontrol.gui.layouteditor.LayoutEditor editor = support.EditorsOpen.editorOn("2 - Bottom");
 
-        final org.traincontrol.gui.LayoutLabel square = Components.find(editor, org.traincontrol.gui.LayoutLabel.class,
+        final org.traincontrol.gui.layout.LayoutLabel square = Components.find(editor, org.traincontrol.gui.layout.LayoutLabel.class,
             l -> l.getComponent() != null && !l.getComponent().isText());
 
         SwingUtilities.invokeAndWait(() -> editor.rotate(square));

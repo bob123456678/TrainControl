@@ -139,7 +139,7 @@ public class testARenameReachesTheTimetableOnScreen
             // being discarded.
             ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
 
-            java.lang.reflect.Method repaint = Reflect.method(org.traincontrol.gui.TimetableTab.class, "repaintTimetable");
+            java.lang.reflect.Method repaint = Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable");
 
             java.lang.reflect.Field state = Reflect.field(TrainControlUI.class, "lastTimetableState");
 

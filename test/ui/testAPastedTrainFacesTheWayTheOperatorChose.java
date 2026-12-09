@@ -21,7 +21,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.FacingPrompt;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -327,7 +327,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
     @Test
     public void testAPastedTrainShowsItsLocomotiveOnTheStation() throws Exception
     {
-        final org.traincontrol.gui.autonomy.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+        final org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
 
         // THE DIAGRAM WATCHING THIS RAILWAY, whatever the overlay's tick box was left at
         SwingUtilities.invokeAndWait(() ->

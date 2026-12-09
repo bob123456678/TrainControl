@@ -34,10 +34,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
-import org.traincontrol.gui.OnMouse;
-import org.traincontrol.gui.OnTextEdit;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.OnMouse;
+import org.traincontrol.gui.util.OnTextEdit;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 

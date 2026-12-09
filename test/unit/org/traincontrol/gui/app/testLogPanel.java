@@ -446,12 +446,12 @@ public class testLogPanel
                 l -> I18n.t("ui.log.search").equals(l.getText()));
             return new Object[] {log.getX() + log.getWidth() - field.x - field.width, label.getFont(), label.getForeground(),
                 Components.find(panel, javax.swing.JLabel.class,
-                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.InfoMark.icon())};
+                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.widgets.InfoMark.icon())};
         });
 
         assertEquals(measured[0], 0, "pixels between the search's right edge and the log's");
-        assertEquals(measured[1], org.traincontrol.gui.widgets.UiStyle.LABEL_FONT, "the search label's font");
-        assertEquals(measured[2], org.traincontrol.gui.widgets.UiStyle.BLUE, "the search label's color");
+        assertEquals(measured[1], org.traincontrol.gui.util.UiStyle.LABEL_FONT, "the search label's font");
+        assertEquals(measured[2], org.traincontrol.gui.util.UiStyle.BLUE, "the search label's color");
         assertNull(measured[3], "an (i) mark on the search");
     }
 

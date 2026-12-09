@@ -40,10 +40,10 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.locomotive.SegmentedControl;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.widgets.SegmentedControl;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.PillButton;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -2519,7 +2519,7 @@ public class testStationSettingsWindow
     public void testTheHomeKeyWithThePowerOffWalksFromFindIntoTheList() throws Exception
     {
         TileKey square = aStation();
-        org.traincontrol.gui.LayoutLabel label = squareOn(square);
+        org.traincontrol.gui.layout.LayoutLabel label = squareOn(square);
         boolean wasOn = model.getPowerState();
         support.SettingsWindow.power(ui, model, false);
         try
@@ -2589,7 +2589,7 @@ public class testStationSettingsWindow
      * Control+H pressed on the editor over this square, its tooltip showing first where asked; the picker it opens,
      * with nothing asked before it.
      */
-    private javax.swing.JDialog homeKeyPressed(org.traincontrol.gui.LayoutLabel label, String what, boolean tip)
+    private javax.swing.JDialog homeKeyPressed(org.traincontrol.gui.layout.LayoutLabel label, String what, boolean tip)
         throws Exception
     {
         Components.onTheEventThread(() ->
@@ -3527,9 +3527,9 @@ public class testStationSettingsWindow
 
         assertFalse(Components.onTheEventThread(() -> session.isStopOnly(square)), "precondition: a stop-only station");
 
-        org.traincontrol.gui.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
+        org.traincontrol.gui.layout.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
         {
-            org.traincontrol.gui.LayoutLabel label = new org.traincontrol.gui.LayoutLabel(
+            org.traincontrol.gui.layout.LayoutLabel label = new org.traincontrol.gui.layout.LayoutLabel(
                 session.getGraph().getTiles().get(square), new javax.swing.JPanel(), 30, ui, false);
 
             label.setSquare(square);
@@ -3599,19 +3599,19 @@ public class testStationSettingsWindow
 
     /** The middle of the station's icon in each of the three places: white where the dot is, the icon's blue elsewhere. */
     private void dotsAre(boolean dot, String what, StationSettingsWindow window,
-        org.traincontrol.gui.LayoutLabel onTheDiagram, TileKey square) throws Exception
+        org.traincontrol.gui.layout.LayoutLabel onTheDiagram, TileKey square) throws Exception
     {
         // Asked each time: an edit builds the editor's grid again
-        org.traincontrol.gui.LayoutLabel inTheEditor = squareOn(square);
+        org.traincontrol.gui.layout.LayoutLabel inTheEditor = squareOn(square);
 
-        org.traincontrol.gui.LayoutLabel inThePicture = (org.traincontrol.gui.LayoutLabel) Reflect.get(
+        org.traincontrol.gui.layout.LayoutLabel inThePicture = (org.traincontrol.gui.layout.LayoutLabel) Reflect.get(
             Class.forName("org.traincontrol.gui.autonomyeditor.StationPicture"),
             Reflect.get(StationSettingsWindow.class, window, "picture"), "square");
 
         assertNotNull(inThePicture, "precondition: the picture draws no station square");
 
         String[] places = {"the track diagram", "the editor", "Station Settings' picture"};
-        org.traincontrol.gui.LayoutLabel[] labels = {onTheDiagram, inTheEditor, inThePicture};
+        org.traincontrol.gui.layout.LayoutLabel[] labels = {onTheDiagram, inTheEditor, inThePicture};
 
         for (int i = 0; i < labels.length; i++)
         {
@@ -3623,7 +3623,7 @@ public class testStationSettingsWindow
     }
 
     /** The color a square paints at the middle of its station's icon. */
-    private static int atTheIcon(org.traincontrol.gui.LayoutLabel label) throws Exception
+    private static int atTheIcon(org.traincontrol.gui.layout.LayoutLabel label) throws Exception
     {
         return Components.onTheEventThread(() ->
         {
@@ -3648,11 +3648,11 @@ public class testStationSettingsWindow
         });
     }
 
-    private static org.traincontrol.automationui.TileAnnotation worn(org.traincontrol.gui.LayoutLabel label)
+    private static org.traincontrol.automationui.TileAnnotation worn(org.traincontrol.gui.layout.LayoutLabel label)
     {
         try
         {
-            return (org.traincontrol.automationui.TileAnnotation) Reflect.get(org.traincontrol.gui.LayoutLabel.class, label,
+            return (org.traincontrol.automationui.TileAnnotation) Reflect.get(org.traincontrol.gui.layout.LayoutLabel.class, label,
                 "autonomyAnnotation");
         }
         catch (ReflectiveOperationException e)
@@ -5385,9 +5385,9 @@ public class testStationSettingsWindow
     }
 
     /** The editor's drawn square for a tile of its page. */
-    private org.traincontrol.gui.LayoutLabel squareOn(TileKey square) throws Exception
+    private org.traincontrol.gui.layout.LayoutLabel squareOn(TileKey square) throws Exception
     {
-        org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
+        org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
 
         return Components.onTheEventThread(() -> grid.getValueAt(square.getX(), square.getY()));
     }
@@ -6096,9 +6096,9 @@ public class testStationSettingsWindow
             prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
             prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, true);
 
-            org.traincontrol.gui.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
+            org.traincontrol.gui.layout.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
             {
-                org.traincontrol.gui.LayoutLabel label = new org.traincontrol.gui.LayoutLabel(
+                org.traincontrol.gui.layout.LayoutLabel label = new org.traincontrol.gui.layout.LayoutLabel(
                     session.getGraph().getTiles().get(square), new javax.swing.JPanel(), 30, ui, false);
 
                 label.setSquare(square);
@@ -6685,9 +6685,9 @@ public class testStationSettingsWindow
                 if (each.getBounds().equals(marks.get("SQUARE"))) continue;
 
                 java.awt.Rectangle at = each.getBounds();
-                org.traincontrol.base.LayoutDiagramComponent art = ((org.traincontrol.gui.LayoutLabel) each).getComponent();
+                org.traincontrol.base.LayoutDiagramComponent art = ((org.traincontrol.gui.layout.LayoutLabel) each).getComponent();
 
-                assertFalse(((org.traincontrol.gui.LayoutLabel) each).isAccessoryHighlightOutstanding(), "the picture's"
+                assertFalse(((org.traincontrol.gui.layout.LayoutLabel) each).isAccessoryHighlightOutstanding(), "the picture's"
                     + " next square at " + at.x + "," + at.y + " wears the yellow wash of a change");
 
                 if (art.isSignal() || art.isSwitch()) accessories++;
@@ -6883,21 +6883,21 @@ public class testStationSettingsWindow
         assertNotNull(sensor, "precondition: the station's square has no sensor");
 
         // The main window's own tile, registered for the sensor's changes as its grid registers it
-        org.traincontrol.gui.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
+        org.traincontrol.gui.layout.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
         {
             javax.swing.JPanel shown = new javax.swing.JPanel();
 
             shown.setVisible(true);
 
-            org.traincontrol.gui.LayoutLabel label = new org.traincontrol.gui.LayoutLabel(art, shown, 30, ui, false);
+            org.traincontrol.gui.layout.LayoutLabel label = new org.traincontrol.gui.layout.LayoutLabel(art, shown, 30, ui, false);
 
             sensor.addTile(label);
 
             return label;
         });
 
-        org.traincontrol.gui.LayoutLabel inTheEditor = Components.onTheEventThread(() -> Components.find(editor,
-            org.traincontrol.gui.LayoutLabel.class, each -> each.getComponent() == art));
+        org.traincontrol.gui.layout.LayoutLabel inTheEditor = Components.onTheEventThread(() -> Components.find(editor,
+            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() == art));
 
         assertNotNull(inTheEditor, "precondition: the editor draws no tile for the station");
 
@@ -6950,7 +6950,7 @@ public class testStationSettingsWindow
         return out;
     }
 
-    private static Object drawnIcon(org.traincontrol.gui.LayoutLabel label)
+    private static Object drawnIcon(org.traincontrol.gui.layout.LayoutLabel label)
     {
         return Components.onTheEventThread(() -> label.getIcon() instanceof javax.swing.ImageIcon
             ? ((javax.swing.ImageIcon) label.getIcon()).getImage() : label.getIcon());
@@ -8375,9 +8375,9 @@ public class testStationSettingsWindow
 
     /** The diagram's real pass, its square's badge against the picture's, and what the picture then shows. */
     private static String theSameOnBoth(StationSettingsWindow window,
-        org.traincontrol.gui.LayoutLabel onTheDiagram, String what) throws Exception
+        org.traincontrol.gui.layout.LayoutLabel onTheDiagram, String what) throws Exception
     {
-        java.lang.reflect.Field worn = Reflect.field(org.traincontrol.gui.LayoutLabel.class, "autonomyAnnotation");
+        java.lang.reflect.Field worn = Reflect.field(org.traincontrol.gui.layout.LayoutLabel.class, "autonomyAnnotation");
 
         return Components.onTheEventThread(() ->
         {

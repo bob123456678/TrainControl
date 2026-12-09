@@ -4,6 +4,8 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import java.awt.Component;
@@ -96,7 +98,7 @@ public final class EditorWindows
     }
 
     /** Lights or grays everything that edits the track diagram; call it on every transition that changes the answer. */
-    void applyLayoutEditingAvailability()
+    public void applyLayoutEditingAvailability()
     {
         // Also no editor window: a switch's hand-over says none is open while its window still is
         boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited();
@@ -194,7 +196,7 @@ public final class EditorWindows
     }
 
     /** A refusal `whyAutonomyEditorCannotOpen` handed back, as the sentence to show; an unreadable setup says why. */
-    String sayWhyAutonomyEditorCannotOpen(String why)
+    public String sayWhyAutonomyEditorCannotOpen(String why)
     {
         if ("autosetup.ui.errorSetupUnreadable".equals(why))
         {
@@ -400,7 +402,7 @@ public final class EditorWindows
      * An editor window of this window's that is still there, or null (newest first); asked of the windows, not the
      * button.
      */
-    LayoutEditor anEditorWindow()
+    public LayoutEditor anEditorWindow()
     {
         if (ui.openEditor != null && ui.openEditor.isDisplayable()) return ui.openEditor;
 
@@ -449,14 +451,14 @@ public final class EditorWindows
      * The layout editor's window while one is open where it can be seen, or null: for a question that opens in front of
      * it (MT-575).  Not a minimized one: its owned windows hide with it on Windows, leaving a modal invisible.
      */
-    java.awt.Window openLayoutEditorWindow()
+    public java.awt.Window openLayoutEditorWindow()
     {
         return ui.openEditor != null && ui.openEditor.isDisplayable() && ui.openEditor.isShowing()
             && (ui.openEditor.getExtendedState() & Frame.ICONIFIED) == 0 ? ui.openEditor : null;
     }
 
     /** Brings the open editor forward, for the menu item that says "it is over there". */
-    void showOpenEditor()
+    public void showOpenEditor()
     {
         LayoutEditor shown = anEditorWindow();
 

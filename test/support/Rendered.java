@@ -8,8 +8,8 @@ import java.awt.image.BufferedImage;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.LayoutGrid;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutGrid;
 
 /**
  * A page of the track diagram, held open, so a test can look at what is actually drawn (OB-180).  Held open is the

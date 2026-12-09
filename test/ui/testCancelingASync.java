@@ -693,7 +693,7 @@ public class testCancelingASync
                     own.addAll(rig.model.getLayout(String.valueOf(shown)).getAll());
                     int squares = 0, others = 0;
 
-                    for (org.traincontrol.gui.LayoutLabel l : labelsIn((java.awt.Container) Reflect.get(
+                    for (org.traincontrol.gui.layout.LayoutLabel l : labelsIn((java.awt.Container) Reflect.get(
                         TrainControlUI.class, ui, "InnerLayoutPanel")))
                     {
                         if (l.getComponent() == null) continue;
@@ -714,13 +714,13 @@ public class testCancelingASync
     }
 
     /** Every tile under `c`. */
-    private static List<org.traincontrol.gui.LayoutLabel> labelsIn(java.awt.Container c)
+    private static List<org.traincontrol.gui.layout.LayoutLabel> labelsIn(java.awt.Container c)
     {
-        List<org.traincontrol.gui.LayoutLabel> labels = new ArrayList<>();
+        List<org.traincontrol.gui.layout.LayoutLabel> labels = new ArrayList<>();
 
         for (java.awt.Component k : c.getComponents())
         {
-            if (k instanceof org.traincontrol.gui.LayoutLabel) labels.add((org.traincontrol.gui.LayoutLabel) k);
+            if (k instanceof org.traincontrol.gui.layout.LayoutLabel) labels.add((org.traincontrol.gui.layout.LayoutLabel) k);
             else if (k instanceof java.awt.Container) labels.addAll(labelsIn((java.awt.Container) k));
         }
 
@@ -875,7 +875,7 @@ public class testCancelingASync
         testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui);
         SwingUtilities.invokeAndWait(() ->
         {
-            for (Window w : Window.getWindows()) if (w instanceof org.traincontrol.gui.LayoutPopupWindow) w.dispose();
+            for (Window w : Window.getWindows()) if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow) w.dispose();
             ui.dispose();
         });
     }
@@ -892,8 +892,8 @@ public class testCancelingASync
 
             for (Window w : Window.getWindows())
             {
-                if (w instanceof org.traincontrol.gui.LayoutPopupWindow && w.isShowing())
-                    windows.add(((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle());
+                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isShowing())
+                    windows.add(((org.traincontrol.gui.layout.LayoutPopupWindow) w).getLayoutTitle());
             }
 
             return "on " + ((javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui, "KeyboardTab")).getSelectedIndex()

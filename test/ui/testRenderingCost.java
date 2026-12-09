@@ -377,7 +377,7 @@ public class testRenderingCost
         {
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                new org.traincontrol.gui.LayoutGrid(drawing, 30, host, null, true, ui[0]);
+                new org.traincontrol.gui.layout.LayoutGrid(drawing, 30, host, null, true, ui[0]);
             });
 
             assertEquals(registeredTiles(shared), squares,
@@ -439,13 +439,13 @@ public class testRenderingCost
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            org.traincontrol.gui.LayoutLabel.COUNT_CONSTRUCTED.set(0);
-            org.traincontrol.gui.LayoutLabel.COUNT_APPLIED.set(0);
+            org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.set(0);
+            org.traincontrol.gui.layout.LayoutLabel.COUNT_APPLIED.set(0);
 
-            new org.traincontrol.gui.LayoutGrid(drawing, 30, host, null, true, ui[0]);
+            new org.traincontrol.gui.layout.LayoutGrid(drawing, 30, host, null, true, ui[0]);
 
-            built[0] = org.traincontrol.gui.LayoutLabel.COUNT_CONSTRUCTED.get();
-            applied[0] = org.traincontrol.gui.LayoutLabel.COUNT_APPLIED.get();
+            built[0] = org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.get();
+            applied[0] = org.traincontrol.gui.layout.LayoutLabel.COUNT_APPLIED.get();
         });
 
         int cells = (drawing.getMaxx() - drawing.getMinx() + 2)

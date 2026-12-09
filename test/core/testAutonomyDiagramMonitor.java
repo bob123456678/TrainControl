@@ -1118,13 +1118,13 @@ public class testAutonomyDiagramMonitor
             : "arrows off".equals(arrows) ? null
             : new TileAnnotation(new ArrayList<TileAnnotation.Mark>(), 0, false, badge, false);
 
-        org.traincontrol.gui.LayoutLabel tile = new org.traincontrol.gui.LayoutLabel(null, null, size, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
 
         // WITH THE ARROWS OFF, A SQUARE OF ITS OWN: the road from its ports, as the diagram's tiles have.  Set after the
         // build, which would otherwise decode its picture through the window this test does not open
         if (!"arrows on".equals(arrows))
         {
-            Reflect.set(org.traincontrol.gui.LayoutLabel.class, tile, "component", squareOf(roads));
+            Reflect.set(org.traincontrol.gui.layout.LayoutLabel.class, tile, "component", squareOf(roads));
         }
 
         tile.setBounds(size, size, size, size);
@@ -1250,7 +1250,7 @@ public class testAutonomyDiagramMonitor
 
         grid.setSize(3 * size, 3 * size);
 
-        org.traincontrol.gui.LayoutLabel tile = new org.traincontrol.gui.LayoutLabel(null, null, size, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
 
         tile.setBounds(size, size, size, size);
         tile.setAutonomyAnnotation(new TileAnnotation(Arrays.asList(new TileAnnotation.Mark(Side.N, Side.E, null)), 0,
@@ -1434,7 +1434,7 @@ public class testAutonomyDiagramMonitor
 
         assertTrue(spread <= 16, "a square autonomy will not choose is not drawn grey (FR-103): " + parking);
 
-        int label = org.traincontrol.gui.widgets.StationCaption.PILL_GREY.getRed();
+        int label = org.traincontrol.gui.layout.StationCaption.PILL_GREY.getRed();
 
         assertTrue(parking.getRed() < label && parking.getRed() >= label - 90, "a square autonomy will not choose is not"
             + " a medium dark grey just darker than the grey station labels (" + label + ") (FR-103): " + parking);
@@ -2795,8 +2795,8 @@ public class testAutonomyDiagramMonitor
     {
         javax.swing.JPanel grid = new javax.swing.JPanel();
 
-        org.traincontrol.gui.LayoutLabel tile =
-            new org.traincontrol.gui.LayoutLabel(null, null, 30, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile =
+            new org.traincontrol.gui.layout.LayoutLabel(null, null, 30, null, false);
 
         javax.swing.JLabel address = new javax.swing.JLabel("16");
 

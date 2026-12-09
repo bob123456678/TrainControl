@@ -12,7 +12,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.autonomy.DiagramExport;
+import org.traincontrol.gui.layout.DiagramExport;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Display;
@@ -345,17 +345,17 @@ public class testDiagramExport
 
                 // THE EDITOR, which is one of the two windows that should carry it.
                 final javax.swing.JPanel forEditor = new javax.swing.JPanel();
-                final org.traincontrol.gui.LayoutGrid[] inEditor =
-                    new org.traincontrol.gui.LayoutGrid[1];
+                final org.traincontrol.gui.layout.LayoutGrid[] inEditor =
+                    new org.traincontrol.gui.layout.LayoutGrid[1];
 
                 SwingUtilities.invokeAndWait(() -> inEditor[0] =
-                    new org.traincontrol.gui.LayoutGrid(page, 30, forEditor, editor[0], true, ui));
+                    new org.traincontrol.gui.layout.LayoutGrid(page, 30, forEditor, editor[0], true, ui));
 
                 javax.swing.border.Border border = inEditor[0].getContainer().getBorder();
 
                 if (on)
                 {
-                    assertTrue(border instanceof org.traincontrol.gui.widgets.AxisRuler,
+                    assertTrue(border instanceof org.traincontrol.gui.layout.AxisRuler,
                         "the grid is on and the editor's diagram carries " + border + ", so the "
                         + "numbers are drawn nowhere.  Adam: \"coordinates should always be on with "
                         + "the grid\" - and the only other setting in play here is the retired "
@@ -364,21 +364,21 @@ public class testDiagramExport
                 }
                 else
                 {
-                    assertFalse(border instanceof org.traincontrol.gui.widgets.AxisRuler,
+                    assertFalse(border instanceof org.traincontrol.gui.layout.AxisRuler,
                         "the grid is off and the editor's diagram still carries a ruler, so the "
                         + "numbers outlived the thing they number");
                 }
 
                 // AND THE VIEWER, which should carry it in neither state.
                 final javax.swing.JPanel forViewer = new javax.swing.JPanel();
-                final org.traincontrol.gui.LayoutGrid[] inViewer =
-                    new org.traincontrol.gui.LayoutGrid[1];
+                final org.traincontrol.gui.layout.LayoutGrid[] inViewer =
+                    new org.traincontrol.gui.layout.LayoutGrid[1];
 
                 SwingUtilities.invokeAndWait(() -> inViewer[0] =
-                    new org.traincontrol.gui.LayoutGrid(page, 30, forViewer, null, true, ui));
+                    new org.traincontrol.gui.layout.LayoutGrid(page, 30, forViewer, null, true, ui));
 
                 assertFalse(inViewer[0].getContainer().getBorder()
-                        instanceof org.traincontrol.gui.widgets.AxisRuler,
+                        instanceof org.traincontrol.gui.layout.AxisRuler,
                     "the running diagram carries the coordinate ruler with the grid " + on + " - "
                     + "Adam: \"they are visible in the track diagram viewer when they shouldn't be\"");
             }
@@ -390,13 +390,13 @@ public class testDiagramExport
             TrainControlUI.getPrefs().remove(TrainControlUI.EDITOR_GRID_PREF);
 
             final javax.swing.JPanel fresh = new javax.swing.JPanel();
-            final org.traincontrol.gui.LayoutGrid[] outOfTheBox = new org.traincontrol.gui.LayoutGrid[1];
+            final org.traincontrol.gui.layout.LayoutGrid[] outOfTheBox = new org.traincontrol.gui.layout.LayoutGrid[1];
 
             SwingUtilities.invokeAndWait(() -> outOfTheBox[0] =
-                new org.traincontrol.gui.LayoutGrid(page, 30, fresh, editor[0], true, ui));
+                new org.traincontrol.gui.layout.LayoutGrid(page, 30, fresh, editor[0], true, ui));
 
             assertTrue(outOfTheBox[0].getContainer().getBorder()
-                    instanceof org.traincontrol.gui.widgets.AxisRuler,
+                    instanceof org.traincontrol.gui.layout.AxisRuler,
                 "with nothing stored for either setting the editor's diagram carries no ruler, so the "
                 + "numbers are off out of the box - and the grid, whose default is on, is what they "
                 + "are supposed to follow");
@@ -431,11 +431,11 @@ public class testDiagramExport
         assertNotNull(page, "no page to draw");
 
         final javax.swing.JPanel panel = new javax.swing.JPanel();
-        final org.traincontrol.gui.LayoutGrid[] built = new org.traincontrol.gui.LayoutGrid[2];
+        final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[2];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            built[0] = new org.traincontrol.gui.LayoutGrid(page, 30, panel, null, true, ui);
+            built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
         });
 
         assertFalse(built[0].isDiscarded(), "a grid retired itself as it was built");
@@ -444,7 +444,7 @@ public class testDiagramExport
         {
             panel.removeAll();
 
-            built[1] = new org.traincontrol.gui.LayoutGrid(page, 30, panel, null, true, ui);
+            built[1] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
         });
 
         assertTrue(built[0].isDiscarded(),
@@ -469,14 +469,14 @@ public class testDiagramExport
         assertNotNull(page, "no page to draw");
 
         final javax.swing.JPanel panel = new javax.swing.JPanel();
-        final org.traincontrol.gui.LayoutGrid[] built = new org.traincontrol.gui.LayoutGrid[1];
+        final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            built[0] = new org.traincontrol.gui.LayoutGrid(page, 30, panel, null, true, ui);
+            built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
         });
 
-        java.lang.ref.WeakReference<org.traincontrol.gui.LayoutGrid> outgoing =
+        java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> outgoing =
             new java.lang.ref.WeakReference<>(built[0]);
 
         built[0] = null;
@@ -487,7 +487,7 @@ public class testDiagramExport
         {
             panel.removeAll();
 
-            new org.traincontrol.gui.LayoutGrid(page, 30, panel, null, true, ui);
+            new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
         });
 
         for (int attempt = 0; attempt < 20 && outgoing.get() != null; attempt++)
@@ -518,9 +518,9 @@ public class testDiagramExport
 
         final javax.swing.JPanel panel = new javax.swing.JPanel();
 
-        List<java.lang.ref.WeakReference<org.traincontrol.gui.LayoutGrid>> built = new ArrayList<>();
+        List<java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid>> built = new ArrayList<>();
 
-        final org.traincontrol.gui.LayoutGrid[] latest = new org.traincontrol.gui.LayoutGrid[1];
+        final org.traincontrol.gui.layout.LayoutGrid[] latest = new org.traincontrol.gui.layout.LayoutGrid[1];
 
         for (int cycle = 0; cycle < 12; cycle++)
         {
@@ -528,14 +528,14 @@ public class testDiagramExport
             {
                 panel.removeAll();
 
-                latest[0] = new org.traincontrol.gui.LayoutGrid(page, 30, panel, null, true, ui);
+                latest[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, panel, null, true, ui);
             });
 
             built.add(new java.lang.ref.WeakReference<>(latest[0]));
         }
 
         // Everything but the one currently on the panel, which is alive on purpose
-        java.lang.ref.WeakReference<org.traincontrol.gui.LayoutGrid> current =
+        java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> current =
             built.get(built.size() - 1);
 
         latest[0] = null;
@@ -550,7 +550,7 @@ public class testDiagramExport
 
             alive = 0;
 
-            for (java.lang.ref.WeakReference<org.traincontrol.gui.LayoutGrid> was : built)
+            for (java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> was : built)
             {
                 if (was.get() != null) alive++;
             }

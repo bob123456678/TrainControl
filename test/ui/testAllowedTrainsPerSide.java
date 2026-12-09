@@ -501,7 +501,7 @@ public class testAllowedTrainsPerSide
         StationDoors.press(window, "station.whichPerSide");
 
         List<javax.swing.JLabel> marks = Components.all(window, javax.swing.JLabel.class,
-            l -> l.getIcon() == org.traincontrol.gui.InfoMark.icon() && l.isShowing());
+            l -> l.getIcon() == org.traincontrol.gui.widgets.InfoMark.icon() && l.isShowing());
         List<String> bare = new java.util.ArrayList<>();
 
         for (String[] heading : HEADED)

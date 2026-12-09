@@ -7,7 +7,7 @@ import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.autonomy.DiagramExport;
+import org.traincontrol.gui.layout.DiagramExport;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -663,29 +663,29 @@ public class testDiagramLooksRight
             // GRAY WHEN NOTHING HAS BEEN CHOSEN, blue being the optional setting via the existing preference
             TrainControlUI.getPrefs().remove(TrainControlUI.STATION_LABELS_GREY);
 
-            assertEquals(org.traincontrol.gui.widgets.StationCaption.restingFill(),
-                org.traincontrol.gui.widgets.StationCaption.PILL_GREY,
+            assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
+                org.traincontrol.gui.layout.StationCaption.PILL_GREY,
                 "with nothing chosen the station labels are not grey, which is the default now");
 
             TrainControlUI.getPrefs().putBoolean(TrainControlUI.STATION_LABELS_GREY, false);
 
-            assertEquals(org.traincontrol.gui.widgets.StationCaption.restingFill(),
-                org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST,
+            assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
+                org.traincontrol.gui.layout.StationCaption.PILL_AT_REST,
                 "the preference switched off and the captions are not blue, so blue cannot be chosen");
 
-            assertEquals(org.traincontrol.gui.widgets.StationCaption.readableOn(
-                org.traincontrol.gui.widgets.StationCaption.restingFill()), java.awt.Color.WHITE,
+            assertEquals(org.traincontrol.gui.layout.StationCaption.readableOn(
+                org.traincontrol.gui.layout.StationCaption.restingFill()), java.awt.Color.WHITE,
                 "white text on the blue is the look that was asked for");
 
             TrainControlUI.getPrefs().putBoolean(TrainControlUI.STATION_LABELS_GREY, true);
 
-            assertEquals(org.traincontrol.gui.widgets.StationCaption.restingFill(),
-                org.traincontrol.gui.widgets.StationCaption.PILL_GREY,
+            assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
+                org.traincontrol.gui.layout.StationCaption.PILL_GREY,
                 "the preference was set and the captions are still blue, so the menu switch changes a "
                 + "stored value and nothing on the diagram");
 
-            assertEquals(org.traincontrol.gui.widgets.StationCaption.readableOn(
-                org.traincontrol.gui.widgets.StationCaption.restingFill()), java.awt.Color.BLACK,
+            assertEquals(org.traincontrol.gui.layout.StationCaption.readableOn(
+                org.traincontrol.gui.layout.StationCaption.restingFill()), java.awt.Color.BLACK,
                 "white text on the light grey, which cannot be read. The text colour is worked out "
                 + "from the fill for exactly this reason, and a grey this light has to take black");
         }
@@ -714,13 +714,13 @@ public class testDiagramLooksRight
         java.awt.Color placeholder = new java.awt.Color(150, 150, 150);
 
         for (java.awt.Color fill : new java.awt.Color[] {
-            org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST,
-            org.traincontrol.gui.widgets.StationCaption.PILL_GREY })
+            org.traincontrol.gui.layout.StationCaption.PILL_AT_REST,
+            org.traincontrol.gui.layout.StationCaption.PILL_GREY })
         {
-            java.awt.Color name = org.traincontrol.gui.widgets.StationCaption.onPill(
+            java.awt.Color name = org.traincontrol.gui.layout.StationCaption.onPill(
                 fill, java.awt.Color.BLACK);
 
-            java.awt.Color dim = org.traincontrol.gui.widgets.StationCaption.onPill(fill, placeholder);
+            java.awt.Color dim = org.traincontrol.gui.layout.StationCaption.onPill(fill, placeholder);
 
             assertNotEquals(dim, name,
                 "a placeholder and a name came back the same colour on " + fill + ", so the two "
@@ -740,15 +740,15 @@ public class testDiagramLooksRight
 
         // The ANSWER colors are not dimmed: a rule keyed on "all three channels equal" catches black and white too.
         assertEquals(
-            org.traincontrol.gui.widgets.StationCaption.onPill(
-                org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST, java.awt.Color.BLACK),
-            org.traincontrol.gui.widgets.StationCaption.readableOn(
-                org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST),
+            org.traincontrol.gui.layout.StationCaption.onPill(
+                org.traincontrol.gui.layout.StationCaption.PILL_AT_REST, java.awt.Color.BLACK),
+            org.traincontrol.gui.layout.StationCaption.readableOn(
+                org.traincontrol.gui.layout.StationCaption.PILL_AT_REST),
             "a plain caption was dimmed, so every station name on the diagram is now a placeholder");
 
         // And red still means red, which is the distinction that already worked.
-        java.awt.Color notReached = org.traincontrol.gui.widgets.StationCaption.onPill(
-            org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST, new java.awt.Color(255, 0, 0));
+        java.awt.Color notReached = org.traincontrol.gui.layout.StationCaption.onPill(
+            org.traincontrol.gui.layout.StationCaption.PILL_AT_REST, new java.awt.Color(255, 0, 0));
 
         assertTrue(notReached.getRed() > notReached.getGreen() + 60,
             "red stopped being red on the pill - that is the timetable's \"not reached yet\", and it "
@@ -785,9 +785,9 @@ public class testDiagramLooksRight
 
         for (java.awt.Component one : box.getComponents())
         {
-            if (one instanceof org.traincontrol.gui.widgets.StationCaption)
+            if (one instanceof org.traincontrol.gui.layout.StationCaption)
             {
-                drawn.add(((org.traincontrol.gui.widgets.StationCaption) one).getText());
+                drawn.add(((org.traincontrol.gui.layout.StationCaption) one).getText());
             }
         }
 
@@ -821,22 +821,22 @@ public class testDiagramLooksRight
     @Test
     public void testTheFourFacingArrowsAreOneMatchedSet()
     {
-        if (!"Segoe UI Symbol".equals(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT))
+        if (!"Segoe UI Symbol".equals(org.traincontrol.gui.layout.StationCaption.LABEL_FONT))
         {
             throw new SkipException("Segoe UI Symbol is not installed, so the pointers are correct "
                 + "here - the arrows only have to match on a machine that can draw the triangles");
         }
 
         java.awt.Font font = new java.awt.Font(
-            org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 100);
+            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 100);
 
         java.awt.font.FontRenderContext frc =
             new java.awt.font.FontRenderContext(null, true, true);
 
-        double up = height(font, frc, org.traincontrol.gui.widgets.StationCaption.ARROW_N);
-        double down = height(font, frc, org.traincontrol.gui.widgets.StationCaption.ARROW_S);
-        double east = height(font, frc, org.traincontrol.gui.widgets.StationCaption.ARROW_E);
-        double west = height(font, frc, org.traincontrol.gui.widgets.StationCaption.ARROW_W);
+        double up = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_N);
+        double down = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_S);
+        double east = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_E);
+        double west = height(font, frc, org.traincontrol.gui.layout.StationCaption.ARROW_W);
 
         assertTrue(up > 1 && down > 1 && east > 1 && west > 1,
             "one of the arrows has no shape at all, which is what an empty box measures as: "
@@ -909,11 +909,11 @@ public class testDiagramLooksRight
         javax.swing.JPanel grid = new javax.swing.JPanel(null);
 
         // THREE captions, so an order among them that changed would show
-        org.traincontrol.gui.widgets.StationCaption caption = new org.traincontrol.gui.widgets.StationCaption();
-        org.traincontrol.gui.widgets.StationCaption second = new org.traincontrol.gui.widgets.StationCaption();
-        org.traincontrol.gui.widgets.StationCaption third = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
+        org.traincontrol.gui.layout.StationCaption second = new org.traincontrol.gui.layout.StationCaption();
+        org.traincontrol.gui.layout.StationCaption third = new org.traincontrol.gui.layout.StationCaption();
 
-        org.traincontrol.gui.LayoutLabel tile = new org.traincontrol.gui.LayoutLabel(null, null, 30, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, 30, null, false);
         javax.swing.JLabel address = new javax.swing.JLabel("86");
 
         grid.add(caption);
@@ -959,13 +959,13 @@ public class testDiagramLooksRight
         int tile = 60;
         int backShift = tile;
 
-        org.traincontrol.gui.widgets.StationCaption caption = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
 
         caption.setPill(true);
         caption.setFont(new java.awt.Font(
-            org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, tile / 2));
+            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, tile / 2));
 
-        caption.setText(org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY);
+        caption.setText(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY);
         caption.setTileGeometry(tile, backShift, 0, 0);
 
         int dash = caption.getBorder().getBorderInsets(caption).left;
@@ -994,18 +994,18 @@ public class testDiagramLooksRight
     @Test
     public void testCaptionsAreHiddenOnlyInTheTrackEditor()
     {
-        assertTrue(org.traincontrol.gui.LayoutGrid.hidesStationCaptions(true, false, false),
+        assertTrue(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(true, false, false),
             "the track diagram editor still draws station captions over the track being edited, "
             + "which is the window they are most in the way of");
 
-        assertFalse(org.traincontrol.gui.LayoutGrid.hidesStationCaptions(true, true, false),
+        assertFalse(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(true, true, false),
             "the AUTONOMY editor lost its captions. That is the window where stations are named, so "
             + "hiding them there removes the thing being worked on");
 
-        assertFalse(org.traincontrol.gui.LayoutGrid.hidesStationCaptions(false, false, false),
+        assertFalse(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(false, false, false),
             "the running diagram lost its captions, which is where they say what is standing where");
 
-        assertFalse(org.traincontrol.gui.LayoutGrid.hidesStationCaptions(false, true, false),
+        assertFalse(org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(false, true, false),
             "a diagram outside any editor lost its captions");
 
         // And a page left out of autonomy overrides all of the above: it has no Point behind its caption, and neither
@@ -1016,7 +1016,7 @@ public class testDiagramLooksRight
             for (boolean autonomyMode : new boolean[] { true, false })
             {
                 assertTrue(
-                    org.traincontrol.gui.LayoutGrid.hidesStationCaptions(inEditor, autonomyMode, true),
+                    org.traincontrol.gui.layout.LayoutGrid.hidesStationCaptions(inEditor, autonomyMode, true),
                     "a page excluded from autonomy still draws captions (inEditor=" + inEditor
                     + ", autonomyMode=" + autonomyMode + "). There is no Point behind them and no "
                     + "switch that can reach them");
@@ -1155,7 +1155,7 @@ public class testDiagramLooksRight
 
             assertFalse(drawn.isEmpty(), "precondition: the editor drew no station labels at all");
 
-            assertFalse(drawn.contains(org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY), "Parked Locs labels a station"
+            assertFalse(drawn.contains(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY), "Parked Locs labels a station"
                 + " with no locomotive parked at it (OB-312): " + drawn);
         }
         finally
@@ -1208,7 +1208,7 @@ public class testDiagramLooksRight
     }
 
     /** Presses the Medium pop-up button and returns the window it opens, or fails with the message. */
-    private org.traincontrol.gui.LayoutPopupWindow openedByTheMediumButton(String notOpened) throws Exception
+    private org.traincontrol.gui.layout.LayoutPopupWindow openedByTheMediumButton(String notOpened) throws Exception
     {
         final javax.swing.JButton medium = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "mediumButton");
 
@@ -1216,7 +1216,7 @@ public class testDiagramLooksRight
 
         javax.swing.SwingUtilities.invokeAndWait(medium::doClick);
 
-        org.traincontrol.gui.LayoutPopupWindow opened = null;
+        org.traincontrol.gui.layout.LayoutPopupWindow opened = null;
 
         for (long end = System.currentTimeMillis() + 15000; opened == null && System.currentTimeMillis() < end; )
         {
@@ -1224,9 +1224,9 @@ public class testDiagramLooksRight
 
             for (java.awt.Window w : java.awt.Window.getWindows())
             {
-                if (w instanceof org.traincontrol.gui.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
+                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
                 {
-                    opened = (org.traincontrol.gui.LayoutPopupWindow) w;
+                    opened = (org.traincontrol.gui.layout.LayoutPopupWindow) w;
                 }
             }
         }
@@ -1239,7 +1239,7 @@ public class testDiagramLooksRight
     /** A diagram container of the side on white, laid out by hand. */
     private static javax.swing.JPanel aWhiteDiagramContainer(int side)
     {
-        javax.swing.JPanel grid = org.traincontrol.gui.LayoutGrid.newDiagramContainer();
+        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
 
         grid.setLayout(null);
         grid.setSize(side, side);
@@ -1617,9 +1617,9 @@ public class testDiagramLooksRight
     {
         for (java.awt.Component c : in.getComponents())
         {
-            if (c instanceof org.traincontrol.gui.widgets.StationCaption && ((org.traincontrol.gui.widgets.StationCaption) c).isPill())
+            if (c instanceof org.traincontrol.gui.layout.StationCaption && ((org.traincontrol.gui.layout.StationCaption) c).isPill())
             {
-                out.add(((org.traincontrol.gui.widgets.StationCaption) c).getText());
+                out.add(((org.traincontrol.gui.layout.StationCaption) c).getText());
             }
 
             if (c instanceof java.awt.Container) collectPills((java.awt.Container) c, out);
@@ -1640,7 +1640,7 @@ public class testDiagramLooksRight
         assertFalse(pages.isEmpty(), "no pages - is test/test_layout present?");
 
         java.awt.Container box = null;
-        org.traincontrol.gui.widgets.StationCaption caption = null;
+        org.traincontrol.gui.layout.StationCaption caption = null;
 
         // The first page that has a caption on it: a page with none cannot fail this.
         for (String name : pages)
@@ -1649,11 +1649,11 @@ public class testDiagramLooksRight
 
             for (java.awt.Component one : built.getComponents())
             {
-                if (one instanceof org.traincontrol.gui.widgets.StationCaption
-                    && ((org.traincontrol.gui.widgets.StationCaption) one).isPill())
+                if (one instanceof org.traincontrol.gui.layout.StationCaption
+                    && ((org.traincontrol.gui.layout.StationCaption) one).isPill())
                 {
                     box = built;
-                    caption = (org.traincontrol.gui.widgets.StationCaption) one;
+                    caption = (org.traincontrol.gui.layout.StationCaption) one;
                     break;
                 }
             }
@@ -1669,8 +1669,8 @@ public class testDiagramLooksRight
 
         for (java.awt.Component one : box.getComponents())
         {
-            if (one instanceof org.traincontrol.gui.widgets.StationCaption
-                && ((org.traincontrol.gui.widgets.StationCaption) one).isPill())
+            if (one instanceof org.traincontrol.gui.layout.StationCaption
+                && ((org.traincontrol.gui.layout.StationCaption) one).isPill())
             {
                 continue;
             }
@@ -1684,7 +1684,7 @@ public class testDiagramLooksRight
         // The dash becomes a train and the caption gets wide, and TALLER, which is the half that matters: OB-115 was a
         // caption whose HEIGHT changed, and with a baseline anchor a height is a vote on where the row sits.  Widening
         // alone passes with the old anchor, so the font changes too.
-        final org.traincontrol.gui.widgets.StationCaption changing = caption;
+        final org.traincontrol.gui.layout.StationCaption changing = caption;
         final java.awt.Container laid = box;
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
@@ -1757,7 +1757,7 @@ public class testDiagramLooksRight
 
             for (org.traincontrol.automationui.TileGraph.TileKey where : session.captionsFor(station))
             {
-                if (page != null && !where.equals(station) && org.traincontrol.gui.LayoutGrid.runsNorthSouth(
+                if (page != null && !where.equals(station) && org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(
                     page.getComponent(where.getX(), where.getY())))
                 {
                     onEnd = station;
@@ -1923,9 +1923,9 @@ public class testDiagramLooksRight
 
         for (java.awt.Component one : box.getComponents())
         {
-            if (one instanceof org.traincontrol.gui.widgets.StationCaption && ui.getLayoutStations(station).contains(one))
+            if (one instanceof org.traincontrol.gui.layout.StationCaption && ui.getLayoutStations(station).contains(one))
             {
-                found.add(((org.traincontrol.gui.widgets.StationCaption) one).isRotated() ? "on end" : "flat");
+                found.add(((org.traincontrol.gui.layout.StationCaption) one).isRotated() ? "on end" : "flat");
             }
         }
 
@@ -1939,10 +1939,10 @@ public class testDiagramLooksRight
     private java.awt.Container laidOut(final LayoutDiagram page, final int size) throws Exception
     {
         final javax.swing.JPanel panel = new javax.swing.JPanel();
-        final org.traincontrol.gui.LayoutGrid[] grid = new org.traincontrol.gui.LayoutGrid[1];
+        final org.traincontrol.gui.layout.LayoutGrid[] grid = new org.traincontrol.gui.layout.LayoutGrid[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            grid[0] = new org.traincontrol.gui.LayoutGrid(page, size, panel, null, true, ui));
+            grid[0] = new org.traincontrol.gui.layout.LayoutGrid(page, size, panel, null, true, ui));
 
         final java.util.concurrent.CountDownLatch settled =
             new java.util.concurrent.CountDownLatch(1);
@@ -1979,7 +1979,7 @@ public class testDiagramLooksRight
 
             int rail = tile / 2;
 
-            int offset = org.traincontrol.gui.widgets.StationCaption.captionOffset(tile, line);
+            int offset = org.traincontrol.gui.layout.StationCaption.captionOffset(tile, line);
 
             // PAST the rail, so the caption is beside the track rather than on it.
             assertTrue(offset > rail,
@@ -1997,7 +1997,7 @@ public class testDiagramLooksRight
         }
 
         // And the degenerate case: a caption whose font has not been set yet asks this.
-        assertEquals(org.traincontrol.gui.widgets.StationCaption.captionOffset(40, 0), 0,
+        assertEquals(org.traincontrol.gui.layout.StationCaption.captionOffset(40, 0), 0,
             "a caption with no line height is given an offset, which is an opinion about a label "
             + "whose size is not known yet");
     }
@@ -2012,19 +2012,19 @@ public class testDiagramLooksRight
     public void testCaptionArrowsCanBeDrawn()
     {
         java.awt.Font font = new java.awt.Font(
-            org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 20);
+            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 20);
 
         String[] arrows = {
-            org.traincontrol.gui.widgets.StationCaption.ARROW_N,
-            org.traincontrol.gui.widgets.StationCaption.ARROW_S,
-            org.traincontrol.gui.widgets.StationCaption.ARROW_E,
-            org.traincontrol.gui.widgets.StationCaption.ARROW_W
+            org.traincontrol.gui.layout.StationCaption.ARROW_N,
+            org.traincontrol.gui.layout.StationCaption.ARROW_S,
+            org.traincontrol.gui.layout.StationCaption.ARROW_E,
+            org.traincontrol.gui.layout.StationCaption.ARROW_W
         };
 
         for (String arrow : arrows)
         {
             assertTrue(font.canDisplay(arrow.codePointAt(0)),
-                "the caption font " + org.traincontrol.gui.widgets.StationCaption.LABEL_FONT + " has no glyph "
+                "the caption font " + org.traincontrol.gui.layout.StationCaption.LABEL_FONT + " has no glyph "
                 + "for U+" + Integer.toHexString(arrow.codePointAt(0)) + ", so every train facing that "
                 + "way draws a tofu box on the diagram");
         }
@@ -2039,8 +2039,8 @@ public class testDiagramLooksRight
     @Test
     public void testARotatedArrowStillPointsWhereTheTrainIsGoing() throws Exception
     {
-        int up = widestInkRow(org.traincontrol.gui.widgets.StationCaption.ARROW_N);
-        int down = widestInkRow(org.traincontrol.gui.widgets.StationCaption.ARROW_S);
+        int up = widestInkRow(org.traincontrol.gui.layout.StationCaption.ARROW_N);
+        int down = widestInkRow(org.traincontrol.gui.layout.StationCaption.ARROW_S);
 
         // 0 is the top of the ink, 100 the bottom.
         assertTrue(up > 55,
@@ -2068,7 +2068,7 @@ public class testDiagramLooksRight
     @Test
     public void testARotatedCaptionStandsOnEnd() throws Exception
     {
-        org.traincontrol.gui.widgets.StationCaption pill = onEnd("Ostbahnhof");
+        org.traincontrol.gui.layout.StationCaption pill = onEnd("Ostbahnhof");
 
         java.awt.Dimension size = pill.getPreferredSize();
 
@@ -2077,7 +2077,7 @@ public class testDiagramLooksRight
             + "wider than it is tall - it is being measured along its text as though it were flat, "
             + "and will draw itself straight out of the bottom of the room it was given");
 
-        org.traincontrol.gui.widgets.StationCaption flat = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption flat = new org.traincontrol.gui.layout.StationCaption();
 
         flat.setPill(true);
         flat.setFont(pill.getFont());
@@ -2108,7 +2108,7 @@ public class testDiagramLooksRight
      */
     private int widestInkRow(String arrow) throws Exception
     {
-        org.traincontrol.gui.widgets.StationCaption pill = onEnd(arrow);
+        org.traincontrol.gui.layout.StationCaption pill = onEnd(arrow);
 
         java.awt.Dimension size = pill.getPreferredSize();
 
@@ -2162,19 +2162,19 @@ public class testDiagramLooksRight
     }
 
     /** A caption stood on end, colored so its text can be told from its pill. */
-    private org.traincontrol.gui.widgets.StationCaption onEnd(String text)
+    private org.traincontrol.gui.layout.StationCaption onEnd(String text)
     {
-        org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
         pill.setPill(true);
         pill.setRotated(true);
         pill.setFont(new java.awt.Font(
-            org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 24));
-        pill.setBackground(org.traincontrol.gui.widgets.StationCaption.PILL);
+            org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 24));
+        pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL);
         pill.setForeground(java.awt.Color.WHITE);
         pill.setText(text);
         pill.setTileGeometry(60, 0, 60,
-            org.traincontrol.gui.widgets.StationCaption.captionOffset(60, pill.lineHeight()));
+            org.traincontrol.gui.layout.StationCaption.captionOffset(60, pill.lineHeight()));
 
         return pill;
     }
@@ -2188,12 +2188,12 @@ public class testDiagramLooksRight
     @Test
     public void testACaptionIsAnOval() throws Exception
     {
-        org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
         pill.setPill(true);
         pill.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 20));
         pill.setText("EN57-203");
-        pill.setBackground(org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST);
+        pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_AT_REST);
         pill.setForeground(java.awt.Color.WHITE);
 
         java.awt.Dimension size = pill.getPreferredSize();
@@ -2236,14 +2236,14 @@ public class testDiagramLooksRight
 
         Diagrams.straight(page, 2, 2, 1);
 
-        boolean flat = org.traincontrol.gui.LayoutGrid.runsNorthSouth(page.getComponent(1, 1));
-        boolean turned = org.traincontrol.gui.LayoutGrid.runsNorthSouth(page.getComponent(2, 2));
+        boolean flat = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(1, 1));
+        boolean turned = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(2, 2));
 
         assertNotEquals(flat, turned,
             "a straight rail and the same rail turned a quarter are given the same answer, so the "
             + "caption lands in the same place on both - and one of those two is wrong");
 
-        assertFalse(org.traincontrol.gui.LayoutGrid.runsNorthSouth(null),
+        assertFalse(org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(null),
             "a square with nothing on it is reported as running north to south, which is an opinion "
             + "about a square that has no rails at all");
     }
@@ -2272,16 +2272,16 @@ public class testDiagramLooksRight
             }
         }
 
-        boolean flatFree = org.traincontrol.gui.LayoutGrid.runsNorthSouth(page.getComponent(0, 0));
-        boolean turnedFree = org.traincontrol.gui.LayoutGrid.runsNorthSouth(page.getComponent(1, 0));
+        boolean flatFree = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(0, 0));
+        boolean turnedFree = org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(1, 0));
 
         assertNotEquals(flatFree, turnedFree, "precondition: a free sensor and the same sensor turned a quarter are given"
             + " the same answer, so this cannot tell the two apart");
 
-        assertEquals(org.traincontrol.gui.LayoutGrid.runsNorthSouth(page.getComponent(0, 1)), flatFree, "a sensor saved"
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(0, 1)), flatFree, "a sensor saved"
             + " occupied is said to run a different way from the same sensor saved free (OB-263)");
 
-        assertEquals(org.traincontrol.gui.LayoutGrid.runsNorthSouth(page.getComponent(1, 1)), turnedFree, "a turned"
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(page.getComponent(1, 1)), turnedFree, "a turned"
             + " sensor saved occupied is said to run a different way from the same sensor saved free, so its station's"
             + " caption lies flat (OB-263)");
     }
@@ -2382,7 +2382,7 @@ public class testDiagramLooksRight
         final javax.swing.JPanel panel = new javax.swing.JPanel();
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            new org.traincontrol.gui.LayoutGrid(layout, 30, panel, null, true, ui));
+            new org.traincontrol.gui.layout.LayoutGrid(layout, 30, panel, null, true, ui));
 
         final java.util.concurrent.CountDownLatch settled =
             new java.util.concurrent.CountDownLatch(1);
@@ -2402,10 +2402,10 @@ public class testDiagramLooksRight
 
         try
         {
-            final org.traincontrol.gui.LayoutGrid[] built = new org.traincontrol.gui.LayoutGrid[1];
+            final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[1];
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
-                built[0] = new org.traincontrol.gui.LayoutGrid(layout, 30, panel, null, true, ui));
+                built[0] = new org.traincontrol.gui.layout.LayoutGrid(layout, 30, panel, null, true, ui));
 
             // PAST THE GRACE TIMER, which is the whole point: the assertion above reads visibility in the same pass
             // that built the grid, and cannot see this.
@@ -2422,12 +2422,12 @@ public class testDiagramLooksRight
             final javax.swing.JPanel resized = new javax.swing.JPanel();
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
-                new org.traincontrol.gui.LayoutGrid(layout, 30, resized, null, true, ui));
+                new org.traincontrol.gui.layout.LayoutGrid(layout, 30, resized, null, true, ui));
 
-            final org.traincontrol.gui.LayoutGrid[] bigger = new org.traincontrol.gui.LayoutGrid[1];
+            final org.traincontrol.gui.layout.LayoutGrid[] bigger = new org.traincontrol.gui.layout.LayoutGrid[1];
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
-                bigger[0] = new org.traincontrol.gui.LayoutGrid(layout, 37, resized, null, true, ui));
+                bigger[0] = new org.traincontrol.gui.layout.LayoutGrid(layout, 37, resized, null, true, ui));
 
             Thread.sleep(400);
 
@@ -2475,7 +2475,7 @@ public class testDiagramLooksRight
         final javax.swing.JPanel first = new javax.swing.JPanel();
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            new org.traincontrol.gui.LayoutGrid(layout, 30, first, null, true, ui));
+            new org.traincontrol.gui.layout.LayoutGrid(layout, 30, first, null, true, ui));
 
         final java.util.concurrent.CountDownLatch settled =
             new java.util.concurrent.CountDownLatch(1);
@@ -2493,8 +2493,8 @@ public class testDiagramLooksRight
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            org.traincontrol.gui.LayoutGrid grid =
-                new org.traincontrol.gui.LayoutGrid(layout, 30, fresh, null, true, ui);
+            org.traincontrol.gui.layout.LayoutGrid grid =
+                new org.traincontrol.gui.layout.LayoutGrid(layout, 30, fresh, null, true, ui);
 
             visible[0] = grid.getContainer().isVisible();
         });
@@ -2518,8 +2518,8 @@ public class testDiagramLooksRight
             // The SAME panel, which already has a diagram on it: a replacement, with a genuine wait.
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    new org.traincontrol.gui.LayoutGrid(layout, 37, fresh, null, true, ui);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    new org.traincontrol.gui.layout.LayoutGrid(layout, 37, fresh, null, true, ui);
 
                 visible[0] = grid.getContainer().isVisible();
             });
@@ -2529,8 +2529,8 @@ public class testDiagramLooksRight
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    new org.traincontrol.gui.LayoutGrid(layout, 37, arriving, null, true, ui);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    new org.traincontrol.gui.layout.LayoutGrid(layout, 37, arriving, null, true, ui);
 
                 onFresh[0] = grid.getContainer().isVisible();
             });
@@ -2584,10 +2584,10 @@ public class testDiagramLooksRight
         // 76% of the square and the run outline is on the very edge.
         final int size = 120;
 
-        org.traincontrol.gui.LayoutLabel tile =
-            new org.traincontrol.gui.LayoutLabel(null, null, size, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile =
+            new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
 
-        org.traincontrol.gui.widgets.StationCaption caption = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
 
         caption.setText("Bottom Main C");
         caption.setOpaque(true);
@@ -2668,7 +2668,7 @@ public class testDiagramLooksRight
 
         final int size = 120;
 
-        org.traincontrol.gui.LayoutLabel tile = new org.traincontrol.gui.LayoutLabel(null, null, size, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
 
         javax.swing.JPanel grid = aWhiteDiagramContainer(size);
 
@@ -2731,9 +2731,9 @@ public class testDiagramLooksRight
         java.awt.Color ahead = org.traincontrol.automationui.DiagramColours.PATH_AHEAD;
 
         for (java.awt.Color fill : new java.awt.Color[] {
-            org.traincontrol.gui.widgets.StationCaption.PILL_GREY, org.traincontrol.gui.widgets.StationCaption.PILL_AT_REST })
+            org.traincontrol.gui.layout.StationCaption.PILL_GREY, org.traincontrol.gui.layout.StationCaption.PILL_AT_REST })
         {
-            java.awt.Color drawn = org.traincontrol.gui.widgets.StationCaption.onPill(fill, ahead);
+            java.awt.Color drawn = org.traincontrol.gui.layout.StationCaption.onPill(fill, ahead);
 
             assertTrue(drawn.getBlue() > drawn.getRed() + 60 && drawn.getBlue() > drawn.getGreen() + 40,
                 "a caption the train has not reached yet is drawn in " + drawn + " on " + fill + ", not the route's blue");
@@ -2741,7 +2741,7 @@ public class testDiagramLooksRight
             assertTrue(distance(drawn, fill) > 90, "the route's blue cannot be read on " + fill + ": " + drawn);
         }
 
-        assertEquals(org.traincontrol.gui.widgets.StationCaption.onPill(org.traincontrol.gui.widgets.StationCaption.PILL_GREY, ahead),
+        assertEquals(org.traincontrol.gui.layout.StationCaption.onPill(org.traincontrol.gui.layout.StationCaption.PILL_GREY, ahead),
             ahead, "on the pale grey pill the caption is not the route's own blue but a cousin of it");
     }
 
@@ -2754,9 +2754,9 @@ public class testDiagramLooksRight
     @Test
     public void testTheCaptionsAreTheBadgesBlue()
     {
-        assertEquals(org.traincontrol.gui.widgets.StationCaption.PILL.getRGB() & 0xFFFFFF,
+        assertEquals(org.traincontrol.gui.layout.StationCaption.PILL.getRGB() & 0xFFFFFF,
             org.traincontrol.automationui.DiagramColours.STATION.getRGB() & 0xFFFFFF,
-            "the blue captions are " + org.traincontrol.gui.widgets.StationCaption.PILL + " beside badges of "
+            "the blue captions are " + org.traincontrol.gui.layout.StationCaption.PILL + " beside badges of "
             + org.traincontrol.automationui.DiagramColours.STATION + " - two blues a shade apart");
     }
 
@@ -2799,14 +2799,14 @@ public class testDiagramLooksRight
     /** A destination's pill with a name on it, painted. */
     private static java.awt.image.BufferedImage destinationPill()
     {
-        org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
         pill.setPill(true);
-        pill.setFont(new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 20));
-        pill.setBackground(org.traincontrol.gui.widgets.StationCaption.DESTINATION_FILL);
+        pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 20));
+        pill.setBackground(org.traincontrol.gui.layout.StationCaption.DESTINATION_FILL);
         pill.setForeground(java.awt.Color.BLACK);
         pill.setText("Carlton");
-        pill.setTileGeometry(60, 0, 0, org.traincontrol.gui.widgets.StationCaption.captionOffset(60, pill.lineHeight()));
+        pill.setTileGeometry(60, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(60, pill.lineHeight()));
 
         java.awt.Dimension size = pill.getPreferredSize();
 
@@ -2835,8 +2835,8 @@ public class testDiagramLooksRight
     public void testAPillsTextSitsInTheMiddleOfIt()
     {
         String[] texts = {
-            org.traincontrol.gui.widgets.StationCaption.withArrow("ICE 3", " " + org.traincontrol.gui.widgets.StationCaption.ARROW_W),
-            org.traincontrol.gui.widgets.StationCaption.withArrow("ICE 3", " " + org.traincontrol.gui.widgets.StationCaption.ARROW_E),
+            org.traincontrol.gui.layout.StationCaption.withArrow("ICE 3", " " + org.traincontrol.gui.layout.StationCaption.ARROW_W),
+            org.traincontrol.gui.layout.StationCaption.withArrow("ICE 3", " " + org.traincontrol.gui.layout.StationCaption.ARROW_E),
             "Carlton", "75 407 DB" };
 
         for (double scale : new double[] {1.25, 1.5, 2.0})
@@ -2844,14 +2844,14 @@ public class testDiagramLooksRight
         {
             for (String text : texts)
             {
-                org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+                org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
                 pill.setPill(true);
-                pill.setFont(new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, points));
-                pill.setBackground(org.traincontrol.gui.widgets.StationCaption.PILL_GREY);
+                pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, points));
+                pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_GREY);
                 pill.setForeground(java.awt.Color.BLACK);
                 pill.setText(text);
-                pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.widgets.StationCaption.captionOffset(30, pill.lineHeight()));
+                pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(30, pill.lineHeight()));
 
                 java.awt.Dimension size = pill.getPreferredSize();
 
@@ -2945,22 +2945,22 @@ public class testDiagramLooksRight
     @Test
     public void testANamedCaptionHasAnEdgeAndADashHasNone()
     {
-        java.awt.Color fill = org.traincontrol.gui.widgets.StationCaption.PILL_GREY;
+        java.awt.Color fill = org.traincontrol.gui.layout.StationCaption.PILL_GREY;
 
         int[] edge = new int[2];
 
-        String[] texts = {"Carlton", org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY};
+        String[] texts = {"Carlton", org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY};
 
         for (int i = 0; i < texts.length; i++)
         {
-            org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+            org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
             pill.setPill(true);
-            pill.setFont(new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 15));
+            pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 15));
             pill.setBackground(fill);
             pill.setForeground(java.awt.Color.BLACK);
             pill.setText(texts[i]);
-            pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.widgets.StationCaption.captionOffset(30, pill.lineHeight()));
+            pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(30, pill.lineHeight()));
 
             java.awt.Dimension size = pill.getPreferredSize();
 
@@ -3118,18 +3118,18 @@ public class testDiagramLooksRight
     @Test
     public void testAPillsOutlineIsEvenAllRound()
     {
-        java.awt.Color[] fills = {org.traincontrol.gui.widgets.StationCaption.PILL_GREY, org.traincontrol.gui.widgets.StationCaption.DESTINATION_FILL};
+        java.awt.Color[] fills = {org.traincontrol.gui.layout.StationCaption.PILL_GREY, org.traincontrol.gui.layout.StationCaption.DESTINATION_FILL};
 
         for (java.awt.Color fill : fills)
         {
-            org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+            org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
             pill.setPill(true);
-            pill.setFont(new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 15));
+            pill.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 15));
             pill.setBackground(fill);
             pill.setForeground(java.awt.Color.BLACK);
             pill.setText("Carlton");
-            pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.widgets.StationCaption.captionOffset(30, pill.lineHeight()));
+            pill.setTileGeometry(30, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(30, pill.lineHeight()));
 
             java.awt.Dimension size = pill.getPreferredSize();
 
@@ -3299,14 +3299,14 @@ public class testDiagramLooksRight
             for (int size : new int[] {45, 60})
             {
                 final java.awt.Container box = laidOut(page, size);
-                final org.traincontrol.gui.LayoutGrid grid = org.traincontrol.gui.LayoutGrid.of(box);
+                final org.traincontrol.gui.layout.LayoutGrid grid = org.traincontrol.gui.layout.LayoutGrid.of(box);
 
                 // Only a page whose addresses are wider than a square can fail this.
                 int wide = 0;
 
                 for (java.awt.Component one : box.getComponents())
                 {
-                    if (!(one instanceof org.traincontrol.gui.widgets.AddressLabel) || one.getWidth() <= size) continue;
+                    if (!(one instanceof org.traincontrol.gui.layout.AddressLabel) || one.getWidth() <= size) continue;
 
                     wide++;
 
@@ -3374,7 +3374,7 @@ public class testDiagramLooksRight
         try
         {
             final java.awt.Container box = laidOut(page, 45);
-            final org.traincontrol.gui.LayoutGrid grid = org.traincontrol.gui.LayoutGrid.of(box);
+            final org.traincontrol.gui.layout.LayoutGrid grid = org.traincontrol.gui.layout.LayoutGrid.of(box);
 
             StringBuilder taken = new StringBuilder();
             int across = 0;
@@ -3390,7 +3390,7 @@ public class testDiagramLooksRight
                     {
                         java.awt.Rectangle over = one.getBounds().intersection(next);
 
-                        if (!(one instanceof org.traincontrol.gui.widgets.AddressLabel) || !square.contains(one.getLocation())
+                        if (!(one instanceof org.traincontrol.gui.layout.AddressLabel) || !square.contains(one.getLocation())
                             || over.isEmpty()) continue;
 
                         across++;
@@ -3447,8 +3447,8 @@ public class testDiagramLooksRight
     {
         for (java.awt.Component c : under.getComponents())
         {
-            if (c instanceof javax.swing.JLabel && !(c instanceof org.traincontrol.gui.LayoutLabel)
-                && !(c instanceof org.traincontrol.gui.widgets.StationCaption))
+            if (c instanceof javax.swing.JLabel && !(c instanceof org.traincontrol.gui.layout.LayoutLabel)
+                && !(c instanceof org.traincontrol.gui.layout.StationCaption))
             {
                 String text = ((javax.swing.JLabel) c).getText();
 
@@ -3559,8 +3559,8 @@ public class testDiagramLooksRight
     @Test
     public void testAPillOnEndClearsTheStationsBesideIt()
     {
-        String[] texts = {org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY, "75 407 DB",
-            org.traincontrol.gui.widgets.StationCaption.withArrow("EN57-947", " " + org.traincontrol.gui.widgets.StationCaption.ARROW_W)};
+        String[] texts = {org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY, "75 407 DB",
+            org.traincontrol.gui.layout.StationCaption.withArrow("EN57-947", " " + org.traincontrol.gui.layout.StationCaption.ARROW_W)};
 
         for (int tile : new int[] {30, 60})
         {
@@ -3588,17 +3588,17 @@ public class testDiagramLooksRight
 
             for (String text : texts)
             {
-                org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+                org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
-                java.awt.Font font = new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
+                java.awt.Font font = new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
                     tile / 2);
 
                 pill.setPill(true);
-                pill.setFont(font.deriveFont(font.getSize2D() * org.traincontrol.gui.widgets.StationCaption.FONT_SCALE));
-                pill.setBackground(org.traincontrol.gui.widgets.StationCaption.PILL_GREY);
+                pill.setFont(font.deriveFont(font.getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
+                pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_GREY);
                 pill.setText(text);
                 pill.setRotated(true);
-                pill.setTileGeometry(tile, 0, 0, org.traincontrol.gui.widgets.StationCaption.captionOffset(tile, pill.lineHeight()));
+                pill.setTileGeometry(tile, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(tile, pill.lineHeight()));
 
                 java.awt.Dimension size = pill.getPreferredSize();
 
@@ -3643,17 +3643,17 @@ public class testDiagramLooksRight
     /** How many pixels across its line a caption's letters span, painted flat or stood on end, as the grid builds one. */
     private static int lettersAcross(int tile, boolean rotated)
     {
-        org.traincontrol.gui.widgets.StationCaption pill = new org.traincontrol.gui.widgets.StationCaption();
+        org.traincontrol.gui.layout.StationCaption pill = new org.traincontrol.gui.layout.StationCaption();
 
-        java.awt.Font font = new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, tile / 2);
+        java.awt.Font font = new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, tile / 2);
 
         pill.setPill(true);
-        pill.setFont(font.deriveFont(font.getSize2D() * org.traincontrol.gui.widgets.StationCaption.FONT_SCALE));
-        pill.setBackground(org.traincontrol.gui.widgets.StationCaption.PILL_GREY);
+        pill.setFont(font.deriveFont(font.getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
+        pill.setBackground(org.traincontrol.gui.layout.StationCaption.PILL_GREY);
         pill.setForeground(java.awt.Color.BLACK);
         pill.setText("Hgjy Halt");
         pill.setRotated(rotated);
-        pill.setTileGeometry(tile, 0, 0, org.traincontrol.gui.widgets.StationCaption.captionOffset(tile, pill.lineHeight()));
+        pill.setTileGeometry(tile, 0, 0, org.traincontrol.gui.layout.StationCaption.captionOffset(tile, pill.lineHeight()));
 
         java.awt.Dimension size = pill.getPreferredSize();
 
@@ -3702,9 +3702,9 @@ public class testDiagramLooksRight
 
         final int size = 120;
 
-        org.traincontrol.gui.LayoutLabel tile = new org.traincontrol.gui.LayoutLabel(null, null, size, null, false);
+        org.traincontrol.gui.layout.LayoutLabel tile = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
 
-        org.traincontrol.gui.widgets.AddressLabel address = new org.traincontrol.gui.widgets.AddressLabel();
+        org.traincontrol.gui.layout.AddressLabel address = new org.traincontrol.gui.layout.AddressLabel();
 
         address.setForeground(java.awt.Color.RED);
         address.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, size / 3));
@@ -3798,7 +3798,7 @@ public class testDiagramLooksRight
 
         int ink = commonestInk(drawn);
 
-        java.lang.reflect.Field gray = Reflect.field(org.traincontrol.gui.InfoMark.class, "GRAY");
+        java.lang.reflect.Field gray = Reflect.field(org.traincontrol.gui.widgets.InfoMark.class, "GRAY");
 
         int marks = gray.getInt(null) & 0xFFFFFF;
 
@@ -3837,7 +3837,7 @@ public class testDiagramLooksRight
     @Test
     public void testADestinationIsTheLineAsItLooksOnWhite()
     {
-        java.awt.Color fill = org.traincontrol.gui.widgets.StationCaption.DESTINATION_FILL;
+        java.awt.Color fill = org.traincontrol.gui.layout.StationCaption.DESTINATION_FILL;
         java.awt.Color line = org.traincontrol.automationui.DiagramColours.TRAIN_SEE_THROUGH;
 
         double a = line.getAlpha() / 255.0;
@@ -3883,7 +3883,7 @@ public class testDiagramLooksRight
     }
 
     /** An address that counts its paints. */
-    public static final class CountingAddress extends org.traincontrol.gui.widgets.AddressLabel
+    public static final class CountingAddress extends org.traincontrol.gui.layout.AddressLabel
     {
         static int painted;
 
@@ -3908,7 +3908,7 @@ public class testDiagramLooksRight
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
 
-        javax.swing.JPanel grid = org.traincontrol.gui.LayoutGrid.newDiagramContainer();
+        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
 
         grid.setLayout(null);
         grid.setSize(1200, 1200);
@@ -3966,11 +3966,11 @@ public class testDiagramLooksRight
     {
         for (int size : new int[] {30, 60})
         {
-            org.traincontrol.gui.widgets.StationCaption text = new org.traincontrol.gui.widgets.StationCaption();
+            org.traincontrol.gui.layout.StationCaption text = new org.traincontrol.gui.layout.StationCaption();
 
             text.setText("Yard");
             text.setForeground(java.awt.Color.BLACK);
-            text.setFont(new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, size / 2));
+            text.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, size / 2));
             text.setHalo(true);
             text.setSize(text.getPreferredSize());
 
@@ -4107,7 +4107,7 @@ public class testDiagramLooksRight
     @Test
     public void testTheMediumButtonOpensAMediumPopUp() throws Exception
     {
-        final org.traincontrol.gui.LayoutPopupWindow popup = openedByTheMediumButton("the Medium button opened no pop-up window");
+        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openedByTheMediumButton("the Medium button opened no pop-up window");
 
         try
         {
@@ -4125,7 +4125,7 @@ public class testDiagramLooksRight
                 {
                     java.awt.Component c = todo.pop();
 
-                    if (c instanceof org.traincontrol.gui.LayoutLabel && ((org.traincontrol.gui.LayoutLabel) c).getComponent() != null)
+                    if (c instanceof org.traincontrol.gui.layout.LayoutLabel && ((org.traincontrol.gui.layout.LayoutLabel) c).getComponent() != null)
                     {
                         width[0] = c.getWidth();
                     }
@@ -4155,7 +4155,7 @@ public class testDiagramLooksRight
 
         assertNotNull(first, "precondition: the start-up resume loaded no configuration, so there is none to name");
 
-        final org.traincontrol.gui.LayoutPopupWindow popup = openAMediumPopUp();
+        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openAMediumPopUp();
 
         try
         {
@@ -4239,7 +4239,7 @@ public class testDiagramLooksRight
 
         final org.traincontrol.base.Locomotive loc = shown;
 
-        final org.traincontrol.gui.LayoutPopupWindow popup = openAMediumPopUp();
+        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openAMediumPopUp();
 
         try
         {
@@ -4333,7 +4333,7 @@ public class testDiagramLooksRight
      *
      * @return the window
      */
-    private org.traincontrol.gui.LayoutPopupWindow openAMediumPopUp() throws Exception
+    private org.traincontrol.gui.layout.LayoutPopupWindow openAMediumPopUp() throws Exception
     {
         final javax.swing.JButton medium = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "mediumButton");
 
@@ -4347,11 +4347,11 @@ public class testDiagramLooksRight
 
             for (java.awt.Window w : java.awt.Window.getWindows())
             {
-                if (w instanceof org.traincontrol.gui.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
+                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
                 {
                     javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
-                    return (org.traincontrol.gui.LayoutPopupWindow) w;
+                    return (org.traincontrol.gui.layout.LayoutPopupWindow) w;
                 }
             }
         }
@@ -4380,7 +4380,7 @@ public class testDiagramLooksRight
      * @param configuration the one loaded, or null for none
      * @param when what has just happened, for the message
      */
-    private void popUpTitleIs(final org.traincontrol.gui.LayoutPopupWindow popup, String configuration, String when)
+    private void popUpTitleIs(final org.traincontrol.gui.layout.LayoutPopupWindow popup, String configuration, String when)
         throws Exception
     {
         for (int i = 0; i < 10; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
@@ -4503,11 +4503,11 @@ public class testDiagramLooksRight
     @Test
     public void testAPoppedOutDiagramScrollsHalfASquareAtATime() throws Exception
     {
-        final org.traincontrol.gui.LayoutPopupWindow popup = openedByTheMediumButton("precondition: the Medium button opened no pop-up window");
+        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openedByTheMediumButton("precondition: the Medium button opened no pop-up window");
 
         try
         {
-            java.lang.reflect.Field paneField = Reflect.field(org.traincontrol.gui.LayoutPopupWindow.class, "jScrollPane1");
+            java.lang.reflect.Field paneField = Reflect.field(org.traincontrol.gui.layout.LayoutPopupWindow.class, "jScrollPane1");
 
             final javax.swing.JScrollPane pane = (javax.swing.JScrollPane) paneField.get(popup);
 
@@ -4565,7 +4565,7 @@ public class testDiagramLooksRight
     {
         Display.needed("rendering a diagram needs a display");
 
-        java.lang.reflect.Method shown = org.traincontrol.gui.LayoutLabel.class.getMethod("setTrainsShown",
+        java.lang.reflect.Method shown = org.traincontrol.gui.layout.LayoutLabel.class.getMethod("setTrainsShown",
             java.util.function.BooleanSupplier.class);
 
         for (int size : new int[] {30, 60})
@@ -4591,7 +4591,7 @@ public class testDiagramLooksRight
     {
         javax.swing.JPanel grid = aWhiteDiagramContainer(size * 3);
 
-        org.traincontrol.gui.LayoutLabel square = new org.traincontrol.gui.LayoutLabel(null, null, size, null, false);
+        org.traincontrol.gui.layout.LayoutLabel square = new org.traincontrol.gui.layout.LayoutLabel(null, null, size, null, false);
 
         square.setBounds(size, size, size, size);
         square.setAutonomyOverlay(org.traincontrol.automationui.TileOverlay.parked(
@@ -4629,11 +4629,11 @@ public class testDiagramLooksRight
     {
         for (int size : new int[] {30, 60})
         {
-            org.traincontrol.gui.widgets.StationCaption text = new org.traincontrol.gui.widgets.StationCaption();
+            org.traincontrol.gui.layout.StationCaption text = new org.traincontrol.gui.layout.StationCaption();
 
             text.setText("<html><br>Yard&nbsp;Two</html>");
             text.setForeground(java.awt.Color.BLUE);
-            text.setFont(new java.awt.Font(org.traincontrol.gui.widgets.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, size / 2));
+            text.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN, size / 2));
             text.setHalo(true);
             text.setSize(text.getPreferredSize());
 

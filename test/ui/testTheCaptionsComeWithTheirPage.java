@@ -21,7 +21,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.StationCaption;
+import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.AskingWindows;
 import support.Components;
@@ -329,7 +329,7 @@ public class testTheCaptionsComeWithTheirPage
 
         final String sensor = onTheEventThread(() ->
         {
-            for (org.traincontrol.gui.LayoutLabel tile : Components.all(page, org.traincontrol.gui.LayoutLabel.class,
+            for (org.traincontrol.gui.layout.LayoutLabel tile : Components.all(page, org.traincontrol.gui.layout.LayoutLabel.class,
                 each -> each.getComponent() != null && each.getComponent().isFeedback()
                     && each.getComponent().getFeedback() != null))
             {
@@ -342,7 +342,7 @@ public class testTheCaptionsComeWithTheirPage
         assertNotNull(sensor, "precondition: the page shown has no sensor");
 
         assertNotNull(Components.onTheEventThread(() ->
-            Components.find(ui, org.traincontrol.gui.AutonomyOverlayToggle.class, each -> true)),
+            Components.find(ui, org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, each -> true)),
             "precondition: the window has no autonomy strip above the diagram");
 
         Counting counter = new Counting();
@@ -388,7 +388,7 @@ public class testTheCaptionsComeWithTheirPage
         public synchronized void addDirtyRegion(JComponent c, int x, int y, int w, int h)
         {
             if (c instanceof StationCaption) captions++;
-            if (c instanceof org.traincontrol.gui.AutonomyOverlayToggle) strip++;
+            if (c instanceof org.traincontrol.gui.autonomy.AutonomyOverlayToggle) strip++;
 
             if (SwingUtilities.getAncestorOfClass(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class, c) != null)
             {
@@ -401,7 +401,7 @@ public class testTheCaptionsComeWithTheirPage
         @Override
         public synchronized void addInvalidComponent(JComponent c)
         {
-            if (c instanceof org.traincontrol.gui.AutonomyOverlayToggle) strip++;
+            if (c instanceof org.traincontrol.gui.autonomy.AutonomyOverlayToggle) strip++;
 
             super.addInvalidComponent(c);
         }

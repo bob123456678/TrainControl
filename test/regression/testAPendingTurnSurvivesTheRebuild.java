@@ -12,8 +12,8 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
@@ -432,7 +432,7 @@ public class testAPendingTurnSurvivesTheRebuild
     private static int arrowPixels() throws Exception
     {
         java.lang.reflect.Field last =
-            Reflect.field(org.traincontrol.gui.autonomy.DiagramTileRegistry.class, "lastAnnotated");
+            Reflect.field(org.traincontrol.gui.layout.DiagramTileRegistry.class, "lastAnnotated");
 
         final java.util.Map<?, ?> marks = new java.util.HashMap<>((java.util.Map<?, ?>) last.get(ui.getDiagramTileRegistry()));
 
@@ -566,8 +566,8 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         settle();
 
-        java.lang.ref.WeakReference<org.traincontrol.gui.LayoutGrid> old =
-            new java.lang.ref.WeakReference<>(org.traincontrol.gui.LayoutGrid.of(shownDiagram()));
+        java.lang.ref.WeakReference<org.traincontrol.gui.layout.LayoutGrid> old =
+            new java.lang.ref.WeakReference<>(org.traincontrol.gui.layout.LayoutGrid.of(shownDiagram()));
 
         assertNotNull(old.get(), "precondition: the window's diagram is no grid's");
 
@@ -608,7 +608,7 @@ public class testAPendingTurnSurvivesTheRebuild
             settle();
         }
 
-        assertNotSame(org.traincontrol.gui.LayoutGrid.of(shownDiagram()), old.get(), "precondition: the rename did not"
+        assertNotSame(org.traincontrol.gui.layout.LayoutGrid.of(shownDiagram()), old.get(), "precondition: the rename did not"
             + " replace the grid");
 
         // Up to 10 s for the collector under a laned battery's load; a grid still held never clears, so the wait cannot
@@ -671,7 +671,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             java.awt.Component shown = shownDiagram();
 
-            org.traincontrol.gui.LayoutGrid grid = org.traincontrol.gui.LayoutGrid.of(shown);
+            org.traincontrol.gui.layout.LayoutGrid grid = org.traincontrol.gui.layout.LayoutGrid.of(shown);
 
             assertNotNull(grid, "precondition: the page shown is no grid's");
 
@@ -839,8 +839,8 @@ public class testAPendingTurnSurvivesTheRebuild
 
         final javax.swing.JPanel owner = new javax.swing.JPanel();
 
-        final org.traincontrol.gui.widgets.StationCaption onPageA = new org.traincontrol.gui.widgets.StationCaption();
-        final org.traincontrol.gui.widgets.StationCaption onPageB = new org.traincontrol.gui.widgets.StationCaption();
+        final org.traincontrol.gui.layout.StationCaption onPageA = new org.traincontrol.gui.layout.StationCaption();
+        final org.traincontrol.gui.layout.StationCaption onPageB = new org.traincontrol.gui.layout.StationCaption();
 
         onPageA.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, new Object());
         onPageB.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, new Object());
@@ -922,7 +922,7 @@ public class testAPendingTurnSurvivesTheRebuild
         final org.traincontrol.automationui.TileGraph.TileKey station = drawnOnce[0];
         final org.traincontrol.automationui.TileGraph.TileKey square = drawnOnce[1];
 
-        final org.traincontrol.gui.LayoutPopupWindow popup = openAMediumPopUp();
+        final org.traincontrol.gui.layout.LayoutPopupWindow popup = openAMediumPopUp();
 
         try
         {
@@ -980,14 +980,14 @@ public class testAPendingTurnSurvivesTheRebuild
 
         prefs.putBoolean(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, true);
 
-        org.traincontrol.gui.LayoutPopupWindow popup = null;
+        org.traincontrol.gui.layout.LayoutPopupWindow popup = null;
         String kept = null;
 
         try
         {
             popup = openAMediumPopUp();
 
-            final org.traincontrol.gui.LayoutPopupWindow window = popup;
+            final org.traincontrol.gui.layout.LayoutPopupWindow window = popup;
 
             kept = "LayoutPopupUI_" + window.getLayoutTitle() + "_" + window.getLayoutSize();
 
@@ -1104,7 +1104,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             if (popup != null)
             {
-                final org.traincontrol.gui.LayoutPopupWindow closing = popup;
+                final org.traincontrol.gui.layout.LayoutPopupWindow closing = popup;
 
                 javax.swing.SwingUtilities.invokeAndWait(closing::dispose);
             }
@@ -1123,7 +1123,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
     /** How many of the station's registered caption labels sit inside this pop-up. */
     private static int labelsInPopup(final org.traincontrol.automationui.TileGraph.TileKey station,
-        final org.traincontrol.gui.LayoutPopupWindow popup) throws Exception
+        final org.traincontrol.gui.layout.LayoutPopupWindow popup) throws Exception
     {
         final int[] count = new int[1];
 
@@ -1156,7 +1156,7 @@ public class testAPendingTurnSurvivesTheRebuild
     }
 
     /** The Medium button's pop-up of the page shown, once it is up. */
-    private static org.traincontrol.gui.LayoutPopupWindow openAMediumPopUp() throws Exception
+    private static org.traincontrol.gui.layout.LayoutPopupWindow openAMediumPopUp() throws Exception
     {
         final javax.swing.JButton medium = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "mediumButton");
 
@@ -1170,13 +1170,13 @@ public class testAPendingTurnSurvivesTheRebuild
 
             for (java.awt.Window w : java.awt.Window.getWindows())
             {
-                if (w instanceof org.traincontrol.gui.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
+                if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow && w.isDisplayable() && !before.contains(w))
                 {
                     javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
                     Thread.sleep(1500);
 
-                    return (org.traincontrol.gui.LayoutPopupWindow) w;
+                    return (org.traincontrol.gui.layout.LayoutPopupWindow) w;
                 }
             }
         }

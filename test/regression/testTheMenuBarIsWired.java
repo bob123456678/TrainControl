@@ -20,7 +20,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.LayoutPopupWindow;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -494,7 +494,7 @@ public class testTheMenuBarIsWired
             {
                 for (java.awt.Window each : java.awt.Window.getWindows())
                 {
-                    if (each instanceof org.traincontrol.gui.LocomotiveSettingsWindow && each.isShowing()) return true;
+                    if (each instanceof org.traincontrol.gui.locomotive.LocomotiveSettingsWindow && each.isShowing()) return true;
                 }
 
                 return false;

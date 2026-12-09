@@ -1,0 +1,1301 @@
+package org.traincontrol.gui.autonomy;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import javax.swing.JOptionPane;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.DiagramHighlights;
+import org.traincontrol.model.ViewListener;
+import org.traincontrol.util.I18n;
+
+/**
+ * The farthest sensor the tail of a hand-placed train has crossed, which says the road its tail lies on.  That road is
+ * what `Point.arrivedAlong` holds for a train autonomy drove and what the tail walk follows past a junction (MT-335).
+ *
+ * Asked only when the answer changes something (MT-477).  How far back a sensor may be offered is a suggestion, not
+ * the blocking rule: what blocks track is the walk, reading the road the operator chose (OB-278, OB-226).
+ */
+public class TailCrossedPrompt
+{
+    /** Never instantiated. */
+    private TailCrossedPrompt()
+    {
+    }
+
+    /** The question closed without an answer, for `answerForTests`. */
+    public static final String DISMISSED = "(dismissed)";
+
+    /** How many sensors back a road is followed at most, so a loop in a hand-written layout cannot run away. */
+    private static final int MOST_SENSORS_BACK = 30;
+
+    /** While true no question is put: a train dragged in the autonomy editor never waits on one (FR-160). */
+    private static volatile boolean quiet;
+
+    /** Silences or restores the questions a placement would put; event thread only. */
+    public static void beQuiet(boolean on)
+    {
+        quiet = on;
+    }
+
+    /** The answer the next question gets without a dialog, for tests; null shows the dialog. */
+    private static volatile String answeredByATest;
+
+    /**
+     * Makes every question answer this without showing a dialog, until reset with null.  For tests only.
+     *
+     * @param farthest the farthest sensor's point name, `DISMISSED` for Cancel, or null to put the dialog back
+     */
+    public static void answerForTests(String farthest)
+    {
+        answeredByATest = farthest;
+    }
+
+    /**
+     * One sensor the tail may have crossed, and the road from it to the square the train stands on.
+     */
+    public static final class Choice
+    {
+        private final Point farthest;
+        private final List<Edge> road;
+        private final boolean reached;
+        private String label;
+
+        private Choice(Point farthest, List<Edge> road, boolean reached)
+        {
+            this.farthest = farthest;
+            this.road = java.util.Collections.unmodifiableList(new ArrayList<>(road));
+            this.reached = reached;
+        }
+
+        /** @return the sensor - crossed, or on a road the tail lies on without reaching it (see `isReached`) */
+        public Point getFarthest()
+        {
+            return farthest;
+        }
+
+        /** @return the road, from the sensor to the standing square, in the order a train drives it */
+        public List<Edge> getRoad()
+        {
+            return road;
+        }
+
+        /**
+         * @return whether the tail reaches the sensor; false for a road it lies on without reaching one (MT-477)
+         */
+        public boolean isReached()
+        {
+            return reached;
+        }
+
+        /** @return what the operator reads */
+        public String getLabel()
+        {
+            return label;
+        }
+    }
+
+    /**
+     * Every sensor the tail of this train can have crossed, nearest first along each road back; never null.  A null
+     * `shown` calls a point by its own name.
+     */
+    public static List<Choice> choicesFor(Layout layout, Point at, String arrivedFrom, Integer trainLength,
+        Function<String, String> shown)
+    {
+        List<Choice> choices = new ArrayList<>();
+
+        walk(layout, at, arrivedFrom, trainLength, choices, new int[1]);
+
+        label(choices, shown);
+
+        return choices;
+    }
+
+    /**
+     * Whether the answer would change which track is blocked, so a placement should ask: the same walk as `choicesFor`,
+     * true exactly where the tail lies past a junction with two roads back that put it on different track.
+     */
+    public static boolean wouldAsk(Layout layout, Point at, String arrivedFrom, Integer trainLength)
+    {
+        int[] forks = new int[1];
+
+        walk(layout, at, arrivedFrom, trainLength, new ArrayList<Choice>(), forks);
+
+        return forks[0] > 0;
+    }
+
+    /**
+     * The road a hand-placed train's tail lies on, asking where the answer matters.  Asked AFTER the train is down:
+     * the side question is asked before the move because its dismissal refuses the placement
+     * (`testEditorSurfaceRules.testADismissedArrivalQuestionPlacesNothing` holds that), while this one's dismissal is
+     * Not Known, places the train all the same, and needs the side the placement just recorded.
+     */
+    public static Answer askAfterPlacement(Layout layout, Point at, String arrivedFrom, Integer trainLength,
+        String train, Component parent, Function<String, String> shown)
+    {
+        return askAfterPlacement(layout, at, arrivedFrom, trainLength, train, parent, shown, null);
+    }
+
+    /**
+     * The same, with the list starting on the road the train already has, so OK does not throw it away.
+     *
+     * @param recorded the road the train had before the door ran, or null
+     * @return what the question came to
+     */
+    public static Answer askAfterPlacement(Layout layout, Point at, String arrivedFrom, Integer trainLength,
+        String train, Component parent, Function<String, String> shown, List<Edge> recorded)
+    {
+        if (!wouldAsk(layout, at, arrivedFrom, trainLength)) return Answer.NOT_ASKED;
+
+        // WHETHER AN EDITOR IS OPEN AS IT IS ASKED, for the door to know whether one opened in the wait
+        boolean editorWasOpen = parent instanceof TrainControlUI && ((TrainControlUI) parent).editorWindows().isLayoutEditorOpen();
+
+        List<Choice> choices = choicesFor(layout, at, arrivedFrom, trainLength, shown);
+
+        // Quiet, nobody is asked; one road is no question, and is taken as ever
+        if (quiet && choices.size() != 1) return Answer.NOT_ASKED;
+
+        // On the diagram where it can be (FR-100); not for one choice, which is answered without asking, nor for a
+        // test's answer.
+        DiagramPick pick = choices.size() > 1 && answeredByATest == null
+            ? DiagramPick.of(parent, at, choices, train, shownName(shown, at)) : null;
+
+        // In front of the editor where one is showing (MT-575): a door reached from the autonomy editor hands this the
+        // main window, and a list hung from it was centered on the window the editor covers.  Not a minimized editor,
+        // which hides what it owns: `openLayoutEditorWindow` answers null for it.  Else the window whose door this is.
+        Component over = !(parent instanceof TrainControlUI) ? parent
+            : ((TrainControlUI) parent).editorWindows.openLayoutEditorWindow() != null
+                ? ((TrainControlUI) parent).editorWindows.openLayoutEditorWindow() : ((TrainControlUI) parent).dialogParent();
+
+        Reply reply = pick != null ? pick.ask()
+            : reply(over, train, shownName(shown, at), choices, preselectedIndex(choices, recorded));
+
+        boolean editorOpened = !editorWasOpen && parent instanceof TrainControlUI
+            && ((TrainControlUI) parent).editorWindows().isLayoutEditorOpen();
+
+        return new Answer(reply.answered, reply.answered && reply.choice != null ? reply.choice.getRoad() : null,
+            editorOpened);
+    }
+
+    /**
+     * Saves what a placement door has written before its tail question waits, and answers what the save reconciled, or
+     * null where it did not save (OB-305).  Saves only where the question will be put (`wouldAsk`), and not while an
+     * editor is open or on its way.
+     */
+    public static AutonomyCompanionStore.Reconciliation saveBeforeAsking(
+        AutonomySession session, Layout layout, Point at, String arrivedFrom,
+        Integer trainLength, TrainControlUI window)
+    {
+        if (quiet || session == null || at == null || !wouldAsk(layout, at, arrivedFrom, trainLength)) return null;
+
+        if (window != null && window.anEditorIsOpenOrOnItsWay()) return null;
+
+        try
+        {
+            return session.save();
+        }
+        catch (java.io.IOException cannotSave)
+        {
+            // The placement stands either way, and the door's own save after the answer tries again
+            if (window != null && window.getModel() != null) window.getModel().log(cannotSave);
+
+            return null;
+        }
+    }
+
+    /**
+     * What every placement door does once the train is down and its facing written: the tail's side into both stores
+     * (the walk that blocks track reads the live Point; the setup survives a restart), the save before the question
+     * waits, the question, and its road written only where the placement still stands, else a dropped answer logged.
+     * Answers whether the setup written to is still the window's, so the door may save it.
+     */
+    public static boolean recordTheTail(AutonomySession session,
+        TileGraph.TileKey tile, Layout layout, Point point, String tail, String train,
+        List<Edge> roadBefore, boolean sameSquareAsBefore, String sideBefore, TrainControlUI ui, Component asker,
+        Consumer<AutonomyCompanionStore.Reconciliation> savedEarly)
+    {
+        session.setArrivedFrom(tile, tail);
+
+        point.setArrivedFrom(tail);
+
+        // Read before the question: it waits with the window live, and what stands on this copy may change meanwhile
+        final Locomotive placed = point.getCurrentLocomotive();
+        final List<Edge> roadAtTheQuestion = point.getArrivedAlong();
+
+        AutonomyCompanionStore.Reconciliation saved =
+            TailCrossedPrompt.saveBeforeAsking(session, layout, point, tail, lengthOf(point), ui);
+
+        if (savedEarly != null) savedEarly.accept(saved);
+
+        Answer answer = askAfterPlacement(layout, point, tail, lengthOf(point), train, asker,
+            session::baseNameOf, roadBefore);
+
+        boolean setupStands = sameSetup(session, ui.getAutonomySession()) && !answer.anEditorOpenedInTheWait();
+
+        final Point landing = whereTheAnswerGoes(runningNow(ui.getModel()), point, placed, tail, roadAtTheQuestion,
+            setupStands);
+
+        // THE ANSWER, OR THE ROAD IT HAD ON THE RAILWAY: no question, or a closed one, keeps the road the train had
+        // where it is still on the same square with the same side.
+        if (landing != null)
+        {
+            List<Edge> road = answer.roadToRecord(roadBefore, sameSquareAsBefore, sideBefore, tail);
+
+            session.setArrivedAlong(tile, Layout.namesOfRoad(road));
+            writeRoad(landing, point, runningNow(ui.getModel()), road);
+        }
+        else if (answer.wasAnswered())
+        {
+            noteADroppedAnswer(ui.getModel(), train, session.baseNameOf(point.getName()), answer);
+        }
+
+        return setupStands;
+    }
+
+    /** The length of the train standing on a copy, or null. */
+    private static Integer lengthOf(Point point)
+    {
+        return point.getCurrentLocomotive() == null ? null : point.getCurrentLocomotive().getTrainLength();
+    }
+
+    /**
+     * Puts the question: a list of the sensors, and Not Known, which answers null.  A closed dialog is no answer and a
+     * choice of nothing; unlike the side question it does not refuse the placement, since the train is already
+     * somewhere a side was given for.
+     */
+    public static Choice ask(Component parent, String train, String station, List<Choice> choices)
+    {
+        return reply(parent, train, station, choices, -1).choice;
+    }
+
+    /** Where the list should start: the choice the recorded road describes, or none (-1). */
+    public static int preselectedIndex(List<Choice> choices, List<Edge> recorded)
+    {
+        Choice ticked = recordedChoice(choices, recorded);
+
+        if (ticked != null) return choices.indexOf(ticked);
+
+        // The sensor nearest the back, when there is one (FR-088): the default selection, so OK is enough.  Asked about
+        // several: nearest the back if there is one, nothing chosen otherwise; that is a sensor no other offered sensor
+        // lies beyond on the same road.
+        int nearestTheBack = -1;
+
+        for (int i = 0; i < choices.size(); i++)
+        {
+            // A WAY THE TAIL LIES IS NO SENSOR IT CROSSED (MT-477): never the default, and nothing a sensor lies behind.
+            if (!choices.get(i).isReached()) continue;
+
+            List<String> mine = pairsOf(choices.get(i).getRoad());
+            boolean somethingBeyond = false;
+
+            for (Choice other : choices)
+            {
+                if (!other.isReached()) continue;
+
+                List<String> theirs = pairsOf(other.getRoad());
+
+                if (theirs.size() > mine.size() && theirs.subList(theirs.size() - mine.size(), theirs.size()).equals(mine))
+                {
+                    somethingBeyond = true;
+
+                    break;
+                }
+            }
+
+            if (somethingBeyond) continue;
+
+            if (nearestTheBack >= 0) return -1;
+
+            nearestTheBack = i;
+        }
+
+        return nearestTheBack;
+    }
+
+    /**
+     * What a placement's question came to.  "Not known" is an answer and forgets a road; no question, or one closed
+     * without an answer, says nothing and must leave whatever road the train has.
+     */
+    public static final class Answer
+    {
+        /** Nothing was asked, or nothing was answered. */
+        public static final Answer NOT_ASKED = new Answer(false, null);
+
+        private final boolean answered;
+        private final List<Edge> road;
+        private final boolean editorOpened;
+
+        private Answer(boolean answered, List<Edge> road)
+        {
+            this(answered, road, false);
+        }
+
+        private Answer(boolean answered, List<Edge> road, boolean editorOpened)
+        {
+            this.answered = answered;
+            this.road = road;
+            this.editorOpened = editorOpened;
+        }
+
+        /**
+         * Whether an editor was opened while the question waited on the diagram.  The editor holds the setup as it was
+         * when it opened and its Cancel puts that back, so the door writes nothing into the setup then and says so.
+         *
+         * @return true where the answer came after an editor opened
+         */
+        public boolean anEditorOpenedInTheWait()
+        {
+            return editorOpened;
+        }
+
+        /** @return whether the operator answered - a sensor, or Not Known */
+        public boolean wasAnswered()
+        {
+            return answered;
+        }
+
+        /** @return the road answered, or null for Not Known or no answer */
+        public List<Edge> getRoad()
+        {
+            return road;
+        }
+
+        /**
+         * The road a door should record for the train, in both stores: the answer where there was one, otherwise the
+         * road the train had ON THE RAILWAY before the door moved it, kept only where it is still on the same square
+         * with the same side (a road describes one arrival).  Decided from the railway, not the setup: a run writes its
+         * arrival on the running layout alone.
+         *
+         * @param roadBefore the road the train had on the running layout before the door ran, or null
+         * @param sameSquare whether it is on the same square as before
+         * @param sideBefore the side it had on the running layout before, or null
+         * @param sideNow the side the door just wrote
+         * @return the road to record, or null for none
+         */
+        public List<Edge> roadToRecord(List<Edge> roadBefore, boolean sameSquare, String sideBefore, String sideNow)
+        {
+            if (answered) return road;
+
+            boolean sameSide = sideBefore == null ? sideNow == null : sideBefore.equalsIgnoreCase(sideNow);
+
+            return sameSquare && sameSide ? roadBefore : null;
+        }
+    }
+
+    /** A choice, and whether it was answered at all. */
+    private static final class Reply
+    {
+        private final boolean answered;
+        private final Choice choice;
+
+        private Reply(boolean answered, Choice choice)
+        {
+            this.answered = answered;
+            this.choice = choice;
+        }
+    }
+
+    /**
+     * The dialog, telling Not Known (an answer) from a closed dialog (none).
+     */
+    private static Reply reply(Component parent, String train, String station, List<Choice> choices, final int preselect)
+    {
+        if (choices == null || choices.isEmpty()) return new Reply(false, null);
+
+        // One choice is the answer, and nothing is shown.  Before the test seam, as the operator is: nobody is asked.
+        if (choices.size() == 1) return new Reply(true, choices.get(0));
+
+        if (answeredByATest != null)
+        {
+            if (DISMISSED.equals(answeredByATest)) return new Reply(false, null);
+
+            for (Choice choice : choices)
+            {
+                if (choice.getFarthest().getName().equals(answeredByATest)) return new Reply(true, choice);
+            }
+
+            // SAID, not taken for a dismissal: a test answering with a sensor that is not offered is a test
+            // asking about a different railway from the one it built.
+            throw new IllegalStateException("a test answered " + answeredByATest + ", which is not offered: "
+                + java.util.Arrays.asList(labelsOf(choices)));
+        }
+
+        final Choice[] answer = {null};
+        final boolean[] answered = {false};
+
+        try
+        {
+            Runnable prompt = () ->
+            {
+                final JList<String> list = new JList<>(labelsOf(choices));
+
+                list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+
+                if (preselect >= 0 && preselect < choices.size()) list.setSelectedIndex(preselect);
+                list.setVisibleRowCount(Math.min(10, Math.max(3, choices.size())));
+
+                JPanel panel = new JPanel(new BorderLayout(0, 8));
+
+                panel.add(new JLabel("<html><div style='width:320px'>"
+                    + escape(I18n.f("autolayout.ui.askTailCrossed", train, station)).replace("\n", "<br>")
+                    + "</div></html>"), BorderLayout.NORTH);
+                panel.add(new javax.swing.JScrollPane(list), BorderLayout.CENTER);
+
+                // OK and Cancel, no "Not Known": for a train just put down they did the same.  Cancel is no answer and
+                // keeps whatever road the train has; OK with nothing chosen is the same, so no answer is given that
+                // nobody chose.
+                Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
+
+                int chose = JOptionPane.showOptionDialog(parent, panel, I18n.t("autolayout.ui.askArrivalSideTitle"),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+
+                // OK with a sensor chosen is that sensor.  Anything else is no answer.
+                if (chose == 0 && list.getSelectedIndex() >= 0)
+                {
+                    answered[0] = true;
+                    answer[0] = choices.get(list.getSelectedIndex());
+                }
+            };
+
+            if (SwingUtilities.isEventDispatchThread()) prompt.run();
+            else SwingUtilities.invokeAndWait(prompt);
+        }
+        catch (Exception cannotAsk)
+        {
+            // Nothing, and no answer stands: the road the train has, if any, is left as it was.
+        }
+
+        return new Reply(answered[0], answer[0]);
+    }
+
+    /**
+     * Which choice a recorded road describes: the longest one it ends with, or null (Not Known) when it matches none.
+     * A driven train's road starts wherever it set off, so it is usually longer than any choice; what matters is the
+     * part nearest the train.
+     */
+    public static Choice recordedChoice(List<Choice> choices, List<Edge> recorded)
+    {
+        if (choices == null || recorded == null || recorded.isEmpty()) return null;
+
+        List<String> had = pairsOf(recorded);
+
+        Choice best = null;
+
+        for (Choice choice : choices)
+        {
+            List<String> mine = pairsOf(choice.getRoad());
+
+            if (mine.isEmpty() || mine.size() > had.size()) continue;
+
+            if (!had.subList(had.size() - mine.size(), had.size()).equals(mine)) continue;
+
+            if (best == null || mine.size() > best.getRoad().size()) best = choice;
+        }
+
+        return best;
+    }
+
+    /**
+     * Each edge as its two places, the rail read either way round the same, as the walk reads it - by place, so a road a
+     * train drove in one lane still matches the choices worked out from the other lane's copy it was turned onto.
+     */
+    private static List<String> pairsOf(List<Edge> road)
+    {
+        List<String> pairs = new ArrayList<>();
+
+        for (Edge edge : road)
+        {
+            if (edge == null || edge.getStart() == null || edge.getEnd() == null) continue;
+
+            String a = placeOf(edge.getStart());
+            String b = placeOf(edge.getEnd());
+
+            pairs.add(a.compareTo(b) <= 0 ? a + ">" + b : b + ">" + a);
+        }
+
+        return pairs;
+    }
+
+    /**
+     * The road as the setup writes it, for a door that records the answer: [start, end] name pairs as JSON, or null.
+     */
+    public static String namesOf(List<Edge> road)
+    {
+        return Layout.namesOfRoad(road);
+    }
+
+    // ---------------------------------------------------------------- on the diagram (FR-100)
+
+    /** Whether the question goes on the diagram rather than into a list (FR-100). */
+    public static boolean putsTheQuestionOnTheDiagram(TileGraph.TileKey train,
+        Collection<TileGraph.TileKey> squares,
+        java.util.function.Predicate<TileGraph.TileKey> drawn)
+    {
+        if (train == null || squares == null || squares.isEmpty() || drawn == null) return false;
+
+        for (TileGraph.TileKey square : squares)
+        {
+            if (square == null || !Objects.equals(square.getPage(), train.getPage())) return false;
+
+            if (!drawn.test(square)) return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether the placement a tail question was asked for still stands when its answer comes back.  By then the copy
+     * may hold another train, brought there by a run with the road it drove in by, and a stale answer would put the
+     * first train's road over it.  So a door writes only while the copy still holds the train it placed, with the side
+     * and road the placement left, asked of the running railway's copy through `whereTheAnswerGoes`.
+     */
+    public static boolean placementStillStands(Point point, Locomotive placed, String side,
+        List<Edge> road)
+    {
+        return point != null && placed != null && point.getCurrentLocomotive() == placed
+            && Objects.equals(point.getArrivedFrom(), side)
+            && Objects.equals(point.getArrivedAlong(), road);
+    }
+
+    /**
+     * Where a door writes the road a tail question answered, or null when nowhere.  Only the copy of that name on the
+     * railway running NOW: a rebuild in the wait (a setup change, a page left out, another configuration loaded)
+     * builds new copies and leaves the old one as it was.
+     *
+     * Nowhere once the door's setup is not the window's any more (`sameSetup`).  Nowhere while trains run: Start or a
+     * hand send in the wait is not refused, so every door that asks takes where to write from here.  A null `running`
+     * asks the copy itself.
+     */
+    public static Point whereTheAnswerGoes(Layout running, Point asked, Locomotive placed,
+        String side, List<Edge> road, boolean sameSetup)
+    {
+        if (!sameSetup || asked == null) return null;
+
+        // RUNNING, OR OWNED BY A STAGING FLOW: Return Home plans with nothing yet running, and every other
+        // refusal of a setup edit asks whether autonomy is busy, which counts that
+        if (running != null && (running.isRunning() || running.isStagingInProgress())) return null;
+
+        Point now = running == null ? asked : running.getPoint(asked.getName());
+
+        return placementStillStands(now, placed, side, road) ? now : null;
+    }
+
+    /**
+     * Writes an answered road to the copy `whereTheAnswerGoes` chose - through the running railway's own edges where a
+     * rebuild made that copy a new one, since the answer's road is the old railway's.
+     */
+    public static void writeRoad(Point landing, Point asked, Layout running, List<Edge> road)
+    {
+        if (landing == null) return;
+
+        landing.setArrivedAlong(landing == asked || road == null || running == null ? road
+            : running.roadNamed(Layout.namesOfRoad(road)));
+    }
+
+    /** The railway running now, or null where autonomy has none - asked without making one, as `getAutoLayout` does. */
+    public static Layout runningNow(ViewListener model)
+    {
+        // Asked once
+        return model == null ? null : model.getAutoLayoutIfLoaded();
+    }
+
+    /**
+     * Whether the setup a door wrote to before its question is still the window's when the answer comes back: the same
+     * session.  **Another configuration loaded in the wait is the same setup here**: it keeps the session and rebuilds
+     * the railway, and where its copy of the square holds the same train from the same side with the road it had (which
+     * `whereTheAnswerGoes` asks) the answer goes into the configuration loaded now and onto the railway running.  A
+     * door whose setup is not the window's any more saves nothing.
+     */
+    public static boolean sameSetup(AutonomySession asked,
+        AutonomySession now)
+    {
+        return asked != null && asked == now;
+    }
+
+    /**
+     * Says in the log that an answer was not recorded, and why: the squares go dark whichever way it went.  Only for an
+     * answer (Not known included; a Cancel asked for nothing to be recorded), naming the square as the diagram does
+     * and offering no remedy, since the train having moved or another train standing there makes one impossible.
+     */
+    public static void noteADroppedAnswer(ViewListener model, String train, String where)
+    {
+        if (model != null) model.logf("autolayout.ui.logTailAnswerDropped", train, where);
+    }
+
+    /**
+     * The same, saying why this answer was dropped: an editor opened in the wait, trains began running, or the square
+     * changed.
+     */
+    public static void noteADroppedAnswer(ViewListener model, String train, String where,
+        Answer answer)
+    {
+        if (model == null) return;
+
+        Layout now = runningNow(model);
+
+        if (answer != null && answer.anEditorOpenedInTheWait())
+        {
+            model.logf("autolayout.ui.logTailAnswerDroppedEditorOpened", train, where);
+        }
+        else if (now != null && (now.isRunning() || now.isStagingInProgress()))
+        {
+            // TRAINS BEGAN RUNNING IN THE WAIT, which `whereTheAnswerGoes` drops the answer for
+            model.logf("autolayout.ui.logTailAnswerDroppedRunning", train, where);
+        }
+        else
+        {
+            noteADroppedAnswer(model, train, where);
+        }
+    }
+
+    /** The question waiting on the diagram for its click, or null (FR-100). */
+    private static volatile DiagramPick armed;
+
+    /**
+     * A click on a sensor of the main diagram, offered first to a tail question waiting there (FR-100): while a
+     * question waits, every such click is the question's, and so is the rest of a double-click on the sensor that
+     * answered (no later one, since the next click puts the guard down).  The second click would otherwise flip the
+     * sensor, announced as a real sensor change which an armed route acts on.
+     */
+    public static boolean takesTheClick(LayoutLabel label, int clickCount)
+    {
+        DiagramPick pick = armed;
+
+        if (pick != null) return pick.clicked(label);
+
+        // ONE DOUBLE-CLICK'S WORTH, then put down: the next click on anything ends it, so a later double-click
+        // on the same sensor flips it and flips it back, as a double-click on a sensor always has.
+        LayoutLabel answered = answeredBy;
+
+        answeredBy = null;
+
+        return clickCount > 1 && label != null && label == answered;
+    }
+
+    /**
+     * The tile whose click last answered a question, for the rest of that one double-click - cleared by the next
+     * click on any sensor.
+     */
+    private static volatile LayoutLabel answeredBy;
+
+    /**
+     * One tail question put on the diagram: its sensors lit, a small window saying what to do, and the answer handed
+     * back when a lit sensor is clicked, Not Known is pressed, or it is closed.  Waits as a modal dialog waits (on the
+     * event thread through a secondary loop, off it on a latch).
+     */
+    private static final class DiagramPick
+    {
+        private final TrainControlUI ui;
+        private final Map<TileGraph.TileKey, List<Choice>> bySquare;
+        private final String train;
+        private final String station;
+
+        private JDialog prompt;
+        private Consumer<Reply> done;
+        private boolean finished;
+
+        private DiagramPick(TrainControlUI ui, Map<TileGraph.TileKey, List<Choice>> bySquare,
+            String train, String station)
+        {
+            this.ui = ui;
+            this.bySquare = bySquare;
+            this.train = train;
+            this.station = station;
+        }
+
+        /**
+         * The pick for these choices, or null where the list is the answer: not asked from the main window, a question
+         * already waiting, a sensor with no square, or one on another page or not drawn.
+         */
+        static DiagramPick of(Component parent, Point at, List<Choice> choices, String train, String station)
+        {
+            if (!(parent instanceof TrainControlUI) || armed != null) return null;
+
+            TrainControlUI ui = (TrainControlUI) parent;
+
+            // Not with an editor open: its squares do not take the click and the small window would sit under the
+            // editor, so the list is asked where the operator is working.
+            if (ui.editorWindows().isLayoutEditorOpen()) return null;
+
+            AutonomySession session = ui.getAutonomySession();
+
+            if (session == null || session.getStationIndex() == null) return null;
+
+            Map<TileGraph.TileKey, List<Choice>> bySquare = new LinkedHashMap<>();
+
+            for (Choice choice : choices)
+            {
+                TileGraph.TileKey square = session.getStationIndex().squareOf(choice.getFarthest());
+
+                if (square == null) return null;
+
+                bySquare.computeIfAbsent(square, k -> new ArrayList<>()).add(choice);
+            }
+
+            if (!putsTheQuestionOnTheDiagram(session.getStationIndex().squareOf(at), bySquare.keySet(),
+                square -> !ui.getDiagramTileRegistry().labelsFor(square).isEmpty()))
+            {
+                return null;
+            }
+
+            return new DiagramPick(ui, bySquare, train, station);
+        }
+
+        /** Puts the question up and waits for it. */
+        Reply ask()
+        {
+            final Reply[] out = {null};
+
+            if (SwingUtilities.isEventDispatchThread())
+            {
+                java.awt.SecondaryLoop loop =
+                    java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+
+                arm(reply ->
+                {
+                    out[0] = reply;
+                    loop.exit();
+                });
+
+                // No door is asking while it waits: the operator can use other windows meanwhile
+                ui.pressFromWindow(null, loop::enter);
+            }
+            else
+            {
+                CountDownLatch answered = new CountDownLatch(1);
+
+                try
+                {
+                    SwingUtilities.invokeAndWait(() -> arm(reply ->
+                    {
+                        out[0] = reply;
+                        answered.countDown();
+                    }));
+
+                    answered.await();
+                }
+                catch (Exception stopped)
+                {
+                    // Nothing answered: the question is taken down, and no answer stands.
+                    SwingUtilities.invokeLater(() -> finish(new Reply(false, null)));
+                }
+            }
+
+            return out[0] == null ? new Reply(false, null) : out[0];
+        }
+
+        private void arm(Consumer<Reply> then)
+        {
+            done = then;
+            armed = this;
+
+            DiagramHighlights.hold(ui, bySquare.keySet(), true);
+
+            JPanel panel = new JPanel(new BorderLayout(0, 10));
+
+            panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
+
+            panel.add(new JLabel("<html><div style='width:320px'>"
+                + escape(I18n.f("autosetup.ui.promptTailCrossedOnTheDiagram", train, station)).replace("\n", "<br>")
+                + "</div></html>"), BorderLayout.CENTER);
+
+            // Cancel, and no "Not Known": for a train just put down the two did the same, and Cancel keeps whatever
+            // road a train standing still already has.
+            JButton cancel = org.traincontrol.gui.util.UiStyle.button(new JButton(I18n.t("ui.cancel")));
+
+            cancel.addActionListener(e -> finish(new Reply(false, null)));
+
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+
+            buttons.add(cancel);
+
+            panel.add(buttons, BorderLayout.SOUTH);
+
+            // Over the window whose door this is; that window closing is no answer
+            final java.awt.Window over = ui.dialogParent();
+
+            prompt = new JDialog(over, I18n.t("autolayout.ui.askArrivalSideTitle"),
+                java.awt.Dialog.ModalityType.MODELESS);
+
+            prompt.addComponentListener(new java.awt.event.ComponentAdapter()
+            {
+                @Override
+                public void componentHidden(java.awt.event.ComponentEvent e)
+                {
+                    finish(new Reply(false, null));
+                }
+            });
+
+            TrainControlUI.applyWindowIcon(prompt);
+
+            prompt.setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
+            prompt.addWindowListener(new java.awt.event.WindowAdapter()
+            {
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent e)
+                {
+                    finish(new Reply(false, null));
+                }
+            });
+
+            prompt.getRootPane().registerKeyboardAction(e -> finish(new Reply(false, null)),
+                javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+            prompt.setContentPane(panel);
+            prompt.pack();
+
+            // AT THE TOP OF THE WINDOW, not over the middle of the diagram where the squares to click are.
+            prompt.setLocation(over.getX() + Math.max(0, (over.getWidth() - prompt.getWidth()) / 2), over.getY() + 60);
+
+            prompt.setVisible(true);
+        }
+
+        /** A click on the diagram: the question's answer if it is on a lit sensor, and the question's either way. */
+        boolean clicked(LayoutLabel label)
+        {
+            if (finished) return false;
+
+            for (Map.Entry<TileGraph.TileKey, List<Choice>> at : bySquare.entrySet())
+            {
+                if (!ui.getDiagramTileRegistry().labelsFor(at.getKey()).contains(label)) continue;
+
+                List<Choice> here = at.getValue();
+
+                if (here.size() == 1)
+                {
+                    answeredBy = label;
+
+                    finish(new Reply(true, here.get(0)));
+
+                    return true;
+                }
+
+                // TWO ROADS TO ONE SENSOR: the list, narrowed to them - as the editor's click does.  Closed, it keeps
+                // waiting for a click.
+                Reply narrowed = reply(prompt, train, station, here, -1);
+
+                if (narrowed.answered)
+                {
+                    answeredBy = label;
+
+                    finish(narrowed);
+                }
+
+                return true;
+            }
+
+            // Not one of them: the lit squares again, to say where to click.
+            DiagramHighlights.hold(ui, bySquare.keySet(), true);
+
+            return true;
+        }
+
+        private void finish(Reply reply)
+        {
+            if (finished) return;
+
+            finished = true;
+
+            if (armed == this) armed = null;
+
+            DiagramHighlights.hold(ui, bySquare.keySet(), false);
+
+            if (prompt != null) prompt.dispose();
+
+            if (done != null) done.accept(reply);
+        }
+    }
+
+    // ---------------------------------------------------------------- the walk
+
+    /**
+     * Follows every road back from the standing square, spending the train's length, collecting the sensors its tail
+     * has crossed and counting the junctions with two roads back where it crossed a sensor on at least one.
+     */
+    private static void walk(Layout layout, Point at, String arrivedFrom, Integer trainLength, List<Choice> into,
+        int[] forks)
+    {
+        if (layout == null || at == null || arrivedFrom == null || trainLength == null || trainLength <= 0) return;
+
+        // The first road back is the side it came in by: the tail walk's own first hop (`entrySideOf` is the one
+        // definition of a side both read).  Only rails that arrive here (OB-227): the road a tail lies on is the one
+        // the train DROVE in on, so a rail laid the other way is one it could only reach by turning around.
+        Map<String, Edge> firstHops = new LinkedHashMap<>();
+
+        for (Edge candidate : layout.getIncomingEdges(at))
+        {
+            if (candidate.getEnd() != at || candidate.getStart() == null) continue;
+
+            String cameInBy = layout.entrySideOf(candidate, at);
+
+            if (cameInBy == null || !arrivedFrom.equalsIgnoreCase(cameInBy)) continue;
+
+            // ONE ROAD PER PIECE OF METAL (OB-276), and the plain lane rather than a turning copy where two copies
+            // leave by the same rail, so the road recorded does not depend on the order the rails come back in.
+            String key = roadKeyOf(candidate);
+
+            Edge had = firstHops.get(key);
+
+            if (had == null || (isATurningCopy(had.getStart()) && !isATurningCopy(candidate.getStart())))
+            {
+                firstHops.put(key, candidate);
+            }
+        }
+
+        Set<String> walked = new LinkedHashSet<>();
+
+        walked.add(placeOf(at));
+
+        List<Edge> road = new ArrayList<>();
+
+        int crossedHere = 0;
+
+        // WHETHER THE ROADS HERE PUT THE TAIL ON DIFFERENT TRACK (MT-477) - worked out before any is walked, because it
+        // decides whether a road the tail lies on short of its sensor is offered.
+        boolean parts = firstHops.size() > 1 && tailsPart(firstHops.values(), trainLength);
+
+        for (Edge hop : firstHops.values())
+        {
+            if (back(layout, hop, hop.getStart(), at, trainLength, road, walked, into, forks, 1, parts)) crossedHere++;
+        }
+
+        // A JUNCTION IS A QUESTION when it has two roads back and the tail lies on different track depending on which:
+        // it crossed a sensor on one of them, or it passed the switch they part at (MT-477).  A tail that ends
+        // before the rails part covers the same squares on every road, and nothing is asked.
+        if (firstHops.size() > 1 && (crossedHere > 0 || parts)) forks[0]++;
+    }
+
+    /**
+     * One road back: over `hop` to `behind`, and on from there.
+     *
+     * @param offerShort whether this road is offered even where the tail lies on it short of `behind` (MT-477)
+     * @return whether the tail crossed `behind`
+     */
+    private static boolean back(Layout layout, Edge hop, Point behind, Point ahead, int left, List<Edge> road,
+        Set<String> walked, List<Choice> into, int[] forks, int depth, boolean offerShort)
+    {
+        if (behind == null || walked.contains(placeOf(behind)) || depth > MOST_SENSORS_BACK) return false;
+
+        // An unmeasured stretch ends the road: nothing can be said about how much train is left after it.  Crossed when
+        // the train reaches it (OB-226): a train exactly as long as the track to a sensor has its tail at that sensor.
+        // An answered 0 is walked on: measured track of no length (`Edge.isMeasured`), as the tail walk has it.
+        int beyond = !hop.isMeasured() ? -1 : left - Math.max(0, hop.getLength());
+
+        if (beyond < 0)
+        {
+            // SHORT OF THE SENSOR, ON A ROAD THAT IS DIFFERENT TRACK FROM ITS NEIGHBOR'S (MT-477): offered as the way
+            // the tail lies, so answering it puts the tail on this rail rather than on whichever the walk meets first.
+            // Nothing is walked beyond: the tail ends on this rail.
+            if (offerShort && left > 0)
+            {
+                road.add(0, hop);
+
+                into.add(new Choice(behind, road, false));
+
+                road.remove(0);
+            }
+
+            return false;
+        }
+
+        // The rail as the train drove it: it arrives at the square ahead (OB-227).
+        road.add(0, hop);
+        walked.add(placeOf(behind));
+
+        into.add(new Choice(behind, road, true));
+
+        // THE ROADS ON FROM HERE, one per piece of metal, gathered before any is walked so that whether they part is
+        // known first (MT-477).
+        Map<String, Edge> onward = new LinkedHashMap<>();
+
+        for (Edge candidate : layout.getIncomingEdges(behind))
+        {
+            // ONLY RAILS THAT ARRIVE HERE, as at the first hop (OB-227).
+            if (candidate.getEnd() != behind) continue;
+
+            Point further = candidate.getStart();
+
+            // BY PLACE: a square a train may turn at is a lane copy and a turning copy, the same metal under
+            // two names, and counted by name it was a second road back.
+            if (further == null || walked.contains(placeOf(further))) continue;
+
+            onward.putIfAbsent(roadKeyOf(candidate), candidate);
+        }
+
+        boolean parts = onward.size() > 1 && tailsPart(onward.values(), beyond);
+
+        int crossedBeyond = 0;
+
+        for (Edge candidate : onward.values())
+        {
+            if (back(layout, candidate, candidate.getStart(), behind, beyond, road, walked, into, forks, depth + 1, parts))
+            {
+                crossedBeyond++;
+            }
+        }
+
+        if (onward.size() > 1 && (crossedBeyond > 0 || parts)) forks[0]++;
+
+        walked.remove(placeOf(behind));
+        road.remove(0);
+
+        return true;
+    }
+
+    /**
+     * Whether the tail, with this much train left, lies on different track depending on which of these rails it came in
+     * on (MT-477), which is when the answer changes what is blocked.  A tail that reaches into the switch has passed
+     * it, though the squares are the same.
+     */
+    private static boolean tailsPart(Collection<Edge> rails, int left)
+    {
+        if (left <= 0) return false;
+
+        Set<Set<String>> reaches = new LinkedHashSet<>();
+
+        for (Edge rail : rails) reaches.add(reachOf(rail, left));
+
+        if (reaches.size() != 1) return reaches.size() > 1;
+
+        // THE SAME SQUARES - but the tail may still be on the points.
+        String points = lastSharedPlace(rails);
+
+        return points != null && reaches.iterator().next().contains(points);
+    }
+
+    /**
+     * The last square every one of these rails runs over, counted from the train - where they part - or null where they
+     * share none, run over the same squares all the way, or carry no places to say.
+     */
+    private static String lastSharedPlace(Collection<Edge> rails)
+    {
+        List<List<String>> all = new ArrayList<>();
+
+        for (Edge rail : rails)
+        {
+            List<String> ids = rail.getPlaceIds();
+
+            if (ids == null || ids.isEmpty()) return null;
+
+            all.add(ids);
+        }
+
+        String last = null;
+
+        for (int i = 1; ; i++)
+        {
+            String here = null;
+
+            for (List<String> ids : all)
+            {
+                if (ids.size() < i) return null;
+
+                String id = ids.get(ids.size() - i);
+
+                if (here == null) here = id;
+                else if (!here.equals(id)) return last;
+            }
+
+            last = here;
+        }
+    }
+
+    /**
+     * The places a tail with this much train left covers on one rail - see `tailsPart`.
+     */
+    private static Set<String> reachOf(Edge rail, int left)
+    {
+        Set<String> covered = new LinkedHashSet<>();
+
+        if (!rail.isMeasured()) return covered;
+
+        List<String> ids = rail.getPlaceIds();
+        List<Integer> spans = rail.getPlaceLengths();
+
+        if (ids == null || spans == null || ids.isEmpty() || ids.size() != spans.size())
+        {
+            covered.add("rail " + roadKeyOf(rail));
+
+            return covered;
+        }
+
+        for (int at = ids.size() - 1; at >= 0 && left > 0; at--)
+        {
+            covered.add(ids.get(at));
+
+            left -= Math.max(0, spans.get(at));
+        }
+
+        return covered;
+    }
+
+    // ---------------------------------------------------------------- the words
+
+    /**
+     * Names every choice, telling apart two that would read the same.
+     */
+    private static void label(List<Choice> choices, Function<String, String> shown)
+    {
+        Map<String, Integer> count = new LinkedHashMap<>();
+
+        for (Choice choice : choices)
+        {
+            String name = baseName(shown, choice);
+
+            count.put(name, count.getOrDefault(name, 0) + 1);
+        }
+
+        for (Choice choice : choices)
+        {
+            String name = baseName(shown, choice);
+
+            // The next sensor towards the train says which road it is, usually.
+            choice.label = count.get(name) > 1 && choice.getRoad().size() > 1
+                ? I18n.f("autolayout.ui.tailCrossedVia", name, viaNames(choice, shown, 1)) : name;
+        }
+
+        // AND WHERE THAT IS NOT ENOUGH, every sensor on the way: two roads that part and meet again before the
+        // next sensor read the same by it.
+        Map<String, Integer> again = new LinkedHashMap<>();
+
+        for (Choice choice : choices) again.put(choice.label, again.getOrDefault(choice.label, 0) + 1);
+
+        for (Choice choice : choices)
+        {
+            if (again.get(choice.label) > 1 && choice.getRoad().size() > 1)
+            {
+                choice.label = I18n.f("autolayout.ui.tailCrossedVia", baseName(shown, choice),
+                    viaNames(choice, shown, Integer.MAX_VALUE));
+            }
+        }
+    }
+
+    /**
+     * A choice's name before anything tells it apart: the sensor, or the way towards it where the tail has not reached it
+     * (MT-477).
+     */
+    private static String baseName(Function<String, String> shown, Choice choice)
+    {
+        String name = shownName(shown, choice.getFarthest());
+
+        return choice.isReached() ? name : I18n.f("autolayout.ui.tailCrossedToward", name);
+    }
+
+    /** The sensors between a choice and the train, nearest the choice first, as the operator reads them. */
+    private static String viaNames(Choice choice, Function<String, String> shown, int most)
+    {
+        List<String> names = new ArrayList<>();
+
+        Point previous = choice.getFarthest();
+
+        for (int i = 0; i + 1 < choice.getRoad().size() && names.size() < most; i++)
+        {
+            Edge rail = choice.getRoad().get(i);
+
+            // The end of this rail that is not where the walk along the road just was - rails may be laid either way.
+            Point next = rail.getStart() != null && rail.getStart().isSamePlaceAs(previous) ? rail.getEnd() : rail.getStart();
+
+            if (next == null) break;
+
+            names.add(shownName(shown, next));
+
+            previous = next;
+        }
+
+        return String.join(", ", names);
+    }
+
+    /** One square, whatever it is called: the block a split square's copies share, or the Point's own name. */
+    private static String placeOf(Point point)
+    {
+        return point.getBlock() != null ? "block " + point.getBlock() : "point " + point.getName();
+    }
+
+    /**
+     * One road back, by the METAL it runs over, not by lane: the square it comes from and the places the rail crosses
+     * (OB-276).  A rail with no places falls back to the lane.
+     */
+    static String roadKeyOf(Edge rail)
+    {
+        if (rail == null) return "";
+
+        List<String> places = rail.getPlaceIds();
+
+        if (places == null || places.isEmpty() || rail.getStart() == null) return roadKeyOf(rail.getStart());
+
+        return placeOf(rail.getStart()) + " over " + places;
+    }
+
+    /** Whether it is the turning copy of a lane - "X (eastbound, reverse)" beside "X (eastbound)". */
+    private static boolean isATurningCopy(Point point)
+    {
+        return point != null && !laneOf(point.getName()).equals(point.getName());
+    }
+
+    /**
+     * One road's end: the square AND the lane.  A square's turning copy runs on the lane of the copy it turns (the
+     * builder names it "X (eastbound, reverse)" beside "X (eastbound)"), so the two are one road; its copies for the
+     * two arrival sides are the square's two ends (a balloon reaches one directly and the other round its loop) and are
+     * two roads.  A Point with no block is its own road.
+     */
+    static String roadKeyOf(Point point)
+    {
+        return point.getBlock() == null ? "point " + point.getName()
+            : "block " + point.getBlock() + " lane " + laneOf(point.getName());
+    }
+
+    /** The name with its turning mark taken off: "X (eastbound, reverse)" -> "X (eastbound)", "X (reverse)" -> "X". */
+    static String laneOf(String name)
+    {
+        return name == null ? "" : name.replace(", reverse)", ")").replace(" (reverse)", "");
+    }
+
+    private static String shownName(Function<String, String> shown, Point point)
+    {
+        if (point == null) return "";
+
+        String name = shown == null ? null : shown.apply(point.getName());
+
+        return name == null || name.trim().isEmpty() ? point.getName() : name;
+    }
+
+    private static String[] labelsOf(List<Choice> choices)
+    {
+        String[] labels = new String[choices.size()];
+
+        for (int i = 0; i < choices.size(); i++) labels[i] = choices.get(i).getLabel();
+
+        return labels;
+    }
+
+    private static String escape(String text)
+    {
+        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}

@@ -24,9 +24,9 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.AutonomyOverlayToggle;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Reflect;
@@ -592,7 +592,7 @@ public class testTheOverlayBoxDuringARun
 
         assertTrue(Components.waitFor(() -> trainSquare() != null, 10000), "precondition: the monitor draws no train");
 
-        org.traincontrol.gui.autonomy.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+        org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
 
         ((java.util.Timer) Reflect.get(driver.getClass(), driver, "timer")).cancel();
 
@@ -602,7 +602,7 @@ public class testTheOverlayBoxDuringARun
     /** Ends whichever timer the monitor holds and starts it looking again on its own. */
     private static void startTheMonitorLooking() throws Exception
     {
-        org.traincontrol.gui.autonomy.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+        org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
 
         java.util.Timer timer = (java.util.Timer) Reflect.get(driver.getClass(), driver, "timer");
 

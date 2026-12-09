@@ -2,7 +2,7 @@ package ui;
 
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.widgets.AxisRuler;
+import org.traincontrol.gui.layout.AxisRuler;
 
 /**
  * FR-057: the column and row numbers around a track diagram.
@@ -239,7 +239,7 @@ public class testTheDiagramPrintsItsCoordinates
         final int size = 30;
         final int columns = 5;
 
-        final javax.swing.JPanel container = org.traincontrol.gui.LayoutGrid.newDiagramContainer();
+        final javax.swing.JPanel container = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
 
         container.setLayout(null);
 
@@ -489,7 +489,7 @@ public class testTheDiagramPrintsItsCoordinates
     @Test
     public void testTheDiagramContainerSaysItsChildrenOverlap()
     {
-        javax.swing.JPanel container = org.traincontrol.gui.LayoutGrid.newDiagramContainer();
+        javax.swing.JPanel container = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
 
         assertFalse(container.isOptimizedDrawingEnabled(),
             "the diagram container promises Swing that its children do not overlap, which is false - "

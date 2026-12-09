@@ -25,10 +25,10 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
-import org.traincontrol.gui.InfoMark;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 
 /**
  * The autonomy editor's pairing of a station with its signals: the exit guard that is red while the platform is
@@ -312,7 +312,7 @@ final class EditorSignals
                 @Override
                 public void mouseMoved(MouseEvent e)
                 {
-                    setCursor(crossAt(e.getPoint()) >= 0 ? org.traincontrol.gui.widgets.HandPointer.cursor() : null);
+                    setCursor(crossAt(e.getPoint()) >= 0 ? org.traincontrol.gui.util.HandPointer.cursor() : null);
                 }
                 @Override
                 public void mousePressed(MouseEvent e)

@@ -63,7 +63,7 @@ public class testTheDestinationDoorsAgree
     @Test
     public void testTheEllipsisMeansTheListWasCutShort() throws Exception
     {
-        Class<?> menu = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
+        Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         Method rule = Reflect.method(menu, "theListWasCutShort", int.class, int.class, int.class);
 
@@ -97,7 +97,7 @@ public class testTheDestinationDoorsAgree
             + " destinations at all kept showing it after the rule was corrected");
 
         // AND THE NUMBER THAT CAUSED IT IS GONE.
-        Class<?> options = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions");
+        Class<?> options = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions");
 
         for (java.lang.reflect.Field field : options.getDeclaredFields())
         {

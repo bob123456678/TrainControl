@@ -3,7 +3,7 @@ package org.traincontrol.marklin;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;

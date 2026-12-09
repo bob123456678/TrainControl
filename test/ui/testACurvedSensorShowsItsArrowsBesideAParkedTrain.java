@@ -22,8 +22,8 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 
 import static org.testng.Assert.assertEquals;

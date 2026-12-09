@@ -17,8 +17,8 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Components;
 import support.FrozenEditor;
@@ -446,7 +446,7 @@ public class testTheEditorOpensInOneDrawing
                 @Override
                 public void componentAdded(ContainerEvent e)
                 {
-                    if (!(e.getChild() instanceof org.traincontrol.gui.widgets.LoadingSpinner)) built.add(e.getChild());
+                    if (!(e.getChild() instanceof org.traincontrol.gui.layout.LoadingSpinner)) built.add(e.getChild());
                 }
             });
 

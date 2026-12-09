@@ -26,8 +26,8 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Reflect;
@@ -1320,12 +1320,12 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTrue((Boolean) noEditorOpen.get(ui), "precondition: the window reads an editor as open");
 
-            final org.traincontrol.gui.RouteEditorWindow[] editor = new org.traincontrol.gui.RouteEditorWindow[1];
+            final org.traincontrol.gui.route.RouteEditorWindow[] editor = new org.traincontrol.gui.route.RouteEditorWindow[1];
 
-            SwingUtilities.invokeAndWait(() -> editor[0] = new org.traincontrol.gui.RouteEditorWindow(ui, routeName,
+            SwingUtilities.invokeAndWait(() -> editor[0] = new org.traincontrol.gui.route.RouteEditorWindow(ui, routeName,
                 ui.getModel().getRoute(routeName)));
 
-            final java.lang.reflect.Method save = Reflect.method(org.traincontrol.gui.RouteEditorWindow.class, "onSave");
+            final java.lang.reflect.Method save = Reflect.method(org.traincontrol.gui.route.RouteEditorWindow.class, "onSave");
 
             startAnsweringYes(asked, going);
 
@@ -2080,7 +2080,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertFalse(ui.getModel().hasAutoLayout(), "after Unload the latency ping built a railway, which"
                     + " hasAutoLayout then answers yes about (RLV8-C2)");
 
-                Reflect.method(org.traincontrol.gui.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
+                Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
 
                 for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -2591,8 +2591,8 @@ public class testTheImportDoorReadsAnOldFile
                 java.lang.reflect.Field gridField =
                     Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
 
-                final org.traincontrol.gui.LayoutLabel square =
-                    ((org.traincontrol.gui.LayoutGrid) gridField.get(editor)).getValueAt(station.getX(), station.getY());
+                final org.traincontrol.gui.layout.LayoutLabel square =
+                    ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getValueAt(station.getX(), station.getY());
 
                 // Within a third of a square of its middle, which the icon, three quarters of a square across, covers.
                 final Component[] on = new Component[1];

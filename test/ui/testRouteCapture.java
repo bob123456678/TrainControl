@@ -121,11 +121,11 @@ public class testRouteCapture
 
         final String captured = signal.toAccessorySettingString();
 
-        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+        final org.traincontrol.gui.route.RouteEditorWindow[] frame = new org.traincontrol.gui.route.RouteEditorWindow[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
+            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
 
             frame[0].appendCommand(captured);
         });
@@ -149,7 +149,7 @@ public class testRouteCapture
         Display.needed("the route editor is a window - this needs a display");
 
         // Each captured line settles the captured rows before it; the last is a throw
-        final org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
+        final org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
             "locdir,BR 86,forward", "locdir,BR 86,reverse", "locdir,BR 86,reverse,5000",
             switchLine(1, true).toLine(null));
 
@@ -191,7 +191,7 @@ public class testRouteCapture
     /** Speed 40, `middle`, speed 30 as a saved route, then one captured throw: all four rows, in that order. */
     private static void assertHandStepsSurviveACapture(RouteCommand middle) throws Exception
     {
-        org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(
+        org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(
             RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 40), middle,
             RouteCommand.RouteCommandLocomotiveSpeed("BR 86", 30)), switchLine(1, true).toLine(null));
 
@@ -212,7 +212,7 @@ public class testRouteCapture
     {
         Display.needed("the route editor is a window - this needs a display");
 
-        org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(switchLine(7, false),
+        org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Arrays.asList(switchLine(7, false),
             RouteCommand.RouteCommandRoute("Yard")), switchLine(7, true).toLine(null), switchLine(7, false).toLine(null),
             switchLine(7, true).toLine(null));
 
@@ -228,14 +228,14 @@ public class testRouteCapture
     }
 
     /** A route editor opened on these saved commands, with these lines then captured into it, on the event thread. */
-    private static org.traincontrol.gui.RouteEditorWindow handMadeThenCaptured(List<RouteCommand> saved,
+    private static org.traincontrol.gui.route.RouteEditorWindow handMadeThenCaptured(List<RouteCommand> saved,
         String... captured) throws Exception
     {
-        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+        final org.traincontrol.gui.route.RouteEditorWindow[] frame = new org.traincontrol.gui.route.RouteEditorWindow[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, "Hand",
+            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, "Hand",
                 new org.traincontrol.marklin.MarklinRoute(model, "Hand", 47529, saved, 0, null, false, null));
 
             for (String line : captured) frame[0].appendCommand(line);
@@ -245,7 +245,7 @@ public class testRouteCapture
     }
 
     /** What Save would write, one line a command, joined by " | ". */
-    private static String savedAs(org.traincontrol.gui.RouteEditorWindow frame)
+    private static String savedAs(org.traincontrol.gui.route.RouteEditorWindow frame)
     {
         StringBuilder lines = new StringBuilder();
 
@@ -271,11 +271,11 @@ public class testRouteCapture
     {
         Display.needed("the route editor is a window - this needs a display");
 
-        final org.traincontrol.gui.RouteEditorWindow[] frame = new org.traincontrol.gui.RouteEditorWindow[1];
+        final org.traincontrol.gui.route.RouteEditorWindow[] frame = new org.traincontrol.gui.route.RouteEditorWindow[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
+            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
 
             // An editable command, one the editor has no controls for, then another editable one
             frame[0].appendCommand(RouteCommand.RouteCommandAccessory(
@@ -318,7 +318,7 @@ public class testRouteCapture
     {
         Display.needed("the route editor is a window - this needs a display");
 
-        final org.traincontrol.gui.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
+        final org.traincontrol.gui.route.RouteEditorWindow frame = handMadeThenCaptured(java.util.Collections.emptyList(),
             "this is not a command", null, "");
 
         assertEquals(frame.commandCount(), 0,
@@ -345,12 +345,12 @@ public class testRouteCapture
 
         final String captured = turnout.toAccessorySettingString();
 
-        final org.traincontrol.gui.RouteEditorWindow[] frame =
-            new org.traincontrol.gui.RouteEditorWindow[1];
+        final org.traincontrol.gui.route.RouteEditorWindow[] frame =
+            new org.traincontrol.gui.route.RouteEditorWindow[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            frame[0] = new org.traincontrol.gui.RouteEditorWindow(null, null);
+            frame[0] = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
 
             frame[0].setCapturingIntoConditions(true);
             frame[0].appendCommand(captured);

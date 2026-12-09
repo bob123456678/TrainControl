@@ -10,7 +10,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import support.Components;
 import support.SettingsWindow;
 

@@ -452,9 +452,9 @@ public class testTheEditorNamesItsShortcuts
             // A SQUARE WITH TRACK ON IT, to open the menu on
             java.lang.reflect.Field gridField = Reflect.field(LayoutEditor.class, "grid");
 
-            final org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) gridField.get(track);
+            final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(track);
 
-            org.traincontrol.gui.LayoutLabel label = null;
+            org.traincontrol.gui.layout.LayoutLabel label = null;
 
             org.traincontrol.base.LayoutDiagramComponent component = null;
 
@@ -472,7 +472,7 @@ public class testTheEditorNamesItsShortcuts
 
             assertNotNull(label, "precondition: no square with track on " + PAGE);
 
-            final org.traincontrol.gui.LayoutLabel on = label;
+            final org.traincontrol.gui.layout.LayoutLabel on = label;
 
             final org.traincontrol.base.LayoutDiagramComponent what = component;
 
@@ -549,7 +549,7 @@ public class testTheEditorNamesItsShortcuts
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
-            final org.traincontrol.gui.LayoutGrid redrawn = (org.traincontrol.gui.LayoutGrid) gridField.get(track);
+            final org.traincontrol.gui.layout.LayoutGrid redrawn = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(track);
 
             assertTrue(redrawn != grid && track.isSelectMode(), "precondition: the redraw built no new diagram, or"
                 + " picking ended with it");
@@ -574,7 +574,7 @@ public class testTheEditorNamesItsShortcuts
 
             for (int i = 0; i < 20; i++) SwingUtilities.invokeAndWait(() -> { });
 
-            final org.traincontrol.gui.LayoutGrid inAutonomy = (org.traincontrol.gui.LayoutGrid) gridField.get(track);
+            final org.traincontrol.gui.layout.LayoutGrid inAutonomy = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(track);
 
             assertTrue(track.isAutonomyMode() && track.isSelectMode(), "precondition: not in Autonomy Setup with"
                 + " picking carried in");
@@ -590,7 +590,7 @@ public class testTheEditorNamesItsShortcuts
 
             for (int i = 0; i < 20; i++) SwingUtilities.invokeAndWait(() -> { });
 
-            final org.traincontrol.gui.LayoutGrid back = (org.traincontrol.gui.LayoutGrid) gridField.get(track);
+            final org.traincontrol.gui.layout.LayoutGrid back = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(track);
 
             assertTrue(!track.isAutonomyMode() && track.isSelectMode(), "precondition: not back in the track editor"
                 + " with picking still on");
@@ -607,11 +607,11 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** The track editor's right-click menu on a square, as the right-click builds it. */
-    private static javax.swing.JPopupMenu theTrackMenu(LayoutEditor track, org.traincontrol.gui.LayoutLabel on,
+    private static javax.swing.JPopupMenu theTrackMenu(LayoutEditor track, org.traincontrol.gui.layout.LayoutLabel on,
         org.traincontrol.base.LayoutDiagramComponent what) throws Exception
     {
         final java.lang.reflect.Constructor<?> make = Class.forName("org.traincontrol.gui.layouteditor.LayoutEditorContextMenu")
-            .getConstructor(LayoutEditor.class, TrainControlUI.class, org.traincontrol.gui.LayoutLabel.class,
+            .getConstructor(LayoutEditor.class, TrainControlUI.class, org.traincontrol.gui.layout.LayoutLabel.class,
                 org.traincontrol.base.LayoutDiagramComponent.class);
 
         make.setAccessible(true);
@@ -620,13 +620,13 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** A square holding a tile that turns and has an address, so its menu offers every item; its place in `at`. */
-    private static org.traincontrol.gui.LayoutLabel aSwitchSquare(LayoutEditor track, int[] at) throws Exception
+    private static org.traincontrol.gui.layout.LayoutLabel aSwitchSquare(LayoutEditor track, int[] at) throws Exception
     {
         // The grid is drawn after the window opens
         assertTrue(support.Components.waitFor(() -> support.Components.onTheEventThread(() -> gridOf(track) != null),
             10000), "precondition: the track editor drew no grid");
 
-        final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+        final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
         for (int x = page.getMinx(); x <= page.getMaxx(); x++)
         {
@@ -670,7 +670,7 @@ public class testTheEditorNamesItsShortcuts
         {
             int[] at = new int[2];
 
-            org.traincontrol.gui.LayoutLabel on = aSwitchSquare(track, at);
+            org.traincontrol.gui.layout.LayoutLabel on = aSwitchSquare(track, at);
 
             assertNotNull(on, "precondition: no switch on " + PAGE);
 
@@ -741,7 +741,7 @@ public class testTheEditorNamesItsShortcuts
         {
             int[] at = new int[2];
 
-            org.traincontrol.gui.LayoutLabel on = aSwitchSquare(track, at);
+            org.traincontrol.gui.layout.LayoutLabel on = aSwitchSquare(track, at);
 
             assertNotNull(on, "precondition: no switch on " + PAGE);
 
@@ -842,34 +842,34 @@ public class testTheEditorNamesItsShortcuts
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
-            final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+            final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
-            java.lang.reflect.Field what = Reflect.field(org.traincontrol.gui.LayoutLabel.class, "component");
+            java.lang.reflect.Field what = Reflect.field(org.traincontrol.gui.layout.LayoutLabel.class, "component");
 
             // A TRACK TILE, and another square to hover over
-            org.traincontrol.gui.LayoutLabel tile = null, other = null;
+            org.traincontrol.gui.layout.LayoutLabel tile = null, other = null;
 
             for (java.awt.Component c : grid.getContainer().getComponents())
             {
-                if (!(c instanceof org.traincontrol.gui.LayoutLabel) || ((org.traincontrol.gui.LayoutLabel) c).isSpacer()) continue;
+                if (!(c instanceof org.traincontrol.gui.layout.LayoutLabel) || ((org.traincontrol.gui.layout.LayoutLabel) c).isSpacer()) continue;
 
                 Object component = what.get(c);
 
                 if (tile == null && component != null && !((org.traincontrol.base.LayoutDiagramComponent) component).isText())
                 {
-                    tile = (org.traincontrol.gui.LayoutLabel) c;
+                    tile = (org.traincontrol.gui.layout.LayoutLabel) c;
                 }
                 else if (tile != null && other == null && component == null)
                 {
-                    other = (org.traincontrol.gui.LayoutLabel) c;
+                    other = (org.traincontrol.gui.layout.LayoutLabel) c;
                 }
             }
 
             assertTrue(tile != null && other != null, "precondition: no track tile and empty square on " + PAGE);
 
-            final org.traincontrol.gui.LayoutLabel picked = tile;
+            final org.traincontrol.gui.layout.LayoutLabel picked = tile;
 
-            final org.traincontrol.gui.LayoutLabel hovered = other;
+            final org.traincontrol.gui.layout.LayoutLabel hovered = other;
 
             // PICKED UP, and the outline drawn by the next hover
             SwingUtilities.invokeAndWait(() -> track.receiveClickEvent(new java.awt.event.MouseEvent(picked,
@@ -917,7 +917,7 @@ public class testTheEditorNamesItsShortcuts
         {
             settleTheEditor();
 
-            final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+            final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
             // THREE SQUARES PICKED, as a box picks them
             final org.traincontrol.base.TileSelection selection =
@@ -939,7 +939,7 @@ public class testTheEditorNamesItsShortcuts
                 }
             });
 
-            final org.traincontrol.gui.LayoutLabel over = grid.getValueAt(2, 4);
+            final org.traincontrol.gui.layout.LayoutLabel over = grid.getValueAt(2, 4);
 
             assertNotNull(over, "precondition: no square at 2,4");
 
@@ -971,10 +971,10 @@ public class testTheEditorNamesItsShortcuts
             {
                 settleTheEditor();
 
-                final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+                final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
-                final org.traincontrol.gui.LayoutLabel from = grid.getValueAt(1, 4);
-                final org.traincontrol.gui.LayoutLabel to = grid.getValueAt(5, 4);
+                final org.traincontrol.gui.layout.LayoutLabel from = grid.getValueAt(1, 4);
+                final org.traincontrol.gui.layout.LayoutLabel to = grid.getValueAt(5, 4);
 
                 assertTrue(from != null && to != null, "precondition: no squares at 1,4 and 5,4");
 
@@ -1021,11 +1021,11 @@ public class testTheEditorNamesItsShortcuts
         {
             settleTheEditor();
 
-            final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+            final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
             pick(track, 1, 1, 3, 1);
 
-            final org.traincontrol.gui.LayoutLabel over = grid.getValueAt(2, 4);
+            final org.traincontrol.gui.layout.LayoutLabel over = grid.getValueAt(2, 4);
 
             assertNotNull(over, "precondition: no square at 2,4");
 
@@ -1069,7 +1069,7 @@ public class testTheEditorNamesItsShortcuts
             {
                 settleTheEditor();
 
-                final org.traincontrol.gui.LayoutLabel square = aTrackSquare(track);
+                final org.traincontrol.gui.layout.LayoutLabel square = aTrackSquare(track);
 
                 if (picking) SwingUtilities.invokeAndWait(() -> track.setSelectMode(true));
 
@@ -1130,10 +1130,10 @@ public class testTheEditorNamesItsShortcuts
         {
             settleTheEditor();
 
-            final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+            final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
-            final org.traincontrol.gui.LayoutLabel from = grid.getValueAt(1, 4);
-            final org.traincontrol.gui.LayoutLabel to = grid.getValueAt(5, 4);
+            final org.traincontrol.gui.layout.LayoutLabel from = grid.getValueAt(1, 4);
+            final org.traincontrol.gui.layout.LayoutLabel to = grid.getValueAt(5, 4);
 
             assertTrue(from != null && to != null, "precondition: no squares at 1,4 and 5,4");
 
@@ -1158,9 +1158,9 @@ public class testTheEditorNamesItsShortcuts
         }
     }
 
-    private static org.traincontrol.gui.LayoutGrid gridOf(LayoutEditor editor) throws ReflectiveOperationException
+    private static org.traincontrol.gui.layout.LayoutGrid gridOf(LayoutEditor editor) throws ReflectiveOperationException
     {
-        return (org.traincontrol.gui.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
+        return (org.traincontrol.gui.layout.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
     }
 
     /** Picks a rectangle of squares, as a box does, and draws them picked. */
@@ -1211,19 +1211,19 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** A square with track on it. */
-    private static org.traincontrol.gui.LayoutLabel aTrackSquare(LayoutEditor editor) throws ReflectiveOperationException
+    private static org.traincontrol.gui.layout.LayoutLabel aTrackSquare(LayoutEditor editor) throws ReflectiveOperationException
     {
-        java.lang.reflect.Field what = Reflect.field(org.traincontrol.gui.LayoutLabel.class, "component");
+        java.lang.reflect.Field what = Reflect.field(org.traincontrol.gui.layout.LayoutLabel.class, "component");
 
         for (java.awt.Component c : gridOf(editor).getContainer().getComponents())
         {
-            if (c instanceof org.traincontrol.gui.LayoutLabel && !((org.traincontrol.gui.LayoutLabel) c).isSpacer())
+            if (c instanceof org.traincontrol.gui.layout.LayoutLabel && !((org.traincontrol.gui.layout.LayoutLabel) c).isSpacer())
             {
                 Object component = what.get(c);
 
                 if (component != null && !((org.traincontrol.base.LayoutDiagramComponent) component).isText())
                 {
-                    return (org.traincontrol.gui.LayoutLabel) c;
+                    return (org.traincontrol.gui.layout.LayoutLabel) c;
                 }
             }
         }
@@ -1262,7 +1262,7 @@ public class testTheEditorNamesItsShortcuts
         {
             settleTheEditor();
 
-            final org.traincontrol.gui.LayoutLabel over = gridOf(track).getValueAt(2, 4);
+            final org.traincontrol.gui.layout.LayoutLabel over = gridOf(track).getValueAt(2, 4);
 
             assertNotNull(over, "precondition: no square at 2,4");
 
@@ -1337,7 +1337,7 @@ public class testTheEditorNamesItsShortcuts
 
             final java.lang.reflect.Method redraw = Reflect.method(LayoutEditor.class, "refreshGrid");
 
-            int before = org.traincontrol.gui.LayoutLabel.COUNT_CONSTRUCTED.get();
+            int before = org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.get();
 
             SwingUtilities.invokeAndWait(() ->
             {
@@ -1354,14 +1354,14 @@ public class testTheEditorNamesItsShortcuts
 
             settleTheEditor();
 
-            int built = org.traincontrol.gui.LayoutLabel.COUNT_CONSTRUCTED.get() - before;
+            int built = org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.get() - before;
 
             // THE SQUARES A DRAW MAKES - the panel holds captions and overlays besides, which a draw does not count
             int perDraw = 0;
 
             for (java.awt.Component c : gridOf(track).getContainer().getComponents())
             {
-                if (c instanceof org.traincontrol.gui.LayoutLabel) perDraw++;
+                if (c instanceof org.traincontrol.gui.layout.LayoutLabel) perDraw++;
             }
 
             assertTrue(perDraw > 0 && built > 0, "precondition: nothing was drawn");
@@ -1438,7 +1438,7 @@ public class testTheEditorNamesItsShortcuts
             final String blue = highlightKey(editorColour("COMPONENT_BORDER_HOVERED_COLOR").getRGB());
 
             // A TILE PICKED UP UNDER THE POINTER, then Escape
-            final org.traincontrol.gui.LayoutLabel tile = aTrackSquare(track);
+            final org.traincontrol.gui.layout.LayoutLabel tile = aTrackSquare(track);
 
             hoverOver(track, tile);
 
@@ -1454,13 +1454,13 @@ public class testTheEditorNamesItsShortcuts
             // TWO SQUARES PICKED, A HOVER, THE POINTER ONTO THE PALETTE, then Escape
             pick(track, 1, 1, 2, 1);
 
-            final org.traincontrol.gui.LayoutLabel over = gridOf(track).getValueAt(6, 5);
+            final org.traincontrol.gui.layout.LayoutLabel over = gridOf(track).getValueAt(6, 5);
 
             assertNotNull(over, "precondition: no square at 6,5");
 
             hoverOver(track, over);
 
-            final org.traincontrol.gui.LayoutLabel piece = aPalettePiece(track);
+            final org.traincontrol.gui.layout.LayoutLabel piece = aPalettePiece(track);
 
             hoverOver(track, piece);
 
@@ -1494,10 +1494,10 @@ public class testTheEditorNamesItsShortcuts
         {
             settleTheEditor();
 
-            final org.traincontrol.gui.LayoutGrid grid = gridOf(track);
+            final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(track);
 
             // A TRACK SQUARE with a square two to its right
-            org.traincontrol.gui.LayoutLabel start = null, end = null;
+            org.traincontrol.gui.layout.LayoutLabel start = null, end = null;
 
             final int[] at = new int[2];
 
@@ -1505,7 +1505,7 @@ public class testTheEditorNamesItsShortcuts
             {
                 for (int x = 1; x < 20 && start == null; x++)
                 {
-                    org.traincontrol.gui.LayoutLabel here = grid.getValueAt(x, y), there = grid.getValueAt(x + 2, y);
+                    org.traincontrol.gui.layout.LayoutLabel here = grid.getValueAt(x, y), there = grid.getValueAt(x + 2, y);
 
                     if (here != null && there != null && !here.isSpacer() && !there.isSpacer() && here.getComponent() != null
                         && !here.getComponent().isText())
@@ -1520,7 +1520,7 @@ public class testTheEditorNamesItsShortcuts
 
             assertNotNull(start, "precondition: no track square with a square two to its right on " + PAGE);
 
-            final org.traincontrol.gui.LayoutLabel from = start, to = end;
+            final org.traincontrol.gui.layout.LayoutLabel from = start, to = end;
 
             final int turnedWas = from.getComponent().getOrientation();
 
@@ -1543,7 +1543,7 @@ public class testTheEditorNamesItsShortcuts
             // PUT BACK
             for (int i = 0; i < 8 && now != null && now.getOrientation() != turnedWas; i++)
             {
-                final org.traincontrol.gui.LayoutLabel again = gridOf(track).getValueAt(at[0], at[1]);
+                final org.traincontrol.gui.layout.LayoutLabel again = gridOf(track).getValueAt(at[0], at[1]);
 
                 clickOn(track, again, java.awt.event.MouseEvent.BUTTON2);
 
@@ -1560,16 +1560,16 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** A track square with a square two to its right, as {square, the one two along}, its column and row in at. */
-    private static org.traincontrol.gui.LayoutLabel[] aTrackSquareWithRoom(LayoutEditor editor, int[] at)
+    private static org.traincontrol.gui.layout.LayoutLabel[] aTrackSquareWithRoom(LayoutEditor editor, int[] at)
         throws ReflectiveOperationException
     {
-        final org.traincontrol.gui.LayoutGrid grid = gridOf(editor);
+        final org.traincontrol.gui.layout.LayoutGrid grid = gridOf(editor);
 
         for (int y = 1; y < 20; y++)
         {
             for (int x = 1; x < 20; x++)
             {
-                org.traincontrol.gui.LayoutLabel here = grid.getValueAt(x, y), there = grid.getValueAt(x + 2, y);
+                org.traincontrol.gui.layout.LayoutLabel here = grid.getValueAt(x, y), there = grid.getValueAt(x + 2, y);
 
                 if (here != null && there != null && !here.isSpacer() && !there.isSpacer() && here.getComponent() != null
                     && !here.getComponent().isText())
@@ -1577,7 +1577,7 @@ public class testTheEditorNamesItsShortcuts
                     at[0] = x;
                     at[1] = y;
 
-                    return new org.traincontrol.gui.LayoutLabel[] {here, there};
+                    return new org.traincontrol.gui.layout.LayoutLabel[] {here, there};
                 }
             }
         }
@@ -1590,7 +1590,7 @@ public class testTheEditorNamesItsShortcuts
     {
         for (int i = 0; i < 8; i++)
         {
-            final org.traincontrol.gui.LayoutLabel again = gridOf(editor).getValueAt(at[0], at[1]);
+            final org.traincontrol.gui.layout.LayoutLabel again = gridOf(editor).getValueAt(at[0], at[1]);
 
             if (again.getComponent() == null || again.getComponent().getOrientation() == orientation) return;
 
@@ -1652,7 +1652,7 @@ public class testTheEditorNamesItsShortcuts
 
             final int[] at = new int[2];
 
-            final org.traincontrol.gui.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
+            final org.traincontrol.gui.layout.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
 
             assertNotNull(squares, "precondition: no track square on " + PAGE);
 
@@ -1818,7 +1818,7 @@ public class testTheEditorNamesItsShortcuts
             // THE MARGIN, from a square: the pointer's outline off, and the grip kept
             final javax.swing.JLabel again = squareAt(gridField, track, x, y + 1);
 
-            final org.traincontrol.gui.LayoutLabel square = (org.traincontrol.gui.LayoutLabel) again;
+            final org.traincontrol.gui.layout.LayoutLabel square = (org.traincontrol.gui.layout.LayoutLabel) again;
 
             hoverOver(track, square);
 
@@ -1885,20 +1885,20 @@ public class testTheEditorNamesItsShortcuts
 
             // AN ADDRESS LABEL, and the square it lies on
             javax.swing.JLabel address = null;
-            org.traincontrol.gui.LayoutLabel under = null;
+            org.traincontrol.gui.layout.LayoutLabel under = null;
 
             for (java.awt.Component c : squares.getComponents())
             {
                 // the address label itself
-                if (c instanceof org.traincontrol.gui.widgets.AddressLabel)
+                if (c instanceof org.traincontrol.gui.layout.AddressLabel)
                 {
                     for (java.awt.Component s : squares.getComponents())
                     {
-                        if (s instanceof org.traincontrol.gui.LayoutLabel && !((org.traincontrol.gui.LayoutLabel) s).isSpacer()
+                        if (s instanceof org.traincontrol.gui.layout.LayoutLabel && !((org.traincontrol.gui.layout.LayoutLabel) s).isSpacer()
                             && s.getBounds().contains(c.getX() + 1, c.getY() + 1))
                         {
                             address = (javax.swing.JLabel) c;
-                            under = (org.traincontrol.gui.LayoutLabel) s;
+                            under = (org.traincontrol.gui.layout.LayoutLabel) s;
                         }
                     }
 
@@ -1909,7 +1909,7 @@ public class testTheEditorNamesItsShortcuts
             assertNotNull(address, "precondition: no accessory's address label on " + PAGE);
 
             final javax.swing.JLabel label = address;
-            final org.traincontrol.gui.LayoutLabel square = under;
+            final org.traincontrol.gui.layout.LayoutLabel square = under;
 
             // (a) OVER THE SQUARE, ONTO ITS ADDRESS, AND FROM THERE STRAIGHT OFF THE SQUARES
             hoverOver(track, square);
@@ -1935,7 +1935,7 @@ public class testTheEditorNamesItsShortcuts
             theGridBoxTwice(track, "after the pointer left from an address label (RSA46-C1)");
 
             // (b) A MENU OVER A SQUARE, then the pointer out from under it over the tools column
-            final org.traincontrol.gui.LayoutLabel menued = squareNextTo(gridOf(track).getContainer(), square);
+            final org.traincontrol.gui.layout.LayoutLabel menued = squareNextTo(gridOf(track).getContainer(), square);
 
             hoverOver(track, menued);
 
@@ -1962,7 +1962,7 @@ public class testTheEditorNamesItsShortcuts
 
             // ONTO A SQUARE AND STRAIGHT OFF THE SQUARES, IN ONE GO, nothing picked: the pass that takes the outline off
             // lands after the one the hover queued
-            final org.traincontrol.gui.LayoutLabel quick = squareNextTo(gridOf(track).getContainer(), menued);
+            final org.traincontrol.gui.layout.LayoutLabel quick = squareNextTo(gridOf(track).getContainer(), menued);
 
             SwingUtilities.invokeAndWait(() ->
             {
@@ -1983,19 +1983,19 @@ public class testTheEditorNamesItsShortcuts
             // ONTO THE GRID'S PADDING, beside the last column: no square
             javax.swing.JPanel now = gridOf(track).getContainer();
 
-            org.traincontrol.gui.LayoutLabel spacer = null, beside = null;
+            org.traincontrol.gui.layout.LayoutLabel spacer = null, beside = null;
 
             for (java.awt.Component c : now.getComponents())
             {
-                if (!(c instanceof org.traincontrol.gui.LayoutLabel) || !((org.traincontrol.gui.LayoutLabel) c).isSpacer()) continue;
+                if (!(c instanceof org.traincontrol.gui.layout.LayoutLabel) || !((org.traincontrol.gui.layout.LayoutLabel) c).isSpacer()) continue;
 
                 for (java.awt.Component s : now.getComponents())
                 {
-                    if (s instanceof org.traincontrol.gui.LayoutLabel && !((org.traincontrol.gui.LayoutLabel) s).isSpacer()
+                    if (s instanceof org.traincontrol.gui.layout.LayoutLabel && !((org.traincontrol.gui.layout.LayoutLabel) s).isSpacer()
                         && s.getY() == c.getY() && s.getX() + s.getWidth() == c.getX())
                     {
-                        spacer = (org.traincontrol.gui.LayoutLabel) c;
-                        beside = (org.traincontrol.gui.LayoutLabel) s;
+                        spacer = (org.traincontrol.gui.layout.LayoutLabel) c;
+                        beside = (org.traincontrol.gui.layout.LayoutLabel) s;
                     }
                 }
 
@@ -2004,7 +2004,7 @@ public class testTheEditorNamesItsShortcuts
 
             assertNotNull(spacer, "precondition: no square beside the grid's padding on " + PAGE);
 
-            final org.traincontrol.gui.LayoutLabel last = beside;
+            final org.traincontrol.gui.layout.LayoutLabel last = beside;
 
             hoverOver(track, last);
 
@@ -2061,7 +2061,7 @@ public class testTheEditorNamesItsShortcuts
 
             final java.lang.reflect.Field gridField = Reflect.field(LayoutEditor.class, "grid");
 
-            final org.traincontrol.gui.LayoutLabel p = (org.traincontrol.gui.LayoutLabel) squareAt(gridField, track, at[0],
+            final org.traincontrol.gui.layout.LayoutLabel p = (org.traincontrol.gui.layout.LayoutLabel) squareAt(gridField, track, at[0],
                 at[1]);
 
             // (C1) A MENU OVER THE SQUARE, closed with the pointer off the squares
@@ -2072,7 +2072,7 @@ public class testTheEditorNamesItsShortcuts
             leaveFor(p, p.getWidth() / 2, p.getHeight() / 2);
 
             java.lang.reflect.Method made = Reflect.method(LayoutEditor.class,
-                "menuFor", org.traincontrol.gui.LayoutLabel.class, org.traincontrol.base.LayoutDiagramComponent.class);
+                "menuFor", org.traincontrol.gui.layout.LayoutLabel.class, org.traincontrol.base.LayoutDiagramComponent.class);
 
             final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
@@ -2122,7 +2122,7 @@ public class testTheEditorNamesItsShortcuts
                 + " outline stayed on the square it was over (RSA47-C1)");
 
             // (C1) BACK INTO THE WINDOW WHERE NOTHING LISTENS: the window's own entry, as AWT hands it to the watch
-            final org.traincontrol.gui.LayoutLabel q = (org.traincontrol.gui.LayoutLabel) squareAt(gridField, track, at[0],
+            final org.traincontrol.gui.layout.LayoutLabel q = (org.traincontrol.gui.layout.LayoutLabel) squareAt(gridField, track, at[0],
                 at[1]);
 
             hoverOver(track, q);
@@ -2144,7 +2144,7 @@ public class testTheEditorNamesItsShortcuts
                 + " and the outline stayed (RSA47-C1)");
 
             // (C3) AN ARRIVAL IN ANOTHER WINDOW - a dialog over the square - leaves the outline where it is
-            final org.traincontrol.gui.LayoutLabel r = (org.traincontrol.gui.LayoutLabel) squareAt(gridField, track, at[0],
+            final org.traincontrol.gui.layout.LayoutLabel r = (org.traincontrol.gui.layout.LayoutLabel) squareAt(gridField, track, at[0],
                 at[1]);
 
             hoverOver(track, r);
@@ -2189,21 +2189,21 @@ public class testTheEditorNamesItsShortcuts
             assertTrue(room > 0, "precondition: the view does not scroll in this window - " + viewport.getExtentSize()
                 + " of " + squares.getSize());
 
-            org.traincontrol.gui.LayoutLabel cut = null;
+            org.traincontrol.gui.layout.LayoutLabel cut = null;
 
             for (java.awt.Component c : squares.getComponents())
             {
-                if (c instanceof org.traincontrol.gui.LayoutLabel && !((org.traincontrol.gui.LayoutLabel) c).isSpacer()
+                if (c instanceof org.traincontrol.gui.layout.LayoutLabel && !((org.traincontrol.gui.layout.LayoutLabel) c).isSpacer()
                     && c.getX() > c.getWidth() && c.getY() > 0 && c.getWidth() > 4 && c.getX() + c.getWidth() / 2 <= room
                     && (cut == null || c.getX() < cut.getX()))
                 {
-                    cut = (org.traincontrol.gui.LayoutLabel) c;
+                    cut = (org.traincontrol.gui.layout.LayoutLabel) c;
                 }
             }
 
             assertNotNull(cut, "precondition: no square away from the left edge to scroll half out of sight");
 
-            final org.traincontrol.gui.LayoutLabel half = cut;
+            final org.traincontrol.gui.layout.LayoutLabel half = cut;
 
             hoverOver(track, half);
 
@@ -2264,7 +2264,7 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** The pointer's hover over a square, as its own listener gives it, and the event thread after it. */
-    private static void hoverOver(final LayoutEditor editor, final org.traincontrol.gui.LayoutLabel square) throws Exception
+    private static void hoverOver(final LayoutEditor editor, final org.traincontrol.gui.layout.LayoutLabel square) throws Exception
     {
         SwingUtilities.invokeAndWait(() -> editor.receiveMoveEvent(new java.awt.event.MouseEvent(square,
             java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, 1, 1, 0, false), square));
@@ -2273,7 +2273,7 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** A click of one button on a square, as the square's own listener gives it, and the event thread after it. */
-    private static void clickOn(final LayoutEditor editor, final org.traincontrol.gui.LayoutLabel square, final int button)
+    private static void clickOn(final LayoutEditor editor, final org.traincontrol.gui.layout.LayoutLabel square, final int button)
         throws Exception
     {
         SwingUtilities.invokeAndWait(() -> editor.receiveClickEvent(new java.awt.event.MouseEvent(square,
@@ -2286,8 +2286,8 @@ public class testTheEditorNamesItsShortcuts
      * A box drawn from one square into another on the event thread, the buttons in `held` down, and the event thread
      * after it; `hoverFirst` moves the pointer onto the first square before the press.
      */
-    private static void dragABox(final LayoutEditor track, final org.traincontrol.gui.LayoutLabel from,
-        final org.traincontrol.gui.LayoutLabel to, final int held, final boolean hoverFirst) throws Exception
+    private static void dragABox(final LayoutEditor track, final org.traincontrol.gui.layout.LayoutLabel from,
+        final org.traincontrol.gui.layout.LayoutLabel to, final int held, final boolean hoverFirst) throws Exception
     {
         SwingUtilities.invokeAndWait(() ->
         {
@@ -2309,7 +2309,7 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** The release of the primary button on a square, ending a drag, and the event thread after it. */
-    private static void releaseOn(final LayoutEditor editor, final org.traincontrol.gui.LayoutLabel square) throws Exception
+    private static void releaseOn(final LayoutEditor editor, final org.traincontrol.gui.layout.LayoutLabel square) throws Exception
     {
         SwingUtilities.invokeAndWait(() -> editor.endDrag(new java.awt.event.MouseEvent(square,
             java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, 1, 1, 1, false,
@@ -2378,20 +2378,20 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** A square of the grid that is not this one, and not the padding: the nearest to its right or below it. */
-    private static org.traincontrol.gui.LayoutLabel squareNextTo(javax.swing.JPanel squares,
-        org.traincontrol.gui.LayoutLabel not)
+    private static org.traincontrol.gui.layout.LayoutLabel squareNextTo(javax.swing.JPanel squares,
+        org.traincontrol.gui.layout.LayoutLabel not)
     {
-        org.traincontrol.gui.LayoutLabel best = null;
+        org.traincontrol.gui.layout.LayoutLabel best = null;
 
         for (java.awt.Component c : squares.getComponents())
         {
-            if (!(c instanceof org.traincontrol.gui.LayoutLabel) || ((org.traincontrol.gui.LayoutLabel) c).isSpacer()) continue;
+            if (!(c instanceof org.traincontrol.gui.layout.LayoutLabel) || ((org.traincontrol.gui.layout.LayoutLabel) c).isSpacer()) continue;
 
             if (c.getBounds().equals(not.getBounds()) || c.getWidth() == 0) continue;
 
             if (best == null || c.getLocation().distance(not.getLocation()) < best.getLocation().distance(not.getLocation()))
             {
-                best = (org.traincontrol.gui.LayoutLabel) c;
+                best = (org.traincontrol.gui.layout.LayoutLabel) c;
             }
         }
 
@@ -2451,7 +2451,7 @@ public class testTheEditorNamesItsShortcuts
             int[] blank = blankSquare(a);
 
             final LayoutEditor clicking = a;
-            final org.traincontrol.gui.LayoutLabel square = gridOf(a).getValueAt(blank[0], blank[1]);
+            final org.traincontrol.gui.layout.LayoutLabel square = gridOf(a).getValueAt(blank[0], blank[1]);
 
             SwingUtilities.invokeAndWait(() -> clicking.receiveClickEvent(new java.awt.event.MouseEvent(square,
                 java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
@@ -2856,7 +2856,7 @@ public class testTheEditorNamesItsShortcuts
         {
             try
             {
-                org.traincontrol.gui.LayoutLabel square = gridOf(on).getValueAt(at[0], at[1]);
+                org.traincontrol.gui.layout.LayoutLabel square = gridOf(on).getValueAt(at[0], at[1]);
 
                 on.receiveMoveEvent(new java.awt.event.MouseEvent(square, java.awt.event.MouseEvent.MOUSE_MOVED,
                     System.currentTimeMillis(), 0, 1, 1, 0, false), square);
@@ -2875,13 +2875,13 @@ public class testTheEditorNamesItsShortcuts
     /** A blank square of an editor's grid. */
     private static int[] blankSquare(LayoutEditor on) throws ReflectiveOperationException
     {
-        org.traincontrol.gui.LayoutGrid grid = gridOf(on);
+        org.traincontrol.gui.layout.LayoutGrid grid = gridOf(on);
 
         for (int y = 0; y < 20; y++)
         {
             for (int x = 0; x < 20; x++)
             {
-                org.traincontrol.gui.LayoutLabel here = grid.getValueAt(x, y);
+                org.traincontrol.gui.layout.LayoutLabel here = grid.getValueAt(x, y);
 
                 if (here != null && !here.isSpacer() && here.getComponent() == null) return new int[] {x, y};
             }
@@ -2907,7 +2907,7 @@ public class testTheEditorNamesItsShortcuts
 
             final int[] at = new int[2];
 
-            final org.traincontrol.gui.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
+            final org.traincontrol.gui.layout.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
 
             assertNotNull(squares, "precondition: no track square on " + PAGE);
 
@@ -2952,11 +2952,11 @@ public class testTheEditorNamesItsShortcuts
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+                org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
                 for (int dx = 0; dx < 2; dx++)
                 {
-                    org.traincontrol.gui.LayoutLabel square = grid.getValueAt(x + dx, y);
+                    org.traincontrol.gui.layout.LayoutLabel square = grid.getValueAt(x + dx, y);
 
                     editor.receiveClickEvent(new java.awt.event.MouseEvent(square,
                         java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
@@ -2964,7 +2964,7 @@ public class testTheEditorNamesItsShortcuts
                         false, java.awt.event.MouseEvent.BUTTON1), square);
                 }
 
-                org.traincontrol.gui.LayoutLabel over = grid.getValueAt(x, y + 1);
+                org.traincontrol.gui.layout.LayoutLabel over = grid.getValueAt(x, y + 1);
 
                 editor.receiveMoveEvent(new java.awt.event.MouseEvent(over, java.awt.event.MouseEvent.MOUSE_MOVED,
                     System.currentTimeMillis(), 0, 1, 1, 0, false), over);
@@ -2988,7 +2988,7 @@ public class testTheEditorNamesItsShortcuts
         {
             try
             {
-                out[0] = ((org.traincontrol.gui.LayoutGrid) gridField.get(editor)).getValueAt(x, y);
+                out[0] = ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getValueAt(x, y);
             }
             catch (ReflectiveOperationException e)
             {
@@ -3008,7 +3008,7 @@ public class testTheEditorNamesItsShortcuts
         {
             try
             {
-                for (java.awt.Component c : ((org.traincontrol.gui.LayoutGrid) gridField.get(editor)).getContainer().getComponents())
+                for (java.awt.Component c : ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getContainer().getComponents())
                 {
                     if (c instanceof javax.swing.JLabel && ((javax.swing.JLabel) c).getBorder() != null
                         && ((javax.swing.JLabel) c).getBorder().getClass().getName().endsWith("SelectionGrip")) out[0] = true;
@@ -3043,7 +3043,7 @@ public class testTheEditorNamesItsShortcuts
 
             final int[] at = new int[2];
 
-            final org.traincontrol.gui.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
+            final org.traincontrol.gui.layout.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
 
             assertNotNull(squares, "precondition: no track square with a square two to its right on " + PAGE);
 
@@ -3054,9 +3054,9 @@ public class testTheEditorNamesItsShortcuts
 
             for (final boolean outAndBack : new boolean[] {false, true})
             {
-                final org.traincontrol.gui.LayoutLabel from = gridOf(track).getValueAt(at[0], at[1]);
+                final org.traincontrol.gui.layout.LayoutLabel from = gridOf(track).getValueAt(at[0], at[1]);
 
-                final org.traincontrol.gui.LayoutLabel to = gridOf(track).getValueAt(at[0] + 2, at[1]);
+                final org.traincontrol.gui.layout.LayoutLabel to = gridOf(track).getValueAt(at[0] + 2, at[1]);
 
                 final Object[] escaped = new Object[2];
 
@@ -3146,11 +3146,11 @@ public class testTheEditorNamesItsShortcuts
 
             final int[] at = new int[2];
 
-            final org.traincontrol.gui.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
+            final org.traincontrol.gui.layout.LayoutLabel[] squares = aTrackSquareWithRoom(track, at);
 
             assertNotNull(squares, "precondition: no track square with a square two to its right on " + PAGE);
 
-            final org.traincontrol.gui.LayoutLabel from = squares[0];
+            final org.traincontrol.gui.layout.LayoutLabel from = squares[0];
 
             final int turnedWas = from.getComponent().getOrientation();
 
@@ -3249,7 +3249,7 @@ public class testTheEditorNamesItsShortcuts
 
             final String red = highlightKey(editorColour("NEW_COMPONENT_BORDER_ACTIVE_COLOR").getRGB());
 
-            final org.traincontrol.gui.LayoutLabel piece = aPalettePiece(track);
+            final org.traincontrol.gui.layout.LayoutLabel piece = aPalettePiece(track);
 
             clickOn(track, piece, java.awt.event.MouseEvent.BUTTON1);
 
@@ -3290,13 +3290,13 @@ public class testTheEditorNamesItsShortcuts
     }
 
     /** The first piece of the editor's palette. */
-    private static org.traincontrol.gui.LayoutLabel aPalettePiece(LayoutEditor editor) throws ReflectiveOperationException
+    private static org.traincontrol.gui.layout.LayoutLabel aPalettePiece(LayoutEditor editor) throws ReflectiveOperationException
     {
         java.lang.reflect.Field paletteField = Reflect.field(LayoutEditor.class, "newComponents");
 
         for (java.awt.Component c : ((java.awt.Container) paletteField.get(editor)).getComponents())
         {
-            if (c instanceof org.traincontrol.gui.LayoutLabel) return (org.traincontrol.gui.LayoutLabel) c;
+            if (c instanceof org.traincontrol.gui.layout.LayoutLabel) return (org.traincontrol.gui.layout.LayoutLabel) c;
         }
 
         throw new IllegalStateException("the palette has no piece");
@@ -3455,7 +3455,7 @@ public class testTheEditorNamesItsShortcuts
 
         assertNull(panel.stationSettingsWindow(), "with the pointer off the diagram and no finding, Control+O opened a window");
 
-        final org.traincontrol.gui.LayoutLabel square = gridOf(editor).getValueAt(station.getX(), station.getY());
+        final org.traincontrol.gui.layout.LayoutLabel square = gridOf(editor).getValueAt(station.getX(), station.getY());
 
         // In one step: the real pointer moving moves the hover
         SwingUtilities.invokeAndWait(() ->
@@ -3620,7 +3620,7 @@ public class testTheEditorNamesItsShortcuts
             settleTheEditor();
 
             // SOMETHING UNSAVED, so the exit asks
-            final org.traincontrol.gui.LayoutLabel[] squares = aTrackSquareWithRoom(track, new int[2]);
+            final org.traincontrol.gui.layout.LayoutLabel[] squares = aTrackSquareWithRoom(track, new int[2]);
 
             assertNotNull(squares, "precondition: the page has no track square to turn");
 

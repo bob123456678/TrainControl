@@ -22,13 +22,13 @@ import javax.swing.JToggleButton;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.InfoMark;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
-import org.traincontrol.gui.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
-import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**

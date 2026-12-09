@@ -971,7 +971,7 @@ public class testAutonomySetupThroughTheStation
             if (pair == null || !station.containsAll(Arrays.asList(pair).subList(1, pair.length))) missing.add(row);
         }
 
-        String tab = source("src/org/traincontrol/gui/AutonomySettingsTab.java");
+        String tab = source("src/org/traincontrol/gui/autonomy/AutonomySettingsTab.java");
         Set<String> facade = named(AutonomySetup.class);
         Matcher setters = Pattern.compile("(?:getAutoLayout\\(\\)\\s*\\.|-> auto\\.|Layout::)set(\\w+)\\b").matcher(tab);
         int seen = 0;

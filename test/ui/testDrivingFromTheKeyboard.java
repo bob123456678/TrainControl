@@ -25,10 +25,10 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.AccessoryKeyboard;
+import org.traincontrol.gui.accessory.AccessoryKeyboard;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
@@ -1860,7 +1860,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheCountButtonsAreAsTallAsTheAppsButtons() throws Exception
     {
-        int standard = (Integer) Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
+        int standard = (Integer) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
         JButton export = (JButton) field("exportActuationsButton");
         JButton reset = (JButton) field("resetActuationsButton");
 

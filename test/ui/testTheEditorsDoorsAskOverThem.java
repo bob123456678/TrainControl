@@ -17,10 +17,10 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
@@ -1445,7 +1445,7 @@ public class testTheEditorsDoorsAskOverThem extends support.LiveSnapshotWindow
     private List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule)
         throws Exception
     {
-        java.lang.reflect.Method exit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method exit = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
 
         try (Answering answering = Answering.start(rule))
@@ -1472,7 +1472,7 @@ public class testTheEditorsDoorsAskOverThem extends support.LiveSnapshotWindow
     private org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
     {
         return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
-            org.traincontrol.gui.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
+            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 
     /** The activation list of the setup built now, in its memory. */

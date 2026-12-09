@@ -22,9 +22,9 @@ import javax.swing.UIManager;
 import org.testng.Assert;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.RemoteDeviceCollection;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.LayoutPopupWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 

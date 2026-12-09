@@ -25,7 +25,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.StationDoors;
@@ -926,7 +926,7 @@ public class testTheAutonomyEditorsTriageNotes
             {
                 list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED, at));
 
-                return org.traincontrol.gui.widgets.HandPointer.isHand(list.getCursor());
+                return org.traincontrol.gui.util.HandPointer.isHand(list.getCursor());
             });
 
             assertEquals(shown, at == cross, "the pointer over " + (at == cross ? "the X" : "the text"));

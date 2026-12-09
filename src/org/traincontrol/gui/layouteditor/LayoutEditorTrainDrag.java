@@ -11,8 +11,8 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.Icon;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import javax.swing.SwingUtilities;
 

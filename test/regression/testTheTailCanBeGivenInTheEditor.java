@@ -17,7 +17,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TailCrossedPrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -172,7 +172,7 @@ public class testTheTailCanBeGivenInTheEditor
             javax.swing.AbstractButton pick = support.StationDoors.part(window, "train.tailPick",
                 javax.swing.AbstractButton.class);
 
-            assertEquals(pick.getFont(), org.traincontrol.gui.widgets.UiStyle.BUTTON_FONT, "Pick is not Bold 12");
+            assertEquals(pick.getFont(), org.traincontrol.gui.util.UiStyle.BUTTON_FONT, "Pick is not Bold 12");
 
             support.StationDoors.close(window);
         }
@@ -486,7 +486,7 @@ public class testTheTailCanBeGivenInTheEditor
                 int bottom = 0;
                 for (TileKey each : outlined)
                 {
-                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class,
+                    java.awt.Component label = ((org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(LayoutEditor.class,
                         f.editor, "grid")).getValueAt(each.getX(), each.getY());
                     java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
                         new java.awt.Rectangle(label.getSize()), scroll.getViewport().getView());
@@ -506,7 +506,7 @@ public class testTheTailCanBeGivenInTheEditor
                 if (band.isVisible()) clear.height -= band.getHeight();
                 for (TileKey each : f.panel.tailPickSquares())
                 {
-                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class, f.editor, "grid")).getValueAt(each.getX(), each.getY());
+                    java.awt.Component label = ((org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(LayoutEditor.class, f.editor, "grid")).getValueAt(each.getX(), each.getY());
                     java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
                         new java.awt.Rectangle(label.getSize()), scroll.getViewport());
                     if (!clear.contains(at)) out.add(each + " at " + at + " outside " + clear);

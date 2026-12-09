@@ -18,8 +18,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
-import org.traincontrol.gui.ManualSync;
-import org.traincontrol.gui.SyncDifferencesWindow;
+import org.traincontrol.gui.locomotive.ManualSync;
+import org.traincontrol.gui.locomotive.SyncDifferencesWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -182,18 +182,18 @@ public class testEveryLanguageFitsThePopups
 
         java.lang.reflect.Method syncRetry = Reflect.method(TrainControlUI.class, "offerSyncRetry", java.awt.Component.class,
             String.class, Runnable.class);
-        java.lang.reflect.Method backupAsks = Reflect.method(org.traincontrol.gui.widgets.BackupAction.class,
+        java.lang.reflect.Method backupAsks = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
             "askOnEventThread", String.class);
-        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
+        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
         java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
             "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
         java.lang.reflect.Method clearAll = Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
             "clearAllPlacements");
         java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
-        java.lang.reflect.Method unrepaired = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "leftUnrepaired",
+        java.lang.reflect.Method unrepaired = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "leftUnrepaired",
             String.class, String.class, List.class);
-        java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
         List<String> unnamed = new ArrayList<>();
 
@@ -214,12 +214,12 @@ public class testEveryLanguageFitsThePopups
                 return null;
             }, null));
             found.addAll(popup("popup-update", language, m -> Answering.pressAt(0), null,
-                later(() -> org.traincontrol.gui.widgets.UpdateFlow.askAboutTheUpdate(railway.ui, "9.9.9", "3.1.0", true)), null));
+                later(() -> org.traincontrol.gui.app.UpdateFlow.askAboutTheUpdate(railway.ui, "9.9.9", "3.1.0", true)), null));
             found.addAll(popup("popup-backup", language, m -> Answering.pressAt(1), null,
-                later(() -> backupAsks.invoke(new org.traincontrol.gui.widgets.BackupAction(railway.ui),
+                later(() -> backupAsks.invoke(new org.traincontrol.gui.app.BackupAction(railway.ui),
                     I18n.t("ui.askBackupIncludeCentralStationLayout"))), null));
             found.addAll(popup("popup-restore-refused", language, m -> null, notAnArchive,
-                later(() -> { new org.traincontrol.gui.widgets.RestoreAction(railway.ui).restoreFromBackup(); return null; }), null));
+                later(() -> { new org.traincontrol.gui.app.RestoreAction(railway.ui).restoreFromBackup(); return null; }), null));
             found.addAll(popup("popup-csv-nothing", language, m -> null, csv, later(() -> csvDoor.invoke(null, railway.ui, railway.ui)),
                 null));
             found.addAll(popup("popup-rename-setup-not-updated", language, m -> Answering.pressAt(1), null, later(() ->
@@ -228,7 +228,7 @@ public class testEveryLanguageFitsThePopups
                 // The door says only files its record still lists as lacking the rename
                 new org.traincontrol.automationui.AutonomyCompanionStore(new File(railway.ui.localLayoutPath())).lacks(
                     (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
-                    org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking"), left,
+                    org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking"), left,
                     "BR 103 137-6", "BR 103 137-6 Rheingold");
                 unrepaired.invoke(railway.ui.autonomyLifecycle(), "BR 103 137-6", "BR 103 137-6 Rheingold", left);
                 return sayAfterRenames.invoke(railway.ui.autonomyLifecycle(), railway.ui, null, Collections.emptyList(),
@@ -289,7 +289,7 @@ public class testEveryLanguageFitsThePopups
     @Test(timeOut = 300000)
     public void testTheSetupRefusalsAndTheExitQuestionFitInEveryLanguage() throws Exception
     {
-        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         File layout = new File(railway.ui.localLayoutPath());
         File away = new File(layout.getPath() + "-away");
@@ -413,7 +413,7 @@ public class testEveryLanguageFitsThePopups
     private static List<String> refusal(String window, String language, boolean sync, String why, List<String> unsaid)
         throws Exception
     {
-        java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
         List<String> asked = new ArrayList<>();
         int last = why.equals(I18n.t("autosetup.ui.fixHeldFiles")) || why.equals(I18n.t("autosetup.ui.fixFolderHeld"))
@@ -430,7 +430,7 @@ public class testEveryLanguageFitsThePopups
     private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
     {
         return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
-            org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
+            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
     }
 
     /** Empties that record, as a refusal or the exit's question can leave it. */
@@ -524,7 +524,7 @@ public class testEveryLanguageFitsThePopups
             + "Start Year,End Year,RailwayName,Notes\n" + "Fit first" + row + "Fit second" + row).replace("{0}",
             held.getDecoderType().name()).replace("{1}", String.valueOf(held.getAddress())).getBytes("UTF-8"));
 
-        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
+        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
         Callable<Object> door = later(() -> csvDoor.invoke(null, railway.ui, railway.ui));
         int screen = Components.onTheEventThread(() -> railway.ui.getGraphicsConfiguration().getBounds().width);

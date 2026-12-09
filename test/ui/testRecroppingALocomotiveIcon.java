@@ -453,7 +453,7 @@ public class testRecroppingALocomotiveIcon
     {
         support.SettingsWindow.closeIfOpen();
 
-        assertTrue(support.SettingsWindow.open(ui, loc, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
+        assertTrue(support.SettingsWindow.open(ui, loc, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
             "the settings window did not open");
         assertNotNull(support.SettingsWindow.awaited(), "the settings window is not on screen");
 

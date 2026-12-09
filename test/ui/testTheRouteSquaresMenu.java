@@ -4,8 +4,8 @@ import javax.swing.JPopupMenu;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.AskingWindows;
@@ -164,10 +164,10 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
     /** Unticks Autonomy Controls above the track diagram, as the user does. */
     private void untickTheAutonomyControls() throws Exception
     {
-        org.traincontrol.gui.AutonomyOverlayToggle strip = (org.traincontrol.gui.AutonomyOverlayToggle)
+        org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip = (org.traincontrol.gui.autonomy.AutonomyOverlayToggle)
             Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle");
         javax.swing.JCheckBox box = (javax.swing.JCheckBox)
-            Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class, strip, "show");
+            Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, strip, "show");
 
         Components.press(box);
         Components.settle();

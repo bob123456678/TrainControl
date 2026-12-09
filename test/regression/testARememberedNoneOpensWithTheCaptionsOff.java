@@ -12,7 +12,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.widgets.StationCaption;
+import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -424,10 +424,10 @@ public class testARememberedNoneOpensWithTheCaptionsOff
     private static int ownInTheViewer() throws Exception
     {
         final javax.swing.JPanel host = new javax.swing.JPanel();
-        final org.traincontrol.gui.LayoutGrid[] built = new org.traincontrol.gui.LayoutGrid[1];
+        final org.traincontrol.gui.layout.LayoutGrid[] built = new org.traincontrol.gui.layout.LayoutGrid[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            built[0] = new org.traincontrol.gui.LayoutGrid(page, 30, host, new javax.swing.JPanel(), false, ui));
+            built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, host, new javax.swing.JPanel(), false, ui));
 
         settle();
 

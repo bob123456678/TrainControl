@@ -1,0 +1,131 @@
+package org.traincontrol.gui.autonomy;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.CoalescedWorker;
+import org.traincontrol.gui.util.SettledQuestion;
+
+/**
+ * The marks a standing train puts on the track diagram, worked out on `CoveredTrackRenderer` and never on the event
+ * thread (OB-192), coalesced so the last ask always lands, with a bounded wait for them to have landed.  The marks, the
+ * flags and the pool stay on `TrainControlUI`; the ask and the loop are `CoalescedWorker`'s.
+ */
+public final class CoveredTrackView extends SettledQuestion
+{
+    private final TrainControlUI ui;
+
+    public CoveredTrackView(TrainControlUI ui)
+    {
+        this.ui = ui;
+    }
+
+    /**
+     * Asks for both of the marks a standing train puts on the diagram to be worked out again.
+     *
+     * **NOT ON THE EVENT THREAD, EVER (OB-192)**: the answer comes from `Layout.edgesCoveredByStandingTrains`, which is
+     * `synchronized` on the `Layout`, so it is worked out on a worker, and the worker gives the `Layout` monitor back
+     * before it touches anything of this window's.
+     *
+     * @see #awaitSettled(long) for waiting until the answer has landed
+     */
+    public void refreshCoveredTrack()
+    {
+        // Captured here, on the caller's thread: both getters BUILD when there is nothing yet (`getAutoLayout()`
+        // constructs a `Layout`, `getAutonomySession()` opens the setup off disk), and neither belongs on a worker;
+        // `hasAutoLayout` so a question about what is covered does not bring a railway into being.  And only with a
+        // setup loaded (OB-307: "orange should only be painted with autonomy loaded"): a railway object outlives the
+        // setup it was loaded from.
+        org.traincontrol.automation.Layout railway = this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
+            && this.ui.isAutonomyLoaded() ? this.ui.getModel().getAutoLayout() : null;
+
+        this.ui.coveredTrackSubject = new TrainControlUI.CoveredTrackAsk(railway, railway == null ? null : this.ui.getAutonomySession());
+
+        this.ui.coveredTrackDirty.set(true);
+
+        askForCoveredTrack();
+    }
+
+    /**
+     * Puts one worker on the job, unless one is already on it, COALESCED (`CoalescedWorker`): the refresh runs on every
+     * monitor tick of a run and at both ends of every path, and the answer can take as long as a dispatch holds the
+     * railway's monitor.
+     */
+    void askForCoveredTrack()
+    {
+        CoalescedWorker.ask(this.ui.coveredTrackInFlight, this.ui.coveredTrackDirty, this.ui.CoveredTrackRenderer,
+            this::workOutCoveredTrack, this::settle, this::askForCoveredTrack);
+    }
+
+    /**
+     * One pass of `refreshCoveredTrack`'s work, on a worker thread.
+     *
+     * @see #refreshCoveredTrack()
+     */
+    void workOutCoveredTrack()
+    {
+        TrainControlUI.CoveredTrackAsk ask = this.ui.coveredTrackSubject;
+
+        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> found = Collections.emptyMap();
+
+        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> greyed = Collections.emptyMap();
+
+        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> was = this.ui.coveredTrack;
+
+        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> wasBlocked = this.ui.blockedTrack;
+
+        try
+        {
+            if (ask != null && ask.railway != null && ask.setup != null)
+            {
+                found = ask.setup.routesCoveredByStandingTrains(ask.railway);
+
+                // The gray is not bounded to a running railway, and this is the one place that decides it:
+                // `Layout.isPathClear` sweeps the covered edges at every time, because a tail lying across the rail is
+                // a physical fact.  The guard and the affordance ask one question (OB-057/OB-090).  The extent is the
+                // squares the railway claims (OB-280).
+                greyed = ask.setup.routesBlockedByStandingTrains(ask.railway);
+            }
+        }
+        catch (Exception cannotWorkItOut)
+        {
+            // NOTHING MARKED rather than a broken diagram.  A picture nobody can read is worse
+            // than a protection nobody can see.
+            found = Collections.emptyMap();
+            greyed = Collections.emptyMap();
+        }
+
+        this.ui.coveredTrack = found;
+        this.ui.blockedTrack = greyed;
+
+        // And the tiles that changed are redrawn (OB-180): the wash is decided when a tile is DRAWN, and a tile is only
+        // drawn when its own accessory, feedback or route changes.  Reached on every path out of the computation above,
+        // including the failed one, since ungraying is where the old tiles most need repainting.  Only what CHANGED,
+        // because the refresh runs whenever anything about a train changes.
+        this.ui.repaintTheWashWhereItChanged(was, this.ui.coveredTrack, wasBlocked, this.ui.blockedTrack);
+    }
+
+    @Override
+    protected Object settledLock()
+    {
+        return this.ui.coveredTrackSettled;
+    }
+
+    /**
+     * A refresh is outstanding while a worker is on it or one is asked for: asking for the marks and looking at them are
+     * two moments, which anything that READS `coveredTrack` or `blockedTrack` right after asking (in practice a test) bridges.
+     */
+    @Override
+    protected boolean outstanding()
+    {
+        return this.ui.coveredTrackInFlight.get() || this.ui.coveredTrackDirty.get();
+    }
+
+    @Override
+    protected void giveUp()
+    {
+        this.ui.coveredTrackInFlight.set(false);
+    }
+}

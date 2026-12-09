@@ -19,11 +19,11 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotivePlaceholder;
-import org.traincontrol.gui.widgets.StationCaption;
+import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.ImageUtil;
 import support.Display;
@@ -172,7 +172,7 @@ public class testPicturesAreSharpOnAScaledScreen
         {
             for (String text : new String[] {"Yard 1030", "West Yard", "Yard 1", "Station 12", "Platform 4B", "Hbf"})
             {
-                org.traincontrol.gui.widgets.StationCaption caption = new org.traincontrol.gui.widgets.StationCaption();
+                org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
 
                 caption.setHalo(true);
                 caption.setFont(new java.awt.Font(font[0], java.awt.Font.PLAIN, Integer.parseInt(font[1])));
@@ -515,13 +515,13 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testTheInfoMarkIsDrawnAtTheScreensPixels() throws Exception
     {
-        java.lang.reflect.Method art = support.Reflect.method(org.traincontrol.gui.InfoMark.class, "art", int.class,
+        java.lang.reflect.Method art = support.Reflect.method(org.traincontrol.gui.widgets.InfoMark.class, "art", int.class,
             int.class);
 
         for (double scale : new double[] {1.25, 2})
         {
             int size = (int) (14 * scale);
-            BufferedImage drawn = painted(org.traincontrol.gui.InfoMark.icon(), scale).getSubimage(0, 0, size, size);
+            BufferedImage drawn = painted(org.traincontrol.gui.widgets.InfoMark.icon(), scale).getSubimage(0, 0, size, size);
 
             assertEquals(differing(drawn, onClear((Image) art.invoke(null, size, size))), 0,
                 "the mark at " + scale + " is not the art made " + size + " pixels across");
@@ -565,8 +565,8 @@ public class testPicturesAreSharpOnAScaledScreen
             }
         }
 
-        assertEquals(differing(painted(org.traincontrol.gui.InfoMark.icon(), 1), onClear(gray)), 0, "the mark at scale 1");
-        assertEquals(differing(painted(new ImageIcon(org.traincontrol.gui.InfoMark.icon().getImage()), 1), onClear(gray)), 0,
+        assertEquals(differing(painted(org.traincontrol.gui.widgets.InfoMark.icon(), 1), onClear(gray)), 0, "the mark at scale 1");
+        assertEquals(differing(painted(new ImageIcon(org.traincontrol.gui.widgets.InfoMark.icon().getImage()), 1), onClear(gray)), 0,
             "its picture");
     }
 
@@ -586,7 +586,7 @@ public class testPicturesAreSharpOnAScaledScreen
         java.util.List<Image> icons = iconsOf(ui);
 
         // Every window that sets the picture in designer code asks for the list in its own
-        for (String file : new String[] {"gui/TrainControlUI", "gui/LayoutPopupWindow", "gui/layouteditor/LayoutEditor",
+        for (String file : new String[] {"gui/TrainControlUI", "gui/layout/LayoutPopupWindow", "gui/layouteditor/LayoutEditor",
             "gui/locomotive/LocomotiveSelector"})
         {
             String body = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/org/traincontrol/"
@@ -684,7 +684,7 @@ public class testPicturesAreSharpOnAScaledScreen
             // `render` builds the grid in an invokeLater
             support.Components.drain(5);
 
-            org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) support.Reflect.get(
+            org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(
                 LayoutEditor.class, editor.get(), "grid");
             int[] first = null;
 
@@ -745,7 +745,7 @@ public class testPicturesAreSharpOnAScaledScreen
             {
                 try
                 {
-                    support.Reflect.method(org.traincontrol.gui.LayoutGrid.class, "pickUp", StationCaption.class,
+                    support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
                         javax.swing.JLabel.class, java.awt.Point.class, LayoutEditor.class)
                         .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
                 }
@@ -875,8 +875,8 @@ public class testPicturesAreSharpOnAScaledScreen
 
                     SwingUtilities.invokeAndWait(() ->
                     {
-                        org.traincontrol.gui.widgets.AddressLabel address =
-                            new org.traincontrol.gui.widgets.AddressLabel();
+                        org.traincontrol.gui.layout.AddressLabel address =
+                            new org.traincontrol.gui.layout.AddressLabel();
 
                         // As LayoutGrid makes one, in a third of a 30 or 40 pixel square
                         address.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, size));

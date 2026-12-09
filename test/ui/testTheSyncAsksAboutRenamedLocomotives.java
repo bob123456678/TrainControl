@@ -341,7 +341,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             {
                 rig.model.renameLoc(stray, stray + " renamed");
             }
-            assertFalse(((java.util.Collection<?>) Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class,
+            assertFalse(((java.util.Collection<?>) Reflect.get(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
                 ui.autonomyLifecycle(), "unrepaired")).isEmpty(), "precondition: the held rename left no record");
             renamedHere(rig, old);
             asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(m.contains(start) ? 1
@@ -939,7 +939,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         java.util.Set<String> remembered = new java.util.HashSet<>(REMEMBERED);
         java.util.function.Supplier<java.util.Set<String>> open = () -> pageWindows(ui).stream()
-            .map(w -> ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle())
+            .map(w -> ((org.traincontrol.gui.layout.LayoutPopupWindow) w).getLayoutTitle())
             .collect(java.util.stream.Collectors.toSet());
         assertTrue(Components.waitFor(() -> open.get().equals(remembered), 30000), "the folder's remembered page"
             + " windows did not replace the station's" + where + ": " + open.get());
@@ -947,7 +947,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             + " stayed open" + where);
         for (Object w : pageWindows(ui))
         {
-            String page = ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle();
+            String page = ((org.traincontrol.gui.layout.LayoutPopupWindow) w).getLayoutTitle();
             assertEquals(((java.awt.Window) w).getLocation(), placeOf(page), "not at its remembered place" + where
                 + ": " + page);
         }
@@ -1605,7 +1605,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             SyncTable.Shown shown = settingsSync(rig, ui, old, SyncTable.answer(old, "RENAME", AT_3, "ADDRESS"));
 
             assertEquals(shown.heading, I18n.t("sync.ui.headingOne"));
-            assertTrue(shown.dialog.getOwner() instanceof org.traincontrol.gui.LocomotiveSettingsWindow,
+            assertTrue(shown.dialog.getOwner() instanceof org.traincontrol.gui.locomotive.LocomotiveSettingsWindow,
                 "not asked over Locomotive Settings");
             assertEquals(rig.model.getLocByName(AT_3).getAddress(), 4, "the other locomotive took the station's address");
             assertTrue(rig.model.getLocByName(old) == null && rig.model.getLocByName(STATION_NAME) != null,
@@ -1752,7 +1752,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             final CountDownLatch synced = new CountDownLatch(1);
             long blocked;
 
-            assertTrue(SettingsWindow.open(ui, loc, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
+            assertTrue(SettingsWindow.open(ui, loc, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
                 "precondition: Locomotive Settings did not open");
 
             try (Answering answering = Answering.start(m -> Answering.pressAt(0));
@@ -1796,7 +1796,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
         final org.traincontrol.base.Locomotive loc = rig.model.getLocByName(name);
 
         rig.model.setNetworkCommState(true);
-        assertTrue(SettingsWindow.open(ui, loc, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
+        assertTrue(SettingsWindow.open(ui, loc, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
             "precondition: Locomotive Settings did not open");
 
         try (Answering answering = Answering.start(m -> Answering.pressAt(0));

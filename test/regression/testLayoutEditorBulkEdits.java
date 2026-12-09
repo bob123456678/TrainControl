@@ -637,12 +637,12 @@ public class testLayoutEditorBulkEdits
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
 
                 // The fixture's diagram is 21 x 16, so the padding is row 16; asserted, or the test would look at
                 // nothing.
-                org.traincontrol.gui.LayoutLabel padding = grid.getValueAt(5, 16);
+                org.traincontrol.gui.layout.LayoutLabel padding = grid.getValueAt(5, 16);
 
                 assertNotNull(padding, "the grid has no row 16, so this test is looking at nothing");
 

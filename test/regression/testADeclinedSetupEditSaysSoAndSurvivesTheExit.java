@@ -4,8 +4,8 @@ import java.lang.reflect.Field;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -341,7 +341,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         final String train = model.getLocList().get(0);
 
-        final org.traincontrol.gui.autonomy.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
+        final org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
 
         final boolean[] stood = new boolean[1];
 
@@ -864,7 +864,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         Field field = Reflect.field(TrainControlUI.class, "autonomyOverlayToggle");
 
-        final org.traincontrol.gui.AutonomyOverlayToggle strip = (org.traincontrol.gui.AutonomyOverlayToggle) field.get(ui);
+        final org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip = (org.traincontrol.gui.autonomy.AutonomyOverlayToggle) field.get(ui);
 
         assertNotNull(strip, "precondition: the window has no strip above the track diagram");
 
@@ -1141,7 +1141,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     {
         try
         {
-            Reflect.method(org.traincontrol.gui.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
+            Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
         }
         catch (ReflectiveOperationException e)
         {

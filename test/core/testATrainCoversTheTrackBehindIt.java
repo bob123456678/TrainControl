@@ -940,7 +940,7 @@ public class testATrainCoversTheTrackBehindIt
             "the covered set is recomputed and nothing is redrawn, so a train that moves leaves the"
             + " track behind where it used to be greyed until an unrelated repaint clears it (OB-180)");
 
-        String ui = SourceOf.declaration("    void repaintTheWashWhereItChanged(");
+        String ui = SourceOf.declaration("    public void repaintTheWashWhereItChanged(");
 
         // Both marks are compared by one helper, asked once for each.
         String diff = SourceOf.plain(SourceOf.declaration(

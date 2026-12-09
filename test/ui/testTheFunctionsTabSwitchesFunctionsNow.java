@@ -11,7 +11,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.gui.widgets.RowIcons;
@@ -201,7 +201,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
 
         final JTable table = table();
         final java.awt.Container tab = javax.swing.SwingUtilities.getAncestorOfClass(
-            Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"), table);
+            Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab"), table);
         final javax.swing.Timer spinner = (javax.swing.Timer) support.Reflect.get(tab.getClass(), tab, "spinner");
 
         try

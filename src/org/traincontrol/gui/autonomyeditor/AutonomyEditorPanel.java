@@ -78,11 +78,11 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.MenuClosingClick;
-import org.traincontrol.gui.OnMouse;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.util.MenuClosingClick;
+import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TailCrossedPrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomy.AutonomyReport;
@@ -98,7 +98,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**
@@ -5911,7 +5911,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (menuOnly && parentWindow() != null)
         {
-            org.traincontrol.gui.DiagramHighlights.hold(parentWindow(), squares, on);
+            org.traincontrol.gui.layout.DiagramHighlights.hold(parentWindow(), squares, on);
             return;
         }
         noticeOutline.clear();

@@ -17,8 +17,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.util.I18n;
 import static regression.testTheImportDoorReadsAnOldFile.aPathAwayFromASplitSquare;
 import static regression.testTheImportDoorReadsAnOldFile.answeringYes;
@@ -288,7 +288,7 @@ public class testNoSetupEditDuringARun
 
             assertNotNull(support.SettingsWindow.awaited(), "the diagram's Edit Locomotive, clicked during a run, opened"
                 + " no Locomotive Settings");
-            assertEquals(support.SettingsWindow.tabShowing(), org.traincontrol.gui.LocomotiveSettingsWindow.Tab.AUTONOMY.ordinal(),
+            assertEquals(support.SettingsWindow.tabShowing(), org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY.ordinal(),
                 "the diagram's Edit Locomotive did not open the Autonomy tab");
 
             support.Components.onTheEventThread(() ->
@@ -350,7 +350,7 @@ public class testNoSetupEditDuringARun
             final String side = at.getArrivedFrom();
             final List<org.traincontrol.automation.Edge> road = at.getArrivedAlong();
 
-            assertEquals(org.traincontrol.gui.TailCrossedPrompt.whereTheAnswerGoes(railway, at, standing, side, road, true),
+            assertEquals(org.traincontrol.gui.autonomy.TailCrossedPrompt.whereTheAnswerGoes(railway, at, standing, side, road, true),
                 at, "precondition: at rest, the answer about " + standing.getName() + " does not go to " + at.getName());
 
             final Object[] dispatched = dispatchATrain(ui, standing.getName());
@@ -359,14 +359,14 @@ public class testNoSetupEditDuringARun
 
             assertTrue(at.getCurrentLocomotive() == standing, "precondition: the dispatch moved " + standing.getName());
 
-            assertEquals(org.traincontrol.gui.TailCrossedPrompt.whereTheAnswerGoes(railway, at, standing, side, road, true),
+            assertEquals(org.traincontrol.gui.autonomy.TailCrossedPrompt.whereTheAnswerGoes(railway, at, standing, side, road, true),
                 null, "a tail question about " + standing.getName() + " answered once " + dispatched[0] + " was under way"
                 + " was written into the setup and onto the railway - no setup edit is made during a run (RLV12-C3)");
 
             String before = logged();
 
-            org.traincontrol.gui.TailCrossedPrompt.noteADroppedAnswer(ui.getModel(), standing.getName(), at.getName(),
-                org.traincontrol.gui.TailCrossedPrompt.Answer.NOT_ASKED);
+            org.traincontrol.gui.autonomy.TailCrossedPrompt.noteADroppedAnswer(ui.getModel(), standing.getName(), at.getName(),
+                org.traincontrol.gui.autonomy.TailCrossedPrompt.Answer.NOT_ASKED);
 
             String said = logged().substring(before.length());
 
@@ -843,7 +843,7 @@ public class testNoSetupEditDuringARun
 
             // A STANDING TRAIN WITH SOMEWHERE TO GO, and the diagram's menu for it - gathered and built at rest, as showFor
             // gathers and builds it
-            Class<?> menuClass = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
+            Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
             java.lang.reflect.Method gather = menuClass.getDeclaredMethod("gatherPathOptions", TrainControlUI.class,
                 org.traincontrol.automation.Point.class);
@@ -1347,7 +1347,7 @@ public class testNoSetupEditDuringARun
     private static javax.swing.JMenuItem theEditLocomotiveItem(final TrainControlUI ui, final TileKey square,
         org.traincontrol.automation.Point at) throws Exception
     {
-        java.lang.reflect.Constructor<?> make = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu")
+        java.lang.reflect.Constructor<?> make = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu")
             .getDeclaredConstructors()[0];
 
         make.setAccessible(true);
@@ -4640,8 +4640,8 @@ public class testNoSetupEditDuringARun
 
             // AND THE TRACK DIAGRAM'S STRIP, on the Graceful Stop it stands in for (Adam: "Can we show the spinner next
             // to start/graceful stop on the track diagram viewer page as well?")
-            final org.traincontrol.gui.AutonomyOverlayToggle strip =
-                (org.traincontrol.gui.AutonomyOverlayToggle) control(ui, "autonomyOverlayToggle");
+            final org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip =
+                (org.traincontrol.gui.autonomy.AutonomyOverlayToggle) control(ui, "autonomyOverlayToggle");
 
             assertNotNull(strip, "precondition: the track diagram has no strip");
 

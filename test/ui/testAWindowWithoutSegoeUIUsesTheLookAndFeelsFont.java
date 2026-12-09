@@ -23,9 +23,9 @@ import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyChecks;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.RouteEditorWindow;
-import org.traincontrol.gui.widgets.FallbackFonts;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.route.RouteEditorWindow;
+import org.traincontrol.gui.util.FallbackFonts;
 import support.Components;
 
 /**
@@ -147,8 +147,8 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
             List<String> kept = new ArrayList<>();
 
             for (String name : new String[] {"org.traincontrol.gui.locomotive.CurrentKeyRow",
-                "org.traincontrol.gui.AccessoryKeyboard", "org.traincontrol.gui.autonomy.AutonomyBanner",
-                "org.traincontrol.gui.LocomotiveKeyboardPages",
+                "org.traincontrol.gui.accessory.AccessoryKeyboard", "org.traincontrol.gui.autonomy.AutonomyBanner",
+                "org.traincontrol.gui.locomotive.LocomotiveKeyboardPages",
                 "org.traincontrol.gui.locomotive.LocomotiveSelectorItem"})
             {
                 Class<?> loaded = Class.forName(name, true, fresh);
@@ -168,7 +168,7 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
             }
 
             assertEquals(kept, new ArrayList<String>(), "with Segoe UI and Tahoma missing, these fonts kept them");
-            assertEquals(Class.forName("org.traincontrol.gui.widgets.StationCaption", true, fresh)
+            assertEquals(Class.forName("org.traincontrol.gui.layout.StationCaption", true, fresh)
                 .getField("LABEL_FONT").get(null), "Segoe UI", "the diagram's captions did not ask FallbackFonts");
         }
         finally

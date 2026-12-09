@@ -123,15 +123,15 @@ public class testAutonomyLabelShowsLocomotiveName
     public void testACaptionIsJustTheNameCutToLength()
     {
         // No brackets since FR-028: they were the caption's SHAPE, and the pill is its shape now.
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption("EN57-203", ""), "EN57-203",
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption("EN57-203", ""), "EN57-203",
             "a caption is the name and nothing else - the brackets went with the pill that replaced "
             + "what they were doing");
 
         String longName = "065 001-0 DB Baureihe";
 
-        String caption = org.traincontrol.gui.LayoutGrid.stationCaption(longName, "");
+        String caption = org.traincontrol.gui.layout.LayoutGrid.stationCaption(longName, "");
 
-        assertTrue(caption.length() <= org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_MAX_LENGTH,
+        assertTrue(caption.length() <= org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_MAX_LENGTH,
             "a caption must not grow with the name - that is what covered the neighbouring tiles, and "
             + "it covers more of them now that the name is drawn on an oval. Got " + caption);
 
@@ -143,11 +143,11 @@ public class testAutonomyLabelShowsLocomotiveName
     @Test
     public void testTheFacingArrowIsPartOfTheCaption()
     {
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption("EN57-203", " \u25BA"),
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption("EN57-203", " \u25BA"),
             "EN57-203 \u25BA",
             "the arrow belongs at the end of the caption, after the name");
 
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption("EN57-203", null), "EN57-203",
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption("EN57-203", null), "EN57-203",
             "no facing recorded is not the word null");
     }
 
@@ -157,8 +157,8 @@ public class testAutonomyLabelShowsLocomotiveName
     @Test
     public void testAnEmptyPlatformIsThePlaceholder()
     {
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption(null, " >"),
-            org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY,
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption(null, " >"),
+            org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY,
             "nothing standing there is the placeholder, arrow or no arrow");
     }
 

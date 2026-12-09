@@ -126,7 +126,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         // THE DOOR, the track diagram's one placement (FR-331): the heading read before the move and handed to the paste's
         // rule, the same copy every time, and the move onto a barred copy allowed.
-        String body = SourceOf.declaration("    boolean place(");
+        String body = SourceOf.declaration("    public boolean place(");
 
         assertFalse(body.contains("Random"), "the right-click Place still draws the copy at random (OB-296)");
 

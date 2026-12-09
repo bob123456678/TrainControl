@@ -27,9 +27,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automationui.AutonomySession;
@@ -94,8 +93,8 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         });
     }
 
-    /** The "there is a reason, hover me" mark (OB-063), shared as {@link org.traincontrol.gui.InfoMark}. */
-    private static final javax.swing.ImageIcon INFO_ICON = org.traincontrol.gui.InfoMark.icon();
+    /** The "there is a reason, hover me" mark (OB-063), shared as {@link org.traincontrol.gui.widgets.InfoMark}. */
+    private static final javax.swing.ImageIcon INFO_ICON = org.traincontrol.gui.widgets.InfoMark.icon();
 
     /**
      * This tab's blue, for a card's station badge and its text: the darker blue the window's own labels are written in.

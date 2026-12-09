@@ -3,6 +3,7 @@ package org.traincontrol.gui;
 import java.awt.Component;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.util.I18n;
 
 /**
@@ -34,7 +35,7 @@ public final class RunGates
      * refusal does not cover it, as a route runs by hand with autonomy idle).  Package-private for `LocomotiveActions`'
      * edit and delete doors; event thread only, as it shows a dialog.  True when the caller must not proceed.
      */
-    static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
+    public static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
     {
         if (ui.getModel() == null) return false;
 
@@ -51,7 +52,7 @@ public final class RunGates
      * `refuseWhileARouteDrivesIt` of each of these locomotives in turn: the first a running route drives is refused
      * (OB-287).
      */
-    static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
+    public static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
     {
         for (String name : names)
         {
@@ -65,7 +66,7 @@ public final class RunGates
      * Refuses to change the locomotive database while autonomy is running (MT-141), collected here so that a fifth
      * door is one call.  True when the caller must not proceed.
      */
-    static boolean refuseWhileAutonomyRunning(Main ui, Component source)
+    public static boolean refuseWhileAutonomyRunning(Main ui, Component source)
     {
         String why = whyAutonomyRunningRefuses(ui);
 
@@ -100,7 +101,7 @@ public final class RunGates
     }
 
     /** The same for a door that must wait for the run rather than edit (`WAIT_FOR_THE_TRAINS`). */
-    static boolean refuseUntilTheTrainsStop(Main ui, Component source)
+    public static boolean refuseUntilTheTrainsStop(Main ui, Component source)
     {
         return refuseWhileHeld(ui, source, null, WAIT_FOR_THE_TRAINS);
     }
@@ -163,7 +164,7 @@ public final class RunGates
      * can take a standing train off the railway, which the editor's Cancel would stand back over another.  Any thread;
      * true when the caller must not proceed.
      */
-    static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
+    public static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
     {
         if (!ui.anEditorIsOpenOrOnItsWay()) return false;
 
@@ -223,7 +224,7 @@ public final class RunGates
      * Whether this train may be sent by hand now as far as runs go: not while autonomy, a timetable or Return Home runs
      * or plans, nor while it is out itself; another train sent by hand does not stop it (FR-187).  Takes no monitor.
      */
-    static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
+    public static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
         org.traincontrol.base.Locomotive train)
     {
         return !ui.stagingFlowActive && !railway.isAutoRunning() && !railway.isStagingInProgress()

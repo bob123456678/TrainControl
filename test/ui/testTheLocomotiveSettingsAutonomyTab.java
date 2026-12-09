@@ -17,9 +17,9 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -878,7 +878,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testAnUnwrittenRenameWithNoSetupBuiltIsSaidOnce() throws Exception
     {
-        final java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        final java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
@@ -1003,7 +1003,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         try
         {
             fixture.quiet();
-            support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "forgetUnrepaired")
+            support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
                 .invoke(ui.autonomyLifecycle());
             excludedHere(new org.json.JSONArray().put(doomed).put(was), true);
             try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(file, "r"))
@@ -1016,7 +1016,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 });
             }
 
-            java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
                 "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
             try (Answering answering = Answering.start(m -> m.contains(line)
                 ? Answering.press(I18n.t("loc.ui.renameSetupRetry")) : null))
@@ -1085,7 +1085,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             setupBuilt(null);
             Components.onTheEventThread(() ->
             {
-                support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "forgetUnrepaired")
+                support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
                     .invoke(ui.autonomyLifecycle());
                 model.deleteLoc(doomed);
                 model.renameLoc(was, doomed);
@@ -1096,12 +1096,12 @@ public class testTheLocomotiveSettingsAutonomyTab
             Components.onTheEventThread(() ->
             {
                 support.Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
-                return support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "writeAgain")
+                return support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "writeAgain")
                     .invoke(ui.autonomyLifecycle());
             });
             assertEquals(new org.traincontrol.automationui.AutonomyCompanionStore(new java.io.File(ui.localLayoutPath()))
                 .lacking((org.traincontrol.automationui.AutonomyCompanionStore.Lacking) support.Reflect.get(
-                org.traincontrol.gui.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking"), java.util.Arrays.asList(
+                org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking"), java.util.Arrays.asList(
                 session.getStore().getActiveConfiguration(), "Zzz")), java.util.Arrays.asList("Zzz"),
                 "a Retry through a bare store did not keep Zzz as left");
             assertEquals(retried(held), java.util.Arrays.asList(line, line), "not said once, naming Zzz and the"
@@ -1157,7 +1157,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 Components.onTheEventThread(() ->
                 {
-                    support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "forgetUnrepaired")
+                    support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "forgetUnrepaired")
                         .invoke(ui.autonomyLifecycle());
                     model.renameLoc(was, name);
                     return null;
@@ -1269,7 +1269,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             try (Answering answering = Answering.start(m -> m.contains(start) ? Answering.pressAt(1) : null))
             {
-                Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+                Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
                     "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class)
                     .invoke(ui.autonomyLifecycle(), ui, null, java.util.Collections.emptyList(), null));
                 Components.settle();
@@ -1479,7 +1479,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String path = ui.localLayoutPath();
         final java.io.File setup = new java.io.File(path, "config/autonomy/setup.json");
         final java.io.File away = new java.io.File(path, "config/autonomy/setup.json.away");
-        final java.lang.reflect.Method check = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        final java.lang.reflect.Method check = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
 
         try
@@ -2129,7 +2129,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     /** Says what renames left through `sayAfterRenames`, with `said` first, on the event thread; answered meanwhile. */
     private static void say(String said) throws Exception
     {
-        java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
         SwingUtilities.invokeAndWait(() ->
         {
@@ -2152,7 +2152,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     private static void leftAtTheDoor(Locomotive loc, String name, String line, java.io.File file) throws Exception
     {
         fixture.quiet();
-        assertEquals(Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        assertEquals(Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class).invoke(ui.autonomyLifecycle(), ui,
             false)), Boolean.TRUE, "precondition: the check refused");
 
@@ -2160,7 +2160,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             Answering answering = Answering.start(m -> m.contains(renameWarning()) ? Answering.press(I18n.t("ui.ok"))
                 : null))
         {
-            Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            Components.onTheEventThread(() -> support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
                 "forgetUnrepaired").invoke(ui.autonomyLifecycle()));
             renamedByTheModel(loc.getName(), name);
             say(null);
@@ -2207,7 +2207,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     private static java.util.List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule,
         boolean databaseSaved, java.util.function.Consumer<javax.swing.JDialog> look) throws Exception
     {
-        java.lang.reflect.Method write = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method write = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
 
         try (Answering answering = Answering.start(rule).looking(look))
@@ -2263,7 +2263,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
     {
         return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) support.Reflect.get(
-            org.traincontrol.gui.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
+            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 
     private static String text(java.io.File file) throws java.io.IOException
@@ -2310,7 +2310,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             return Answering.press(I18n.t("loc.ui.renameSetupRetry"));
         }))
         {
-            java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+            java.lang.reflect.Method say = support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
                 "sayAfterRenames", java.awt.Component.class, String.class, java.util.List.class, String.class);
             SwingUtilities.invokeLater(() ->
             {
@@ -2385,7 +2385,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             });
         }
 
-        assertFalse(((java.util.Collection<?>) support.Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class,
+        assertFalse(((java.util.Collection<?>) support.Reflect.get(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             ui.autonomyLifecycle(), "unrepaired")).isEmpty(), "precondition: the held rename left no record");
     }
 

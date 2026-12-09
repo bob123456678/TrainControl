@@ -292,7 +292,7 @@ public class testLocIconCrop
                     assertEquals(readSix[i], six[i], 1e-9, "the six-number view came back changed at position " + i);
                 }
 
-                java.lang.reflect.Method toOpenOn = Class.forName("org.traincontrol.gui.LocomotiveIconActions")
+                java.lang.reflect.Method toOpenOn = Class.forName("org.traincontrol.gui.locomotive.LocomotiveIconActions")
                     .getDeclaredMethod("viewToOpenOn", double[].class);
 
                 toOpenOn.setAccessible(true);
@@ -1001,7 +1001,7 @@ public class testLocIconCrop
     @Test
     public void testTheWrenchHasAJawAtEachEnd() throws Exception
     {
-        java.lang.reflect.Constructor<?> made = Class.forName("org.traincontrol.gui.LocomotiveIconActions$WrenchMark")
+        java.lang.reflect.Constructor<?> made = Class.forName("org.traincontrol.gui.locomotive.LocomotiveIconActions$WrenchMark")
             .getDeclaredConstructor();
 
         made.setAccessible(true);
@@ -1378,7 +1378,7 @@ public class testLocIconCrop
     @Test
     public void testTheRevertHasASolidArrowhead() throws Exception
     {
-        Class<?> mark = Class.forName("org.traincontrol.gui.LocomotiveIconActions$RevertMark");
+        Class<?> mark = Class.forName("org.traincontrol.gui.locomotive.LocomotiveIconActions$RevertMark");
 
         java.lang.reflect.Constructor<?> made = mark.getDeclaredConstructor();
 

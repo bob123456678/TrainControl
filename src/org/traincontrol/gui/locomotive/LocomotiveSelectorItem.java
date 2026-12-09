@@ -7,7 +7,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JOptionPane;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;
 
 /**
@@ -19,7 +19,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
     private final Locomotive loc;
     private final LocomotiveSelector selector;
     private static final Font NAME_FONT =
-        org.traincontrol.gui.widgets.FallbackFonts.replacement(new Font("Tahoma", Font.PLAIN, 18));
+        org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Tahoma", Font.PLAIN, 18));
     
     /**
      * Creates new form LocomotiveSelectorItem
