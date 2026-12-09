@@ -617,25 +617,27 @@ public class testAutonomySetupInTheApp
     }
 
     /**
-     * A program's priority, saved by its Is Active (which builds nothing), then a call that changes nothing: the window's
-     * fold still saves and builds the priority first rather than writing the railway's over it.
+     * A program's priority, saved by its Is Active (which builds nothing), then a Rename, which saves at once: the
+     * window's fold keeps the priority rather than writing the railway's over it.
      *
-     * MUTATION: in `AutonomySetup.answer`, set `s.programWrote = s.isDirty()` and the fold undoes the priority.
+     * MUTATION: in `AutonomySetup.answer`, set `s.programWrote = s.isDirty()`, and in `saveFirst` ask `isDirty` alone,
+     * and the fold undoes the priority.
      */
     @Test(timeOut = 120000)
-    public void testTheFoldKeepsAPriorityADoorSavedAfterACallThatChangesNothing() throws Exception
+    public void testTheFoldKeepsAPriorityADoorSavedAfterARename() throws Exception
     {
         if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
         int priority = station.getPriority();
+        String running = ui.getActiveDiagramConfiguration();
 
         try
         {
             station.setPriority(priority + 4);
             setup.setLocomotiveActive(TRAIN, false);
             assertFalse(ui.getAutonomySession().isDirty(), "precondition: Is Active saved the setup, the priority with it");
-            assertEquals(setup.allowEveryPath(), 0, "precondition: the call changes nothing");
+            setup.renameConfiguration(running, running + " fix317b");
 
             SwingUtilities.invokeAndWait(ui::captureRunningLayout);
             Components.settle();
@@ -643,6 +645,7 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
+            setup.renameConfiguration(running + " fix317b", running);
             setup.setLocomotiveActive(TRAIN, true);
             station.setPriority(priority);
             setup.save();
