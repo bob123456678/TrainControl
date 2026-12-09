@@ -4043,7 +4043,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** The Log tab; Export Log reads its text. */
-    final org.traincontrol.gui.app.LogPanel logView = new org.traincontrol.gui.app.LogPanel();
+    public final org.traincontrol.gui.app.LogPanel logView = new org.traincontrol.gui.app.LogPanel();
 
     /**
      * Logs a message

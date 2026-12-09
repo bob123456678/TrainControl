@@ -10,13 +10,13 @@ import org.traincontrol.util.I18n;
 /**
  * File > Export Log (FR-051): saves the log as it shows, stamps included, to a text file.  Event thread only.
  */
-final class LogExport
+public final class LogExport
 {
     private LogExport()
     {
     }
 
-    static void save(TrainControlUI ui)
+    public static void save(TrainControlUI ui)
     {
         String text = ui.logView.text().replace("\n", System.lineSeparator());
 
