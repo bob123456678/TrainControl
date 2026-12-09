@@ -171,12 +171,6 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         // ------------------------------------------------------------ on the event thread, and why
 
-        ALLOWED.put("AutonomyConfigurationsPanel.java#loadPrepared",
-            "ON THE EVENT THREAD: loading a configuration captures the outgoing one first, and"
-            + " prepareAutonomyReload has already stopped everything that was moving, so nothing is"
-            + " holding the monitor by the time this runs - `load` asks it, then hands over to this"
-            + " (split for RLV6-B1, so the carry can run the load without asking twice)");
-
         ALLOWED.put("AutonomyConfigurationsPanel.java#importLegacyGraph",
             "ON THE EVENT THREAD: an old file imported into the configuration in use captures the running layout into"
             + " it first, only while isAutonomyBusy() is false, so nothing is holding the monitor (RLU2-C2, RLD3-C1)");
@@ -186,8 +180,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " operator has just confirmed, and the repaint that follows must not run before it");
 
         ALLOWED.put("DiagramTrainKeys.java#takeOff",
-            "ON THE EVENT THREAD (D3-C4): taking a train off a square from the diagram's menu or keys, one gesture at a"
-            + " time, refused while a run holds the setup");
+            "ON THE EVENT THREAD (D3-C4): one train off a square by menu or key, refused while a run holds the setup");
 
         ALLOWED.put("RunningLayoutSync.java#putTheTrainsBack",
             "ON THE EVENT THREAD: a setup rebuild puts every placement back into the layout it has just"
@@ -220,9 +213,6 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         ALLOWED.put("LocomotiveActions.java#deleteLoc",
             "ON THE EVENT THREAD: a locomotive leaving the database, from a confirmed dialog");
-
-        ALLOWED.put("TrainControlUI.java#saveState",
-            "ON THE EVENT THREAD: writing the session out, at shutdown and on an explicit save");
 
         ALLOWED.put("RunningLayoutSync.java#captureRunningLayout",
             "ON THE EVENT THREAD: capturing the running layout into the setup, on an explicit gesture");
