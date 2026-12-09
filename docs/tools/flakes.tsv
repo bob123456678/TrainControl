@@ -39,3 +39,7 @@ date	commit	class	outcome	first failure
 2026-12-08	0213ddef3	ui.testADiagramClickAsksFirst	flaky	ui.testADiagramClickAsksFirst: Total tests run: 9, Failures: 1, Skips: 0 (testOkSetsTheProtectingSignalGreen)
 2026-12-08	0213ddef3	ui.testATimetableEntryKeepsItsSquaresThroughRenames	flaky	ui.testATimetableEntryKeepsItsSquaresThroughRenames: Total tests run: 9, Failures: 1, Skips: 0 (testAShiftOfTheTrackThenCancel)
 2026-12-09	a547d96ed	regression.testNoSetupEditDuringARun	flaky	regression.testNoSetupEditDuringARun: Total tests run: 51, Failures: 1, Skips: 0 (testAGracefulStopPressedAsTheRunStartsIsObeyed)
+2026-12-09	cb1ba7318	regression.testAPendingTurnSurvivesTheRebuild	flaky	regression.testAPendingTurnSurvivesTheRebuild: Total tests run: 16, Failures: 1, Skips: 0 (testAPopUpKeepsItsSizeAndPlaceWhenACaptionChanges)
+2026-12-09	cb1ba7318	regression.testNoSetupEditDuringARun	flaky	regression.testNoSetupEditDuringARun: Total tests run: 51, Failures: 2, Skips: 0 (testTheDiagramsDestinationsSendNoTrainWhileTheEditorIsOpen,testTheDiagramsEditLocomotiveRefusesOnceTrainsRun)
+2026-12-09	cb1ba7318	regression.testTheDebugMenuSwitchesTheEcho	flaky	regression.testTheDebugMenuSwitchesTheEcho: Total tests run: 7, Failures: 1, Skips: 0 (testSyncFullFunctionStateAnsweredYesAsksTheStation)
+2026-12-09	cb1ba7318	ui.testTheEditorsDoorsAskOverThem	flaky	ui.testTheEditorsDoorsAskOverThem: RAN OUT OF MEMORY - split the class, or raise TC_JAVA_HEAP
