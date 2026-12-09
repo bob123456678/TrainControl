@@ -3119,7 +3119,7 @@ public class AutonomyEditorPanel extends JPanel
 
             if (answer == null || AutonomySession.asAName(answer).isEmpty()) return false;
 
-            String refused = applyName(tile, answer, true);
+            String refused = applyName(tile, answer);
 
             if (refused == null) return true;
 
@@ -4017,17 +4017,22 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         // A name ending like a builder copy's, or another square's, is refused, and said.
-        String refused = applyName(tile, name, true);
+        String refused = applyName(tile, name);
 
         if (refused != null) JOptionPane.showMessageDialog(owner(), refused);
     }
 
     /**
      * Names the square as typed, the one path of every door that names one (OB-578): `asAName`, then `whyNotNamed`.
-     * `announce` is false only for a walk that calls `setupChanged` once at its end.
      * @return why the name is refused, with nothing written, or null
      */
-    String applyName(TileKey tile, String typed, boolean announce)
+    String applyName(TileKey tile, String typed)
+    {
+        return applyName(tile, typed, true);
+    }
+
+    /** The same; `announce` is false only for a walk that calls `setupChanged` once at its end. */
+    private String applyName(TileKey tile, String typed, boolean announce)
     {
         String name = AutonomySession.asAName(typed);
         String refused = session.whyNotNamed(tile, name);
@@ -4041,7 +4046,6 @@ public class AutonomyEditorPanel extends JPanel
         // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
         // too (MT-246).
         if (announce) setupChanged();
-
         return null;
     }
 
