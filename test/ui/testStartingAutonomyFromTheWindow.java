@@ -615,8 +615,6 @@ public class testStartingAutonomyFromTheWindow
     public void testForceEndWithThePowerOnCanceledChangesNothing() throws Exception
     {
         Layout layout = aRunHeld();
-        java.util.Map<org.traincontrol.base.Locomotive, List<Edge>> underWay =
-            new java.util.HashMap<>(layout.getActiveLocomotives());
         List<Integer> sent = sentSystemCommands();
 
         try
@@ -632,9 +630,10 @@ public class testStartingAutonomyFromTheWindow
 
             assertTrue(model.getPowerState(), "Cancel turned the power off");
 
-            assertTrue(layout.isAutoRunning() && underWay.equals(layout.getActiveLocomotives()) && underWay.keySet()
-                .stream().allMatch(train -> train.getSpeed() > 0), "Cancel changed the run or stopped a train: "
-                + layout.getActiveLocomotives());
+            // The run goes on dispatching, so only the trains moving before the click are held to it
+            assertTrue(layout.isAutoRunning() && movingAtThePowerOff.stream().allMatch(train -> train.getSpeed() > 0
+                && layout.getActiveLocomotives().containsKey(train)), "Cancel ended the run or stopped a train: "
+                + movingAtThePowerOff);
         }
         finally
         {
