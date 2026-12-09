@@ -126,10 +126,7 @@ final class RunningLayoutSync
         }
     }
 
-    /**
-     * A program's setup writes not yet built, saved and built first as its own save does, before a fold would undo
-     * them; where that save is refused (a run, a window holding the setup), the setup is newer than the railway.
-     */
+    /** Saves and builds a program's writes before a fold would undo them; a refused save marks the setup newer. */
     void saveTheProgramsWritesFirst() throws java.io.IOException
     {
         if (!this.ui.autonomySession().holdsAProgramsWrites() || !(this.ui.getModel() instanceof MarklinControlStation))
