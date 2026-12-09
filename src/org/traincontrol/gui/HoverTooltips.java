@@ -1,14 +1,17 @@
 package org.traincontrol.gui;
 
 import java.awt.Component;
+import java.awt.Window;
 import java.util.HashSet;
 import java.util.Set;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JWindow;
 import javax.swing.KeyStroke;
 import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
+import javax.swing.ToolTipManager;
 
 /**
  * The "Hide Hover Tooltips" setting (FR-168, FR-199): when on, every open menu, the menu bar's and pop-ups alike, shows
@@ -41,7 +44,7 @@ public final class HoverTooltips
             && Preference.HIDE_HOVER_TOOLTIPS.flag(TrainControlUI.getPrefs());
     }
 
-    /** Starts watching the menus that open; once per program. */
+    /** Starts watching the menus and dialogs that open; once per program. */
     public static synchronized void install()
     {
         if (installed) return;
@@ -49,6 +52,15 @@ public final class HoverTooltips
         installed = true;
 
         MenuSelectionManager.defaultManager().addChangeListener(e -> apply());
+        // A window a key opens under the resting pointer would sit under the square's tooltip (OB-584): hidden as the
+        // window is made, before it shows; a popup's own window, a tooltip's or a menu's, is left alone.
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(e ->
+        {
+            ToolTipManager tips = ToolTipManager.sharedInstance();
+            if (!(e.getSource() instanceof Window) || e.getSource() instanceof JWindow || !tips.isEnabled()) return;
+            tips.setEnabled(false);
+            tips.setEnabled(true);
+        }, java.awt.AWTEvent.HIERARCHY_EVENT_MASK);
     }
 
     /** Hides the tips and keys of the menus now open, and puts back those of every menu that has closed. */

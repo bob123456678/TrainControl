@@ -2507,6 +2507,130 @@ public class testStationSettingsWindow
         }
     }
 
+    /**
+     * MT-1187 through the key itself with the track power off (OB-582): Control+H on the editor opens the picker and
+     * asks nothing first, as a home edits the setup, not the railway; Down from Find reaches the rows one by one, Up
+     * comes back a row at a time, and Find, Down and OK make the first match the home.
+     *
+     * MUTATION: ask `refusedToSendATrain(false)` at the top of `promptHomeFor`, or drop Find's Down binding, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheHomeKeyWithThePowerOffWalksFromFindIntoTheList() throws Exception
+    {
+        TileKey square = aStation();
+        org.traincontrol.gui.LayoutLabel label = squareOn(square);
+        boolean wasOn = model.getPowerState();
+        support.SettingsWindow.power(ui, model, false);
+        try
+        {
+            javax.swing.JDialog dialog = homeKeyPressed(label, "a picker with the power off", false);
+            List<String> rows = new java.util.ArrayList<>(rowsOf(dialog));
+            rows.removeIf(row -> row.startsWith("# "));
+            assertTrue(rows.size() >= 3, "precondition: fewer than three trains to walk, " + rows);
+            java.awt.Component at = Components.onTheEventThread(() -> Components.named(dialog, "home.find",
+                JTextField.class));
+            for (int i = 0; i < 3; i++)
+            {
+                support.Keys.press(at, java.awt.event.KeyEvent.VK_DOWN);
+                at = row(dialog, rows.get(i), "Down number " + (i + 1) + " from Find");
+            }
+            for (int i = 1; i >= 0; i--)
+            {
+                support.Keys.press(at, java.awt.event.KeyEvent.VK_UP);
+                at = row(dialog, rows.get(i), "Up back to row " + (i + 1));
+            }
+            Components.press(Components.onTheEventThread(() -> Components.named(dialog, "home.cancel",
+                AbstractButton.class)));
+            assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), "Cancel left the picker open");
+
+            // STEP 3: part of a name in Find, Down, then OK
+            String typed = rows.get(rows.size() - 1);
+            javax.swing.JDialog finding = homeKeyPressed(label, "the picker a second time", false);
+            JTextField find = Components.onTheEventThread(() -> Components.named(finding, "home.find",
+                JTextField.class));
+            Components.onTheEventThread(() -> { find.setText(typed.substring(0, typed.length() - 1)); return null; });
+            String first = rowsOf(finding).stream().filter(row -> !row.startsWith("# ")).findFirst().get();
+            support.Keys.press(find, java.awt.event.KeyEvent.VK_DOWN);
+            row(finding, first, "Down from a typed Find");
+            Components.press(Components.onTheEventThread(() -> Components.named(finding, "home.ok",
+                AbstractButton.class)));
+            try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+            {
+                assertTrue(Components.waitFor(() -> first.equals(session.getHome(square)), 10000),
+                    "Find, Down and OK set " + session.getHome(square) + ", not " + first + "; asked " + yes.asked());
+            }
+        }
+        finally
+        {
+            support.SettingsWindow.power(ui, model, wasOn);
+            Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        }
+    }
+
+    /**
+     * Control+A's twin in the autonomy editor: Control+H over a station showing its tooltip opens the picker with no
+     * tooltip left over it (OB-584).
+     *
+     * MUTATION: drop the hierarchy listener from `HoverTooltips.install`, and the station's tooltip stays over the
+     * picker.
+     */
+    @Test(timeOut = 120000)
+    public void testTheHomeKeyClosesTheSquaresTooltip() throws Exception
+    {
+        javax.swing.JDialog picker = homeKeyPressed(squareOn(aStation()), "the picker over a tooltip", true);
+        assertTrue(Components.waitFor(() -> !support.Mouse.aTooltipShows(), 5000), "the station's tooltip stayed over"
+            + " the picker");
+        Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel",
+            AbstractButton.class)));
+    }
+
+    /**
+     * Control+H pressed on the editor over this square, its tooltip showing first where asked; the picker it opens,
+     * with nothing asked before it.
+     */
+    private javax.swing.JDialog homeKeyPressed(org.traincontrol.gui.LayoutLabel label, String what, boolean tip)
+        throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED, 0L, 0,
+                1, 1, 0, false, java.awt.event.MouseEvent.NOBUTTON), label);
+            return null;
+        });
+        if (tip) assertTrue(support.Mouse.restForItsTooltip(label), "precondition: the station shows no tooltip");
+        support.Keys.press(editor, java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+        assertTrue(Components.waitFor(() -> dialogTitled("autosetup.ui.menuHomeNone") != null || aQuestion() != null,
+            10000), "Control+H opened nothing for " + what);
+        assertNull(aQuestion(), "Control+H asked before " + what);
+        return dialogTitled("autosetup.ui.menuHomeNone");
+    }
+
+    /** What a question showing now says, or null. */
+    private static String aQuestion()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (!each.isShowing() || !(each instanceof javax.swing.JDialog)) continue;
+                javax.swing.JOptionPane pane = Components.inside(((javax.swing.JDialog) each).getContentPane(),
+                    javax.swing.JOptionPane.class);
+                if (pane != null) return String.valueOf(pane.getMessage());
+            }
+            return null;
+        });
+    }
+
+    /** The picker's row for this train, asserted chosen. */
+    private static AbstractButton row(javax.swing.JDialog dialog, String train, String after)
+    {
+        AbstractButton row = Components.onTheEventThread(() -> Components.named(dialog, "home.train." + train,
+            AbstractButton.class));
+        assertTrue(Components.onTheEventThread(row::isSelected), after + " did not choose " + train);
+        return row;
+    }
+
     /** Where Tab on the picker's first row sends the keyboard, read off its focus hook; on the event thread. */
     @SuppressWarnings("unchecked")
     private static java.awt.Component tabFrom(javax.swing.JDialog dialog) throws Exception

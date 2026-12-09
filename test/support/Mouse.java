@@ -288,6 +288,40 @@ public final class Mouse
         }
     }
 
+    /**
+     * The pointer rests on the component until its tooltip shows, as Swing's tooltip timer shows it; whether one showed
+     * within five seconds.
+     */
+    public static boolean restForItsTooltip(final Component on)
+    {
+        Components.onTheEventThread(() ->
+        {
+            Point at = middle(on);
+            for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_MOVED})
+            {
+                MouseEvent e = new MouseEvent(on, id, System.currentTimeMillis(), 0, at.x, at.y, 0, false);
+                if (id == MouseEvent.MOUSE_ENTERED) javax.swing.ToolTipManager.sharedInstance().mouseEntered(e);
+                else javax.swing.ToolTipManager.sharedInstance().mouseMoved(e);
+            }
+            return null;
+        });
+        return Components.waitFor(Mouse::aTooltipShows, 5000);
+    }
+
+    /** Whether a tooltip is on screen, in any window. */
+    public static boolean aTooltipShows()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.awt.Window each : java.awt.Window.getWindows())
+            {
+                if (each.isShowing() && Components.find(each, javax.swing.JToolTip.class, Component::isShowing) != null)
+                    return true;
+            }
+            return false;
+        });
+    }
+
     private static Point middle(Component on)
     {
         return new Point(Math.max(1, on.getWidth() / 2), Math.max(1, on.getHeight() / 2));

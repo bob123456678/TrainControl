@@ -592,6 +592,67 @@ public class testTheTrackEditorByHand
     }
 
     /**
+     * The address number stands as far in from its box's left edge as a plain box's text does, as in the other boxes
+     * with arrows (OB-585).
+     *
+     * MUTATION: take the left inset off the address field's border in the `LayoutEditorAddressPopup` constructor, and
+     * this fails.
+     */
+    @Test
+    public void testTheAddressNumberHasAPlainBoxsLeftInset() throws Exception
+    {
+        Mouse.enter(square(open(), SWITCH_X, SWITCH_Y));
+        key(editorOpen(), KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+        final JTextField field = addressField();
+        final java.awt.Window popup = SwingUtilities.getWindowAncestor(field);
+
+        int[] got = Components.onTheEventThread(() ->
+        {
+            field.setCaretPosition(0);
+            try
+            {
+                return new int[] {SwingUtilities.convertPoint(field, field.modelToView(0).x, 0,
+                    SwingUtilities.getAncestorOfClass(javax.swing.JSpinner.class, field)).x,
+                    new JTextField().getInsets().left};
+            }
+            catch (javax.swing.text.BadLocationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertTrue(got[1] > 0, "precondition: a plain box's text starts at its edge");
+        assertEquals(got[0], got[1], "the address starts " + got[0] + " px in from its box's edge, a plain box's text "
+            + got[1] + " px");
+
+        Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
+        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "Cancel did not close the popup");
+    }
+
+    /**
+     * Control+A over a switch showing its tooltip opens Edit Address with no tooltip left over it, where it hid the box
+     * (OB-584).
+     *
+     * MUTATION: drop the hierarchy listener from `HoverTooltips.install`, and the switch's tooltip stays over the box.
+     */
+    @Test
+    public void testControlAClosesTheSquaresTooltip() throws Exception
+    {
+        LayoutLabel square = square(open(), SWITCH_X, SWITCH_Y);
+        Mouse.enter(square);
+        assertTrue(Mouse.restForItsTooltip(square), "precondition: the switch shows no tooltip");
+
+        key(editorOpen(), KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+        final java.awt.Window popup = SwingUtilities.getWindowAncestor(addressField());
+        assertTrue(Components.waitFor(() -> !Mouse.aTooltipShows(), 5000),
+            "the switch's tooltip stayed over Edit Address");
+
+        Components.press(Components.find(popup, AbstractButton.class, b -> I18n.t("ui.cancel").equals(b.getText())));
+        assertTrue(Components.waitFor(() -> addressField() == null, 10000), "Cancel did not close the popup");
+    }
+
+    /**
      * A three-way switch is two decoders, at its address and the next, so its arrows stop one short of the top: 319 on
      * MM2 and 2047 on DCC (FR-333).
      *
