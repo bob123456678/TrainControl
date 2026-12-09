@@ -598,7 +598,7 @@ public final class LanguageFit
         for (Component c : parent.getComponents())
         {
             if (!c.isVisible() || c.getWidth() <= 0 || c instanceof org.traincontrol.gui.LayoutLabel
-                || c instanceof org.traincontrol.gui.widgets.StationCaption) continue;
+                || c instanceof org.traincontrol.gui.layout.StationCaption) continue;
 
             file(c, kinds);
 
@@ -910,7 +910,7 @@ public final class LanguageFit
 
                 // The diagram's squares and captions draw the railway's own names across their neighbors by design.
                 if (child instanceof org.traincontrol.gui.LayoutLabel
-                    || child instanceof org.traincontrol.gui.widgets.StationCaption) continue;
+                    || child instanceof org.traincontrol.gui.layout.StationCaption) continue;
 
                 if (text != null && !text.trim().isEmpty() && child.getWidth() > 0)
                 {

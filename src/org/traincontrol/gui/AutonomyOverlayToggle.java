@@ -31,8 +31,8 @@ public class AutonomyOverlayToggle extends JPanel
     {
         boolean autonomyHasErrors();
         EditorWindows editorWindows();
-        org.traincontrol.gui.autonomy.DiagramMonitorDriver getDiagramMonitorDriver();
-        org.traincontrol.gui.autonomy.DiagramTileRegistry getDiagramTileRegistry();
+        org.traincontrol.gui.layout.DiagramMonitorDriver getDiagramMonitorDriver();
+        org.traincontrol.gui.layout.DiagramTileRegistry getDiagramTileRegistry();
         boolean isGracefulStopPending();
         void openAutonomyEditorIfItCan();
         void showStaticAutonomyLayer(boolean show);

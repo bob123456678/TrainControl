@@ -1,4 +1,4 @@
-package org.traincontrol.gui.widgets;
+package org.traincontrol.gui.layout;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -23,6 +23,7 @@ import javax.swing.text.View;
 import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.gui.LayoutGrid;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.util.ImageUtil;
 
 /**

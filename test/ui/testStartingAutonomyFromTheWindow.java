@@ -1520,7 +1520,7 @@ public class testStartingAutonomyFromTheWindow
 
                 for (javax.swing.JLabel caption : Components.all(window, javax.swing.JLabel.class, label ->
                     label.isShowing() && label.getText() != null && !label.getText().isEmpty()
-                    && org.traincontrol.gui.widgets.StationCaption.isDestination(label.getBackground())))
+                    && org.traincontrol.gui.layout.StationCaption.isDestination(label.getBackground())))
                 {
                     out.add(caption.getText() + " in " + window.getClass().getSimpleName());
                 }

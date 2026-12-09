@@ -168,7 +168,7 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
             }
 
             assertEquals(kept, new ArrayList<String>(), "with Segoe UI and Tahoma missing, these fonts kept them");
-            assertEquals(Class.forName("org.traincontrol.gui.widgets.StationCaption", true, fresh)
+            assertEquals(Class.forName("org.traincontrol.gui.layout.StationCaption", true, fresh)
                 .getField("LABEL_FONT").get(null), "Segoe UI", "the diagram's captions did not ask FallbackFonts");
         }
         finally

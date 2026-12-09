@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.layout;
 
 import java.awt.Color;
 import java.util.Collection;
@@ -9,7 +9,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.autonomy.DiagramTileRegistry;
+import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.model.ViewListener;
 
 /**
