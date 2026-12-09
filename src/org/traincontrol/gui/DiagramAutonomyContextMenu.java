@@ -38,6 +38,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
+        RouteListPanel routeListPanel();
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
         String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
@@ -109,6 +110,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
                 if (options != null) options.sortAsRead(ui.getAutonomySession());
 
                 DiagramAutonomyContextMenu menu = new DiagramAutonomyContextMenu(ui, station, here, options);
+                menu.addRouteItem(at instanceof LayoutLabel ? ((LayoutLabel) at).getComponent() : null);
 
                 // An empty menu is not worth showing.
                 if (menu.getComponentCount() > 0)
@@ -397,6 +399,22 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         }
 
         tidy(this);
+    }
+
+    /** A route square's Edit Route (FR-336), the Routes tab's own, on top; grayed with why where no route has its ID. */
+    private void addRouteItem(org.traincontrol.base.LayoutDiagramComponent square)
+    {
+        if (square == null || !square.isRoute()) return;
+
+        // By ID: an edit replaces the Route the square was drawn with
+        final org.traincontrol.base.Route route = ui.getModel().getRoute(square.getAddress());
+        JMenuItem edit = new JMenuItem(I18n.t(route != null && route.isLocked() ? "route.ui.menuViewRouteDetails"
+            : "route.ui.menuEditRoute"));
+        edit.setEnabled(route != null);
+        if (route == null) edit.setToolTipText(I18n.f("layout.ui.tooltipNoRouteWithId", "" + square.getAddress()));
+        else edit.addActionListener(event -> ui.routeListPanel().editRoute(route.getName()));
+        if (getComponentCount() > 0) insert(new JPopupMenu.Separator(), 0);
+        insert(edit, 0);
     }
 
     /** No divider first, last or twice in a row: each group above adds its own, empty or not. */

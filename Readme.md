@@ -477,6 +477,7 @@ Tab icons provided by Freepik.
             - TrainControl is now available in nine languages, with Swedish added: it shows in Swedish when your computer is set to Swedish.
         - Track Diagram
             - The `Edit Address` window in the track diagram editor now has up and down arrows beside the address of a switch, signal, uncoupler or s88 sensor, and the Up and Down keys do the same: each step is one, within the range the square takes.
+            - Right-click a route square on the track diagram and choose `Edit Route` to open its route in the route editor.  It is grayed, saying why, when no route has that square's ID.
         - Automation API
             - Programs that use the Java API can now also copy, rename, export, import, choose and delete autonomy configurations, rename stations, show or take away their names on the track diagram, leave pages out of autonomy, name, pair and switch off links, make one-way runs, choose which way trains may depart, give track lengths as `Mass Assign Lengths` does, pause trains and use most of the `Bulk Tools`, as the `Autonomy` menu and the autonomy editor do.
             - Changes a program makes to the autonomy setup are now also refused while the track diagram's `Station Settings` is open, or while `Locomotive Settings` has changes on its `Autonomy` tab that are not saved.  `setPreset` and `setStopsAndRunsThrough` now also show the station's name on the track diagram where none showed, as the autonomy editor does.
@@ -499,6 +500,7 @@ Tab icons provided by Freepik.
         - Track Diagram
             - Improved input validation on the `Edit Address` window in the track diagram editor: an address out of range, or not a number, now says why and shows the window again with your typing.
             - Fixed a bug where a plain track square was given an address when you pressed Ctrl+A over it in the track diagram editor.  Ctrl+A now edits the address only of a square that has one.
+            - Fixed a bug where a route square was called `Rutekort` instead of `Rute` when you used TrainControl in Danish on the track diagram.
         - Automation API
             - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
             - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or chose `Stop Using Autonomy`.

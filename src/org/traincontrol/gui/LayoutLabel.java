@@ -361,17 +361,6 @@ public final class LayoutLabel extends JLabel
                             {  
                                 if (openStationMenu(e)) return;
 
-                                // Edit route on right-click
-                                if (e.getButton() == MouseEvent.BUTTON3 && component.isRoute() && (!tcUI.getModel().getPowerState() || !tcUI.getModel().getNetworkCommState())) 
-                                {
-                                    javax.swing.SwingUtilities.invokeLater(() -> 
-                                    {
-                                        tcUI.routeListPanel.editRoute(component.getRoute().getName());
-                                    });
-                                    
-                                    return;
-                                }
-                                
                                 // The window this tile is in, read now: a redraw can take the tile out of it (OB-324)
                                 final java.awt.Window asked = javax.swing.SwingUtilities.getWindowAncestor(LayoutLabel.this);
 
