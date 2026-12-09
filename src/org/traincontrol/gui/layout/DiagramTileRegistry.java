@@ -52,14 +52,15 @@ public class DiagramTileRegistry
 
         // Registering a new label for a square is the moment the old ones for it became rubbish.  The prune in publish
         // cannot do this on the main window: it asks whether the label's parent is VISIBLE, and the main window's grid
-        // parent is the tab, visible for the life of the application.
+        // parent is the tab, always visible.
         //
         // Judged by isDisplayable rather than visibility: a label whose grid was replaced was removed from a realized
-        // window and has no peer.  Only the labels already here are judged, never the arriving one, not yet attached.
+        // window and has no peer.  Only the labels already here are judged, never the arriving one, which may not be
+        // attached yet.
         //
         // And only labels of the SAME window: the main window caches a page's grid and re-attaches it when the user
         // returns, so its labels are detached but alive whenever another page shows, and judging them from a popup
-        // rebuilding the same page would leave the re-attached page registered nowhere.
+        // rebuilding the same page would leave the re-attached page registered nowhere, so no train lights it again.
         for (Iterator<LayoutLabel> i = here.iterator(); i.hasNext();)
         {
             LayoutLabel existing = i.next();

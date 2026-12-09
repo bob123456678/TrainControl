@@ -16237,7 +16237,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.routeListPanel.importRoutes();
     }//GEN-LAST:event_importRoutesMenuItemActionPerformed
 
-    /** Routes > Import Routes, which the route list disables while the import runs. */
+    /** Routes &gt; Import Routes, which the route list disables while the import runs. */
     public javax.swing.JMenuItem importRoutesMenuItem()
     {
         return this.importRoutesMenuItem;
@@ -16490,7 +16490,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }//GEN-LAST:event_rememberLocationMenuItemActionPerformed
 
-    /** Preferences > Remember Window Locations, which the menu tips setting sits under. */
+    /** Preferences &gt; Remember Window Locations, which the menu tips setting sits under. */
     public javax.swing.JMenuItem rememberLocationMenuItem()
     {
         return this.rememberLocationMenuItem;

@@ -344,7 +344,7 @@ public final class LayoutFileActions
     }
 
     /**
-     * Layouts > Create New Layout: `TrainControlUI.initializeLocalLayoutMenuItemActionPerformed`'s body.
+     * Layouts &gt; Create New Layout: `TrainControlUI.initializeLocalLayoutMenuItemActionPerformed`'s body.
      */
     public void initializeLocalLayoutMenuItemActionPerformed()
     {
@@ -792,7 +792,7 @@ public final class LayoutFileActions
     }
 
     /**
-     * Layouts > Download Central Station Layout: `TrainControlUI.downloadCSLayoutMenuItemActionPerformed`'s body.
+     * Layouts &gt; Download Central Station Layout: `TrainControlUI.downloadCSLayoutMenuItemActionPerformed`'s body.
      */
     public void downloadCSLayoutMenuItemActionPerformed()
     {

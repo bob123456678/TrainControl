@@ -295,7 +295,7 @@ public final class RouteListPanel
         }).start();
     }
 
-    /** Add Route and Routes > New Route...: the route editor on a new route, offered the first free "Route n". */
+    /** Add Route and Routes &gt; New Route...: the route editor on a new route, offered the first free "Route n". */
     public void addRoute()
     {
         new Thread(() ->
@@ -862,7 +862,7 @@ public final class RouteListPanel
         });
     }
 
-    /** Routes > Import Routes: the file, the replace question, the re-arm question, then the import under BusyDialog. */
+    /** Routes &gt; Import Routes: the file, the replace and re-arm questions, then the import under BusyDialog. */
     public void importRoutes()
     {
         // The chooser stays on the event thread (OB-137): a modal JFileChooser shown from another thread is painted

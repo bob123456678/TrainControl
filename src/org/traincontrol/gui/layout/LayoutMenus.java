@@ -245,7 +245,7 @@ public final class LayoutMenus
     private JMenuItem centralStationHeading;
 
     /**
-     * Preferences > Debug, in debug and simulation only.  Echo Sent Commands is `DEBUG_SIMULATE_PACKETS`, so a
+     * Preferences &gt; Debug, in debug and simulation only.  Echo Sent Commands is `DEBUG_SIMULATE_PACKETS`, so a
      * simulation answers every command as a Central Station would (MT-488).  An unattended test sets the flag in code,
      * so there the stored choice is neither read into it nor written from it.
      */
@@ -297,8 +297,8 @@ public final class LayoutMenus
     }
 
     /**
-     * Layouts > Edit/Add Pages...: opens the layout editor as Edit does, or brings the open one forward (FR-146); the
-     * page actions are the icons down its left side.  It stands in for the hidden Manage Pages menu.
+     * Layouts &gt; Edit/Add Pages...: opens the layout editor as Edit does, or brings the open one forward (FR-146);
+     * the page actions are the icons down its left side.  It stands in for the hidden Manage Pages menu.
      */
     public void mountManagePages()
     {
@@ -535,7 +535,7 @@ public final class LayoutMenus
         autonomyToolbarMenu.add(this.allowedDirectionsMenuItem);
     }
 
-    /** Preferences > Hide Hover Tooltips (FR-168); read when a menu opens, so it needs no refresh. */
+    /** Preferences &gt; Hide Hover Tooltips (FR-168); read when a menu opens, so it needs no refresh. */
     public void mountRightClickTipsMenu()
     {
         HoverTooltips.install();

@@ -9,7 +9,7 @@ import org.traincontrol.gui.widgets.SaveFileChooser;
 import org.traincontrol.util.I18n;
 
 /**
- * File > Export Log (FR-051): saves the log as it shows, stamps included, to a text file.  Event thread only.
+ * File &gt; Export Log (FR-051): saves the log as it shows, stamps included, to a text file.  Event thread only.
  */
 public final class LogExport
 {
