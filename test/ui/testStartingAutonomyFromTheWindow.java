@@ -643,6 +643,37 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * With the power already off, OK ends the run as before and sends no Stop All or power command.
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, drop the `return` after the power-off `forceEndTheRun()`, and Stop
+     * All is sent.
+     */
+    @Test
+    public void testForceEndWithThePowerOffSendsNoStopAll() throws Exception
+    {
+        List<List<Integer>> sent = new ArrayList<>();
+
+        try
+        {
+            forceEndAHeldRun(message ->
+            {
+                sent.add(sentSystemCommands());
+
+                return Answering.press(I18n.t("ui.ok"));
+            }, () ->
+            {
+                assertEquals(sent.get(0), new ArrayList<Integer>(), "OK with the power off sent a system command");
+
+                return null;
+            });
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+        }
+    }
+
+    /**
      * Runs `run` with the echo on, then Force End Autonomy with the power on answered OK: asserts the one question, Stop
      * All sent before the power off, the power off, the run ended and at rest.  Puts the echo and the power back.
      */
