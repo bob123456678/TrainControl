@@ -4028,6 +4028,12 @@ public class AutonomyEditorPanel extends JPanel
      */
     String applyName(TileKey tile, String typed)
     {
+        return applyName(tile, typed, true);
+    }
+
+    /** The same; `announce` is false only for a walk that calls `setupChanged` once at its end. */
+    private String applyName(TileKey tile, String typed, boolean announce)
+    {
         String name = AutonomySession.asAName(typed);
         String refused = session.whyNotNamed(tile, name);
 
@@ -4039,8 +4045,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
         // too (MT-246).
-        setupChanged();
-
+        if (announce) setupChanged();
         return null;
     }
 
@@ -6426,7 +6431,8 @@ public class AutonomyEditorPanel extends JPanel
             String refused;
 
             // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
-            while (name != null && !AutonomySession.asAName(name).isEmpty() && (refused = applyName(tile, name)) != null)
+            while (name != null && !AutonomySession.asAName(name).isEmpty()
+                && (refused = applyName(tile, name, false)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
@@ -6440,6 +6446,8 @@ public class AutonomyEditorPanel extends JPanel
         selection.clear();
 
         refresh();
+        // One rebuild for the whole walk, Cancel part-way included (OB-034)
+        setupChanged();
     }
 
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";

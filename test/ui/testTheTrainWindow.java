@@ -550,6 +550,57 @@ public class testTheTrainWindow
         anotherLocomotive(window, square);
     }
 
+    /**
+     * Another Locomotive... places nothing once a run began while its picker was open, as the other picker doors ask the
+     * run gate again: a route's s88 sensor or a program can start one without a click.
+     *
+     * MUTATION: drop `window.refused()` from `TrainTab.placeAnother`, and the train is placed during the run.
+     */
+    @Test(timeOut = 180000)
+    public void testAnotherLocomotiveIsRefusedOnceARunBeganDuringItsPicker() throws Exception
+    {
+        TileKey square = anEmptyStation();
+        String left = aTrainNotPlaced();
+
+        AskingWindows.showThePageOf(ui, square);
+        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), placeHere()));
+        Components.settle();
+
+        StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
+
+        assertNotNull(window, "precondition: Station Settings did not open from the track diagram");
+
+        final org.traincontrol.automation.Layout railway = model.getAutoLayout();
+        final int[] asked = {0};
+        final java.util.List<String> said = new java.util.ArrayList<>();
+
+        org.traincontrol.gui.TailCrossedPrompt.answerForTests(org.traincontrol.gui.TailCrossedPrompt.DISMISSED);
+
+        try (support.Answering answering = support.Answering.start(message ->
+        {
+            said.add(message);
+
+            if (asked[0]++ > 0) return support.Answering.pressAt(0);
+
+            // The run begins while the picker is open
+            assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+
+            return support.Answering.type(left);
+        }))
+        {
+            StationDoors.pick(window, "train.train", I18n.t("autosetup.ui.trainsForAnother"));
+            Components.settle();
+        }
+        finally
+        {
+            railway.stopLocomotives();
+            org.traincontrol.gui.TailCrossedPrompt.answerForTests(null);
+        }
+
+        assertNull(session.getLocomotiveNameAt(square), "Another Locomotive... placed " + left
+            + " on the setup although a run began while its picker was open; asked: " + said);
+    }
+
     /** The Train list's short list, its Another Locomotive... by the keyboard and canceled, then a train chosen in it. */
     private static void anotherLocomotive(StationSettingsWindow window, TileKey square) throws Exception
     {

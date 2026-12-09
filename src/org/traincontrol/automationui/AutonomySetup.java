@@ -921,11 +921,21 @@ public final class AutonomySetup
             return changed;
         });
     }
-    /** @return the trains the configuration in use pauses (`Is Active` off), with the railway's own pauses folded in */
+    /** @return the trains the configuration in use pauses (`Is Active` off), with the railway's and a run's pauses */
     public Set<String> getPausedLocomotives()
     {
         host.foldTheRailway();
-        return read(AutonomySession::getPausedLocomotives);
+        return read(s ->
+        {
+            Set<String> paused = s.getPausedLocomotives();
+            // The fold waits for the run's end, so each train the railway knows is read off its own pause, as its tick is
+            if (host.running() && host.model() != null)
+            {
+                paused.removeIf(name -> host.model().getLocByName(name) != null);
+                paused.addAll(Layout.pausedNamesOf(host.model()));
+            }
+            return paused;
+        });
     }
     /**
      * Pauses a train or sets it going, as its `Is Active` tick does, saved as the tick saves it.  Unlike the other

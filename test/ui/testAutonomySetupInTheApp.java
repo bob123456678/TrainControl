@@ -1600,4 +1600,73 @@ public class testAutonomySetupInTheApp
             model.deleteLoc(TRAIN);
         }
     }
+
+    /**
+     * AutomationAPI.md's pause example run during a run: `getPausedLocomotives()` lists the train
+     * `setLocomotiveActive(false)` just paused in the run, though the fold waits for the run's end, and not once it is
+     * set going again.
+     *
+     * MUTATION: in `AutonomySetup.getPausedLocomotives`, leave out the trains paused in the run, and the train is not
+     * listed.
+     */
+    @Test(timeOut = 120000)
+    public void testAProgramsPauseDuringARunIsListed() throws Exception
+    {
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        AutonomySetup setup = model.getAutonomySetup();
+        Layout railway = model.getAutoLayout();
+        assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+
+        try
+        {
+            // As AutomationAPI.md writes it
+            setup.setLocomotiveActive(TRAIN, false);
+            java.util.Set<String> during = setup.getPausedLocomotives();
+            setup.setLocomotiveActive(TRAIN, true);
+
+            assertTrue(during.contains(TRAIN), "getPausedLocomotives() during a run does not list " + TRAIN
+                + ", which setLocomotiveActive(false) just paused: " + during);
+            assertFalse(setup.getPausedLocomotives().contains(TRAIN), "set going again in the run, the train is still"
+                + " listed as paused");
+        }
+        finally
+        {
+            railway.stopLocomotives();
+            Components.settle();
+            model.deleteLoc(TRAIN);
+        }
+    }
+
+    /**
+     * A train the setup pauses, set going by a program during a run, is no longer listed by `getPausedLocomotives()`:
+     * during a run each train the railway knows reads as its own Is Active does.
+     *
+     * MUTATION: in `AutonomySetup.getPausedLocomotives`, keep the setup's value for the trains the railway knows, and the
+     * train set going is still listed.
+     */
+    @Test(timeOut = 120000)
+    public void testAProgramsGoDuringARunLeavesTheList() throws Exception
+    {
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        AutonomySetup setup = model.getAutonomySetup();
+        Layout railway = model.getAutoLayout();
+        setup.setLocomotiveActive(TRAIN, false);
+        assertTrue(setup.getPausedLocomotives().contains(TRAIN), "precondition: the setup does not pause the train");
+        assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+
+        try
+        {
+            setup.setLocomotiveActive(TRAIN, true);
+            assertFalse(model.getLocByName(TRAIN).isAutonomyPaused(), "precondition: the train was not set going");
+            assertFalse(setup.getPausedLocomotives().contains(TRAIN), "set going in the run, the train the setup pauses"
+                + " is still listed by getPausedLocomotives(): " + setup.getPausedLocomotives());
+        }
+        finally
+        {
+            railway.stopLocomotives();
+            Components.settle();
+            setup.setLocomotiveActive(TRAIN, true);
+            model.deleteLoc(TRAIN);
+        }
+    }
 }
