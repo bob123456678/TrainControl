@@ -51,7 +51,7 @@ public final class RunningLayoutSync
      *
      * @param load the load
      */
-    public void keepThePendingTurnsAcross(Runnable load)
+    void keepThePendingTurnsAcross(Runnable load)
     {
         Map<String, String[]> pendingTurns = takeThePendingTurns();
 
@@ -128,7 +128,7 @@ public final class RunningLayoutSync
     }
 
     /** Saves and builds a program's writes before a fold would undo them; a refused save marks the setup newer. */
-    public void saveTheProgramsWritesFirst() throws java.io.IOException
+    void saveTheProgramsWritesFirst() throws java.io.IOException
     {
         if (!this.ui.autonomySession().holdsAProgramsWrites() || !(this.ui.getModel() instanceof MarklinControlStation))
             return;
@@ -182,7 +182,7 @@ public final class RunningLayoutSync
      * Reads the settings and timetable of the railway just built, for the folds to compare against; called straight
      * after.
      */
-    public void noteTheRailwaysSettingsAsBuilt()
+    void noteTheRailwaysSettingsAsBuilt()
     {
         Layout built = this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded();
 

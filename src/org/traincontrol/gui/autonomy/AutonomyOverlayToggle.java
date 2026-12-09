@@ -43,7 +43,7 @@ public class AutonomyOverlayToggle extends JPanel
     private final JCheckBox show = new JCheckBox(I18n.t("autosetup.ui.chkShowAutonomy"), true);
 
     // What the strip looks like on a page autonomy has been told to ignore
-    public static final Color EXCLUDED_BACKGROUND = new Color(255, 232, 232);
+    static final Color EXCLUDED_BACKGROUND = new Color(255, 232, 232);
     private static final Color EXCLUDED_TEXT = new Color(170, 0, 0);
 
     /**
