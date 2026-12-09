@@ -478,6 +478,47 @@ public class testTheWindowTakesTheKeyboard
     }
 
     /**
+     * A closed main window whose always-on-top flag still changes, as its start-up raise's timer can after the close,
+     * moves no other window's (OB-580).  On the event thread throughout, so no timer comes between.
+     *
+     * MUTATION: leave out the `isDisplayable()` return in `TrainControlUI.childWindowsFollowAlwaysOnTop`, and this
+     * fails.
+     */
+    @Test(timeOut = 300000)
+    public void testAClosedWindowMovesNoOtherWindowOnTop() throws Exception
+    {
+        Started up = start();
+
+        try
+        {
+            String wrong = Components.onTheEventThread(() ->
+            {
+                java.awt.Window other = new org.traincontrol.gui.locomotive.UsageChart(up.ui);
+
+                try
+                {
+                    up.ui.dispose();
+                    boolean onTop = !up.ui.isAlwaysOnTop();
+                    other.setAlwaysOnTop(!onTop);
+                    up.ui.setAlwaysOnTop(onTop);
+                    if (!other.isDisplayable()) return "precondition: the chart cannot follow";
+                    return other.isAlwaysOnTop() == onTop ? "the closed main window moved the usage chart" : null;
+                }
+                finally
+                {
+                    other.dispose();
+                }
+            });
+
+            assertNull(wrong, wrong);
+        }
+        finally
+        {
+            up.close();
+        }
+    }
+
+    /**
      * With Always on Top ticked, a layout editor opened while the start-up raise holds the flag stays in front (FR-269):
      * the raise neither tries again over it nor hands the window back on top, where it would stand over the editor's
      * questions.

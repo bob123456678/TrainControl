@@ -38,6 +38,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.AskingWindows;
 import support.Components;
+import support.Narrowed;
 import support.Reflect;
 import support.Settle;
 import support.StandInStation;
@@ -159,14 +160,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /**
-     * A route renumbered moves off its square in place: the square no longer names it nor starts it, and the diagram
-     * and the cached pages stay; renumbered back with a sync that reads the pages again, the diagram is drawn afresh
-     * and the square names and starts it again.
+     * A route renumbered keeps its square in place: the square follows it to its new id and still names it (OB-577),
+     * and the diagram and the cached pages stay; renumbered back with a sync that reads the pages again, the diagram is
+     * drawn afresh and the square names and starts it.
      *
      * MUTATION: leave out `grid.rebindRouteSquares()` in `TrainControlUI.redrawRouteSquaresOrRebuild`, and this fails.
      */
     @Test(timeOut = 180000)
-    public void testARenumberedRouteLeavesItsSquareWithoutARebuild() throws Exception
+    public void testARenumberedRouteKeepsItsSquareWithoutARebuild() throws Exception
     {
         final LayoutDiagramComponent square = aBoundRouteSquare();
         final MarklinRoute route = (MarklinRoute) square.getRoute();
@@ -188,7 +189,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(free))))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(route.getName()));
+                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), route.getName()));
             }
 
             Settle.theDiagram(ui);
@@ -197,15 +198,16 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             kept.assertKept("renumbering " + route.getName());
 
-            assertNull(square.getRoute(), "precondition: the model left the square on the renumbered route");
+            assertSame(square.getRoute(), route,
+                "precondition: the model did not keep the square on the renumbered route");
 
-            assertFalse(String.valueOf(tipOf(square)).contains(route.getName()), "the square of route " + id
-                + " still says " + tipOf(square) + " after the route became " + free);
+            assertTrue(String.valueOf(tipOf(square)).contains(route.getName()), "the square of route " + id
+                + " says " + tipOf(square) + " after the route became " + free);
 
             // Back, which the station could have issued, so it syncs, reading the pages again
             try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(id))))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(route.getName()));
+                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), route.getName()));
             }
 
             Settle.theDiagram(ui);
@@ -364,7 +366,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().deleteRoute(name));
+                SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
             }
 
             Settle.theDiagram(ui);
@@ -1150,14 +1152,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /**
-     * A page window kept through an editor's Cancel lets go of a route renumbered, and then of one deleted (FR-216):
-     * its square names no route and a click on it sends nothing.
+     * A page window kept through an editor's Cancel keeps a route renumbered, whose square follows it (OB-577), and lets
+     * go of one deleted (FR-216): its square names no route and a click on it sends nothing.
      *
      * MUTATION: in `LayoutGrid.keep`, leave every square on its old component (no `bindTo`, no counterpart check), and
      * the square still runs the route.
      */
     @Test(timeOut = 180000)
-    public void testAKeptWindowLetsGoOfARouteRenumberedOrDeleted() throws Exception
+    public void testAKeptWindowKeepsARouteRenumberedAndLetsGoOfOneDeleted() throws Exception
     {
         final LayoutDiagramComponent square = aBoundRouteSquare();
         final MarklinRoute route = (MarklinRoute) square.getRoute();
@@ -1177,22 +1179,22 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             try (Answering answering = Answering.start(message -> Answering.type(free)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().changeRouteId(name));
+                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), name));
             }
 
             Settle.theDiagram(ui);
 
             assertEquals(Integer.toString(route.getId()), free, "precondition: " + name + " was not renumbered");
-            assertNull(squareIn(window, square).getComponent().getRoute(), "the kept page window's square still holds"
-                + " " + name + " after it was renumbered");
-            assertEquals(commandsOnAClick(squareIn(window, square)), 0, "a click on the kept page window's square ran "
-                + name + " after it was renumbered");
+            assertSame(squareIn(window, square).getComponent().getRoute(), route, "the kept page window's square let go"
+                + " of " + name + " after it was renumbered");
+            assertTrue(commandsOnAClick(squareIn(window, square)) > 0, "a click on the kept page window's square did not"
+                + " run " + name + " after it was renumbered");
 
             model.changeRouteId(name, id);
 
             try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.routeListPanel().deleteRoute(name));
+                SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
             }
 
             Settle.theDiagram(ui);
@@ -1952,7 +1954,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Disarms a route made here, which writes it anew, and waits for the diagram it draws. */
     private static void disarm(MarklinRoute route) throws Exception
     {
-        ui.routeListPanel().enableOrDisableRoute(route.getName(), false);
+        Narrowed.enableOrDisableRoute(ui.routeListPanel(), route.getName(), false);
 
         assertTrue(Components.waitFor(() -> model.getRoute(route.getName()) != route, 20000),
             "precondition: disarming did not write the route anew");
@@ -2082,7 +2084,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             duringARun(train ->
             {
-                ui.routeListPanel().enableOrDisableRoute(route.getName(), false);
+                Narrowed.enableOrDisableRoute(ui.routeListPanel(), route.getName(), false);
 
                 assertTrue(Components.waitFor(() -> model.getRoute(route.getName()) != route, 30000),
                     "precondition: disarming did not write the route anew");

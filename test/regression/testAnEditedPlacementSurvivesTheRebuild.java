@@ -1235,7 +1235,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertTrue(running.moveLocomotive(MOVED, first.getStart().getName(), false), "precondition: " + MOVED
                 + " not stood where its entry starts");
 
-            org.traincontrol.automation.TimetablePath notThere = TrainControlUI.aTrainNotAtItsStart(running);
+            org.traincontrol.automation.TimetablePath notThere = running.aTrainNotAtItsStart();
 
             assertNull(notThere, "Start Timetable refused the timetable over an entry the railway cannot run, whose"
                 + " train has nowhere on the railway to stand: " + notThere);
@@ -1392,7 +1392,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertTrue(running.moveLocomotive(MOVED, running.getTimetable().get(0).getStart().getName(), false),
                 "precondition: " + MOVED + " not stood where its entry starts");
 
-            org.traincontrol.automation.TimetablePath notThere = TrainControlUI.aTrainNotAtItsStart(running);
+            org.traincontrol.automation.TimetablePath notThere = running.aTrainNotAtItsStart();
 
             assertNull(notThere, "Start Timetable asked where a train stands of an entry past the one the run stops at"
                 + " (RSA10-B2): " + notThere);

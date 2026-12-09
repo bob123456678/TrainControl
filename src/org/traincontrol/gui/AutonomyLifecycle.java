@@ -586,6 +586,46 @@ public final class AutonomyLifecycle
         });
     }
 
+    /** A route's new id into the setup's activation lists, open or on disk; the setup's folder if it kept the old id. */
+    List<String> repairAutonomyRoute(int from, int to)
+    {
+        AutonomySession session = ui.autonomySession;
+        String path = ui.localLayoutPath(), held = ui.heldLayoutFolder();
+        // A folder held at the start (D224) owes it to every configuration, at its read
+        if (session == null && held != null) new AutonomyCompanionStore(new File(held)).lacks(lacking, null, from, to);
+        try
+        {
+            if (session != null && session.exists())
+            {
+                AutonomyCompanionStore store = session.getStore();
+                // An earlier rewrite's miss is said as one, not as this route's (OB-579)
+                if (store.didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING,
+                    "autosetup.log.noteRenewalFailed");
+                boolean named = store.routeRenumbered(from, to);
+                if (!store.routeRenumberedInTheNote(from, to)) ui.getModel().logf(java.util.logging.Level.WARNING,
+                    "autosetup.log.noteRouteRepairFailed", from, to);
+                if (named) store.save();
+            }
+            // No session: the files, without building one (OB-062)
+            if (session == null && path != null && !path.isEmpty())
+            {
+                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to, lacking);
+            }
+        }
+        catch (Exception e)
+        {
+            ui.getModel().log(e);
+            // The files that kept the old id lack the new one: each read takes it, a write of the file clears it, and
+            // the exit writes what is left (OB-579)
+            AutonomyCompanionStore store = session != null ? session.getStore()
+                : new AutonomyCompanionStore(new File(path));
+            store.lacks(lacking, e instanceof AutonomyCompanionStore.NotWritten
+                ? ((AutonomyCompanionStore.NotWritten) e).configurations : store.getUnwritten(), from, to);
+            return Collections.singletonList(new File(path, "config/autonomy").getPath());
+        }
+        return Collections.emptyList();
+    }
+
     /** A locomotive repair in a store's memory: a rename, or a deletion when `to` is null. */
     private static void repairIn(AutonomyCompanionStore store, String from, String to)
     {
@@ -760,7 +800,7 @@ public final class AutonomyLifecycle
         // With the database unsaved, only log: the next start reads the old names, which the setups still have
         if (!databaseSaved)
         {
-            logDroppedAtExit();
+            logDroppedAtExit(Collections.emptyList());
             return;
         }
         Object[] options = {I18n.t("ui.exitSaveRetry"), I18n.t("ui.exitAnyway")};
@@ -780,15 +820,28 @@ public final class AutonomyLifecycle
                 }
             }
             Map<File, String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
-            if (left.isEmpty()) return;
-            // Gone only when every folder lacking is gone: a held file among them keeps the held-file advice
-            boolean gone = AutonomyCompanionStore.layoutsLacking(lacking).stream().noneMatch(File::isDirectory);
-            if (JOptionPane.showOptionDialog(c, DetailsArea.message(I18n.t(gone ? "ui.exitRenamesFolderGone"
-                : "ui.exitRenamesNotWritten"), byFolder(left)),
+            // And the files that kept a route's old id (OB-579), in the same list
+            List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
+            routes.addAll(AutonomyCompanionStore.routesLacking(lacking));
+            if (left.isEmpty() && routes.isEmpty()) return;
+            // Each kind's advice, said once when they share it: gone only when none of its files is there
+            boolean gone = left.keySet().stream().noneMatch(File::exists);
+            boolean idsGone = routes.stream().map(File::new).noneMatch(File::exists);
+            String said = left.isEmpty() ? ""
+                : "  " + I18n.t(gone ? "ui.exitRenamesFolderGone" : "ui.exitRenamesNotWritten");
+            if (!routes.isEmpty() && (left.isEmpty() || gone != idsGone))
+            {
+                said = "  " + I18n.t(idsGone ? "ui.exitFolderGoneThenRetry" : "ui.exitCloseThenRetry") + said;
+            }
+            if (!routes.isEmpty()) said = I18n.t("route.ui.exitIdsNotWritten") + said;
+            List<String> lines = new ArrayList<>(routes);
+            if (!lines.isEmpty() && !left.isEmpty()) lines.add("");
+            lines.addAll(byFolder(left));
+            if (JOptionPane.showOptionDialog(c, DetailsArea.message(said.trim(), lines),
                 I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[0]) == 1)
             {
-                logDroppedAtExit();
+                logDroppedAtExit(routes);
                 return;
             }
         }
@@ -808,9 +861,13 @@ public final class AutonomyLifecycle
         });
         return out;
     }
-    /** Logs the renames still unwritten, with plain spaces so Log Search finds the names. */
-    private void logDroppedAtExit()
+    /** Logs the renames and route ids still unwritten, with plain spaces so Log Search finds the names. */
+    private void logDroppedAtExit(List<String> routes)
     {
+        for (String file : routes)
+        {
+            ui.getModel().logf(java.util.logging.Level.WARNING, "route.log.idsDroppedAtExit", file);
+        }
         List<String> left = new ArrayList<>();
         AutonomyCompanionStore.renamesLacking(lacking, names -> String.join(", ", names))
             .forEach((file, names) -> left.add(file.getPath() + ": " + names));

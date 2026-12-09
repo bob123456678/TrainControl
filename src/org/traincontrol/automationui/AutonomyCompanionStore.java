@@ -62,6 +62,24 @@ public class AutonomyCompanionStore
     public static final String ERROR_NOT_LOCAL = "autosetup.ui.errorAutonomyNeedsLocalLayout";
     public static final String ERROR_NAME_IN_USE = "autosetup.ui.errorNameInUse";
 
+    /**
+     * What to tell somebody whose configuration name the store refused (a name another configuration has, or one saved
+     * in another's file), or `otherwise` for any other failure.
+     */
+    public static String nameRefused(Exception e, String name, String otherwise)
+    {
+        String typed = name == null ? "" : name.trim();
+
+        if (e instanceof NameSharesAFile)
+        {
+            return I18n.f("autosetup.ui.errorNameSharesAFile", typed,
+                ((NameSharesAFile) e).getSharedWith());
+        }
+
+        return ERROR_NAME_IN_USE.equals(e.getMessage())
+            ? I18n.f("autosetup.ui.errorNameInUse", typed) : otherwise;
+    }
+
     /** A name refused because it would be saved in another configuration's file - see `NameSharesAFile`. */
     public static final String ERROR_NAME_SHARES_A_FILE = "autosetup.ui.errorNameSharesAFile";
 
@@ -296,7 +314,7 @@ public class AutonomyCompanionStore
     {
         /** The address on the diagram, counting from 1; 0 while only the square is known. */
         public final int address;
-        public final Accessory.accessoryDecoderType protocol;
+        final Accessory.accessoryDecoderType protocol;
         /** Where it was picked, or null: deleted since, or typed in. */
         public final TileKey square;
 
@@ -308,21 +326,21 @@ public class AutonomyCompanionStore
         }
 
         /** Whether both throw one decoder: by address once both have one, else by square. */
-        public boolean sameDecoder(GuardSignal other)
+        boolean sameDecoder(GuardSignal other)
         {
             if (address > 0 && other.address > 0) return address == other.address && protocol == other.protocol;
             return square != null && square.equals(other.square);
         }
 
         /** The name the running layout commands it by, as accessories are named: "Signal 88", "Signal 88 DCC". */
-        public String accessoryName()
+        String accessoryName()
         {
             return Accessory.accessoryTypeToPrettyString(Accessory.accessoryType.SIGNAL) + " " + address
                 + Accessory.getProtocolStringForName(protocol.name());
         }
 
         /** The same signal picked on another square, or on none. */
-        public GuardSignal at(TileKey to)
+        GuardSignal at(TileKey to)
         {
             return new GuardSignal(address, protocol, to);
         }
@@ -386,23 +404,20 @@ public class AutonomyCompanionStore
     }
 
     /** A station's entry guards (FR-096) or exit guards, by address (FR-326), in pairing order. */
-    public List<GuardSignal> getGuards(TileKey station, boolean entry)
+    List<GuardSignal> getGuards(TileKey station, boolean entry)
     {
         List<GuardSignal> guards = station == null ? null : guards(entry).get(station);
         return guards == null ? new ArrayList<>() : new ArrayList<>(guards);
     }
 
     /** Every station with entry or exit guards, against them; a view that cannot be changed. */
-    public Map<TileKey, List<GuardSignal>> getGuards(boolean entry)
+    Map<TileKey, List<GuardSignal>> getGuards(boolean entry)
     {
         return Collections.unmodifiableMap(guards(entry));
     }
 
-    /**
-     * Replaces a station's entry or exit guards, each decoder once; empty or null unpairs.  Never the station's other
-     * guard: a signal on both lists is thrown red on arrival and then set by the platform's occupancy (the editor says why).
-     */
-    public void setGuards(TileKey station, boolean entry, List<GuardSignal> given)
+    /** Replaces a station's entry or exit guards, each decoder once, never one the other list has; empty or null unpairs. */
+    void setGuards(TileKey station, boolean entry, List<GuardSignal> given)
     {
         if (station == null) return;
         List<GuardSignal> refused = getGuards(station, !entry);
@@ -417,11 +432,8 @@ public class AutonomyCompanionStore
         return entry ? entrySignals : stationSignals;
     }
 
-    /**
-     * Tells the store how a square's signal is found on the diagram, and fills in the address of every guard known by
-     * square alone; a square an older build gave another address gives the guard that address (D382).
-     */
-    public void setSignalLookup(Function<TileKey, GuardSignal> lookup)
+    /** Tells the store how a square's signal is found, and fills in the address of every guard known by square alone. */
+    void setSignalLookup(Function<TileKey, GuardSignal> lookup)
     {
         signalLookup = lookup;
         if (lookup != null) eachGuard(guard -> guard.address <= 0 || guardAt(guard.square).address > 0 ? guardAt(guard.square)
@@ -429,7 +441,7 @@ public class AutonomyCompanionStore
     }
 
     /** Every guard picked on this square takes the signal's new address and protocol (FR-326); true if any did. */
-    public boolean readdressSignal(TileKey square, int address, Accessory.accessoryDecoderType protocol)
+    boolean readdressSignal(TileKey square, int address, Accessory.accessoryDecoderType protocol)
     {
         return eachGuard(guard -> square.equals(guard.square) && (guard.address != address || guard.protocol != protocol)
             ? new GuardSignal(address, protocol, square) : guard);
@@ -762,7 +774,7 @@ public class AutonomyCompanionStore
         if (!exists())
         {
             // A folder that reads with no setup owes it nothing
-            if (isUsable()) lacking.folders.remove(folder());
+            if (isUsable() && new File(layoutFolder, "config").isDirectory()) lacking.folders.remove(folder());
             clear();
             return;
         }
@@ -846,9 +858,20 @@ public class AutonomyCompanionStore
             {
                 for (String[] r : lacking.files.getOrDefault(configurationFile(c.getKey()), Collections.emptyList()))
                 {
-                    repairLocomotiveIn(c.getValue(), r[0], r[1]);
+                    if (r.length > 2) renumberRouteIn(c.getValue(), Integer.parseInt(r[0]), Integer.parseInt(r[1]));
+                    else repairLocomotiveIn(c.getValue(), r[0], r[1]);
                 }
             }
+            // The pre-edit note was out of reach with its folder, so it owes the same, once
+            if (owed != null) rewriteTheUnfinishedEditNote(note ->
+            {
+                for (String[] r : owed)
+                {
+                    if (r.length > 2) renumberRouteInSetup(note, Integer.parseInt(r[0]), Integer.parseInt(r[1]));
+                    else repairLocomotiveInSetup(note, r[0], r[1]);
+                }
+                return true;
+            });
         }
         catch (RuntimeException e)
         {
@@ -913,9 +936,10 @@ public class AutonomyCompanionStore
         return new ArrayList<>(unwritten);
     }
 
-    /** Per configuration file, the locomotive repairs ({from, to}, to null: deleted) a failed save left it lacking, in
-     * order; one per window, shared by its stores, so a load applies them and a write of the file clears them.  Also
-     * the configurations each setup folder held when last read or written, to name when it cannot be reached. */
+    /** Per configuration file, the locomotive repairs ({from, to}, to null: deleted) and route renumbers ({from, to,
+     * ROUTE}) a failed save left it lacking, in order; one per window, shared by its stores, so a load applies them and
+     * a write of the file clears them.  Also the configurations each setup folder held when last read or written, to
+     * name when it cannot be reached. */
     public static final class Lacking
     {
         private final Map<File, List<String[]>> files = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -937,6 +961,34 @@ public class AutonomyCompanionStore
         {
             record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(new String[] {from, to});
         }
+    }
+    /** Notes in `record` that these configurations' files lack a route's new id (OB-579); null: every configuration in
+     * this setup, whose folder cannot be read now. */
+    public void lacks(Lacking record, List<String> configurations, int from, int to)
+    {
+        String[] renumber = {String.valueOf(from), String.valueOf(to), ROUTE};
+        if (configurations == null) record.folders.computeIfAbsent(folder(), k -> new ArrayList<>()).add(renumber);
+        for (String name : configurations == null ? Collections.<String>emptyList() : configurations)
+        {
+            record.files.computeIfAbsent(configurationFile(name), k -> new ArrayList<>()).add(renumber);
+        }
+    }
+    private static final String ROUTE = "route";
+    /** The configuration files, and setup folders, `record` says lack a route's new id. */
+    public static List<String> routesLacking(Lacking record)
+    {
+        List<String> out = new ArrayList<>();
+        for (Map<File, List<String[]>> kind : Arrays.asList(record.files, record.folders))
+        {
+            synchronized (kind)
+            {
+                kind.forEach((file, owed) ->
+                {
+                    if (owed.stream().anyMatch(r -> r.length > 2)) out.add(file.getPath());
+                });
+            }
+        }
+        return out;
     }
     /** Notes in `record` that every configuration in this setup lacks a repair (its folder cannot be read now). */
     public void lacksAll(Lacking record, String from, String to)
@@ -973,7 +1025,8 @@ public class AutonomyCompanionStore
         Map<File, String> out = new LinkedHashMap<>();
         for (Map.Entry<File, List<String[]>> e : all.entrySet())
         {
-            String names = joined.apply(e.getValue().stream().map(r -> r[1]).filter(java.util.Objects::nonNull)
+            String names = joined.apply(e.getValue().stream().filter(r -> r.length == 2).map(r -> r[1])
+                .filter(java.util.Objects::nonNull)
                 .distinct().collect(Collectors.toList()));
             if (!names.isEmpty()) out.put(e.getKey(), names);
         }
@@ -1270,6 +1323,16 @@ public class AutonomyCompanionStore
         return repairOnDisk(layoutFolder, null, store -> store.renamePage(from, to));
     }
 
+    /** A route's new id into a setup nothing has open, after what `lacking` says it lacks (see renamePageOnDisk). */
+    public static boolean renumberRouteOnDisk(File layoutFolder, int from, int to, Lacking lacking) throws IOException
+    {
+        return repairOnDisk(layoutFolder, lacking, store ->
+        {
+            store.routeRenumbered(from, to);
+            store.routeRenumberedInTheNote(from, to);
+        });
+    }
+
     /** Forgets a deleted page in a setup nothing has open (see renamePageOnDisk). */
     public static boolean deletePageOnDisk(File layoutFolder, String page) throws IOException
     {
@@ -1304,8 +1367,9 @@ public class AutonomyCompanionStore
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
-            if (store.isUsable()) store.lacking.folders.remove(store.folder());
-            if (store.isUsable() || held != null && held.isEmpty()) return false;
+            boolean noSetup = new File(layoutFolder, "config").isDirectory();
+            if (noSetup) store.lacking.folders.remove(store.folder());
+            if (noSetup || held != null && held.isEmpty()) return false;
             throw new NotWritten(held != null ? held : Collections.singletonList(layoutFolder.getPath()),
                 new IOException(I18n.t(ERROR_NOT_LOCAL)));
         }
@@ -1377,15 +1441,65 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Whether the last rename or deletion missed the pre-edit note, so a later revert would restore a stale name; no
-     * logger here.
+     * Follows a route's new id into every configuration's activation list (OB-577); the pre-edit note is
+     * `routeRenumberedInTheNote`.
+     *
+     * @return whether a configuration here named the route
      */
-    private volatile boolean noteRepairFailed;
+    public boolean routeRenumbered(int from, int to)
+    {
+        boolean named = false;
+        for (JSONObject configuration : configurations.values()) named |= renumberRouteIn(configuration, from, to);
+        return named;
+    }
 
+    /** The same into the pre-edit note; false only when its rewrite failed, which is left to the caller to say. */
+    public boolean routeRenumberedInTheNote(int from, int to)
+    {
+        return rewroteTheNote(note -> renumberRouteInSetup(note, from, to));
+    }
+
+    /** The same over a setup in snapshotSetup's shape: an editor's Cancel snapshot, the pre-edit note. */
+    public static boolean renumberRouteInSetup(JSONObject setup, int from, int to)
+    {
+        JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");
+        boolean named = false;
+        for (String name : copies == null ? Collections.<String>emptySet() : copies.keySet())
+        {
+            named |= renumberRouteIn(copies.optJSONObject(name), from, to);
+        }
+        return named;
+    }
+
+    /** One list; an entry already naming `to` names a deleted route (the database refused a taken id) and goes. */
+    private static boolean renumberRouteIn(JSONObject configuration, int from, int to)
+    {
+        JSONObject globals = configuration == null ? null : configuration.optJSONObject("globals");
+        JSONArray ids = globals == null ? null : globals.optJSONArray("activateRouteIDs");
+        boolean changed = false;
+        for (int i = ids == null ? -1 : ids.length() - 1; i >= 0; i--)
+        {
+            if (ids.optInt(i, -1) == to) ids.remove(i);
+            else if (ids.optInt(i, -1) == from) ids.put(i, to);
+            else continue;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /**
+     * Whether a rewrite of the pre-edit note failed since it was last asked, so a later revert would restore a stale
+     * name or route id; no logger here.
+     */
+    private final java.util.concurrent.atomic.AtomicBoolean noteRepairFailed =
+        new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Whether the pre-edit note missed a rewrite since the last call, which clears it, so each miss is logged once. */
     public boolean didTheNoteRepairFail()
     {
-        return noteRepairFailed;
+        return noteRepairFailed.getAndSet(false);
     }
+
     /** Follows a locomotive's new name into `config/autonomy/setup-before-edit.json`, so a crash revert keeps it. */
     private void repairTheUnfinishedEditNote(String from, String to)
     {
@@ -1400,14 +1514,20 @@ public class AutonomyCompanionStore
         rewriteTheUnfinishedEditNote(note -> updateRecordInSetup(note, locomotive, key, value));
     }
 
-    /** Applies a change to the pre-edit note, if one reads, and writes it back when the change says it changed. */
+    /** The same as `rewroteTheNote`, its failure recorded for `didTheNoteRepairFail`. */
     void rewriteTheUnfinishedEditNote(Predicate<JSONObject> change)
     {
-        if (!beforeEditFile().isFile()) return;
+        if (!rewroteTheNote(change)) noteRepairFailed.set(true);
+    }
+
+    /** Applies a change to the pre-edit note, if one reads, and writes it back when the change says it changed. */
+    private boolean rewroteTheNote(Predicate<JSONObject> change)
+    {
+        if (!beforeEditFile().isFile()) return true;
 
         JSONObject note = unfinishedEdit();
 
-        if (note == null || !change.test(note)) return;
+        if (note == null || !change.test(note)) return true;
 
         // Serialized BEFORE any stream is opened, as the in-place write below truncates.
         byte[] bytes;
@@ -1418,16 +1538,14 @@ public class AutonomyCompanionStore
         }
         catch (RuntimeException couldNotSerialise)
         {
-            noteRepairFailed = true;
-
-            return;
+            return false;
         }
 
         try
         {
             Util.writeAtomically(beforeEditFile(), out -> out.write(bytes));
 
-            return;
+            return true;
         }
         catch (IOException staged)
         {
@@ -1437,11 +1555,12 @@ public class AutonomyCompanionStore
         try (FileOutputStream out = new FileOutputStream(beforeEditFile()))
         {
             out.write(bytes);
+            return true;
         }
         catch (IOException | RuntimeException couldNotWrite)
         {
-            // Recorded for whoever opened the session; a half-written note fails `unfinishedEdit`'s shape check.
-            noteRepairFailed = true;
+            // A half-written note fails `unfinishedEdit`'s shape check.
+            return false;
         }
     }
 

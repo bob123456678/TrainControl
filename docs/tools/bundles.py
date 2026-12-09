@@ -1,12 +1,12 @@
-"""Edits a message key in all eight bundles (src/org/traincontrol/resources/messages*.properties) at once.
+"""Edits a message key in all nine bundles (src/org/traincontrol/resources/messages*.properties) at once.
 
-    py -3 docs/tools/bundles.py set KEY --en "..." --da "..." --de "..." --es "..." --fr "..." --it "..." --nl "..." --pl "..." [--after KEY]
+    py -3 docs/tools/bundles.py set KEY --en "..." --da "..." --de "..." --es "..." --fr "..." --it "..." --nl "..." --pl "..." --sv "..." [--after KEY]
     py -3 docs/tools/bundles.py remove KEY
     py -3 docs/tools/bundles.py rename OLD NEW
     py -3 docs/tools/bundles.py show KEY
     py -3 docs/tools/bundles.py --selftest
 
-set adds the key or changes its value; it needs all eight languages.  A value is written as given (so \\n stays \\n),
+set adds the key or changes its value; it needs all nine languages.  A value is written as given (so \\n stays \\n),
 except that every non-ASCII character becomes a lowercase \\uXXXX escape and a straight apostrophe becomes \\u2019
 (MessageFormat eats a straight one; core.testMessageBundles refuses it).  A new key goes right after --after KEY, else
 after the last key sharing the longest dotted prefix with it (the end of its group), else at the end of the file.
@@ -15,7 +15,7 @@ line endings and the order of every other line.  --dir names another bundle fold
 """
 import argparse, os, re, shutil, sys, tempfile
 
-LANGS = ['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'pl']
+LANGS = ['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv']
 DIR = os.path.join('src', 'org', 'traincontrol', 'resources')
 
 

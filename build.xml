@@ -755,6 +755,9 @@
         <test-one-class class="testASlowStationCannotHangTheWindow"/>
         <test-one-class class="testStandingRulesForChosenTrains"/>
         <test-one-class class="testAGuardSavedByAddressOpensInAnOlderBuild"/>
+        <test-one-class class="testTheRunDoorsShareOneStart"/>
+        <test-one-class class="testTheAutonomyEditorOpensOnItsPage"/>
+        <test-one-class class="testTheRouteSquaresMenu"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

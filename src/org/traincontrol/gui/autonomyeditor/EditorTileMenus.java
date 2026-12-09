@@ -124,7 +124,7 @@ final class EditorTileMenus
         // Nothing on an ignored square is the user's to set, so it says so rather than offering a menu of no-ops.  EXCEPT BULK
         // TOOLS, which are not about this square: on a page excluded from autonomy every square is ignored, and Clear All
         // Home Locomotives would be unreachable though its subject is not that page.
-        if (editor.isIgnored(tile))
+        if (editor.session.ignores(tile))
         {
             editor.say(editor.hint, I18n.t("autosetup.ui.infoTileIgnored"));
 
@@ -253,7 +253,7 @@ final class EditorTileMenus
                 {
                     final TilePorts.Side arm = arms.get(i);
 
-                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", String.valueOf(arm)),
+                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", AutonomyEditorPanel.compass(arm)),
                         "autosetup.ui.hintArms", (mask & (1 << i)) != 0,
                         on -> editor.setArm(target, arm, on)));
                 }
@@ -279,7 +279,7 @@ final class EditorTileMenus
                     // no font set: submenus inherit the look and feel's, as the editor's own do
                     JMenu branch = new JMenu(
                         I18n.f("autosetup.ui.menuBranch",
-                            String.valueOf(route.getA()), String.valueOf(route.getB())));
+                            AutonomyEditorPanel.compass(route.getA()), AutonomyEditorPanel.compass(route.getB())));
 
                     for (JMenuItem option : editor.directionItems(target, entry.getKey(), route))
                     {
@@ -484,7 +484,7 @@ final class EditorTileMenus
     {
         final TileKey target = editor.leaderOf(tile);
 
-        if (editor.menuOnly || editor.isIgnored(tile) || editor.heldByARun() || editor.pickOrReturnInProgress()
+        if (editor.menuOnly || editor.session.ignores(tile) || editor.heldByARun() || editor.pickOrReturnInProgress()
             || editor.tailPickFor() != null
             || !isPoint(target)) return;
 

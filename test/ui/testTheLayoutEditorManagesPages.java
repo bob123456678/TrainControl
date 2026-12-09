@@ -1356,7 +1356,7 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
 
         try
         {
-            for (String language : new String[] {"en", "da", "de", "es", "fr", "it", "nl", "pl"})
+            for (String language : support.LanguageFit.BUNDLED)
             {
                 I18n.setLocale(new java.util.Locale(language));
 

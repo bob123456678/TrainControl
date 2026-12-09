@@ -8,6 +8,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -33,6 +34,7 @@ final class RunningLayoutSync
         String getActiveDiagramConfiguration();
         org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyBusy();
+        void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
         void setupNewerThanTheRailway(boolean newer);
         Map<String, String[]> whereTheTrainsAre();
     }
@@ -97,6 +99,8 @@ final class RunningLayoutSync
         // the flag.
         try
         {
+            saveTheProgramsWritesFirst();
+
             // Each train under way on the one point it is kept at; a railway at rest keeps none
             Layout folding = this.ui.getModel().getAutoLayout();
 
@@ -119,6 +123,22 @@ final class RunningLayoutSync
         catch (Exception e)
         {
             return e;
+        }
+    }
+
+    /** Saves and builds a program's writes before a fold would undo them; a refused save marks the setup newer. */
+    void saveTheProgramsWritesFirst() throws java.io.IOException
+    {
+        if (!this.ui.autonomySession().holdsAProgramsWrites() || !(this.ui.getModel() instanceof MarklinControlStation))
+            return;
+
+        try
+        {
+            this.ui.noteIfTheSetupWasNotTidied(((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save());
+        }
+        catch (IllegalStateException refused)
+        {
+            this.ui.setupNewerThanTheRailway(true);
         }
     }
 

@@ -10,6 +10,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.AutonomyReport;
 import org.traincontrol.gui.autonomy.FacingPrompt;
 import org.traincontrol.util.I18n;
 
@@ -21,7 +22,6 @@ public final class DiagramTrainKeys
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
-        boolean aRunHoldsTheSetup();
         java.awt.Window dialogParent();
         EditorWindows editorWindows();
         String getActiveDiagramConfiguration();
@@ -145,15 +145,7 @@ public final class DiagramTrainKeys
         if (!cut && !paste && !clear) return false;
 
         // From here the key is ours: say why when refusing, as returning false would hand it to a locomotive button.
-        // A route too (`aRunHoldsTheSetup`): these keys write a placement into the setup.
-        if (ui.aRunHoldsTheSetup())
-        {
-            ui.getModel().log(RunGates.whyTheSetupIsHeld(ui, "layout.warnDiagramKeyWhileBusy"), java.util.logging.Level.WARNING);
-
-            return true;
-        }
-
-        // Nor while an editor holds the setup (OB-076): its Cancel would revert and write back this placement.
+        // Not while an editor holds the setup (OB-076): its Cancel would revert and write back this placement.
         if (!dropping && ui.editorWindows().isLayoutEditorOpen())
         {
             ui.getModel().logf("layout.warnDiagramKeyWhileEditorOpen");
@@ -187,30 +179,46 @@ public final class DiagramTrainKeys
             return true;
         }
 
-        if (paste)
+        if (paste) return place(ui.cutLocomotive != null ? ui.cutLocomotive : ui.getActiveLoc(), aimed, point, false);
+
+        return takeOff(point, aimed, cut, false);
+    }
+
+    /** The diagram's one placement: Control+V, a drag, the right-click Place; `keepHeading` asks no facing (MT-581). */
+    boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)
+    {
+        if (placing == null || ui.refuseWhileARunHoldsTheSetup(ui)) return true;
+
+        // A train is only ever placed at a station (OB-365): said before the facing and tail questions.
+        AutonomySession onto = ui.getAutonomySession();
+
+        if (onto == null || !onto.getStore().isStation(aimed))
         {
-            Locomotive placing = ui.cutLocomotive != null ? ui.cutLocomotive : ui.getActiveLoc();
+            // A dragged train is only offered a station, and never meets a dialog
+            if (dropping) return true;
 
-            // Nothing to put down must not fall through to the button shortcut: the user is pointing at the diagram.
-            if (placing == null) return true;
+            JOptionPane.showMessageDialog(ui.dialogParent(), I18n.t("autolayout.ui.errorTrainOnlyAtStation"));
 
-            // A train is only ever placed at a station (OB-365): said before the facing and tail questions.
-            AutonomySession onto = ui.getAutonomySession();
+            return true;
+        }
 
-            if (onto == null || !onto.getStore().isStation(aimed))
-            {
-                // A dragged train is only offered a station, and never meets a dialog
-                if (dropping) return true;
+        // Asked of the square, not one copy: an empty square may hand back the dead-end copy while another can
+        // depart.  A station no copy can leave is placed on all the same (OB-350).
+        boolean anyWayOut = onto.canDepartFrom(ui.getModel().getAutoLayout(), aimed);
 
-                JOptionPane.showMessageDialog(ui.dialogParent(), I18n.t("autolayout.ui.errorTrainOnlyAtStation"));
+        if (keepHeading)
+        {
+            // Its heading, read before the move, onto the copy facing it where it can leave that way (OB-296), else the
+            // first it can be sent on from; where none can leave, the build's (OB-350).  That copy's facing is recorded.
+            Layout running = ui.getModel().getAutoLayout();
+            Point kept = anyWayOut ? copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed),
+                onto.facingOf(placing.getName(), running), null)) : onto.copyWithNoFacing(aimed, running);
 
-                return true;
-            }
-
-            // Asked of the square, not one copy: an empty square may hand back the dead-end copy while another can
-            // depart.  A station no copy can leave is placed on all the same (OB-350).
-            boolean anyWayOut = onto.canDepartFrom(ui.getModel().getAutoLayout(), aimed);
-
+            point = kept != null ? kept : firstToSendFrom(aimed, point);
+            ui.facingAtTheLanding = anyWayOut ? onto.facingsFor(aimed).get(point.getName()) : null;
+        }
+        else
+        {
             // Where it would end up if it drove there, read before the move takes it off the walk's starting copy.
             ui.facingAtTheLanding = ui.getAutonomySession() == null ? null
                 : ui.getAutonomySession().facingByPath(ui.getModel() == null ? null
@@ -240,95 +248,93 @@ public final class DiagramTrainKeys
             {
                 ui.facingAtTheLanding = ui.cutFacing;
             }
+        }
 
-            // Where its tail is, asked BEFORE anything moves: a dismissed prompt refuses the placement and leaves the
-            // train on the clipboard, unlike the other two nulls `forPlacement` answers.
-            ui.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
-                ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
-                ui.facingAtTheLanding == null ? null : ui.facingAtTheLanding.name(),
-            // The build's sides, which the model reads too (OB-182): the geometric answer names where the neighboring
-            // POINT lies, and a reduced run turns corners.  `Layout.entrySideOf` is what both writes and the walk read.
-                mayTurnHere(aimed) && !dropping, ui.dialogParent(),
-                ui.getAutonomySession() == null ? null : ui.getAutonomySession().unbarredArrivalSides(aimed));
+        // Where its tail is, asked BEFORE anything moves: a dismissed prompt refuses the placement and leaves the
+        // train on the clipboard, unlike the other two nulls `forPlacement` answers.
+        ui.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
+            ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
+            ui.facingAtTheLanding == null ? null : ui.facingAtTheLanding.name(),
+        // The build's sides, which the model reads too (OB-182): the geometric answer names where the neighboring
+        // POINT lies, and a reduced run turns corners.  `Layout.entrySideOf` is what both writes and the walk read.
+            mayTurnHere(aimed) && !dropping, ui.dialogParent(),
+            ui.getAutonomySession() == null ? null : ui.getAutonomySession().unbarredArrivalSides(aimed));
 
-            if (!dropping && ui.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
-                ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
-                mayTurnHere(aimed), ui.getAutonomySession() == null
-                    ? null : ui.getAutonomySession().unbarredArrivalSides(aimed)))
+        if (!dropping && ui.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
+            ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
+            mayTurnHere(aimed), ui.getAutonomySession() == null
+                ? null : ui.getAutonomySession().unbarredArrivalSides(aimed)))
+        {
+            return true;
+        }
+
+        // A second question, the way it points (Adam: "If pasting at a 'may reverse' square, ask what direction
+        // the train should face."): both headings are reachable there.  Asked before the move.
+        ui.facingChosenAtTheLanding = keepHeading ? ui.facingAtTheLanding : null;
+
+        if (mayTurnHere(aimed) && ui.getAutonomySession() != null)
+        {
+            java.util.Collection<TilePorts.Side> canHold = ui.getAutonomySession().facingsFor(aimed).values();
+
+            if (!dropping && !keepHeading && FacingPrompt.wouldAsk(canHold))
             {
-                return true;
+                // Named as the square: a copy's name states a heading, which is what this asks.
+                ui.facingChosenAtTheLanding = FacingPrompt.forPlacement(
+                    canHold, ui.facingAtTheLanding, ui.getAutonomySession().baseNameOf(point.getName()),
+                    ui.dialogParent());
+
+                if (ui.facingChosenAtTheLanding == null) return true;
             }
+        }
 
-            // A second question, the way it points (Adam: "If pasting at a 'may reverse' square, ask what direction
-            // the train should face."): both headings are reachable there.  Asked before the move.
-            ui.facingChosenAtTheLanding = null;
+        // The train goes onto the copy that faces that way (MT-394): direction is which copy a train stands on.  Where
+        // nobody was asked, the heading the rule arrives at (OB-270): `point` is any copy, so the train could stand on
+        // the opposite-facing copy while the setup recorded the walk's heading.  The kept heading's is chosen above.
+        Point facingThatWay = keepHeading ? null : ui.facingChosenAtTheLanding != null
+            ? copyFacing(aimed, ui.facingChosenAtTheLanding) : !anyWayOut
+            ? ui.getAutonomySession().copyWithNoFacing(aimed, ui.getModel().getAutoLayout())
+            : copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed), ui.facingAtTheLanding, null));
 
-            if (mayTurnHere(aimed) && ui.getAutonomySession() != null)
-            {
-                java.util.Collection<TilePorts.Side> canHold = ui.getAutonomySession().facingsFor(aimed).values();
+        if (facingThatWay != null) point = facingThatWay;
 
-                if (!dropping && FacingPrompt.wouldAsk(canHold))
-                {
-                    // Named as the square: a copy's name states a heading, which is what this asks.
-                    ui.facingChosenAtTheLanding = FacingPrompt.forPlacement(
-                        canHold, ui.facingAtTheLanding, ui.getAutonomySession().baseNameOf(point.getName()),
-                        ui.dialogParent());
+        // The railway's answer decides here too: `isAutonomyBusy()` does not catch a target that is not a
+        // destination, and the clipboard was cleared for a move that did not happen.  What the train had on the
+        // railway, before this paste moves it: the tail question's keep-or-drop is decided from these.
+        Point wasOn = null;
 
-                    if (ui.facingChosenAtTheLanding == null) return true;
-                }
-            }
+        for (Point each : ui.getModel().getAutoLayout().getPoints())
+        {
+            if (each.getCurrentLocomotive() == placing) wasOn = each;
+        }
 
-            // The train goes onto the copy that faces that way (MT-394): direction is which copy a train stands on.
-            if (ui.facingChosenAtTheLanding != null)
-            {
-                Point facingThatWay = copyFacing(aimed, ui.facingChosenAtTheLanding);
+        ui.roadBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedAlong();
+        ui.sideBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedFrom();
+        ui.squareBeforeTheLanding = wasOn == null || ui.getAutonomySession() == null
+            || ui.getAutonomySession().getStationIndex() == null
+            ? null : ui.getAutonomySession().getStationIndex().squareOf(wasOn);
 
-                if (facingThatWay != null) point = facingThatWay;
-            }
-            else
-            {
-                // Where nobody was asked, the heading the rule arrives at (OB-270): `point` is any copy, so the
-                // train could stand on the opposite-facing copy while the setup recorded the walk's heading.
-                TilePorts.Side intended =
-                    AutonomySession.facingAfterAPaste(
-                        placeableFacings(aimed), ui.facingAtTheLanding, point.getName());
+        if (!ui.getModel().getAutoLayout().moveLocomotive(placing.getName(), point.getName(), false, true))
+        {
+            // The clipboard still holds it, so the next square accepts the same paste.
+            return true;
+        }
 
-                Point facingThatWay = !anyWayOut
-                    ? ui.getAutonomySession().copyWithNoFacing(aimed, ui.getModel().getAutoLayout())
-                    : copyFacing(aimed, intended);
-
-                if (facingThatWay != null) point = facingThatWay;
-            }
-
-            // The railway's answer decides here too: `isAutonomyBusy()` does not catch a target that is not a
-            // destination, and the clipboard was cleared for a move that did not happen.  What the train had on the
-            // railway, before this paste moves it: the tail question's keep-or-drop is decided from these.
-            Point wasOn = null;
-
-            for (Point each : ui.getModel().getAutoLayout().getPoints())
-            {
-                if (each.getCurrentLocomotive() == placing) wasOn = each;
-            }
-
-            ui.roadBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedAlong();
-            ui.sideBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedFrom();
-            ui.squareBeforeTheLanding = wasOn == null || ui.getAutonomySession() == null
-                || ui.getAutonomySession().getStationIndex() == null
-                ? null : ui.getAutonomySession().getStationIndex().squareOf(wasOn);
-
-            if (!ui.getModel().getAutoLayout().moveLocomotive(placing.getName(), point.getName(), false, true))
-            {
-                // The clipboard still holds it, so the next square accepts the same paste.
-                return true;
-            }
-
+        if (!keepHeading)
+        {
             ui.cutLocomotive = null;
-
             ui.cutFacing = null;
-
             ui.cutFrom = null;
         }
-        else
+
+        return remembered(point, aimed, keepHeading);
+    }
+
+    /** The diagram's one take-off (FR-331); `cut` keeps the train for Control+V, `byMenu` shows what the save did. */
+    boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)
+    {
+        if (ui.refuseWhileARunHoldsTheSetup(ui)) return true;
+
+        if (!byMenu)
         {
             // Remembered before the move, which clears the square.
             ui.cutLocomotive = cut ? point.getCurrentLocomotive() : null;
@@ -347,17 +353,44 @@ public final class DiagramTrainKeys
             // it leaves no heading behind, and a leftover value would be read as this placement's.
             ui.facingAtTheLanding = null;
             ui.tailAtTheLanding = null;
-
-            ui.getModel().getAutoLayout().moveLocomotive(null, point.getName(), true);
         }
 
-        // Into the setup too, against the square aimed at, since the setup records trains against sensors.
-        rememberPlacement(point, aimed);
+        if (!ui.getModel().getAutoLayout().moveLocomotive(null, point.getName(), true)) return true;
+
+        return remembered(point, aimed, byMenu);
+    }
+
+    /** Writes the square into the setup, saved, and redraws; `byMenu` shows what the save did, else it is logged. */
+    private boolean remembered(Point point, TileGraph.TileKey aimed, boolean byMenu)
+    {
+        rememberPlacement(point, aimed, byMenu);
 
         ui.updateVisiblePoints();
         ui.repaintAutoLocList(false);
 
         return true;
+    }
+
+    /** The first copy of a square a train can leave and be sent on from, else one it can only leave, else `point`. */
+    private Point firstToSendFrom(TileGraph.TileKey square, Point point)
+    {
+        Layout running = ui.getModel().getAutoLayout();
+        Point stranded = null;
+        Point any = null;
+
+        for (String name : placeableFacings(square).keySet())
+        {
+            Point copy = running.getPoint(name);
+            boolean sent = running.canReachAnyDestination(copy);
+
+            if (sent && copy.isDestination()) return copy;
+
+            if (stranded == null && !sent) stranded = copy;
+
+            if (any == null) any = copy;
+        }
+
+        return stranded != null ? stranded : any != null ? any : point;
     }
 
     /**
@@ -492,12 +525,15 @@ public final class DiagramTrainKeys
      * Writes a square's occupant into the autonomy setup, after the layout has been changed.
      */
 
-    private void rememberPlacement(Point point,
-        TileGraph.TileKey tile)
+    private void rememberPlacement(Point point, TileGraph.TileKey tile, boolean byMenu)
     {
         AutonomySession session = ui.getAutonomySession();
 
         if (session == null) return;
+
+        // What the saves did: shown by the menu's doors, logged by the keys', which fire constantly
+        java.util.function.Consumer<org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation> report =
+            byMenu ? saved -> AutonomyReport.show(ui.dialogParent(), saved) : ui::noteIfTheSetupWasNotTidied;
 
         boolean setupStands = true;
 
@@ -525,9 +561,14 @@ public final class DiagramTrainKeys
                 : AutonomySession.facingAfterAPaste(
                     placeableFacings(tile), facingFound, point.getName()));
 
+            // What the save before the tail question reconciled is said once it is answered (OB-305)
+            final org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation[] early = {null};
+
             setupStands = TailCrossedPrompt.recordTheTail(session, tile, ui.getModel().getAutoLayout(),
                 point, tail, point.getCurrentLocomotive().getName(), roadBefore, sameSquareAsBefore, sideBefore, ui,
-                ui, ui::noteIfTheSetupWasNotTidied);
+                ui, saved -> early[0] = saved);
+
+            report.accept(early[0]);
         }
 
         // Not a setup the window has let go: one replaced in the wait was written by the reset that replaced it, and
@@ -536,7 +577,7 @@ public final class DiagramTrainKeys
 
         try
         {
-            ui.noteIfTheSetupWasNotTidied(session.save());
+            report.accept(session.save());
         }
         catch (java.io.IOException e)
         {

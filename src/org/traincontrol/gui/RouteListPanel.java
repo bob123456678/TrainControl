@@ -282,56 +282,57 @@ public final class RouteListPanel
      */
     public void editRoute(String routeName)
     {
-        new Thread(()->
-        {  
-            Route asked = routeName == null ? null : this.ui.getModel().getRoute(routeName);
-
+        new Thread(() ->
+        {
             // Looked up once: testing one lookup and dereferencing a second let a route deleted between the two throw
             // on a worker.
-            if (asked != null)
-            {
-                {
-                    Route currentRoute = asked;
-                    
-                    // Realized on the EDT: the model lookups and toCSV stay off it, but constructing, packing and
-                    // showing a JFrame is not thread safe, and the command-capture path writes this window's document
-                    // from the EDT while it is still being built.
-                    final String title = I18n.f(
-                        "route.ui.dialogEditRouteWithId",
-                        routeName,
-                        currentRoute.getId()
-                    );
+            Route asked = routeName == null ? null : this.ui.getModel().getRoute(routeName);
 
-                    SwingUtilities.invokeLater(() ->
-                    {
-            // Checked on the EDT, immediately before constructing, so the two cannot be separated: with the check on
-            // the worker and the construction posted, two quick clicks both saw a null field and opened two editors,
-            // with captured commands going to the one assigned last.
-                        if (this.ui.routeEditor != null && this.ui.routeEditor.isVisible())
-                        {
-                            JOptionPane.showMessageDialog(
-                                this.ui,
-                                I18n.t("route.ui.errorOnlyOneRouteEditorAllowed")
-                            );
-
-                            this.ui.routeEditor.requestFocus();
-                            this.ui.routeEditor.toFront();
-
-                            return;
-                        }
-
-                        // The route itself, rather than its name to look up again: this window is handed what it is to
-                        // show, which makes its read-only behavior testable without a control station on the network.
-                        this.ui.routeEditor = new RouteEditorWindow(this.ui, routeName, currentRoute);
-
-                        // Not over a locked route's own title: a route from the Central Station opens with every
-                        // control grayed and its title is the only thing that says why.
-                        if (!this.ui.routeEditor.isLocked()) this.ui.routeEditor.setTitle(title);
-                        this.ui.routeEditor.setVisible(true);
-                    });
-                }
-            }
+            if (asked != null) openEditor(routeName, asked, I18n.f("route.ui.dialogEditRouteWithId", routeName,
+                asked.getId()));
         }).start();
+    }
+
+    /** Add Route and Routes > New Route...: the route editor on a new route, offered the first free "Route n". */
+    void addRoute()
+    {
+        new Thread(() ->
+        {
+            String proposedName = I18n.t("route.ui.route") + " %s";
+            int i = 1;
+
+            while (this.ui.getModel().getRoute(String.format(proposedName, i)) != null) i++;
+
+            openEditor(String.format(proposedName, i), null, I18n.t("route.ui.dialogAddNewRoute"));
+        }).start();
+    }
+
+    /** The route editor's one opener, on the EDT where a JFrame is built; `route` null is a new one, offered `name`. */
+    private void openEditor(String name, Route route, String title)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            // One at a time, asked right before constructing: asked on a worker, two quick clicks opened two
+            if (this.ui.routeEditor != null && this.ui.routeEditor.isVisible())
+            {
+                JOptionPane.showMessageDialog(this.ui, I18n.t("route.ui.errorOnlyOneRouteEditorAllowed"));
+
+                this.ui.routeEditor.requestFocus();
+                this.ui.routeEditor.toFront();
+
+                return;
+            }
+
+            // The route itself, not its name to look up again: its read-only behavior is testable without a station.
+            this.ui.routeEditor = new RouteEditorWindow(this.ui, route == null ? null : name, route);
+
+            // Offered, not imposed: ordinary text in the box; Save refuses an empty name.
+            if (route == null) this.ui.routeEditor.proposeName(name);
+
+            // Not over a locked route's own title: a Central Station route opens grayed and its title says why.
+            if (!this.ui.routeEditor.isLocked()) this.ui.routeEditor.setTitle(title);
+            this.ui.routeEditor.setVisible(true);
+        });
     }
 
     /**
@@ -452,7 +453,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.deleteRoute`'s body. */
-    public void deleteRoute(String routeName)
+    void deleteRoute(String routeName)
     {
         Route route = this.ui.getModel().getRoute(routeName);
         
@@ -504,7 +505,7 @@ public final class RouteListPanel
     }
 
     /** Prompts for a new route ID; the model refuses one already taken, and a non-numeric answer is said as such. */
-    public void changeRouteId(String routeName)
+    void changeRouteId(String routeName)
     {        
         try
         {
@@ -558,7 +559,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.getRouteAtCursor`'s body. */
-    public Route getRouteAtCursor(MouseEvent evt)
+    Route getRouteAtCursor(MouseEvent evt)
     {
         try
         {
@@ -573,7 +574,7 @@ public final class RouteListPanel
     }
 
     /** `TrainControlUI.enableOrDisableRoute`'s body. */
-    public void enableOrDisableRoute(String routeName, boolean enable)
+    void enableOrDisableRoute(String routeName, boolean enable)
     {
         new Thread(() ->
         {

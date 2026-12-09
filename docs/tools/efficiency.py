@@ -41,7 +41,7 @@ LEDGER = "docs/reviews/efficiency.md"
 TRACKER = "docs/manual-tests/triage.db"
 ITEM = re.compile(r"\b(OB|FR)-(\d+)\b")
 TESTS_ITEM = re.compile(r"tests?:", re.I)
-TAG = re.compile(r"^v(\d+)_(\d+)_(\d+)$")
+TAG = re.compile(r"^v(\d+)_(\d+)_(\d+)[a-z]?$")  # a re-cut release may carry a letter: v3_1_6a
 WORKTREE = re.compile(r"[\\/]scratchpad[\\/]+w-[^\\/\"]+", re.I)
 SCRATCH = re.compile(r"((?:[a-z]:)?[\\/][^\"*?<>|\s]*?[\\/]scratchpad)[\\/]+w-", re.I)
 

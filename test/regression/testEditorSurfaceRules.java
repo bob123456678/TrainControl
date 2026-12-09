@@ -153,18 +153,18 @@ public class testEditorSurfaceRules
         // convention twenty lines down: "adding a writer means saying here which file it is in and why
         // it is allowed to be a second one".  A THIRD write still fails, and the message says what to
         // ask about it.
-        // FOUR OVER THE PROGRAM: the editor's two, the diagram's placeFacing and the window's rememberPlacement.
+        // THREE OVER THE PROGRAM: the editor's two and the track diagram's rememberPlacement, its one placement (FR-331).
         // Adam: "there needs to be parity across the board."
-        assertEquals(writes, 4,
-            "the facing is written from " + writes + " places in the program. Four are known.  Two are the "
+        assertEquals(writes, 3,
+            "the facing is written from " + writes + " places in the program. Three are known.  Two are the "
             + "autonomy editor's: `chooseFacing` in EditorTileMenus, the door of its menu and the train window (which moves"
             + " the railway too, SPEC-B4) and "
             + "AutonomyEditorPanel.placeLocomotive - the "
             + "add-to-autonomy door, which was the LAST one recording who without which way "
             + "(CONF-B2), and the worst of them, because placeLocomotive does not clear the facing on "
             + "the non-null path and so left the previous occupant's direction attached to the "
-            + "arriving train.  Two are the doors the list below names by file: "
-            + "the track diagram's placeFacing and the window's rememberPlacement.  A fifth is either a second "
+            + "arriving train.  The third is the track diagram's rememberPlacement, behind its right-click Place, "
+            + "Control+V and the editor's drag (FR-331).  A fourth is either a second "
             + "copy of the menu - which is how OB-039 "
             + "survived being fixed, the redraw going on the copy somebody is looking at while the "
             + "other keeps the bug - or a door writing its own facing again (REG8-B2)");
@@ -175,7 +175,6 @@ public class testEditorSurfaceRules
         {
             "    void chooseFacing(final TileKey target,",
             "    void placeLocomotive(TileKey tile, String name)",
-            "private void placeFacing(String locName, String pointName,",
             "private void rememberPlacement(org.traincontrol.automation.Point point,",
         };
 
@@ -192,18 +191,17 @@ public class testEditorSurfaceRules
             if (here != 1) misplaced.add(writer + " writes it " + here + " times");
         }
 
-        if (writes != named) misplaced.add((writes - named) + " writes outside those four");
+        if (writes != named) misplaced.add((writes - named) + " writes outside those three");
 
         assertEquals(misplaced, new ArrayList<String>(),
-            "the facing is not written once by each of the four doors known to write it: " + misplaced + ".  A door"
+            "the facing is not written once by each of the three doors known to write it: " + misplaced + ".  A door"
             + " that stopped is a placement recorded without which way, and a write somewhere new is a second copy of"
             + " the menu - how OB-039 survived being fixed - or a door writing its own facing again (REG8-B2)");
 
         // And project-wide, as a named LIST rather than a count, following testStuckTrainAdvisory: a list says what
         // is wrong, and adding a writer means saying here which file it is in and why it is allowed to be a second one.
         assertEquals(filesWriting("setFacing("),
-            Arrays.asList("AutonomyEditorPanel.java", "AutonomySession.java", "DiagramAutonomyContextMenu.java",
-                "DiagramTrainKeys.java",
+            Arrays.asList("AutonomyEditorPanel.java", "AutonomySession.java", "DiagramTrainKeys.java",
                 // RunningLayoutSync records the facing of a train the rebuild could not put back
                 // (`recordTheTrainsNotPutBack`), and the put-back tells the diagram after.
                 "RunningLayoutSync.java",
@@ -402,15 +400,21 @@ public class testEditorSurfaceRules
     /**
      * Renaming a station does not re-place its label (MT-116).  `AutonomySession.placeCaption` MOVES a caption the
      * station already has, which is wrong as a side effect of a rename, so the rename path must ask whether the station
-     * is labeled already before placing anything.
+     * is labeled already before placing anything, itself or through the shared `AutonomySession.lacksACaption`.
+     *
+     * MUTATION: in `AutonomyEditorPanel.captionIfNone`, place the label without asking `lacksACaption` first.
      */
     @Test
     public void testARenameOnlyLabelsAStationThatHasNoLabel() throws Exception
     {
         // Every line of the program's code, so a rename door in another file is asked as well
-        String[] lines = SourceOf.allCode().split("\n");
+        String code = SourceOf.allCode();
+        String[] lines = code.split("\n");
+        int rule = code.indexOf("boolean lacksACaption(");
+        boolean ruleAsks = rule >= 0 && code.substring(rule, Math.min(code.length(), rule + 200)).contains(
+            "getLabelledStationTiles");
 
-        // Every place that names a square and then labels it - there are two.
+        // The one place that names a square and labels it, `applyName`, which every naming door calls (OB-578).
         int renames = 0;
 
         for (int i = 0; i < lines.length; i++)
@@ -428,16 +432,15 @@ public class testEditorSurfaceRules
 
             if (!after.contains("placeLabelFor(")) continue;
 
-            assertTrue(after.contains("getLabelledStationTiles"),
+            assertTrue(after.contains("getLabelledStationTiles") || ruleAsks && after.contains("lacksACaption("),
                 "the rename at \"" + lines[i].trim() + "\" places a label without first asking whether the "
                 + "station already has one. placeCaption MOVES an existing caption, so that turns "
                 + "every rename into a move and the label wanders between neighbouring squares "
                 + "(MT-116)");
         }
 
-        assertTrue(renames >= 2,
-            "expected both rename paths - the single prompt and the naming walk - and found "
-            + renames + ". If one was removed, this test should be updated rather than made to pass");
+        assertEquals(renames, 1, "expected the one rename path, `applyName`, that every door naming a square calls"
+            + " (OB-578), and found " + renames + ". A second door that names a square goes through it");
     }
 
     /**
@@ -1094,14 +1097,15 @@ public class testEditorSurfaceRules
      * The home picker offers the train in your hand AND the one on the platform.  Adam: *"in the home locomotive
      * assignment box, 'use current' should be the train currently parked at the station.  Rename the current behavior
      * to 'use active', and add a second button for 'use current' if a train is parked there."*  Each only when its
-     * locomotive is in the list, not twice for one train.  Source-level: the picker is modal.
+     * locomotive is in the list, not twice for one train (`LocomotivePicker.shortcut`, held by the unit
+     * `testLocomotivePicker.testShortcutsAnswerARowAtOnce`).  Source-level: the picker is modal.
      *
-     * MUTATION: dropping the `names.contains` guard on either button; dropping `!useActive.equals(useParked)`.
+     * MUTATION: drop either `.shortcut(` from `promptHome`, or ask it nothing about the parked train.
      */
     @Test
     public void testTheHomePickerOffersBothTrains() throws Exception
     {
-        String picker = codeOf("static String pickLocomotive(java.awt.Component owner,");
+        String picker = codeOf("    void promptHome(TileKey tile)");
 
         assertTrue(picker.contains("btnUseParkedLocomotive"),
             "the picker offers no way to choose the train parked at the station, which is the button"
@@ -1115,21 +1119,14 @@ public class testEditorSurfaceRules
             "the old \"use current\" label is still used for the ACTIVE locomotive, which is the"
             + " naming Adam asked to have corrected - current is the train on the platform");
 
-        // NEITHER BUTTON CAN PICK WHAT THE LIST WOULD REFUSE.
-        assertTrue(picker.contains("useParked != null && names.contains(useParked)"),
-            "the parked shortcut is offered without checking the list contains that locomotive, so it"
-            + " can choose something the picker itself refuses");
-
-        assertTrue(picker.contains("useActive != null && names.contains(useActive)"),
-            "the active shortcut lost the list check it has always had");
-
-        // AND NOT TWICE FOR ONE TRAIN.
-        assertTrue(picker.contains("!useActive.equals(useParked)"),
-            "driving the locomotive you are standing at offers two buttons that do the same thing,"
-            + " which is the ordinary case rather than an edge one");
+        // BOTH ARE SHORTCUTS OF THE ONE PICKER, which offers a shortcut only for a row, once per train.
+        assertTrue(picker.contains(".shortcut(I18n.f(\"autosetup.ui.btnUseParkedLocomotive\", parked), parked)")
+            && picker.contains(".shortcut(I18n.f(\"autosetup.ui.btnUseActiveLocomotive\", driving), driving)"),
+            "the home picker's buttons are no longer the picker's shortcuts, which offer only a train in the list and"
+            + " one button for the train both driven and parked");
 
         // THE HOME DOOR SUPPLIES BOTH.
-        String home = codeOf("    void promptHome(TileKey tile)");
+        String home = picker;
 
         assertTrue(home.contains("locomotiveAt(tile)"),
             "the home dialog does not ask what is parked at this square, so its new button can never"
@@ -1632,7 +1629,7 @@ public class testEditorSurfaceRules
     public void testADismissedArrivalQuestionPlacesNothing() throws Exception
     {
         // Renamed, `SourceOf.declaration` fails: point it at whatever handles a paste onto the diagram
-        String drop = codeOf("    boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)");
+        String drop = codeOf("boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)");
 
         int asked = drop.indexOf("ArrivalSidePrompt.forPlacement(");
         int moved = drop.indexOf("moveLocomotive(placing.getName()");
@@ -3503,9 +3500,8 @@ public class testEditorSurfaceRules
      * Adam: *"yes, this greyout should appear at idle and be regenerated if a placement or
      * train/track length is changed."*
      *
-     * Two gestures are driven in `ui.testTheGreyAppearsAtIdleToo`; the third, `promptTrainLength`, opens a modal, so
-     * its second half is `applyTrainLength`, driven there.  The call is read here, and the fence too, so a merge
-     * cannot bring it back.
+     * Two gestures are driven in `ui.testTheGreyAppearsAtIdleToo`; the third, a train's length, is `applyTrainLength`,
+     * driven there.  Its call is read here, and the fence too, so a merge cannot bring it back.
      */
     @Test
     public void testEveryDoorThatChangesWhatIsBlockedTellsTheDiagram() throws Exception
@@ -3527,21 +3523,8 @@ public class testEditorSurfaceRules
             + " this returns, with no rebuild to tell the drawing.  Adam: \"be regenerated if a"
             + " placement or train/track length is changed\"");
 
-        // AND THE DIALOG STILL GOES THROUGH IT, which is the half the behavioral test cannot see.
-        String prompt = codeOf("public void promptTrainLength(Locomotive l, MouseEvent evt)");
-
-        assertTrue(prompt.contains("applyTrainLength("),
-            "the train-length dialog no longer ends in applyTrainLength.  Everything that has to"
-            + " happen once a length is chosen lives there - the findings, the log line and the grey -"
-            + " and a door that writes the number itself gets none of it while every test of"
-            + " applyTrainLength goes on passing");
-
-        assertFalse(prompt.contains("l.setTrainLength("),
-            "promptTrainLength writes the length itself as well as calling applyTrainLength, which is"
-            + " two doors onto one field again - the shape MT-246 and OB-039 were both filed for");
-
         // AND THE PLACEMENT DOORS, which reach the marks through updateVisiblePoints.
-        String gesture = codeOf("    boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)");
+        String gesture = codeOf("private boolean remembered(Point point, TileGraph.TileKey aimed, boolean byMenu)");
 
         assertTrue(gesture.contains("ui.updateVisiblePoints();"),
             "the diagram's Control+X / Control+V / Delete door no longer refreshes the marks, so a"

@@ -219,7 +219,7 @@ public class testWhereHisTrainsMayBeSent
 
         // AND THE SETUP'S TIDY REPORT: the viewer panel is built and never shown, so a report
         // parented on it belonged to the hidden frame too.
-        assertTrue(SourceOf.allCode().contains("AutonomyReport.show(ui, session().save())"), "the setup's tidy report is not parented on"
+        assertTrue(SourceOf.allCode().contains("AutonomyReport.show(ui, report)"), "the setup's tidy report is not parented on"
             + " the main window (IND9X-C4, RLU3-C3)");
 
         assertTrue(onAMenu.isEmpty(), "a message on a right-click menu belongs to the menu, which has left its window by"

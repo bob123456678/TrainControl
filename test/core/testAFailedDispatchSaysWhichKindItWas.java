@@ -180,7 +180,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run over a run is refused in the railway itself: a second Start, or a timetable, starts no second thread per
      * train and says to wait.
      *
-     * MUTATION: in `Layout.claimRun`, take out the `return false`.
+     * MUTATION: in `Layout.claimTheRun`, take out the `return 0`.
      */
     @Test
     public void testARunOverARunIsRefused() throws Exception
@@ -210,7 +210,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run claimed and then stopped, before its thread gets going, starts nothing: Graceful Stop is offered from the
      * claim on, and a stop pressed then counts, for full autonomy and for a timetable alike.
      *
-     * MUTATION: in `Layout.takeTheClaim`, `return this.running;` to `return true;`.  And: in
+     * MUTATION: in `Layout.takeTheClaim`, take out `this.running && `.  And: in
      * `Layout.executeTimetableInternal`, take out the `stopLocomotives()` for no entry.
      */
     @Test
@@ -222,16 +222,18 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         layout.setTimetable(new ArrayList<>(Collections.singletonList(new TimetablePath(train, path, 0))));
 
-        assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed");
+        int claim = layout.claimTheRun(false);
+        assertTrue(claim > 0, "precondition: the railway could not be claimed");
         layout.stopLocomotives();
-        layout.runLocomotives();
+        layout.runLocomotives(claim);
 
         assertFalse(LOGGED.contains(I18n.f("autolayout.infoAutonomousLocomotiveStarted", train.getName())),
             "a run stopped after its claim started its trains: " + tail());
 
-        assertTrue(layout.claimRun(false), "precondition: the railway could not be claimed again");
+        claim = layout.claimTheRun(false);
+        assertTrue(claim > 0, "precondition: the railway could not be claimed again");
         layout.stopLocomotives();
-        layout.executeTimetable();
+        layout.executeTimetable(layout.stopsOrdered(), layout.gracefulStops(), claim);
 
         assertFalse(LOGGED.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 1)),
             "a timetable stopped after its claim started: " + tail());
@@ -245,10 +247,38 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A claim's number runs one run: once taken up, the same number starts nothing more (OB-576).
+     *
+     * MUTATION: in `Layout.takeTheClaim`, take out `if (now && claim != 0) this.claims++;`.
+     */
+    @Test
+    public void testAClaimIsTakenUpOnce() throws Exception
+    {
+        Layout layout = aRailwayGoingNowhere("TO", 1466);
+        String started = I18n.f("autolayout.infoAutonomousLocomotiveStarted",
+            layout.getLocomotivesToRun().iterator().next().getName());
+
+        try
+        {
+            int claim = layout.claimTheRun(false);
+            layout.runLocomotives(claim);
+            assertTrue(LOGGED.contains(started), "precondition: the claimed run started nothing: " + tail());
+
+            LOGGED.clear();
+            layout.runLocomotives(claim);
+            assertFalse(LOGGED.contains(started), "one claim started its trains twice: " + tail());
+        }
+        finally
+        {
+            layout.stopLocomotives();
+        }
+    }
+
+    /**
      * No run starts while Return Home plans: its claim holds the railway from the press, so a Start, or a timetable
      * with no door, that passed the window's busy check meanwhile is refused.
      *
-     * MUTATION: in `Layout.claimRun`, take out `|| this.stagingInProgress && !staging`.
+     * MUTATION: in `Layout.claimTheRun`, take out `|| this.stagingInProgress && !staging`.
      */
     @Test
     public void testNoRunStartsWhileReturnHomePlans() throws Exception
@@ -257,8 +287,8 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         try
         {
-            assertTrue(layout.claimRun(true), "precondition: Return Home could not claim the railway");
-            assertFalse(layout.claimRun(false), "Start claimed the railway while Return Home planned");
+            assertTrue(layout.claimTheRun(true) != 0, "precondition: Return Home could not claim the railway");
+            assertFalse(layout.claimTheRun(false) != 0, "Start claimed the railway while Return Home planned");
             layout.runLocomotives();
             assertFalse(layout.isAutoRunning(), "a run started while Return Home planned: " + tail());
         }

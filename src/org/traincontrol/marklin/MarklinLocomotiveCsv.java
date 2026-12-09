@@ -816,7 +816,7 @@ public final class MarklinLocomotiveCsv
     {
         MULTI_UNIT_LABELS.add("multi_unit");
 
-        for (String language : new String[] {"", "da", "de", "es", "fr", "it", "nl", "pl"})
+        for (String language : new String[] {"", "da", "de", "es", "fr", "it", "nl", "pl", "sv"})
         {
             ResourceBundle bundle = ResourceBundle.getBundle("org.traincontrol.resources.messages",
                 language.isEmpty() ? Locale.ROOT : new Locale(language));

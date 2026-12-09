@@ -1540,7 +1540,11 @@ public class Layout
     /** Journeys dispatched before this stop count are ended (`endTheStoppedJourneys`). */
     private volatile int stopsEnded;
     /** Thrown to leave through executePath's cleanup. */
-    private static final class JourneyEnded extends RuntimeException
+    private static class JourneyEnded extends RuntimeException
+    {
+    }
+    /** A journey `endTheRunNow` ended while its train stood: its timetable entry runs again on a resume. */
+    private static final class JourneyNeverSetOff extends JourneyEnded
     {
     }
 
@@ -1550,12 +1554,33 @@ public class Layout
         this.stopsEnded = this.stopsOrdered.get();
         Locomotive.wakeEveryWait();
     }
-    /** A journey's sensor wait, given up on a retired railway or an ended stop; the latter leaves by JourneyEnded. */
-    private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch)
+    /** Journeys dispatched before this stop count are taken to their destinations unseen (`endTheRunNow`). */
+    private volatile int stopsArrived;
+    /** The power's epoch when `endTheRunNow` ran: a journey whose speed went out at it never set off. */
+    private volatile int epochAtEnd;
+    /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
+    public void endTheRunNow()
     {
+        if (this.control.getPowerState())
+        {
+            this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runNotEndedPowerOn");
+            return;
+        }
+        stopEveryTrainWhereItIs();
+        this.epochAtEnd = this.control.getPowerEpoch();
+        this.stopsArrived = this.stopsOrdered.get();
+        Locomotive.wakeEveryWait();
+        this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
+    }
+    /** A sensor wait: given up on a retired railway or an ended stop; after `endTheRunNow`, answered once set off. */
+    private void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt)
+    {
+        this.updatePendingS88(loc, s88);
         loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
-            () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded);
+            () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded || stopsAtDispatch < this.stopsArrived);
         if (stopsAtDispatch < this.stopsEnded) throw new JourneyEnded();
+        if (stopsAtDispatch < this.stopsArrived && (setOffAt < 0 || setOffAt == this.epochAtEnd))
+            throw new JourneyNeverSetOff();
     }
 
     /**
@@ -1827,36 +1852,40 @@ public class Layout
         return (least + Math.round(Math.random() * (most - least))) * 1000L;
     }
     
-    /** A door's claim (claimRun) no run has taken up yet; guarded by stopLock. */
-    private boolean claimed;
+    /** Run claims made and taken up (a take-up uses one up, so one claim runs once); guarded by stopLock. */
+    private int claims;
 
     /**
-     * Claims the railway in one step: false while a run, a train or (unless `staging`) a staging flow holds it.  A run's
-     * claim sets `running`, so a graceful stop counts from then on; a staging flow claims to plan, then its run.
+     * Claims the railway in one step: 0 while a run, a train or (unless `staging`) a staging flow holds it.  A run's
+     * claim sets `running`, so a graceful stop counts from then on, and is numbered for the door's run to take up
+     * (OB-576); a staging flow claims to plan (-1), then its run.
      */
-    public boolean claimRun(boolean staging)
+    public int claimTheRun(boolean staging)
     {
         synchronized (this.stopLock)
         {
-            if (this.isRunning() || this.stagingInProgress && !staging) return false;
-            if (staging && !this.stagingInProgress) this.stagingInProgress = true;
-            else this.running = this.claimed = true;
-            return true;
+            if (this.isRunning() || this.stagingInProgress && !staging) return 0;
+            if (staging && !this.stagingInProgress)
+            {
+                this.stagingInProgress = true;
+                return -1;
+            }
+            this.running = true;
+            return ++this.claims;
         }
     }
 
-    /** Takes up a door's claim, false if stopped since; or claims now, false and said where the railway is busy. */
-    private boolean takeTheClaim()
+    /** Takes up the door's claim `claim` while no stop or newer claim came since, or for 0 claims now; false if not. */
+    private boolean takeTheClaim(int claim)
     {
-        final boolean doors;
         final boolean now;
         synchronized (this.stopLock)
         {
-            doors = this.claimed;
-            now = doors ? this.running : this.claimRun(false);
-            this.claimed = false;
+            now = claim == 0 ? this.claimTheRun(false) != 0 : this.running && claim == this.claims;
+            // Used up once taken up, so one claim runs once
+            if (now && claim != 0) this.claims++;
         }
-        if (!doors && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
+        if (claim == 0 && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
         if (!now) return false;
         boolean applied = false;
         try
@@ -1875,11 +1904,16 @@ public class Layout
     }
 
     /**
-     * Starts locomotives as configured, on a door's claim or one made here
+     * Starts locomotives as configured, on a claim made here
      */
     public void runLocomotives()
     {
-        if (!this.takeTheClaim()) return;
+        this.runLocomotives(0);
+    }
+    /** The same, on the door's claim numbered by claimTheRun, or 0 to claim here. */
+    public void runLocomotives(int claim)
+    {
+        if (!this.takeTheClaim(claim)) return;
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -5168,6 +5202,40 @@ public class Layout
         return mustStopAt == null ? null : whyNotThroughStopOnly(mustStopAt);
     }
 
+    /** The entries a run started now sends, by index: those not yet run (all once each has), up to where it stops. */
+    private boolean[] entriesTheRunSends()
+    {
+        boolean[] sends = new boolean[this.timetable.size()];
+        boolean fresh = !this.timetableHasUnfinishedPaths();
+        for (int i = 0; i < sends.length; i++)
+        {
+            sends[i] = fresh || !this.timetable.get(i).isExecuted();
+            if (sends[i] && whyEntryCannotRun(this.timetable.get(i)) != null) break;
+        }
+
+        return sends;
+    }
+
+    /** The first entry the run would set off whose train is not at its start, or null: Start Timetable refuses it. */
+    public TimetablePath aTrainNotAtItsStart()
+    {
+        List<Locomotive> seen = new ArrayList<>();
+        boolean[] sends = entriesTheRunSends();
+
+        for (int i = 0; i < sends.length; i++)
+        {
+            TimetablePath ttp = this.timetable.get(i);
+            if (!sends[i] || seen.contains(ttp.getLoc()) || whyEntryCannotRun(ttp) != null) continue;
+
+            // Its start copy, or another copy of that square facing the same way (the entry may name the turning one)
+            if (pathFromWhereItStands(ttp.getPath(), ttp.getLoc()) == null) return ttp;
+
+            seen.add(ttp.getLoc());
+        }
+
+        return null;
+    }
+
     /**
      * Executes the paths in the timetable.
      *
@@ -5194,7 +5262,12 @@ public class Layout
      */
     public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice)
     {
-        if (!this.takeTheClaim()) return !this.isRunning();
+        return this.executeTimetable(stopsAtChoice, gracefulAtChoice, 0);
+    }
+    /** The same, on the door's claim numbered by claimTheRun, or 0 to claim here. */
+    public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice, int claim)
+    {
+        if (!this.takeTheClaim(claim)) return !this.isRunning();
 
         // The flag is set here rather than inside, so that nothing thrown from the run can leave it
         // set - which would silently disable timetable capture for the rest of the session.
@@ -5254,6 +5327,28 @@ public class Layout
         
         // Resume after a graceful stop; clamped, since the index is -1 when nothing is unfinished.
         int startIndex = Math.max(0, getUnfinishedTimetablePathIndex());
+
+        // Decided once here, since an entry listed twice is stamped by its first run; the last one sent ends the run.  On
+        // the run's own copy, as a deleted train's entries leave the live list (FR-335).
+        final boolean[] sends;
+        final List<TimetablePath> entries;
+        synchronized (this)
+        {
+            sends = entriesTheRunSends();
+            entries = new ArrayList<>(this.timetable);
+        }
+        int last = sends.length - 1;
+        while (!sends[last]) last--;
+        final int lastToRun = last;
+        final Runnable finish = () ->
+        {
+            synchronized (this.activeLocomotives)
+            {
+                this.stopLocomotives();
+            }
+            this.control.logf("autolayout.infoTimetableExecutionFinished");
+        };
+        TimetablePath previous = null;
             
         this.control.logf(
             "autolayout.infoExecutionStartedFromIndex",
@@ -5265,10 +5360,10 @@ public class Layout
 
       try
       {
-        for (int i = startIndex; i < this.timetable.size(); i++)
+        for (int i = startIndex; i < entries.size(); i++)
         {
-            TimetablePath ttp = this.timetable.get(i);
-            
+            TimetablePath ttp = entries.get(i);
+            if (!sends[i]) continue;
             final int index = i;
 
             // Until a graceful stop, or until this Layout is retired: nothing can stop a retired Layout after a reload.
@@ -5277,26 +5372,34 @@ public class Layout
                 // No entry started while the track power is off; the run waits, then asks again.
                 if (this.waitWhileThePowerIsOff()) continue;
 
-                if (i > startIndex && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
+                if (previous != null && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
                 {
                     this.control.logf(
                         "autolayout.infoWaitingForNextTimetableEntry",
                         (ttp.getSecondsToNext() - (System.currentTimeMillis() - startTime)) / 1000
                     );
                 }
-                else if (i > startIndex && this.timetable.get(i - 1).getExecutionTime() == 0)
+                else if (previous != null && !previous.isExecuted())
                 {
                     this.control.logf(
                         "autolayout.infoWaitingForPreviousRouteToStart"
                     );
                 }
-                else if (i > startIndex && this.timetableSequential
-                    && this.activeLocomotives.containsKey(this.timetable.get(i - 1).getLoc()))
+                else if (previous != null && this.timetableSequential
+                    && this.activeLocomotives.containsKey(previous.getLoc()))
                 {
                     // Sequential mode waits for the train ahead to ARRIVE, not merely to set off
                     this.control.logf(
                         "autolayout.infoWaitingForPreviousRouteToFinish"
                     );
+                }
+                else if (!this.timetable.contains(ttp))
+                {
+                    // Its train was deleted: skipped, and said as a saved entry naming a missing train is.
+                    this.control.logf("autolayout.warnTimetableEntry",
+                        I18n.f("autolayout.errorLocomotiveDoesNotExist", ttp.getLoc().getName()));
+                    if (index == lastToRun) finish.run();
+                    break;
                 }
                 else if (whyEntryCannotRun(ttp) != null)
                 {
@@ -5451,16 +5554,7 @@ public class Layout
                         }
 
                         // When we are done, exit in this thread to avoid disrupting the final path
-                        if (index == this.timetable.size() - 1)
-                        {
-                            // Reset running status
-                            synchronized (this.activeLocomotives)
-                            {
-                                this.stopLocomotives();
-                            }
-
-                            this.control.logf("autolayout.infoTimetableExecutionFinished");
-                        }
+                        if (index == lastToRun) finish.run();
                       }
                       finally
                       {
@@ -5468,6 +5562,7 @@ public class Layout
                       }
                     }).start();
 
+                    previous = ttp;
                     break;
                 }  
 
@@ -6294,6 +6389,7 @@ public class Layout
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
                 updatePendingS88(loc, null);
 
+                if (ttp != null && e instanceof JourneyNeverSetOff) ttp.setExecutionTime(0);
                 if (ended) return true;
                 this.control.log(e);
                 throw e;
@@ -6476,13 +6572,8 @@ public class Layout
         }
         
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
-        if (drive(loc, speed, stopsAtDispatch))
-        {
-            this.control.logf(
-                "autolayout.infoLocomotiveStarted",
-                loc.getName()
-            );
-        }
+        int setOffAt = drive(loc, speed, stopsAtDispatch) ? this.control.getPowerEpoch() : -1;
+        if (setOffAt >= 0) this.control.logf("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
         // Edges waiting to be released, each { index into path, distance the head has gone since its end, where it ends
@@ -6542,10 +6633,8 @@ public class Layout
                         simEpoch = simAnnounce(current.getS88());
                     }
                     
-                    this.updatePendingS88(loc, current.getS88());
-
                     // With an advisory: the wait that means "a train was sent and has not got there".
-                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch);
+                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
                     // credits it.
@@ -6581,6 +6670,9 @@ public class Layout
                 {
                     loc.setSpeed(0).waitForSpeedBelow(1);
 
+                    // Standing again, unless a forced end has already answered this journey, which then arrives.
+                    if (stopsAtDispatch >= this.stopsArrived) setOffAt = -1;
+
                     // And redrawn now, or a train turning with nothing else moving is drawn running until the step
                     // ends.
                     synchronized (this.activeLocomotives)
@@ -6608,6 +6700,7 @@ public class Layout
                     // Not after a stop since dispatch, and then not waited for either.
                     if (drive(loc, resume, stopsAtDispatch))
                     {
+                        setOffAt = this.control.getPowerEpoch();
                         // Given up on a stop or a retired railway, or a Yes landing between the write and this wait
                         // would hang it.
                         loc.waitForSpeedAtOrAbove(resume, () -> this.stopsOrdered.get() != stopsAtDispatch
@@ -6740,10 +6833,8 @@ public class Layout
                         simEpoch = simAnnounce(current.getS88());
                     }
                     
-                    this.updatePendingS88(loc, current.getS88());
-                    
                     // With an advisory - see the intermediate points above
-                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch);
+                    awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
                     if (isSimulate())
                     {            

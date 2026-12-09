@@ -90,7 +90,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.6";
+    public static final String RAW_VERSION = "3.1.7";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
@@ -408,7 +408,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 setOutputStream(System.out); // Set output stream to System.out
             }
         };
-        
         consoleHandler.setFormatter(new Formatter()
         {
             @Override
@@ -437,9 +436,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
         // Set debug mode
         this.debug(debug);
-        
         this.logf("app.uititle", I18n.f("app.title", MarklinControlStation.versionForDisplay()));
-        
         this.logf("log.restoring");
 
         // Restore state
@@ -580,24 +577,23 @@ public class MarklinControlStation implements ViewListener, ModelListener
             catch (Exception e)
             {                
                 this.logf("error.prefLoadAdminHint");
-            
                 this.log(e);
             }
             
             if (!"".equals(overrideLayoutPath) && TrainControlUI.getPrefs() != null)
             {
                 fileParser.setLayoutDataLoc("file:///" + overrideLayoutPath + "/");
-            
                 this.logf("layout.loadingStaticFiles", overrideLayoutPath);
-            
                 if (debug) this.logf("layout.configFolderStructureHint");
             
                 try
                 {
                     // syncLayouts clears for itself, once it has something to put back
+                    payTheRenumbersOwed(overrideLayoutPath);
                     syncLayouts();
                     this.layoutFolderRead = overrideLayoutPath;
                     this.layoutFolderHeld = null;
+                    showTheRenumbersOwed();
                 }
                 catch (Exception e)
                 {
@@ -2772,9 +2768,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
         // Disable the route so that the s88 condition stops firing
         existing.disable();
-        
-        this.deleteRoute(name);
-        
+        this.deleteRoute(name, false);
         if (!this.newRoute(trimmedNewName, id, route, s88, s88Trigger, routeEnabled, conditions))
         {
             this.logf("route.notAdded", trimmedNewName);
@@ -2910,7 +2904,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             NodeExpression conditions)
     {
         name = name.trim();
-        
         if (!this.routeDB.hasId(id) && !this.routeDB.hasName(name))
         {
             this.routeDB.add(new MarklinRoute(this, name, id, route, s88, s88Trigger, routeEnabled, conditions), name, id);
@@ -2942,7 +2935,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         int newId = ROUTE_STARTING_ID;
-        
         if (this.routeDB.hasId(newId))
         {
             newId = Collections.max(this.routeDB.getItemIds()) + 1;
@@ -4157,7 +4149,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public final void execRoute(String name)
     {
         MarklinRoute r = this.routeDB.getByName(name);
-
         // The programmatic API reaches this directly with caller-supplied names, so an unknown one is logged
         // and ignored rather than an NPE (as getLocAddress does).
         if (r == null)
@@ -4212,8 +4203,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public final void deleteRoute(String name)
     {
+        this.deleteRoute(name, true);
+    }
+
+    /** `forget`: whether an open route editor lets go of the id, false for a door that adds the route back under it. */
+    private void deleteRoute(String name, boolean forget)
+    {
         // Make sure automatic execution gets disabled
-        
         MarklinRoute r = this.routeDB.getByName(name);
         if (r != null)
         {
@@ -4224,7 +4220,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // true and deleting a route silently instantiated one, bumping the static layoutVersion.  Asked once:
             // Unload can clear the model between two questions.
             final Layout layout = this.getAutoLayoutIfLoaded();
-
             if (layout != null)
             {
                 if (layout.getActivateRouteIDs().contains((Integer) r.getId()))
@@ -4232,11 +4227,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
                     layout.getActivateRouteIDs().remove((Integer) r.getId());
                 }
             }
-            
             this.routeDB.delete(r.getName());
-
             // And the tiles follow the database: see newRoute(MarklinRoute).
             rebindRouteTiles();
+            // So its Save cannot land on whichever route takes the id next (OB-580)
+            if (forget && this.view != null) this.view.routeDeleted(r.getId());
         }        
     }
     
@@ -4310,7 +4305,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             return this.routeDB.getByName(name).getId();
         }
-        
         return 0;
     }
     
@@ -4321,24 +4315,43 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public boolean changeRouteId(String name, int newId)
     {
         MarklinRoute r = this.getRoute(name);
-        
         // Route to clone does not exist, 
         if (r == null || this.routeDB.getById(newId) != null) return false;
-        
         Integer oldId = r.getId();
-        
         this.routeDB.delete(name);
-        
         r.setId(newId);
         this.routeDB.add(r, name, newId);
-
-        // AND THE TILES FOLLOW.  A route tile is bound by ADDRESS, which is the id, so a route whose
-        // id changes leaves its old tile pointing at it and its new tile pointing at nothing.
+        // AND THE SQUARES FOLLOW: a route square is bound by ADDRESS, which is the id (OB-577).
+        List<String> notWritten = new ArrayList<>();
+        synchronized (this.layoutRefreshLock)
+        {
+            // A page here that still owes earlier renumbers owes this one after them, so a chain ends at the last id; a
+            // folder held at the start owes it to every page
+            String folder = this.layoutFolderHeld != null ? this.layoutFolderHeld : this.layoutFolderRead;
+            for (Map.Entry<String, List<int[]>> owed : this.renumbersOwed.entrySet())
+            {
+                if (folder != null && within(owed.getKey(), folder)) owed.getValue().add(new int[] {oldId, newId});
+            }
+            if (this.layoutFolderHeld != null) this.foldersOwed.computeIfAbsent(this.layoutFolderHeld,
+                k -> new ArrayList<>()).add(new int[] {oldId, newId});
+            for (String page : this.getLayoutList())
+            {
+                LayoutDiagram diagram = this.getLayout(page);
+                try
+                {
+                    if (diagram != null) diagram.renumberRouteSquares(oldId, newId);
+                }
+                catch (Exception e)
+                {
+                    this.log(e);
+                    notWritten.add(pathOf(diagram.getUrl()));
+                    owe(pathOf(diagram.getUrl()), Collections.singletonList(new int[] {oldId, newId}));
+                }
+            }
+        }
         rebindRouteTiles();
-        
         // Update auto layout route selections - asked once, not built
         final Layout layout = this.getAutoLayoutIfLoaded();
-
         if (layout != null)
         {
             if (layout.getActivateRouteIDs().contains(oldId))
@@ -4347,10 +4360,132 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 layout.getActivateRouteIDs().add(newId);
             }
         }
-        
+        // And the setup, which the window holds and keeps owed; what kept the old id is said once (OB-579)
+        if (this.view != null) notWritten.addAll(this.view.routeRenumbered(oldId, newId));
+        if (this.view != null && !notWritten.isEmpty()) this.view.routeIdNotWritten(newId, notWritten);
         return true;
     }
     
+    /** A page's URL as its file's path, as the user knows it and a debt names it; the URL itself when not a file's. */
+    private static String pathOf(String url)
+    {
+        if (url == null || !url.startsWith("file:")) return url;
+        // Built from the folder's path as it is (CS2File.getLayoutURL), so nothing in it is escaped
+        return new File(url.substring(5).replaceFirst("^/+(?=[A-Za-z]:)", "")).getPath();
+    }
+
+    /** Per page file that missed route renumbers, those renumbers, {from, to}, in order (OB-579). */
+    private final Map<String, List<int[]>> renumbersOwed = new java.util.LinkedHashMap<>();
+
+    /** Per folder held at the start (D224), the renumbers every page in it lacks; the window keeps its setup's. */
+    private final Map<String, List<int[]>> foldersOwed = new java.util.LinkedHashMap<>();
+
+    /** Opens `page`'s debt with `owed`; one already open took them with the earlier ones. */
+    private void owe(String page, List<int[]> owed)
+    {
+        this.renumbersOwed.putIfAbsent(page, new ArrayList<>(owed));
+        this.owedSince.putIfAbsent(page, new File(page).lastModified());
+    }
+
+    /** When each page owing renumbers was last written: a page saved since holds the ids now, so owes nothing. */
+    private final Map<String, Long> owedSince = new HashMap<>();
+
+    /** A loaded page whose file still owes renumbers shows the ids now, so a save of it writes them. */
+    private void showTheRenumbersOwed()
+    {
+        for (String page : this.getLayoutList())
+        {
+            LayoutDiagram diagram = this.getLayout(page);
+            for (int[] r : diagram == null ? Collections.<int[]>emptyList()
+                : this.renumbersOwed.getOrDefault(pathOf(diagram.getUrl()), Collections.emptyList()))
+            {
+                try
+                {
+                    LayoutDiagram.renumber(diagram.getAll(), r[0], r[1]);
+                }
+                catch (Exception e)
+                {
+                    this.log(e);
+                }
+            }
+        }
+        rebindRouteTiles();
+    }
+
+    @Override
+    public List<String> writeRouteRenumbersOwed()
+    {
+        synchronized (this.layoutRefreshLock)
+        {
+            return payTheRenumbersOwed(null);
+        }
+    }
+
+    private static boolean within(String file, String folder)
+    {
+        return new File(file).toPath().startsWith(new File(folder).toPath());
+    }
+
+    /** Writes the renumbers owed in a folder about to be read (null: all, unsaid), each debt once and each page alone;
+     * a page that cannot take one stays owed it and those after it, said with the route's id now.  What is left. */
+    private List<String> payTheRenumbersOwed(String folder)
+    {
+        List<String> left = new ArrayList<>();
+        if (folder != null && !CS2File.holdsALayout(new File(folder))) return left;
+        // A held folder's pages each owe its debt; one still out of reach stays owed it, named by its pages' folder
+        for (String held : new ArrayList<>(this.foldersOwed.keySet()))
+        {
+            if (folder != null && !within(held, folder)) continue;
+            File pages = new File(held, "config/gleisbilder");
+            if (!CS2File.holdsALayout(new File(held)))
+            {
+                left.add(pages.getPath());
+                continue;
+            }
+            List<int[]> owed = this.foldersOwed.remove(held);
+            File[] files = pages.listFiles((dir, name) -> name.endsWith(".cs2"));
+            for (File page : files == null ? new File[0] : files) owe(page.getPath(), owed);
+        }
+        Map<Integer, List<String>> said = new java.util.LinkedHashMap<>();
+        for (String page : new ArrayList<>(this.renumbersOwed.keySet()))
+        {
+            if (folder != null && !within(page, folder)) continue;
+            List<int[]> owed = this.renumbersOwed.remove(page);
+            if (this.owedSince.remove(page) != new File(page).lastModified()) continue;
+            owed = pay(page, owed);
+            if (owed.isEmpty()) continue;
+            owe(page, owed);
+            left.add(page);
+            // The route's id now
+            int now = owed.get(0)[0];
+            for (int[] r : owed)
+            {
+                if (r[0] == now) now = r[1];
+            }
+            said.computeIfAbsent(now, k -> new ArrayList<>()).add(page);
+        }
+        if (folder != null && this.view != null) said.forEach((id, pages) -> this.view.routeIdNotWritten(id, pages));
+        return left;
+    }
+
+    /** Writes `owed` into one page in order; what it could not take, from there. */
+    private List<int[]> pay(String page, List<int[]> owed)
+    {
+        for (int i = 0; i < owed.size(); i++)
+        {
+            try
+            {
+                LayoutDiagram.renumberRouteSquaresIn(new File(page).toPath(), owed.get(i)[0], owed.get(i)[1]);
+            }
+            catch (IOException | RuntimeException e)
+            {
+                this.logf("error.savingFileChanges", page);
+                return new ArrayList<>(owed.subList(i, owed.size()));
+            }
+        }
+        return Collections.emptyList();
+    }
+
     /**
      * Whether autonomy is set to activate this route, asked BEFORE something deletes it: `deleteRoute` strips the id
      * out of `activateRouteIDs` (ids are reused), which is collateral for the doors that delete and re-add the SAME
@@ -4766,9 +4901,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
-        public boolean editorOpen()
+        public String whyAnEditHoldsTheSetup()
         {
-            return ui != null && ui.anEditorIsOpenOrOnItsWay();
+            return ui == null ? null : org.traincontrol.gui.RunGates.whyEditingHoldsARun(ui);
         }
 
         @Override
@@ -4800,7 +4935,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         public void foldTheRailway()
         {
             // The railway is read on this thread; never on a busy event thread, where the saved settings stand (OB-192)
-            if (ui == null || editorOpen() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
+            if (ui == null || ui.anEditorIsOpenOrOnItsWay() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
                 return;
             Layout railway = getAutoLayoutIfLoaded();
             String settings = ui.settingsAtRest(railway);
@@ -4808,9 +4943,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
 
         @Override
-        public void saved()
+        public void saved(Set<String> placementsEdited)
         {
-            withTheWindow(TrainControlUI::rebuildRunningLayoutFromSetup);
+            withTheWindow(window -> window.rebuildRunningLayoutFromSetup(false, placementsEdited));
         }
 
         @Override
@@ -4819,6 +4954,57 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return MarklinControlStation.this;
         }
 
+        @Override
+        public void captureRunningLayout()
+        {
+            if (ui != null) ui.captureRunningLayout();
+        }
+        @Override
+        public String runningConfiguration()
+        {
+            return ui == null ? null : ui.getActiveDiagramConfiguration();
+        }
+        @Override
+        public void configurationRenamed(String from, String to)
+        {
+            if (ui != null) ui.autonomySetupRenamed(from, to);
+        }
+        @Override
+        public void configurationDeleted()
+        {
+            if (ui != null) ui.autonomySetupDeleted();
+        }
+        @Override
+        public void configurationsChanged()
+        {
+            if (ui != null && ui.getAutonomyViewerPanel() != null) ui.getAutonomyViewerPanel().refresh();
+        }
+        @Override
+        public boolean load(String name, boolean imported)
+        {
+            if (ui == null || ui.getAutonomyViewerPanel() == null) return false;
+            ui.getAutonomyViewerPanel().load(name, false);
+            if (imported) javax.swing.SwingUtilities.invokeLater(ui::repaintLayout);
+            return true;
+        }
+        /** The window's Is Active door; without a window, the train and the setup's record together. */
+        @Override
+        public void setActive(AutonomySession s, String locomotive, boolean active)
+        {
+            if (ui != null)
+            {
+                ui.pressIsActive(s, getLocByName(locomotive), active);
+                return;
+            }
+            try
+            {
+                s.setActive(getLocByName(locomotive), active);
+            }
+            catch (java.io.IOException e)
+            {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
         /** With the window, on the event thread, where the window reads the session. */
         @Override
         public <T> T write(Supplier<T> task)
@@ -5096,14 +5282,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // EVERY ROUTE HERE IS BUILT DISARMED (see parseRoutesFromJson); a Yes from the door turns automatic firing back
         // on below, after every route is in, for exactly the routes the file saved with it on.
         this.logf("route.deletingExisting");
-        for (MarklinRoute r : this.routeDB.getItems())
+        List<MarklinRoute> replaced = this.routeDB.getItems();
+        for (MarklinRoute r : replaced)
         {
-            this.deleteRoute(r.getName());
+            this.deleteRoute(r.getName(), false);
         }
 
         // If all read successfully, remove existing routes and update route DB
         int added = 0;
-
         for (MarklinRoute route : routes)
         {
             this.logf("route.adding", route.getName());
@@ -5116,6 +5302,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 added++;
             }
+        }
+
+        // Deleted only where the file does not bring the id back under the same name
+        for (MarklinRoute r : replaced)
+        {
+            MarklinRoute now = this.routeDB.getById(r.getId());
+            boolean gone = now == null || !now.getName().equals(r.getName());
+            if (gone && this.view != null) this.view.routeDeleted(r.getId());
         }
 
         // ARMED AFTER EVERY ROUTE IS IN, as Enable Auto Execution arms one: the old routes are gone, so no

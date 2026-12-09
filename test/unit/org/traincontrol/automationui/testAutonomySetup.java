@@ -23,19 +23,23 @@ public class testAutonomySetup
     /** A Host whose answers each claim sets. */
     private static final class Stub implements AutonomySetup.Host
     {
-        boolean editorOpen;
+        String editing;
         boolean running;
         String atomicRefused;
         int saves;
         int folds;
         int writes;
         boolean insideWrite;
+        String runs;
+        boolean window;
+        final Set<String> lifted = new HashSet<>();
+        final java.util.List<String> told = new java.util.ArrayList<>();
         final Set<String> locomotives = new HashSet<>(Arrays.asList("BR 111"));
 
         @Override
-        public boolean editorOpen()
+        public String whyAnEditHoldsTheSetup()
         {
-            return editorOpen;
+            return editing;
         }
 
         @Override
@@ -69,15 +73,41 @@ public class testAutonomySetup
         }
 
         @Override
-        public void saved()
+        public void saved(Set<String> placementsEdited)
         {
             saves++;
+            lifted.addAll(placementsEdited);
         }
 
         @Override
         public org.traincontrol.model.ViewListener model()
         {
             return null;
+        }
+
+        @Override
+        public String runningConfiguration()
+        {
+            return runs;
+        }
+
+        @Override
+        public void configurationRenamed(String from, String to)
+        {
+            told.add("renamed " + from + " " + to);
+        }
+
+        @Override
+        public void configurationDeleted()
+        {
+            told.add("deleted");
+        }
+
+        @Override
+        public boolean load(String name, boolean imported)
+        {
+            told.add((imported ? "loaded import " : "loaded ") + name);
+            return window;
         }
 
         @Override
@@ -96,6 +126,7 @@ public class testAutonomySetup
         }
     }
 
+    private File folder;
     private AutonomySession session;
     private Stub host;
     private AutonomySetup setup;
@@ -104,7 +135,7 @@ public class testAutonomySetup
     @BeforeMethod
     public void setUp() throws Exception
     {
-        File folder = Files.createTempDirectory("fr327").toFile();
+        folder = Files.createTempDirectory("fr327").toFile();
         folder.deleteOnExit();
         session = new AutonomySession(folder);
         session.open(Collections.emptyList());
@@ -163,7 +194,7 @@ public class testAutonomySetup
 
         for (int pass = 0; pass < 2; pass++)
         {
-            host.editorOpen = pass == 0;
+            host.editing = pass == 0 ? I18n.t("autosetup.ui.menuEditorOpen") : null;
             host.running = pass == 1;
 
             String why = I18n.t(pass == 0 ? "autosetup.ui.menuEditorOpen" : "ui.main.errorNoEditsWhileRunning");
@@ -437,5 +468,430 @@ public class testAutonomySetup
         session.getStore().setPointName(moved, "ashby");
         refused(() -> kept.setPriority(5), IllegalStateException.class,
             I18n.f("autosetup.api.errorTwoStationsOneName", "Ashby", "P 1,1", "Q 2,3"));
+    }
+
+    /**
+     * A station is renamed as the editor's Name row renames it: quotation marks dropped, trimmed, another square's name
+     * refused with the editor's sentence; the `Station` kept follows its new name.
+     *
+     * MUTATION: in `AutonomySetup.Station.setName`, drop the `whyNotNamed` refusal and Belton's name is taken.
+     */
+    @Test
+    public void testARenameIsTheEditorsRename()
+    {
+        AutonomySetup.Station station = setup.station("Ashby");
+        station.setName("  \"Ashby Junction\" ");
+
+        assertEquals(session.getStore().getPointName(ashby), "Ashby Junction");
+        assertEquals(station.getName(), "Ashby Junction", "the kept Station lost its square");
+        assertEquals(setup.station("ashby junction").getName(), "Ashby Junction");
+
+        session.getStore().setPointName(new TileKey("P", 2, 1), "Belton");
+
+        refused(() -> station.setName("belton"), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorPointNameTaken", "belton"));
+        assertEquals(session.getStore().getPointName(ashby), "Ashby Junction", "a refused name was written");
+    }
+
+    /**
+     * The calls added for the editor's name, caption, page and bulk tools, and the configuration steps, wait for a
+     * setup edit in progress (here the window's Station Settings) and for a run, as every write does (D373 A), each
+     * with the window's sentence, and write nothing.
+     *
+     * MUTATION: in `AutonomySetup.allowEveryPath`, `clearEveryPlacement` or `exportConfiguration`, call `read` instead
+     * of `answer` and it goes through during a run.
+     */
+    @Test
+    public void testTheToolsWaitForTheEditorAndForARun() throws Exception
+    {
+        File exported = Files.createTempFile("fr327", ".json").toFile();
+        exported.deleteOnExit();
+        setup.exportConfiguration("Main", exported);
+        session.placeLocomotive(ashby, "BR 111");
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            host.editing = pass == 0 ? I18n.t("autosetup.ui.errorStationSettingsOpen") : null;
+            host.running = pass == 1;
+
+            String why = I18n.t(pass == 0 ? "autosetup.ui.errorStationSettingsOpen" : "ui.main.errorNoEditsWhileRunning");
+            AutonomySetup.Station station = setup.station("Ashby");
+
+            refused(() -> station.setName("Belton"), IllegalStateException.class, why);
+            refused(station::showCaption, IllegalStateException.class, why);
+            refused(station::removeCaptions, IllegalStateException.class, why);
+            refused(() -> setup.setPageEnabled("P", false), IllegalStateException.class, why);
+            refused(setup::allowEveryPath, IllegalStateException.class, why);
+            refused(setup::clearEveryTrackLength, IllegalStateException.class, why);
+            refused(setup::clearEveryMaxTrainLength, IllegalStateException.class, why);
+            refused(setup::clearEveryHome, IllegalStateException.class, why);
+            refused(setup::homeEveryPlacedTrain, IllegalStateException.class, why);
+            Step[] steps = {() -> setup.newConfiguration("Spare"), () -> setup.saveConfigurationAs("Spare"),
+                () -> setup.renameConfiguration("Main", "Spare"), () -> setup.deleteConfiguration("Main"),
+                () -> setup.setActiveConfiguration("Main"), () -> setup.importConfiguration("Spare", exported),
+                () -> setup.exportConfiguration("Main", exported)};
+
+            for (Step step : steps) refused(() -> configure(step), IllegalStateException.class, why);
+            refused(setup::clearEveryPlacement, IllegalStateException.class, why);
+            Runnable[] squares = {() -> setup.setLinkName("P 1,1", "Yard"), () -> setup.setLinkUsed("P 1,1", false),
+                () -> setup.pairLinks("P 1,1", "P 2,2"), () -> setup.unpairLink("P 1,1"),
+                () -> setup.setOneWayRun("P 1,1", "P 2,2"), () -> station.setDepartToward(Side.E, Side.W, null)};
+            for (Runnable write : squares) refused(write, IllegalStateException.class, why);
+            assertEquals(setup.getConfigurationNames(), Collections.singletonList("Main"));
+            assertEquals(session.placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
+
+            assertEquals(station.getName(), "Ashby", "reading works, and nothing was written");
+        }
+    }
+
+    private interface Step
+    {
+        void run() throws Exception;
+    }
+
+    private static void configure(Step step)
+    {
+        try
+        {
+            step.run();
+        }
+        catch (RuntimeException e)
+        {
+            throw e;
+        }
+        catch (Exception e)
+        {
+            throw new IllegalStateException("not a refusal: " + e, e);
+        }
+    }
+
+    /**
+     * The Autonomy tab's configuration steps: New and Save As copy the one in use, which a running configuration stays
+     * and none running makes the copy; a name in use, a blank name and an unknown configuration are refused with the
+     * tab's sentences; the window is told of a rename, and of a delete that leaves it nothing to save into.
+     *
+     * MUTATION: in `AutonomySetup.renameConfiguration`, drop `host.configurationRenamed` and the window is not told.
+     */
+    @Test
+    public void testTheConfigurationStepsAreTheTabs() throws Exception
+    {
+        host.runs = "Main";
+        setup.newConfiguration(" Spare ");
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Spare"));
+        assertEquals(setup.getActiveConfiguration(), "Main", "a copy took the place of the running configuration");
+
+        refused(() -> configure(() -> setup.saveConfigurationAs("Spare ")), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorNameInUse", "Spare"));
+        refused(() -> configure(() -> setup.newConfiguration(" ")), IllegalArgumentException.class,
+            I18n.t("autosetup.api.errorConfigurationNameEmpty"));
+        refused(() -> configure(() -> setup.renameConfiguration("Nowhere", "Night")), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
+
+        setup.renameConfiguration("Spare", "Night");
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"));
+        assertEquals(host.told, Collections.singletonList("renamed Spare Night"));
+
+        setup.deleteConfiguration("Night");
+        assertEquals(host.told.size(), 1, "the window was told of a delete that left its railway something");
+
+        host.runs = null;
+        setup.saveConfigurationAs("Copy");
+        assertEquals(setup.getActiveConfiguration(), "Copy", "with none running, the copy is not the one in use");
+        setup.deleteConfiguration("Copy");
+        setup.deleteConfiguration("Main");
+        assertTrue(setup.getConfigurationNames().isEmpty());
+        assertEquals(host.told.get(host.told.size() - 1), "deleted", "the last delete was not told");
+    }
+
+    /**
+     * Export writes the bundle the tab's Export writes, which Import reads back as a configuration.
+     *
+     * MUTATION: in `AutonomySetup.exportConfiguration`, write `getConfiguration` instead of `exportBundle` and the
+     * file is no bundle.
+     */
+    @Test
+    public void testExportWritesWhatImportReads() throws Exception
+    {
+        File out = Files.createTempFile("fr327", ".json").toFile();
+        out.deleteOnExit();
+        setup.exportConfiguration("Main", out);
+
+        org.json.JSONObject file = new org.json.JSONObject(new String(Files.readAllBytes(out.toPath()), "UTF-8"));
+
+        assertEquals(AutonomySession.detectImportFormat(file), AutonomySession.ImportFormat.BUNDLE);
+        refused(() -> configure(() -> setup.exportConfiguration("Nowhere", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
+    }
+
+    /**
+     * Import takes what Export writes, as a new configuration that is the one in use where none runs; a name in use,
+     * the running configuration, an old autonomy.json and a file of another kind are refused with the tab's sentences.
+     *
+     * MUTATION: in `AutonomySetup.importConfiguration`, drop the name-in-use refusal and the import replaces "Night".
+     */
+    @Test
+    public void testAnImportIsTheTabs() throws Exception
+    {
+        File out = Files.createTempFile("fr327", ".json").toFile();
+        out.deleteOnExit();
+        setup.exportConfiguration("Main", out);
+
+        assertTrue(setup.importConfiguration(" Night ", out) >= 0);
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"));
+        assertEquals(setup.getActiveConfiguration(), "Night", "with none running, the import is not the one in use");
+        assertEquals(host.told, Collections.singletonList("loaded import Night"));
+        refused(() -> configure(() -> setup.importConfiguration("Night", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorNameInUse", "Night"));
+
+        host.runs = "Main";
+        refused(() -> configure(() -> setup.importConfiguration("Main", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", "Main",
+                I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", "Main")));
+
+        Files.write(out.toPath(), "{\"points\": []}".getBytes("UTF-8"));
+        refused(() -> configure(() -> setup.importConfiguration("Old", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorImportLegacy", "Autonomy > Manage Configurations > Import..."));
+        Files.write(out.toPath(), "{}".getBytes("UTF-8"));
+        refused(() -> configure(() -> setup.importConfiguration("Odd", out)), IllegalArgumentException.class,
+            I18n.t("autosetup.ui.errorImportUnrecognised"));
+        assertEquals(setup.getConfigurationNames(), Arrays.asList("Main", "Night"), "a refused import left something");
+
+        // With no configuration, the menu has no Manage Configurations: Import sits under Autonomy itself
+        host.runs = null;
+        setup.deleteConfiguration("Main");
+        setup.deleteConfiguration("Night");
+        Files.write(out.toPath(), "{\"points\": []}".getBytes("UTF-8"));
+        refused(() -> configure(() -> setup.importConfiguration("Old", out)), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorImportLegacy", "Autonomy > Import..."));
+    }
+
+    /**
+     * A configuration step whose write fails reaches the caller as an `IOException`, not as a quiet success.
+     *
+     * MUTATION: in `AutonomySetup.configure`, empty the `UncheckedIOException` catch and the failed copy passes.
+     */
+    @Test
+    public void testAFailedWriteIsAnIOException() throws Exception
+    {
+        session.save();
+        File where;
+        try (java.util.stream.Stream<java.nio.file.Path> files = Files.walk(folder.toPath()))
+        {
+            where = files.filter(f -> f.getFileName().toString().equals("configuration-Main.json")).findFirst()
+                .orElseThrow(() -> new AssertionError("precondition: Main is on disk")).getParent().toFile();
+        }
+        File blocked = new File(where, "configuration-Copy.json");
+        assertTrue(blocked.mkdir() && new File(blocked, "in the way").createNewFile(), "precondition: a folder in the way");
+
+        try
+        {
+            setup.saveConfigurationAs("Copy");
+            fail("a failed write passed quietly");
+        }
+        catch (java.io.IOException expected)
+        {
+            assertNotNull(expected.getMessage());
+        }
+    }
+
+    /**
+     * Choosing the configuration in use: without a window the store's choice, saved; with one, the window's load, and a
+     * load that leaves the one before in use is refused with the reason to look at the Auto tab.
+     *
+     * MUTATION: in `AutonomySetup.setActiveConfiguration`, drop the not-loaded refusal and the failed load passes.
+     */
+    @Test
+    public void testChoosingAConfigurationIsTheTabsLoad() throws Exception
+    {
+        setup.saveConfigurationAs("Night");
+        setup.setActiveConfiguration("Main");
+        assertEquals(setup.getActiveConfiguration(), "Main");
+        refused(() -> configure(() -> setup.setActiveConfiguration("Nowhere")), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
+
+        host.window = true;
+        refused(() -> configure(() -> setup.setActiveConfiguration("Night")), IllegalArgumentException.class,
+            I18n.f("autosetup.api.errorConfigurationNotLoaded", "Night"));
+        assertEquals(host.told.get(host.told.size() - 1), "loaded Night", "the window was not asked to load it");
+        assertEquals(setup.getActiveConfiguration(), "Main");
+
+        host.editing = I18n.t("autosetup.ui.menuEditorOpen");
+        refused(() -> configure(() -> setup.setActiveConfiguration("Main")), IllegalStateException.class,
+            I18n.t("autosetup.ui.menuEditorOpen"));
+    }
+
+    /**
+     * Clear Locomotives takes every train off the setup, and the save names them, so the window's rebuild leaves them
+     * off the railway rather than putting them back where they stand.
+     *
+     * MUTATION: in `AutonomySetup.clearEveryPlacement`, skip `notePlacementsEdited` and the save names no train.
+     */
+    @Test
+    public void testClearLocomotivesNamesTheTrainsToTheSave() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        assertEquals(setup.clearEveryPlacement(), 1);
+        assertEquals(setup.clearEveryPlacement(), 0, "a second clear found a train");
+
+        setup.save();
+        assertEquals(host.lifted, Collections.singleton("BR 111"), "the save did not name the train taken off");
+        host.lifted.clear();
+        setup.save();
+        assertTrue(host.lifted.isEmpty(), "a later save named it again");
+    }
+
+    /**
+     * A train Clear Locomotives took off, then placed again by another door before the save (the editor, a reload of
+     * the setup), is not named to that save: the rebuild must not put it where the setup says over where it stands.
+     *
+     * MUTATION: in `AutonomySession.takePlacementsEdited`, keep the trains placed again and the save names BR 111.
+     */
+    @Test
+    public void testATrainPlacedAgainSinceAClearIsNotNamedToTheSave() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        setup.clearEveryPlacement();
+        session.placeLocomotive(ashby, "BR 111");
+
+        setup.save();
+        assertTrue(host.lifted.isEmpty(), "the save named a train placed again since the clear");
+    }
+
+    /**
+     * A configuration step first saves what the program changed and has not saved, as `save` does, so the window
+     * builds it before the step folds the railway: a Clear Locomotives reaches the save, trains named, before Export.
+     * A saved setup is not saved again.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, skip the save and Export saves nothing first.
+     */
+    @Test
+    public void testAConfigurationStepSavesTheUnsavedChangesFirst() throws Exception
+    {
+        File file = new File(folder, "main.json");
+
+        session.placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.saveConfigurationAs("Copy");
+        assertEquals(host.saves, 0, "a saved setup was saved again");
+
+        assertEquals(setup.clearEveryPlacement(), 1);
+        setup.exportConfiguration("Main", file);
+        assertEquals(host.saves, 1, "Export did not save the clear first");
+        assertEquals(host.lifted, Collections.singleton("BR 111"), "the save before Export did not name the train");
+    }
+
+    /**
+     * A program's write is held for its save, which the window's folds then make first; its save, and a configuration
+     * step, which saves at once, let it go, and a read holds nothing.
+     *
+     * MUTATION: in `AutonomySetup.answer`, drop `s.programWrote |= s.isDirty()` and a write is not held (or in `save`,
+     * drop `s.programWrote = false` and the save does not let it go).
+     */
+    @Test
+    public void testAProgramsWritesAreHeldUntilItsSave() throws Exception
+    {
+        setup.getDefaultLocSpeed();
+        assertFalse(session.holdsAProgramsWrites(), "a read is held as a write");
+        setup.setDefaultLocSpeed(44);
+        assertTrue(session.holdsAProgramsWrites(), "a write is not held for the save");
+        setup.save();
+        assertFalse(session.holdsAProgramsWrites(), "the save did not let the write go");
+
+        setup.setDefaultLocSpeed(45);
+        setup.saveConfigurationAs("Copy");
+        assertFalse(session.holdsAProgramsWrites(), "Save As, saved at once, still holds the write");
+    }
+
+    /**
+     * A write a door saved (Is Active saves the setup, building nothing) is held until the program's save builds it: a
+     * later call that changes nothing does not let it go, or the window's next fold would write the older railway over it.
+     *
+     * MUTATION: in `AutonomySetup.answer`, set `s.programWrote = s.isDirty()` and the call that changes nothing lets it go.
+     */
+    @Test
+    public void testAWriteADoorSavedIsHeldUntilItIsBuilt() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.setDefaultLocSpeed(44);
+        setup.setLocomotiveActive("BR 111", false);
+        assertEquals(host.saves, 0, "Is Active built the railway");
+        assertTrue(session.holdsAProgramsWrites(), "Is Active's save let the write go");
+
+        assertEquals(setup.clearEveryHome(), 0);
+        assertEquals(host.saves, 0, "something built the railway");
+        assertTrue(session.holdsAProgramsWrites(),
+            "the write was saved by a door and never built, and a fold no longer saves and builds it first");
+    }
+
+    /**
+     * A configuration step saves and builds a write a door saved first, as it does an unsaved one, since the step's
+     * load folds the railway: Rename here.
+     *
+     * MUTATION: in `AutonomySetup.saveFirst`, ask `isDirty` alone and Rename builds nothing first.
+     */
+    @Test
+    public void testAConfigurationStepBuildsAWriteADoorSavedFirst() throws Exception
+    {
+        session.placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.setDefaultLocSpeed(44);
+        setup.setLocomotiveActive("BR 111", false);
+        setup.renameConfiguration("Main", "Day");
+        assertEquals(host.saves, 1, "Rename did not save and build the write a door saved first");
+        assertFalse(session.holdsAProgramsWrites(), "the write is still held once built");
+    }
+
+    /**
+     * A page is named as the track diagram names it; one it does not have is refused with the diagram's own sentence.
+     *
+     * MUTATION: in `AutonomySetup.page`, return the name unchecked and the unknown page reads as enabled.
+     */
+    @Test
+    public void testAnUnknownPageIsRefused()
+    {
+        assertTrue(setup.getPageNames().isEmpty());
+        refused(() -> setup.isPageEnabled("Nowhere"), IllegalArgumentException.class,
+            I18n.f("layout.ui.errorLayoutPageDoesNotExist", "Nowhere"));
+    }
+
+    /**
+     * Showing a caption is a station's row: a named square that is no station is refused with the editor's sentence.
+     *
+     * MUTATION: in `AutonomySetup.Station.showCaption`, drop the not-a-station refusal and nothing is said.
+     */
+    @Test
+    public void testOnlyAStationShowsACaption()
+    {
+        refused(() -> setup.station("Ashby").showCaption(), IllegalArgumentException.class,
+            I18n.t("autolayout.rules.notAStation"));
+        assertFalse(setup.station("Ashby").hasCaption());
+    }
+
+    /**
+     * Pausing a train goes through while a run holds the setup, as its Is Active tick does (D423), and is saved at once;
+     * an open editor still refuses it, and so does an unknown train.
+     *
+     * MUTATION: in `AutonomySetup.setLocomotiveActive`, ask `editable()` instead of `unheld()` and the run refuses it.
+     */
+    @Test
+    public void testPausingATrainGoesThroughARunButNotAnOpenEditor() throws Exception
+    {
+        host.running = true;
+        setup.setLocomotiveActive("BR 111", false);
+        assertEquals(setup.getPausedLocomotives(), Collections.singleton("BR 111"), "the run refused the pause");
+        AutonomySession read = new AutonomySession(folder);
+        read.open(Collections.emptyList());
+        assertEquals(read.getPausedLocomotives(), Collections.singleton("BR 111"), "not saved");
+
+        host.editing = I18n.t("autosetup.ui.menuEditorOpen");
+        refused(() -> configure(() -> setup.setLocomotiveActive("BR 111", true)), IllegalStateException.class,
+            I18n.t("autosetup.ui.menuEditorOpen"));
+        host.editing = null;
+        refused(() -> configure(() -> setup.setLocomotiveActive("Nobody", false)), IllegalArgumentException.class,
+            I18n.f("route.ui.frameNoSuchLocomotive", "Nobody"));
+
+        setup.setLocomotiveActive("BR 111", true);
+        assertTrue(setup.getPausedLocomotives().isEmpty(), "set going again");
     }
 }

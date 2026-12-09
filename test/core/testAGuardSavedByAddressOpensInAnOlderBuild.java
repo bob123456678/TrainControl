@@ -102,7 +102,7 @@ public class testAGuardSavedByAddressOpensInAnOlderBuild
 
         try
         {
-            guards = from.getStore().getClass().getMethod("getGuards", TileKey.class, boolean.class);
+            guards = support.Reflect.method(from.getStore().getClass(), "getGuards", TileKey.class, boolean.class);
         }
         catch (NoSuchMethodException older)
         {

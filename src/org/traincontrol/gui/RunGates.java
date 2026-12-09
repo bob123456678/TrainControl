@@ -22,7 +22,6 @@ public final class RunGates
         java.awt.Window dialogParent();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
         org.traincontrol.model.ViewListener getModel();
-        boolean isAutonomyBusy();
         java.awt.Window stillShowing(java.awt.Window asked);
         String whyAutonomyStartIsRefused();
     }
@@ -208,7 +207,7 @@ public final class RunGates
     /**
      * Why no run may start during a setup edit, or null: an editor, Station Settings, or unsaved Autonomy tab typing.
      */
-    static String whyEditingHoldsARun(TrainControlUI ui)
+    public static String whyEditingHoldsARun(TrainControlUI ui)
     {
         if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
         if (ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null)
@@ -253,14 +252,5 @@ public final class RunGates
     static String whyAHandSendIsRefused(int errors, int blocking)
     {
         return TrainControlUI.whyAutonomyWillNotStart(0, errors > 0 ? errors : blocking, true);
-    }
-
-    /**
-     * What a log line says while a run holds the setup: its own sentence (`autonomyKey`) where autonomy is busy, and one
-     * naming a route too otherwise.  A grayed control's tooltip is the sentence its door refuses with, not this.
-     */
-    static String whyTheSetupIsHeld(Main ui, String autonomyKey)
-    {
-        return I18n.t(ui.isAutonomyBusy() ? autonomyKey : "ui.main.tooltip.placeAtHomesWhileRunning");
     }
 }

@@ -153,7 +153,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             "an import writes the setup's shared half under an open editor"},
         {"    public void exportConfiguration()", EDITOR,
             "an export folds the running railway into the setup first"},
-        {"    private void copyConfiguration(", EDITOR,
+        {"    private void copyConfiguration(String titleKey,", EDITOR,
             "a new configuration is written into the setup an open editor holds"},
         {"    public void rename()", EDITOR,
             "renaming the running configuration leaves the editor's Cancel restoring a name the window no longer runs"},
@@ -174,7 +174,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             "the Layout menu's saves and rebuilds commit work an editor has not saved"},
         {"    private static PathOptions gatherPathOptions(", "anEditorIsOpenOrOnItsWay()",
             "the right-click menu gathers on a worker, so it can be built between Edit and the editor showing"},
-        {"    private DiagramAutonomyContextMenu(TrainControlUI ui,", "anEditorIsOpenOrOnItsWay()",
+        {"    private DiagramAutonomyContextMenu(TrainControlUI ui,\n", "anEditorIsOpenOrOnItsWay()",
             "anything done from the right-click menu is overwritten by the editor's own copy of the setup"},
 
         // And the rest.
@@ -188,11 +188,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         {"    Locomotive addLocomotive(Component source, String locName,", AUTONOMY,
             "the same, at Add, for every door into Add mode (Ctrl+D, the database window's button) and for a window"
             + " open when a run began (FR-179)"},
-        {"public void promptTrainLength(", AUTONOMY,
-            "RSA-A1, MT-141: a train's length is part of the locomotive database, and a run hands the track behind a"
-            + " train back by it"},
         {"public void applyTrainLength(Locomotive l, int units)", AUTONOMY,
-            "the same, at OK, for a dialog that was open when a run began (RSA-A1)"},
+            "RSA-A1, MT-141: a train's length is part of the locomotive database, and a run hands the track behind a"
+            + " train back by it; at OK, for a window that was open when a run began"},
         {"private void syncFullLocStateMenuItemActionPerformed(", AUTONOMY,
             "a full sync rewrites the locomotive database under a running railway"},
         {"static int[] apply(Main ui, Locomotive only, Component c, RenameProposals asked,", AUTONOMY,
@@ -428,8 +426,8 @@ public class testTheRefusalsAreAskedAtTheDoors
     @Test
     public void testEveryPlacementDoorUsesTheRailwaysAnswer() throws Exception
     {
-        // The doors, for the report: the diagram menu's Place and Remove items, the diagram's paste door and the
-        // rebuild's put-back.  Asked of the whole program, so a door that moves to another file is still counted.
+        // The doors, for the report: the diagram's one placement and one take-off (FR-331) and the rebuild's
+        // put-back.  Asked of the whole program, so a door that moves to another file is still counted.
         List<String> wrong = new ArrayList<>();
 
         String source = SourceOf.allCode();
@@ -444,19 +442,18 @@ public class testTheRefusalsAreAskedAtTheDoors
                 + " being kept");
         }
 
-        if (guarded < 4)
+        if (guarded < 3)
         {
-            wrong.add("only " + guarded + " calls of moveLocomotive use its answer, where the diagram menu's two and the"
-                + " window's paste and put-back made four");
+            wrong.add("only " + guarded + " calls of moveLocomotive use its answer, where the diagram's placement and"
+                + " take-off and the put-back made three");
         }
 
-        // And each of the four still does, door by door (FR-136): a total holds when one door drops its guard and a
+        // And each of the three still does, door by door (FR-136): a total holds when one door drops its guard and a
         // guarded call is added elsewhere.
         final String[][] doors =
         {
-            {"private void placeFacing(String locName, String pointName,", "the diagram menu's Place"},
-            {"private void removeLocomotiveHere(Point current)", "the diagram menu's Remove"},
-            {"    boolean locomotiveGestureOnDiagram(int keyCode, boolean controlPressed)", "the window's paste"},
+            {"    boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)", "the diagram's placement"},
+            {"    boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)", "the diagram's take-off"},
             {"    static java.util.Set<String> putTheTrainsBack(org.traincontrol.automation.Layout built,"
                 + "\n        java.util.Map<String, String[]> standing, java.util.function.Consumer<String> log,"
                 + "\n        java.util.Set<String> placementsJustEdited)", "the rebuild's put-back"},
@@ -479,7 +476,7 @@ public class testTheRefusalsAreAskedAtTheDoors
 
     /**
      * Every placement door asks which headings a train can LEAVE by, not which it may arrive in (OB-284). The rule is
-     * claimed in `core.testATrainIsPutOnlyWhereItCanStart`; this is its four call sites.
+     * claimed in `core.testATrainIsPutOnlyWhereItCanStart`; this is its two call sites.
      *
      * MUTATION: have any door filter by `placeableFacingsFor` again, and this fails.
      */
@@ -487,11 +484,11 @@ public class testTheRefusalsAreAskedAtTheDoors
     public void testThePlacementDoorsKeepAHeadingATrainCanLeaveBy() throws Exception
     {
         // Asked of the whole program, so a door that moves is still counted: `placeableFacingsFor` is named by its
-        // declaration and one use inside the session, `departableFacingsFor` by its declaration and the six places the
-        // four doors ask it.
+        // declaration and one use inside the session, `departableFacingsFor` by its declaration and the two places the
+        // doors ask it.
         assertEquals(SourceOf.occurrences("placeableFacingsFor("), 2, "a door chooses a placed train's heading among"
             + " the ways trains may arrive in, which turns around a train that can leave the way it faces (OB-284)");
-        assertTrue(SourceOf.occurrences("departableFacingsFor(") >= 5, "a door no longer asks which headings a train can"
+        assertTrue(SourceOf.occurrences("departableFacingsFor(") >= 3, "a door no longer asks which headings a train can"
             + " leave by (OB-284)");
 
         // And each place still asks it (FR-136): a total holds when one door stops asking and another call is added
@@ -499,8 +496,6 @@ public class testTheRefusalsAreAskedAtTheDoors
         final Object[][] places =
         {
             {"    void placeLocomotive(TileKey tile, String name)", 1},
-            {"private void addHandDoors(", 1},
-            {"static String copyToPlaceOn(", 1},
             {"private java.util.Map<String, org.traincontrol.automationui.TilePorts.Side> placeableFacings(", 1},
         };
 
@@ -514,12 +509,12 @@ public class testTheRefusalsAreAskedAtTheDoors
     }
 
     /**
-     * Only the rebuild's put-back and the three doors that keep a heading a train can leave by stand a train on a copy
+     * Only the rebuild's put-back and the doors that keep a heading a train can leave by stand a train on a copy
      * of a station trains may not arrive at (OB-284, OB-296). `moveLocomotive`'s four-argument form accepts such a copy
      * when its last argument is true, and the guard above counts calls without reading arguments, so any other door
      * passing `true` is a new decision.
      *
-     * MUTATION: pass true from any door but these four - the editor's Place, say - and this fails.
+     * MUTATION: pass true from any door but these - the editor's Place, say - and this fails.
      */
     @Test
     public void testOnlyThePutBackAcceptsABarredCopy() throws Exception
@@ -568,7 +563,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         // The calls, whichever file holds them.
         java.util.Collections.sort(found);
 
-        assertEquals(found.toString(), "[moveLocomotive(locName, pointName, false, true), "
+        assertEquals(found.toString(), "["
             + "moveLocomotive(locomotive, targetPoint, purge, evenOntoABarredCopy, false), "
             + "moveLocomotive(placing.getName(), point.getName(), false, true), "
             + "moveLocomotive(was.getKey(), back.getName(), false, true, true)]",
@@ -659,7 +654,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     {
         String home = code("    void requestReturnToHome(");
 
-        assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress)"),
+        assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress, "),
             "Return Home runs its plan with the stops counted"
             + " when it starts running, not when it was pressed - a Yes while it plans does not end it (RSA2-C1)");
 
@@ -672,7 +667,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         String timetable = code("void executeTimetableActionPerformed(");
         int thread = timetable.indexOf("new Thread(");
 
-        assertTrue(timetable.contains(".executeTimetable(stopsAtPress, gracefulAtPress)")
+        assertTrue(timetable.contains(".executeTimetable(stopsAtPress, gracefulAtPress, ")
             && timetable.indexOf("stopsOrdered()") >= 0 && timetable.indexOf("stopsOrdered()") < thread
             && timetable.indexOf("gracefulStops()") >= 0 && timetable.indexOf("gracefulStops()") < thread,
             "Execute Timetable does not run with the stops and Graceful Stops counted at the press, before its thread"

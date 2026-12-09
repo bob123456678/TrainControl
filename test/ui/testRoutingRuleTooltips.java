@@ -12,7 +12,7 @@ import static support.SandboxedWindow.build;
 /**
  * Every routing rule explains itself on the control that chooses it.
  *
- * Each rule has an explanation written for it and translated into all eight languages
+ * Each rule has an explanation written for it and translated into all nine languages
  * (`autolayout.ui.tooltip.pathPreferenceFEWEST_STATIONS` and its siblings).  A rule whose text nobody can see is a rule
  * whose missing text nobody notices, hence this asks the CONTROL, not the properties file.
  *

@@ -168,8 +168,8 @@ public class testNoSetupEditWhileARouteRuns
      * Items the diagram offered at rest refuse when clicked once a route runs, and say why - Place, Remove, and a setup
      * item - and the setup item works at rest.
      *
-     * MUTATION: take the refusal out of the right-click Place or Remove, or let `refusedWhileRunning` in either menu ask
-     * autonomy alone, and this fails naming it.
+     * MUTATION: take the refusal out of `DiagramTrainKeys.place` or `takeOff`, or let the setup gate ask autonomy alone,
+     * and this fails naming it.
      */
     @Test
     public void testItemsOfferedAtRestRefuseOnceARouteRuns() throws Exception
@@ -306,15 +306,17 @@ public class testNoSetupEditWhileARouteRuns
     }
 
     /**
-     * Delete over a station on the diagram takes nothing off while a route runs, and says why naming the route; at rest it
-     * takes the train off.
+     * Delete, Control+X and Control+V over a station on the diagram move nothing while a route runs, and say why in the
+     * dialog the right-click Remove shows (FR-331); at rest Delete takes the train off.
      *
-     * MUTATION: let the diagram's keys ask `isAutonomyBusy` alone again, and this fails.
+     * MUTATION: let the diagram's keys ask `isAutonomyBusy` alone again, or refuse by a log line again, and this fails.
      */
     @Test
     public void testTheDiagramsKeysWaitForARoute() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        final Answering answering = new Answering();
 
         onTheWindow("live-snapshot", ui ->
         {
@@ -323,18 +325,30 @@ public class testNoSetupEditWhileARouteRuns
             final org.traincontrol.base.Locomotive train = standing.getCurrentLocomotive();
             final Layout railway = ui.getModel().getAutoLayout();
 
+            answering.start();
+
             aRouteRuns(ui, true);
 
             try
             {
-                assertEquals(pressOver(ui, square, java.awt.event.KeyEvent.VK_DELETE), Boolean.TRUE, "precondition:"
-                    + " Delete over " + square + " was not taken");
+                Object[][] keys = {{"Delete", java.awt.event.KeyEvent.VK_DELETE, false},
+                    {"Control+X", java.awt.event.KeyEvent.VK_X, true}, {"Control+V", java.awt.event.KeyEvent.VK_V, true}};
 
-                assertEquals(railway.getLocomotiveLocation(train), standing, "Delete over " + square + " took "
-                    + train.getName() + " off while a route runs");
+                for (Object[] key : keys)
+                {
+                    int from = answering.count();
 
-                assertTrue(logged().contains(I18n.t(ANY_RUN)), "Delete over " + square + ", refused while a route runs,"
-                    + " did not say a route is why");
+                    assertEquals(support.WindowRailway.keyOver(ui, square, (Integer) key[1], (Boolean) key[2]),
+                        Boolean.TRUE, "precondition: " + key[0] + " over " + square + " was not taken");
+
+                    Components.drain(6);
+
+                    assertEquals(railway.getLocomotiveLocation(train), standing, key[0] + " over " + square + " moved "
+                        + train.getName() + " while a route runs");
+
+                    assertTrue(answering.since(from).contains(I18n.t(NO_EDITS)), key[0] + " over " + square
+                        + ", refused while a route runs, did not say why in a dialog: " + answering.since(from));
+                }
             }
             finally
             {
@@ -345,6 +359,9 @@ public class testNoSetupEditWhileARouteRuns
 
             assertNull(railway.getLocomotiveLocation(train), "precondition: Delete over " + square + " left "
                 + train.getName() + " there at rest");
+        }, ui ->
+        {
+            answering.stop();
         });
     }
 
@@ -537,8 +554,8 @@ public class testNoSetupEditWhileARouteRuns
      * (Adam: "make tooltips match"): the track editor's Autonomy tab, the timetable's right-click menu, the Layout and
      * Autonomy menus, and the Auto tab's settings.
      *
-     * MUTATION: give any of them another sentence again (`whyTheSetupIsHeld`, or the wait sentence on a setting), and
-     * this fails naming the control.
+     * MUTATION: give any of them another sentence again (a key of its own in place of
+     * `RunGates.whyARunHoldingTheSetupRefuses`, or the wait sentence on a setting), and this fails naming the control.
      */
     @Test
     public void testAGreyedControlSaysWhatItsDoorSays() throws Exception
@@ -1243,7 +1260,8 @@ public class testNoSetupEditWhileARouteRuns
      * Export, which must wait, with the one wait sentence (OB-370); a door with a sentence of its own fails here,
      * naming it.
      *
-     * MUTATION: give any one of these doors its own sentence back (`whyTheSetupIsHeld` with its old key), and this fails.
+     * MUTATION: give any one of these doors its own sentence back (a key of its own in place of
+     * `RunGates.refuseWhileARunHoldsTheSetup`), and this fails.
      */
     @Test
     public void testDoorsOfDifferentFilesRefuseWithOneSentence() throws Exception

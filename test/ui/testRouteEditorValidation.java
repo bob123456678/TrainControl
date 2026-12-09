@@ -4343,7 +4343,7 @@ public class testRouteEditorValidation
 
         try
         {
-            for (String language : new String[]{"en", "de", "fr", "es", "it", "nl", "da", "pl"})
+            for (String language : support.LanguageFit.BUNDLED)
             {
                 java.util.Locale.setDefault(new java.util.Locale(language));
                 I18n.setLocale(new java.util.Locale(language));
@@ -4485,7 +4485,7 @@ public class testRouteEditorValidation
 
         try
         {
-            for (String language : new String[]{"en", "de", "fr", "es", "it", "nl", "da", "pl"})
+            for (String language : support.LanguageFit.BUNDLED)
             {
                 java.util.Locale.setDefault(new java.util.Locale(language));
                 I18n.setLocale(new java.util.Locale(language));

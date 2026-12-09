@@ -876,7 +876,7 @@ public class testTheLocomotiveSettingsWindow
     {
         try
         {
-            for (String lang : new String[] {"en", "de", "da", "es", "fr", "it", "nl", "pl"})
+            for (String lang : support.LanguageFit.BUNDLED)
             {
                 I18n.setLocale(new java.util.Locale(lang));
                 lay();
@@ -2499,7 +2499,7 @@ public class testTheLocomotiveSettingsWindow
 
         try
         {
-            for (String lang : new String[] {"en", "de", "da", "es", "fr", "it", "nl", "pl"})
+            for (String lang : support.LanguageFit.BUNDLED)
             {
                 I18n.setLocale(new java.util.Locale(lang));
 

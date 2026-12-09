@@ -19,7 +19,7 @@
 #   testEveryMessageKeyIsAskedFor     every bundle key is used in src, by text
 #   testEveryScenarioIsUsedAndSaysSo  test/layouts folders against the tests that name them, by text
 #   testEditorSurfaceRules            source rules (paint never creates an accessory, ...) by text; only static calls
-#   core.testMessageBundles           the 8 bundles hold the same keys and escapes (properties files only)
+#   core.testMessageBundles           the 9 bundles hold the same keys and escapes (properties files only)
 #   core.testMessagesStayShort        bundle value lengths
 #   core.testTranslationsKeepTheirShape  translations keep placeholders, tags, terms; no key name shown as text (bundles, src)
 #   regression.testASlowStationCannotHangTheWindow  network reads set timeouts; window calls onto station reads listed (src)

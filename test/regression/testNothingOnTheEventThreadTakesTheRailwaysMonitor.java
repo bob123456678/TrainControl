@@ -149,13 +149,8 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " CoveredTrackRenderer");
 
         ALLOWED.put("AutonomyLocomotiveStatus.java#whatTheOperatorMayChoose",
-            "OFF THE EVENT THREAD from findPaths, which is where the path search runs and why this"
-            + " class exists.  The one caller that reaches it on the event thread is the fallback for"
-            + " a caller with no worker, and that line already takes this monitor for a WHOLE-GRAPH"
-            + " search - getPossiblePaths - immediately before handing its answer here.  A handful of"
-            + " three-field reads after a graph search costs nothing the search has not already paid,"
-            + " and the alternative is a lock-free copy of isOfferableToOperator, which is a second"
-            + " answer to the question OB-205 exists to make there be one of (Adam, 2026-09-12)");
+            "OFF THE EVENT THREAD: reached only through withoutGoingNowhere from findPaths, on AutonomyRenderer;"
+            + " the card never searches on the event thread (OB-572)");
 
         ALLOWED.put("ReturnHomeController.java#namesWithHomes",
             "OFF THE EVENT THREAD: reached only through describeStagingOutcome's IMPOSSIBLE branch,"
@@ -176,32 +171,16 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         // ------------------------------------------------------------ on the event thread, and why
 
-        ALLOWED.put("AutonomyLocomotiveStatus.java#updateState",
-            "ON THE EVENT THREAD: the fallback search, reached only by a caller that did not gather"
-            + " first.  Every caller that ships passes haveFound, because repaintAutoLocList runs"
-            + " findPaths on AutonomyRenderer - so this is the branch for a caller that has no worker,"
-            + " and there is none today");
-
-        ALLOWED.put("AutonomyConfigurationsPanel.java#loadPrepared",
-            "ON THE EVENT THREAD: loading a configuration captures the outgoing one first, and"
-            + " prepareAutonomyReload has already stopped everything that was moving, so nothing is"
-            + " holding the monitor by the time this runs - `load` asks it, then hands over to this"
-            + " (split for RLV6-B1, so the carry can run the load without asking twice)");
-
         ALLOWED.put("AutonomyConfigurationsPanel.java#importLegacyGraph",
             "ON THE EVENT THREAD: an old file imported into the configuration in use captures the running layout into"
             + " it first, only while isAutonomyBusy() is false, so nothing is holding the monitor (RLU2-C2, RLD3-C1)");
 
-        ALLOWED.put("DiagramAutonomyContextMenu.java#placeFacing",
-            "ON THE EVENT THREAD (D3-C4): placing a train from the diagram's menu is a change of state the operator has"
-            + " just confirmed, and the repaint that follows must not run before it");
+        ALLOWED.put("DiagramTrainKeys.java#place",
+            "ON THE EVENT THREAD (D3-C4): placing a train from the diagram's menu or keys is a change of state the"
+            + " operator has just confirmed, and the repaint that follows must not run before it");
 
-        ALLOWED.put("DiagramAutonomyContextMenu.java#removeLocomotiveHere",
-            "ON THE EVENT THREAD (D3-C4): taking a train off a square, offered only when"
-            + " isAutonomyBusy() is false");
-
-        ALLOWED.put("DiagramTrainKeys.java#locomotiveGestureOnDiagram",
-            "ON THE EVENT THREAD (D3-C4): a paste or a clear on the diagram, one gesture at a time");
+        ALLOWED.put("DiagramTrainKeys.java#takeOff",
+            "ON THE EVENT THREAD (D3-C4): one train off a square by menu or key, refused while a run holds the setup");
 
         ALLOWED.put("RunningLayoutSync.java#putTheTrainsBack",
             "ON THE EVENT THREAD: a setup rebuild puts every placement back into the layout it has just"
@@ -234,9 +213,6 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         ALLOWED.put("LocomotiveActions.java#deleteLoc",
             "ON THE EVENT THREAD: a locomotive leaving the database, from a confirmed dialog");
-
-        ALLOWED.put("TrainControlUI.java#saveState",
-            "ON THE EVENT THREAD: writing the session out, at shutdown and on an explicit save");
 
         ALLOWED.put("RunningLayoutSync.java#captureRunningLayout",
             "ON THE EVENT THREAD: capturing the running layout into the setup, on an explicit gesture");

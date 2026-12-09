@@ -9,6 +9,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 import static org.traincontrol.gui.widgets.WrappingOptionPaneUI.unbroken;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -272,7 +273,7 @@ public class testTheLocomotiveSettingsAutonomyTab
      * Unticking Active pauses the train in the setup as the station menu's Is Active does, and a load keeps it paused;
      * ticking it again sets it going.
      *
-     * MUTATION: leave `setLocomotiveActive` out of `AutonomyTab.apply`, and this fails.
+     * MUTATION: leave `pressIsActive` out of `AutonomyTab.apply`, and this fails.
      */
     @Test
     public void testActiveIsSavedAndSurvivesAReload() throws Exception
@@ -307,7 +308,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            ui.setLocomotiveActive(session, train, true);
+            ui.pressIsActive(session, train, true);
         }
     }
 
@@ -339,11 +340,12 @@ public class testTheLocomotiveSettingsAutonomyTab
     /**
      * No run starts while Locomotive Settings holds unsaved Autonomy tab typing (Adam: "Refuse a run while Locomotive
      * Settings has unsaved Autonomy-tab changes"): Start Autonomous Operation, Execute Timetable, Return Home and Start's
-     * second look each say to save or cancel it.  Canceled, saved, typed on another tab only, or given up for the Add
-     * Locomotive form, it holds no run.
+     * second look each say to save or cancel it, and a program's setup write is refused with the same words.  Canceled,
+     * saved, typed on another tab only, or given up for the Add Locomotive form, it holds no run.
      *
      * MUTATION: drop the Locomotive Settings half of `RunGates.whyEditingHoldsARun`, or `!adding` from
-     * `LocomotiveSettingsWindow.holdsUnsavedAutonomyWork`, and this fails.
+     * `LocomotiveSettingsWindow.holdsUnsavedAutonomyWork`, or have `MarklinControlStation.SetupHost.whyAnEditHoldsTheSetup`
+     * answer only for the editor, and this fails.
      */
     @Test
     public void testNoRunStartsOverUnsavedAutonomyTabTyping() throws Exception
@@ -359,6 +361,8 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
                 java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
+            assertEquals(expectThrows(IllegalStateException.class, () -> model.getAutonomySetup().setDefaultLocSpeed(41))
+                .getMessage(), saveFirst, "a program's write went past the unsaved typing");
 
             SettingsWindow.cancelDiscarding();
             assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");
@@ -1370,16 +1374,35 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testARenameWhileTheFolderIsHeldAtTheStartIsReadIntoTheSetup() throws Exception
     {
+        readAfterAHeldRename("AU folder held was", "AU folder held renamed", 0xCF4, false);
+    }
+
+    /**
+     * The same with a crash note kept: its rewrite takes the held rename too, so the setup read has the new name even
+     * were the note put back.
+     *
+     * MUTATION: in `AutonomyCompanionStore.load`, leave out the held rename in the note's rewrite; and this fails.
+     */
+    @Test
+    public void testAHeldRenameIsAlsoWrittenIntoTheCrashNote() throws Exception
+    {
+        readAfterAHeldRename("AU note held was", "AU note held renamed", 0xCF5, true);
+    }
+
+    /** Renames `was` while the folder is held, then reads the setup once it is let go; it must have `name`. */
+    private void readAfterAHeldRename(String was, String name, int uid, boolean crashNote) throws Exception
+    {
         final String configuration = session.getStore().getActiveConfiguration();
         final String path = ui.localLayoutPath();
-        final String was = "AU folder held was", name = "AU folder held renamed";
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
-        model.newMFXLocomotive(was, 0xCF4);
+        model.newMFXLocomotive(was, uid);
 
         try
         {
             excludedHere(new org.json.JSONArray().put(was), true);
             fixture.quiet();
+            if (crashNote) assertTrue(Components.onTheEventThread(() -> session.getStore().rememberBeforeEdit(
+                session.getStore().snapshotSetup())), "precondition: the note was not kept");
             setupBuilt(null);
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
             assertEquals(ui.localLayoutPath(), null, "precondition: the folder is not held");
@@ -1396,6 +1419,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
+            new java.io.File(path, "config/autonomy/setup-before-edit.json").delete();
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", null);
             setupBuilt(session);
             forgetLacking();

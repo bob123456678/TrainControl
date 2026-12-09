@@ -7,7 +7,6 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.autonomy.AutonomyReport;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 
@@ -36,11 +35,11 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
         void jumpToAutonomyLocTab();
         boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
-        void pauseTrainWhileRunning(Locomotive train, boolean paused);
+        void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
+        RouteListPanel routeListPanel();
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
-        void setLocomotiveActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
         StationCaptionText stationCaptions();
@@ -89,17 +88,22 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
     static void showFor(TrainControlUI ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
         final java.awt.Component at, final int x, final int y)
     {
-        // A square's menu only with a setup loaded (OB-307); the diagram's own menu (no square) still opens, offering
-        // the setup.
-        if ((station != null || here != null) && (ui == null || !ui.isAutonomyLoaded())) return;
+        // A square's menu only with a setup loaded (OB-307), but a route square's own item always (D434), and only that
+        // with Autonomy Controls unticked (FR-336); the diagram's own menu (no square) still opens, offering the setup.
+        final org.traincontrol.base.LayoutDiagramComponent square = at instanceof LayoutLabel
+            ? ((LayoutLabel) at).getComponent() : null;
+        final boolean route = square != null && square.isRoute();
+        final boolean routeOnly = (station != null || here != null) && (ui == null || !ui.isAutonomyLoaded()
+            || route && ui.autonomyOverlayToggle != null && !ui.autonomyOverlayToggle.isOverlayShown());
 
-        if (ui != null) ui.stationWindowsFollow(here != null ? here : station);
+        if (routeOnly && (ui == null || !route)) return;
+        if (ui != null && !routeOnly) ui.stationWindowsFollow(here != null ? here : station);
 
         // The railway is asked first, off the event thread (OB-192): `getPossiblePaths` is `synchronized` on the
         // `Layout`, and a dispatch holds that monitor across a `CONFIGURE_SLEEP` per accessory.  The square is resolved
         // here, on the event thread, as `getAutonomyPointForTile` goes through the LAZY `getAutonomySession()`; only
         // the Point, a value, crosses to the worker.
-        final Point standing = ui != null && ui.getModel() != null && ui.getModel().hasAutoLayout()
+        final Point standing = !routeOnly && ui != null && ui.getModel() != null && ui.getModel().hasAutoLayout()
             ? ui.stationCaptions().getAutonomyPointForTile(station != null ? station : here) : null;
 
         Thread gathering = new Thread(() ->
@@ -109,8 +113,9 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
             javax.swing.SwingUtilities.invokeLater(() ->
             {
                 if (options != null) options.sortAsRead(ui.getAutonomySession());
-
-                DiagramAutonomyContextMenu menu = new DiagramAutonomyContextMenu(ui, station, here, options);
+                DiagramAutonomyContextMenu menu = routeOnly ? new DiagramAutonomyContextMenu(ui, square)
+                    : new DiagramAutonomyContextMenu(ui, station, here, options);
+                menu.addRouteItem(square);
 
                 // An empty menu is not worth showing.
                 if (menu.getComponentCount() > 0)
@@ -184,12 +189,6 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         return offered > shown + inMoreDestinations;
     }
 
-    /** Whether a setup edit from this menu is refused because trains are running, having said so. */
-    private boolean refusedWhileRunning()
-    {
-        return ui.refuseWhileARunHoldsTheSetup(ui);
-    }
-
     /**
      * Asks the railway everything the paths section needs, on the caller's thread.  MUST NOT BE CALLED ON THE EVENT
      * THREAD (`showFor` arranges that): every call in here is `synchronized` on the `Layout`.  Answers null wherever
@@ -252,7 +251,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
     {
         org.traincontrol.automationui.TileGraph.TileKey subject = station != null ? station : here;
 
-        if (subject == null || session == null) return;
+        if (headingText == null && (subject == null || session == null)) return;
 
         JMenuItem heading = new JMenuItem(headingText != null ? headingText : ui.squareHeading(subject));
 
@@ -267,7 +266,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         if (!settingsFirst) insert(new JPopupMenu.Separator(), 1);
     }
 
-    /** The station's name, where the menu is about a station rather than the square. */
+    /** The heading when set: the station's name over a station, or a route-only menu's square kind (D434). */
     private String headingText;
 
     /**
@@ -407,6 +406,32 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         tidy(this);
     }
 
+    /** A route square's menu with no setup loaded (D434) or the overlay off: its kind; `showFor` adds its route. */
+    private DiagramAutonomyContextMenu(TrainControlUI ui, org.traincontrol.base.LayoutDiagramComponent square)
+    {
+        this.ui = ui;
+        this.station = null;
+        this.here = null;
+        this.session = null;
+        this.headingText = square.getUserFriendlyTypeName();
+    }
+
+    /** A route square's Edit Route (FR-336), the Routes tab's own, on top; grayed with why where no route has its ID. */
+    private void addRouteItem(org.traincontrol.base.LayoutDiagramComponent square)
+    {
+        if (square == null || !square.isRoute()) return;
+
+        // By ID: an edit replaces the Route the square was drawn with
+        final org.traincontrol.base.Route route = ui.getModel().getRoute(square.getAddress());
+        JMenuItem edit = new JMenuItem(I18n.t(route != null && route.isLocked() ? "route.ui.menuViewRouteDetails"
+            : "route.ui.menuEditRoute"));
+        edit.setEnabled(route != null);
+        if (route == null) edit.setToolTipText(I18n.f("layout.ui.tooltipNoRouteWithId", "" + square.getAddress()));
+        else edit.addActionListener(event -> ui.routeListPanel().editRoute(route.getName()));
+        if (getComponentCount() > 0) insert(new JPopupMenu.Separator(), 0);
+        insert(edit, 0);
+    }
+
     /** No divider first, last or twice in a row: each group above adds its own, empty or not. */
     private static void tidy(JPopupMenu menu)
     {
@@ -431,6 +456,10 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         boolean placesOne = trainWindow != null && I18n.t("autosetup.ui.menuPlaceHere").equals(trainWindow.getText());
 
+        // With "Show autonomy" off no station comes with the click: the square clicked, where it is one (D419).
+        final org.traincontrol.automationui.TileGraph.TileKey square = station == null && here != null && session != null
+            && session.getStore().isStation(here) ? here : station;
+
         if (trainWindow != null && !placesOne) add(trainWindow);
 
         // Place a different locomotive here, FACING a chosen way: a square is several Points, one per arrival side, so
@@ -440,22 +469,10 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         if (placesTheActive)
         {
-            // The copy facing the way the train already faces if it has a way out, else the first offered; where none
-            // can leave, offered all the same and `placeSomewhereLegal` records no facing.
-            final java.util.List<String> offered = new java.util.ArrayList<>(placeableCopies());
-
-            // Every copy the train could leave by, including one `placeableCopies` never offers.
-            if (session != null)
-            {
-                for (String copy : session.departableFacingsFor(station, ui.getModel().getAutoLayout()).keySet())
-                {
-                    if (!offered.contains(copy)) offered.add(copy);
-                }
-            }
-
             JMenuItem place = new JMenuItem(I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()));
 
-            place.addActionListener(event -> placeSomewhereLegal(offered));
+            // The active one at the click, keeping its heading, through the diagram's one placement (FR-331)
+            place.addActionListener(event -> ui.diagramLocGestures().place(ui.getActiveLoc(), square, current, true));
 
             add(place);
         }
@@ -465,8 +482,8 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         {
             JMenuItem remove = new JMenuItem(I18n.f("layout.ui.menuRemoveLocomotive", current.getCurrentLocomotive().getName()));
 
-            // A method, so this constructor asks the railway nothing (`moveLocomotive` takes the `Layout` monitor).
-            remove.addActionListener(event -> removeLocomotiveHere(current));
+            // As Delete takes it off (FR-331); a method, so this constructor asks the railway nothing.
+            remove.addActionListener(event -> ui.diagramLocGestures().takeOff(current, square, false, true));
 
             add(remove);
         }
@@ -535,7 +552,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
 
         active.setToolTipText(I18n.t("autolayout.ui.hintLocomotiveActive"));
 
-        active.addActionListener(event -> setActive(train, active.isSelected()));
+        active.addActionListener(event -> ui.pressIsActive(session, train, active.isSelected()));
 
         add(active);
     }
@@ -640,235 +657,6 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
     }
 
     /**
-     * The copies of this square a train could actually be driven away from: a copy with no outgoing edge is one the
-     * split made arrivable and not leavable, and a train placed there cannot move.
-     */
-    private java.util.List<String> placeableCopies()
-    {
-        java.util.List<String> out = new java.util.ArrayList<>();
-
-        if (session == null || !ui.getModel().hasAutoLayout()) return out;
-
-        // copies a train could sit on but never be dispatched from
-        java.util.List<String> stranded = new java.util.ArrayList<>();
-
-        for (String name : session.facingsFor(station).keySet())
-        {
-            Point copy = ui.getModel().getAutoLayout().getPoint(name);
-
-            if (copy == null) continue;
-
-            java.util.List<Edge> away = ui.getModel().getAutoLayout().getNeighbors(copy);
-
-            if (away == null || away.isEmpty()) continue;
-
-            // A copy the train can actually LEAVE, in preference to one it merely sits on: a copy can have somewhere to
-            // go and nowhere to be SENT (everything it reaches is a plain point, a reversing point or parking).  Barred
-            // copies are not on this list; the right-click Place still stands a train on one where its heading is that
-            // way (OB-284).
-            if (!ui.getModel().getAutoLayout().canReachAnyDestination(copy))
-            {
-                stranded.add(name);
-            }
-            else if (copy.isDestination())
-            {
-                out.add(name);
-            }
-        }
-
-        // Nothing open is not nowhere to go: a square whose copies are all stranded is still somewhere a train stands.
-        if (!out.isEmpty()) return out;
-
-        // Not a barred copy, first: those whose `isDestination()` is explicitly false are left out.  The right-click
-        // Place offers every copy a train could leave by (`departableFacingsFor`); this list is only the order a copy
-        // is taken in where the heading holds none.  Stranded copies stay, barred or not.
-        return stranded;
-    }
-
-    /**
-     * Places the active locomotive on the copy it could leave from that faces the way it already faces (OB-296); where
-     * no copy can leave, on the copy the build stands an unfaced train on, with no facing recorded (OB-350).
-     */
-    private void placeSomewhereLegal(java.util.List<String> usable)
-    {
-        // ASKED AGAIN AT THE CLICK, as Edit Locomotive is: a route may have begun since the menu opened
-        if (refusedWhileRunning()) return;
-
-        String loc = ui.getActiveLoc() == null ? null : ui.getActiveLoc().getName();
-
-        org.traincontrol.automation.Layout running = org.traincontrol.gui.TailCrossedPrompt.runningNow(ui.getModel());
-
-        // ITS HEADING, read before the move, from the copy it stands on.
-        org.traincontrol.automationui.TilePorts.Side keep = session == null ? null : session.facingOf(loc, running);
-
-        String name = usable.isEmpty() ? null : copyToPlaceOn(session, station, running, keep, usable);
-
-        // NO WAY OUT (OB-350): where the build stands a train nothing says the facing of
-        if (usable.isEmpty() && session != null)
-        {
-            org.traincontrol.automation.Point unfaced = session.copyWithNoFacing(station, running);
-
-            name = unfaced == null ? null : unfaced.getName();
-        }
-
-        if (name == null) return;
-
-        placeFacing(loc, name, session == null || usable.isEmpty() ? null : session.facingsFor(station).get(name));
-    }
-
-    /**
-     * The copy a right-click Place puts the train on, as the paste chooses it (OB-296), not by the menu's own list: the
-     * copy facing the heading at a square with a barred side is no station.
-     *
-     * @param session the setup, or null
-     * @param station the square
-     * @param running the railway running, or null
-     * @param keep the heading the train has before the move, or null when none is known
-     * @param usable the copies the menu offers Place over, in the build's order
-     * @return the copy to put it on, or null when there is none
-     */
-    static String copyToPlaceOn(org.traincontrol.automationui.AutonomySession session,
-        org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automation.Layout running,
-        org.traincontrol.automationui.TilePorts.Side keep, java.util.List<String> usable)
-    {
-        if (usable == null || usable.isEmpty()) return null;
-
-        if (session == null || running == null || station == null) return usable.get(0);
-
-        org.traincontrol.automationui.TilePorts.Side intended = org.traincontrol.automationui.AutonomySession
-            .facingAfterAPaste(session.departableFacingsFor(station, running), keep, null);
-
-        org.traincontrol.automation.Point copy = intended == null ? null : session.copyFacing(station, intended, running);
-
-        return copy != null ? copy.getName() : usable.get(0);
-    }
-
-    /**
-     * Whether the operator marked this square as one trains may turn around at.  Asked of the SETUP, because
-     * `canReverse` never reaches the running layout (the builder splits the square); the same answer as
-     * `TrainControlUI.mayTurnHere`.
-     */
-    private boolean mayTurnHere()
-    {
-        return session != null && station != null && session.isMayTurn(station);
-    }
-
-    /**
-     * Puts a named locomotive on a named copy of this square, facing a given way.  Takes the locomotive rather than
-     * reading the active one: placing means the active locomotive but turning means the one already standing there, and
-     * reading the active one for a turn would pick THAT train up.
-     */
-    private void placeFacing(String locName, String pointName,
-        org.traincontrol.automationui.TilePorts.Side facing)
-    {
-        if (locName == null) return;
-
-        final org.traincontrol.automation.Layout running = ui.getModel() == null
-            ? null : ui.getModel().getAutoLayout();
-
-        final org.traincontrol.automation.Point landing =
-            running == null ? null : running.getPoint(pointName);
-
-        // A placement or a turn?  Only placing is an arrival: a turn does not change which way the train CAME in.
-        final boolean arriving = landing != null && (landing.getCurrentLocomotive() == null
-            || !locName.equals(landing.getCurrentLocomotive().getName()));
-
-        String tail = null;
-
-        if (arriving)
-        {
-            // And where its tail is: the same placement by drag asks and blocks the track behind the train, so this
-            // door must too (`behaviour/facing.md` section 4), through the paste's door and rule.  Before the move, so
-            // a dismissal can leave the railway as it was.  The unbarred sides here and in the `wouldAsk` below must be
-            // the same list (OB-204).
-            tail = org.traincontrol.gui.autonomy.ArrivalSidePrompt.forPlacement(running, landing,
-                facing == null ? null : facing.name(), mayTurnHere(), ui.dialogParent(),
-                session == null ? null : session.unbarredArrivalSides(station));
-
-            // A dismissal, and not the other two nulls: `forPlacement` also answers null when the square offers nothing
-            // to choose between.
-            if (tail == null && org.traincontrol.gui.autonomy.ArrivalSidePrompt.wouldAsk(running, landing,
-                mayTurnHere(), session == null ? null : session.unbarredArrivalSides(station)))
-            {
-                return;
-            }
-        }
-
-        // The railway's answer decides whether any of this happens: `moveLocomotive` returns false and logs rather than
-        // throwing, and the setup (the half that survives a restart) is written only for a move the railway accepted.
-        // A menu is grayed when it opens, so autonomy started elsewhere since leaves a live item over a running railway
-        // (`behaviour/editing-while-running.md` section 6a): the refusal is in the method.
-        // WHAT THE TRAIN HAD ON THE RAILWAY, before this door moves it.
-        org.traincontrol.automation.Point wasOn = null;
-
-        if (running != null)
-        {
-            for (org.traincontrol.automation.Point each : running.getPoints())
-            {
-                if (each.getCurrentLocomotive() != null && locName.equals(each.getCurrentLocomotive().getName())) wasOn = each;
-            }
-        }
-
-        final java.util.List<org.traincontrol.automation.Edge> roadBefore = wasOn == null ? null : wasOn.getArrivedAlong();
-        final String sideBefore = wasOn == null ? null : wasOn.getArrivedFrom();
-        final org.traincontrol.automationui.TileGraph.TileKey squareBefore = wasOn == null || session == null
-            || session.getStationIndex() == null ? null : session.getStationIndex().squareOf(wasOn);
-
-        // EVEN ONTO A COPY TRAINS MAY NOT ARRIVE AT, as the paste and the dialog move (OB-284): the railway's
-        // three-argument form refuses it.
-        if (!ui.getModel().getAutoLayout().moveLocomotive(locName, pointName, false, true)) return;
-
-        // Whether the setup this door writes to is still the window's once its tail question is answered.
-        boolean setupStands = true;
-
-        // What the save before the tail question reconciled, shown with this door's own save (OB-305).
-        final org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation[] savedEarly = {null};
-
-        if (session != null)
-        {
-            // The configuration as well as the running layout, or the next build would emit the locomotive at two
-            // Points and fromJSON would invalidate the layout.
-            session.placeLocomotive(station, locName);
-
-            // The facing, before the tail question, as the locomotive dialog writes it; none where no copy can say
-            // (OB-350).
-            session.setFacing(station, facing);
-
-            // AND THE TAIL, after `placeLocomotive`, because a change of occupant clears it.  Only for an arrival.
-            if (arriving)
-            {
-                setupStands = org.traincontrol.gui.TailCrossedPrompt.recordTheTail(session, station, running, landing,
-                    tail, locName, roadBefore, station != null && station.equals(squareBefore), sideBefore, ui,
-                    ui, saved -> savedEarly[0] = saved);
-            }
-        }
-
-        // WHAT THE SAVE BEFORE THE TAIL QUESTION RECONCILED (OB-305), shown once here: the save below then finds
-        // nothing more (MT-380).
-        AutonomyReport.show(ui.dialogParent(), savedEarly[0]);
-
-        // Not a setup the window has let go in the wait; the placement above is written either way (OB-373).
-        if (session != null && setupStands)
-        {
-            try
-            {
-                // The reconciliation the save returns is shown, not dropped: it reports what the save had to let go.
-                AutonomyReport.show(ui.dialogParent(), session.save());
-            }
-            catch (java.io.IOException e)
-            {
-                // The placement stands either way; only the memory of it is at risk, so it is logged, as the other doors do
-                ui.getModel().log(e);
-            }
-        }
-
-        ui.repaintAutoLocList(false);
-
-        // And the station labels: the arrow beside a locomotive name is drawn from the recorded facing.
-        ui.updateVisiblePoints();
-    }
-
-    /**
      * One "-> somewhere" item, dispatching this locomotive along this path; shared by the top-level list and `More
      * Destinations` (FR-058), so the checks and the dispatch cannot fall out of step.
      */
@@ -882,56 +670,5 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         item.addActionListener(event -> ui.sendATrainByHand(railway, path, locomotive));
 
         return item;
-    }
-
-    /**
-     * The Is Active tick (FR-117), decided at the click: while a run holds the setup it pauses the train alone, as the
-     * card's button does (FR-187); at rest the setup records it.
-     */
-    private void setActive(Locomotive train, boolean active)
-    {
-        if (ui.aRunHoldsTheSetup()) ui.pauseTrainWhileRunning(train, !active);
-        else ui.setLocomotiveActive(session, train, active);
-    }
-
-    /**
-     * Takes the standing train off this square, and off the setup with it.  On the event thread, deliberately: it is a
-     * click, offered only when `isAutonomyBusy()` is false, and a worker would let the repaint below run before the
-     * change.
-     */
-    private void removeLocomotiveHere(Point current)
-    {
-        // ASKED AGAIN AT THE CLICK, as Edit Locomotive is: a route may have begun since the menu opened
-        if (refusedWhileRunning()) return;
-
-        // Purge, as the editor's own Remove does, or the locomotive stays in the list of trains to run while standing
-        // nowhere.  The railway's answer, then the save: a refusal must not be discarded, or the setup would say the
-        // square is empty while the railway still has the train.
-        if (!ui.getModel().getAutoLayout().moveLocomotive(null, current.getName(), true)) return;
-
-        // The setup as well, or the next build puts the train back from the configuration.  The facing goes with it: it
-        // belonged to that train, not to the square.
-        if (session != null)
-        {
-            session.placeLocomotive(station, null);
-
-            // And written: the two repaints below do not reach the autonomy panel's refresh callback, so without this
-            // save a removed train is back at the next launch.
-            try
-            {
-                AutonomyReport.show(ui.dialogParent(), session.save());
-            }
-            catch (java.io.IOException e)
-            {
-                // The removal stands either way; only the memory of it is at risk, which is the same
-                // answer placeFacing gives beside this.
-                ui.getModel().log(e);
-            }
-        }
-
-        ui.repaintAutoLocList(false);
-
-        // The label still says the locomotive's name until something rewrites it
-        ui.updateVisiblePoints();
     }
 }

@@ -442,7 +442,8 @@ public class testAPageWindowsMenuAsksOverIt
      * Graceful Stop while Return to Home works out its plan is taken, and the plan then runs nothing (OB-565).  The test
      * holds the railway's monitor, which the plan needs, so the stop lands in the planning.
      *
-     * MUTATION: drop `gracefulStopRequested ||` from the gate in `requestReturnToHome`, and his train goes home.
+     * MUTATION: drop the `if (gracefulStopRequested)` check from the gate in `requestReturnToHome`, and his train goes
+     * home.
      */
     @Test
     public void testAStopWhileReturnHomePlansRunsNothing() throws Exception
@@ -490,8 +491,8 @@ public class testAPageWindowsMenuAsksOverIt
      * train is sent and the buttons come back.  The test takes the railway's monitor in the gate's own turn, so the
      * worker waits in its repaint before the run, and lets go once the stop's worker is done.
      *
-     * MUTATION: in `requestReturnToHome`, move `claimRun(true)` out of the gate's turn to just before `executeTimetable`,
-     * and drop the `gracefulStops` comparison in `executeTimetableInternal`: his train goes home.
+     * MUTATION: in `requestReturnToHome`, move the `claimTheRunPastTheGate` claim out of the gate's turn to just before
+     * `executeTimetable`, and drop the `gracefulStops` comparison in `executeTimetableInternal`: his train goes home.
      */
     @Test
     public void testAStopJustAfterReturnHomeOffersItRunsNothing() throws Exception
@@ -1136,7 +1137,7 @@ public class testAPageWindowsMenuAsksOverIt
      * Place asks which side the train arrived from, naming the square, over the window it was chosen in; closing the
      * question places nothing.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at `forPlacement` in `placeFacing`, and it hangs off the main window; or
+     * MUTATION: `ui` for `ui.dialogParent()` at `forPlacement` in `DiagramTrainKeys.place`, and it hangs off the main window; or
      * ask with the title's words in `ArrivalSidePrompt.ask`, and the question is wrong.
      */
     @Test
@@ -1181,7 +1182,7 @@ public class testAPageWindowsMenuAsksOverIt
     /**
      * Control+V over a square that is no station says so over the window it was pressed in.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at that message in `locomotiveGestureOnDiagram`, and it hangs off the main
+     * MUTATION: `ui` for `ui.dialogParent()` at that message in `DiagramTrainKeys.place`, and it hangs off the main
      * window.
      */
     @Test
@@ -1219,7 +1220,7 @@ public class testAPageWindowsMenuAsksOverIt
      * Control+V on a station trains may turn at asks the side and then the facing, both over the window it was pressed
      * in; dismissing the facing leaves the train off the square.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at either prompt in `locomotiveGestureOnDiagram`, and it hangs off the main
+     * MUTATION: `ui` for `ui.dialogParent()` at either prompt in `DiagramTrainKeys.place`, and it hangs off the main
      * window.
      */
     @Test
@@ -1575,7 +1576,7 @@ public class testAPageWindowsMenuAsksOverIt
     /**
      * A placement's save that tidies a setting on a square that has gone reports it over the window of the door.
      *
-     * MUTATION: `ui` for `ui.dialogParent()` at `AutonomyReport.show` in `placeFacing`, and it hangs off the main window.
+     * MUTATION: `ui` for `ui.dialogParent()` at `AutonomyReport.show` in `DiagramTrainKeys.remembered`, and it hangs off the main window.
      */
     @Test
     public void testTheSetupReportIsOverTheWindow() throws Exception
