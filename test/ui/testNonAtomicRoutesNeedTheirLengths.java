@@ -391,7 +391,7 @@ public class testNonAtomicRoutesNeedTheirLengths
         {
             {"TrainControlUI", "private void startAutonomyActionPerformed(", "runLocomotives(", gate},
             {"TrainControlUI", "private void executeTimetableActionPerformed(", "executeTimetable(", shared},
-            {"ReturnHomeController", " \n    public void requestReturnToHome()", "executeTimetable(", shared},
+            {"ReturnHomeController", "public void requestReturnToHome()", "executeTimetable(", shared},
             // THE TWO HAND DOORS ARE ONE: both send through `sendATrainByHand`, which dispatches through
             // `executePathByHand`
             {"TrainControlUI", "void sendATrainByHand(", "executePathByHand(", gate},
@@ -400,7 +400,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         for (String[] door : doors)
         {
-            String source = SourceOf.declaration(door[1]);
+            String source = SourceOf.declarationIn(SourceOf.declaration("class " + door[0] + " "), door[1]);
 
             int dispatch = source.indexOf(door[2]);
 
@@ -464,7 +464,8 @@ public class testNonAtomicRoutesNeedTheirLengths
     {
         String gate = "keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()";
 
-        String returnHome = SourceOf.declaration(" \n    public void requestReturnToHome()");
+        String returnHome = SourceOf.declarationIn(SourceOf.declaration("public final class ReturnHomeController"),
+            "public void requestReturnToHome()");
 
         int homeBusy = returnHome.indexOf("HomeStaging.Outcome.LOCOMOTIVES_RUNNING");
 

@@ -103,9 +103,10 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     {
         for (String[] door : new String[][] {
             {"private void executeTimetableActionPerformed(", "this.executeTimetable.setEnabled(false);", "Execute Timetable"},
-            {" \n    public void requestReturnToHome()", "loadReturnToHomeTimetable(", "Return Home"}})
+            {"public void requestReturnToHome()", "loadReturnToHomeTimetable(", "Return Home",
+                "public final class ReturnHomeController"}})
         {
-            String body = code(door[0]);
+            String body = door.length > 3 ? code(door[3], door[0]) : code(door[0]);
 
             int asked = body.indexOf(GATE);
             int acts = body.indexOf(door[1]);
@@ -863,5 +864,11 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     private static String code(String signature)
     {
         return SourceOf.withoutComments(SourceOf.declaration(signature));
+    }
+
+    /** The same inside one class, for a signature TrainControlUI's forwarder shares. */
+    private static String code(String type, String signature)
+    {
+        return SourceOf.withoutComments(SourceOf.declarationIn(SourceOf.declaration(type), signature));
     }
 }

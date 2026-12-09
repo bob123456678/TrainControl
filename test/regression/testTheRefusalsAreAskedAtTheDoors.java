@@ -119,16 +119,17 @@ public class testTheRefusalsAreAskedAtTheDoors
 
     /**
      * Every door, the refusal it must ask for, and why. A door is named by the start of its declaration, found wherever
-     * the program keeps it. A named list rather than a count: adding a door means adding a line with its reason, the
-     * moment to notice that it needs a guard.
+     * the program keeps it, or in the class a fourth cell names. A named list rather than a count: adding a door means
+     * adding a line with its reason, the moment to notice that it needs a guard.
      */
     private static final String[][] DOORS =
     {
         // The first four doors.
         {"private void executeTimetableActionPerformed(", GATE,
             "a timetable starts trains, and an editor holds the diagram they would run on"},
-        {" \n    public void requestReturnToHome(", GATE,
-            "Return Home is a timetable by another name and starts trains the same way"},
+        {"public void requestReturnToHome(", GATE,
+            "Return Home is a timetable by another name and starts trains the same way",
+            "public final class ReturnHomeController"},
         {"private void switchCSLayoutMenuItemActionPerformed(", SETUP + "|" + EDITOR,
             "it replaces the whole diagram - during a run the capture is skipped BECAUSE trains are "
             + "moving, the stop controls go, and runLocomotives keeps driving"},
@@ -239,7 +240,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         {
             // A door this list cannot find fails by itself, naming it: renamed, rename it here too; removed, remove its
             // line.
-            String body = code(door[0]);
+            String body = code(door);
 
             for (String needed : door[1].split("\\|"))
             {
@@ -379,6 +380,18 @@ public class testTheRefusalsAreAskedAtTheDoors
         return SourceOf.withoutComments(SourceOf.declaration(signature));
     }
 
+    /** The same inside one class, for a signature TrainControlUI's forwarder shares. */
+    private static String code(String type, String signature)
+    {
+        return SourceOf.withoutComments(SourceOf.declarationIn(SourceOf.declaration(type), signature));
+    }
+
+    /** A DOORS row's code. */
+    private static String code(String[] door)
+    {
+        return door.length > 3 ? code(door[3], door[0]) : code(door[0]);
+    }
+
     /**
      * And no door has quietly appeared that asks nothing. A ratchet that runs LAST on purpose: a stale count that
      * pre-empts a safety check is worse than no ratchet, so the claim above is a separate test method and this one only
@@ -403,7 +416,7 @@ public class testTheRefusalsAreAskedAtTheDoors
 
         for (String[] door : DOORS)
         {
-            String body = code(door[0]);
+            String body = code(door);
 
             inDeclaredDoors += occurrences(body, EDITOR) + occurrences(body, AUTONOMY) + occurrences(body, GATE);
         }
@@ -454,14 +467,15 @@ public class testTheRefusalsAreAskedAtTheDoors
         {
             {"    public boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)", "the diagram's placement"},
             {"    public boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)", "the diagram's take-off"},
-            {" \n    public static java.util.Set<String> putTheTrainsBack(org.traincontrol.automation.Layout built,"
+            {"public static java.util.Set<String> putTheTrainsBack(org.traincontrol.automation.Layout built,"
                 + "\n        java.util.Map<String, String[]> standing, java.util.function.Consumer<String> log,"
-                + "\n        java.util.Set<String> placementsJustEdited)", "the rebuild's put-back"},
+                + "\n        java.util.Set<String> placementsJustEdited)", "the rebuild's put-back",
+                "public final class RunningLayoutSync"},
         };
 
         for (String[] door : doors)
         {
-            if (countGuarded(code(door[0])) < 1)
+            if (countGuarded(door.length > 2 ? code(door[2], door[0]) : code(door[0])) < 1)
             {
                 wrong.add(door[1] + " (" + door[0] + ") no longer uses moveLocomotive's answer");
             }
@@ -652,7 +666,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     @Test
     public void testTheDoorsCarryTheStopsCountedWhereTheyChose() throws Exception
     {
-        String home = code(" \n    public void requestReturnToHome(");
+        String home = code("public final class ReturnHomeController", "public void requestReturnToHome(");
 
         assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress, "),
             "Return Home runs its plan with the stops counted"
