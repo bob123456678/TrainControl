@@ -159,19 +159,22 @@ public class testTheEditorsDoorsAskOverThem
             return tile[0] != null;
         }, PATIENCE_MS), "precondition: the page has no route tile");
 
-        int id = tile[0].getComponent().getAddress();
-
-        if (model.getRoute(id) == null)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-
-            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
-
-            assertTrue(model.newRoute(ROUTE, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
-                "precondition: the route was not added");
-        }
+        giveARoute(tile[0].getComponent().getAddress());
 
         return tile[0];
+    }
+
+    /** Adds a route with this ID unless there is one. */
+    private void giveARoute(int id)
+    {
+        if (model.getRoute(id) != null) return;
+
+        List<RouteCommand> commands = new ArrayList<>();
+
+        commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        assertTrue(model.newRoute(ROUTE, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+            "precondition: the route was not added");
     }
 
     /**
@@ -254,15 +257,14 @@ public class testTheEditorsDoorsAskOverThem
     {
         LayoutLabel square = aRouteSquareOnTheMainWindow(true);
         String name = model.getRoute(square.getComponent().getAddress()).getName();
+        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
+        javax.swing.JMenuItem edit = editRouteOn(square);
 
         try (Answering answering = Answering.start(message -> null))
         {
-            JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
-
-            assertNotNull(menu, "the route square's menu did not open");
-            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
-            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(I18n.f("route.ui.dialogEditRouteWithId",
-                name, model.getRouteId(name))) == 1, PATIENCE_MS), "Edit Route opened no editor on " + name);
+            Mouse.choose(edit);
+            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
+                "Edit Route opened no editor on " + name);
             assertEquals(answering.asked().toString(), "[]", "Edit Route on the route square asked something");
         }
         finally
@@ -280,11 +282,7 @@ public class testTheEditorsDoorsAskOverThem
     public void testEditRouteIsGrayedWithWhyOnASquareWithNoRoute() throws Exception
     {
         LayoutLabel square = aRouteSquareOnTheMainWindow(false);
-        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
-
-        assertNotNull(menu, "the route square's menu did not open");
-
-        javax.swing.JMenuItem edit = AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute"));
+        javax.swing.JMenuItem edit = editRouteOn(square);
 
         assertFalse(edit.isEnabled(), "Edit Route is offered on a square whose ID no route has");
 
@@ -293,6 +291,16 @@ public class testTheEditorsDoorsAskOverThem
         assertTrue(edit.getToolTipText() != null && edit.getToolTipText().contains(why),
             "the grayed Edit Route does not say why: " + edit.getToolTipText());
         Mouse.closeMenus();
+    }
+
+    /** Edit Route on the square's right-click menu. */
+    private static javax.swing.JMenuItem editRouteOn(LayoutLabel square)
+    {
+        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+
+        assertNotNull(menu, "the route square's menu did not open");
+
+        return AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute"));
     }
 
     /** The first route square the main window shows, its ID given a route, or taken from it, as asked. */
@@ -311,16 +319,8 @@ public class testTheEditorsDoorsAskOverThem
 
         int id = tile[0].getComponent().getAddress();
 
-        if (routed && model.getRoute(id) == null)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-
-            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
-            assertTrue(model.newRoute(ROUTE, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
-                "precondition: the route was not added");
-        }
-
-        if (!routed && model.getRoute(id) != null) model.deleteRoute(model.getRoute(id).getName());
+        if (routed) giveARoute(id);
+        else if (model.getRoute(id) != null) model.deleteRoute(model.getRoute(id).getName());
 
         Components.settle();
         assertTrue(Components.waitFor(found, PATIENCE_MS) && tile[0].getComponent().getAddress() == id,
