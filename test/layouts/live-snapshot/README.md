@@ -186,3 +186,4 @@ not fix it. Name the square.
 - `ui.testShowAddressesWithAnEditorOpen`
 - `core.testTheLoaderReadsEveryFileAsBefore`
 - `ui.testTheAutonomyEditorOpensOnItsPage`
+- `ui.testTheRouteSquaresMenu`
