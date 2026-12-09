@@ -85,7 +85,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * @param x where in it
      * @param y where in it
      */
-    static void showFor(TrainControlUI ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
+    public static void showFor(TrainControlUI ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
         final java.awt.Component at, final int x, final int y)
     {
         // A square's menu only with a setup loaded (OB-307), but a route square's own item always (D434), and only that

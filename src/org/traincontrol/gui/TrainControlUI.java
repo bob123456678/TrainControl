@@ -540,7 +540,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private LocomotiveStats stats;
     // Set when a setup edit could not be applied because autonomy was running: the file is then NEWER than the layout,
     // and the exit's save would fold the layout back over it.  Cleared by a rebuild that replaces the running layout.
-    boolean setupEditDeclinedDuringRun;
+    public boolean setupEditDeclinedDuringRun;
     // While the exit's save folds: a save's report is logged, as a dialog would come up while TrainControl closes
     boolean savingOnTheWayOut;
 
@@ -2403,7 +2403,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return diagramMonitorDriver;
     }
 
-    DiagramMonitorDriver diagramMonitorDriver;
+    public DiagramMonitorDriver diagramMonitorDriver;
 
     /** Re-attaches the timetable and status panels: callbacks live on the Layout, which parseAuto replaces (OB-097). */
     void attachAutonomyRefresh(Layout layout)
@@ -2425,9 +2425,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * The railway the settings below were read off, and its settings and timetable as it was built: what a fold
      * compares the railway against, to take only what the railway itself changed since.
      */
-    Object settingsBuiltFor;
+    public Object settingsBuiltFor;
 
-    JSONObject settingsAsBuilt;
+    public JSONObject settingsAsBuilt;
 
     /**
      * The Is Active tick (FR-117), every door's: the train alone where `isActivePausesAlone`, else the train and the

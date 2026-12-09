@@ -39,7 +39,7 @@ public final class RunningLayoutSync
         Map<String, String[]> whereTheTrainsAre();
     }
 
-    RunningLayoutSync(TrainControlUI ui)
+    public RunningLayoutSync(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -50,7 +50,7 @@ public final class RunningLayoutSync
      *
      * @param load the load
      */
-    void keepThePendingTurnsAcross(Runnable load)
+    public void keepThePendingTurnsAcross(Runnable load)
     {
         Map<String, String[]> pendingTurns = takeThePendingTurns();
 
@@ -70,7 +70,7 @@ public final class RunningLayoutSync
      * store agree (`renamePage` rekeys it): refused after a run, Start could route a train into an occupied block.
      * Written, not reconciled: see resetAutonomySession.
      */
-    void captureRunningLayout()
+    public void captureRunningLayout()
     {
         Exception failed = captureRunningLayout(false);
 
@@ -84,7 +84,7 @@ public final class RunningLayoutSync
      * @param underWayToo whether to fold a railway that holds a path
      * @return what kept the fold from being written, for the caller to log or report; null when written or not needed
      */
-    Exception captureRunningLayout(boolean underWayToo)
+    public Exception captureRunningLayout(boolean underWayToo)
     {
         if (this.ui.autonomySession() == null || this.ui.getActiveDiagramConfiguration() == null
             || this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()
@@ -127,7 +127,7 @@ public final class RunningLayoutSync
     }
 
     /** Saves and builds a program's writes before a fold would undo them; a refused save marks the setup newer. */
-    void saveTheProgramsWritesFirst() throws java.io.IOException
+    public void saveTheProgramsWritesFirst() throws java.io.IOException
     {
         if (!this.ui.autonomySession().holdsAProgramsWrites() || !(this.ui.getModel() instanceof MarklinControlStation))
             return;
@@ -147,7 +147,7 @@ public final class RunningLayoutSync
      * in the setup together.  Only the trains the door changed (OB-343): the whole list would hide the Auto tab's
      * pauses.
      */
-    void notePausesAsBuilt(java.util.Collection<Locomotive> changed)
+    public void notePausesAsBuilt(java.util.Collection<Locomotive> changed)
     {
         Object railway = this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded();
 
@@ -181,7 +181,7 @@ public final class RunningLayoutSync
      * Reads the settings and timetable of the railway just built, for the folds to compare against; called straight
      * after.
      */
-    void noteTheRailwaysSettingsAsBuilt()
+    public void noteTheRailwaysSettingsAsBuilt()
     {
         Layout built = this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded();
 
@@ -204,7 +204,7 @@ public final class RunningLayoutSync
      * @param railway a railway
      * @return its settings as built, or null where unknown; the folds change it in place (OB-343)
      */
-    JSONObject settingsAsBuiltFor(Object railway)
+    public JSONObject settingsAsBuiltFor(Object railway)
     {
         return railway != null && railway == this.ui.settingsBuiltFor ? this.ui.settingsAsBuilt : null;
     }
@@ -212,7 +212,7 @@ public final class RunningLayoutSync
     /**
      * Folds the settings and timetable `railway` changed since its build, read as `settings`, into the configuration.
      */
-    void foldTheRailwaysSettings(Object railway, String settings)
+    public void foldTheRailwaysSettings(Object railway, String settings)
     {
         if (settings != null && this.ui.autonomySession() != null && settingsAsBuiltFor(railway) != null)
         {
@@ -233,7 +233,7 @@ public final class RunningLayoutSync
      * Rebuilds the running layout from what the setup now says (OB-034); the diagram's own menu asks for it too.  Not
      * while trains are moving: see prepareAutonomyReload.
      */
-    void rebuildRunningLayoutFromSetup()
+    public void rebuildRunningLayoutFromSetup()
     {
         // No placement edit is pending: every placement made in the editor already reached the running layout.
         rebuildRunningLayoutFromSetup(false, null, null);
@@ -279,7 +279,7 @@ public final class RunningLayoutSync
     /**
      * Puts those turns onto the rebuilt Layout, each only IF ABSENT, so a train that has turned again keeps its record.
      */
-    void putThePendingTurnsBack(Map<String, String[]> turns)
+    public void putThePendingTurnsBack(Map<String, String[]> turns)
     {
         if (turns == null || turns.isEmpty()) return;
 
@@ -307,7 +307,7 @@ public final class RunningLayoutSync
      * whose square is gone stays where the rebuild put it.  `placementsJustEdited`: trains just given a placement, or
      * null.
      */
-    void putTheTrainsBack(Map<String, String[]> standing,
+    public void putTheTrainsBack(Map<String, String[]> standing,
         Set<String> placementsJustEdited)
     {
         if (this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()) return;
@@ -332,7 +332,7 @@ public final class RunningLayoutSync
      * `setup` records nothing) where it stands and faces, so its square does not read free; where no copy faces its
      * way the setup check's error stops every send until it is turned, moved, or the track is put back.
      */
-    static void recordTheTrainsNotPutBack(Layout built,
+    public static void recordTheTrainsNotPutBack(Layout built,
         Map<String, String[]> standing, Set<String> notBack,
         AutonomySession setup, Consumer<String> log)
     {
@@ -387,7 +387,7 @@ public final class RunningLayoutSync
     }
 
     /** The same, over a layout handed in, so it can be tested without a window (MT-337). */
-    static Set<String> putTheTrainsBack(Layout built,
+    public static Set<String> putTheTrainsBack(Layout built,
         Map<String, String[]> standing, Consumer<String> log)
     {
         return putTheTrainsBack(built, standing, log, null);
@@ -397,7 +397,7 @@ public final class RunningLayoutSync
      * The same, each train and road put back on the Point `namedNow` gives its copy from the name, square and facing
      * recorded; null goes by the names recorded.
      */
-    static Set<String> putTheTrainsBack(Layout built,
+    public static Set<String> putTheTrainsBack(Layout built,
         Map<String, String[]> standing, Consumer<String> log,
         Set<String> placementsJustEdited, TrainControlUI.NamedNow namedNow)
     {
@@ -498,7 +498,7 @@ public final class RunningLayoutSync
      * Where the rebuilt placement and `standing` disagree, the setup wins for a just-edited train (MT-337), the record
      * otherwise (OB-183), per TRAIN.  Returns the trains it could not put back; `log` is where to say so.
      */
-    static Set<String> putTheTrainsBack(Layout built,
+    public static Set<String> putTheTrainsBack(Layout built,
         Map<String, String[]> standing, Consumer<String> log,
         Set<String> placementsJustEdited)
     {
@@ -602,7 +602,7 @@ public final class RunningLayoutSync
      * run and edit again.  `placementsJustEdited`: locomotives whose placement this gesture wrote, or null;
      * `standingBefore`: from a Cancel, where each train stood when the editor opened, or null.
      */
-    void rebuildRunningLayoutFromSetup(boolean sayIfDeclined,
+    public void rebuildRunningLayoutFromSetup(boolean sayIfDeclined,
         Set<String> placementsJustEdited, Map<String, String[]> standingBefore)
     {
         if (sayIfDeclined && this.ui.getActiveDiagramConfiguration() != null && this.ui.isAutonomyBusy()

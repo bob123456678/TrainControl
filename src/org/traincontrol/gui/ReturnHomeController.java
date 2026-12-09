@@ -28,7 +28,7 @@ import org.traincontrol.util.I18n;
  *
  * The widgets, `stagingFlowActive` and the triage's fields stay on `TrainControlUI`.
  */
-final class ReturnHomeController extends SettledQuestion
+public final class ReturnHomeController extends SettledQuestion
 {
     private final TrainControlUI ui;
     /** What Return Home asks of the main window; its widgets and the triage's fields it reads there itself (FR-259). */
@@ -505,7 +505,7 @@ final class ReturnHomeController extends SettledQuestion
      * Shared by the triage and the full plan, so one situation is described one way.  `blocked` may be null; only
      * IMPOSSIBLE and POSITION_AMBIGUOUS carry any.
      */
-    String describeStagingOutcome(HomeStaging.Outcome outcome, List<Locomotive> blocked)
+    public String describeStagingOutcome(HomeStaging.Outcome outcome, List<Locomotive> blocked)
     {
         return describeStagingOutcome(outcome, blocked, name -> name);
     }
