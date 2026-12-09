@@ -516,6 +516,156 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * MT-1192 through the window's own doors: Power OFF during a run, its STOP echoed as in every simulation, makes
+     * Force End Autonomy live, and OK ends the run.
+     *
+     * MUTATION: in `TrainControlUI.whyAutonomyCannotBeForceEnded`, answer the tooltip whatever the power, and the item
+     * stays grayed.
+     */
+    @Test
+    public void testForceEndIsLiveOnceThePowerOffButtonIsPressed() throws Exception
+    {
+        forceEndThroughThePowerOffButton(() -> startTheRun(() -> press(start(), message -> null)), () -> null);
+    }
+
+    /**
+     * MT-1193 the same way: between two entries of a timetable run, Power OFF then Force End Autonomy; ON and Execute
+     * Timetable then resume at the entry not yet sent, asking nothing.
+     *
+     * MUTATION: in `AutonomyMenu.rebuild`, return unless `ui.getModel().getAutoLayout().isFullAutonomyRunning()`, and a
+     * timetable run has no item.
+     */
+    @Test
+    public void testForceEndDuringATimetableResumesAtTheEntryNotYetSent() throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+        List<org.traincontrol.automation.TimetablePath> was = new ArrayList<>(layout.getTimetable());
+
+        try
+        {
+            forceEndThroughThePowerOffButton(() -> executeATimetable(), () ->
+            {
+                Components.press(field("OnButton"));
+
+                assertTrue(Settle.until(() -> model.getPowerState(), 10000), "ON did not turn the power back on");
+
+                List<String> asked = new ArrayList<>();
+                List<String> log = logged(() ->
+                {
+                    asked.addAll(executeTimetable());
+
+                    return Settle.until(() -> layout.getTimetable().get(1).isExecuted(), 30000);
+                });
+
+                assertTrue(log.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 2)), "Execute Timetable did"
+                    + " not resume at the entry the forced end left unsent: " + log);
+
+                assertEquals(asked, new ArrayList<String>(), "Execute Timetable asked after the forced end");
+
+                return null;
+            });
+        }
+        finally
+        {
+            Settle.gracefully(layout, Settle.PATIENCE_MS);
+            layout.setTimetable(was);
+        }
+    }
+
+    /**
+     * Starts a run with the echo on, presses Power OFF, then Force End Autonomy answered OK, and runs `after` once the
+     * run rests; puts the echo and the power back.
+     */
+    private static void forceEndThroughThePowerOffButton(java.util.concurrent.Callable<?> run,
+        java.util.concurrent.Callable<?> after) throws Exception
+    {
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+
+        try
+        {
+            run.call();
+
+            Components.press(field("PowerOff"));
+
+            assertTrue(Settle.until(() -> !model.getPowerState(), 10000), "Power OFF did not turn the power off");
+
+            javax.swing.JMenuItem item = forceEnd();
+
+            assertTrue(item != null && item.isEnabled(), "Force End Autonomy is not live with the power off: "
+                + (item == null ? "absent" : item.getToolTipText()));
+
+            List<String> log = logged(() -> forceEndAnswering(message -> Answering.press(I18n.t("ui.ok")), 1));
+
+            assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
+                + log);
+
+            assertRestsWithNothingHeld(model.getAutoLayout(), "Force End Autonomy");
+
+            after.call();
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+            power(true);
+        }
+    }
+
+    /**
+     * A timetable of two standing trains, each to a free station, the second held back a minute; Execute Timetable, and
+     * returns once the first has arrived, the run waiting for the second.
+     */
+    private static Object executeATimetable() throws Exception
+    {
+        Layout layout = model.getAutoLayout();
+        List<org.traincontrol.automation.TimetablePath> entries = new ArrayList<>();
+
+        for (Point from : layout.getPoints())
+        {
+            if (from.getCurrentLocomotive() == null || !from.isDestination()) continue;
+
+            for (Point to : layout.getPoints())
+            {
+                List<Edge> way = to.isDestination() && to.getCurrentLocomotive() == null && to != from
+                    ? layout.bfs(from, to, null) : null;
+
+                if (way == null || way.isEmpty()) continue;
+
+                entries.add(new org.traincontrol.automation.TimetablePath(from.getCurrentLocomotive(), way, 0));
+                break;
+            }
+
+            if (entries.size() == 2) break;
+        }
+
+        assertEquals(entries.size(), 2, "precondition: no two standing trains with a free station to go to");
+
+        entries.get(1).setSecondsToNext(60000);
+        layout.setTimetable(entries);
+
+        executeTimetable();
+
+        assertTrue(Settle.until(() -> entries.get(0).isExecuted() && !layout.getActiveLocomotives().containsKey(
+            entries.get(0).getLoc()), 30000), "precondition: the timetable's first entry did not run");
+
+        assertTrue(ui.isAutonomyBusy() && !entries.get(1).isExecuted(), "precondition: the run is not waiting for the"
+            + " second entry");
+
+        return null;
+    }
+
+    /** Presses Execute Timetable, Yes to the armed-routes warning, and returns any other question asked. */
+    private static List<String> executeTimetable() throws Exception
+    {
+        String routes = I18n.t("route.ui.confirmConditionalRoutesActiveProceed");
+        List<String> asked = press(field("executeTimetable"), message -> message.equals(routes)
+            ? Answering.press(I18n.t("ui.yes")) : Answering.pressAt(0));
+
+        asked.remove(routes);
+
+        return asked;
+    }
+
+    /**
      * Cancel at the question changes nothing: the run goes on with the same trains under way, and nothing is logged.
      *
      * MUTATION: in `TrainControlUI.forceEndAutonomy`, go on whatever the answer, and the run ends.
