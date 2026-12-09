@@ -405,7 +405,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         List<String> picked = new LocomotivePicker("train.another", true).group(null, leftOut).sortedAsRead()
             .caretInFind().askOver(window, I18n.t("autosetup.ui.trainsForAnotherTitle"));
         // A run may have begun while the modal picker was open
-        if (picked != null && !picked.isEmpty() && !window.refused()) editor.placeLocomotive(window.tile, picked.get(0));
+        if (picked == null || picked.isEmpty() || window.refused()) return;
+        editor.placeLocomotive(window.tile, picked.get(0));
     }
 
     private void pressSettings()

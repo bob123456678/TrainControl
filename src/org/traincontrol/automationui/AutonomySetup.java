@@ -921,10 +921,7 @@ public final class AutonomySetup
             return changed;
         });
     }
-    /**
-     * @return the trains the configuration in use pauses (`Is Active` off), with the railway's own pauses folded in, and
-     * while a run holds the setup the trains paused in the run
-     */
+    /** @return the trains the configuration in use pauses (`Is Active` off), with the railway's and a run's pauses */
     public Set<String> getPausedLocomotives()
     {
         host.foldTheRailway();

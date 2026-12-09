@@ -554,7 +554,7 @@ public class testTheTrainWindow
      * Another Locomotive... places nothing once a run began while its picker was open, as the other picker doors ask the
      * run gate again: a route's s88 sensor or a program can start one without a click.
      *
-     * MUTATION: drop `!window.refused()` from `TrainTab.placeAnother`, and the train is placed during the run.
+     * MUTATION: drop `window.refused()` from `TrainTab.placeAnother`, and the train is placed during the run.
      */
     @Test(timeOut = 180000)
     public void testAnotherLocomotiveIsRefusedOnceARunBeganDuringItsPicker() throws Exception

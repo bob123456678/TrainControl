@@ -534,7 +534,7 @@ public class testTheLengthPromptHasTheKeyboard
      * A Name Everything walk rebuilds the running layout once, at its end, not once a name inside the next prompt (on
      * a large layout each rebuild holds the prompt back half a second); the names it gave are stored.
      *
-     * MUTATION: have the walk name through `applyName` again, and each name loads the configuration.
+     * MUTATION: have the walk's `applyName` announce each name (`true`), and each name loads the configuration.
      */
     @Test(timeOut = 120000)
     public void testNameEverythingRebuildsTheRailwayOnce() throws Exception
