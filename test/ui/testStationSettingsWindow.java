@@ -2443,8 +2443,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
-            StationDoors.close(window);
+            noHomeAndClosed(square);
         }
     }
 
@@ -2506,23 +2505,13 @@ public class testStationSettingsWindow
                 + " not put Home back");
 
             // USE CURRENT, THEN USE ACTIVE: each at once
-            for (String train : new String[] {standing, driven})
-            {
-                javax.swing.JDialog shortcut = anotherForHome(square);
-                Components.press(Components.onTheEventThread(() -> Components.named(shortcut, "home.use." + train,
-                    AbstractButton.class)));
-                try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
-                {
-                    assertTrue(Components.waitFor(() -> train.equals(session.getHome(square)), 10000), "the shortcut"
-                        + " for " + train + " set " + session.getHome(square) + "; asked " + yes.asked());
-                }
-            }
+            for (String train : new String[] {standing, driven}) pressForHome(anotherForHome(square), "home.use." + train,
+                square, train);
         }
         finally
         {
             active.set(ui, wasActive);
-            Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
-            if (panel.stationSettingsWindow() != null) StationDoors.close(panel.stationSettingsWindow());
+            noHomeAndClosed(square);
         }
     }
 
@@ -2551,19 +2540,12 @@ public class testStationSettingsWindow
             String first = rowsOf(finding).get(0);
             support.Keys.press(find, java.awt.event.KeyEvent.VK_DOWN);
             row(finding, first, "Down from a typed Find");
-            Components.press(Components.onTheEventThread(() -> Components.named(finding, "home.ok",
-                AbstractButton.class)));
-            try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
-            {
-                assertTrue(Components.waitFor(() -> first.equals(session.getHome(square)), 10000),
-                    "Find, Down and OK set " + session.getHome(square) + ", not " + first + "; asked " + yes.asked());
-            }
+            pressForHome(finding, "home.ok", square, first);
         }
         finally
         {
             support.SettingsWindow.power(ui, model, wasOn);
-            Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
-            if (panel.stationSettingsWindow() != null) StationDoors.close(panel.stationSettingsWindow());
+            noHomeAndClosed(square);
         }
     }
 
@@ -2619,6 +2601,24 @@ public class testStationSettingsWindow
         assertTrue(Components.waitFor(() -> dialogTitled("autosetup.ui.trainsForAnotherTitle") != null, 10000),
             "Enter on Another Locomotive... opened no picker");
         return dialogTitled("autosetup.ui.trainsForAnotherTitle");
+    }
+
+    /** Takes the square's home away and closes Station Settings, after a claim on the home. */
+    private void noHomeAndClosed(TileKey square) throws Exception
+    {
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+        if (panel.stationSettingsWindow() != null) StationDoors.close(panel.stationSettingsWindow());
+    }
+
+    /** Presses a picker's button, answers yes to what a home asks, and waits for `train` to be the square's home. */
+    private static void pressForHome(javax.swing.JDialog picker, String button, TileKey square, String train)
+    {
+        Components.press(Components.onTheEventThread(() -> Components.named(picker, button, AbstractButton.class)));
+        try (Answering yes = Answering.start(message -> Answering.pressAt(0)))
+        {
+            assertTrue(Components.waitFor(() -> train.equals(session.getHome(square)), 10000), button + " set "
+                + session.getHome(square) + ", not " + train + "; asked " + yes.asked());
+        }
     }
 
     private static javax.swing.JComboBox<?> homeList(StationSettingsWindow window)
