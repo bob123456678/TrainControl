@@ -890,7 +890,7 @@ public class testAutonomySetupInTheApp
                 java.nio.charset.StandardCharsets.UTF_8)).getJSONObject("configuration").getJSONObject("points");
             assertTrue(String.valueOf(points.optJSONObject(placed.toString())).contains(TRAIN), "the exported file has the train elsewhere");
             assertEquals(setup.getDefaultLocSpeed(), speed + 9, "the tab's Export undid an unsaved speed");
-            assertNull(Components.onTheEventThread(() -> org.traincontrol.gui.widgets.BackupAction.foldTheStoppedRun(ui)),
+            assertNull(Components.onTheEventThread(() -> org.traincontrol.gui.app.BackupAction.foldTheStoppedRun(ui)),
                 "the backup's fold named a part it could not save");
         }
         finally

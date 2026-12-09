@@ -1484,7 +1484,7 @@ public class testControlStationFaults
 
     private static Object outcomeOf(org.traincontrol.gui.TrainControlUI ui)
     {
-        return new org.traincontrol.gui.widgets.BackupAction(ui).writeTheBackup(false);
+        return new org.traincontrol.gui.app.BackupAction(ui).writeTheBackup(false);
     }
 
     /** What a backup could not save. */
@@ -1598,7 +1598,7 @@ public class testControlStationFaults
 
         set(ui, "model", backupStation("{}", false, logged));
 
-        String said = org.traincontrol.gui.widgets.BackupAction.foldTheStoppedRun(ui);
+        String said = org.traincontrol.gui.app.BackupAction.foldTheStoppedRun(ui);
 
         assertNotNull(said, "a fold that could not run was not named");
         assertEquals(logged.size(), 1, "the failed fold was not logged once: " + logged);
@@ -1620,10 +1620,10 @@ public class testControlStationFaults
 
         set(ui, "model", backupStation("{}", false, logged));
 
-        java.lang.reflect.Method ask = Reflect.method(org.traincontrol.gui.widgets.BackupAction.class,
+        java.lang.reflect.Method ask = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
             "askOnEventThread", String.class);
 
-        assertEquals(ask.invoke(new org.traincontrol.gui.widgets.BackupAction(ui), "Fetch the layout?"), false,
+        assertEquals(ask.invoke(new org.traincontrol.gui.app.BackupAction(ui), "Fetch the layout?"), false,
             "a question that could not be asked was taken as yes");
         assertEquals(logged.size(), 1, "why it could not be asked was not logged: " + logged);
     }

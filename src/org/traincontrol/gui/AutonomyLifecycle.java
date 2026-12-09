@@ -7,7 +7,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.widgets.DetailsArea;
-import org.traincontrol.gui.widgets.RestoreAction;
+import org.traincontrol.gui.app.RestoreAction;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import java.awt.Component;
 import java.util.Collections;
