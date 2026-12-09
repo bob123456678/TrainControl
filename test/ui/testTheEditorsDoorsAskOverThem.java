@@ -248,29 +248,15 @@ public class testTheEditorsDoorsAskOverThem
 
     /**
      * Edit Route on a route square's menu on the track diagram opens that square's route in the route editor, as the
-     * Routes tab's does (FR-336).
+     * Routes tab's does (FR-336), through its door: a second one says only one route editor may be open.
      *
      * MUTATION: drop the action listener in `DiagramAutonomyContextMenu.addRouteItem`, and this fails.
+     * MUTATION: open `RouteEditorWindow` directly in `DiagramAutonomyContextMenu.addRouteItem`, and this fails.
      */
     @Test
     public void testEditRouteOnARouteSquaresMenuOpensItsRoute() throws Exception
     {
-        LayoutLabel square = aRouteSquareOnTheMainWindow(true);
-        String name = model.getRoute(square.getComponent().getAddress()).getName();
-        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
-        javax.swing.JMenuItem edit = editRouteOn(square);
-
-        try (Answering answering = Answering.start(message -> null))
-        {
-            Mouse.choose(edit);
-            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
-                "Edit Route opened no editor on " + name);
-            assertEquals(answering.asked().toString(), "[]", "Edit Route on the route square asked something");
-        }
-        finally
-        {
-            RouteEditing.closeEditors();
-        }
+        editRouteOpensIt(aRouteSquareOnTheMainWindow(true), 0, "with the setup loaded");
     }
 
     /**
@@ -305,7 +291,7 @@ public class testTheEditorsDoorsAskOverThem
         LayoutLabel square = aRouteSquareOnTheMainWindow(true);
 
         unloadTheSetup();
-        onlyEditRouteOpensIt(square, "with no setup loaded");
+        editRouteOpensIt(square, 2, "with no setup loaded");
     }
 
     /**
@@ -317,12 +303,7 @@ public class testTheEditorsDoorsAskOverThem
     public void testWithNoSetupLoadedAPlainSquareOpensNoMenu() throws Exception
     {
         unloadTheSetup();
-
-        LayoutLabel plain = Components.find(ui, LayoutLabel.class, label -> label.isShowing()
-            && label.getComponent() != null && !label.getComponent().isRoute() && !label.getComponent().isLink());
-
-        assertNotNull(plain, "precondition: the main window shows no plain square");
-        assertNull(Mouse.rightClick(plain, 3000), "a plain square's menu opened with no setup loaded");
+        assertNull(Mouse.rightClick(aPlainSquare(), 3000), "a plain square's menu opened with no setup loaded");
     }
 
     /**
@@ -337,7 +318,7 @@ public class testTheEditorsDoorsAskOverThem
         LayoutLabel square = aRouteSquareOnTheMainWindow(true);
 
         untickTheAutonomyControls();
-        onlyEditRouteOpensIt(square, "with Autonomy Controls unticked");
+        editRouteOpensIt(square, 2, "with Autonomy Controls unticked");
     }
 
     /**
@@ -350,9 +331,7 @@ public class testTheEditorsDoorsAskOverThem
     {
         untickTheAutonomyControls();
 
-        LayoutLabel plain = Components.find(ui, LayoutLabel.class, label -> label.isShowing()
-            && label.getComponent() != null && !label.getComponent().isRoute() && !label.getComponent().isLink());
-        JPopupMenu menu = Mouse.rightClick(plain, PATIENCE_MS);
+        JPopupMenu menu = Mouse.rightClick(aPlainSquare(), PATIENCE_MS);
 
         assertNotNull(menu, "a plain square's menu did not open with Autonomy Controls unticked");
         AskingWindows.itemOf(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
@@ -360,23 +339,24 @@ public class testTheEditorsDoorsAskOverThem
     }
 
     /**
-     * The square's Edit Route goes through the Routes tab's door, so its one-editor rule holds: a second Edit Route
-     * while the route editor is open says so and opens no second one.
-     *
-     * MUTATION: open `RouteEditorWindow` directly in `DiagramAutonomyContextMenu.addRouteItem`, and this fails.
+     * The square's Edit Route opens its route, asking nothing, and a second one says only one route editor may be open:
+     * the Routes tab's door.  With `items` above zero, the menu holds that many (its heading and Edit Route).
      */
-    @Test
-    public void testEditRouteOnARouteSquareKeepsTheOneRouteEditorRule() throws Exception
+    private void editRouteOpensIt(LayoutLabel square, int items, String when) throws Exception
     {
-        LayoutLabel square = aRouteSquareOnTheMainWindow(true);
         String name = model.getRoute(square.getComponent().getAddress()).getName();
         String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
+        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+
+        assertNotNull(menu, "a route square's menu did not open " + when);
+        if (items > 0) assertEquals(menu.getSubElements().length, items, "the menu holds more than it should " + when);
 
         try (Answering answering = Answering.start(message -> null))
         {
-            Mouse.choose(editRouteOn(square));
+            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
             assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
-                "Edit Route opened no editor on " + name);
+                "Edit Route opened no editor on " + name + " " + when);
+            assertEquals(answering.asked().toString(), "[]", "Edit Route on the route square asked something");
             Mouse.choose(editRouteOn(square));
             assertTrue(Components.waitFor(() -> answering.asked().contains(
                 I18n.t("route.ui.errorOnlyOneRouteEditorAllowed")), PATIENCE_MS),
@@ -389,26 +369,15 @@ public class testTheEditorsDoorsAskOverThem
         }
     }
 
-    /** The square's menu holds only its heading and Edit Route, and Edit Route opens the square's route. */
-    private void onlyEditRouteOpensIt(LayoutLabel square, String when)
+    /** A square on the main window that is neither a route nor a link. */
+    private LayoutLabel aPlainSquare()
     {
-        String name = model.getRoute(square.getComponent().getAddress()).getName();
-        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
-        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+        LayoutLabel plain = Components.find(ui, LayoutLabel.class, label -> label.isShowing()
+            && label.getComponent() != null && !label.getComponent().isRoute() && !label.getComponent().isLink());
 
-        assertNotNull(menu, "a route square's menu did not open " + when);
-        assertEquals(menu.getSubElements().length, 2, "the menu holds more than its heading and Edit Route " + when);
+        assertNotNull(plain, "precondition: the main window shows no plain square");
 
-        try
-        {
-            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
-            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
-                "Edit Route opened no editor on " + name + " " + when);
-        }
-        finally
-        {
-            RouteEditing.closeEditors();
-        }
+        return plain;
     }
 
     /** Unticks Autonomy Controls above the track diagram, as the user does. */
