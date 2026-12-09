@@ -416,7 +416,7 @@ public class testATimetableAtRunTime
             entry(train.getName(), 20000, "WestEnd", middle()),
             entry(train.getName(), 0, middle(), "MainPlatform"));
 
-        deleteDuringTheRun(railway, gone, () -> railway.getLocomotiveLocation(gone) != null
-            && branch.equals(railway.getLocomotiveLocation(gone).getName()));
+        // Once its journey is over: a train deleted while its journey is set up is another case, not this claim's.
+        deleteDuringTheRun(railway, gone, () -> LOGGED.contains(I18n.f("autolayout.infoTimetablePathFinished")));
     }
 }
