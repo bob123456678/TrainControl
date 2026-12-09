@@ -88,17 +88,20 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
     static void showFor(TrainControlUI ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
         final java.awt.Component at, final int x, final int y)
     {
-        // A square's menu only with a setup loaded (OB-307); the diagram's own menu (no square) still opens, offering
-        // the setup.
-        if ((station != null || here != null) && (ui == null || !ui.isAutonomyLoaded())) return;
+        // A square's menu only with a setup loaded (OB-307), but a route square's own item always (D434); the diagram's
+        // own menu (no square) still opens, offering the setup.
+        final boolean routeOnly = (station != null || here != null) && (ui == null || !ui.isAutonomyLoaded());
+        final org.traincontrol.base.LayoutDiagramComponent square = at instanceof LayoutLabel
+            ? ((LayoutLabel) at).getComponent() : null;
 
-        if (ui != null) ui.stationWindowsFollow(here != null ? here : station);
+        if (routeOnly && (ui == null || square == null || !square.isRoute())) return;
+        if (ui != null && !routeOnly) ui.stationWindowsFollow(here != null ? here : station);
 
         // The railway is asked first, off the event thread (OB-192): `getPossiblePaths` is `synchronized` on the
         // `Layout`, and a dispatch holds that monitor across a `CONFIGURE_SLEEP` per accessory.  The square is resolved
         // here, on the event thread, as `getAutonomyPointForTile` goes through the LAZY `getAutonomySession()`; only
         // the Point, a value, crosses to the worker.
-        final Point standing = ui != null && ui.getModel() != null && ui.getModel().hasAutoLayout()
+        final Point standing = !routeOnly && ui != null && ui.getModel() != null && ui.getModel().hasAutoLayout()
             ? ui.stationCaptions().getAutonomyPointForTile(station != null ? station : here) : null;
 
         Thread gathering = new Thread(() ->
@@ -108,9 +111,9 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
             javax.swing.SwingUtilities.invokeLater(() ->
             {
                 if (options != null) options.sortAsRead(ui.getAutonomySession());
-
-                DiagramAutonomyContextMenu menu = new DiagramAutonomyContextMenu(ui, station, here, options);
-                menu.addRouteItem(at instanceof LayoutLabel ? ((LayoutLabel) at).getComponent() : null);
+                DiagramAutonomyContextMenu menu = routeOnly ? new DiagramAutonomyContextMenu(ui, square)
+                    : new DiagramAutonomyContextMenu(ui, station, here, options);
+                menu.addRouteItem(square);
 
                 // An empty menu is not worth showing.
                 if (menu.getComponentCount() > 0)
@@ -246,7 +249,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
     {
         org.traincontrol.automationui.TileGraph.TileKey subject = station != null ? station : here;
 
-        if (subject == null || session == null) return;
+        if (headingText == null && (subject == null || session == null)) return;
 
         JMenuItem heading = new JMenuItem(headingText != null ? headingText : ui.squareHeading(subject));
 
@@ -399,6 +402,16 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         }
 
         tidy(this);
+    }
+
+    /** A route square's menu with no setup loaded (D434): headed with its kind; `showFor` adds its route. */
+    private DiagramAutonomyContextMenu(TrainControlUI ui, org.traincontrol.base.LayoutDiagramComponent square)
+    {
+        this.ui = ui;
+        this.station = null;
+        this.here = null;
+        this.session = null;
+        this.headingText = square.getUserFriendlyTypeName();
     }
 
     /** A route square's Edit Route (FR-336), the Routes tab's own, on top; grayed with why where no route has its ID. */

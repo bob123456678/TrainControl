@@ -293,6 +293,63 @@ public class testTheEditorsDoorsAskOverThem
         Mouse.closeMenus();
     }
 
+    /**
+     * With no autonomy setup loaded, a route square's right-click opens a menu with only its heading and Edit Route,
+     * which opens the route (D434).
+     *
+     * MUTATION: in `DiagramAutonomyContextMenu.showFor`, return for every square when `routeOnly`, and this fails.
+     */
+    @Test
+    public void testWithNoSetupLoadedARouteSquareStillOffersEditRoute() throws Exception
+    {
+        LayoutLabel square = aRouteSquareOnTheMainWindow(true);
+        String name = model.getRoute(square.getComponent().getAddress()).getName();
+        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
+
+        unloadTheSetup();
+
+        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+
+        assertNotNull(menu, "a route square's menu did not open with no setup loaded");
+        assertEquals(menu.getSubElements().length, 2, "the menu holds more than its heading and Edit Route");
+
+        try
+        {
+            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
+            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
+                "Edit Route opened no editor on " + name + " with no setup loaded");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /**
+     * With no autonomy setup loaded, any other square's menu stays closed (OB-307).
+     *
+     * MUTATION: make `routeOnly` false in `DiagramAutonomyContextMenu.showFor`, and this fails.
+     */
+    @Test
+    public void testWithNoSetupLoadedAPlainSquareOpensNoMenu() throws Exception
+    {
+        unloadTheSetup();
+
+        LayoutLabel plain = Components.find(ui, LayoutLabel.class, label -> label.isShowing()
+            && label.getComponent() != null && !label.getComponent().isRoute() && !label.getComponent().isLink());
+
+        assertNotNull(plain, "precondition: the main window shows no plain square");
+        assertNull(Mouse.rightClick(plain, 3000), "a plain square's menu opened with no setup loaded");
+    }
+
+    /** Unloads the autonomy setup, as a fresh layout has none. */
+    private void unloadTheSetup() throws Exception
+    {
+        Components.settle();
+        Reflect.field(TrainControlUI.class, "activeDiagramConfiguration").set(ui, null);
+        assertFalse(ui.isAutonomyLoaded(), "precondition: the setup is still loaded");
+    }
+
     /** Edit Route on the square's right-click menu. */
     private static javax.swing.JMenuItem editRouteOn(LayoutLabel square)
     {
