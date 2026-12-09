@@ -33,7 +33,7 @@ public final class DiagramHighlights
     }
 
     /** What the highlights read of the main window: its pages, and the squares on screen. */
-    interface Diagrams
+    public interface Diagrams
     {
         /** The railway whose pages are searched. */
         ViewListener getModel();
@@ -43,7 +43,7 @@ public final class DiagramHighlights
 
     private final Diagrams ui;
 
-    DiagramHighlights(Diagrams ui)
+    public DiagramHighlights(Diagrams ui)
     {
         this.ui = ui;
     }
