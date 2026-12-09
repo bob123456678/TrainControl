@@ -534,6 +534,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Set when a setup edit could not be applied because autonomy was running: the file is then NEWER than the layout,
     // and the exit's save would fold the layout back over it.  Cleared by a rebuild that replaces the running layout.
     boolean setupEditDeclinedDuringRun;
+    // While the exit's save folds: a save's report is logged, as a dialog would come up while TrainControl closes
+    boolean savingOnTheWayOut;
 
     // The configuration whose name a reset forgot while its layout is still the model's: a load carrying the trains
     // across needs it, or it would read "nothing running".  Unload, a deleted setup and a railway switch forget it.
@@ -1742,7 +1744,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // When the running layout came from the diagram, what changed while it ran is lifted back into its
         // configuration, so it loads next time, by the window's one fold; autonomy.json is not written (OB-254).  Not
         // on backup: the session is an event-thread object.
-        if (captureSession && this.activeDiagramConfiguration != null) captureRunningLayout();
+        if (captureSession && this.activeDiagramConfiguration != null)
+        {
+            savingOnTheWayOut = true;
+            try
+            {
+                captureRunningLayout();
+            }
+            finally
+            {
+                savingOnTheWayOut = false;
+            }
+        }
 
         // autonomy.json is not written on any layout (OB-254).
 
