@@ -1087,7 +1087,8 @@ public class testStartingAutonomyFromTheWindow
      * The power not reading off once Stop All and the power off are sent (the station's echo lost): OK says the power
      * did not switch off and the run goes on, rather than to turn off the power the user just asked to turn off.
      *
-     * MUTATION: in `TrainControlUI.forceEndTheRun`, drop the `getPowerState()` return, and nothing is said.
+     * MUTATION: in `TrainControlUI.forceEndTheRun`, drop the `return` after the message, and the run is stopped with the
+     * power on.
      */
     @Test
     public void testForceEndWhenThePowerDoesNotGoOffSaysSo() throws Exception
