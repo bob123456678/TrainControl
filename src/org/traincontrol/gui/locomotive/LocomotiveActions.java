@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.Component;
 import java.awt.GridLayout;
@@ -24,9 +24,10 @@ import org.traincontrol.base.Locomotive.decoderType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.base.Route;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.TimetableTab;
-import org.traincontrol.gui.locomotive.LocomotiveEditRule;
 import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;

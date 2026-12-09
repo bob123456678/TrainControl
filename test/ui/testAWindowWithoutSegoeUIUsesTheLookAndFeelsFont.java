@@ -148,7 +148,7 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
 
             for (String name : new String[] {"org.traincontrol.gui.locomotive.CurrentKeyRow",
                 "org.traincontrol.gui.accessory.AccessoryKeyboard", "org.traincontrol.gui.autonomy.AutonomyBanner",
-                "org.traincontrol.gui.LocomotiveKeyboardPages",
+                "org.traincontrol.gui.locomotive.LocomotiveKeyboardPages",
                 "org.traincontrol.gui.locomotive.LocomotiveSelectorItem"})
             {
                 Class<?> loaded = Class.forName(name, true, fresh);

@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;

@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.Component;
 import java.awt.Window;
@@ -17,7 +17,9 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
-import org.traincontrol.gui.SyncDifferencesWindow.Answer;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.SyncDifferencesWindow.Answer;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.model.ViewListener;

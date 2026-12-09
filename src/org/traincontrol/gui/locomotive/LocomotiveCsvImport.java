@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.Component;
 import java.io.File;
@@ -18,6 +18,8 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.widgets.DetailsArea;

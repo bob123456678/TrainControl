@@ -3,6 +3,7 @@ package org.traincontrol.gui;
 import java.awt.Component;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.util.I18n;
 
 /**

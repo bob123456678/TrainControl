@@ -276,7 +276,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
             // 40 CHOSEN IN THE AUTONOMY TAB (MT-572 steps 1 and 2) AND SAVED
             train.setTrainLength(0);
 
-            assertTrue(support.SettingsWindow.open(ui, train, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.AUTONOMY,
+            assertTrue(support.SettingsWindow.open(ui, train, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY,
                 null), "the Locomotive Settings window did not open");
             assertNotNull(support.SettingsWindow.awaited(), "the Locomotive Settings window is not on screen");
 
@@ -297,7 +297,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
             support.SettingsWindow.closeIfOpen();
 
             // THE AUTONOMY TAB SHOWS IT (step 3), AND RUNS NO SHORTER (FR-048)
-            assertTrue(support.SettingsWindow.open(ui, train, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.AUTONOMY,
+            assertTrue(support.SettingsWindow.open(ui, train, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY,
                 null), "the Locomotive Settings window did not open");
             assertNotNull(support.SettingsWindow.awaited(), "the Locomotive Settings window is not on screen");
 

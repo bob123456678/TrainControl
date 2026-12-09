@@ -1402,7 +1402,7 @@ public class testTheKeyboardPages
     {
         try
         {
-            Reflect.method(org.traincontrol.gui.LocomotiveKeyboardPages.class, method).invoke(ui.locMappingPages());
+            Reflect.method(org.traincontrol.gui.locomotive.LocomotiveKeyboardPages.class, method).invoke(ui.locMappingPages());
         }
         catch (ReflectiveOperationException e)
         {

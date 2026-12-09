@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.Component;
 import java.lang.reflect.Proxy;
@@ -17,7 +17,7 @@ import javax.swing.JMenuItem;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
 import org.traincontrol.base.RenameProposals.Row;
-import org.traincontrol.gui.SyncDifferencesWindow.Answer;
+import org.traincontrol.gui.locomotive.SyncDifferencesWindow.Answer;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.model.ViewListener;

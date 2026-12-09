@@ -18,8 +18,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
-import org.traincontrol.gui.ManualSync;
-import org.traincontrol.gui.SyncDifferencesWindow;
+import org.traincontrol.gui.locomotive.ManualSync;
+import org.traincontrol.gui.locomotive.SyncDifferencesWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -184,7 +184,7 @@ public class testEveryLanguageFitsThePopups
             String.class, Runnable.class);
         java.lang.reflect.Method backupAsks = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
             "askOnEventThread", String.class);
-        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
+        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
         java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
             "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
@@ -524,7 +524,7 @@ public class testEveryLanguageFitsThePopups
             + "Start Year,End Year,RailwayName,Notes\n" + "Fit first" + row + "Fit second" + row).replace("{0}",
             held.getDecoderType().name()).replace("{1}", String.valueOf(held.getAddress())).getBytes("UTF-8"));
 
-        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.LocomotiveCsvImport"), "open",
+        java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
             TrainControlUI.class, java.awt.Component.class);
         Callable<Object> door = later(() -> csvDoor.invoke(null, railway.ui, railway.ui));
         int screen = Components.onTheEventThread(() -> railway.ui.getGraphicsConfiguration().getBounds().width);

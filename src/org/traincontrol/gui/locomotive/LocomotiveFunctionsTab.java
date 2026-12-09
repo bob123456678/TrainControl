@@ -51,7 +51,6 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveIconActions;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;

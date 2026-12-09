@@ -524,7 +524,7 @@ public class testLocMappingPages
          */
         void renameTheShownPage(String name) throws Exception
         {
-            java.lang.reflect.Method rename = Reflect.method(org.traincontrol.gui.LocomotiveKeyboardPages.class, "setPageName",
+            java.lang.reflect.Method rename = Reflect.method(org.traincontrol.gui.locomotive.LocomotiveKeyboardPages.class, "setPageName",
                 String.class);
 
             javax.swing.SwingUtilities.invokeAndWait(() ->

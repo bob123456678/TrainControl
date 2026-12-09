@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -29,6 +29,7 @@ import javax.swing.WindowConstants;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
 import org.traincontrol.base.RenameProposals.Row;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;

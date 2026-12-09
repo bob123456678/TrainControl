@@ -9,10 +9,10 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.util.I18n;
 

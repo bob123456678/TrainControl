@@ -288,7 +288,7 @@ public class testNoSetupEditDuringARun
 
             assertNotNull(support.SettingsWindow.awaited(), "the diagram's Edit Locomotive, clicked during a run, opened"
                 + " no Locomotive Settings");
-            assertEquals(support.SettingsWindow.tabShowing(), org.traincontrol.gui.LocomotiveSettingsWindow.Tab.AUTONOMY.ordinal(),
+            assertEquals(support.SettingsWindow.tabShowing(), org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY.ordinal(),
                 "the diagram's Edit Locomotive did not open the Autonomy tab");
 
             support.Components.onTheEventThread(() ->

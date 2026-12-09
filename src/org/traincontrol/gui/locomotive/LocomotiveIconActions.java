@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -27,7 +27,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.locomotive.LocomotiveIconCropDialog;
+import org.traincontrol.gui.Preference;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;

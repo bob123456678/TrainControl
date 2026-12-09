@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.locomotive;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -49,11 +49,8 @@ import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
-import org.traincontrol.gui.locomotive.CurrentKeyRow;
-import org.traincontrol.gui.locomotive.LocomotiveEditRule;
-import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
-import org.traincontrol.gui.locomotive.LocomotiveNotesPanel;
-import org.traincontrol.gui.locomotive.MultiUnitPanel;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.HandPointer;
