@@ -376,8 +376,8 @@ public class testATimetableAtRunTime
      * A program deletes the train of an entry still to come while the timetable runs (FR-335): the entry is skipped and
      * said so, as a saved entry naming a missing train is, and the run ends itself after the last entry it sent.
      *
-     * MUTATION: drop the `finishTheTimetable` call where `Layout.executeTimetableInternal` skips a deleted train's entry
-     * and this fails: the run never ends.
+     * MUTATION: drop the `finish.run()` where `Layout.executeTimetableInternal` skips a deleted train's entry and this
+     * fails: the run never ends.
      */
     @Test(timeOut = 150000)
     public void testTheRunEndsWhenALaterEntrysTrainIsDeleted() throws Exception
