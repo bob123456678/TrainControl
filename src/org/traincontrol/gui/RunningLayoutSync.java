@@ -34,6 +34,7 @@ final class RunningLayoutSync
         String getActiveDiagramConfiguration();
         org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyBusy();
+        void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
         void setupNewerThanTheRailway(boolean newer);
         Map<String, String[]> whereTheTrainsAre();
     }
@@ -104,7 +105,8 @@ final class RunningLayoutSync
             {
                 try
                 {
-                    ((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save();
+                    this.ui.noteIfTheSetupWasNotTidied(
+                        ((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save());
                 }
                 catch (IllegalStateException refused)
                 {

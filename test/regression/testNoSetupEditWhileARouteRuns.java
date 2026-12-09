@@ -554,8 +554,8 @@ public class testNoSetupEditWhileARouteRuns
      * (Adam: "make tooltips match"): the track editor's Autonomy tab, the timetable's right-click menu, the Layout and
      * Autonomy menus, and the Auto tab's settings.
      *
-     * MUTATION: give any of them another sentence again (`whyTheSetupIsHeld`, or the wait sentence on a setting), and
-     * this fails naming the control.
+     * MUTATION: give any of them another sentence again (a key of its own in place of
+     * `RunGates.whyARunHoldingTheSetupRefuses`, or the wait sentence on a setting), and this fails naming the control.
      */
     @Test
     public void testAGreyedControlSaysWhatItsDoorSays() throws Exception
@@ -1260,7 +1260,8 @@ public class testNoSetupEditWhileARouteRuns
      * Export, which must wait, with the one wait sentence (OB-370); a door with a sentence of its own fails here,
      * naming it.
      *
-     * MUTATION: give any one of these doors its own sentence back (`whyTheSetupIsHeld` with its old key), and this fails.
+     * MUTATION: give any one of these doors its own sentence back (a key of its own in place of
+     * `RunGates.refuseWhileARunHoldsTheSetup`), and this fails.
      */
     @Test
     public void testDoorsOfDifferentFilesRefuseWithOneSentence() throws Exception

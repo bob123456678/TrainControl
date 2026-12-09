@@ -617,6 +617,40 @@ public class testAutonomySetupInTheApp
     }
 
     /**
+     * A program's priority, saved by its Is Active (which builds nothing), then a call that changes nothing: the window's
+     * fold still saves and builds the priority first rather than writing the railway's over it.
+     *
+     * MUTATION: in `AutonomySetup.answer`, set `s.programWrote = s.isDirty()` and the fold undoes the priority.
+     */
+    @Test(timeOut = 120000)
+    public void testTheFoldKeepsAPriorityADoorSavedAfterACallThatChangesNothing() throws Exception
+    {
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+
+        try
+        {
+            station.setPriority(priority + 4);
+            setup.setLocomotiveActive(TRAIN, false);
+            assertFalse(ui.getAutonomySession().isDirty(), "precondition: Is Active saved the setup, the priority with it");
+            assertEquals(setup.allowEveryPath(), 0, "precondition: the call changes nothing");
+
+            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            Components.settle();
+            assertEquals(station.getPriority(), priority + 4, "the fold undid a priority the program wrote");
+        }
+        finally
+        {
+            setup.setLocomotiveActive(TRAIN, true);
+            station.setPriority(priority);
+            setup.save();
+            model.deleteLoc(TRAIN);
+        }
+    }
+
+    /**
      * While a run holds the setup, the program's save is refused, so the window's fold takes only what the railway owns
      * and keeps the unsaved speed rather than writing the railway's over it; once the run is over, the program's save
      * builds it.

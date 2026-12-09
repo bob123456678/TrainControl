@@ -161,7 +161,7 @@ public final class AutonomySetup
         {
             AutonomySession s = editable();
             T answered = write.apply(s);
-            s.programWrote = s.isDirty();
+            s.programWrote |= s.isDirty();
             return answered;
         });
     }
@@ -1000,10 +1000,10 @@ public final class AutonomySetup
             throw e.getCause();
         }
     }
-    /** Saves and builds the program's unsaved changes as `save` does, so a step's fold of the railway cannot undo them. */
+    /** Saves and builds the program's changes not yet built as `save` does, so a step's fold of the railway cannot undo them. */
     private void saveFirst() throws IOException
     {
-        if (read(AutonomySession::isDirty)) save();
+        if (read(s -> s.isDirty() || s.holdsAProgramsWrites())) save();
     }
     private static String named(String name)
     {
@@ -1423,6 +1423,7 @@ public final class AutonomySetup
                 try
                 {
                     AutonomyCompanionStore.Reconciliation done = s.save();
+                    s.programWrote = false;
                     lifted.addAll(s.takePlacementsEdited());
                     return done;
                 }
