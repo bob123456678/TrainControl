@@ -285,7 +285,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         {
             try
             {
-                Class<?> menu = Class.forName("org.traincontrol.gui.ReturnHomeMenuItem");
+                Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.ReturnHomeMenuItem");
 
                 // The sentence as the menu hands it where Start is offered: none.
                 java.lang.reflect.Method door = Reflect.method(menu,
@@ -368,7 +368,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     {
         final org.traincontrol.automationui.TileGraph.TileKey occupied = squareWithATrainOnIt();
 
-        Class<?> menu = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
+        Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         final java.lang.reflect.Constructor<?> build = menu.getDeclaredConstructors()[0];
 
@@ -414,7 +414,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         final org.traincontrol.automation.Point standing =
             ui.stationCaptions().getAutonomyPointForTile(squareWithATrainOnIt());
         final java.lang.reflect.Method gather = Reflect.method(Class.forName(
-            "org.traincontrol.gui.DiagramAutonomyContextMenu"), "gatherPathOptions", TrainControlUI.class,
+            "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"), "gatherPathOptions", TrainControlUI.class,
             org.traincontrol.automation.Point.class);
         final java.lang.reflect.Field built = Reflect.field(TrainControlUI.class, "autonomySession");
 

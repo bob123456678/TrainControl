@@ -1,8 +1,9 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import javax.swing.JMenuItem;
 import javax.swing.JComponent;
 import org.traincontrol.automation.HomeStaging;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 

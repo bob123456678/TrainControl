@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.Color;
 import java.util.Collections;
@@ -13,6 +13,8 @@ import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.LayoutGrid;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.StationCaption;
 
 /**

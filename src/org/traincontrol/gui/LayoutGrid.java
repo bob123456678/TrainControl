@@ -20,6 +20,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.AddressLabel;
 import org.traincontrol.gui.layout.AxisRuler;

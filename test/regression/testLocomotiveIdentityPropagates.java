@@ -474,7 +474,7 @@ public class testLocomotiveIdentityPropagates
     private boolean isSuspectLine(String line)
     {
         // An accessor that answers a LOCOMOTIVE, used anywhere a NAME is expected: a Locomotive handed to
-        // setSelectedItem on a combo box of names (gui/ReturnHomeMenuItem.java) compiles, Swing ignores it, and the
+        // setSelectedItem on a combo box of names (gui/autonomy/ReturnHomeMenuItem.java) compiles, Swing ignores it, and the
         // dialog showed "(none)" for a station that had a home, so OK cleared the assignment.  No equals is involved.
         if (!line.contains("getHomeLoc()") && !line.contains("getCurrentLocomotive()")
             && !line.contains("getBlockLocomotive()")) return false;

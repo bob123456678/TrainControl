@@ -24,6 +24,8 @@ import javax.swing.border.Border;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.widgets.HandPointer;

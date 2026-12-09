@@ -164,10 +164,10 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
     /** Unticks Autonomy Controls above the track diagram, as the user does. */
     private void untickTheAutonomyControls() throws Exception
     {
-        org.traincontrol.gui.AutonomyOverlayToggle strip = (org.traincontrol.gui.AutonomyOverlayToggle)
+        org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip = (org.traincontrol.gui.autonomy.AutonomyOverlayToggle)
             Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle");
         javax.swing.JCheckBox box = (javax.swing.JCheckBox)
-            Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class, strip, "show");
+            Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, strip, "show");
 
         Components.press(box);
         Components.settle();

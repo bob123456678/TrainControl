@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.FlowLayout;
 import java.awt.BorderLayout;
@@ -13,7 +13,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.autonomy.AutonomyBanner;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.util.I18n;

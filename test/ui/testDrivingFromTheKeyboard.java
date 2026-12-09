@@ -1860,7 +1860,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheCountButtonsAreAsTallAsTheAppsButtons() throws Exception
     {
-        int standard = (Integer) Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
+        int standard = (Integer) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
         JButton export = (JButton) field("exportActuationsButton");
         JButton reset = (JButton) field("resetActuationsButton");
 

@@ -634,7 +634,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         boolean carried = false;
 
         for (java.lang.reflect.Field field : Class.forName(
-            "org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions").getDeclaredFields())
+            "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions").getDeclaredFields())
         {
             if (field.getType() == org.traincontrol.automation.Layout.class) carried = true;
         }

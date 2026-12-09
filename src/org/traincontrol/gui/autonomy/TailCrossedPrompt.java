@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -28,6 +28,8 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.DiagramHighlights;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;

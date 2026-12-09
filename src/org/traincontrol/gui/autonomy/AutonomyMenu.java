@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.util.List;
 import java.awt.Component;
@@ -14,7 +14,11 @@ import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.autonomy.AutonomyReport;
+import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.AutonomyLifecycle;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 

@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.util.List;
 import javax.swing.JMenuItem;
@@ -7,6 +7,12 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.RouteListPanel;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 
