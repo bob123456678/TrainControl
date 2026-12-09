@@ -705,17 +705,7 @@ public class testStartingAutonomyFromTheWindow
             assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
                 "Force End Autonomy with the power on did not ask once");
 
-            int halt = sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT);
-
-            assertTrue(halt >= 0 && sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP) > halt,
-                "Stop All was not sent before the power off: " + sent);
-
-            assertFalse(model.getPowerState(), "the power is still on");
-
-            assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
-                + log);
-
-            assertRestsWithNothingHeld(model.getAutoLayout(), "Force End Autonomy with the power on");
+            assertStopAllThenThePowerOffEndedTheRun(sent, log, "Force End Autonomy with the power on");
         }
         finally
         {
@@ -723,6 +713,21 @@ public class testStartingAutonomyFromTheWindow
             MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
             power(true);
         }
+    }
+
+    /** Stop All sent before the power off, the power off, the forced end logged and the run at rest after `how`. */
+    private static void assertStopAllThenThePowerOffEndedTheRun(List<Integer> sent, List<String> log, String how)
+    {
+        int halt = sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT);
+
+        assertTrue(halt >= 0 && sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP) > halt,
+            "Stop All was not sent before the power off: " + sent);
+
+        assertFalse(model.getPowerState(), "the power is still on");
+
+        assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: " + log);
+
+        assertRestsWithNothingHeld(model.getAutoLayout(), how);
     }
 
     /** The sub command of each system command sent from now on, in order, until the observer is cleared. */
@@ -1064,17 +1069,7 @@ public class testStartingAutonomyFromTheWindow
             assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
                 "OK with the power back on did not end the run without asking more");
 
-            int halt = sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT);
-
-            assertTrue(halt >= 0 && sent.lastIndexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP) > halt,
-                "Stop All was not sent before the power off: " + sent);
-
-            assertFalse(model.getPowerState(), "the power is still on");
-
-            assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
-                + log);
-
-            assertRestsWithNothingHeld(model.getAutoLayout(), "Force End Autonomy with the power back on");
+            assertStopAllThenThePowerOffEndedTheRun(sent, log, "Force End Autonomy with the power back on");
         }
         finally
         {

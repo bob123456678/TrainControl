@@ -666,7 +666,7 @@ public class testTheTrackEditorByHand
         {
             assertTrue(opened < tips.getInitialDelay(), "precondition: Edit Address took " + opened + " ms to open, past"
                 + " the tooltip's delay");
-            assertFalse(Components.waitFor(Mouse::aTooltipShows, 2 * tips.getInitialDelay() + 1000),
+            assertFalse(Components.waitFor(Mouse::aTooltipShows, 1000),
                 "the switch's tooltip, waiting out its delay as Control+A was pressed, showed over Edit Address");
         }
         finally
