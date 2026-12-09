@@ -501,6 +501,7 @@ Tab icons provided by Freepik.
             - Improved input validation on the `Edit Address` window in the track diagram editor: an address out of range, or not a number, now says why and shows the window again with your typing.
             - Fixed a bug where a plain track square was given an address when you pressed Ctrl+A over it in the track diagram editor.  Ctrl+A now edits the address only of a square that has one.
             - Fixed a bug where a route square was called `Rutekort` instead of `Rute` when you used TrainControl in Danish on the track diagram.
+            - Fixed a bug where a square's tooltip stayed on top of the window a shortcut key opened, such as `Edit Address`, hiding its box, when you pressed the key with the pointer resting on the square in the track diagram editor or the autonomy editor.
         - Automation API
             - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
             - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or chose `Stop Using Autonomy`.

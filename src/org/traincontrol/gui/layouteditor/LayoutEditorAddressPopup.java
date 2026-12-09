@@ -137,8 +137,12 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         if (lc.isAccessory() || lc.isFeedback())
         {
             JSpinner arrows = UiStyle.arrows(this.address, this.address::getText, this::step, String::valueOf);
+            int plain = this.address.getInsets().left;
             ((GroupLayout) super.getLayout()).replace(this.address, arrows);
             arrows.setEditor(this.address);
+            // The number starts as far in as in a plain box (OB-585), as in the other boxes with arrows
+            this.address.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, plain - arrows.getInsets().left, 0,
+                0));
         }
     }
 
