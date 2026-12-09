@@ -20,7 +20,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.LocomotiveSettingsWindow;
-import org.traincontrol.gui.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;

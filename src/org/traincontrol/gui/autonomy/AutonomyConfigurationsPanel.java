@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -36,8 +36,11 @@ import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.autonomy.AutonomyMenu;
-import org.traincontrol.gui.autonomy.AutonomyReport;
+import org.traincontrol.gui.DiagramTrainKeys;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.Preference;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.widgets.QuickFileChooser;

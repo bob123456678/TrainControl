@@ -24,6 +24,8 @@ import org.traincontrol.base.Locomotive.decoderType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.base.Route;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.TimetableTab;
 import org.traincontrol.gui.locomotive.LocomotiveEditRule;
 import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.util.Conversion;

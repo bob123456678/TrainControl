@@ -27,7 +27,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.model.ViewListener;

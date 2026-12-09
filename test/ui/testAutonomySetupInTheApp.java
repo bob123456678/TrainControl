@@ -19,8 +19,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -964,7 +964,7 @@ public class testAutonomySetupInTheApp
         aProgramsClearOutlives("the menus' rebuild", () ->
         {
             AutonomyEditorPanel menus = Components.onTheEventThread(() -> (AutonomyEditorPanel) Reflect.method(
-                org.traincontrol.gui.AutonomyLifecycle.class, "liveSetupPanel").invoke(ui.autonomyLifecycle()));
+                org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "liveSetupPanel").invoke(ui.autonomyLifecycle()));
             assertNotNull(menus, "precondition: the diagram has its autonomy menus");
             Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "rebuildRunningLayoutSoon").invoke(menus));
             Components.settle();

@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -8,6 +8,7 @@ import javax.swing.table.DefaultTableModel;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 

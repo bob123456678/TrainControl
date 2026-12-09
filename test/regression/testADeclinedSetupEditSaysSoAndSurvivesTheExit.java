@@ -4,8 +4,8 @@ import java.lang.reflect.Field;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -1141,7 +1141,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     {
         try
         {
-            Reflect.method(org.traincontrol.gui.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
+            Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
         }
         catch (ReflectiveOperationException e)
         {

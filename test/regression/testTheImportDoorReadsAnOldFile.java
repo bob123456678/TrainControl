@@ -26,8 +26,8 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Reflect;
@@ -2080,7 +2080,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertFalse(ui.getModel().hasAutoLayout(), "after Unload the latency ping built a railway, which"
                     + " hasAutoLayout then answers yes about (RLV8-C2)");
 
-                Reflect.method(org.traincontrol.gui.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
+                Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable").invoke(ui.timetableTab());
 
                 for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
 

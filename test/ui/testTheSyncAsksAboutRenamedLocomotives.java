@@ -341,7 +341,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             {
                 rig.model.renameLoc(stray, stray + " renamed");
             }
-            assertFalse(((java.util.Collection<?>) Reflect.get(org.traincontrol.gui.AutonomyLifecycle.class,
+            assertFalse(((java.util.Collection<?>) Reflect.get(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
                 ui.autonomyLifecycle(), "unrepaired")).isEmpty(), "precondition: the held rename left no record");
             renamedHere(rig, old);
             asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> Answering.pressAt(m.contains(start) ? 1

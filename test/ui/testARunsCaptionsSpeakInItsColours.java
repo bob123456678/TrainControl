@@ -87,7 +87,7 @@ public class testARunsCaptionsSpeakInItsColours
      * asked rather than restated.
      */
     private static final Color LABEL_BLUE =
-        support.ProgramConstants.colour(org.traincontrol.gui.AutonomyConfigurationsPanel.class, "HEADING_COLOUR");
+        support.ProgramConstants.colour(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class, "HEADING_COLOUR");
 
     /** The train the run is staged with, from TopMainR2Inter to TopMainR1. */
     private static final String MOVER = "2-8-4 3505 SP";

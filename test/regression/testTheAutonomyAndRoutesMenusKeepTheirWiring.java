@@ -767,7 +767,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
         assertNotNull(manage, "the Autonomy tab has no Manage button");
 
-        final java.lang.reflect.Method shown = Reflect.method(org.traincontrol.gui.AutonomyConfigurationsPanel.class,
+        final java.lang.reflect.Method shown = Reflect.method(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class,
             "manageMenu");
 
         return Components.onTheEventThread(() -> (JPopupMenu) shown.invoke(ui.getAutonomyViewerPanel()));

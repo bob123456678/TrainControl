@@ -389,7 +389,7 @@ public class testARunSurvivesADiagramEdit
             set(ui[0], "autonomySession", session);
             set(ui[0], "activeDiagramConfiguration", active);
 
-            org.traincontrol.gui.AutonomyLifecycle.Main capture = ui[0];
+            org.traincontrol.gui.autonomy.AutonomyLifecycle.Main capture = ui[0];
 
             // The run: a train ends up somewhere it did not start.
             org.traincontrol.automation.Point from = occupiedPoint(layout);

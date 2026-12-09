@@ -318,10 +318,10 @@ EI_EXPOSE_REP2	org.traincontrol.base.NodeGroup	<init>	expressions	1
 EI_EXPOSE_REP2	org.traincontrol.base.NodeRouteCommand	<init>	command	1
 EI_EXPOSE_REP2	org.traincontrol.base.RenameProposals	<init>	proposals	1
 EI_EXPOSE_REP2	org.traincontrol.base.Route	setRoute	route	1
-EI_EXPOSE_REP2	org.traincontrol.gui.AutonomyConfigurationsPanel	<init>	initialSession	1
-EI_EXPOSE_REP2	org.traincontrol.gui.AutonomyConfigurationsPanel	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.AutonomyConfigurationsPanel$FindingRenderer	<init>	severities	1
-EI_EXPOSE_REP2	org.traincontrol.gui.AutonomyConfigurationsPanel$FindingRenderer	<init>	tiles	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	<init>	initialSession	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel$FindingRenderer	<init>	severities	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel$FindingRenderer	<init>	tiles	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyMenu	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyOverlayToggle	bindRunButtons	start	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyOverlayToggle	bindRunButtons	stop	1
@@ -388,7 +388,7 @@ ES_COMPARING_STRINGS_WITH_EQ	org.traincontrol.gui.layouteditor.LayoutEditorAddre
 ES_COMPARING_STRINGS_WITH_EQ	org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup	getLinkedPage	NO_PAGE	1
 HE_EQUALS_USE_HASHCODE	org.traincontrol.marklin.udp.CS2Message	equals		1
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel$N	getMaximumSize		1
-ICAST_IDIV_CAST_TO_DOUBLE	org.traincontrol.gui.AutonomySettingsTab	loadAutoLayoutSettings		1
+ICAST_IDIV_CAST_TO_DOUBLE	org.traincontrol.gui.autonomy.AutonomySettingsTab	loadAutoLayoutSettings		1
 ICAST_INTEGER_MULTIPLY_CAST_TO_LONG	org.traincontrol.automation.Layout	checkForSlowerLoc		1
 ICAST_INTEGER_MULTIPLY_CAST_TO_LONG	org.traincontrol.automation.Layout	lambda$runLocomotive		1
 ICAST_INTEGER_MULTIPLY_CAST_TO_LONG	org.traincontrol.base.Locomotive	blockUntilMotion		1
@@ -531,10 +531,10 @@ RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	org.traincontrol.gui.layouteditor.
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	org.traincontrol.gui.TrainControlUI$KeyShortcuts$Row	stroke	alt	1
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	org.traincontrol.gui.TrainControlUI$KeyShortcuts$Row	stroke	control	1
 REC_CATCH_EXCEPTION	org.traincontrol.base.RouteCommand	parseLine		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.AutonomyConfigurationsPanel	importLegacyGraph		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.AutonomyConfigurationsPanel	loadPrepared		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.AutonomyLifecycle	getAutonomySession		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.CoveredTrackView	workOutCoveredTrack		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	importLegacyGraph		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	loadPrepared		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.AutonomyLifecycle	getAutonomySession		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.CoveredTrackView	workOutCoveredTrack		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.LocomotiveActions	findSimilarLocs		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	imageKey		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.route.RouteEditorWindow	lambda$testAgainstTheRailway		1
@@ -565,7 +565,7 @@ RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.base.LayoutDiagram	writeLa
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.LayoutFileActions	initializeEmptyLayout		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	loadStandardIcons		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.LocomotiveIconActions	deleteLocIconFile		1
-RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.TimetableTab	repaintTimetable		1
+RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.autonomy.TimetableTab	repaintTimetable		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.app.BackupAction	writeTheBackup		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.marklin.MarklinControlStation	receiveMessage		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.marklin.file.CS2File	downloadCS2Layout		1
@@ -581,9 +581,9 @@ RpC_REPEATED_CONDITIONAL_TEST	org.traincontrol.base.Feedback	readyForUpdate		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.base.Route	toCSV		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$exportDataActionPerformed		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.marklin.MarklinRoute	toCSV		1
-SE_BAD_FIELD	org.traincontrol.gui.AutonomyConfigurationsPanel		findingRelatedRows	1
-SE_BAD_FIELD	org.traincontrol.gui.AutonomyConfigurationsPanel		findingRows	1
-SE_BAD_FIELD	org.traincontrol.gui.AutonomyConfigurationsPanel		initialSession	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		findingRelatedRows	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		findingRows	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		initialSession	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyOverlayToggle		firstFinding	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		here	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		session	1
@@ -762,8 +762,8 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.LayoutDiagramC
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.NodeExpression	toJSON		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.RouteCommand	intToAccessorySwitched		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.examples.FeedbackEvents	execCode		1
-THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.AutonomySettingsTab$Setting	write		1
-THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.AutonomySettingsTab$ValueSetting	write		1
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.AutonomySettingsTab$Setting	write		1
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.AutonomySettingsTab$ValueSetting	write		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.LayoutFileActions$PageEdit	write		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.TrainControlUI$ExportText	generate		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layout.DiagramExport	render		1

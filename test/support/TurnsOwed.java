@@ -1,8 +1,8 @@
 package support;
 
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 
 /** Has the main window write the turns it owes the setup, on the event thread, as its own doors do.  Not a test. */
 public final class TurnsOwed

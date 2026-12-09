@@ -13,7 +13,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;

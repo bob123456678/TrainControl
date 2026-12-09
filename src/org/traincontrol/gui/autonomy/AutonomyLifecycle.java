@@ -1,12 +1,13 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.autonomy.AutonomyBanner;
-import org.traincontrol.gui.autonomy.AutonomyMenu;
-import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
+import org.traincontrol.gui.DiagramTrainKeys;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.app.RestoreAction;

@@ -1,7 +1,8 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.autonomy;
 
 import java.util.Set;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
 
 /**

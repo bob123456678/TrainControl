@@ -905,9 +905,9 @@ public class testTheActiveTickPausesATrain
             });
 
             // THE IMPORT, which folds the railway into the setup first and fails after it
-            final org.traincontrol.gui.AutonomyConfigurationsPanel viewer = ui.getAutonomyViewerPanel();
+            final org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel viewer = ui.getAutonomyViewerPanel();
 
-            final Method importIt = Reflect.method(org.traincontrol.gui.AutonomyConfigurationsPanel.class,
+            final Method importIt = Reflect.method(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class,
                 "importLegacyGraph", org.json.JSONObject.class, String.class);
 
             final org.json.JSONObject file = new org.json.JSONObject("{\"points\": [], \"edges\": {}}");

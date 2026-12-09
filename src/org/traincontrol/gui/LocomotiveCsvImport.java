@@ -18,6 +18,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.util.UiStyle;

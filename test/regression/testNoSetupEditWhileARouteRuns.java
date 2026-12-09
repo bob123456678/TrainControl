@@ -1555,7 +1555,7 @@ public class testNoSetupEditWhileARouteRuns
         {
             final TrainControlUI window = ui;
             final MarklinControlStation model = (MarklinControlStation) ui.getModel();
-            final org.traincontrol.gui.AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
+            final org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel panel = ui.getAutonomyViewerPanel();
             final String anyRun = I18n.t(WAIT);
             final String active = ui.getAutonomySession().getStore().getActiveConfiguration();
 

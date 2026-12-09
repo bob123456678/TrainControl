@@ -191,9 +191,9 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method clearAll = Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
             "clearAllPlacements");
         java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
-        java.lang.reflect.Method unrepaired = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class, "leftUnrepaired",
+        java.lang.reflect.Method unrepaired = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "leftUnrepaired",
             String.class, String.class, List.class);
-        java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method sayAfterRenames = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "sayAfterRenames", java.awt.Component.class, String.class, List.class, String.class);
         List<String> unnamed = new ArrayList<>();
 
@@ -228,7 +228,7 @@ public class testEveryLanguageFitsThePopups
                 // The door says only files its record still lists as lacking the rename
                 new org.traincontrol.automationui.AutonomyCompanionStore(new File(railway.ui.localLayoutPath())).lacks(
                     (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
-                    org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking"), left,
+                    org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking"), left,
                     "BR 103 137-6", "BR 103 137-6 Rheingold");
                 unrepaired.invoke(railway.ui.autonomyLifecycle(), "BR 103 137-6", "BR 103 137-6 Rheingold", left);
                 return sayAfterRenames.invoke(railway.ui.autonomyLifecycle(), railway.ui, null, Collections.emptyList(),
@@ -289,7 +289,7 @@ public class testEveryLanguageFitsThePopups
     @Test(timeOut = 300000)
     public void testTheSetupRefusalsAndTheExitQuestionFitInEveryLanguage() throws Exception
     {
-        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method writeRenamesBeforeExit = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
         File layout = new File(railway.ui.localLayoutPath());
         File away = new File(layout.getPath() + "-away");
@@ -413,7 +413,7 @@ public class testEveryLanguageFitsThePopups
     private static List<String> refusal(String window, String language, boolean sync, String why, List<String> unsaid)
         throws Exception
     {
-        java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.AutonomyLifecycle.class,
+        java.lang.reflect.Method takes = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
             "setupTakesLocomotiveEdits", java.awt.Component.class, boolean.class);
         List<String> asked = new ArrayList<>();
         int last = why.equals(I18n.t("autosetup.ui.fixHeldFiles")) || why.equals(I18n.t("autosetup.ui.fixFolderHeld"))
@@ -430,7 +430,7 @@ public class testEveryLanguageFitsThePopups
     private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
     {
         return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
-            org.traincontrol.gui.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
+            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
     }
 
     /** Empties that record, as a refusal or the exit's question can leave it. */

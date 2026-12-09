@@ -23,7 +23,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyChecks;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.util.FallbackFonts;
 import support.Components;
