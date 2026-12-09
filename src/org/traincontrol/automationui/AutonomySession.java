@@ -99,10 +99,13 @@ public class AutonomySession
     {
         return programWrote;
     }
-    /** A rebuild of the railway from this setup built the program's writes too, so no fold need save them first. */
+    /**
+     * A rebuild of the railway from this setup built the program's writes too, so no fold need save them first; not
+     * while trains it lifted stay lifted, which a carry or a rebuild puts back on the railway and only its save leaves off.
+     */
     public void programsWritesBuilt()
     {
-        programWrote = false;
+        if (placementsStillLifted().isEmpty()) programWrote = false;
     }
 
     /** A page was renamed since these LayoutDiagrams were handed over: `captureFromLayout` refuses until `open`. */

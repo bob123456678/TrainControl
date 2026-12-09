@@ -1145,11 +1145,11 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     /**
      * The same dialog for a load that took something out (OB-349); the dialog waits for the window if it is still
-     * connecting.
+     * connecting, and on the way out the log alone says it.
      */
     private void adviseOfLocomotivesLeftOut(String configuration, List<AutonomySession.LocomotiveLeftOut> leftOut)
     {
-        if (leftOut.isEmpty()) return;
+        if (leftOut.isEmpty() || ui.savingOnTheWayOut) return;
 
         final List<String> lines = session().leftOutLines(leftOut);
 
@@ -1650,8 +1650,16 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // The reconciliation the save returns is SHOWN, not dropped: it reports what the save had to let go (a
             // setting on a page that is gone, a pairing whose partner has gone), which would otherwise surface later as
-            // unexplained behavior.
-            AutonomyReport.show(ui, session().save());
+            // unexplained behavior.  Logged on the way out, where a dialog would come up while TrainControl closes.
+            AutonomyCompanionStore.Reconciliation report = session().save();
+            if (!ui.savingOnTheWayOut)
+            {
+                AutonomyReport.show(ui, report);
+                return;
+            }
+            ui.noteIfTheSetupWasNotTidied(report);
+            String tidied = report == null || report.wasDeclined() ? "" : AutonomyReport.describe(report);
+            if (!tidied.isEmpty()) ui.getModel().log(tidied);
         }
         catch (IOException e)
         {

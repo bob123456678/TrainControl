@@ -912,13 +912,10 @@ public class testAutonomySetupInTheApp
     public void testAPendingClearSurvivesARefusedFold() throws Exception
     {
         java.util.Map<TileKey, String> before = trainOnBottomMainC();
-        AutonomySetup setup = model.getAutonomySetup();
 
         try
         {
-            setup.save();
-            Components.settle();
-            assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+            AutonomySetup setup = savedThenCleared();
             stationSettingsOpen();
             SwingUtilities.invokeAndWait(ui::captureRunningLayout);
             closeStationSettings();
@@ -931,6 +928,79 @@ public class testAutonomySetupInTheApp
         finally
         {
             closeStationSettings();
+            putBack(before);
+        }
+    }
+
+    /**
+     * A program's Clear Locomotives, not saved, while the setup waits for a load (a fold's save refused), then the
+     * configuration running picked again: the reload carries the trains across, and the next fold still saves the clear
+     * rather than writing them back on the setup.
+     *
+     * MUTATION: in `AutonomySession.programsWritesBuilt`, lower the flag whatever `placementsStillLifted()` holds.
+     */
+    @Test(timeOut = 120000)
+    public void testACarriedReloadKeepsAProgramsClearedTrains() throws Exception
+    {
+        aProgramsClearOutlives("the carried reload", () ->
+        {
+            stationSettingsOpen();
+            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            closeStationSettings();
+            assertTrue(ui.isSetupNewerThanTheRunningLayout(), "precondition: the setup waits for a load");
+            return reloadTheRunningConfiguration();
+        });
+    }
+
+    /**
+     * The same Clear Locomotives, then a setup change from the diagram's autonomy menus, whose coalesced rebuild puts
+     * the trains back where they stood: the next fold still saves the clear.
+     *
+     * MUTATION: in `AutonomySession.programsWritesBuilt`, lower the flag whatever `placementsStillLifted()` holds.
+     */
+    @Test(timeOut = 120000)
+    public void testTheMenusRebuildKeepsAProgramsClearedTrains() throws Exception
+    {
+        aProgramsClearOutlives("the menus' rebuild", () ->
+        {
+            AutonomyEditorPanel menus = Components.onTheEventThread(() -> (AutonomyEditorPanel) Reflect.method(
+                org.traincontrol.gui.AutonomyLifecycle.class, "liveSetupPanel").invoke(ui.autonomyLifecycle()));
+            assertNotNull(menus, "precondition: the diagram has its autonomy menus");
+            Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "rebuildRunningLayoutSoon").invoke(menus));
+            Components.settle();
+            assertNotNull(standing(TRAIN), "precondition: the rebuild put the train back on the railway");
+            return null;
+        });
+    }
+
+    /** The setup saved, then a program's Clear Locomotives; @return the setup */
+    private static AutonomySetup savedThenCleared() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        setup.save();
+        Components.settle();
+        assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+        return setup;
+    }
+
+    /** TRAIN placed and saved, a program's Clear Locomotives, then `door` and a fold: the setup and railway stay clear. */
+    private static void aProgramsClearOutlives(String door, Callable<?> then) throws Exception
+    {
+        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+
+        try
+        {
+            AutonomySetup setup = savedThenCleared();
+            then.call();
+            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            Components.settle();
+            assertEquals(setup.clearEveryPlacement(), 0, "the fold after " + door + " put the cleared trains back on the setup");
+            assertNull(standing(TRAIN), "the fold after " + door + " left the cleared train on the railway");
+        }
+        finally
+        {
+            closeStationSettings();
+            ui.setupNewerThanTheRailway(false);
             putBack(before);
         }
     }
@@ -1077,6 +1147,65 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
+            found.putBack();
+        }
+    }
+
+    /**
+     * A program's priority, not saved, a page the setup knows not loaded and a train placed the database does not hold,
+     * then the window's save on the way out: the rebuild's load logs what it would have shown rather than putting up a
+     * dialog while TrainControl closes.  The program's own save logs the page once, the rebuild's save a second time.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.save`, show the report whatever `savingOnTheWayOut` says (or in
+     * `adviseOfLocomotivesLeftOut`, show the dialog whatever it says).
+     */
+    @Test(timeOut = 120000)
+    public void testTheExitSaveLogsTheReportRatherThanShowingIt() throws Exception
+    {
+        support.SavedData found = support.SavedData.take();
+        AutonomySession session = ui.getAutonomySession();
+        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
+        String gone = "FIX317E not in the database";
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, String> written = (java.util.Map<String, String>) Reflect.get(
+            org.traincontrol.automationui.AutonomyCompanionStore.class, session.getStore(), "pageNamesWhenWritten");
+        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            setup.save();
+            Components.settle();
+            Components.onTheEventThread(() ->
+            {
+                session.placeLocomotive(support.AskingWindows.stationNamed(session, "BottomMainC"), gone);
+                session.saveWithoutReconciling();
+                return null;
+            });
+            written.put("FIX317E", "fix317e page not downloaded");
+            station.setPriority(priority + 6);
+            at.addHandler(tap);
+            SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+            Components.settle();
+            at.removeHandler(tap);
+
+            assertTrue(answering.asked().isEmpty(), "the exit's save put up a dialog: " + answering.asked());
+            assertTrue(said.stream().filter(line -> line.contains("fix317e page not downloaded")).count() >= 2,
+                "the exit's rebuild did not log what it would have shown: " + said);
+            assertTrue(said.stream().anyMatch(line -> line.contains(gone)), "the exit's load did not log the train it left out: " + said);
+            assertBuilt(priority + 6);
+        }
+        finally
+        {
+            at.removeHandler(tap);
+            written.remove("FIX317E");
+            station.setPriority(priority);
+            setup.save();
+            putBack(before);
             found.putBack();
         }
     }
