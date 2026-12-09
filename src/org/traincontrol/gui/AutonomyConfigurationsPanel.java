@@ -753,23 +753,15 @@ public class AutonomyConfigurationsPanel extends JPanel
         // is replaced: store-active and what-is-running can disagree after a refused load.  Not while a setup edit a
         // run declined waits for its rebuild (folding the older running layout would take the edit away).  Nor a locked
         // path's train folded point by point: it stood on each point, which the configuration refuses; it is written at
-        // the point it is kept at.
-        if (captureRunningState && !ui.isSetupNewerThanTheRunningLayout() && ui.getActiveDiagramConfiguration() != null
-            && ui.getModel() != null && ui.getModel().hasAutoLayout() && ui.getModel().getAutoLayout().isValid())
-        {
-            try
-            {
-                Layout folding = ui.getModel().getAutoLayout();
+        // the point it is kept at.  A program's writes not yet built are saved first, as every fold does.
+        final boolean folding = captureRunningState && !ui.isSetupNewerThanTheRunningLayout();
 
-                // AND ITS SETTINGS AS BUILT FOLLOW (OB-343): a build the load then declines leaves this railway running
-                session().captureFromLayout(folding.toJSON(folding.getLastPointsReached()),
-                    ui.getActiveDiagramConfiguration(), ui.runningLayoutSync.settingsAsBuiltFor(folding));
-            }
-            catch (Exception e)
-            {
-                // capture is a courtesy; failing to capture must not block loading
-                if (ui.getModel().isDebug()) ui.getModel().log(String.valueOf(e.getMessage()));
-            }
+        if (folding)
+        {
+            Exception failed = ui.runningLayoutSync.captureRunningLayout(true);
+
+            // capture is a courtesy; failing to capture must not block loading
+            if (failed != null && ui.getModel().isDebug()) ui.getModel().log(String.valueOf(failed.getMessage()));
         }
 
         // remembered so a failed load can put the store back: what loads on the next start must be
@@ -821,6 +813,10 @@ public class AutonomyConfigurationsPanel extends JPanel
         try
         {
             ui.getModel().parseAuto(session().buildConfiguration());
+
+            // The program's writes are built now, and a save the fold was refused with is too
+            session().programsWritesBuilt();
+            if (folding && ui.isSetupNewerThanTheRunningLayout()) ui.setupNewerThanTheRailway(false);
 
             // ITS SETTINGS AS BUILT, for the folds to tell what the railway changed since
             ui.runningLayoutSync.noteTheRailwaysSettingsAsBuilt();
@@ -1193,7 +1189,18 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // EVERYTHING AS IT WAS, for an import that fails part way: the configuration is created and chosen before the
         // file is read and importLegacy writes as it reads, so the failure must put all of that back, as the bundle
-        // import does.
+        // import does.  A program's writes not yet built are saved first, as every fold does, or the fold below would
+        // undo them; one that cannot be saved leaves the setup newer than the railway, which that fold then skips.
+        try
+        {
+            ui.runningLayoutSync.saveTheProgramsWritesFirst();
+        }
+        catch (IOException e)
+        {
+            ui.setupNewerThanTheRailway(true);
+            if (ui.getModel() != null) ui.getModel().log(e);
+        }
+
         JSONObject was = session().snapshotSetup();
 
         // AND THE RECORD OF HOW THE RAILWAY WAS BUILT WITH IT (OB-343): the fold below updates it, and the setup put

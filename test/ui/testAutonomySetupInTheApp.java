@@ -734,8 +734,8 @@ public class testAutonomySetupInTheApp
      * A program's unsaved speed that the editor's rebuild built is no longer held: with a run holding the setup, the
      * window's fold does not say the setup waits, and once free, it does not save and rebuild again.
      *
-     * MUTATION: in `RunningLayoutSync.rebuildRunningLayoutFromSetup`, drop `programsWritesBuilt()`, and the held fold
-     * says the setup waits.
+     * MUTATION: in `AutonomyConfigurationsPanel.loadPrepared`, drop `programsWritesBuilt()`, and the held fold says
+     * the setup waits.
      */
     @Test(timeOut = 120000)
     public void testAFoldAfterTheEditorsRebuildDoesNotSaveAgain() throws Exception
@@ -933,6 +933,198 @@ public class testAutonomySetupInTheApp
             closeStationSettings();
             putBack(before);
         }
+    }
+
+    /**
+     * A program's priority, not saved, then the configuration running picked again as the Autonomy menu, the banner and
+     * the tab pick it: the reload saves and builds the priority rather than its fold writing the railway's back, and
+     * the write is no longer held.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.loadPrepared`, fold with `session().captureFromLayout` as before rather
+     * than through `captureRunningLayout(true)`.
+     */
+    @Test(timeOut = 120000)
+    public void testReloadingTheRunningConfigurationKeepsAProgramsUnsavedPriority() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            station.setPriority(priority + 6);
+            reloadTheRunningConfiguration();
+            assertEquals(station.getPriority(), priority + 6, "the reload's fold undid a program's unsaved priority");
+            assertBuilt(priority + 6);
+            assertFalse(ui.getAutonomySession().holdsAProgramsWrites(), "the reload built the write and still holds it");
+        }
+        finally
+        {
+            station.setPriority(priority);
+            setup.save();
+        }
+    }
+
+    /**
+     * A program's priority saved by its Is Active, which builds nothing, then the configuration running picked again:
+     * the reload keeps the priority on disk and builds it, rather than its fold putting the railway's back.
+     *
+     * MUTATION: in `RunningLayoutSync.saveTheProgramsWritesFirst`, ask `isDirty()` rather than `holdsAProgramsWrites()`.
+     */
+    @Test(timeOut = 120000)
+    public void testReloadingTheRunningConfigurationKeepsAPriorityIsActiveSaved() throws Exception
+    {
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            station.setPriority(priority + 6);
+            setup.setLocomotiveActive(TRAIN, false);
+            assertFalse(ui.getAutonomySession().isDirty(), "precondition: Is Active saved the setup, the priority with it");
+            reloadTheRunningConfiguration();
+            assertEquals(station.getPriority(), priority + 6, "the reload's fold undid a priority the program saved");
+            assertBuilt(priority + 6);
+        }
+        finally
+        {
+            setup.setLocomotiveActive(TRAIN, true);
+            station.setPriority(priority);
+            setup.save();
+            model.deleteLoc(TRAIN);
+        }
+    }
+
+    /**
+     * The same reload with Station Settings open, which refuses the program's save: the fold takes only what the railway
+     * owns, the reload builds the priority, and the setup is not then said to wait.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.loadPrepared`, leave out lowering `setupNewerThanTheRailway` once built.
+     */
+    @Test(timeOut = 120000)
+    public void testAReloadWhoseSaveIsRefusedKeepsAProgramsUnsavedPriority() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            station.setPriority(priority + 6);
+            stationSettingsOpen();
+            reloadTheRunningConfiguration();
+            closeStationSettings();
+            assertEquals(station.getPriority(), priority + 6, "a reload whose save was refused undid a program's priority");
+            assertBuilt(priority + 6);
+            assertFalse(ui.isSetupNewerThanTheRunningLayout(), "the reload built the setup and still says it waits");
+        }
+        finally
+        {
+            closeStationSettings();
+            ui.setupNewerThanTheRailway(false);
+            station.setPriority(priority);
+            setup.save();
+        }
+    }
+
+    /**
+     * The control: a priority the program saved and built survives the same reload, before and after the fix.
+     *
+     * MUTATION: in `AutonomySession.capture`, write each point's priority as the default.
+     */
+    @Test(timeOut = 120000)
+    public void testReloadingTheRunningConfigurationKeepsABuiltPriority() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+
+        try
+        {
+            station.setPriority(priority + 6);
+            setup.save();
+            Components.settle();
+            reloadTheRunningConfiguration();
+            assertEquals(station.getPriority(), priority + 6, "the reload lost a priority the program saved and built");
+            assertBuilt(priority + 6);
+        }
+        finally
+        {
+            station.setPriority(priority);
+            setup.save();
+        }
+    }
+
+    /**
+     * A program's priority, not saved, then an old autonomy.json imported through the tab's Import into the
+     * configuration running: the import's fold saves and builds the priority first rather than writing the railway's
+     * over it, and the reload after the import keeps it.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.importLegacyGraph`, leave out `saveTheProgramsWritesFirst()`.
+     */
+    @Test(timeOut = 180000)
+    public void testAnOldFileImportedIntoTheRunningConfigurationKeepsAProgramsUnsavedPriority() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+        String running = ui.getActiveDiagramConfiguration();
+        java.io.File old = new java.io.File("test/autonomy_formats/autonomy-2.7.4c.json");
+        assertTrue(old.isFile(), "precondition: the 2.7.4c file is not in test/autonomy_formats");
+        List<String> asked = new java.util.ArrayList<>();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            station.setPriority(priority + 6);
+
+            // The name typed is the configuration running; Yes to filling its gaps, OK to what it says after
+            try (Answering answering = Answering.start(message -> message.equals(I18n.t("autosetup.ui.promptImportName"))
+                ? Answering.type(running) : Answering.pressAt(0)).choosing(old))
+            {
+                SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().importConfiguration());
+                assertTrue(Components.waitFor(() -> answering.asked().size() >= 3 && java.util.Arrays.stream(
+                    java.awt.Window.getWindows()).noneMatch(window -> window instanceof javax.swing.JDialog
+                    && window.isShowing()), 60000), "the import did not finish: " + answering.asked());
+                Components.settle();
+                asked.addAll(answering.asked());
+            }
+
+            assertEquals(station.getPriority(), priority + 6, "the import's fold undid a program's unsaved priority: "
+                + asked);
+            assertBuilt(priority + 6);
+        }
+        finally
+        {
+            station.setPriority(priority);
+            setup.save();
+        }
+    }
+
+    /** The configuration running, picked again through `loadByRequest`, as the Autonomy menu, banner and tab pick it. */
+    private static void reloadTheRunningConfiguration() throws Exception
+    {
+        Object railway = model.getAutoLayoutIfLoaded();
+        String running = ui.getActiveDiagramConfiguration();
+        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().loadByRequest(running));
+        Components.settle();
+        assertNotSame(model.getAutoLayoutIfLoaded(), railway, "precondition: the reload did not replace the railway");
+    }
+
+    /** Asserts each of BottomMainC's points on the railway has `priority`. */
+    private static void assertBuilt(int priority)
+    {
+        for (String copy : ui.getAutonomySession().pointNamesFor("BottomMainC"))
+            assertEquals(model.getAutoLayout().getPoint(copy).getPriority(), priority, copy + " was not built with it");
     }
 
     /** The `Autonomy` tab's Export of the configuration it shows, its file chooser answered with `file`. */
