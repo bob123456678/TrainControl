@@ -5328,8 +5328,15 @@ public class Layout
         // Resume after a graceful stop; clamped, since the index is -1 when nothing is unfinished.
         int startIndex = Math.max(0, getUnfinishedTimetablePathIndex());
 
-        // Decided once here, since an entry listed twice is stamped by its first run; the last one sent ends the run.
-        boolean[] sends = entriesTheRunSends();
+        // Decided once here, since an entry listed twice is stamped by its first run; the last one sent ends the run.  On
+        // the run's own copy, as a deleted train's entries leave the live list (FR-335).
+        final boolean[] sends;
+        final List<TimetablePath> entries;
+        synchronized (this)
+        {
+            sends = entriesTheRunSends();
+            entries = new ArrayList<>(this.timetable);
+        }
         int last = sends.length - 1;
         while (!sends[last]) last--;
         final int lastToRun = last;
@@ -5345,9 +5352,9 @@ public class Layout
 
       try
       {
-        for (int i = startIndex; i < this.timetable.size(); i++)
+        for (int i = startIndex; i < entries.size(); i++)
         {
-            TimetablePath ttp = this.timetable.get(i);
+            TimetablePath ttp = entries.get(i);
             if (!sends[i]) continue;
             final int index = i;
 
@@ -5377,6 +5384,14 @@ public class Layout
                     this.control.logf(
                         "autolayout.infoWaitingForPreviousRouteToFinish"
                     );
+                }
+                else if (!this.getTimetableSnapshot().contains(ttp))
+                {
+                    // Its train was deleted: skipped, and said as a saved entry naming a missing train is.
+                    this.control.logf("autolayout.warnTimetableEntry",
+                        I18n.f("autolayout.errorLocomotiveDoesNotExist", ttp.getLoc().getName()));
+                    if (index == lastToRun) this.finishTheTimetable();
+                    break;
                 }
                 else if (whyEntryCannotRun(ttp) != null)
                 {
@@ -5531,16 +5546,7 @@ public class Layout
                         }
 
                         // When we are done, exit in this thread to avoid disrupting the final path
-                        if (index == lastToRun)
-                        {
-                            // Reset running status
-                            synchronized (this.activeLocomotives)
-                            {
-                                this.stopLocomotives();
-                            }
-
-                            this.control.logf("autolayout.infoTimetableExecutionFinished");
-                        }
+                        if (index == lastToRun) this.finishTheTimetable();
                       }
                       finally
                       {
@@ -5581,6 +5587,16 @@ public class Layout
         announceRunFinished();
 
         return !abandoned.get();
+    }
+
+    /** Ends a timetable run once its last entry is done. */
+    private void finishTheTimetable()
+    {
+        synchronized (this.activeLocomotives)
+        {
+            this.stopLocomotives();
+        }
+        this.control.logf("autolayout.infoTimetableExecutionFinished");
     }
     
     /**

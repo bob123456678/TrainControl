@@ -130,6 +130,55 @@ public class testATimetableAtRunTime
         return I18n.f("autolayout.infoStartingTimetableRoute", entry.toString());
     }
 
+    /** The copy of Approach a train from BranchPlatform arrives on. */
+    private static String fromTheBranch() throws Exception
+    {
+        String middle = middle();
+
+        for (Point p : scenario.buildSimulated().getPoints())
+        {
+            if (p.getName().startsWith("Approach") && !p.getName().equals(middle)) return p.getName();
+        }
+
+        throw new AssertionError("Approach is not split");
+    }
+
+    /**
+     * Plays the timetable with `gone` at BranchPlatform, deletes it once `when` holds, as a program would, and waits for
+     * the timetable's train at MainPlatform and the run's end; a run left going is stopped for the next claim.
+     */
+    private static void deleteDuringTheRun(Layout railway, Locomotive gone, java.util.function.BooleanSupplier when)
+        throws Exception
+    {
+        assertEquals(railway.getTimetable().size(), 3, "the timetable did not load: " + LOGGED);
+
+        railway.getPoint("WestEnd").setLocomotive(train);
+        railway.getPoint("BranchPlatform").setLocomotive(gone);
+
+        TimetablePath second = railway.getTimetable().get(1);
+        Thread run = new Thread(railway::executeTimetable);
+        run.start();
+
+        try
+        {
+            assertTrue(support.Components.waitFor(when, 60000), "the moment to delete never came: " + LOGGED);
+            assertEquals(second.getExecutionTime(), 0L, "precondition: the second entry started before the deletion");
+
+            railway.locDeleted(gone);
+
+            assertTrue(support.Components.waitFor(() -> railway.getLocomotiveLocation(train) != null
+                && "MainPlatform".equals(railway.getLocomotiveLocation(train).getName()), 60000),
+                "the timetable's train never reached MainPlatform: " + LOGGED);
+            assertTrue(support.Components.waitFor(() -> !railway.isRunning(), 20000),
+                "the run never ended after a train in it was deleted: " + LOGGED);
+        }
+        finally
+        {
+            railway.stopLocomotives();
+            run.join(30000);
+        }
+    }
+
     /**
      * An entry's gap holds it back from the start of the one before, and no entry starts before the one it follows.
      *
@@ -321,5 +370,53 @@ public class testATimetableAtRunTime
         assertEquals(reopened.get(0).getTurnAtTheEnd(), Boolean.TRUE, "a turn was lost");
         assertEquals(reopened.get(1).getTurnAtTheEnd(), Boolean.FALSE, "a no-turn was lost");
         assertNull(reopened.get(2).getTurnAtTheEnd(), "an entry with no answer was given one");
+    }
+
+    /**
+     * A program deletes the train of an entry still to come while the timetable runs (FR-335): the entry is skipped and
+     * said so, as a saved entry naming a missing train is, and the run ends itself after the last entry it sent.
+     *
+     * MUTATION: drop the `finishTheTimetable` call where `Layout.executeTimetableInternal` skips a deleted train's entry
+     * and this fails: the run never ends.
+     */
+    @Test(timeOut = 150000)
+    public void testTheRunEndsWhenALaterEntrysTrainIsDeleted() throws Exception
+    {
+        Locomotive gone = scenario.newTrain("Deleted later", 2311);
+        String middle = middle();
+
+        Layout railway = saved(entry(train.getName(), 0, "WestEnd", middle),
+            entry(train.getName(), 4000, middle, "MainPlatform"),
+            entry(gone.getName(), 0, "BranchPlatform", fromTheBranch()));
+        TimetablePath first = railway.getTimetable().get(0);
+
+        deleteDuringTheRun(railway, gone, () -> first.getExecutionTime() > 0);
+
+        String skipped = I18n.f("autolayout.warnTimetableEntry",
+            I18n.f("autolayout.errorLocomotiveDoesNotExist", gone.getName()));
+
+        assertEquals(Collections.frequency(LOGGED, skipped), 1, "the skipped entry was not reported once: " + LOGGED);
+    }
+
+    /**
+     * A program deletes the train of an entry that already ran while the timetable runs (FR-335): every later entry is
+     * still sent, and the run ends itself after the last.
+     *
+     * MUTATION: let `Layout.executeTimetableInternal`'s dispatch loop index the live timetable, not its own copy, and
+     * this fails: the entries shift under the loop, the last is never sent and the run never ends.
+     */
+    @Test(timeOut = 150000)
+    public void testEveryLaterEntryRunsWhenAnEarlierEntrysTrainIsDeleted() throws Exception
+    {
+        Locomotive gone = scenario.newTrain("Deleted earlier", 2312);
+        String branch = fromTheBranch();
+
+        // The gap holds the loop on the second entry while the first train arrives and is deleted.
+        Layout railway = saved(entry(gone.getName(), 0, "BranchPlatform", branch),
+            entry(train.getName(), 20000, "WestEnd", middle()),
+            entry(train.getName(), 0, middle(), "MainPlatform"));
+
+        deleteDuringTheRun(railway, gone, () -> railway.getLocomotiveLocation(gone) != null
+            && branch.equals(railway.getLocomotiveLocation(gone).getName()));
     }
 }
