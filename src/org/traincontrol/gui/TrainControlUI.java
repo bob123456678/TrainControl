@@ -1740,44 +1740,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         // When the running layout came from the diagram, what changed while it ran is lifted back into its
-        // configuration, so it loads next time; autonomy.json is not written (OB-254, below).  Not on backup: the
-        // session is an event-thread object.  After a declined setup edit `captureFromLayout` would be wrong (it
-        // removes what the layout does not carry), so the exit writes only what the railway owns.
-        boolean wouldCapture = captureSession && this.activeDiagramConfiguration != null
-            && this.model.hasAutoLayout()
-            && this.model.getAutoLayout().isValid()
-            && !this.model.getAutoLayout().isRunning()
-            && getAutonomySession() != null;
-
-        if (wouldCapture)
-        {
-            try
-            {
-                AutonomySession session = getAutonomySession();
-
-                if (session != null && setupEditDeclinedDuringRun)
-                {
-                    session.captureWhatTheRailwayOwns(this.model.getAutoLayout().toJSON(),
-                        this.activeDiagramConfiguration, this.runningLayoutSync.settingsAsBuiltFor(this.model.getAutoLayout()));
-                    session.saveWithoutReconciling();
-                }
-                else if (session != null)
-                {
-                    // by name: store-active can point elsewhere after a refused load
-                    session.captureFromLayout(this.model.getAutoLayout().toJSON(),
-                        this.activeDiagramConfiguration, this.runningLayoutSync.settingsAsBuiltFor(this.model.getAutoLayout()));
-
-                    // No reconciling on the exit save: after an editor was open or canceled the session's live pages
-                    // are half-finished, and reconciling would delete the settings of every square no longer on the
-                    // page.
-                    session.saveWithoutReconciling();
-                }
-            }
-            catch (Exception e)
-            {
-                this.model.log(e);
-            }
-        }
+        // configuration, so it loads next time, by the window's one fold; autonomy.json is not written (OB-254).  Not
+        // on backup: the session is an event-thread object.
+        if (captureSession) captureRunningLayout();
 
         // autonomy.json is not written on any layout (OB-254).
 

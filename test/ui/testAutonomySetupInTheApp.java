@@ -1110,6 +1110,39 @@ public class testAutonomySetupInTheApp
         }
     }
 
+    /**
+     * A program's priority, not saved, then the window's save on the way out: the priority is saved and built first
+     * rather than the exit's fold writing the railway's over it.
+     *
+     * MUTATION: in `TrainControlUI.saveState`, fold with `captureFromLayout` without saving the program's writes first.
+     */
+    @Test(timeOut = 120000)
+    public void testTheExitSaveKeepsAProgramsUnsavedPriority() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        AutonomySetup.Station station = setup.station("BottomMainC");
+        int priority = station.getPriority();
+        // The window's state file the save writes, put back for the classes after this one
+        support.SavedData found = support.SavedData.take();
+
+        try
+        {
+            setup.save();
+            Components.settle();
+            station.setPriority(priority + 6);
+            SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+            Components.settle();
+            assertEquals(station.getPriority(), priority + 6, "the exit's fold undid a program's unsaved priority");
+            assertBuilt(priority + 6);
+        }
+        finally
+        {
+            station.setPriority(priority);
+            setup.save();
+            found.putBack();
+        }
+    }
+
     /** The configuration running, picked again through `loadByRequest`, as the Autonomy menu, banner and tab pick it. */
     private static void reloadTheRunningConfiguration() throws Exception
     {
