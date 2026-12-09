@@ -1320,12 +1320,12 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTrue((Boolean) noEditorOpen.get(ui), "precondition: the window reads an editor as open");
 
-            final org.traincontrol.gui.RouteEditorWindow[] editor = new org.traincontrol.gui.RouteEditorWindow[1];
+            final org.traincontrol.gui.route.RouteEditorWindow[] editor = new org.traincontrol.gui.route.RouteEditorWindow[1];
 
-            SwingUtilities.invokeAndWait(() -> editor[0] = new org.traincontrol.gui.RouteEditorWindow(ui, routeName,
+            SwingUtilities.invokeAndWait(() -> editor[0] = new org.traincontrol.gui.route.RouteEditorWindow(ui, routeName,
                 ui.getModel().getRoute(routeName)));
 
-            final java.lang.reflect.Method save = Reflect.method(org.traincontrol.gui.RouteEditorWindow.class, "onSave");
+            final java.lang.reflect.Method save = Reflect.method(org.traincontrol.gui.route.RouteEditorWindow.class, "onSave");
 
             startAnsweringYes(asked, going);
 

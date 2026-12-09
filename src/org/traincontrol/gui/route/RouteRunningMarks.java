@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.route;
 
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -11,6 +11,7 @@ import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import org.traincontrol.base.Route;
+import org.traincontrol.gui.TrainControlUI;
 
 /**
  * The turning mark beside every route that is running, on the route tab (FR-137): the same mark as Start's and Return

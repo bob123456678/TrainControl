@@ -24,7 +24,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.RouteEditorWindow;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.widgets.FallbackFonts;
 import support.Components;
 

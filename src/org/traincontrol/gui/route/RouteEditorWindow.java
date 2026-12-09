@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.route;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -72,6 +72,9 @@ import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.ThreeWaySwitch;
+import org.traincontrol.gui.DiagramHighlights;
+import org.traincontrol.gui.RouteListPanel;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.widgets.FallbackFonts;

@@ -1203,7 +1203,7 @@ public class testTheRouteListShowsWhatRuns
             assertTrue(until(() -> routeEditorsTitled(adding) == 1, 10000), "Add Route opened no editor titled \""
                 + adding + "\"");
 
-            org.traincontrol.gui.RouteEditorWindow opened = (org.traincontrol.gui.RouteEditorWindow)
+            org.traincontrol.gui.route.RouteEditorWindow opened = (org.traincontrol.gui.route.RouteEditorWindow)
                 support.RouteListDoors.editorsShowing().get(0);
 
             assertEquals(support.Components.onTheEventThread(() -> ((javax.swing.JTextField) editorField(opened,
@@ -1774,7 +1774,7 @@ public class testTheRouteListShowsWhatRuns
 
         try
         {
-            final org.traincontrol.gui.RouteEditorWindow editor = (org.traincontrol.gui.RouteEditorWindow)
+            final org.traincontrol.gui.route.RouteEditorWindow editor = (org.traincontrol.gui.route.RouteEditorWindow)
                 openTheEditor(route);
 
             assertFalse(Components.onTheEventThread(editor::hasUnsavedWork), "precondition: the route opens unsaved");
@@ -1837,9 +1837,9 @@ public class testTheRouteListShowsWhatRuns
         }
     }
 
-    private static Object editorField(org.traincontrol.gui.RouteEditorWindow editor, String name) throws Exception
+    private static Object editorField(org.traincontrol.gui.route.RouteEditorWindow editor, String name) throws Exception
     {
-        return Reflect.get(org.traincontrol.gui.RouteEditorWindow.class, editor, name);
+        return Reflect.get(org.traincontrol.gui.route.RouteEditorWindow.class, editor, name);
     }
 
     /**
