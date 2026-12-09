@@ -15982,10 +15982,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
-    /**
-     * Force End Autonomy (FR-330): asks, then stops the run as Graceful Stop does and ends every journey at once.  With
-     * the power on (OB-583), OK first sends Stop All, then turns the power off, as Enter and Power OFF do.
-     */
+    /** Force End Autonomy (FR-330): asks; with the power on, OK sends Stop All, then the power off (OB-583). */
     void forceEndAutonomy()
     {
         final boolean powerOn = this.model.getPowerState();
@@ -16012,7 +16009,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /** Force End Autonomy's end, power off only: says why with the power on. */
+    /** Stops the run as Graceful Stop does and ends every journey at once; with the power on, only says why. */
     private void forceEndTheRun()
     {
         final Layout railway = this.model.getAutoLayoutIfLoaded();
