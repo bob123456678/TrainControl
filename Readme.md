@@ -466,7 +466,7 @@ Tab icons provided by Freepik.
 
 ## Changelog
 
-* v3.1.7
+* v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
             - `Allowed Locomotives` and `Locomotive Exclusions` now use check boxes and a `Find` box, list the trains on this layout first, and open over `Station Settings`.
