@@ -15985,9 +15985,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
     void forceEndAutonomy()
     {
-        if (JOptionPane.showOptionDialog(this, I18n.t(this.model.getPowerState() ? "autosetup.ui.confirmForceEndPowerOn"
-            : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) != 0 || !isAutonomyBusy()) return;
+        final boolean poweredAtTheQuestion = this.model.getPowerState();
+        if (!forceEndAgreed(poweredAtTheQuestion)) return;
+
+        // The power came on while the plain question was open: only the question that says what OK then does lets it
+        if (!poweredAtTheQuestion && this.model.getPowerState() && !forceEndAgreed(true)) return;
         if (!this.model.getPowerState())
         {
             forceEndTheRun();
@@ -16007,6 +16009,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
+    }
+    /** Force End's question, the one for the power on or off, answered OK while a run is still on. */
+    private boolean forceEndAgreed(boolean powerOn)
+    {
+        return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
+            : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) == 0 && isAutonomyBusy();
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
