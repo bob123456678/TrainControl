@@ -41,7 +41,7 @@ import org.traincontrol.util.Util;
 public final class LocomotiveIconActions
 {
     /** What the icon actions ask of the main window, which is also their dialogs' parent (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
@@ -51,7 +51,7 @@ public final class LocomotiveIconActions
     }
     private final TrainControlUI ui;
 
-    LocomotiveIconActions(TrainControlUI ui)
+    public LocomotiveIconActions(TrainControlUI ui)
     {
         this.ui = ui;
     }

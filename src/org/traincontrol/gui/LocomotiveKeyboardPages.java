@@ -29,7 +29,7 @@ import org.traincontrol.util.ImageUtil;
 public final class LocomotiveKeyboardPages
 {
     /** The fewest pages: next/previous, the tab strip and copying between pages mean nothing with one. */
-    static final int MIN_LOC_MAPPINGS = 2;
+    public static final int MIN_LOC_MAPPINGS = 2;
 
     /** FlatLightLaf's accent blue, written down because the UIManager key has changed name between FlatLaf releases. */
     private static final Color PAGE_BADGE_BLUE = new Color(0x26, 0x75, 0xBF);
@@ -38,7 +38,7 @@ public final class LocomotiveKeyboardPages
         org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 10));
 
     /** What the pages read and change of the main window. */
-    interface Keyboard
+    public interface Keyboard
     {
         /** How many pages there are. */
         int getNumLocMappings();
@@ -92,7 +92,7 @@ public final class LocomotiveKeyboardPages
     /** "Show Page Numbers"; null until `installShowPageNumbersMenuItem` builds it. */
     private JCheckBoxMenuItem numbersItem;
 
-    LocomotiveKeyboardPages(Keyboard ui)
+    public LocomotiveKeyboardPages(Keyboard ui)
     {
         this.ui = ui;
     }
@@ -253,7 +253,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Clears page `pageNumber`, puts `locs` on its keys in keyboard order, skipping nulls; shows the Q key. */
-    void mapLocomotivesToPage(int pageNumber, List<Locomotive> locs)
+    public void mapLocomotivesToPage(int pageNumber, List<Locomotive> locs)
     {
         SwingUtilities.invokeLater(() ->
         {
@@ -277,7 +277,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** A page tab's caption by `CurrentKeyRow.pageWords` (FR-128); the name cut to MAX_PAGE_NAME_LENGTH_TAB. */
-    String getLocMappingPageTabTitle(int tabNumber)
+    public String getLocMappingPageTabTitle(int tabNumber)
     {
         return CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
             name -> name.length() > TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB
@@ -294,7 +294,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Puts "Show Page Numbers" after the page-tabs item (FR-128); a click re-words the tabs, label and name line. */
-    JCheckBoxMenuItem installShowPageNumbersMenuItem()
+    public JCheckBoxMenuItem installShowPageNumbersMenuItem()
     {
         JCheckBoxMenuItem item = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.showPageNumbers"));
         item.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.showPageNumbers")));
@@ -324,7 +324,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** Whether page numbers go before page names ("Show Page Numbers", FR-128); false before the item exists. */
-    boolean pageNumbersShown()
+    public boolean pageNumbersShown()
     {
         return numbersItem != null && numbersItem.isSelected();
     }
@@ -345,7 +345,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** A page's name as typed (`raw`, empty for none), or for menus and dialogs: "Page 5 (Example)" or "Page 5". */
-    String getPageName(int mappingNumber, boolean raw)
+    public String getPageName(int mappingNumber, boolean raw)
     {
         if (ui.pageNames().containsKey(mappingNumber))
         {
@@ -364,7 +364,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** The page label by the arrows, by `CurrentKeyRow.pageWords` (FR-128); the name cut to MAX_PAGE_NAME_LENGTH. */
-    String getPageLabelText(int mappingNumber)
+    public String getPageLabelText(int mappingNumber)
     {
         return CurrentKeyRow.pageWords(mappingNumber, getPageName(mappingNumber, true), pageNumbersShown(),
             name -> name.length() > TrainControlUI.MAX_PAGE_NAME_LENGTH
@@ -441,7 +441,7 @@ public final class LocomotiveKeyboardPages
     }
 
     /** The page number as a blue badge centered on a COPY of the shared tab icon; none for page 1. */
-    static BufferedImage withPageBadge(BufferedImage icon, int page)
+    public static BufferedImage withPageBadge(BufferedImage icon, int page)
     {
         if (icon == null || page <= 1) return icon;
 

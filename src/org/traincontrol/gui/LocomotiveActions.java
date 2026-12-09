@@ -42,7 +42,7 @@ import org.traincontrol.base.RouteCommand;
 public final class LocomotiveActions
 {
     /** What the operations ask of the main window; the page and cut fields stay on `TrainControlUI` (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         java.awt.Window dialogParent();
@@ -68,13 +68,13 @@ public final class LocomotiveActions
     }
     private final TrainControlUI ui;
 
-    LocomotiveActions(TrainControlUI ui)
+    public LocomotiveActions(TrainControlUI ui)
     {
         this.ui = ui;
     }
 
     /** Prompts for a locomotive name, and activates that locomotive if found. */
-    void quickLocSearch()
+    public void quickLocSearch()
     {
         final java.awt.Window asked = this.ui.dialogParent();
 

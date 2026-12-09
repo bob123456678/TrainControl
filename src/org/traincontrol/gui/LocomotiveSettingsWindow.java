@@ -101,7 +101,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     public static Integer unsavedAnswerForTest;
 
     /** What the window asks of the main window; the fields it still reads stay on `TrainControlUI` (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
@@ -209,7 +209,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /** Asks the rule again every second while the window is open: a run starting or stopping raises no single event. */
     private final Timer watch = new Timer(1000, e -> refresh());
 
-    LocomotiveSettingsWindow(TrainControlUI main)
+    public LocomotiveSettingsWindow(TrainControlUI main)
     {
         this.main = main;
 
@@ -311,7 +311,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
      * @param function the function to show on the Functions tab, or null
      * @return false when the operator canceled the question about unsaved changes
      */
-    boolean aim(Locomotive l, Tab tab, Integer function)
+    public boolean aim(Locomotive l, Tab tab, Integer function)
     {
         if ((adding || loc != null && loc != l) && isDirty() && !settleUnsaved()) return false;
 
@@ -340,7 +340,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
      *
      * @return false when the operator canceled the question about unsaved changes
      */
-    boolean aimAtANewLocomotive()
+    public boolean aimAtANewLocomotive()
     {
         if (isDirty() && !settleUnsaved()) return false;
 
@@ -560,7 +560,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     }
 
     /** Re-reads the moving rule and the locomotive: the window is told whenever either may have changed. */
-    void refresh()
+    public void refresh()
     {
         if (adding)
         {
@@ -602,7 +602,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     }
 
     /** Whether the open window holds Autonomy tab typing not saved, which no run may start under. */
-    boolean holdsUnsavedAutonomyWork()
+    public boolean holdsUnsavedAutonomyWork()
     {
         return !adding && autonomyTab != null && isDisplayable() && autonomyTab.isDirty();
     }
@@ -622,7 +622,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     }
 
     /** Closes the window, throwing away what was typed. */
-    void close()
+    public void close()
     {
         loc = null;
         adding = false;
@@ -644,13 +644,13 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
      *
      * @return true when the exit may carry on
      */
-    boolean maySettleBeforeExit()
+    public boolean maySettleBeforeExit()
     {
         return !isDirty() || settleUnsaved();
     }
 
     /** Out of the taskbar and in front: a door opened it, or its question is about to ask over it. */
-    void bringBack()
+    public void bringBack()
     {
         setExtendedState(getExtendedState() & ~Frame.ICONIFIED);
         setVisible(true);

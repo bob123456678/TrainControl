@@ -34,7 +34,7 @@ public final class RunGates
      * refusal does not cover it, as a route runs by hand with autonomy idle).  Package-private for `LocomotiveActions`'
      * edit and delete doors; event thread only, as it shows a dialog.  True when the caller must not proceed.
      */
-    static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
+    public static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
     {
         if (ui.getModel() == null) return false;
 
@@ -51,7 +51,7 @@ public final class RunGates
      * `refuseWhileARouteDrivesIt` of each of these locomotives in turn: the first a running route drives is refused
      * (OB-287).
      */
-    static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
+    public static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
     {
         for (String name : names)
         {

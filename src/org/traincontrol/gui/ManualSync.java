@@ -27,7 +27,7 @@ import org.traincontrol.util.I18n;
 public final class ManualSync
 {
     /** What the answers and an import's mark need of the main window: the railway, the menus, a run, the rename. */
-    interface Main
+    public interface Main
     {
         /** The railway the answers change. */
         ViewListener getModel();
@@ -48,7 +48,7 @@ public final class ManualSync
     /** The locomotive whose row alone the table asks about, or null for every row. */
     private Locomotive only;
 
-    ManualSync(TrainControlUI ui)
+    public ManualSync(TrainControlUI ui)
     {
         this.ui = ui;
         this.model = ui.getModel();
@@ -57,7 +57,7 @@ public final class ManualSync
     /**
      * Says on c, under the Sync's title, what the sync added and answers not zero; a warning if anything went unread.
      */
-    void saySynced(Component c, int synced, int... answers)
+    public void saySynced(Component c, int synced, int... answers)
     {
         String folder = model.getLayoutFolderUnread();
         boolean partial = model.wasLastSyncPartial();
@@ -93,7 +93,7 @@ public final class ManualSync
     }
 
     /** " *" on the Locomotives menu and its Sync item while something is unsettled, its tooltip saying what. */
-    static void mark(ViewListener model, JMenu menu, JMenuItem sync)
+    public static void mark(ViewListener model, JMenu menu, JMenuItem sync)
     {
         int n = model == null ? 0 : model.getUnsettledCount();
         menu.setText(I18n.t("ui.main.toolbar.locomotives") + (n != 0 ? " *" : ""));
@@ -111,7 +111,7 @@ public final class ManualSync
     }
 
     /** Asks the table about l's row alone (Locomotive Settings' Sync); the rest get an automatic sync's treatment. */
-    ManualSync asking(Locomotive l)
+    public ManualSync asking(Locomotive l)
     {
         this.only = l;
         return this;
@@ -120,7 +120,7 @@ public final class ManualSync
     /**
      * The pressed Sync (FR-249): read, table, answers and sync under one hold of the flag; SYNC_REFUSED when canceled.
      */
-    int pressedSync(Component c, int[] answered)
+    public int pressedSync(Component c, int[] answered)
     {
         return ui.holdingTheSync(() ->
         {
@@ -301,7 +301,7 @@ public final class ManualSync
     }
 
     /** Renames r's locomotive to the station's name, through the delete question for a name held here; the log key. */
-    static String renamed(TrainControlUI ui, Component c, RenameProposals.Row r)
+    public static String renamed(TrainControlUI ui, Component c, RenameProposals.Row r)
     {
         ViewListener model = ui.getModel();
         String currentName = r.loco.getName(), newName = r.stationName;

@@ -382,7 +382,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
     // Package-private for `LocomotiveActions.findSimilarLocs` (event-thread reads); a plain field, no lock.
-    int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
+    public int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
     // How many columns to show in the route UI
     public static final int ROUTE_UI_COLS = 3;
@@ -435,7 +435,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // The active locomotive
     // Package-private for `LocomotiveActions.deleteLoc`, which clears it on the event thread; a plain field, no lock
-    Locomotive activeLoc;
+    public Locomotive activeLoc;
     
     // The active locomotive button
     private JButton currentButton;
@@ -451,7 +451,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final HashMap<JSlider, JButton> rSliderMapping;
     private final JButton[] letterKeys;
     // Package-private for `LocomotiveActions.deleteLoc`, which walks every page on the event thread to unmap a deleted locomotive; no lock
-    final List<HashMap<JButton, Locomotive>> locMapping;
+    public final List<HashMap<JButton, Locomotive>> locMapping;
     private final HashMap<JToggleButton, Integer> functionMapping;
     private final HashMap<Integer, JToggleButton> rFunctionMapping;
     private AccessoryKeyboard keyboardKeys;
@@ -464,7 +464,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Custom labels for mapping pages
     // Package-private for `LocomotiveActions.findSimilarLocs`, which reads it on the event thread to name the pages; no lock
-    Map<Integer, String> pageNames;
+    public Map<Integer, String> pageNames;
 
     private LayoutGrid trainGrid;
     private ExecutorService LayoutGridRenderer = Executors.newFixedThreadPool(1);
@@ -571,7 +571,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public RouteEditorWindow routeEditor;
 
     /** The Locomotive Settings window while it is open, or null (FR-048). */
-    volatile LocomotiveSettingsWindow locomotiveSettings;
+    public volatile LocomotiveSettingsWindow locomotiveSettings;
 
     /**
      * Opens the Locomotive Settings window on a tab.  A locomotive that cannot be edited now opens locked (the window's
@@ -3922,13 +3922,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * What Control+X took off a square, waiting for a Control+V (not the button clipboard).  Package-private,
      * with `cutFrom` and `cutFacing`, because `LocomotiveActions.deleteLoc` clears all three on the event thread.
      */
-    Locomotive cutLocomotive;
+    public Locomotive cutLocomotive;
 
     /** The Point the cut locomotive stood on when taken off the railway; the paste walks from here (OB-270). */
-    String cutFrom;
+    public String cutFrom;
 
     /** Which way the cut locomotive pointed when taken off the railway (MT-368); a train off it cannot be asked. */
-    TilePorts.Side cutFacing;
+    public TilePorts.Side cutFacing;
 
     public TileGraph.TileKey autonomyTileAt(
         String onPage, int x, int y)
@@ -6649,7 +6649,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Runs `sync` holding the running flag, or turns it away while another holds it; one owed meanwhile runs after. */
-    int holdingTheSync(java.util.function.IntSupplier sync)
+    public int holdingTheSync(java.util.function.IntSupplier sync)
     {
         if (!syncInFlight.compareAndSet(false, true))
         {
@@ -6669,7 +6669,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The sync itself, the running flag held by the caller. */
-    int syncHolding()
+    public int syncHolding()
     {
         // A sync starting now reads every edit made so far; one owed while it runs is kept for the next
         syncOwed.set(false);
@@ -14062,7 +14062,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** The locomotive operations: find by name, rename or re-address, notes, find similar, and delete. */
-    final LocomotiveActions locomotiveActions = new LocomotiveActions(this);
+    public final LocomotiveActions locomotiveActions = new LocomotiveActions(this);
 
     public LocomotiveActions locomotiveActions()
     {
@@ -17694,7 +17694,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Whether the crop mark is offered in Locomotive Settings: any icon but the placeholder, local or the Central Station's (FR-104). */
-    static boolean offersACrop(Locomotive l)
+    public static boolean offersACrop(Locomotive l)
     {
         return l != null && l.getImageURL() != null && !l.getImageURL().isEmpty();
     }
@@ -17702,12 +17702,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Appended to a crop's name to name its note (FR-032); not a picture extension, or the note would list as an image.
      */
-    static final String CROP_SOURCE_SUFFIX = ".source";
+    public static final String CROP_SOURCE_SUFFIX = ".source";
 
     /**
      * Starts a crop note's second line (OB-125); prefixed so a note with anything else there is ignored, not parsed.
      */
-    static final String CROP_VIEW_PREFIX = "view=";
+    public static final String CROP_VIEW_PREFIX = "view=";
 
     /**
      * Records a train's length and tells everything that draws or refuses from it. The diagram's gray follows the
@@ -17760,7 +17760,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** The folder inside the icon folder where the Central Station's pictures are kept to crop from (FR-104). */
-    static final String CENTRAL_STATION_PICTURES = "central-station";
+    public static final String CENTRAL_STATION_PICTURES = "central-station";
 
     /**
      * Returns a file chooser for autonomy files

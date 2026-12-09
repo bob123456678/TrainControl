@@ -33,14 +33,14 @@ import org.traincontrol.util.I18n;
  * Locomotives > Import from CSV (FR-049): the door for a file `Export to CSV` wrote.  Reads the whole file, asks once
  * with the counts, and changes nothing until the answer is Import.  Event thread only.
  */
-final class LocomotiveCsvImport
+public final class LocomotiveCsvImport
 {
     private LocomotiveCsvImport()
     {
     }
 
     /** What the import asks of the main window, besides its place on screen (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
@@ -48,7 +48,7 @@ final class LocomotiveCsvImport
         AutonomyLifecycle autonomyLifecycle();
         LocomotiveActions locomotiveActions();
     }
-    static void open(TrainControlUI ui, Component source)
+    public static void open(TrainControlUI ui, Component source)
     {
         if (RunGates.refuseWhileAutonomyRunning(ui, source)) return;
 
