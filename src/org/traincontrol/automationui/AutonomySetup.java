@@ -928,8 +928,12 @@ public final class AutonomySetup
         return read(s ->
         {
             Set<String> paused = s.getPausedLocomotives();
-            // The fold waits for the run's end, so a pause in the run is read off the trains, as their ticks read it
-            if (host.running()) paused.addAll(Layout.pausedNamesOf(host.model()));
+            // The fold waits for the run's end, so each train the railway knows is read off its own pause, as its tick is
+            if (host.running() && host.model() != null)
+            {
+                paused.removeIf(name -> host.model().getLocByName(name) != null);
+                paused.addAll(Layout.pausedNamesOf(host.model()));
+            }
             return paused;
         });
     }
