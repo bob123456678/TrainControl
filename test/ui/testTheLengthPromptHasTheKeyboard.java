@@ -530,6 +530,58 @@ public class testTheLengthPromptHasTheKeyboard
         }
     }
 
+    /**
+     * A Name Everything walk rebuilds the running layout once, at its end, not once a name inside the next prompt (on
+     * a large layout each rebuild holds the prompt back half a second); the names it gave are stored.
+     *
+     * MUTATION: have the walk name through `applyName` again, and each name loads the configuration.
+     */
+    @Test(timeOut = 120000)
+    public void testNameEverythingRebuildsTheRailwayOnce() throws Exception
+    {
+        final java.util.Map<TileKey, String> before = namesOnThePage();
+        final List<TileKey> blanked = new ArrayList<>(before.keySet());
+
+        assertTrue(blanked.size() >= 3, "precondition: " + PAGE + " has fewer than three sensors to name");
+
+        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(said);
+        final java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+
+        // Three names, then the walk stopped at the next square if there is one
+        try (support.Answering answering = support.Answering.start(message -> asked.get() < 3
+            ? support.Answering.type("OB578 Walk " + asked.incrementAndGet()) : support.Answering.press(I18n.t("ui.cancel"))))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                for (TileKey tile : blanked.subList(0, 3)) session.setPointName(tile, "");
+                editor.getAutonomyPanel().refresh();
+            });
+            support.Components.settle();
+            at.addHandler(tap);
+
+            SwingUtilities.invokeLater(bulkItem("autosetup.ui.btnNameEverything")::doClick);
+
+            assertTrue(support.Components.waitFor(() -> namesOnTheEventThread().values().containsAll(java.util.Arrays.asList(
+                "OB578 Walk 1", "OB578 Walk 2", "OB578 Walk 3")), 20000), "Name Everything did not store the three names: "
+                + answering.asked());
+            support.Components.settle();
+
+            String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", ui.getActiveDiagramConfiguration());
+            List<String> rebuilds = new ArrayList<>(said);
+            rebuilds.removeIf(line -> !line.contains(loaded));
+
+            assertEquals(rebuilds.size(), 1, "a walk of three names did not rebuild the running layout once: " + said);
+        }
+        finally
+        {
+            at.removeHandler(tap);
+            closeEveryPrompt();
+            putBack(before);
+        }
+    }
+
     /** Every sensor on the page and its name; a precondition that there is one. */
     private static java.util.Map<TileKey, String> namesOnThePage() throws Exception
     {

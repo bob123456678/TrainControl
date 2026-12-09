@@ -1852,7 +1852,7 @@ public class Layout
         return (least + Math.round(Math.random() * (most - least))) * 1000L;
     }
     
-    /** Run claims made; guarded by stopLock. */
+    /** Run claims made and taken up (a take-up uses one up, so one claim runs once); guarded by stopLock. */
     private int claims;
 
     /**

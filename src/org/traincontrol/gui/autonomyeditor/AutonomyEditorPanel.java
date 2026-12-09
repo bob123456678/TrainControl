@@ -4028,6 +4028,16 @@ public class AutonomyEditorPanel extends JPanel
      */
     String applyName(TileKey tile, String typed)
     {
+        String refused = nameAlone(tile, typed);
+        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
+        // too (MT-246).
+        if (refused == null) setupChanged();
+        return refused;
+    }
+
+    /** `applyName` less its `setupChanged`, for the walk that says it once for every name it gave. */
+    private String nameAlone(TileKey tile, String typed)
+    {
         String name = AutonomySession.asAName(typed);
         String refused = session.whyNotNamed(tile, name);
 
@@ -4036,11 +4046,6 @@ public class AutonomyEditorPanel extends JPanel
         // Cannot fail: captions point at the square.
         session.setPointName(tile, name);
         captionIfNone(tile);
-
-        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
-        // too (MT-246).
-        setupChanged();
-
         return null;
     }
 
@@ -6426,7 +6431,7 @@ public class AutonomyEditorPanel extends JPanel
             String refused;
 
             // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
-            while (name != null && !AutonomySession.asAName(name).isEmpty() && (refused = applyName(tile, name)) != null)
+            while (name != null && !AutonomySession.asAName(name).isEmpty() && (refused = nameAlone(tile, name)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
@@ -6440,6 +6445,8 @@ public class AutonomyEditorPanel extends JPanel
         selection.clear();
 
         refresh();
+        // One rebuild for the whole walk, Cancel part-way included (OB-034)
+        setupChanged();
     }
 
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";
