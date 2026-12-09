@@ -593,7 +593,6 @@ abstract class StationWindowBase extends JDialog
     {
         List<String> picked = more.apply(new LocomotivePicker(prefix, true).group(null, offered).sortedAsRead())
             .caretInFind().askOver(this, I18n.t("autosetup.ui.trainsForAnotherTitle"));
-
         return picked == null || picked.isEmpty() || refused() ? null : picked.get(0);
     }
 

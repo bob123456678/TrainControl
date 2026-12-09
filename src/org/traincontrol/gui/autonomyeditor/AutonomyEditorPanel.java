@@ -3255,7 +3255,6 @@ public class AutonomyEditorPanel extends JPanel
         }
 
         StationSettingsWindow settings = openStationSettings(tile);
-
         if (settings != null) settings.dropHomeOpen();
     }
 

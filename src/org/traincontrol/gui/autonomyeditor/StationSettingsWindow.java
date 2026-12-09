@@ -1946,9 +1946,7 @@ public final class StationSettingsWindow extends StationWindowBase
         act(() ->
         {
             String picked = another ? pickHome() : chosen;
-
             if (another && (picked == null || picked.equals(editor.session.getHome(tile)))) return false;
-
             editor.applyHome(tile, picked);
             return true;
         });
