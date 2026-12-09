@@ -22,11 +22,11 @@ import java.util.function.Consumer;
  *
  * Every field stays on `TrainControlUI`, and every `synchronized` declaration with it; this takes no lock of its own.
  */
-final class RunningLayoutSync
+public final class RunningLayoutSync
 {
     private final TrainControlUI ui;
     /** What the sync asks of the main window; the record of the settings as built it reads there itself (FR-259). */
-    interface Main
+    public interface Main
     {
         AutonomySession autonomySession();
         void autonomySetupChanged();
@@ -256,7 +256,7 @@ final class RunningLayoutSync
      * The destination turns the railway made and not yet written into the setup, DRAINED as the Layout is about to be
      * thrown away; pairs with `putThePendingTurnsBack`.
      */
-    Map<String, String[]> takeThePendingTurns()
+    public Map<String, String[]> takeThePendingTurns()
     {
         if (this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()) return java.util.Collections.emptyMap();
 

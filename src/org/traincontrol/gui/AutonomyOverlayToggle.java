@@ -42,7 +42,7 @@ public class AutonomyOverlayToggle extends JPanel
     private final JCheckBox show = new JCheckBox(I18n.t("autosetup.ui.chkShowAutonomy"), true);
 
     // What the strip looks like on a page autonomy has been told to ignore
-    static final Color EXCLUDED_BACKGROUND = new Color(255, 232, 232);
+    public static final Color EXCLUDED_BACKGROUND = new Color(255, 232, 232);
     private static final Color EXCLUDED_TEXT = new Color(170, 0, 0);
 
     /**
@@ -338,7 +338,7 @@ public class AutonomyOverlayToggle extends JPanel
     static final int BUTTON_HEIGHT = 24;
 
     /** Holds a button at {@link #BUTTON_HEIGHT}, as wide as its text asks, held again whenever its text or font change. */
-    static <T extends AbstractButton> T holdToButtonHeight(T button)
+    public static <T extends AbstractButton> T holdToButtonHeight(T button)
     {
         // Cleared first: a preferred size read after setting one is just what was set
         button.setPreferredSize(null);

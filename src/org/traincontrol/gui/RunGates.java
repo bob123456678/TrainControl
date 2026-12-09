@@ -223,7 +223,7 @@ public final class RunGates
      * Whether this train may be sent by hand now as far as runs go: not while autonomy, a timetable or Return Home runs
      * or plans, nor while it is out itself; another train sent by hand does not stop it (FR-187).  Takes no monitor.
      */
-    static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
+    public static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
         org.traincontrol.base.Locomotive train)
     {
         return !ui.stagingFlowActive && !railway.isAutoRunning() && !railway.isStagingInProgress()

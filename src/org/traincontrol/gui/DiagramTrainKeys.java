@@ -185,7 +185,7 @@ public final class DiagramTrainKeys
     }
 
     /** The diagram's one placement: Control+V, a drag, the right-click Place; `keepHeading` asks no facing (MT-581). */
-    boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)
+    public boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)
     {
         if (placing == null || ui.refuseWhileARunHoldsTheSetup(ui)) return true;
 
@@ -330,7 +330,7 @@ public final class DiagramTrainKeys
     }
 
     /** The diagram's one take-off (FR-331); `cut` keeps the train for Control+V, `byMenu` shows what the save did. */
-    boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)
+    public boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)
     {
         if (ui.refuseWhileARunHoldsTheSetup(ui)) return true;
 

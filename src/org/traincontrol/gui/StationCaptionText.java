@@ -23,7 +23,7 @@ public final class StationCaptionText
 {
     private final TrainControlUI ui;
 
-    StationCaptionText(TrainControlUI ui)
+    public StationCaptionText(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -53,7 +53,7 @@ public final class StationCaptionText
     }
 
     /** The locomotive the SETUP puts on a square, not the one standing there; null when the setup puts none there. */
-    String autonomyLocomotiveAt(TileGraph.TileKey station)
+    public String autonomyLocomotiveAt(TileGraph.TileKey station)
     {
         AutonomySession session = this.ui.getAutonomySession();
 
@@ -212,7 +212,7 @@ public final class StationCaptionText
     }
 
     /** Writes one Point's autonomy state onto the diagram's station labels; gated on a setup running, not a window. */
-    void updateStationLabels(Point point)
+    public void updateStationLabels(Point point)
     {
         // A caption points at the Point's square; the Point's own name misses once a station is several Points.
         AutonomySession labelSession = this.ui.getAutonomySession();

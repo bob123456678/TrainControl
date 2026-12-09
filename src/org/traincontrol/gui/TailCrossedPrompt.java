@@ -56,7 +56,7 @@ public class TailCrossedPrompt
     private static volatile boolean quiet;
 
     /** Silences or restores the questions a placement would put; event thread only. */
-    static void beQuiet(boolean on)
+    public static void beQuiet(boolean on)
     {
         quiet = on;
     }

@@ -14,10 +14,10 @@ import org.traincontrol.util.I18n;
  * This class represents a right-click menu on the track diagram, to control autonomy
  * @author Adam
  */
-final class DiagramAutonomyContextMenu extends JPopupMenu
+public final class DiagramAutonomyContextMenu extends JPopupMenu
 {    
     /** What the diagram's autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    interface Main
+    public interface Main
     {
         boolean aRunHoldsTheSetup();
         boolean addAutonomyFacingItems(JPopupMenu menu, org.traincontrol.automationui.TileGraph.TileKey tile);

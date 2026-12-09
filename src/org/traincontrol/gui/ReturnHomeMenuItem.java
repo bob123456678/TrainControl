@@ -15,13 +15,13 @@ import org.traincontrol.util.I18n;
  *
  * @author Adam
  */
-final class ReturnHomeMenuItem
+public final class ReturnHomeMenuItem
 {
     private ReturnHomeMenuItem()
     {
     }
     /** What the item asks of the main window, besides Return Home's own sentence (FR-259). */
-    interface Main
+    public interface Main
     {
         boolean isAutonomyBusy();
         boolean isReturnHomeOffered();

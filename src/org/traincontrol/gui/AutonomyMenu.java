@@ -142,7 +142,7 @@ public class AutonomyMenu extends JMenu
     }
 
     /** Go to the Opened Editor, which brings the open editor forward (OB-033): every menu an editor holds offers it. */
-    static JMenuItem goToOpenEditorItem(TrainControlUI ui)
+    public static JMenuItem goToOpenEditorItem(TrainControlUI ui)
     {
         JMenuItem item = new JMenuItem(I18n.t("autosetup.ui.menuGoToOpenEditor"));
 
@@ -442,7 +442,7 @@ public class AutonomyMenu extends JMenu
      * Fills the one Manage list, for the Autonomy menu and the Autonomy tab's Manage button.  Each door keeps its own
      * refusal; what acts on the configuration in use is grayed until one is, Delete (OB-319) only with none to delete.
      */
-    static void addManageItems(java.awt.Container into, final TrainControlUI ui, final AutonomyConfigurationsPanel actions,
+    public static void addManageItems(java.awt.Container into, final TrainControlUI ui, final AutonomyConfigurationsPanel actions,
         final AutonomySession session)
     {
         boolean loaded = ui.getActiveDiagramConfiguration() != null;

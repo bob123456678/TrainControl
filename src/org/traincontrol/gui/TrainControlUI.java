@@ -2638,7 +2638,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return activeDiagramConfiguration != null;
     }
 
-    String activeDiagramConfiguration;
+    public String activeDiagramConfiguration;
 
     /** Settles the Auto tab against what autonomy is doing; call it wherever that can change. */
     public void refreshAutonomyTabState()
@@ -3586,7 +3586,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     volatile boolean editorOnItsWay;
 
     /** The window's editors: opening, closing, and whether the diagram may be edited. */
-    final EditorWindows editorWindows = new EditorWindows(this);
+    public final EditorWindows editorWindows = new EditorWindows(this);
 
     public EditorWindows editorWindows()
     {
@@ -4018,7 +4018,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The band holding the banner and the controls, kept so its color can follow whether autonomy sees this page. */
     JPanel autonomyDiagramStrip;
 
-    AutonomyOverlayToggle autonomyOverlayToggle;
+    public AutonomyOverlayToggle autonomyOverlayToggle;
 
     /** Whether the strip's copy of the run buttons already follows the real ones, apart from the strip existing. */
     private boolean listeningToRunButtons;
@@ -4178,7 +4178,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Shows a shortcut table row's keys on a menu item without binding them: the table alone acts on keys. */
-    static void showShortcut(JMenuItem item, String row)
+    public static void showShortcut(JMenuItem item, String row)
     {
         showShortcut(item, KeyShortcuts.named(row).stroke());
     }
@@ -15779,7 +15779,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.returnHomeController.awaitSettled(millis);
     }
 
-    final ReturnHomeController returnHomeController = new ReturnHomeController(this);
+    public final ReturnHomeController returnHomeController = new ReturnHomeController(this);
 
     /**
      * Whether Return Home is on offer right now.  The button is the answer, so the menu and the click handler do not
@@ -15968,7 +15968,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
     /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
-    void forceEndAutonomy()
+    public void forceEndAutonomy()
     {
         final boolean poweredAtTheQuestion = this.model.getPowerState();
         if (!forceEndAgreed(poweredAtTheQuestion)) return;
