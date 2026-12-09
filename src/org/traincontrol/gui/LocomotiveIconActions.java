@@ -165,7 +165,7 @@ public final class LocomotiveIconActions
      * white underlay so it reads on any photograph (MT-591).  Turned half round about the middle of the square, hence
      * the half-pixel coordinates.
      */
-    static final class WrenchMark extends Mark
+    public static final class WrenchMark extends Mark
     {
         @Override
         void draw(Graphics2D g2, int x, int y, int pass)

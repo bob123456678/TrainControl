@@ -38,7 +38,7 @@ import org.traincontrol.util.I18n;
  * The Multi-Unit tab of the Locomotive Settings window shows it.  A multi-unit the
  * Central Station defines is shown, not edited.
  */
-final class MultiUnitPanel extends JPanel
+public final class MultiUnitPanel extends JPanel
 {
     private final boolean readOnly;
     private final JPanel scrollPanel = new JPanel(new GridBagLayout());
@@ -53,7 +53,7 @@ final class MultiUnitPanel extends JPanel
     private Map<String, Double> loaded;
 
     /** @param onChange told whenever a tick or a number changes, or null */
-    MultiUnitPanel(TrainControlUI ui, Locomotive l, Runnable onChange)
+    public MultiUnitPanel(TrainControlUI ui, Locomotive l, Runnable onChange)
     {
         super(new GridBagLayout());
 
@@ -153,13 +153,13 @@ final class MultiUnitPanel extends JPanel
     }
 
     /** Says what the list is for, as an (i) at the end of the filter's row. */
-    void setNote(String note)
+    public void setNote(String note)
     {
         top.add(InfoMark.label(note), BorderLayout.EAST);
     }
 
     /** How many pixels wider the list must be to show every column beside its scroll bar (negative: to spare). */
-    int shortfall()
+    public int shortfall()
     {
         Insets around = scrollPane.getInsets();
 
@@ -341,7 +341,7 @@ final class MultiUnitPanel extends JPanel
     }
 
     /** Whether the list is the Central Station's, shown and not edited. */
-    boolean isReadOnly()
+    public boolean isReadOnly()
     {
         return readOnly;
     }
@@ -350,7 +350,7 @@ final class MultiUnitPanel extends JPanel
      * The locomotives ticked, each with its multiplier (negative when Reverse is ticked).  Read from every row, not
      * only the ones the filter shows.
      */
-    Map<String, Double> chosen()
+    public Map<String, Double> chosen()
     {
         Map<String, Double> out = new LinkedHashMap<>();
 
@@ -377,7 +377,7 @@ final class MultiUnitPanel extends JPanel
     }
 
     /** Whether the list differs from what it showed when it was built. */
-    boolean isDirty()
+    public boolean isDirty()
     {
         return !readOnly && !chosen().equals(loaded);
     }

@@ -64,7 +64,7 @@ import org.traincontrol.util.I18n;
  * The Functions tab of the Locomotive Settings window: one table of a locomotive's functions (icon, behavior, whether
  * on now, whether in the preset) held in a buffer that is written only by {@link #apply}.
  */
-final class LocomotiveFunctionsTab extends JPanel
+public final class LocomotiveFunctionsTab extends JPanel
 {
     /** Toggle, Momentary, then 1s to 30s. */
     private static final int BEHAVIORS = 32;
@@ -107,7 +107,7 @@ final class LocomotiveFunctionsTab extends JPanel
     }
 
     /** What the tab asks of the main window (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         Locomotive getCopyTarget();
@@ -148,7 +148,7 @@ final class LocomotiveFunctionsTab extends JPanel
     /** The row whose wrench is under the pointer, drawn rolled over; -1 for none. */
     private int wrenchRow = -1;
 
-    LocomotiveFunctionsTab(TrainControlUI ui, Locomotive loc, Runnable onChange)
+    public LocomotiveFunctionsTab(TrainControlUI ui, Locomotive loc, Runnable onChange)
     {
         super(new BorderLayout(0, 6));
 
@@ -512,7 +512,7 @@ final class LocomotiveFunctionsTab extends JPanel
     }
 
     /** Whether anything in the table differs from what the locomotive held when the tab was built. */
-    boolean isDirty()
+    public boolean isDirty()
     {
         if (reset || copied || wholePreset) return true;
 
@@ -525,7 +525,7 @@ final class LocomotiveFunctionsTab extends JPanel
     }
 
     /** Shows which function is the one being looked at. */
-    void select(int function)
+    public void select(int function)
     {
         if (function < 0 || function >= rows.size()) return;
 
@@ -537,7 +537,7 @@ final class LocomotiveFunctionsTab extends JPanel
      * Shows as many functions as the chosen decoder type has, before Save: rows it has no room for are set aside and
      * come back as they were when the type is chosen again.
      */
-    void showCount(int count)
+    public void showCount(int count)
     {
         commitEdit();
 
@@ -577,19 +577,19 @@ final class LocomotiveFunctionsTab extends JPanel
     }
 
     /** Ends a cell edit in progress, as Enter would, so what it shows is in the buffer. */
-    void commitEdit()
+    public void commitEdit()
     {
         if (table.isEditing()) table.getCellEditor().stopCellEditing();
     }
 
     /** The width the button row needs, inside the tab's border. */
-    int buttonRowWidth()
+    public int buttonRowWidth()
     {
         return buttonRow.getPreferredSize().width + getInsets().left + getInsets().right;
     }
 
     /** Redraws the table and the revert icons from the locomotive. */
-    void refresh()
+    public void refresh()
     {
         followThePreset();
         table.repaint();
@@ -731,14 +731,14 @@ final class LocomotiveFunctionsTab extends JPanel
     }
 
     /** Whether the moving rule locks the window: the Now boxes then do nothing, as they send at once. */
-    void setBlocked(boolean b)
+    public void setBlocked(boolean b)
     {
         blocked = b;
         table.repaint();
     }
 
     /** What the tab means to write, for the window to know whether the Central Station is to be asked again. */
-    boolean resets()
+    public boolean resets()
     {
         return reset;
     }
@@ -747,7 +747,7 @@ final class LocomotiveFunctionsTab extends JPanel
      * Writes onto the locomotive only what the table changed from its loaded values (Copy writes every row): a sync or
      * a key-menu preset made while the window was open keeps the rest.
      */
-    void apply()
+    public void apply()
     {
         if (table.isEditing()) table.getCellEditor().stopCellEditing();
 

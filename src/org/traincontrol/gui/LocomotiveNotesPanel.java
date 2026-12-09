@@ -29,7 +29,7 @@ import org.traincontrol.util.I18n;
  * The locomotive's years, railway and notes as one panel: the Edit Notes dialog and the Notes tab of the Locomotive
  * Settings window both show it and both write through {@link #apply}.
  */
-final class LocomotiveNotesPanel extends JPanel
+public final class LocomotiveNotesPanel extends JPanel
 {
     private final JTextField startYear;
     private final JTextField endYear;
@@ -52,7 +52,7 @@ final class LocomotiveNotesPanel extends JPanel
      * @param textColumns the width of the notes box
      * @param onChange told whenever anything is typed, or null
      */
-    LocomotiveNotesPanel(Locomotive l, List<String> railways, int textRows, int textColumns, Runnable onChange)
+    public LocomotiveNotesPanel(Locomotive l, List<String> railways, int textRows, int textColumns, Runnable onChange)
     {
         super(new GridBagLayout());
 
@@ -143,7 +143,7 @@ final class LocomotiveNotesPanel extends JPanel
      * Every railway name set on any of these locomotives, trimmed, once each, sorted without regard to case; names
      * differing only in case show the first spelling found.
      */
-    static List<String> railwayNames(java.util.Collection<? extends Locomotive> locomotives)
+    public static List<String> railwayNames(java.util.Collection<? extends Locomotive> locomotives)
     {
         java.util.Map<String, String> found = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
@@ -170,7 +170,7 @@ final class LocomotiveNotesPanel extends JPanel
      * Sets the captions in the owner's label style, without the colon the older dialog puts after them; the Metadata
      * and Notes captions are section headings, blue, over what they name.
      */
-    void styleCaptions()
+    public void styleCaptions()
     {
         for (JLabel l : captions)
         {
@@ -201,7 +201,7 @@ final class LocomotiveNotesPanel extends JPanel
     }
 
     /** Whether anything differs from what {@link #reload} showed. */
-    boolean isDirty()
+    public boolean isDirty()
     {
         return !startYear.getText().equals(loadedStart) || !endYear.getText().equals(loadedEnd)
             || !railwayText.getText().equals(loadedRailway) || !notes.getText().equals(loadedNotes);
@@ -260,7 +260,7 @@ final class LocomotiveNotesPanel extends JPanel
     }
 
     /** Writes {@link #asTyped}. */
-    void apply(Locomotive l)
+    public void apply(Locomotive l)
     {
         LocomotiveNotes n = asTyped(l);
 
@@ -271,7 +271,7 @@ final class LocomotiveNotesPanel extends JPanel
      * The notes as a save would write them now: the fields the operator changed, and the locomotive's current values for
      * the others (an import may have filled them).  Find Similar searches with these, unsaved (OB-477).
      */
-    LocomotiveNotes asTyped(Locomotive l)
+    public LocomotiveNotes asTyped(Locomotive l)
     {
         LocomotiveNotes now = l.getStructuredNotes();
 
