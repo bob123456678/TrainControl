@@ -467,6 +467,9 @@ Tab icons provided by Freepik.
 ## Changelog
 
 * v3.1.8
+    - Bug Fixes
+        - Automation API
+            - Fixed a bug where `Execute Timetable` stopped part way with an error when a program that uses the Java API deleted a locomotive just as its timetable entry was starting.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

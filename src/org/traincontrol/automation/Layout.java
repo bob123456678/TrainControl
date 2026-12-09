@@ -6544,9 +6544,7 @@ public class Layout
                 {
                     this.unlockPath(path, loc);
                     this.locDeleted(loc);
-
                     if (ttp != null) ttp.setExecutionTime(System.currentTimeMillis());
-
                     return true;
                 }
 

@@ -443,9 +443,10 @@ public class testATimetableAtRunTime
 
         java.util.concurrent.atomic.AtomicBoolean deletedInside = deleteAsItsJourneyStarts(railway, gone);
 
+        boolean finished;
         try
         {
-            play(railway);
+            finished = railway.executeTimetable();
         }
         finally
         {
@@ -455,7 +456,18 @@ public class testATimetableAtRunTime
         assertTrue(deletedInside.get(), "precondition: the train was not deleted inside its journey's setup");
         assertFalse(LOGGED.contains(I18n.f("autolayout.errorRunStoppedByFailure", gone.getName())),
             "the deleted train's journey failed part way: " + LOGGED);
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoLocomotiveStarted", gone.getName())),
+            "the deleted train set off: " + LOGGED);
+        assertTrue(finished, "the timetable stopped: " + railway.whyTheTimetableStopped() + " " + LOGGED);
+        assertFalse(railway.isRunning(), "the timetable did not finish");
         assertEquals(railway.getLocomotiveLocation(train).getName(), middle, "the next entry did not run: " + LOGGED);
+
+        // Nothing kept for the deleted train: no track held, no square naming it, which a save could not load.
+        for (Edge e : railway.getEdges()) assertFalse(e.isLockHeld(null), "track is still held: " + e.getName());
+        for (Point p : railway.getPoints())
+        {
+            assertNotEquals(p.getCurrentLocomotive(), gone, "the deleted train still stands at " + p.getName());
+        }
     }
 
     /**
