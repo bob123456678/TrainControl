@@ -912,13 +912,10 @@ public class testAutonomySetupInTheApp
     public void testAPendingClearSurvivesARefusedFold() throws Exception
     {
         java.util.Map<TileKey, String> before = trainOnBottomMainC();
-        AutonomySetup setup = model.getAutonomySetup();
 
         try
         {
-            setup.save();
-            Components.settle();
-            assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+            AutonomySetup setup = savedThenCleared();
             stationSettingsOpen();
             SwingUtilities.invokeAndWait(ui::captureRunningLayout);
             closeStationSettings();
@@ -976,17 +973,24 @@ public class testAutonomySetupInTheApp
         });
     }
 
+    /** The setup saved, then a program's Clear Locomotives; @return the setup */
+    private static AutonomySetup savedThenCleared() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        setup.save();
+        Components.settle();
+        assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+        return setup;
+    }
+
     /** TRAIN placed and saved, a program's Clear Locomotives, then `door` and a fold: the setup and railway stay clear. */
     private static void aProgramsClearOutlives(String door, Callable<?> then) throws Exception
     {
         java.util.Map<TileKey, String> before = trainOnBottomMainC();
-        AutonomySetup setup = model.getAutonomySetup();
 
         try
         {
-            setup.save();
-            Components.settle();
-            assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
+            AutonomySetup setup = savedThenCleared();
             then.call();
             SwingUtilities.invokeAndWait(ui::captureRunningLayout);
             Components.settle();
