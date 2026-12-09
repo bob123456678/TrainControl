@@ -1022,11 +1022,11 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * The power turned back on while the question is open: OK takes the power-on way, Stop All before the power off, the
-     * power off and the run ended, as the user asked.
+     * The power turned back on while the plain question is open: OK asks the power-on question, and its OK takes the
+     * power-on way, Stop All before the power off, the power off and the run ended.
      *
-     * MUTATION: in `TrainControlUI.forceEndAutonomy`, read the power once before the question, and OK ends nothing and
-     * says the power did not switch off.
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, leave out the second question, and OK stops the trains and the
+     * power after a question that never said so.
      */
     @Test
     public void testForceEndWithThePowerBackOnStopsTheTrainsThenThePowerAndEndsTheRun() throws Exception
@@ -1039,35 +1039,13 @@ public class testStartingAutonomyFromTheWindow
             List<String> asked = new ArrayList<>();
             List<String> log = logged(() ->
             {
-                // Open until the run ends or a second question comes, which the old way asks once OK is pressed
-                try (Answering answering = Answering.start(message ->
-                {
-                    if (!message.equals(I18n.t("autosetup.ui.confirmForceEnd"))) return Answering.pressAt(0);
-
-                    try
-                    {
-                        power(true);
-                    }
-                    catch (Exception e)
-                    {
-                        throw new AssertionError("the power could not be turned on", e);
-                    }
-
-                    return Answering.press(I18n.t("ui.ok"));
-                }))
-                {
-                    Components.press(forceEnd());
-                    Settle.until(() -> answering.asked().size() > 1 || answering.asked().size() == 1
-                        && !model.getPowerState() && !ui.isAutonomyBusy(), Settle.PATIENCE_MS);
-                    Components.settle();
-                    asked.addAll(answering.asked());
-                }
-
+                asked.addAll(powerOnAtThePlainQuestion(Answering.press(I18n.t("ui.ok")),
+                    () -> !model.getPowerState() && !ui.isAutonomyBusy()));
                 return null;
             });
 
-            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
-                "OK with the power back on did not end the run without asking more");
+            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
+                I18n.t("autosetup.ui.confirmForceEndPowerOn")), "OK with the power back on did not ask the power-on question");
 
             assertStopAllThenThePowerOffEndedTheRun(sent, log, "Force End Autonomy with the power back on");
         }
@@ -1075,6 +1053,72 @@ public class testStartingAutonomyFromTheWindow
         {
             model.setSentMessageObserver(null);
             letTheHeldRunGo();
+        }
+    }
+
+    /**
+     * The power turned back on while the plain question is open, then the power-on question canceled: no Stop All, no
+     * power off, and the run goes on.
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, go on whatever the power-on question answers.
+     */
+    @Test
+    public void testForceEndWithThePowerBackOnCanceledAtItsQuestionChangesNothing() throws Exception
+    {
+        aRunHeldWithThePowerOff();
+        List<Integer> sent = sentSystemCommands();
+
+        try
+        {
+            List<String> asked = powerOnAtThePlainQuestion(Answering.press(I18n.t("ui.cancel")), () -> true);
+
+            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
+                I18n.t("autosetup.ui.confirmForceEndPowerOn")), "OK with the power back on did not ask the power-on question");
+            assertFalse(sent.contains(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT)
+                || sent.contains(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP),
+                "Cancel at the power-on question sent Stop All or the power off: " + sent);
+            assertTrue(model.getPowerState(), "Cancel at the power-on question turned the power off");
+            assertTrue(ui.isAutonomyBusy(), "Cancel at the power-on question ended the run");
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            letTheHeldRunGo();
+        }
+    }
+
+    /**
+     * Presses Force End with the power off, turns the power on while the plain question is open and presses its OK,
+     * answers the power-on question with `then`, and returns what was asked once `done` or a third question comes
+     * and no question is open.
+     */
+    private static List<String> powerOnAtThePlainQuestion(Answering.Answer then,
+        java.util.function.BooleanSupplier done) throws Exception
+    {
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.equals(I18n.t("autosetup.ui.confirmForceEndPowerOn"))) return then;
+            if (!message.equals(I18n.t("autosetup.ui.confirmForceEnd"))) return Answering.pressAt(0);
+
+            try
+            {
+                power(true);
+            }
+            catch (Exception e)
+            {
+                throw new AssertionError("the power could not be turned on", e);
+            }
+
+            return Answering.press(I18n.t("ui.ok"));
+        }))
+        {
+            Components.press(forceEnd());
+            Settle.until(() -> answering.asked().size() > 2 || answering.asked().size() == 2 && done.getAsBoolean(),
+                Settle.PATIENCE_MS);
+            Settle.until(() -> java.util.Arrays.stream(java.awt.Window.getWindows()).noneMatch(window ->
+                window instanceof javax.swing.JDialog && window.isShowing()), Settle.PATIENCE_MS);
+            Components.settle();
+            return new ArrayList<>(answering.asked());
         }
     }
 

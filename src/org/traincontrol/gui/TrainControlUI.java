@@ -1740,44 +1740,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         // When the running layout came from the diagram, what changed while it ran is lifted back into its
-        // configuration, so it loads next time; autonomy.json is not written (OB-254, below).  Not on backup: the
-        // session is an event-thread object.  After a declined setup edit `captureFromLayout` would be wrong (it
-        // removes what the layout does not carry), so the exit writes only what the railway owns.
-        boolean wouldCapture = captureSession && this.activeDiagramConfiguration != null
-            && this.model.hasAutoLayout()
-            && this.model.getAutoLayout().isValid()
-            && !this.model.getAutoLayout().isRunning()
-            && getAutonomySession() != null;
-
-        if (wouldCapture)
-        {
-            try
-            {
-                AutonomySession session = getAutonomySession();
-
-                if (session != null && setupEditDeclinedDuringRun)
-                {
-                    session.captureWhatTheRailwayOwns(this.model.getAutoLayout().toJSON(),
-                        this.activeDiagramConfiguration, this.runningLayoutSync.settingsAsBuiltFor(this.model.getAutoLayout()));
-                    session.saveWithoutReconciling();
-                }
-                else if (session != null)
-                {
-                    // by name: store-active can point elsewhere after a refused load
-                    session.captureFromLayout(this.model.getAutoLayout().toJSON(),
-                        this.activeDiagramConfiguration, this.runningLayoutSync.settingsAsBuiltFor(this.model.getAutoLayout()));
-
-                    // No reconciling on the exit save: after an editor was open or canceled the session's live pages
-                    // are half-finished, and reconciling would delete the settings of every square no longer on the
-                    // page.
-                    session.saveWithoutReconciling();
-                }
-            }
-            catch (Exception e)
-            {
-                this.model.log(e);
-            }
-        }
+        // configuration, so it loads next time, by the window's one fold; autonomy.json is not written (OB-254).  Not
+        // on backup: the session is an event-thread object.
+        if (captureSession && this.activeDiagramConfiguration != null) captureRunningLayout();
 
         // autonomy.json is not written on any layout (OB-254).
 
@@ -15985,9 +15950,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
     void forceEndAutonomy()
     {
-        if (JOptionPane.showOptionDialog(this, I18n.t(this.model.getPowerState() ? "autosetup.ui.confirmForceEndPowerOn"
-            : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) != 0 || !isAutonomyBusy()) return;
+        final boolean poweredAtTheQuestion = this.model.getPowerState();
+        if (!forceEndAgreed(poweredAtTheQuestion)) return;
+
+        // The power came on while the plain question was open: only the question that says what OK then does lets it
+        if (!poweredAtTheQuestion && this.model.getPowerState() && !forceEndAgreed(true)) return;
         if (!this.model.getPowerState())
         {
             forceEndTheRun();
@@ -16007,6 +15974,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
+    }
+    /** Force End's question, the one for the power on or off, answered OK while a run is still on. */
+    private boolean forceEndAgreed(boolean powerOn)
+    {
+        return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
+            : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) == 0 && isAutonomyBusy();
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()

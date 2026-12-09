@@ -99,20 +99,8 @@ final class RunningLayoutSync
         // the flag.
         try
         {
-            // A program's unsaved setup writes are saved and built first, as its own save does, or the fold would undo
-            // them; where that save is refused (a run, a window holding the setup), the setup is newer than the railway.
-            if (this.ui.autonomySession().holdsAProgramsWrites() && this.ui.getModel() instanceof MarklinControlStation)
-            {
-                try
-                {
-                    this.ui.noteIfTheSetupWasNotTidied(
-                        ((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save());
-                }
-                catch (IllegalStateException refused)
-                {
-                    this.ui.setupNewerThanTheRailway(true);
-                }
-            }
+            saveTheProgramsWritesFirst();
+
             // Each train under way on the one point it is kept at; a railway at rest keeps none
             Layout folding = this.ui.getModel().getAutoLayout();
 
@@ -135,6 +123,22 @@ final class RunningLayoutSync
         catch (Exception e)
         {
             return e;
+        }
+    }
+
+    /** Saves and builds a program's writes before a fold would undo them; a refused save marks the setup newer. */
+    void saveTheProgramsWritesFirst() throws java.io.IOException
+    {
+        if (!this.ui.autonomySession().holdsAProgramsWrites() || !(this.ui.getModel() instanceof MarklinControlStation))
+            return;
+
+        try
+        {
+            this.ui.noteIfTheSetupWasNotTidied(((MarklinControlStation) this.ui.getModel()).getAutonomySetup().save());
+        }
+        catch (IllegalStateException refused)
+        {
+            this.ui.setupNewerThanTheRailway(true);
         }
     }
 
@@ -654,7 +658,6 @@ final class RunningLayoutSync
                 // edited one, so trains would be put back in those names and recorded where nothing kept them.
                 if (this.ui.getModel() != null && this.ui.getModel().getAutoLayoutIfLoaded() != runningBefore)
                 {
-                    this.ui.autonomySession().programsWritesBuilt();
                     putTheTrainsBack(standing, placementsJustEdited);
                 }
                 else if (runningBefore != null && this.ui.getActiveDiagramConfiguration() != null)

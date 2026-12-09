@@ -504,7 +504,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a square's tooltip stayed on top of the window a shortcut key opened, such as `Edit Address`, hiding its box, when you pressed the key with the pointer resting on the square in the track diagram editor or the autonomy editor.
         - Automation API
             - Fixed a bug where `Graceful Stop` stayed available and `Start Autonomous Operation` stayed grayed after the trains had stopped when a program that uses the Java API stopped autonomy.
-            - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or chose `Stop Using Autonomy`.
+            - Fixed a bug where changes a program that uses the Java API had made to the autonomy setup and not yet saved were undone when you opened the autonomy editor, used the `Autonomy` tab or menu, chose `Stop Using Autonomy` or closed TrainControl.
             - Fixed a bug where `Execute Timetable` could skip an entry, or keep running until stopped by hand, when a program that uses the Java API deleted a locomotive in the timetable while it ran.
     - Notes
         - If you go back to 3.1.6 or older after `Force End Autonomy...` ended a timetable, executing that timetable again there can run some entries a second time: those that had run after an entry whose train had not yet set off.
