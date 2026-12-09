@@ -588,7 +588,7 @@ public class testLocomotivePicker
             narrow.fitTitle(title);
             return null;
         });
-        int need = on(() -> narrow.getFontMetrics(org.traincontrol.gui.widgets.UiStyle.TEXT_FONT).stringWidth(title) + 110);
+        int need = on(() -> narrow.getFontMetrics(org.traincontrol.gui.util.UiStyle.TEXT_FONT).stringWidth(title) + 110);
         assertTrue(need > before, "precondition: the picker is already as wide as the title");
         assertEquals(on(() -> narrow.getPreferredSize().width), Integer.valueOf(need), "the picker is not as wide as its title");
 

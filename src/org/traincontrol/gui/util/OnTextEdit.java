@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.util;
 
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;

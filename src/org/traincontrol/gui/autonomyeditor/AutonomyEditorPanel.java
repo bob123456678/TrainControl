@@ -79,8 +79,8 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.MenuClosingClick;
-import org.traincontrol.gui.OnMouse;
+import org.traincontrol.gui.util.MenuClosingClick;
+import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
@@ -98,7 +98,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**

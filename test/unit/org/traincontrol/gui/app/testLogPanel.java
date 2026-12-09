@@ -450,8 +450,8 @@ public class testLogPanel
         });
 
         assertEquals(measured[0], 0, "pixels between the search's right edge and the log's");
-        assertEquals(measured[1], org.traincontrol.gui.widgets.UiStyle.LABEL_FONT, "the search label's font");
-        assertEquals(measured[2], org.traincontrol.gui.widgets.UiStyle.BLUE, "the search label's color");
+        assertEquals(measured[1], org.traincontrol.gui.util.UiStyle.LABEL_FONT, "the search label's font");
+        assertEquals(measured[2], org.traincontrol.gui.util.UiStyle.BLUE, "the search label's color");
         assertNull(measured[3], "an (i) mark on the search");
     }
 

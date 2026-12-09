@@ -23,6 +23,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.DiagramTileRegistry;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.widgets.AddressLabel;
 import org.traincontrol.gui.widgets.AxisRuler;
 import org.traincontrol.gui.widgets.HandPointer;

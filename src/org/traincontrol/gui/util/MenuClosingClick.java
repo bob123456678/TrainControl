@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.util;
 
 import java.awt.AWTEvent;
 import java.awt.Component;
