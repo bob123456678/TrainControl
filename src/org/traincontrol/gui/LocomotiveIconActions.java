@@ -60,7 +60,7 @@ public final class LocomotiveIconActions
      * A mark drawn over the picture: each subclass draws it twice, a white underlay (pass 0) then the dark ink (pass 1),
      * so it reads on any photograph.
      */
-    abstract static class Mark implements javax.swing.Icon
+    public abstract static class Mark implements javax.swing.Icon
     {
         static final int SIZE = 15;
 
