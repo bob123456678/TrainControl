@@ -11,13 +11,13 @@ import org.traincontrol.util.I18n;
  * The keyboard tab's Export Counts button (FR-178), which saves every accessory's actuation count as a CSV file, and
  * Reset Counts (FR-289).  Event thread only.
  */
-final class AccessoryCountsExport
+public final class AccessoryCountsExport
 {
     private AccessoryCountsExport()
     {
     }
 
-    static void save(TrainControlUI ui)
+    public static void save(TrainControlUI ui)
     {
         String csv = ui.getModel().exportAccessoryActuationsToCSV();
 
@@ -27,7 +27,7 @@ final class AccessoryCountsExport
     }
 
     /** Asks, then sets every count back to 0 and repaints the keys. */
-    static void reset(TrainControlUI ui)
+    public static void reset(TrainControlUI ui)
     {
         if (JOptionPane.showOptionDialog(ui, I18n.t("acc.ui.confirmResetActuations"), I18n.t("ui.dialogConfirm"),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
