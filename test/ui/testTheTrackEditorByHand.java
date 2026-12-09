@@ -635,6 +635,46 @@ public class testTheTrackEditorByHand
         cancelTheAddress(popup);
     }
 
+    /**
+     * Control+A over a switch before its tooltip shows: the tooltip still waiting out its delay does not pop up over
+     * Edit Address once it opens (OB-584).
+     *
+     * MUTATION: in `HoverTooltips.install`, toggle `setEnabled(false)` and `setEnabled(true)` instead of
+     * `mousePressed(null)`, and the tooltip shows over the box.
+     */
+    @Test
+    public void testATipPendingAsAWindowOpensStaysAway() throws Exception
+    {
+        final javax.swing.ToolTipManager tips = javax.swing.ToolTipManager.sharedInstance();
+        final LayoutLabel square = square(open(), SWITCH_X, SWITCH_Y);
+        Mouse.enter(square);
+        final long entered = System.currentTimeMillis();
+
+        // The pointer comes to rest on the square, which starts the tooltip's delay, as Mouse.restForItsTooltip does
+        Components.onTheEventThread(() ->
+        {
+            tips.mouseEntered(new MouseEvent(square, MouseEvent.MOUSE_ENTERED, entered, 0, 5, 5, 0, false));
+            tips.mouseMoved(new MouseEvent(square, MouseEvent.MOUSE_MOVED, entered, 0, 5, 5, 0, false));
+            return null;
+        });
+        key(editorOpen(), KeyEvent.VK_A, true);
+        assertTrue(Components.waitFor(() -> addressField() != null, 10000), "no address popup");
+        final java.awt.Window popup = SwingUtilities.getWindowAncestor(addressField());
+        final long opened = System.currentTimeMillis() - entered;
+
+        try
+        {
+            assertTrue(opened < tips.getInitialDelay(), "precondition: Edit Address took " + opened + " ms to open, past"
+                + " the tooltip's delay");
+            assertFalse(Components.waitFor(Mouse::aTooltipShows, 2 * tips.getInitialDelay() + 1000),
+                "the switch's tooltip, waiting out its delay as Control+A was pressed, showed over Edit Address");
+        }
+        finally
+        {
+            cancelTheAddress(popup);
+        }
+    }
+
     /** Control+A over the switch, its tooltip showing first where asked; the Edit Address window it opens. */
     private static java.awt.Window editAddressOfTheSwitch(boolean tip) throws Exception
     {

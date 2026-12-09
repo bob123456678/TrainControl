@@ -52,13 +52,12 @@ public final class HoverTooltips
         installed = true;
 
         MenuSelectionManager.defaultManager().addChangeListener(e -> apply());
-        // The pointer's tooltip goes as a window is made, not under one a key opens (OB-584)
+        // The pointer's tooltip, shown or pending, goes as a window is made, not over one a key opens (OB-584)
         java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(e ->
         {
             ToolTipManager tips = ToolTipManager.sharedInstance();
             if (!(e.getSource() instanceof Window) || e.getSource() instanceof JWindow || !tips.isEnabled()) return;
-            tips.setEnabled(false);
-            tips.setEnabled(true);
+            tips.mousePressed(null);
         }, java.awt.AWTEvent.HIERARCHY_EVENT_MASK);
     }
 

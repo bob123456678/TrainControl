@@ -654,6 +654,7 @@ final class RunningLayoutSync
                 // edited one, so trains would be put back in those names and recorded where nothing kept them.
                 if (this.ui.getModel() != null && this.ui.getModel().getAutoLayoutIfLoaded() != runningBefore)
                 {
+                    this.ui.autonomySession().programsWritesBuilt();
                     putTheTrainsBack(standing, placementsJustEdited);
                 }
                 else if (runningBefore != null && this.ui.getActiveDiagramConfiguration() != null)

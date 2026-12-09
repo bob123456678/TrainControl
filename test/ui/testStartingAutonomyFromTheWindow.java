@@ -1017,22 +1017,28 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * The power turned back on while the question is open: OK says to turn it off and the run goes on.
+     * The power turned back on while the question is open: OK takes the power-on way, Stop All before the power off, the
+     * power off and the run ended, as the user asked.
      *
-     * MUTATION: in `TrainControlUI.forceEndTheRun`, drop the `getPowerState()` return, and the run ends with the power
-     * on.
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, read the power once before the question, and OK ends nothing and
+     * says the power did not switch off.
      */
     @Test
-    public void testForceEndWithThePowerBackOnSaysWhy() throws Exception
+    public void testForceEndWithThePowerBackOnStopsTheTrainsThenThePowerAndEndsTheRun() throws Exception
     {
         aRunHeldWithThePowerOff();
+        List<Integer> sent = sentSystemCommands();
 
         try
         {
-            List<String> asked = forceEndAnswering(message ->
+            List<String> asked = new ArrayList<>();
+            List<String> log = logged(() ->
             {
-                if (message.equals(I18n.t("autosetup.ui.confirmForceEnd")))
+                // Open until the run ends or a second question comes, which the old way asks once OK is pressed
+                try (Answering answering = Answering.start(message ->
                 {
+                    if (!message.equals(I18n.t("autosetup.ui.confirmForceEnd"))) return Answering.pressAt(0);
+
                     try
                     {
                         power(true);
@@ -1043,15 +1049,63 @@ public class testStartingAutonomyFromTheWindow
                     }
 
                     return Answering.press(I18n.t("ui.ok"));
+                }))
+                {
+                    Components.press(forceEnd());
+                    Settle.until(() -> answering.asked().size() > 1 || answering.asked().size() == 1
+                        && !model.getPowerState() && !ui.isAutonomyBusy(), Settle.PATIENCE_MS);
+                    Components.settle();
+                    asked.addAll(answering.asked());
                 }
 
                 return null;
-            }, 2);
+            });
 
-            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEnd"),
-                I18n.t("autosetup.ui.tooltipForceEndPowerOn")), "OK with the power back on did not say why");
+            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
+                "OK with the power back on did not end the run without asking more");
 
-            assertTrue(model.getAutoLayout().isAutoRunning(), "OK with the power back on ended the run");
+            int halt = sent.indexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_HALT);
+
+            assertTrue(halt >= 0 && sent.lastIndexOf(org.traincontrol.marklin.udp.CS2Message.CMD_SYSSUB_STOP) > halt,
+                "Stop All was not sent before the power off: " + sent);
+
+            assertFalse(model.getPowerState(), "the power is still on");
+
+            assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
+                + log);
+
+            assertRestsWithNothingHeld(model.getAutoLayout(), "Force End Autonomy with the power back on");
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            letTheHeldRunGo();
+        }
+    }
+
+    /**
+     * The power not reading off once Stop All and the power off are sent (the station's echo lost): OK says the power
+     * did not switch off and the run goes on, rather than to turn off the power the user just asked to turn off.
+     *
+     * MUTATION: in `TrainControlUI.forceEndTheRun`, drop the `getPowerState()` return, and nothing is said.
+     */
+    @Test
+    public void testForceEndWhenThePowerDoesNotGoOffSaysSo() throws Exception
+    {
+        aRunHeld();
+
+        try
+        {
+            // No echo, so the power off never reads back
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+            List<String> asked = forceEndAnswering(message -> Answering.pressAt(0), 2);
+
+            assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.confirmForceEndPowerOn"),
+                I18n.t("autosetup.ui.errorForceEndPowerStayedOn")), "a lost power off did not say so");
+
+            assertTrue(model.getPowerState() && model.getAutoLayout().isAutoRunning(),
+                "a lost power off turned the power off or ended the run");
         }
         finally
         {

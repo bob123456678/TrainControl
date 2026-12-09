@@ -5393,7 +5393,7 @@ public class Layout
                         "autolayout.infoWaitingForPreviousRouteToFinish"
                     );
                 }
-                else if (!this.getTimetableSnapshot().contains(ttp))
+                else if (!this.timetable.contains(ttp))
                 {
                     // Its train was deleted: skipped, and said as a saved entry naming a missing train is.
                     this.control.logf("autolayout.warnTimetableEntry",
