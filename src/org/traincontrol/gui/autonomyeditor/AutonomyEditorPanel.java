@@ -3232,7 +3232,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Sets a square's home locomotive from outside its menu (Adam: *"set control+H for home."*).
+     * Control+H: the square's Station Settings with its Home list dropped open (FR-337).
      * @param tile the square to set a home on, ignored when null
      */
     public void promptHomeFor(TileKey tile)
@@ -3254,7 +3254,9 @@ public class AutonomyEditorPanel extends JPanel
             return;
         }
 
-        promptHome(leaderOf(tile));
+        StationSettingsWindow settings = openStationSettings(tile);
+
+        if (settings != null) settings.dropHomeOpen();
     }
 
     /**
@@ -3266,39 +3268,6 @@ public class AutonomyEditorPanel extends JPanel
     {
         // The squares that take a maximum train length: a station's Point.
         return offersAMaximumTrainLength(tile);
-    }
-
-    void promptHome(TileKey tile)
-    {
-        String current = session.getHome(tile);
-
-        List<String> names = homeChoices(I18n.t("autosetup.ui.labelNone"), placedLocomotives(), current);
-
-        if (names.size() == 1)
-        {
-            JOptionPane.showMessageDialog(owner(), I18n.t("error.noLocs"));
-            return;
-        }
-
-        // FR-010: offering the locomotive being driven, only if it is one of the choices.
-        String driving = parentWindow() == null || parentWindow().getActiveLoc() == null
-            ? null : parentWindow().getActiveLoc().getName();
-
-        // And the one standing here, from the setup, which the diagram draws.
-        String parked = locomotiveAt(tile);
-
-        // Adam: *"'use current' should be the train currently parked at the station.  Rename the current behavior to
-        // 'use active', and add a second button for 'use current' if a train is parked there."*
-        List<String> chosen = new LocomotivePicker("home", true).prompt(I18n.t("autosetup.ui.promptHomeFor"))
-            .none(names.get(0)).group(null, names.subList(1, names.size()))
-            .chosen(current == null ? Collections.<String>emptyList() : Collections.singletonList(current))
-            .shortcut(I18n.f("autosetup.ui.btnUseParkedLocomotive", parked), parked)
-            .shortcut(I18n.f("autosetup.ui.btnUseActiveLocomotive", driving), driving)
-            .caretInFind().askOver(ownerWindow(), I18n.t("autosetup.ui.menuHomeNone"));
-
-        if (chosen == null) return;
-
-        applyHome(tile, chosen.isEmpty() ? null : chosen.get(0));
     }
 
     /** Makes this locomotive the square's home, or none for null, after the warnings a home can raise. */
