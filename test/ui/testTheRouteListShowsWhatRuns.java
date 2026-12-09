@@ -2466,7 +2466,7 @@ public class testTheRouteListShowsWhatRuns
             "routesExecuting");
         final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(TrainControlUI.class, ui,
             "startedRunningAt");
-        final java.lang.reflect.Method release = Reflect.method(org.traincontrol.gui.RouteListPanel.class,
+        final java.lang.reflect.Method release = Reflect.method(org.traincontrol.gui.route.RouteListPanel.class,
             "releaseTheRoutePlayButton", String.class);
 
         try

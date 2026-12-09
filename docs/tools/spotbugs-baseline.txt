@@ -475,8 +475,8 @@ NM_METHOD_NAMING_CONVENTION	org.traincontrol.base.RouteCommand	RouteCommandLocom
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.base.RouteCommand	RouteCommandRoute		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.base.RouteCommand	RouteCommandStop		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.LayoutPopupWindow	ExtLayoutPanelMouseClicked		1
-NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.RouteListPanel	BulkEnableOrDisable		1
-NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.RouteListPanel	RouteListMouseClicked		1
+NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.route.RouteListPanel	BulkEnableOrDisable		1
+NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.route.RouteListPanel	RouteListMouseClicked		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.layouteditor.LayoutEditor	ExtLayoutPanelMouseEntered		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelector	LocFilterBoxKeyReleased		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelector	LocFilterBoxKeyTyped		1
@@ -703,7 +703,7 @@ SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.MultiUnitPanel$N
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	actOnRowMarks		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	build		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	greyWhatCannotBeEdited		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.RouteListPanel$N	lambda$refreshRouteList		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteListPanel$N	lambda$refreshRouteList		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.TrainControlUI$N			3
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomy.AutonomyBanner$N	floatOver		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomy.AutonomyBanner$N	floatOver	followingViewport	1
@@ -719,7 +719,7 @@ SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layouteditor.LayoutEditor$N
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layouteditor.LayoutEditor$N	editAddress		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveStats$N	lambda$refresh		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.marklin.MarklinControlStation$N	<init>		2
-SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.gui.RouteListPanel	lambda$duplicateRoute		1
+SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.gui.route.RouteListPanel	lambda$duplicateRoute		1
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinLocomotive	applyLinkedLocomotives		1
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinLocomotive	isSimultaneousMultiUnitCompatible		1
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.file.CS2File	parseRoutesCS3		1
