@@ -968,7 +968,7 @@ public class testTheLocomotiveSettingsMovingRule
     public void testTheRulesCommentSaysWhatItAsks() throws Exception
     {
         String source = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
-            "src/org/traincontrol/gui/LocomotiveEditRule.java")), java.nio.charset.StandardCharsets.UTF_8);
+            "src/org/traincontrol/gui/locomotive/LocomotiveEditRule.java")), java.nio.charset.StandardCharsets.UTF_8);
 
         String comment = source.substring(0, source.indexOf("public final class LocomotiveEditRule"));
 
