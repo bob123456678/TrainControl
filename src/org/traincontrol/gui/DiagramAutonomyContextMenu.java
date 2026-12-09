@@ -88,13 +88,15 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
     static void showFor(TrainControlUI ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
         final java.awt.Component at, final int x, final int y)
     {
-        // A square's menu only with a setup loaded (OB-307), but a route square's own item always (D434); the diagram's
-        // own menu (no square) still opens, offering the setup.
-        final boolean routeOnly = (station != null || here != null) && (ui == null || !ui.isAutonomyLoaded());
+        // A square's menu only with a setup loaded (OB-307), but a route square's own item always (D434), and only that
+        // with Autonomy Controls unticked (FR-336); the diagram's own menu (no square) still opens, offering the setup.
         final org.traincontrol.base.LayoutDiagramComponent square = at instanceof LayoutLabel
             ? ((LayoutLabel) at).getComponent() : null;
+        final boolean route = square != null && square.isRoute();
+        final boolean routeOnly = (station != null || here != null) && (ui == null || !ui.isAutonomyLoaded()
+            || route && ui.autonomyOverlayToggle != null && !ui.autonomyOverlayToggle.isOverlayShown());
 
-        if (routeOnly && (ui == null || square == null || !square.isRoute())) return;
+        if (routeOnly && (ui == null || !route)) return;
         if (ui != null && !routeOnly) ui.stationWindowsFollow(here != null ? here : station);
 
         // The railway is asked first, off the event thread (OB-192): `getPossiblePaths` is `synchronized` on the
@@ -404,7 +406,7 @@ final class DiagramAutonomyContextMenu extends JPopupMenu
         tidy(this);
     }
 
-    /** A route square's menu with no setup loaded (D434): headed with its kind; `showFor` adds its route. */
+    /** A route square's menu with no setup loaded (D434) or the overlay off: its kind; `showFor` adds its route. */
     private DiagramAutonomyContextMenu(TrainControlUI ui, org.traincontrol.base.LayoutDiagramComponent square)
     {
         this.ui = ui;

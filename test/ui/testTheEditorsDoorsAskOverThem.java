@@ -303,26 +303,9 @@ public class testTheEditorsDoorsAskOverThem
     public void testWithNoSetupLoadedARouteSquareStillOffersEditRoute() throws Exception
     {
         LayoutLabel square = aRouteSquareOnTheMainWindow(true);
-        String name = model.getRoute(square.getComponent().getAddress()).getName();
-        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
 
         unloadTheSetup();
-
-        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
-
-        assertNotNull(menu, "a route square's menu did not open with no setup loaded");
-        assertEquals(menu.getSubElements().length, 2, "the menu holds more than its heading and Edit Route");
-
-        try
-        {
-            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
-            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
-                "Edit Route opened no editor on " + name + " with no setup loaded");
-        }
-        finally
-        {
-            RouteEditing.closeEditors();
-        }
+        onlyEditRouteOpensIt(square, "with no setup loaded");
     }
 
     /**
@@ -340,6 +323,105 @@ public class testTheEditorsDoorsAskOverThem
 
         assertNotNull(plain, "precondition: the main window shows no plain square");
         assertNull(Mouse.rightClick(plain, 3000), "a plain square's menu opened with no setup loaded");
+    }
+
+    /**
+     * With Autonomy Controls unticked, a route square's right-click opens only its heading and Edit Route, which opens
+     * the route (FR-336; Adam: "right clicking route icons should show the menu with just that edit option").
+     *
+     * MUTATION: drop the Autonomy Controls test from `routeOnly` in `DiagramAutonomyContextMenu.showFor`, and this fails.
+     */
+    @Test
+    public void testWithAutonomyControlsUntickedARouteSquareOffersOnlyEditRoute() throws Exception
+    {
+        LayoutLabel square = aRouteSquareOnTheMainWindow(true);
+
+        untickTheAutonomyControls();
+        onlyEditRouteOpensIt(square, "with Autonomy Controls unticked");
+    }
+
+    /**
+     * With Autonomy Controls unticked, any other square keeps its whole menu.
+     *
+     * MUTATION: drop `route &&` from `routeOnly` in `DiagramAutonomyContextMenu.showFor`, and this fails.
+     */
+    @Test
+    public void testWithAutonomyControlsUntickedAPlainSquareKeepsItsMenu() throws Exception
+    {
+        untickTheAutonomyControls();
+
+        LayoutLabel plain = Components.find(ui, LayoutLabel.class, label -> label.isShowing()
+            && label.getComponent() != null && !label.getComponent().isRoute() && !label.getComponent().isLink());
+        JPopupMenu menu = Mouse.rightClick(plain, PATIENCE_MS);
+
+        assertNotNull(menu, "a plain square's menu did not open with Autonomy Controls unticked");
+        AskingWindows.itemOf(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
+        Mouse.closeMenus();
+    }
+
+    /**
+     * The square's Edit Route goes through the Routes tab's door, so its one-editor rule holds: a second Edit Route
+     * while the route editor is open says so and opens no second one.
+     *
+     * MUTATION: open `RouteEditorWindow` directly in `DiagramAutonomyContextMenu.addRouteItem`, and this fails.
+     */
+    @Test
+    public void testEditRouteOnARouteSquareKeepsTheOneRouteEditorRule() throws Exception
+    {
+        LayoutLabel square = aRouteSquareOnTheMainWindow(true);
+        String name = model.getRoute(square.getComponent().getAddress()).getName();
+        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            Mouse.choose(editRouteOn(square));
+            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
+                "Edit Route opened no editor on " + name);
+            Mouse.choose(editRouteOn(square));
+            assertTrue(Components.waitFor(() -> answering.asked().contains(
+                I18n.t("route.ui.errorOnlyOneRouteEditorAllowed")), PATIENCE_MS),
+                "a second Edit Route did not say only one route editor may be open: " + answering.asked());
+            assertEquals(RouteListDoors.editorsTitled(title), 1, "a second Edit Route opened a second editor");
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /** The square's menu holds only its heading and Edit Route, and Edit Route opens the square's route. */
+    private void onlyEditRouteOpensIt(LayoutLabel square, String when)
+    {
+        String name = model.getRoute(square.getComponent().getAddress()).getName();
+        String title = I18n.f("route.ui.dialogEditRouteWithId", name, model.getRouteId(name));
+        JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
+
+        assertNotNull(menu, "a route square's menu did not open " + when);
+        assertEquals(menu.getSubElements().length, 2, "the menu holds more than its heading and Edit Route " + when);
+
+        try
+        {
+            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
+            assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
+                "Edit Route opened no editor on " + name + " " + when);
+        }
+        finally
+        {
+            RouteEditing.closeEditors();
+        }
+    }
+
+    /** Unticks Autonomy Controls above the track diagram, as the user does. */
+    private void untickTheAutonomyControls() throws Exception
+    {
+        org.traincontrol.gui.AutonomyOverlayToggle strip = (org.traincontrol.gui.AutonomyOverlayToggle)
+            Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle");
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox)
+            Reflect.get(org.traincontrol.gui.AutonomyOverlayToggle.class, strip, "show");
+
+        Components.press(box);
+        Components.settle();
+        assertFalse(box.isSelected(), "precondition: Autonomy Controls is still ticked");
     }
 
     /** Unloads the autonomy setup, as a fresh layout has none. */
