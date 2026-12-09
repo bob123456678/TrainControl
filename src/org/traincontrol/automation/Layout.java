@@ -6533,15 +6533,23 @@ public class Layout
             synchronized (this.activeLocomotives)
             {                
                 // CopyOnWriteArrayList: only appended to and read by the UI, so reads iterate a snapshot with no lock.
-                this.locomotiveMilestones.put(loc, new CopyOnWriteArrayList<>());
-                this.locomotiveMilestones.get(loc).add(start);
+                this.locomotiveMilestones.put(loc, new CopyOnWriteArrayList<>(Collections.singletonList(start)));
                 this.clearedEdges.put(loc, ConcurrentHashMap.<Edge>newKeySet());
                 this.releasedEarly.put(loc, ConcurrentHashMap.<Edge>newKeySet());
                 this.activeLocomotives.put(loc, path);
 
-                // Counted for real now, so the claim is given up; trainsUnderway takes a union, so it counts once.
-                this.takingPath.remove(loc);
-            
+                // Counted for real now, so the claim is given up; trainsUnderway takes a union, so it counts once.  Gone
+                // already, locDeleted took it: the journey ends unrun, stamped so the next timetable entry goes (OB-581).
+                if (this.takingPath.remove(loc) == null)
+                {
+                    this.unlockPath(path, loc);
+                    this.locDeleted(loc);
+
+                    if (ttp != null) ttp.setExecutionTime(System.currentTimeMillis());
+
+                    return true;
+                }
+
                 // Fire callbacks
                 for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
                 {
