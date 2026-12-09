@@ -446,7 +446,7 @@ public class testLogPanel
                 l -> I18n.t("ui.log.search").equals(l.getText()));
             return new Object[] {log.getX() + log.getWidth() - field.x - field.width, label.getFont(), label.getForeground(),
                 Components.find(panel, javax.swing.JLabel.class,
-                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.InfoMark.icon())};
+                    l -> l.getIcon() != null && l.getIcon() == org.traincontrol.gui.widgets.InfoMark.icon())};
         });
 
         assertEquals(measured[0], 0, "pixels between the search's right edge and the log's");

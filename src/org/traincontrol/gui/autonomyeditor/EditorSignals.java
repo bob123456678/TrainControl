@@ -25,7 +25,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
-import org.traincontrol.gui.InfoMark;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 import org.traincontrol.gui.util.UiStyle;

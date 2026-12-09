@@ -515,13 +515,13 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testTheInfoMarkIsDrawnAtTheScreensPixels() throws Exception
     {
-        java.lang.reflect.Method art = support.Reflect.method(org.traincontrol.gui.InfoMark.class, "art", int.class,
+        java.lang.reflect.Method art = support.Reflect.method(org.traincontrol.gui.widgets.InfoMark.class, "art", int.class,
             int.class);
 
         for (double scale : new double[] {1.25, 2})
         {
             int size = (int) (14 * scale);
-            BufferedImage drawn = painted(org.traincontrol.gui.InfoMark.icon(), scale).getSubimage(0, 0, size, size);
+            BufferedImage drawn = painted(org.traincontrol.gui.widgets.InfoMark.icon(), scale).getSubimage(0, 0, size, size);
 
             assertEquals(differing(drawn, onClear((Image) art.invoke(null, size, size))), 0,
                 "the mark at " + scale + " is not the art made " + size + " pixels across");
@@ -565,8 +565,8 @@ public class testPicturesAreSharpOnAScaledScreen
             }
         }
 
-        assertEquals(differing(painted(org.traincontrol.gui.InfoMark.icon(), 1), onClear(gray)), 0, "the mark at scale 1");
-        assertEquals(differing(painted(new ImageIcon(org.traincontrol.gui.InfoMark.icon().getImage()), 1), onClear(gray)), 0,
+        assertEquals(differing(painted(org.traincontrol.gui.widgets.InfoMark.icon(), 1), onClear(gray)), 0, "the mark at scale 1");
+        assertEquals(differing(painted(new ImageIcon(org.traincontrol.gui.widgets.InfoMark.icon().getImage()), 1), onClear(gray)), 0,
             "its picture");
     }
 

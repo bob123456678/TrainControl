@@ -1,8 +1,9 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.widgets;
 
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.ToolTipManager;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;

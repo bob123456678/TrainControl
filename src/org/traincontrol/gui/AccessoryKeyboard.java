@@ -22,7 +22,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
-import org.traincontrol.gui.locomotive.SegmentedControl;
+import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.gui.widgets.FallbackFonts;
 import org.traincontrol.gui.widgets.HandPointer;
 

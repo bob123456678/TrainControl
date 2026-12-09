@@ -58,7 +58,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.gui.InfoMark;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.gui.widgets.HandPointer;

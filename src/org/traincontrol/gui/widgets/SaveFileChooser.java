@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.widgets;
 
 import java.io.File;
 import java.io.IOException;
@@ -6,6 +6,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 import java.util.function.BiFunction;
 import javax.swing.JFileChooser;

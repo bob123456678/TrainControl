@@ -17,7 +17,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.AccessoryKeyboard;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.locomotive.SegmentedControl;
+import org.traincontrol.gui.widgets.SegmentedControl;
 import support.Components;
 import support.Reflect;
 
