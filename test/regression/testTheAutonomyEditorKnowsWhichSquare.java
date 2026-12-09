@@ -31,7 +31,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
         org.traincontrol.gui.layouteditor.LayoutEditor editor;
 
-        org.traincontrol.gui.LayoutGrid grid;
+        org.traincontrol.gui.layout.LayoutGrid grid;
 
         void close() throws Exception
         {
@@ -128,7 +128,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
                     drawGrid.invoke(built[0]);
 
-                    open.grid = (org.traincontrol.gui.LayoutGrid) gridField.get(built[0]);
+                    open.grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(built[0]);
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -155,7 +155,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
     }
 
     /** A plain move event over a label, which is all the handler reads off it. */
-    private static java.awt.event.MouseEvent over(org.traincontrol.gui.LayoutLabel label)
+    private static java.awt.event.MouseEvent over(org.traincontrol.gui.layout.LayoutLabel label)
     {
         return new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED,
             0L, 0, 1, 1, 0, false, java.awt.event.MouseEvent.NOBUTTON);
@@ -166,19 +166,19 @@ public class testTheAutonomyEditorKnowsWhichSquare
      * move: the editor redraws it after the constructor returns, and `LayoutGrid.getCoordinates` compares labels by
      * identity, so an earlier label is not in the grid the handler consults.
      */
-    private static org.traincontrol.gui.LayoutLabel hover(org.traincontrol.gui.layouteditor.LayoutEditor on,
+    private static org.traincontrol.gui.layout.LayoutLabel hover(org.traincontrol.gui.layouteditor.LayoutEditor on,
         int x, int y) throws Exception
     {
         java.lang.reflect.Field gridField = Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
 
-        final org.traincontrol.gui.LayoutLabel[] moved = new org.traincontrol.gui.LayoutLabel[1];
+        final org.traincontrol.gui.layout.LayoutLabel[] moved = new org.traincontrol.gui.layout.LayoutLabel[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(on);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(on);
 
                 moved[0] = grid.getValueAt(x, y);
 
@@ -215,7 +215,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
                 "precondition: the editor already thinks the pointer is somewhere, before it has "
                 + "been moved anywhere");
 
-            org.traincontrol.gui.LayoutLabel square = hover(open.editor, 4, 2);
+            org.traincontrol.gui.layout.LayoutLabel square = hover(open.editor, 4, 2);
 
             assertNotNull(square, "the fixture has no square at 4,2");
 
@@ -353,7 +353,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
         try
         {
-            org.traincontrol.gui.LayoutLabel track = hover(open.editor, 3, 2);
+            org.traincontrol.gui.layout.LayoutLabel track = hover(open.editor, 3, 2);
 
             assertNotNull(track, "the fixture has no square at 3,2");
 
@@ -365,7 +365,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
             assertTrue(String.valueOf(track.getToolTipText()).contains(says), "track a click turns does not say so: "
                 + track.getToolTipText());
 
-            org.traincontrol.gui.LayoutLabel blank = hover(open.editor, 3, 5);
+            org.traincontrol.gui.layout.LayoutLabel blank = hover(open.editor, 3, 5);
 
             assertNotNull(blank, "the fixture has no square at 3,5");
 
@@ -376,7 +376,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
                 + " directions: " + blank.getToolTipText());
 
             // The test tool armed, with the pointer back on the track and held still
-            final org.traincontrol.gui.LayoutLabel again = hover(open.editor, 3, 2);
+            final org.traincontrol.gui.layout.LayoutLabel again = hover(open.editor, 3, 2);
 
             final javax.swing.JToggleButton test = (javax.swing.JToggleButton) panelField(open.editor, "testButton");
 
@@ -424,7 +424,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
                 + " does not say a click changes its directions, so there is no line to go");
 
             // Any square clicked - a blank one
-            final org.traincontrol.gui.LayoutLabel blank = hover(open.editor, 3, 5);
+            final org.traincontrol.gui.layout.LayoutLabel blank = hover(open.editor, 3, 5);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> open.editor.receiveClickEvent(new java.awt.event.MouseEvent(blank,
                 java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
@@ -432,7 +432,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
             for (int i = 0; i < 4; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
-            org.traincontrol.gui.LayoutLabel track = hover(open.editor, 3, 2);
+            org.traincontrol.gui.layout.LayoutLabel track = hover(open.editor, 3, 2);
 
             assertFalse(String.valueOf(track.getToolTipText()).contains(says), "after a square was clicked the track still"
                 + " says a click changes its directions (MT-697's note): " + track.getToolTipText());
@@ -460,7 +460,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
 
     /** Whether a square shows the hand pointer, read on the event thread. */
-    private static boolean showsHand(final org.traincontrol.gui.LayoutLabel label) throws Exception
+    private static boolean showsHand(final org.traincontrol.gui.layout.LayoutLabel label) throws Exception
     {
         final boolean[] hand = new boolean[1];
 

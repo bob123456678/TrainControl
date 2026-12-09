@@ -923,7 +923,7 @@ public class testTheAutoTabWaitsForTheTrains
             java.lang.reflect.Field gridField =
                 Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
 
-            final org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+            final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
             SwingUtilities.invokeAndWait(() -> editor.rotate(grid.getValueAt(turned.getX(), turned.getY())));
 

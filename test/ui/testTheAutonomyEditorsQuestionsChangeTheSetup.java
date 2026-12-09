@@ -646,7 +646,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     public void testDeleteQueuedBehindEscapeDuringAGuardPickChangesNothing() throws Exception
     {
         TileKey square = aStationWithATrain();
-        final org.traincontrol.gui.LayoutLabel label = labelAt(square);
+        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
 
         armTheGuardPick(square);
 
@@ -687,7 +687,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         armTheGuardPick(station);
 
         List<TileKey> guards = new ArrayList<>(session.getProtectingSignals(station));
-        final org.traincontrol.gui.LayoutLabel label = labelAt(signal);
+        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(signal);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
         {
@@ -738,7 +738,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey station = new TileKey(PAGE, 1, 10);
         TileKey signal = new TileKey(PAGE, 2, 2);
-        final org.traincontrol.gui.LayoutLabel label = labelAt(signal);
+        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(signal);
         AbstractButton oneWay = (AbstractButton) support.Reflect.get(AutonomyEditorPanel.class, panel(), "oneWayButton");
 
         SwingUtilities.invokeAndWait(oneWay::doClick);
@@ -906,7 +906,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** The same, the pointer first leaving the squares for the panel beside them when `left`. */
     private List<String> keyOver(TileKey square, int key, int modifiers, boolean left) throws Exception
     {
-        final org.traincontrol.gui.LayoutLabel label = labelAt(square);
+        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -1263,9 +1263,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         support.AskingWindows.closeEveryDialog();
     }
 
-    private org.traincontrol.gui.LayoutLabel labelAt(TileKey square) throws Exception
+    private org.traincontrol.gui.layout.LayoutLabel labelAt(TileKey square) throws Exception
     {
-        return ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class, editor, "grid"))
+        return ((org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(LayoutEditor.class, editor, "grid"))
             .getValueAt(square.getX(), square.getY());
     }
 

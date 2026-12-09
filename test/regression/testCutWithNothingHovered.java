@@ -113,8 +113,8 @@ public class testCutWithNothingHovered
             {
                 editor.clearSelection();
 
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
                 toolField.set(editor, null);
 
@@ -164,7 +164,7 @@ public class testCutWithNothingHovered
     }
 
     /** A square of the fixture page that holds no track, which is what a column drag carries. */
-    private static int[] blankSquare(org.traincontrol.gui.LayoutGrid grid)
+    private static int[] blankSquare(org.traincontrol.gui.layout.LayoutGrid grid)
     {
         for (int x = 0; x < page.getSx(); x++)
         {

@@ -1,7 +1,7 @@
 package core;
 
 import org.traincontrol.base.Feedback;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 

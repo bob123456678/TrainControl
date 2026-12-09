@@ -9,7 +9,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.model.ViewListener;
 
 /**

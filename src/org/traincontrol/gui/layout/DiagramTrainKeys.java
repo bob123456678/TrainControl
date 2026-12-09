@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.layout;
 
 import java.awt.event.KeyEvent;
 import java.util.Map;
@@ -9,6 +9,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.AutonomyReport;
 import org.traincontrol.gui.autonomy.FacingPrompt;

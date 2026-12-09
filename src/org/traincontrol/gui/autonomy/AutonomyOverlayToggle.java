@@ -14,7 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;

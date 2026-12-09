@@ -4,7 +4,7 @@ import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.DiagramTrainKeys;
+import org.traincontrol.gui.layout.DiagramTrainKeys;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;

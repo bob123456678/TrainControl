@@ -2591,8 +2591,8 @@ public class testTheImportDoorReadsAnOldFile
                 java.lang.reflect.Field gridField =
                     Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
 
-                final org.traincontrol.gui.LayoutLabel square =
-                    ((org.traincontrol.gui.LayoutGrid) gridField.get(editor)).getValueAt(station.getX(), station.getY());
+                final org.traincontrol.gui.layout.LayoutLabel square =
+                    ((org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor)).getValueAt(station.getX(), station.getY());
 
                 // Within a third of a square of its middle, which the icon, three quarters of a square across, covers.
                 final Component[] on = new Component[1];

@@ -28,10 +28,10 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.LayoutPopupWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.DiagramMonitorDriver;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
@@ -890,7 +890,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                         continue;
                     }
 
-                    final org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) gridOf(window);
+                    final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridOf(window);
 
                     assertSame(grid, grids.get(window), "the edit to " + PAGE + " drew " + page + "'s window again");
                     assertTrue(Components.onTheEventThread(grid::tilesAreStillRegistered), page + "'s window kept"

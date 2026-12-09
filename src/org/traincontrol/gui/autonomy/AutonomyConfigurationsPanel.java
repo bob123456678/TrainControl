@@ -36,7 +36,7 @@ import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.DiagramTrainKeys;
+import org.traincontrol.gui.layout.DiagramTrainKeys;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.RunGates;

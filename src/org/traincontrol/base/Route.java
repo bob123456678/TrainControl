@@ -4,7 +4,7 @@ import java.util.LinkedList;
 import java.util.List;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.model.ViewListener;
 
 /**

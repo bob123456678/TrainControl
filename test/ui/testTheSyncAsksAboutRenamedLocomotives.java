@@ -939,7 +939,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         java.util.Set<String> remembered = new java.util.HashSet<>(REMEMBERED);
         java.util.function.Supplier<java.util.Set<String>> open = () -> pageWindows(ui).stream()
-            .map(w -> ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle())
+            .map(w -> ((org.traincontrol.gui.layout.LayoutPopupWindow) w).getLayoutTitle())
             .collect(java.util.stream.Collectors.toSet());
         assertTrue(Components.waitFor(() -> open.get().equals(remembered), 30000), "the folder's remembered page"
             + " windows did not replace the station's" + where + ": " + open.get());
@@ -947,7 +947,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             + " stayed open" + where);
         for (Object w : pageWindows(ui))
         {
-            String page = ((org.traincontrol.gui.LayoutPopupWindow) w).getLayoutTitle();
+            String page = ((org.traincontrol.gui.layout.LayoutPopupWindow) w).getLayoutTitle();
             assertEquals(((java.awt.Window) w).getLocation(), placeOf(page), "not at its remembered place" + where
                 + ": " + page);
         }

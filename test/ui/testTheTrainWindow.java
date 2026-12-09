@@ -5609,9 +5609,9 @@ public class testTheTrainWindow
         {
             Components.onTheEventThread(() ->
             {
-                org.traincontrol.gui.LayoutLabel piece = Components.all(
+                org.traincontrol.gui.layout.LayoutLabel piece = Components.all(
                     (java.awt.Component) Reflect.get(LayoutEditor.class, open, "newComponents"),
-                    org.traincontrol.gui.LayoutLabel.class, each -> each.getComponent() != null
+                    org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
                     && each.getComponent().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT)
                     .get(0);
 
@@ -5822,7 +5822,7 @@ public class testTheTrainWindow
 
     private static GapSquares gapSquares(LayoutEditor open) throws Exception
     {
-        final org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) Reflect.get(LayoutEditor.class,
+        final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) Reflect.get(LayoutEditor.class,
             open, "grid");
         final org.traincontrol.base.LayoutDiagram diagram = model.getLayout(PAGE);
 
@@ -5835,7 +5835,7 @@ public class testTheTrainWindow
                 for (int y = 0; y < diagram.getSy(); y++)
                 {
                     org.traincontrol.base.LayoutDiagramComponent tile = diagram.getComponent(x, y);
-                    org.traincontrol.gui.LayoutLabel square = grid.getValueAt(x, y);
+                    org.traincontrol.gui.layout.LayoutLabel square = grid.getValueAt(x, y);
 
                     if (square == null) continue;
 
@@ -5909,8 +5909,8 @@ public class testTheTrainWindow
     /** A plain track square off the setup's Points and an empty square of the page, with the editor's squares on them. */
     private static final class GapSquares
     {
-        org.traincontrol.gui.LayoutLabel track;
-        org.traincontrol.gui.LayoutLabel empty;
+        org.traincontrol.gui.layout.LayoutLabel track;
+        org.traincontrol.gui.layout.LayoutLabel empty;
         int tx, ty, ex, ey;
         org.traincontrol.base.LayoutDiagramComponent trackTile;
         String trackAsWas;

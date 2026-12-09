@@ -239,7 +239,7 @@ public class testTheDiagramPrintsItsCoordinates
         final int size = 30;
         final int columns = 5;
 
-        final javax.swing.JPanel container = org.traincontrol.gui.LayoutGrid.newDiagramContainer();
+        final javax.swing.JPanel container = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
 
         container.setLayout(null);
 
@@ -489,7 +489,7 @@ public class testTheDiagramPrintsItsCoordinates
     @Test
     public void testTheDiagramContainerSaysItsChildrenOverlap()
     {
-        javax.swing.JPanel container = org.traincontrol.gui.LayoutGrid.newDiagramContainer();
+        javax.swing.JPanel container = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
 
         assertFalse(container.isOptimizedDrawingEnabled(),
             "the diagram container promises Swing that its children do not overlap, which is false - "

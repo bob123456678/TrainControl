@@ -5,6 +5,7 @@ import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import java.awt.Component;

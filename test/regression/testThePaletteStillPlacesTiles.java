@@ -97,10 +97,10 @@ public class testThePaletteStillPlacesTiles
                 {
                     drawGrid.invoke(editor[0]);
 
-                    org.traincontrol.gui.LayoutGrid grid =
-                        (org.traincontrol.gui.LayoutGrid) gridField.get(editor[0]);
+                    org.traincontrol.gui.layout.LayoutGrid grid =
+                        (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor[0]);
 
-                    org.traincontrol.gui.LayoutLabel square = grid.getValueAt(4, 2);
+                    org.traincontrol.gui.layout.LayoutLabel square = grid.getValueAt(4, 2);
 
                     if (square == null || square.getComponent() == null)
                     {
@@ -109,7 +109,7 @@ public class testThePaletteStillPlacesTiles
                         return;
                     }
 
-                    org.traincontrol.gui.LayoutLabel chosen = aPaletteTileOtherThan(
+                    org.traincontrol.gui.layout.LayoutLabel chosen = aPaletteTileOtherThan(
                         (javax.swing.JPanel) paletteField.get(editor[0]), componentType.STRAIGHT);
 
                     if (chosen == null)
@@ -206,14 +206,14 @@ public class testThePaletteStillPlacesTiles
      * Any tile in the palette that is not the type already on the square (so a pass cannot mean "nothing happened");
      * null if there is none.
      */
-    private static org.traincontrol.gui.LayoutLabel aPaletteTileOtherThan(javax.swing.JPanel palette,
+    private static org.traincontrol.gui.layout.LayoutLabel aPaletteTileOtherThan(javax.swing.JPanel palette,
         componentType avoid)
     {
         for (java.awt.Component child : palette.getComponents())
         {
-            if (!(child instanceof org.traincontrol.gui.LayoutLabel)) continue;
+            if (!(child instanceof org.traincontrol.gui.layout.LayoutLabel)) continue;
 
-            org.traincontrol.gui.LayoutLabel label = (org.traincontrol.gui.LayoutLabel) child;
+            org.traincontrol.gui.layout.LayoutLabel label = (org.traincontrol.gui.layout.LayoutLabel) child;
 
             if (label.getComponent() != null && label.getComponent().getType() != avoid) return label;
         }
@@ -222,7 +222,7 @@ public class testThePaletteStillPlacesTiles
     }
 
     /** A plain left button event on a label, which is all these handlers read off it. */
-    private static java.awt.event.MouseEvent press(org.traincontrol.gui.LayoutLabel on)
+    private static java.awt.event.MouseEvent press(org.traincontrol.gui.layout.LayoutLabel on)
     {
         return new java.awt.event.MouseEvent(on, java.awt.event.MouseEvent.MOUSE_PRESSED,
             0L, 0, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1);

@@ -1270,7 +1270,7 @@ public class testStartingAutonomyFromTheWindow
 
     private interface InAPageWindow
     {
-        void run(org.traincontrol.gui.LayoutPopupWindow page) throws Exception;
+        void run(org.traincontrol.gui.layout.LayoutPopupWindow page) throws Exception;
     }
 
     /**
@@ -1279,11 +1279,11 @@ public class testStartingAutonomyFromTheWindow
      */
     private static void throughAPageWindow(InAPageWindow claim) throws Exception
     {
-        org.traincontrol.gui.LayoutPopupWindow page = null;
+        org.traincontrol.gui.layout.LayoutPopupWindow page = null;
 
         try
         {
-            final org.traincontrol.gui.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
+            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
 
             startTheRun(() -> press(start(), message -> null));
 
@@ -1304,7 +1304,7 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /** Lets the run rest, does `between`, and asserts the page window shows the next run's path. */
-    private static void theNextRunShowsIn(org.traincontrol.gui.LayoutPopupWindow page, String how, InAPageWindow between)
+    private static void theNextRunShowsIn(org.traincontrol.gui.layout.LayoutPopupWindow page, String how, InAPageWindow between)
         throws Exception
     {
         press(gracefulStop(), message -> null);
@@ -1489,11 +1489,11 @@ public class testStartingAutonomyFromTheWindow
         {
             int count = 0;
 
-            for (org.traincontrol.gui.LayoutLabel square
-                : Components.all(window, org.traincontrol.gui.LayoutLabel.class, label -> true))
+            for (org.traincontrol.gui.layout.LayoutLabel square
+                : Components.all(window, org.traincontrol.gui.layout.LayoutLabel.class, label -> true))
             {
-                if (which.test((TileKey) Reflect.get(org.traincontrol.gui.LayoutLabel.class, square, "square"),
-                    (org.traincontrol.automationui.TileOverlay) Reflect.get(org.traincontrol.gui.LayoutLabel.class, square,
+                if (which.test((TileKey) Reflect.get(org.traincontrol.gui.layout.LayoutLabel.class, square, "square"),
+                    (org.traincontrol.automationui.TileOverlay) Reflect.get(org.traincontrol.gui.layout.LayoutLabel.class, square,
                     "autonomyOverlay"))) count++;
             }
 
@@ -1669,11 +1669,11 @@ public class testStartingAutonomyFromTheWindow
     {
         support.SettingsWindow.power(ui, model, false);
 
-        org.traincontrol.gui.LayoutPopupWindow page = null;
+        org.traincontrol.gui.layout.LayoutPopupWindow page = null;
 
         try
         {
-            final org.traincontrol.gui.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
+            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
 
             final java.awt.Component keyboard = field("KeyboardTab");
 

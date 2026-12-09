@@ -108,7 +108,7 @@ public class testTheStationGoingAwayDoesNotJamSwitching
         final CountDownLatch firstDone = new CountDownLatch(1);
         final CountDownLatch secondDone = new CountDownLatch(1);
 
-        org.traincontrol.gui.LayoutLabel.submitSwitching(() ->
+        org.traincontrol.gui.layout.LayoutLabel.submitSwitching(() ->
         {
             try
             {
@@ -129,7 +129,7 @@ public class testTheStationGoingAwayDoesNotJamSwitching
             "the first click never finished, so the switching thread is parked - which is the fault "
             + "this entry is about, seen from inside");
 
-        org.traincontrol.gui.LayoutLabel.submitSwitching(() -> secondDone.countDown());
+        org.traincontrol.gui.layout.LayoutLabel.submitSwitching(() -> secondDone.countDown());
 
         assertTrue(secondDone.await(30, TimeUnit.SECONDS),
             "the second click never got the thread.  The pool has one, it is shared by every tile in "

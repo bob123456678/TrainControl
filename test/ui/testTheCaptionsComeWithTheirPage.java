@@ -329,7 +329,7 @@ public class testTheCaptionsComeWithTheirPage
 
         final String sensor = onTheEventThread(() ->
         {
-            for (org.traincontrol.gui.LayoutLabel tile : Components.all(page, org.traincontrol.gui.LayoutLabel.class,
+            for (org.traincontrol.gui.layout.LayoutLabel tile : Components.all(page, org.traincontrol.gui.layout.LayoutLabel.class,
                 each -> each.getComponent() != null && each.getComponent().isFeedback()
                     && each.getComponent().getFeedback() != null))
             {

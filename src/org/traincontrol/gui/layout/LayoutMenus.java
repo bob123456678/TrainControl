@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.layout;
 
 import java.awt.Component;
 import java.io.File;
@@ -13,8 +13,12 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
+import org.traincontrol.gui.EditorWindows;
+import org.traincontrol.gui.HoverTooltips;
+import org.traincontrol.gui.Preference;
+import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
-import org.traincontrol.gui.layout.DiagramExport;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;

@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.LayoutLabel;
 
 /**
  * Which on-screen tiles stand for which square of which page.

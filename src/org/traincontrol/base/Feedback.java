@@ -1,6 +1,6 @@
 package org.traincontrol.base;
 
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 
 /**
  * Abstract feedback/sensor class

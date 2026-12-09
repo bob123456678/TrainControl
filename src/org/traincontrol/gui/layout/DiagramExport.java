@@ -12,7 +12,6 @@ import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.LayoutGrid;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 

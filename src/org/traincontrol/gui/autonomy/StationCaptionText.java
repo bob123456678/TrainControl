@@ -13,8 +13,8 @@ import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LayoutGrid;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.StationCaption;
 
 /**

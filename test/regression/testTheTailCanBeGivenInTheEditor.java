@@ -486,7 +486,7 @@ public class testTheTailCanBeGivenInTheEditor
                 int bottom = 0;
                 for (TileKey each : outlined)
                 {
-                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class,
+                    java.awt.Component label = ((org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(LayoutEditor.class,
                         f.editor, "grid")).getValueAt(each.getX(), each.getY());
                     java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
                         new java.awt.Rectangle(label.getSize()), scroll.getViewport().getView());
@@ -506,7 +506,7 @@ public class testTheTailCanBeGivenInTheEditor
                 if (band.isVisible()) clear.height -= band.getHeight();
                 for (TileKey each : f.panel.tailPickSquares())
                 {
-                    java.awt.Component label = ((org.traincontrol.gui.LayoutGrid) support.Reflect.get(LayoutEditor.class, f.editor, "grid")).getValueAt(each.getX(), each.getY());
+                    java.awt.Component label = ((org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(LayoutEditor.class, f.editor, "grid")).getValueAt(each.getX(), each.getY());
                     java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(label,
                         new java.awt.Rectangle(label.getSize()), scroll.getViewport());
                     if (!clear.contains(at)) out.add(each + " at " + at + " outside " + clear);

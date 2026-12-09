@@ -446,7 +446,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
         {
             final org.traincontrol.gui.autonomy.AutonomyBanner notices = notices(editor);
             final javax.swing.JViewport diagram = diagram(editor);
-            final org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) field(editor, "grid");
+            final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) field(editor, "grid");
 
             final int[] quiet = new int[1];
 
@@ -965,8 +965,8 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
     {
         for (Component child : in.getComponents())
         {
-            if (child instanceof org.traincontrol.gui.LayoutLabel && child.isShowing()
-                && ((org.traincontrol.gui.LayoutLabel) child).getComponent() == null)
+            if (child instanceof org.traincontrol.gui.layout.LayoutLabel && child.isShowing()
+                && ((org.traincontrol.gui.layout.LayoutLabel) child).getComponent() == null)
             {
                 java.awt.Rectangle square = SwingUtilities.convertRectangle(in, child.getBounds(), diagram);
 
@@ -1001,7 +1001,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
 
                 Component under = SwingUtilities.getDeepestComponentAt(diagram.getView(), in.x, in.y);
 
-                if (under instanceof org.traincontrol.gui.LayoutLabel) out[0] = new java.awt.Point(x, y);
+                if (under instanceof org.traincontrol.gui.layout.LayoutLabel) out[0] = new java.awt.Point(x, y);
             }
         });
 

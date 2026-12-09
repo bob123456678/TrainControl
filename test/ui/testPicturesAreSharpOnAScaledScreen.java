@@ -19,7 +19,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotivePlaceholder;
@@ -586,7 +586,7 @@ public class testPicturesAreSharpOnAScaledScreen
         java.util.List<Image> icons = iconsOf(ui);
 
         // Every window that sets the picture in designer code asks for the list in its own
-        for (String file : new String[] {"gui/TrainControlUI", "gui/LayoutPopupWindow", "gui/layouteditor/LayoutEditor",
+        for (String file : new String[] {"gui/TrainControlUI", "gui/layout/LayoutPopupWindow", "gui/layouteditor/LayoutEditor",
             "gui/locomotive/LocomotiveSelector"})
         {
             String body = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/org/traincontrol/"
@@ -684,7 +684,7 @@ public class testPicturesAreSharpOnAScaledScreen
             // `render` builds the grid in an invokeLater
             support.Components.drain(5);
 
-            org.traincontrol.gui.LayoutGrid grid = (org.traincontrol.gui.LayoutGrid) support.Reflect.get(
+            org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) support.Reflect.get(
                 LayoutEditor.class, editor.get(), "grid");
             int[] first = null;
 
@@ -745,7 +745,7 @@ public class testPicturesAreSharpOnAScaledScreen
             {
                 try
                 {
-                    support.Reflect.method(org.traincontrol.gui.LayoutGrid.class, "pickUp", StationCaption.class,
+                    support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
                         javax.swing.JLabel.class, java.awt.Point.class, LayoutEditor.class)
                         .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
                 }

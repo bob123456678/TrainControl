@@ -398,7 +398,7 @@ public class testARunsCaptionsSpeakInItsColours
                 double contrast = Math.sqrt(Math.pow(fill.getRed() - text.getRed(), 2)
                     + Math.pow(fill.getGreen() - text.getGreen(), 2) + Math.pow(fill.getBlue() - text.getBlue(), 2));
 
-                if (org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY.equals(pill.getText())) dashContrast = contrast;
+                if (org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY.equals(pill.getText())) dashContrast = contrast;
                 else if (pill.getText().matches(".*[A-Za-z0-9].*")) nameContrast = Math.max(nameContrast, contrast);
             }
 
@@ -414,7 +414,7 @@ public class testARunsCaptionsSpeakInItsColours
     /** The square the main window believes the pointer is over, or null. */
     private static String hovered(TrainControlUI ui) throws Exception
     {
-        Object tile = Reflect.get(org.traincontrol.gui.DiagramTrainKeys.class, ui.diagramLocGestures(),
+        Object tile = Reflect.get(org.traincontrol.gui.layout.DiagramTrainKeys.class, ui.diagramLocGestures(),
             "hoveredDiagramTile");
 
         return tile == null ? null : tile.toString();
@@ -530,8 +530,8 @@ public class testARunsCaptionsSpeakInItsColours
             assertTrue(support.Components.waitFor(() -> train.equals(window.getActiveLoc()), 10000),
                 "a click on a train's name on the diagram did not select that train");
 
-            final org.traincontrol.gui.LayoutLabel square = support.Components.find(ui.getContentPane(),
-                org.traincontrol.gui.LayoutLabel.class, l -> l.isShowing() && l.getWidth() > 0);
+            final org.traincontrol.gui.layout.LayoutLabel square = support.Components.find(ui.getContentPane(),
+                org.traincontrol.gui.layout.LayoutLabel.class, l -> l.isShowing() && l.getWidth() > 0);
 
             assertNotNull(square, "precondition: no square is drawn on the diagram");
 

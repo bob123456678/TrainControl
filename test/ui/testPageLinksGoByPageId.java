@@ -810,8 +810,8 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
         try
         {
-            final java.util.function.Supplier<org.traincontrol.gui.LayoutLabel> find = () -> support.Components.find(editor,
-                org.traincontrol.gui.LayoutLabel.class, label ->
+            final java.util.function.Supplier<org.traincontrol.gui.layout.LayoutLabel> find = () -> support.Components.find(editor,
+                org.traincontrol.gui.layout.LayoutLabel.class, label ->
                 {
                     try
                     {
@@ -828,7 +828,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
             assertTrue(support.Components.waitFor(() -> find.get() != null, 30000), "precondition: the editor has no"
                 + " square at " + link);
 
-            final org.traincontrol.gui.LayoutLabel square = find.get();
+            final org.traincontrol.gui.layout.LayoutLabel square = find.get();
 
             support.Components.settle();
 

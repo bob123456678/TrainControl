@@ -9,7 +9,6 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.LayoutLabel;
 import static support.Components.onTheEventThread;
 
 /**

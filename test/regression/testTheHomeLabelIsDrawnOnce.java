@@ -12,7 +12,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;

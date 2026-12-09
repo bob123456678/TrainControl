@@ -3565,7 +3565,7 @@ public class testEditorSurfaceRules
     public void testTheToolsCopyHoldsTheEditorsLock() throws Exception
     {
         assertTrue(java.lang.reflect.Modifier.isSynchronized(LayoutEditor.class
-            .getMethod("executeTool", org.traincontrol.gui.LayoutLabel.class).getModifiers()),
+            .getMethod("executeTool", org.traincontrol.gui.layout.LayoutLabel.class).getModifiers()),
             "executeTool no longer holds the editor's monitor around the copy");
 
         assertTrue(codeOf("public void executeTool(LayoutLabel label)").contains("selectionOps.execCopy("),

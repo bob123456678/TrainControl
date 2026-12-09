@@ -17,8 +17,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
@@ -790,12 +790,12 @@ public class testTheTrainIsShownAsALine
     {
         assertBuilt();
 
-        assertEquals(org.traincontrol.gui.LayoutLabel.tailEnds(), org.traincontrol.gui.LayoutLabel.TailEnds.ROUNDED,
+        assertEquals(org.traincontrol.gui.layout.LayoutLabel.tailEnds(), org.traincontrol.gui.layout.LayoutLabel.TailEnds.ROUNDED,
             "a train's line does not end rounded by default");
 
         try
         {
-            org.traincontrol.gui.LayoutLabel.setTailEnds(org.traincontrol.gui.LayoutLabel.TailEnds.SQUARE);
+            org.traincontrol.gui.layout.LayoutLabel.setTailEnds(org.traincontrol.gui.layout.LayoutLabel.TailEnds.SQUARE);
 
             train.setTrainLength(4);
 
@@ -818,7 +818,7 @@ public class testTheTrainIsShownAsALine
         }
         finally
         {
-            org.traincontrol.gui.LayoutLabel.setTailEnds(null);
+            org.traincontrol.gui.layout.LayoutLabel.setTailEnds(null);
 
             train.setTrainLength(0);
 

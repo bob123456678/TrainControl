@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.layout;
 
 import java.awt.Color;
 import java.awt.Container;
@@ -20,13 +20,9 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.layout.AddressLabel;
-import org.traincontrol.gui.layout.AxisRuler;
-import org.traincontrol.gui.layout.DiagramTileRegistry;
-import org.traincontrol.gui.layout.LoadingSpinner;
-import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.MenuClosingClick;

@@ -17,7 +17,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.layout.DiagramHighlights.AddressedAs;
 import org.traincontrol.model.ViewListener;
 import static org.testng.Assert.*;

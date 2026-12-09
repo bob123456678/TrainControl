@@ -295,7 +295,7 @@ public final class Components
     {
         final java.util.concurrent.CountDownLatch reached = new java.util.concurrent.CountDownLatch(1);
 
-        org.traincontrol.gui.LayoutLabel.submitSwitching(reached::countDown);
+        org.traincontrol.gui.layout.LayoutLabel.submitSwitching(reached::countDown);
 
         try
         {
