@@ -35,7 +35,7 @@ public final class LocomotiveKeyboardPages
     private static final Color PAGE_BADGE_BLUE = new Color(0x26, 0x75, 0xBF);
 
     private static final Font PAGE_BADGE_FONT =
-        org.traincontrol.gui.widgets.FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 10));
+        org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Segoe UI", Font.BOLD, 10));
 
     /** What the pages read and change of the main window. */
     interface Keyboard

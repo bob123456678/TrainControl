@@ -18,7 +18,7 @@ import javax.swing.plaf.FontUIResource;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.widgets.FallbackFonts;
+import org.traincontrol.gui.util.FallbackFonts;
 import static org.testng.Assert.*;
 
 /**

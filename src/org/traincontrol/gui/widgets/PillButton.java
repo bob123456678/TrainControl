@@ -7,6 +7,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.JToggleButton;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.ImageUtil;
 

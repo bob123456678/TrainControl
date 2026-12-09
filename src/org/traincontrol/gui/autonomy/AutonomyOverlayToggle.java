@@ -17,7 +17,7 @@ import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;
 
 /**

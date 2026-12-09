@@ -1,9 +1,10 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.accessory;
 
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import javax.swing.JOptionPane;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.SaveFileChooser;
 import org.traincontrol.util.I18n;
 

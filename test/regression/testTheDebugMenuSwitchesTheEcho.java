@@ -170,7 +170,7 @@ public class testTheDebugMenuSwitchesTheEcho
 
         assertNotNull(turnout, "precondition: the scenario's turnout, accessory 1, is not in the model");
 
-        final org.traincontrol.gui.AccessoryKeyboard key = (org.traincontrol.gui.AccessoryKeyboard) windowField("keyboardKeys");
+        final org.traincontrol.gui.accessory.AccessoryKeyboard key = (org.traincontrol.gui.accessory.AccessoryKeyboard) windowField("keyboardKeys");
 
         assertEquals(support.Components.onTheEventThread(() -> key.numberOf(1)), "1", "precondition: the keyboard does not show"
             + " accessory 1 on its first key");
@@ -369,7 +369,7 @@ public class testTheDebugMenuSwitchesTheEcho
     }
 
     /** Whether the keyboard's first key shows its accessory thrown: the red half is the lit one. */
-    private static boolean thrown(org.traincontrol.gui.AccessoryKeyboard keys)
+    private static boolean thrown(org.traincontrol.gui.accessory.AccessoryKeyboard keys)
     {
         return support.Components.onTheEventThread(() -> keys.isLit(1, true));
     }

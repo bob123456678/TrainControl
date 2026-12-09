@@ -312,7 +312,7 @@ final class EditorSignals
                 @Override
                 public void mouseMoved(MouseEvent e)
                 {
-                    setCursor(crossAt(e.getPoint()) >= 0 ? org.traincontrol.gui.widgets.HandPointer.cursor() : null);
+                    setCursor(crossAt(e.getPoint()) >= 0 ? org.traincontrol.gui.util.HandPointer.cursor() : null);
                 }
                 @Override
                 public void mousePressed(MouseEvent e)

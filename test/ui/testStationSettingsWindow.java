@@ -41,7 +41,7 @@ import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.widgets.SegmentedControl;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.PillButton;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.marklin.MarklinControlStation;

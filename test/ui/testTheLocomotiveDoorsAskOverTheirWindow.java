@@ -31,7 +31,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.AboutPanel;
 import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;

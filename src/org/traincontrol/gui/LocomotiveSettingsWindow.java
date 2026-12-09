@@ -56,7 +56,7 @@ import org.traincontrol.gui.locomotive.LocomotiveNotesPanel;
 import org.traincontrol.gui.locomotive.MultiUnitPanel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.OnTextEdit;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;

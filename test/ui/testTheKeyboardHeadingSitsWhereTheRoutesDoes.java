@@ -15,7 +15,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.AccessoryKeyboard;
+import org.traincontrol.gui.accessory.AccessoryKeyboard;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.SegmentedControl;
 import support.Components;

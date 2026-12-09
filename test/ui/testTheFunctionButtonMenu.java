@@ -485,7 +485,7 @@ public class testTheFunctionButtonMenu
         JButton empty = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_B);
 
         assertNull(ui.getButtonLocomotive(empty), "precondition: key B holds a locomotive");
-        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
             "the name shows no hand with a locomotive on it");
 
         // The empty key's own menu: Change Locomotive... alone above Copy and Paste
@@ -510,7 +510,7 @@ public class testTheFunctionButtonMenu
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> click.equals(name.getText())), WAIT),
                 "precondition: the empty key did not empty the row");
-            assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+            assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
                 "the empty row's name does not show the hand");
             assertNull(Components.onTheEventThread(name::getToolTipText), "the empty row's name offers a menu it has not");
 
@@ -533,7 +533,7 @@ public class testTheFunctionButtonMenu
             showTheTrain();
         }
 
-        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.widgets.HandPointer.cursor(),
+        assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
             "the hand went once a locomotive showed");
         assertEquals(Components.onTheEventThread(name::getToolTipText), I18n.t("ui.main.tooltip.locName"),
             "the name's tooltip did not come back once a locomotive showed");

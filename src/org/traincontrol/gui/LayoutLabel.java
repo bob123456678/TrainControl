@@ -28,7 +28,7 @@ import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.MenuClosingClick;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 

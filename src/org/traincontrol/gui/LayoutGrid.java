@@ -28,8 +28,8 @@ import org.traincontrol.gui.layout.DiagramTileRegistry;
 import org.traincontrol.gui.layout.LoadingSpinner;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.MenuClosingClick;
-import org.traincontrol.gui.widgets.HandPointer;
 import org.traincontrol.util.I18n;
 
 /**

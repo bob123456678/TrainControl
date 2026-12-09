@@ -8,7 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
-import org.traincontrol.gui.widgets.FallbackFonts;
+import org.traincontrol.gui.util.FallbackFonts;
 import java.awt.geom.Area;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Objects;

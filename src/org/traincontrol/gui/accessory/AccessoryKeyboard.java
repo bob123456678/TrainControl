@@ -1,4 +1,4 @@
-package org.traincontrol.gui;
+package org.traincontrol.gui.accessory;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -23,8 +23,8 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import org.traincontrol.gui.widgets.SegmentedControl;
-import org.traincontrol.gui.widgets.FallbackFonts;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.FallbackFonts;
+import org.traincontrol.gui.util.HandPointer;
 
 /**
  * The accessory keyboard (FR-050): 16 range tabs over 128 keys, 16 across by 8 down.  A key shows its address over a

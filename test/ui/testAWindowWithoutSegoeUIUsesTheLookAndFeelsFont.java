@@ -25,7 +25,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.gui.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.route.RouteEditorWindow;
-import org.traincontrol.gui.widgets.FallbackFonts;
+import org.traincontrol.gui.util.FallbackFonts;
 import support.Components;
 
 /**
@@ -147,7 +147,7 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
             List<String> kept = new ArrayList<>();
 
             for (String name : new String[] {"org.traincontrol.gui.locomotive.CurrentKeyRow",
-                "org.traincontrol.gui.AccessoryKeyboard", "org.traincontrol.gui.autonomy.AutonomyBanner",
+                "org.traincontrol.gui.accessory.AccessoryKeyboard", "org.traincontrol.gui.autonomy.AutonomyBanner",
                 "org.traincontrol.gui.LocomotiveKeyboardPages",
                 "org.traincontrol.gui.locomotive.LocomotiveSelectorItem"})
             {

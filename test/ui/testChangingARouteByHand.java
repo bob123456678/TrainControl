@@ -27,7 +27,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.FallbackFonts;
+import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;

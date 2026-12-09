@@ -926,7 +926,7 @@ public class testTheAutonomyEditorsTriageNotes
             {
                 list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_MOVED, at));
 
-                return org.traincontrol.gui.widgets.HandPointer.isHand(list.getCursor());
+                return org.traincontrol.gui.util.HandPointer.isHand(list.getCursor());
             });
 
             assertEquals(shown, at == cross, "the pointer over " + (at == cross ? "the X" : "the text"));

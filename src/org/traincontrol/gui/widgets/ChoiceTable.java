@@ -26,6 +26,7 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
+import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.UiStyle;
 
 /**
