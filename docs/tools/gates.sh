@@ -54,7 +54,7 @@ GATES="${TC_GATES:-$GATES}"
 LOGS="$S/gates"
 mkdir -p "$LOGS"
 
-TC_LAST_RELEASE="$(git tag --list 'v*' | grep -E '^v[0-9]+(_[0-9]+)+$' | sort -t_ -k1.2,1n -k2,2n -k3,3n -k4,4n | tail -1)"
+TC_LAST_RELEASE="$(git tag --list 'v*' | grep -E '^v[0-9]+(_[0-9]+)+[a-z]?$' | sort -t_ -k1.2,1n -k2,2n -k3,3n -k4,4n | tail -1)"
 export TC_LAST_RELEASE
 
 if [ -z "$TC_LAST_RELEASE" ]; then echo "gates: no release tag found" >&2; exit 2; fi
