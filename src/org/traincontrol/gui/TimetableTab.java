@@ -21,7 +21,7 @@ import org.traincontrol.util.I18n;
 public final class TimetableTab
 {
     /** What the tab asks of the main window; its widgets and last state stay on `TrainControlUI` (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession autonomySession();
@@ -37,7 +37,7 @@ public final class TimetableTab
     }
     private final TrainControlUI ui;
 
-    TimetableTab(TrainControlUI ui)
+    public TimetableTab(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -46,7 +46,7 @@ public final class TimetableTab
      * Where a timetable entry starts or ends, as the timetable shows it: by the name it was written with where the railway cannot run it,
      * so an entry through a page left out of autonomy is listed like any other.
      */
-    String timetableStop(TimetablePath path, boolean start)
+    public String timetableStop(TimetablePath path, boolean start)
     {
         if (path.isRunnable()) return this.ui.stationLabel(start ? path.getStart() : path.getEnd());
 

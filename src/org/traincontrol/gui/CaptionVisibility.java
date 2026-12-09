@@ -10,11 +10,11 @@ import org.traincontrol.gui.util.CoalescedWorker;
  *
  * The answer, the flags and the ask stay on `TrainControlUI`; this holds the machine that drives them.
  */
-final class CaptionVisibility
+public final class CaptionVisibility
 {
     private final TrainControlUI ui;
 
-    CaptionVisibility(TrainControlUI ui)
+    public CaptionVisibility(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -28,7 +28,7 @@ final class CaptionVisibility
      * `synchronized` on the `Layout`, once per captioned square, and a loop on the event thread parked it on the
      * railway's monitor for the length of a dispatch (the same fix, for the same reason, as `refreshCoveredTrack`).
      */
-    void refreshCaptionVisibility()
+    public void refreshCaptionVisibility()
     {
         // Captured here, on the caller's thread, for the reason `refreshCoveredTrack` gives: both getters BUILD when there is nothing yet.
         // The session comes off the FIELD rather than the lazy getter, which parses every page and can raise a dialog.

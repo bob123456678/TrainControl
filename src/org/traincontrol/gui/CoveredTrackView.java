@@ -12,11 +12,11 @@ import org.traincontrol.gui.util.SettledQuestion;
  * thread (OB-192), coalesced so the last ask always lands, with a bounded wait for them to have landed.  The marks, the
  * flags and the pool stay on `TrainControlUI`; the ask and the loop are `CoalescedWorker`'s.
  */
-final class CoveredTrackView extends SettledQuestion
+public final class CoveredTrackView extends SettledQuestion
 {
     private final TrainControlUI ui;
 
-    CoveredTrackView(TrainControlUI ui)
+    public CoveredTrackView(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -30,7 +30,7 @@ final class CoveredTrackView extends SettledQuestion
      *
      * @see #awaitSettled(long) for waiting until the answer has landed
      */
-    void refreshCoveredTrack()
+    public void refreshCoveredTrack()
     {
         // Captured here, on the caller's thread: both getters BUILD when there is nothing yet (`getAutoLayout()`
         // constructs a `Layout`, `getAutonomySession()` opens the setup off disk), and neither belongs on a worker;

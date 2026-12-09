@@ -24,10 +24,10 @@ import org.traincontrol.util.I18n;
  * go, which writes the setting or, while a run holds the setup, refuses and puts the tab back.  The controls are the
  * window's, reached through its accessors; every field stays on `TrainControlUI`.
  */
-final class AutonomySettingsTab
+public final class AutonomySettingsTab
 {
     /** What the Autonomy settings tab asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    interface Main
+    public interface Main
     {
         void applyAutoRouteListSelections();
         AutonomySession autonomySession();
@@ -41,7 +41,7 @@ final class AutonomySettingsTab
     }
     private final TrainControlUI ui;
 
-    AutonomySettingsTab(TrainControlUI ui)
+    public AutonomySettingsTab(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -49,7 +49,7 @@ final class AutonomySettingsTab
     /**
      * The route list, let go: arms the routes picked for autonomy, or puts the picks back when a run holds the setup.
      */
-    void autoRouteListMouseReleased(MouseEvent evt)
+    public void autoRouteListMouseReleased(MouseEvent evt)
     {
         if (TrainControlUI.onAGreyedControl(evt)) return;
 
@@ -76,7 +76,7 @@ final class AutonomySettingsTab
     /**
      * Activate Routes, let go: switches arming the picked routes on or off, unless a run holds the setup.
      */
-    void toggleSpecifiedRoutesMouseReleased(MouseEvent evt)
+    public void toggleSpecifiedRoutesMouseReleased(MouseEvent evt)
     {
         if (TrainControlUI.onAGreyedControl(evt)) return;
 
@@ -144,13 +144,13 @@ final class AutonomySettingsTab
     }
 
     /** The trains-at-once slider, let go. */
-    void maxActiveTrainsMouseReleased(MouseEvent evt)
+    public void maxActiveTrainsMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.maxActiveTrains(), Layout::setMaxActiveTrains);
     }
 
     /** The maximum latency slider, let go. */
-    void maximumLatencyMouseReleased(MouseEvent evt)
+    public void maximumLatencyMouseReleased(MouseEvent evt)
     {
         letGo(evt, () ->
         {
@@ -160,13 +160,13 @@ final class AutonomySettingsTab
     }
 
     /** The functions-on-departure box, let go. */
-    void turnOnFunctionsOnDepartureMouseReleased(MouseEvent evt)
+    public void turnOnFunctionsOnDepartureMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.turnOnFunctionsOnDeparture(), Layout::setTurnOnFunctionsOnDeparture);
     }
 
     /** The functions-off-on-arrival box, let go. */
-    void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
+    public void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.turnOffFunctionsOnArrival(), Layout::setTurnOffFunctionsOnArrival);
     }
@@ -174,7 +174,7 @@ final class AutonomySettingsTab
     /**
      * The atomic routes box, let go: switching it off is refused while the railway lacks the lengths that needs.
      */
-    void atomicRoutesMouseReleased(MouseEvent evt)
+    public void atomicRoutesMouseReleased(MouseEvent evt)
     {
         letGo(evt, () ->
         {
@@ -200,31 +200,31 @@ final class AutonomySettingsTab
     }
 
     /** The pre-arrival speed reduction slider, let go. */
-    void preArrivalSpeedReductionMouseReleased(MouseEvent evt)
+    public void preArrivalSpeedReductionMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.preArrivalSpeedReduction(), (auto, v) -> auto.setPreArrivalSpeedReduction(v / 100.0));
     }
 
     /** The default speed slider, let go. */
-    void defaultLocSpeedMouseReleased(MouseEvent evt)
+    public void defaultLocSpeedMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.defaultLocSpeed(), Layout::setDefaultLocSpeed);
     }
 
     /** The maximum delay slider, let go. */
-    void maxDelayMouseReleased(MouseEvent evt)
+    public void maxDelayMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.maxDelay(), Layout::setMaxDelay);
     }
 
     /** The inactive-minutes slider, let go. */
-    void maxLocInactiveSecondsMouseReleased(MouseEvent evt)
+    public void maxLocInactiveSecondsMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.maxLocInactiveSeconds(), (auto, v) -> auto.setMaxLocInactiveSeconds(v * 60));
     }
 
     /** The minimum delay slider, let go. */
-    void minDelayMouseReleased(MouseEvent evt)
+    public void minDelayMouseReleased(MouseEvent evt)
     {
         letGo(evt, ui.minDelay(), Layout::setMinDelay);
     }
@@ -232,7 +232,7 @@ final class AutonomySettingsTab
     /**
      * Two columns at one x on every row, so a caption widens its column, never one slider; one readout width (OB-547).
      */
-    void alignSliders(JPanel box, JComponent[] left, JComponent[] right)
+    public void alignSliders(JPanel box, JComponent[] left, JComponent[] right)
     {
         GroupLayout layout = (GroupLayout) box.getLayout();
         List<JComponent> numbers = new ArrayList<>();
@@ -265,7 +265,7 @@ final class AutonomySettingsTab
     /**
      * Loads all current settings into the UI
      */
-    void loadAutoLayoutSettings()
+    public void loadAutoLayoutSettings()
     {
         org.traincontrol.automation.Layout auto = this.ui.getModel().getAutoLayout();
 
@@ -317,7 +317,7 @@ final class AutonomySettingsTab
     }
 
     /** Puts the dropdown back to the rule in force with the flag held, so the listener stays quiet. */
-    void restoreRoutingLogicSelection()
+    public void restoreRoutingLogicSelection()
     {
         if (this.ui.algorithmType() == null || this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()) return;
 
@@ -347,7 +347,7 @@ final class AutonomySettingsTab
     }
 
     /** Fills in the routing dropdown (MT-226) without touching its layout: a GroupLayout.replace can stop the start. */
-    void mountRoutingLogic()
+    public void mountRoutingLogic()
     {
         final JComboBox<String> algorithmType = this.ui.algorithmType();
 
@@ -438,7 +438,7 @@ final class AutonomySettingsTab
     }
 
     /** Carries the pre-configuration routing choice across once, if the configuration has none; `live` may be null. */
-    void migrateStoredPathPreference(Layout live)
+    public void migrateStoredPathPreference(Layout live)
     {
         if (live == null) return;
 

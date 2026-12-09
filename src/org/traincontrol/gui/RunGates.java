@@ -65,7 +65,7 @@ public final class RunGates
      * Refuses to change the locomotive database while autonomy is running (MT-141), collected here so that a fifth
      * door is one call.  True when the caller must not proceed.
      */
-    static boolean refuseWhileAutonomyRunning(Main ui, Component source)
+    public static boolean refuseWhileAutonomyRunning(Main ui, Component source)
     {
         String why = whyAutonomyRunningRefuses(ui);
 
@@ -100,7 +100,7 @@ public final class RunGates
     }
 
     /** The same for a door that must wait for the run rather than edit (`WAIT_FOR_THE_TRAINS`). */
-    static boolean refuseUntilTheTrainsStop(Main ui, Component source)
+    public static boolean refuseUntilTheTrainsStop(Main ui, Component source)
     {
         return refuseWhileHeld(ui, source, null, WAIT_FOR_THE_TRAINS);
     }
@@ -163,7 +163,7 @@ public final class RunGates
      * can take a standing train off the railway, which the editor's Cancel would stand back over another.  Any thread;
      * true when the caller must not proceed.
      */
-    static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
+    public static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
     {
         if (!ui.anEditorIsOpenOrOnItsWay()) return false;
 

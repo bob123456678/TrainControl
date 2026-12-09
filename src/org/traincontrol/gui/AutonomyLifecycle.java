@@ -71,7 +71,7 @@ public final class AutonomyLifecycle
     }
     private final TrainControlUI ui;
 
-    AutonomyLifecycle(TrainControlUI ui)
+    public AutonomyLifecycle(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -127,7 +127,7 @@ public final class AutonomyLifecycle
     }
 
     /** Wires the Layout menu's additions and the Autonomy menu for every layout, and the page menus for a local one. */
-    void mountAutonomyControls()
+    public void mountAutonomyControls()
     {
         AutonomySession session = ui.getAutonomySession();
 
@@ -169,7 +169,7 @@ public final class AutonomyLifecycle
     }
 
     /** Shows or hides the tabs that only mean something with a valid autonomy layout loaded. */
-    void setAutonomyDependentTabs(boolean valid)
+    public void setAutonomyDependentTabs(boolean valid)
     {
         if (!valid)
         {
@@ -217,7 +217,7 @@ public final class AutonomyLifecycle
      * The panel for editing the live setup outside the editor (FR-129); null with no local setup or while an editor
      * holds it.
      */
-    AutonomyEditorPanel liveSetupPanel()
+    public AutonomyEditorPanel liveSetupPanel()
     {
         if (!ui.isLocalLayout()) return null;
 
@@ -287,7 +287,7 @@ public final class AutonomyLifecycle
      * The strip above the track diagram, made once and kept: a banner for what the user needs to know about autonomy,
      * and the controls for a running setup.  Built even when nothing is loaded, or an unloaded setup would say nothing.
      */
-    void ensureDiagramStrip()
+    public void ensureDiagramStrip()
     {
         if (ui.autonomyOverlayToggle != null) return;
 
@@ -337,7 +337,7 @@ public final class AutonomyLifecycle
     }
 
     /** The setup for the loaded layout, created on demand; null when the layout cannot hold one (no local folder). */
-    AutonomySession getAutonomySession()
+    public AutonomySession getAutonomySession()
     {
         if (ui.autonomySession != null) return ui.autonomySession;
 
@@ -508,7 +508,7 @@ public final class AutonomyLifecycle
         return true;
     }
 
-    void repairAutonomyLocomotive(String from, String to)
+    public void repairAutonomyLocomotive(String from, String to)
     {
         // The session already built, not the lazy getter, which would create a setup out of nothing and then save it.
         AutonomySession session = ui.autonomySession;
@@ -589,7 +589,7 @@ public final class AutonomyLifecycle
     }
 
     /** A route's new id into the setup's activation lists, open or on disk; the setup's folder if it kept the old id. */
-    List<String> repairAutonomyRoute(int from, int to)
+    public List<String> repairAutonomyRoute(int from, int to)
     {
         AutonomySession session = ui.autonomySession;
         String path = ui.localLayoutPath(), held = ui.heldLayoutFolder();
@@ -660,18 +660,18 @@ public final class AutonomyLifecycle
     }
 
     /** Forgets what earlier renames left, as a door's renames begin: it is said at its own door or not at all. */
-    void forgetUnrepaired()
+    public void forgetUnrepaired()
     {
         unrepaired.clear();
     }
 
     /** Says `said` (null: nothing) and `lines` over c, with the configurations renames left; Retry writes them again. */
-    void sayAfterRenames(Component c, String said, List<String> lines, String title)
+    public void sayAfterRenames(Component c, String said, List<String> lines, String title)
     {
         sayAfterRenames(c, said, lines, title, JOptionPane.INFORMATION_MESSAGE);
     }
     /** As above; `said` alone, with no repair left to say, shows with `type`'s icon. */
-    void sayAfterRenames(Component c, String said, List<String> lines, String title, int type)
+    public void sayAfterRenames(Component c, String said, List<String> lines, String title, int type)
     {
         String heading = title != null ? title : UIManager.getString("OptionPane.messageDialogTitle");
         // Only what this door takes: a repair left while the message is up is its own door's to say
@@ -733,7 +733,7 @@ public final class AutonomyLifecycle
         else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
     }
     /** Whether the autonomy setup can take a locomotive rename or deletion, asked before one is made (OB-537). */
-    boolean setupTakesLocomotiveEdits(Component c, boolean sync)
+    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
     {
         // While it cannot be written, a warning over c (worded for a sync) names it and why; for a held file or folder,
         // Retry asks again, Cancel refuses
@@ -797,7 +797,7 @@ public final class AutonomyLifecycle
             I18n.andJoined(quoted));
     }
     /** At exit, writes once more the setups renames left lacking; while one still lacks, asks Retry or Exit Anyway. */
-    void writeRenamesBeforeExit(Component c, boolean databaseSaved)
+    public void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
         // With the database unsaved, only log: the next start reads the old names, which the setups still have
         if (!databaseSaved)
@@ -878,7 +878,7 @@ public final class AutonomyLifecycle
     }
 
     /** Re-runs the checks and shows the result beside the overlay checkbox; cheap enough for every autonomy action. */
-    void refreshAutonomyFindings()
+    public void refreshAutonomyFindings()
     {
         if (ui.autonomyOverlayToggle == null) return;
 

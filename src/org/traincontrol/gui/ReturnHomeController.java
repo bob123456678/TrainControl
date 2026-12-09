@@ -32,7 +32,7 @@ public final class ReturnHomeController extends SettledQuestion
 {
     private final TrainControlUI ui;
     /** What Return Home asks of the main window; its widgets and the triage's fields it reads there itself (FR-259). */
-    interface Main
+    public interface Main
     {
         boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
@@ -54,7 +54,7 @@ public final class ReturnHomeController extends SettledQuestion
         String whyTheSetupCannotBeRead();
     }
 
-    ReturnHomeController(TrainControlUI ui)
+    public ReturnHomeController(TrainControlUI ui)
     {
         this.ui = ui;
     }
@@ -63,7 +63,7 @@ public final class ReturnHomeController extends SettledQuestion
      * Sends every locomotive back to the station it started on, from the button and both right-click menus.  Planning
      * and the run are off the EDT.
      */
-    void requestReturnToHome()
+    public void requestReturnToHome()
     {
         // As Start Autonomy: through the one gate (editor, setup per MT-263, power) every train-moving door uses
         if (this.ui.refusedToSendATrain(false)) return;
@@ -226,7 +226,7 @@ public final class ReturnHomeController extends SettledQuestion
      * Sets the return home button to match what the layout can do now.  Only the cheap half of the question is asked,
      * on a worker, not the event thread (OB-192).
      */
-    void refreshReturnHomeButton()
+    public void refreshReturnHomeButton()
     {
         // repaintAutoLocList can run while the window is still being built, before the buttons exist
         if (this.ui.returnHomeButton() == null) return;
@@ -371,7 +371,7 @@ public final class ReturnHomeController extends SettledQuestion
     }
 
     /** Why the trains cannot be put on their homes now, or null (FR-129): the one question behind the menu item. */
-    String whyTheTrainsCannotBePlacedAtTheirHomes()
+    public String whyTheTrainsCannotBePlacedAtTheirHomes()
     {
         String unavailable = this.ui.whyAutonomyIsUnavailable();
 
@@ -398,12 +398,12 @@ public final class ReturnHomeController extends SettledQuestion
 
     private JPopupMenu popup;
 
-    JPopupMenu popup()
+    public JPopupMenu popup()
     {
         return this.popup;
     }
 
-    void installMenu(javax.swing.JButton button)
+    public void installMenu(javax.swing.JButton button)
     {
         button.addMouseListener(OnMouse.pressed(e ->
         {
@@ -435,7 +435,7 @@ public final class ReturnHomeController extends SettledQuestion
     }
 
     /** Puts a turning mark on a button or takes it off; returns the timer turning it, or null.  One turning is kept. */
-    javax.swing.Timer turningMark(javax.swing.JButton button, javax.swing.Timer timer, boolean on, Runnable alsoRepaint)
+    public javax.swing.Timer turningMark(javax.swing.JButton button, javax.swing.Timer timer, boolean on, Runnable alsoRepaint)
     {
         if (!on)
         {
@@ -479,7 +479,7 @@ public final class ReturnHomeController extends SettledQuestion
     }
 
     /** Grays the Return Home button and says why (a stale reason is worse than none). */
-    void disable(String reason)
+    public void disable(String reason)
     {
         this.ui.returnHomeButton().setEnabled(false);
         tip(reason);
@@ -488,7 +488,7 @@ public final class ReturnHomeController extends SettledQuestion
     /** The plain sentence behind Return Home's tooltip, for Control+H's log line; null while it is offered. */
     private String reason;
 
-    String reason()
+    public String reason()
     {
         return this.reason;
     }

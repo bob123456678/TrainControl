@@ -194,7 +194,7 @@ public final class EditorWindows
     }
 
     /** A refusal `whyAutonomyEditorCannotOpen` handed back, as the sentence to show; an unreadable setup says why. */
-    String sayWhyAutonomyEditorCannotOpen(String why)
+    public String sayWhyAutonomyEditorCannotOpen(String why)
     {
         if ("autosetup.ui.errorSetupUnreadable".equals(why))
         {

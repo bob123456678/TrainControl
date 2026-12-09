@@ -472,7 +472,7 @@ public final class DiagramTrainKeys
      * Writes the turns the railway owes into the running configuration before a fold that leaves the railway during a
      * run (Stop Using Autonomy, another configuration chosen), as turns are otherwise written only while idle (OB-189).
      */
-    void writeTheTurnsOwed()
+    public void writeTheTurnsOwed()
     {
         if (ui.getModel() == null || !ui.getModel().hasAutoLayout()) return;
 

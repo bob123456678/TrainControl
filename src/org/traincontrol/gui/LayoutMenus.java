@@ -22,7 +22,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 
 /** The window's Layouts menu (guard, headings, pages, Recent Layouts, picture export), drawing settings, Debug menu. */
-final class LayoutMenus
+public final class LayoutMenus
 {
     private final TrainControlUI ui;
     /** What the Layouts menu asks of the main window; the widgets it reads on the window itself (FR-259). */
@@ -58,7 +58,7 @@ final class LayoutMenus
      * Grays the Layout menu while an editor has the diagram and offers the way back (OB-033): saving or rebuilding then
      * commits edits the editor has not saved.  Applied when the menu opens, when the answer is certainly current.
      */
-    void guardLayoutMenu()
+    public void guardLayoutMenu()
     {
         if (ui.layoutMenu() == null) return;
 
@@ -296,7 +296,7 @@ final class LayoutMenus
      * Layouts > Edit/Add Pages...: opens the layout editor as Edit does, or brings the open one forward (FR-146); the
      * page actions are the icons down its left side.  It stands in for the hidden Manage Pages menu.
      */
-    void mountManagePages()
+    public void mountManagePages()
     {
         if (ui.layoutMenu() == null || ui.modifyLocalLayoutMenu() == null || ui.managePagesItem != null) return;
 
@@ -332,7 +332,7 @@ final class LayoutMenus
     }
 
     /** Items are looked up, not counted, as everything above the headings moves. */
-    void mountLayoutHeadings()
+    public void mountLayoutHeadings()
     {
         if (ui.layoutMenu() == null || localHeading != null) return;
 
@@ -721,7 +721,7 @@ final class LayoutMenus
     /** The layouts it lists now, each opening one. */
     private final List<JMenuItem> recentItems = new ArrayList<>();
 
-    void mountRecentLayouts()
+    public void mountRecentLayouts()
     {
         if (ui.layoutMenu() == null || recentLayoutsMenu != null) return;
 
