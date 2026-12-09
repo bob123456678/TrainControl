@@ -731,6 +731,50 @@ public class testAutonomySetupInTheApp
     }
 
     /**
+     * A program's unsaved speed that the editor's rebuild built is no longer held: with a run holding the setup, the
+     * window's fold does not say the setup waits, and once free, it does not save and rebuild again.
+     *
+     * MUTATION: in `RunningLayoutSync.rebuildRunningLayoutFromSetup`, drop `programsWritesBuilt()`, and the held fold
+     * says the setup waits.
+     */
+    @Test(timeOut = 120000)
+    public void testAFoldAfterTheEditorsRebuildDoesNotSaveAgain() throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        int speed = setup.getDefaultLocSpeed();
+
+        try
+        {
+            setup.setDefaultLocSpeed(speed + 2);
+            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true, null));
+            Components.settle();
+            assertEquals(model.getAutoLayout().getDefaultLocSpeed(), speed + 2,
+                "precondition: the editor's rebuild did not build the speed");
+
+            flag("stagingFlowActive", true);
+            try
+            {
+                SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            }
+            finally
+            {
+                flag("stagingFlowActive", false);
+            }
+            assertFalse(ui.isSetupNewerThanTheRunningLayout(), "a fold held by a run says a setup already built waits");
+
+            Object railway = model.getAutoLayoutIfLoaded();
+            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            assertSame(model.getAutoLayoutIfLoaded(), railway, "a fold after the editor's rebuild saved and rebuilt");
+        }
+        finally
+        {
+            ui.setupNewerThanTheRailway(false);
+            setup.setDefaultLocSpeed(speed);
+            setup.save();
+        }
+    }
+
+    /**
      * Unload during a run, with a program's speed not saved: the program's save is refused, yet the fold still writes
      * where the run left the train, and the speed with it.
      *

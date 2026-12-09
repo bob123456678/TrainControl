@@ -99,6 +99,11 @@ public class AutonomySession
     {
         return programWrote;
     }
+    /** A rebuild of the railway from this setup built the program's writes too, so no fold need save them first. */
+    public void programsWritesBuilt()
+    {
+        programWrote = false;
+    }
 
     /** A page was renamed since these LayoutDiagrams were handed over: `captureFromLayout` refuses until `open`. */
     private boolean pagesStale = false;

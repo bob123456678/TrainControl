@@ -15982,14 +15982,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
-    /** Force End Autonomy (FR-330): asks; with the power on, OK sends Stop All, then the power off (OB-583). */
+    /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
     void forceEndAutonomy()
     {
-        final boolean powerOn = this.model.getPowerState();
-        if (JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
+        if (JOptionPane.showOptionDialog(this, I18n.t(this.model.getPowerState() ? "autosetup.ui.confirmForceEndPowerOn"
             : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) != 0 || !isAutonomyBusy()) return;
-        if (!powerOn)
+        if (!this.model.getPowerState())
         {
             forceEndTheRun();
             return;
@@ -16009,14 +16008,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /** Stops the run as Graceful Stop does and ends every journey at once; with the power on, only says why. */
+    /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
     {
         final Layout railway = this.model.getAutoLayoutIfLoaded();
         if (railway == null || !isAutonomyBusy()) return;
         if (this.model.getPowerState())
         {
-            JOptionPane.showMessageDialog(this, I18n.t("autosetup.ui.tooltipForceEndPowerOn"));
+            JOptionPane.showMessageDialog(this, I18n.t("autosetup.ui.errorForceEndPowerStayedOn"));
             return;
         }
         // Graceful Stop first, so its flag is up before any train is recorded and its worker gives Start back.
