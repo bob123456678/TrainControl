@@ -252,7 +252,7 @@ public class testTheRoutePlayButton
             .contains("routeListEditsRoutes()"), "the renderer no longer asks whether the list edits, so its button"
             + " does not follow the power");
 
-        assertTrue(SourceOf.declaration("    void RouteListMouseClicked(java.awt.event.MouseEvent evt)")
+        assertTrue(SourceOf.declaration("    public void RouteListMouseClicked(java.awt.event.MouseEvent evt)")
             .contains("routeListEditsRoutes()"), "the click no longer asks whether the list edits");
 
         assertTrue(SourceOf.declaration("private void RouteListMouseMoved(").contains("routeListEditsRoutes()"),

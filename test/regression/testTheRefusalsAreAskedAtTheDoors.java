@@ -61,7 +61,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     @Test
     public void testEveryPageEditCallsTheSharedRefusals() throws Exception
     {
-        for (String door : new String[] {"    void duplicateOrRenameCurrentLayout(", "    private void reorder("})
+        for (String door : new String[] {"    public void duplicateOrRenameCurrentLayout(", "    private void reorder("})
         {
             assertTrue(code(door).contains("refusedAsAPageEdit("), door.trim() + " does not ask the page edits' shared"
                 + " refusals before it writes");
@@ -77,7 +77,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     @Test
     public void testEveryPageDoorAsksWhoseFileTheNameIs() throws Exception
     {
-        for (String door : new String[] {"    void duplicateOrRenameCurrentLayout(", "    void combineLinkedPages(",
+        for (String door : new String[] {"    public void duplicateOrRenameCurrentLayout(", "    public void combineLinkedPages(",
             "private void duplicateLayoutMenuItemActionPerformed("})
         {
             String body = SourceOf.declaration(door);
@@ -127,7 +127,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         // The first four doors.
         {"private void executeTimetableActionPerformed(", GATE,
             "a timetable starts trains, and an editor holds the diagram they would run on"},
-        {"    void requestReturnToHome(", GATE,
+        {" \n    public void requestReturnToHome(", GATE,
             "Return Home is a timetable by another name and starts trains the same way"},
         {"private void switchCSLayoutMenuItemActionPerformed(", SETUP + "|" + EDITOR,
             "it replaces the whole diagram - during a run the capture is skipped BECAUSE trains are "
@@ -138,9 +138,9 @@ public class testTheRefusalsAreAskedAtTheDoors
             "a recent layout swaps the layout folder, as Open Layout does (FR-145)"},
         {"private void mountRestoreFromBackup(", SETUP + "|" + EDITOR,
             "Restore from Backup replaces the layout folder and the data, then closes TrainControl (FR-124)"},
-        {"    void initializeLocalLayoutMenuItemActionPerformed(", SETUP + "|" + EDITOR,
+        {"    public void initializeLocalLayoutMenuItemActionPerformed(", SETUP + "|" + EDITOR,
             "Create New Layout switches the layout folder, syncs with the Central Station and resets autonomy (RSA13-B2); under an open editor it switched first and was refused at the sync"},
-        {"    void downloadCSLayoutMenuItemActionPerformed(", EDITOR,
+        {"    public void downloadCSLayoutMenuItemActionPerformed(", EDITOR,
             "Download Central Station Layout switches the layout to the downloaded folder, under an open editor as well"},
         {"    private void downloadAndOpen(", EDITOR,
             "the downloaded copy is opened after the fetch, which runs behind a spinner; asked again then"},
@@ -170,7 +170,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             + " editor"},
 
         // Grayed or emptied for an editor on its way as well as one open: the gate every sending door asks.
-        {"    void guardLayoutMenu()", "anEditorIsOpenOrOnItsWay()",
+        {"    public void guardLayoutMenu()", "anEditorIsOpenOrOnItsWay()",
             "the Layout menu's saves and rebuilds commit work an editor has not saved"},
         {"    private static PathOptions gatherPathOptions(", "anEditorIsOpenOrOnItsWay()",
             "the right-click menu gathers on a worker, so it can be built between Edit and the editor showing"},
@@ -199,7 +199,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             "deleting a page the running railway or an open editor is using"},
         {"    private boolean refusedAsAPageEdit(", SETUP + "|" + EDITOR,
             "renaming, duplicating, adding and moving pages move what the setup and the editor both point at"},
-        {"    void combineLinkedPages(", SETUP + "|" + EDITOR,
+        {"    public void combineLinkedPages(", SETUP + "|" + EDITOR,
             "combining rewrites several pages into one"},
         // Not Add Route or Edit Route: routes are not the setup (Adam: "Allow the route editor while the autonomy editor
         // is open, since the other order already works").
@@ -208,10 +208,10 @@ public class testTheRefusalsAreAskedAtTheDoors
         {"    boolean writeNameAndAddress(Component source, Locomotive l,", AUTONOMY,
             "renaming or re-addressing a locomotive rewrites the database; the Locomotive Settings window's Save asks"
             + " here, at the write, as a run can begin while the window is open (MT-141)"},
-        {"    static void open(TrainControlUI ui, Component source)", AUTONOMY,
+        {"    public static void open(TrainControlUI ui, Component source)", AUTONOMY,
             "Import from CSV adds, merges and re-addresses locomotives (FR-049); asked again after its question, as a"
             + " run can begin behind it"},
-        {"    boolean setupTakesLocomotiveEdits(Component c, boolean sync)",
+        {"    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)",
             AUTONOMY + "|refuseALinkOrSyncWhileEditorOpen(",
             "a layout folder held since the start is read again here, a reload no run or open editor may have under it"},
         // Not the excluded-page label (`openAutonomyEditorIfItCan`): opening with an editor already open is not refused
@@ -452,9 +452,9 @@ public class testTheRefusalsAreAskedAtTheDoors
         // guarded call is added elsewhere.
         final String[][] doors =
         {
-            {"    boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)", "the diagram's placement"},
-            {"    boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)", "the diagram's take-off"},
-            {"    static java.util.Set<String> putTheTrainsBack(org.traincontrol.automation.Layout built,"
+            {"    public boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)", "the diagram's placement"},
+            {"    public boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)", "the diagram's take-off"},
+            {" \n    public static java.util.Set<String> putTheTrainsBack(org.traincontrol.automation.Layout built,"
                 + "\n        java.util.Map<String, String[]> standing, java.util.function.Consumer<String> log,"
                 + "\n        java.util.Set<String> placementsJustEdited)", "the rebuild's put-back"},
         };
@@ -652,7 +652,7 @@ public class testTheRefusalsAreAskedAtTheDoors
     @Test
     public void testTheDoorsCarryTheStopsCountedWhereTheyChose() throws Exception
     {
-        String home = code("    void requestReturnToHome(");
+        String home = code(" \n    public void requestReturnToHome(");
 
         assertTrue(home.contains(".executeTimetable(stopsAtPress, gracefulAtPress, "),
             "Return Home runs its plan with the stops counted"

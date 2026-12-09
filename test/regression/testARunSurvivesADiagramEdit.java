@@ -140,7 +140,7 @@ public class testARunSurvivesADiagramEdit
     @Test
     public void testTheWindowCallsThemInThatOrder() throws Exception
     {
-        String body = SourceOf.declaration("    void duplicateOrRenameCurrentLayout(");
+        String body = SourceOf.declaration("    public void duplicateOrRenameCurrentLayout(");
 
         int captured = body.indexOf("captureRunningLayout();");
         int renamed = body.indexOf("renameOrDuplicate(");

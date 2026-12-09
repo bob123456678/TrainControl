@@ -103,7 +103,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     {
         for (String[] door : new String[][] {
             {"private void executeTimetableActionPerformed(", "this.executeTimetable.setEnabled(false);", "Execute Timetable"},
-            {"    void requestReturnToHome()", "loadReturnToHomeTimetable(", "Return Home"}})
+            {" \n    public void requestReturnToHome()", "loadReturnToHomeTimetable(", "Return Home"}})
         {
             String body = code(door[0]);
 

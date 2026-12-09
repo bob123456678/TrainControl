@@ -61,7 +61,7 @@ public class testNoTwoShortcutsShareAKey
 
         HANDLERS.put(MAIN, new String[][] {
             {null, "public static final class KeyShortcuts"},
-            {null, "    boolean locomotiveGestureOnDiagram("}});
+            {null, "    public boolean locomotiveGestureOnDiagram("}});
     }
 
     /**

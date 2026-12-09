@@ -416,7 +416,7 @@ public class testErrorsStopTheSetupRunning
     @Test
     public void testTheStripIsNotTheScrollPanesColumnHeader() throws Exception
     {
-        String ui = SourceOf.plain(SourceOf.declaration("    void ensureDiagramStrip()"));
+        String ui = SourceOf.plain(SourceOf.declaration("    public void ensureDiagramStrip()"));
 
         int from = ui.indexOf("autonomyDiagramStrip = new JPanel");
 

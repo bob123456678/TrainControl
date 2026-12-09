@@ -618,7 +618,7 @@ public class testLocomotiveIdentityPropagates
     @Test
     public void testTheWindowRepairsTheSetupOnDiskWithNoSession() throws Exception
     {
-        String method = withoutComments(SourceOf.declaration("    void repairAutonomyLocomotive("));
+        String method = withoutComments(SourceOf.declaration("    public void repairAutonomyLocomotive("));
 
         assertTrue(method.contains("repairLocomotiveOnDisk"),
             "repairAutonomyLocomotive does not repair the setup on disk when no session is built, so "
@@ -696,7 +696,7 @@ public class testLocomotiveIdentityPropagates
         // The CSV import renames in `apply`; its door, after `apply`, is where the follow-up the other doors do must be
         String csvApply = withoutComments(SourceOf.declaration(
             "    public Result apply(ViewListener model, Plan plan, Map<Row, Choice> choices)"));
-        String csvDoor = withoutComments(SourceOf.declaration("    static void open(TrainControlUI ui, Component source)"));
+        String csvDoor = withoutComments(SourceOf.declaration("    public static void open(TrainControlUI ui, Component source)"));
 
         assertTrue(csvApply.contains("model.renameLoc("), "the CSV import's Merge and Replace are no longer the third renameLoc call");
 
