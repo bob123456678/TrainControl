@@ -19,13 +19,13 @@ import org.traincontrol.base.Route;
  * This holds only what to animate.  Checks and repaints are on the event thread; the notices come from the route's
  * thread and are only posted.  Nothing here takes the railway's monitor.
  */
-final class RouteRunningMarks
+public final class RouteRunningMarks
 {
     /** The width of the mark, which is also its height. */
     private static final int SIZE = 14;
 
     /** What a cell gives up on the text's side of the play strip while its route runs, so the name stops short of the mark. */
-    static final int SLOT = SIZE + 6;
+    public static final int SLOT = SIZE + 6;
 
     /** The frame, `LoadingSpinner`'s, so the marks turn at one rate. */
     private static final int FRAME_MS = 60;
@@ -46,14 +46,14 @@ final class RouteRunningMarks
      * @param list the route list, which is repainted as the mark turns
      * @param routeNamed the route of a name, or null
      */
-    RouteRunningMarks(Supplier<? extends JComponent> list, Function<String, Route> routeNamed)
+    public RouteRunningMarks(Supplier<? extends JComponent> list, Function<String, Route> routeNamed)
     {
         this.list = list;
         this.routeNamed = routeNamed;
     }
 
     /** A route has begun running.  May be called from the route's thread. */
-    void started(String name)
+    public void started(String name)
     {
         if (name == null) return;
 
@@ -67,7 +67,7 @@ final class RouteRunningMarks
      * the event thread, since a route started again before this call is executing once more and its mark would be left
      * still.
      */
-    void finished(String name)
+    public void finished(String name)
     {
         if (name == null) return;
 
@@ -77,7 +77,7 @@ final class RouteRunningMarks
     /**
      * @return whether the mark is being animated - true only while a route that was announced still runs
      */
-    boolean isTurning()
+    public boolean isTurning()
     {
         return timer != null && timer.isRunning();
     }
@@ -88,7 +88,7 @@ final class RouteRunningMarks
      * @param g where the cell is painted
      * @param strip the play strip of that cell (`TrainControlUI.routePlayButtonBox`)
      */
-    void paint(Graphics2D g, Rectangle strip)
+    public void paint(Graphics2D g, Rectangle strip)
     {
         arc.paintIcon(null, g, strip.x - SLOT + (SLOT - SIZE) / 2, strip.y + (strip.height - SIZE) / 2);
     }

@@ -16,7 +16,7 @@ import org.traincontrol.util.I18n;
 public class RouteContextMenu extends PopupMenuTrigger
 {    
     /** What the menu asks of the main window: the route list, whose actions it offers (FR-259). */
-    interface Main
+    public interface Main
     {
         RouteListPanel routeListPanel();
     }

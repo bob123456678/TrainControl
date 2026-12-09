@@ -105,7 +105,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** What the editor asks of the main window (FR-259). */
-    interface Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         void repaintLayout();
@@ -661,13 +661,13 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** Follows Change Route ID, so this window still knows its route (OB-577). */
-    void routeRenumbered(int from, int to)
+    public void routeRenumbered(int from, int to)
     {
         if (loadedId != null && loadedId == from) loadedId = to;
     }
 
     /** Follows a delete, so Save offers a new route rather than the one that takes the id next (OB-580). */
-    void routeDeleted(int id)
+    public void routeDeleted(int id)
     {
         if (loadedId != null && loadedId == id) loadedId = null;
     }

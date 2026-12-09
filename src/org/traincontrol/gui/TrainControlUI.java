@@ -15871,13 +15871,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** A three-quarter circle that turns a step each frame (FR-077). */
-    static final class TurningArc implements javax.swing.Icon
+    public static final class TurningArc implements javax.swing.Icon
     {
         private final int size;
         private final java.awt.Color color;
         private int angle;
 
-        TurningArc(int size)
+        public TurningArc(int size)
         {
             this(size, new java.awt.Color(90, 90, 90));
         }
@@ -15888,7 +15888,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.color = color;
         }
 
-        void advance()
+        public void advance()
         {
             this.angle = (this.angle + 330) % 360;
         }
