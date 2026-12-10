@@ -68,9 +68,15 @@ public class LayoutDiagramComponent
             this.fileWords = Arrays.asList(fileWords);
         }
 
-        public List<String> getFileWords()
+        /** The type a file word names, or null for a word no type has. */
+        public static componentType ofFileWord(String word)
         {
-            return java.util.Collections.unmodifiableList(fileWords);
+            for (componentType type : values())
+            {
+                if (type.fileWords.contains(word)) return type;
+            }
+
+            return null;
         }
     };
         
@@ -825,24 +831,6 @@ public class LayoutDiagramComponent
         this.originalTyp = typ;
     }
 
-    /**
-     * The type the parser reads `typ` as, or null when no parser has said.
-     */
-    private componentType getComponentTypeOf(String typ)
-    {
-        return typeOfFileWord == null ? null : typeOfFileWord.apply(typ);
-    }
-
-    /**
-     * How to turn a file word back into a type - supplied by the parser, which owns that mapping.
-     */
-    private static java.util.function.Function<String, componentType> typeOfFileWord;
-
-    public static void setFileWordMapping(java.util.function.Function<String, componentType> mapping)
-    {
-        typeOfFileWord = mapping;
-    }
-
     public void setUnmodelledKeys(Map<String, String> keys)
     {
         if (keys == null || keys.isEmpty())
@@ -905,7 +893,7 @@ public class LayoutDiagramComponent
         
         // .typ: the file's own word while the type is unchanged (several words name one type), decided before the
         // rotation, which only means something beside its word.
-        String writtenTyp = originalTyp != null && getComponentTypeOf(originalTyp) == this.type
+        String writtenTyp = originalTyp != null && componentType.ofFileWord(originalTyp) == this.type
             ? originalTyp : getTypeString(this.type);
 
         if (this.type != componentType.TEXT)

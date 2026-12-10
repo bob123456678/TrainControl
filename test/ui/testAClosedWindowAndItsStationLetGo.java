@@ -206,14 +206,14 @@ public class testAClosedWindowAndItsStationLetGo
      * A window opened over a connected station stops pinging it when it closes: its ping timer neither keeps the closed
      * window nor, after the station's shutdown, reopens the port with a new listener (OB-590).
      *
-     * MUTATION: in `TrainControlUI.dispose`, drop `pinging.cancel()`, and this fails.
+     * MUTATION: in `TrainControlUI.dispose`, drop `pinging.cancel()`, or have `CS2File.parseLayout` hand the squares a
+     * static mapping over itself again (OB-591), and this fails.
      */
     @Test
     public void testAClosedWindowStopsPingingItsStation() throws Exception
     {
         LayoutSandbox sandbox = null;
         MarklinControlStation station = null;
-        MarklinControlStation next = null;
         TrainControlUI[] window = new TrainControlUI[1];
 
         try
@@ -260,9 +260,6 @@ public class testAClosedWindowAndItsStationLetGo
 
             if (named("cs2-can-listener") != null) leftBehind.add("a ping after the shutdown started a new listener");
 
-            // The station started last stays reachable through a static of the diagram's squares until another starts
-            next = TestStation.simulated();
-
             // The window's watch for a silent station holds it for its first CAN_MONITOR_DELAY seconds
             if (!Components.waitFor(() ->
             {
@@ -280,7 +277,6 @@ public class testAClosedWindowAndItsStationLetGo
         {
             if (window[0] != null) SwingUtilities.invokeAndWait(window[0]::dispose);
             if (station != null) station.shutdown();
-            if (next != null) next.shutdown();
             if (sandbox != null) sandbox.close();
         }
     }
