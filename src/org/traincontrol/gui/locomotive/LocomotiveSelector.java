@@ -11,6 +11,7 @@ import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -25,7 +26,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     // initializer that throws leaves the class unusable.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     private final ViewListener model;
@@ -46,7 +47,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         this.parent = ui;
 
         initComponents();
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
     }
     
     /**

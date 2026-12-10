@@ -18,6 +18,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
 
 /**
@@ -52,7 +53,7 @@ public final class AutonomySettingsTab
      */
     public void autoRouteListMouseReleased(MouseEvent evt)
     {
-        if (TrainControlUI.onAGreyedControl(evt)) return;
+        if (ControlHints.onAGreyedControl(evt)) return;
 
         SwingUtilities.invokeLater(() ->
             {
@@ -79,7 +80,7 @@ public final class AutonomySettingsTab
      */
     public void toggleSpecifiedRoutesMouseReleased(MouseEvent evt)
     {
-        if (TrainControlUI.onAGreyedControl(evt)) return;
+        if (ControlHints.onAGreyedControl(evt)) return;
 
         SwingUtilities.invokeLater(() ->
             {
@@ -107,7 +108,7 @@ public final class AutonomySettingsTab
      */
     private void letGo(MouseEvent evt, Setting setting)
     {
-        if (TrainControlUI.onAGreyedControl(evt))
+        if (ControlHints.onAGreyedControl(evt))
         {
             loadAutoLayoutSettings();
             return;
@@ -306,13 +307,13 @@ public final class AutonomySettingsTab
 
         if (at < 0 || at >= TrainControlUI.ROUTING_ORDER.length)
         {
-            TrainControlUI.setToolTipAtRest(this.ui.algorithmType(), general);
+            ControlHints.setToolTipAtRest(this.ui.algorithmType(), general);
 
             return;
         }
 
         // HTML so the two paragraphs wrap.
-        TrainControlUI.setToolTipAtRest(this.ui.algorithmType(), "<html><p width=\"420\">" + general + "<br><br>"
+        ControlHints.setToolTipAtRest(this.ui.algorithmType(), "<html><p width=\"420\">" + general + "<br><br>"
             + I18n.t("autolayout.ui.tooltip.pathPreference" + TrainControlUI.ROUTING_ORDER[at].name())
             + "</p></html>");
     }

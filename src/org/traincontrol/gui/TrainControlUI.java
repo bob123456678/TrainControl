@@ -192,14 +192,18 @@ import org.traincontrol.gui.route.RouteContextMenu;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.gui.route.RouteRunningMarks;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.app.AboutPanel;
 import org.traincontrol.gui.app.BackupAction;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.DragToScroll;
 import org.traincontrol.gui.util.FallbackFonts;
-import org.traincontrol.gui.layout.LoadingSpinner;
+import org.traincontrol.gui.widgets.LoadingSpinner;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.gui.widgets.QuickFileChooser;
@@ -208,6 +212,7 @@ import org.traincontrol.gui.app.StartupSplash;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
 import org.json.JSONObject;
@@ -704,182 +709,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private long lastCapturedAccessoryCommandTime;
     private static final int CAPTURE_COMMAND_THROTTLE = 5000;
     
-    // Text strings
-    public static final Object[] YES_NO_OPTS = {
-        I18n.t("ui.yes"), // localized Yes
-        I18n.t("ui.no")   // localized No
-    };
-    
-    public static final Object[] OK_CANCEL_OPTS = {
-        I18n.t("ui.ok"),
-        I18n.t("ui.cancel")
-    };
-        
-    /** The dots per inch an unscaled display has: 120 dpi is a scale of 1.25 and 144 dpi 1.5. */
-    private static final int REFERENCE_DPI = 96;
-
-    /**
-     * The interface scale, or empty to take it from the display (`dpi / 96`), because FlatLaf's own automatic answer
-     * depends on what touched AWT first.  "1.25" forces the larger interface, "1" the smaller; on Java 9 and later
-     * either is on top of Java's own scale.
-     */
-    public static final String UI_SCALE = "";
-
-    /** Whether the menu bar is drawn INSIDE the window title bar, FlatLaf-style; false gives the plain bar. */
-    public static final boolean MENUS_IN_THE_TITLE_BAR = true;
-
-    /** The smallest menu font: the window's main text is 14, and FlatLaf's own menu font is 12 at a scale of 1. */
-    public static final int MENU_FONT_MIN = 14;
-
-    /**
-     * The scale for this many dpi: the UI_SCALE override if set, else dpi / 96, or 1 where the display reports none or
-     * Java 9 and later scale the window on Windows, where any more is drawn on top of Java's (FR-236).  Elsewhere the
-     * dpi is not the display's scale (points on a Mac), so dpi / 96 stays.
-     */
-    private static String uiScaleFor(int dpi, boolean javaScales, boolean windows)
-    {
-        return !UI_SCALE.isEmpty() ? UI_SCALE
-            : String.valueOf(dpi > 0 && !(javaScales && windows) ? dpi / (double) REFERENCE_DPI : 1.0);
-    }
-
-    /**
-     * Installs the application's look and feel, idempotently.  A method because `MarklinControlStation.init` with
-     * `showUI` false (the test suite) builds no window, and every dialog a test opened would be drawn in Metal.
-     */
-    public static void installLookAndFeel()
-    {
-        // Already installed is done: re-installing mid-session would replace the UIManager defaults under open windows.
-        if (UIManager.getLookAndFeel() instanceof FlatLightLaf) return;
-
-        // A headless JVM has no screen and the query below throws there; this also keeps a static initializer safe.
-        if (java.awt.GraphicsEnvironment.isHeadless()) return;
-
-        // The scale is asked of the display: FlatLaf caches one scale per process and its automatic answer depends on
-        // AWT state (1.25 or 1.0 on a 120-dpi display, by what ran first). 96 dpi is the unscaled baseline.
-        // "tc.dpi" is the tests' way to a display of another scale.
-        int dpi = Integer.getInteger("tc.dpi", Toolkit.getDefaultToolkit().getScreenResolution());
-
-        // A system property, not a UI default, because FlatLaf reads it while installing; UI_SCALE overrides.
-        System.setProperty("flatlaf.uiScale", uiScaleFor(dpi, com.formdev.flatlaf.util.UIScale.isSystemScalingEnabled(),
-            com.formdev.flatlaf.util.SystemInfo.isWindows));
-
-        // BEFORE setup(): FlatLaf reads these when it installs itself, and the window decorations are decided once.
-        if (!MENUS_IN_THE_TITLE_BAR)
-        {
-            System.setProperty("flatlaf.useWindowDecorations", "false");
-            System.setProperty("flatlaf.menuBarEmbedded", "false");
-        }
-
-        FlatLightLaf.setup();
-        UIManager.put("OptionPaneUI", org.traincontrol.gui.widgets.WrappingOptionPaneUI.class.getName());
-        FallbackFonts.install();
-        //FlatIntelliJLaf.setup();
-
-        // Also as a UI default: a re-installed look and feel consults this key, not the system properties above.
-        UIManager.put("TitlePane.menuBarEmbedded", MENUS_IN_THE_TITLE_BAR);
-
-        // Makes tabs narrower
-        UIManager.put("TabbedPane.tabWidthMode", "compact");
-        UIManager.put("TabbedPane.tabInsets", new Insets(8, 8, 8, 8));
-
-        enlargeTheMenus();
-
-        // After setup(): installing a look and feel resets its defaults (OB-318).
-        swingSpeaksOurLanguage();
-    }
-
-    /**
-     * Swing's own words (popups, file chooser) from TrainControl's bundles, in the window's language (OB-318); Swing
-     * has none for Danish, Dutch or Polish.  Developer defaults outrank the look and feel's.
-     */
-    static void swingSpeaksOurLanguage()
-    {
-        String[][] words =
-        {
-            {"OptionPane.messageDialogTitle", "swing.optionPane.messageTitle"},
-            {"OptionPane.inputDialogTitle", "swing.optionPane.inputTitle"},
-            {"OptionPane.titleText", "swing.optionPane.selectTitle"},
-            {"FileChooser.openButtonText", "swing.fileChooser.open"},
-            {"FileChooser.saveButtonText", "swing.fileChooser.save"},
-            {"FileChooser.updateButtonText", "swing.fileChooser.update"},
-            {"FileChooser.helpButtonText", "swing.fileChooser.help"},
-            {"FileChooser.openDialogTitleText", "swing.fileChooser.openTitle"},
-            {"FileChooser.saveDialogTitleText", "swing.fileChooser.saveTitle"},
-            {"FileChooser.lookInLabelText", "swing.fileChooser.lookIn"},
-            {"FileChooser.saveInLabelText", "swing.fileChooser.saveIn"},
-            {"FileChooser.fileNameLabelText", "swing.fileChooser.fileName"},
-            {"FileChooser.folderNameLabelText", "swing.fileChooser.folderName"},
-            {"FileChooser.filesOfTypeLabelText", "swing.fileChooser.filesOfType"},
-            {"FileChooser.acceptAllFileFilterText", "swing.fileChooser.allFiles"},
-            {"FileChooser.upFolderToolTipText", "swing.fileChooser.upFolder"},
-            {"FileChooser.homeFolderToolTipText", "swing.fileChooser.homeFolder"},
-            {"FileChooser.newFolderToolTipText", "swing.fileChooser.newFolderTip"},
-            {"FileChooser.listViewButtonToolTipText", "swing.fileChooser.listTip"},
-            {"FileChooser.detailsViewButtonToolTipText", "swing.fileChooser.detailsTip"},
-            {"FileChooser.openButtonToolTipText", "swing.fileChooser.openTip"},
-            {"FileChooser.saveButtonToolTipText", "swing.fileChooser.saveTip"},
-            {"FileChooser.cancelButtonToolTipText", "swing.fileChooser.cancelTip"},
-            {"FileChooser.directoryOpenButtonText", "swing.fileChooser.openFolder"},
-            {"FileChooser.directoryOpenButtonToolTipText", "swing.fileChooser.openFolderTip"},
-            {"FileChooser.fileNameHeaderText", "swing.fileChooser.nameHeader"},
-            {"FileChooser.fileSizeHeaderText", "swing.fileChooser.sizeHeader"},
-            {"FileChooser.fileTypeHeaderText", "swing.fileChooser.typeHeader"},
-            {"FileChooser.fileDateHeaderText", "swing.fileChooser.dateHeader"},
-            {"FileChooser.fileAttrHeaderText", "swing.fileChooser.attributesHeader"},
-            {"FileChooser.viewMenuLabelText", "swing.fileChooser.view"},
-            {"FileChooser.refreshActionLabelText", "swing.fileChooser.refresh"},
-            {"FileChooser.newFolderActionLabelText", "swing.fileChooser.newFolder"},
-            {"FileChooser.listViewActionLabelText", "swing.fileChooser.list"},
-            {"FileChooser.detailsViewActionLabelText", "swing.fileChooser.details"},
-            // Words shown only when a folder is made or renamed; the first chooser made reads the two names once.
-            {"FileChooser.win32.newFolder", "swing.fileChooser.newFolderName"},
-            {"FileChooser.win32.newFolder.subsequent", "swing.fileChooser.newFolderNameNext"},
-            {"FileChooser.other.newFolder", "swing.fileChooser.newFolderName"},
-            {"FileChooser.other.newFolder.subsequent", "swing.fileChooser.newFolderNameNext"},
-            {"FileChooser.newFolderErrorText", "swing.fileChooser.newFolderError"},
-            {"FileChooser.newFolderParentDoesntExistTitleText", "swing.fileChooser.newFolderNoParentTitle"},
-            {"FileChooser.newFolderParentDoesntExistText", "swing.fileChooser.newFolderNoParent"},
-            {"FileChooser.renameErrorTitleText", "swing.fileChooser.renameErrorTitle"},
-            {"FileChooser.renameErrorText", "swing.fileChooser.renameError"},
-            {"FileChooser.renameErrorFileExistsText", "swing.fileChooser.renameErrorExists"}
-        };
-
-        for (String[] word : words) UIManager.put(word[0], I18n.t(word[1]));
-
-        UIManager.put("OptionPane.okButtonText", I18n.t("ui.ok"));
-        UIManager.put("OptionPane.cancelButtonText", I18n.t("ui.cancel"));
-        UIManager.put("OptionPane.yesButtonText", I18n.t("ui.yes"));
-        UIManager.put("OptionPane.noButtonText", I18n.t("ui.no"));
-        UIManager.put("FileChooser.cancelButtonText", I18n.t("ui.cancel"));
-    }
-
-    /** Raises every menu class's font to `MENU_FONT_MIN`; a larger one (15 at a scale of 1.25) stays. */
-    private static void enlargeTheMenus()
-    {
-        String[] keys =
-        {
-            "Menu.font", "MenuBar.font", "MenuItem.font",
-            "CheckBoxMenuItem.font", "RadioButtonMenuItem.font", "PopupMenu.font",
-            "Menu.acceleratorFont", "MenuItem.acceleratorFont", "CheckBoxMenuItem.acceleratorFont",
-            "RadioButtonMenuItem.acceleratorFont"
-        };
-
-        for (String key : keys)
-        {
-            Font was = UIManager.getFont(key);
-
-            if (was != null && was.getSize() < MENU_FONT_MIN)
-            {
-                UIManager.put(key, new javax.swing.plaf.FontUIResource(was.deriveFont((float) MENU_FONT_MIN)));
-            }
-        }
-    }
-
     public TrainControlUI()
     {
         // `PositionAwareJFrame`'s static initializer installs the look and feel before the root pane is created.
         initComponents();
-        applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
         // A click on the name opens the chooser, with a locomotive or without (MT-1133).
         this.ActiveLocLabel.setCursor(HandPointer.cursor());
 
@@ -909,7 +743,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // Wrapped where a line will not hold them (FR-112): the generated block sets the tooltips and Swing draws one
         // on a single line.  Before the hand-built items join the bar; they wrap their own.
-        AutonomyEditorPanel.wrapTheTooltips(this.mainMenuBar);
+        TooltipText.wrapTheTooltips(this.mainMenuBar);
 
         arrangeMainMenus();
 
@@ -2161,7 +1995,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         autonomyTopMenu.setEnabled(autonomyMenuIsUsable());
 
         autonomyTopMenu.setToolTipText(
-            AutonomyEditorPanel.wrapped(whyAutonomyIsUnavailable()));
+            TooltipText.wrapped(whyAutonomyIsUnavailable()));
     }
 
     /** The autonomy session's life, and the menu and controls mounted around it. */
@@ -3039,50 +2873,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         arrowsDrawnForARun = running;
 
         SwingUtilities.invokeLater(this::refreshStaticAutonomyLayer);
-    }
-
-    /** The window icon's sizes, in pixels: the title bar and taskbar at each Windows scale pick the nearest. */
-    static final int[] WINDOW_ICON_SIZES = {16, 20, 24, 32, 40, 48, 64, 256};
-    private static List<Image> windowIcons;
-
-    /** The window icon at each size, area-averaged once from the 256-pixel art: a title bar shrinks it jagged. */
-    static synchronized List<Image> windowIcons(URL icon)
-    {
-        if (windowIcons != null) return windowIcons;
-        Image art = new ImageIcon(icon).getImage();
-        windowIcons = new ArrayList<>();
-        for (int size : WINDOW_ICON_SIZES)
-        {
-            windowIcons.add(size == art.getWidth(null) ? art : ImageUtil.toTransparentBufferedImage(
-                new ImageIcon(art.getScaledInstance(size, size, Image.SCALE_SMOOTH)).getImage()));
-        }
-        return windowIcons;
-    }
-
-    /**
-     * Puts the application's icon on a window (OB-124); a dialog does not reliably inherit its owner's icon.  On Java 9
-     * and later it is the list of sizes; Java 8 keeps the one picture, drawn as ever.
-     */
-    public static void applyWindowIcon(Window window)
-    {
-        if (window == null) return;
-        try
-        {
-            URL icon = TrainControlUI.class.getResource("resources/locicon.png");
-            if (icon == null) return;
-            if (System.getProperty("java.specification.version").indexOf('.') < 0)
-            {
-                window.setIconImages(windowIcons(icon));
-            }
-            else
-            {
-                window.setIconImage(Toolkit.getDefaultToolkit().getImage(icon));
-            }
-        }
-        catch (RuntimeException e)
-        {
-            // Cosmetic: a missing icon must not stop the window opening.
-        }
     }
 
     public final StationCaptionText stationCaptions = new StationCaptionText(this);
@@ -4212,21 +4002,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Shows a shortcut table row's keys on a menu item without binding them: the table alone acts on keys. */
     public static void showShortcut(JMenuItem item, String row)
     {
-        showShortcut(item, KeyShortcuts.named(row).stroke());
-    }
-
-    /**
-     * Shows these keys on a menu item, bound to nothing: the window's own key handling acts on them.  Hide Hover
-     * Tooltips takes them off while the menu is open ({@link HoverTooltips}).
-     */
-    public static void showShortcut(JMenuItem item, KeyStroke keys)
-    {
-        item.setAccelerator(keys);
-
-        // Looked up before the binding the look and feel makes for an accelerator, which would act a second time.
-        item.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(keys, "none");
-
-        item.setToolTipText(null);
+        ControlHints.showShortcut(item, KeyShortcuts.named(row).stroke());
     }
 
     /** Whether a sync, or a functions or lights command, is working: the items it would collide with wait. */
@@ -4270,7 +4046,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         String tip = whyKey != null ? whyKey : tipKey;
 
-        item.setToolTipText(tip == null ? null : AutonomyEditorPanel.wrappedIfLong(I18n.t(tip)));
+        item.setToolTipText(tip == null ? null : TooltipText.wrappedIfLong(I18n.t(tip)));
     }
 
     /** Help: the two guides; the update check, Download Update when found, and the releases; About. */
@@ -5667,8 +5443,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                YES_NO_OPTS,
-                YES_NO_OPTS[unread.isEmpty() ? 0 : 1]
+                WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[unread.isEmpty() ? 0 : 1]
             );
 
             proceed = (dialogResult == JOptionPane.YES_OPTION);
@@ -13776,8 +13552,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     JOptionPane.YES_NO_OPTION,
                     JOptionPane.WARNING_MESSAGE,
                     null,
-                    YES_NO_OPTS,
-                    YES_NO_OPTS[1]
+                    WrappingOptionPaneUI.YES_NO_OPTS,
+                    WrappingOptionPaneUI.YES_NO_OPTS[1]
                 );
                 
                 // Anything but Yes (Escape, the close box) keeps the application open with trains at speed.
@@ -14154,33 +13930,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_SpeedSliderDragged
     
     /**
-     * Validates that a component's value is an integer
-     */
-    public static void validateInt(java.awt.event.KeyEvent evt, boolean hex)
-    {
-        JTextField field = (JTextField) evt.getSource();
-        
-        try
-        {
-            int addr = Integer.parseInt(field.getText());
-            
-            if (addr < 0)
-            {
-                field.setText(field.getText().replaceAll("[^0-9]", ""));    
-            }
-        }
-        catch (Exception e)
-        {            
-            if (field.getText() != null)
-            {
-                String candidate = field.getText().replaceAll("[^0-9" + (hex ? "A-Fa-fx" : "") + "]", "");
-
-                if (!candidate.equals(field.getText())) field.setText(candidate);
-            }
-        }
-    }
-    
-    /**
      * Validates that a component's value is simple string
      */
     public static void validateLayoutName(java.awt.event.KeyEvent evt)
@@ -14192,20 +13941,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             String candidate = field.getText().replaceAll("[^0-9a-zA-Z_\\. \\-]", "");
 
             if (!candidate.equals(field.getText())) field.setText(candidate);
-        }
-    }
-    
-    /**
-     * Validates that a component's value is an integer
-     */
-    public static void limitLength(java.awt.event.KeyEvent evt, int maxLength)
-    {
-        JTextField field = (JTextField) evt.getSource();
-        
-        // Trim if needed
-        if (field.getText() != null && field.getText().length() > maxLength)
-        {
-            field.setText(field.getText().substring(0, maxLength));
         }
     }
 
@@ -14413,9 +14148,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No: Enter must not start a read that takes minutes
-                YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
             if (dialogResult != JOptionPane.YES_OPTION) return;
@@ -15489,11 +15224,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         String why = I18n.t(RunGates.NO_EDITS_WHILE_RUNNING);
 
-        greyWhileTheTrainsRun(this.toggleSpecifiedRoutes, busy, why);
+        ControlHints.greyWhileTheTrainsRun(this.toggleSpecifiedRoutes, busy, why);
 
         if (this.autoRouteList != null)
         {
-            greyWhileTheTrainsRun(this.autoRouteList, busy, why);
+            ControlHints.greyWhileTheTrainsRun(this.autoRouteList, busy, why);
 
             // and at rest, offered only with Activate Routes on
             if (!busy)
@@ -15530,10 +15265,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.maxActiveTrains, this.maximumLatency, this.atomicRoutes, this.turnOffFunctionsOnArrival,
             this.turnOnFunctionsOnDeparture, this.algorithmType, this.timetableCapture})
         {
-            greyWhileTheTrainsRun(waits, busy, why);
+            ControlHints.greyWhileTheTrainsRun(waits, busy, why);
         }
 
-        greyWhileTheTrainsRun(this.executeTimetable, busy, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+        ControlHints.greyWhileTheTrainsRun(this.executeTimetable, busy, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
     }
 
     /**
@@ -15551,65 +15286,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return this.isAutonomyBusy() || this.handSendsUnderWay.get() > 0
             || (this.gracefulStop != null && this.gracefulStop.isEnabled());
-    }
-
-    /** Client property: a grayed control's tooltip at rest, and whether `greyWhileTheTrainsRun` grayed it. */
-    private static final String TOOLTIP_AT_REST = "TrainControl.tooltipAtRest";
-
-    /**
-     * Grays one control while the trains run, saying why, or gives it back.  Takes back only what it grayed: a refresh
-     * between Execute Timetable's press and its run being counted must not re-enable it.
-     */
-    private static void greyWhileTheTrainsRun(javax.swing.JComponent control, boolean busy, String why)
-    {
-        if (control == null) return;
-
-        Object[] atRest = (Object[]) control.getClientProperty(TOOLTIP_AT_REST);
-
-        if (busy)
-        {
-            if (atRest == null)
-            {
-                atRest = new Object[] {control.getToolTipText(), Boolean.FALSE};
-
-                control.putClientProperty(TOOLTIP_AT_REST, atRest);
-            }
-
-            // Only what differs: this runs on every sensor event.
-            if (!why.equals(control.getToolTipText())) control.setToolTipText(why);
-
-            if (control.isEnabled())
-            {
-                atRest[1] = Boolean.TRUE;
-
-                control.setEnabled(false);
-            }
-        }
-        else if (atRest != null)
-        {
-            control.putClientProperty(TOOLTIP_AT_REST, null);
-            control.setToolTipText((String) atRest[0]);
-
-            if (Boolean.TRUE.equals(atRest[1])) control.setEnabled(true);
-        }
-    }
-
-    /** Sets a control's own tooltip, or the one it gets back while grayed (a load can set it mid-run). */
-    public static void setToolTipAtRest(javax.swing.JComponent control, String text)
-    {
-        Object[] atRest = (Object[]) control.getClientProperty(TOOLTIP_AT_REST);
-
-        if (atRest != null) atRest[0] = text;
-        else control.setToolTipText(text);
-    }
-
-    /**
-     * Whether a click landed on a grayed control: a grayed Swing control still tells its mouse listeners.  `evt` may be
-     * null.
-     */
-    public static boolean onAGreyedControl(java.awt.event.MouseEvent evt)
-    {
-        return evt != null && evt.getComponent() != null && !evt.getComponent().isEnabled();
     }
 
     /**
@@ -15760,8 +15436,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         askedByKey(() ->
         {
             if (JOptionPane.showOptionDialog(dialogParent(), I18n.t("autolayout.ui.confirmReturnToHome"),
-                I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, YES_NO_OPTS,
-                YES_NO_OPTS[1]) == 0) requestReturnToHome();
+                I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0) requestReturnToHome();
         });
     }
 
@@ -16034,7 +15710,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
             : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.WARNING_MESSAGE, null, OK_CANCEL_OPTS, OK_CANCEL_OPTS[1]) == 0 && isAutonomyBusy();
+            JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS, WrappingOptionPaneUI.OK_CANCEL_OPTS[1]) == 0
+            && isAutonomyBusy();
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
@@ -16075,8 +15752,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                YES_NO_OPTS,
-                YES_NO_OPTS[0]
+                WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[0]
             );
 
             if (javax.swing.SwingUtilities.isEventDispatchThread())
@@ -16399,7 +16076,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             names = I18n.f("autolayout.ui.routeNamesAndMore", names, running.size() - ROUTES_NAMED);
         }
 
-        return AutonomyEditorPanel.wrappedAt(I18n.f(running.size() == 1
+        return TooltipText.wrappedAt(I18n.f(running.size() == 1
             ? "autolayout.ui.errorWaitForTheRouteToFinish" : "autolayout.ui.errorWaitForTheRoutesToFinish", names),
             ROUTE_REFUSAL_WIDTH);
     }
@@ -16578,7 +16255,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             public void keyReleased(KeyEvent evt)
             {
                 TrainControlUI.validateLayoutName(evt); 
-                TrainControlUI.limitLength(evt, 40);
+                TypedText.limitLength(evt, 40);
             }
         });
 
@@ -16593,8 +16270,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE,
             null,
-            OK_CANCEL_OPTS,
-            OK_CANCEL_OPTS[0] // default selection
+            WrappingOptionPaneUI.OK_CANCEL_OPTS,
+            WrappingOptionPaneUI.OK_CANCEL_OPTS[0] // default selection
         );
         
         if (result == JOptionPane.OK_OPTION && textField.getText() != null && textField.getText().trim().length() > 0)
@@ -16836,9 +16513,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No - this deletes a whole track diagram page.
-                YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
             if (dialogResult == JOptionPane.YES_OPTION)
@@ -18382,7 +18059,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             options[0]);
         JDialog dialog = pane.createDialog(owner, title);
 
-        applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
         if (onTop) dialog.setAlwaysOnTop(true);
         dialog.setVisible(true);
         dialog.dispose();

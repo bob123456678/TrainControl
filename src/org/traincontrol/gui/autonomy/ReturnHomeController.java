@@ -19,6 +19,7 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.SettledQuestion;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
@@ -362,7 +363,7 @@ public final class ReturnHomeController extends SettledQuestion
         JMenuItem place = new JMenuItem(I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes));
 
         place.setEnabled(why == null);
-        place.setToolTipText(AutonomyEditorPanel.wrapped(why == null
+        place.setToolTipText(TooltipText.wrapped(why == null
             ? I18n.f("autosetup.ui.tipPlaceEveryTrainAtHome", homes) : why));
         place.addActionListener(e -> placeEveryTrainAtItsHome());
 
@@ -498,7 +499,7 @@ public final class ReturnHomeController extends SettledQuestion
     private void tip(String why)
     {
         this.reason = why;
-        this.ui.returnHomeButton().setToolTipText(AutonomyEditorPanel.wrapped(why != null ? why
+        this.ui.returnHomeButton().setToolTipText(TooltipText.wrapped(why != null ? why
             : I18n.t("ui.main.tooltip.returnHome")));
     }
 

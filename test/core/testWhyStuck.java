@@ -136,7 +136,7 @@ public class testWhyStuck
         int whole = new javax.swing.JLabel("<html>" + html + "</html>").getPreferredSize().width;
         int alone = new javax.swing.JLabel("<html>" + rows + "</html>").getPreferredSize().width;
 
-        assertTrue(whole <= Math.max(alone, 2 * org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.TOOLTIP_WIDTH),
+        assertTrue(whole <= Math.max(alone, 2 * org.traincontrol.gui.util.TooltipText.TOOLTIP_WIDTH),
             "autonomy's refusal makes the answer " + whole + " pixels wide, where its table is " + alone + ": " + html);
     }
 

@@ -30,7 +30,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -1376,7 +1376,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
     private static Answering.Answer yes()
     {
-        return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+        return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
     }
 
     private static Function<String, Answering.Answer> no()
@@ -1386,7 +1386,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
     private static Answering.Answer noAnswer()
     {
-        return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1]));
+        return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]));
     }
 
     private static Function<String, Answering.Answer> choosing(final String name)

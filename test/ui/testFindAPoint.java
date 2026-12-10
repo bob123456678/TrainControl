@@ -741,7 +741,7 @@ public class testFindAPoint
      * its sentence; the menu binds the key to nothing, so Control+F runs Find a Point once, through the editor's key
      * handler, which still opens the prompt.
      *
-     * MUTATION: drop the "none" binding in `TrainControlUI.showShortcut`, and the menu bar clicks the item on Control+F.
+     * MUTATION: drop the "none" binding in `ControlHints.showShortcut`, and the menu bar clicks the item on Control+F.
      */
     @Test
     public void testTheItemShowsTheKeyAndBindsNothing() throws Exception

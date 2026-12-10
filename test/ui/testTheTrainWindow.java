@@ -25,6 +25,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.AskingWindows;
@@ -1586,7 +1587,7 @@ public class testTheTrainWindow
 
         javax.swing.JFrame shown = Components.onTheEventThread(() ->
         {
-            TrainControlUI.installLookAndFeel();
+            ApplicationLook.installLookAndFeel();
 
             javax.swing.JFrame out = new javax.swing.JFrame();
 

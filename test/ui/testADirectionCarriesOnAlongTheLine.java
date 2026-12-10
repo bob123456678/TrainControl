@@ -22,8 +22,8 @@ import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -341,7 +341,7 @@ public class testADirectionCarriesOnAlongTheLine
     private static Answering answering(java.util.function.Consumer<javax.swing.JDialog> look, String button)
     {
         Answering answering = Answering.start(message -> Answering.press(button == null
-            ? String.valueOf(TrainControlUI.YES_NO_OPTS[1]) : button));
+            ? String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]) : button));
 
         return look == null ? answering : answering.looking(look);
     }

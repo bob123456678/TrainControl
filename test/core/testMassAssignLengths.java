@@ -748,8 +748,8 @@ public class testMassAssignLengths
                 count), "the item does not carry the number of stations with a maximum");
 
             final String title = item.getText();
-            final String no = String.valueOf(org.traincontrol.gui.TrainControlUI.YES_NO_OPTS[1]);
-            final String yes = String.valueOf(org.traincontrol.gui.TrainControlUI.YES_NO_OPTS[0]);
+            final String no = String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[1]);
+            final String yes = String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[0]);
 
             javax.swing.SwingUtilities.invokeLater(item::doClick);
 
@@ -908,7 +908,8 @@ public class testMassAssignLengths
 
             javax.swing.SwingUtilities.invokeLater(clear::doClick);
 
-            answer(awaitDialogTitled(title), String.valueOf(org.traincontrol.gui.TrainControlUI.YES_NO_OPTS[0]));
+            answer(awaitDialogTitled(title),
+                String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             awaitNoDialogTitled(title);
 
@@ -1052,7 +1053,8 @@ public class testMassAssignLengths
 
             javax.swing.SwingUtilities.invokeLater(box::doClick);
 
-            answer(awaitDialogTitled(question), String.valueOf(org.traincontrol.gui.TrainControlUI.YES_NO_OPTS[0]));
+            answer(awaitDialogTitled(question),
+                String.valueOf(org.traincontrol.gui.widgets.WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             awaitNoDialogTitled(question);
 

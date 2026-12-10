@@ -29,7 +29,7 @@ import javax.swing.WindowConstants;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
 import org.traincontrol.base.RenameProposals.Row;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
@@ -64,7 +64,7 @@ public final class SyncDifferencesWindow
     private SyncDifferencesWindow(Window owner, RenameProposals proposals, List<Row> rows)
     {
         this.dialog = new JDialog(owner, I18n.t("sync.ui.title"), JDialog.ModalityType.APPLICATION_MODAL);
-        TrainControlUI.applyWindowIcon(this.dialog);
+        ApplicationLook.applyWindowIcon(this.dialog);
         this.proposals = proposals;
         // A linked heading sets every row it can to its answer, as a row's own pick would
         this.table = new ChoiceTable(

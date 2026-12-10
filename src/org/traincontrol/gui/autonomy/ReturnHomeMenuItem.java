@@ -4,7 +4,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JComponent;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -53,7 +53,7 @@ public final class ReturnHomeMenuItem
         if (!offered)
         {
             // WRAPPED, as Start's item beside it is: the setup's sentence runs to two hundred characters.
-            menuItem.setToolTipText(broken != null ? AutonomyEditorPanel.wrapped(broken) : ui.isAutonomyBusy()
+            menuItem.setToolTipText(broken != null ? TooltipText.wrapped(broken) : ui.isAutonomyBusy()
                 ? ui.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null)
                 : ui.whyReturnHomeIsNotOffered());
         }

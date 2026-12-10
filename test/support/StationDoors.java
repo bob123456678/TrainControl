@@ -34,7 +34,7 @@ public final class StationDoors
     {
         return Components.onTheEventThread(() ->
         {
-            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
 
             final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, page, () -> { });
 

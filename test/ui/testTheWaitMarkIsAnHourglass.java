@@ -10,7 +10,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.layout.LoadingSpinner;
+import org.traincontrol.gui.widgets.LoadingSpinner;
 import support.Display;
 import support.Reflect;
 import support.SourceOf;
@@ -32,7 +32,7 @@ public class testTheWaitMarkIsAnHourglass
     {
         if (!java.awt.GraphicsEnvironment.isHeadless())
         {
-            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
         }
     }
     /** Frames in one drain-and-turn cycle - LoadingSpinner draws two of them per loop: asked of the spinner. */
@@ -596,7 +596,7 @@ public class testTheWaitMarkIsAnHourglass
                 says = true;
             }
 
-            if (c instanceof org.traincontrol.gui.layout.LoadingSpinner)
+            if (c instanceof org.traincontrol.gui.widgets.LoadingSpinner)
             {
                 spins = true;
             }

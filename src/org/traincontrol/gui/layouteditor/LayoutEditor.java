@@ -75,6 +75,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.Preference;
@@ -85,6 +86,8 @@ import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.layout.StationCaption;
@@ -764,7 +767,7 @@ public class LayoutEditor extends PositionAwareJFrame
     public LayoutEditor(LayoutDiagram l, int size, TrainControlUI ui, int pageIndex)
     {
         initComponents();
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         // Bold 12 like every other button; the designer drew these at 11.
         UiStyle.button(saveButton);
@@ -2954,7 +2957,7 @@ public class LayoutEditor extends PositionAwareJFrame
         showGridCheckbox.setFont(this.showTextCheckbox.getFont());
         showGridCheckbox.setFocusable(false);
         showGridCheckbox.setOpaque(false);
-        showGridCheckbox.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("layout.ui.tooltipGrid")));
+        showGridCheckbox.setToolTipText(TooltipText.wrapped(I18n.t("layout.ui.tooltipGrid")));
 
         showGridCheckbox.addActionListener(e -> setShowGrid(showGridCheckbox.isSelected()));
 
@@ -3642,8 +3645,8 @@ public class LayoutEditor extends PositionAwareJFrame
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
-                TrainControlUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
+                WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
             );
 
             if (confirmation == JOptionPane.YES_OPTION)
@@ -4014,8 +4017,8 @@ public class LayoutEditor extends PositionAwareJFrame
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
-                TrainControlUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something
+                WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something
             );
 
             if (result != JOptionPane.YES_OPTION) return false;
@@ -4042,8 +4045,8 @@ public class LayoutEditor extends PositionAwareJFrame
             JOptionPane.YES_NO_OPTION,
             JOptionPane.PLAIN_MESSAGE,
             null,
-            TrainControlUI.YES_NO_OPTS,
-            TrainControlUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
+            WrappingOptionPaneUI.YES_NO_OPTS,
+            WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
         );
 
         return result == JOptionPane.YES_OPTION;
@@ -4570,7 +4573,7 @@ public class LayoutEditor extends PositionAwareJFrame
         findPointItem.addActionListener(e -> findAPoint());
 
         // The key the editor's key handler acts on, shown and not bound again; the tooltip keeps its sentence.
-        TrainControlUI.showShortcut(findPointItem, FIND_A_POINT_KEY);
+        ControlHints.showShortcut(findPointItem, FIND_A_POINT_KEY);
         findPointItem.setToolTipText(I18n.t("layout.ui.tooltipFindAPoint"));
 
         menu.add(findPointItem);
@@ -4935,13 +4938,13 @@ public class LayoutEditor extends PositionAwareJFrame
         {
             autonomyModeButton.setEnabled(false);
             autonomyModeButton.setToolTipText(
-                AutonomyEditorPanel.wrapped(I18n.t("layout.ui.hintNoAutonomyToEdit")));
+                TooltipText.wrapped(I18n.t("layout.ui.hintNoAutonomyToEdit")));
         }
         else if (parent.aRunHoldsTheSetup())
         {
             autonomyModeButton.setEnabled(false);
             autonomyModeButton.setToolTipText(
-                AutonomyEditorPanel.wrapped(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING)));
+                TooltipText.wrapped(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING)));
         }
 
         return column;

@@ -35,13 +35,14 @@ public class testANewerJavaKeepsWhatJava8Had
      * it is 1, so 125% is drawn at 125% and not at about 156%.  On a Mac or Linux the dpi is not the display's scale,
      * so Java 9 and later keep 3.1.0's dpi / 96 there.
      *
-     * MUTATION: `!javaScales` for `!(javaScales && windows)` in `TrainControlUI.uiScaleFor`, and a Mac's scale changes.
+     * MUTATION: `!javaScales` for `!(javaScales && windows)` in `ApplicationLook.uiScaleFor`, and a Mac's scale
+     * changes.
      */
     @Test(timeOut = 60000)
     public void testTheWindowIsScaledOnceOnEveryJava() throws Exception
     {
-        java.lang.reflect.Method scale = Reflect.method(org.traincontrol.gui.TrainControlUI.class, "uiScaleFor",
-            int.class, boolean.class, boolean.class);
+        java.lang.reflect.Method scale = Reflect.method(org.traincontrol.gui.widgets.ApplicationLook.class,
+            "uiScaleFor", int.class, boolean.class, boolean.class);
 
         int[] dpis = {96, 120, 144, 0};
         String[] display = {"1.0", "1.25", "1.5", "1.0"};

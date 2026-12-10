@@ -34,10 +34,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
@@ -423,7 +423,7 @@ final class LocomotivePicker extends JPanel
         laidOut();
         fitTitle(title);
         dialog = new JDialog(owner, title, blocks);
-        TrainControlUI.applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
         dialog.getContentPane().add(this, BorderLayout.CENTER);
         JPanel south = buttons(dialog, prefix, () -> answer(okAnswer()), extra);
         // Tab from the list reaches the first shortcut, else the extra button, else OK
@@ -473,7 +473,7 @@ final class LocomotivePicker extends JPanel
     static List<String> several(Window owner, String prefix, String title, String explain, List<String> offered)
     {
         JDialog dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
-        TrainControlUI.applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
         DefaultListModel<String> model = new DefaultListModel<>();
         JList<String> names = new JList<>(model);
         JTextField typed = new JTextField(12);

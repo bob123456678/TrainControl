@@ -98,8 +98,8 @@ public class testEveryWindowWearsTheApplicationsLook
             try
             {
                 java.lang.reflect.Method states =
-                    Reflect.method(org.traincontrol.gui.TrainControlUI.class, "uiScaleFor", int.class, boolean.class,
-                        boolean.class);
+                    Reflect.method(org.traincontrol.gui.widgets.ApplicationLook.class, "uiScaleFor", int.class,
+                        boolean.class, boolean.class);
 
                 expected = Double.parseDouble((String) states.invoke(null,
                     java.awt.Toolkit.getDefaultToolkit().getScreenResolution(),
@@ -108,7 +108,7 @@ public class testEveryWindowWearsTheApplicationsLook
             }
             catch (ReflectiveOperationException e)
             {
-                throw new AssertionError("org.traincontrol.gui.TrainControlUI.uiScaleFor is not there to be asked: " + e, e);
+                throw new AssertionError("org.traincontrol.gui.widgets.ApplicationLook.uiScaleFor is not there to be asked: " + e, e);
             }
 
             assertEquals(com.formdev.flatlaf.util.UIScale.getUserScaleFactor(), (float) expected, 0.001f,
@@ -116,7 +116,7 @@ public class testEveryWindowWearsTheApplicationsLook
                 + " on a display that implies " + expected + ", so every font, inset and button padding "
                 + "in this window is the wrong size - and the wrongness depends on what ran first, which "
                 + "is why some test windows match the production app and others do not. "
-                + "`TrainControlUI.installLookAndFeel` states this scale; if it has stopped being "
+                + "`ApplicationLook.installLookAndFeel` states this scale; if it has stopped being "
                 + "stated, or UI_SCALE has been pinned to something else, this is where it shows");
 
             // ON A PLAIN DISPLAY THE CLAIM ABOVE IS TRUE EITHER WAY, so the symptom is asserted too: scaled fonts must
@@ -231,7 +231,7 @@ public class testEveryWindowWearsTheApplicationsLook
             "these tests stand up a Swing window of their own without installing the application's "
             + "look and feel, so what pops up is drawn in Metal - a different font and different "
             + "insets from the window the operator sees. Add "
-            + "`org.traincontrol.gui.TrainControlUI.installLookAndFeel()` before the window is built "
+            + "`org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel()` before the window is built "
             + "(Adam, 2026-09-11): " + bare);
     }
 

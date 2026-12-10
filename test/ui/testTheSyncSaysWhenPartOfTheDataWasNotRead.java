@@ -14,6 +14,7 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -281,7 +282,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     true));
                 assertTrue(answering.awaitAsked(before + 1, 30000), "nothing was asked");
                 assertEquals(answering.asked().get(before), no[0], "the question does not name the folder");
-                assertEquals(answering.questions().get(before).startsOn, String.valueOf(TrainControlUI.YES_NO_OPTS[1]),
+                assertEquals(answering.questions().get(before).startsOn,
+                    String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]),
                     "the question does not start on No");
                 Components.settle();
                 assertEquals(prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), folder, "No let the folder go");
@@ -512,7 +514,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
 
             org.traincontrol.marklin.MarklinLocomotive loc = rig.model.newDCCLocomotive("PS train", 1931);
-            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
             javax.swing.JFrame window = new javax.swing.JFrame();
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
@@ -696,7 +698,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     {
         SwingUtilities.invokeAndWait(ui::refreshAutonomyAnchor);
 
-        return org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(text).equals(
+        return org.traincontrol.gui.util.TooltipText.wrapped(text).equals(
             Components.onTheEventThread(autonomySlot(ui)::getToolTipText));
     }
 

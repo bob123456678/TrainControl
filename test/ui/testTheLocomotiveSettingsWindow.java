@@ -32,6 +32,7 @@ import org.traincontrol.gui.locomotive.CurrentKeyRow;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -1169,7 +1170,7 @@ public class testTheLocomotiveSettingsWindow
 
         javax.swing.JDialog elsewhere = Components.onTheEventThread(() ->
         {
-            TrainControlUI.installLookAndFeel();
+            ApplicationLook.installLookAndFeel();
 
             javax.swing.JDialog out = new javax.swing.JDialog(ui, "another window");
 

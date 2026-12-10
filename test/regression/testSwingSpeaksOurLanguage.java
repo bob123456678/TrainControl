@@ -9,7 +9,8 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Reflect;
 
@@ -50,6 +51,41 @@ public class testSwingSpeaksOurLanguage
         {"FileChooser.renameErrorFileExistsText", "swing.fileChooser.renameErrorExists"}};
 
     /**
+     * The popups' Yes, No, OK and Cancel are built as the look and feel is installed, in the start-up language: a first
+     * popup shown in German does not leave German buttons on every later popup.  It runs first in its class, before
+     * any popup; in a JVM that has shown one already it proves nothing.
+     *
+     * MUTATION: drop the use of `WrappingOptionPaneUI.YES_NO_OPTS` at the top of `installLookAndFeel`, and this fails.
+     */
+    @Test
+    public void testAFirstPopupInGermanLeavesThePopupsButtonsInOurLanguage() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+
+        ApplicationLook.installLookAndFeel();
+
+        Locale was = I18n.getLocale();
+        String yes = I18n.t("ui.yes");
+
+        try
+        {
+            I18n.setLocale(Locale.GERMAN);
+
+            assertNotEquals(I18n.t("ui.yes"), yes, "precondition: German's Yes is the one on show");
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> new javax.swing.JOptionPane("A first popup").getUI());
+        }
+        finally
+        {
+            I18n.setLocale(was);
+        }
+
+        assertEquals(WrappingOptionPaneUI.YES_NO_OPTS[0], I18n.t("ui.yes"), "the popups' Yes is the first popup's");
+        assertEquals(WrappingOptionPaneUI.OK_CANCEL_OPTS[1], I18n.t("ui.cancel"), "the popups' Cancel is the first"
+            + " popup's");
+    }
+
+    /**
      * In Danish, which Swing has no words for, a popup and a file chooser say TrainControl's Danish whatever language the
      * computer's is.
      *
@@ -60,7 +96,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         Locale was = I18n.getLocale();
 
@@ -99,7 +135,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         assertNotEquals(I18n.t("swing.fileChooser.openTip"), "Open selected file", "precondition: TrainControl's words"
             + " for the tooltip are Swing's, so this cannot tell whose are on show");
@@ -122,7 +158,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         Locale was = I18n.getLocale();
 
@@ -166,7 +202,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         final javax.swing.JFileChooser[] made = new javax.swing.JFileChooser[1];
 
@@ -265,7 +301,7 @@ public class testSwingSpeaksOurLanguage
 
             if (!java.nio.file.Files.isRegularFile(link)) throw new SkipException("no Windows shortcut could be made here");
 
-            TrainControlUI.installLookAndFeel();
+            ApplicationLook.installLookAndFeel();
 
             final java.io.File[] landed = new java.io.File[1];
 
@@ -299,7 +335,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         final String here = new java.io.File("src").getAbsolutePath();
 
@@ -330,7 +366,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         java.lang.reflect.Field counted = Reflect.field(org.traincontrol.gui.widgets.QuickFileChooser.class, "asked");
 
@@ -375,7 +411,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         Class<?> quick = org.traincontrol.gui.widgets.QuickFileChooser.class;
 
@@ -455,7 +491,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         final java.io.File file = new java.io.File("build.xml").getAbsoluteFile();
 
@@ -560,10 +596,10 @@ public class testSwingSpeaksOurLanguage
         return null;
     }
 
-    /** TrainControlUI.swingSpeaksOurLanguage, which is the window's. */
+    /** ApplicationLook.swingSpeaksOurLanguage, which is the window's. */
     private static void speak() throws Exception
     {
-        Reflect.method(TrainControlUI.class, "swingSpeaksOurLanguage").invoke(null);
+        Reflect.method(ApplicationLook.class, "swingSpeaksOurLanguage").invoke(null);
     }
 
     /** Deletes a folder and everything in it. */

@@ -15,6 +15,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -362,7 +363,7 @@ final class EditorMassAssign
     {
         JPanel panel = new JPanel(new BorderLayout(0, 6));
 
-        panel.add(new JLabel(AutonomyEditorPanel.wrapped(question)), BorderLayout.NORTH);
+        panel.add(new JLabel(TooltipText.wrapped(question)), BorderLayout.NORTH);
         panel.add(field, BorderLayout.CENTER);
 
         final Object[] answers = { I18n.t("ui.ok"), I18n.t("autosetup.ui.btnSkipOne"), I18n.t("ui.cancel") };

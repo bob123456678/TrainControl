@@ -21,6 +21,7 @@ import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.DetailsArea;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
@@ -474,9 +475,9 @@ public final class RouteListPanel
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No: Enter should not delete a route by accident.
-                TrainControlUI.YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
             
             if (dialogResult == JOptionPane.YES_OPTION)
@@ -671,8 +672,8 @@ public final class RouteListPanel
             JOptionPane.YES_NO_OPTION,
             JOptionPane.PLAIN_MESSAGE,
             null,
-            TrainControlUI.YES_NO_OPTS,
-            TrainControlUI.YES_NO_OPTS[0] // default selection
+            WrappingOptionPaneUI.YES_NO_OPTS,
+            WrappingOptionPaneUI.YES_NO_OPTS[0] // default selection
         );
 
         if (dialogResult == JOptionPane.YES_OPTION) executeRoute(route.getName());
@@ -880,8 +881,8 @@ public final class RouteListPanel
             : I18n.f("route.ui.confirmReplaceAllRoutes", existing);
 
         if (existing > 0 && JOptionPane.showOptionDialog(this.ui, replaces, I18n.t("route.ui.titleImportRoutes"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, TrainControlUI.YES_NO_OPTS,
-            TrainControlUI.YES_NO_OPTS[1])
+            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS,
+            WrappingOptionPaneUI.YES_NO_OPTS[1])
             != JOptionPane.YES_OPTION) return;
 
         // Held rather than thrown: the work half must not raise a dialog.
@@ -912,8 +913,8 @@ public final class RouteListPanel
         final boolean arm = !savedArmed.isEmpty() && JOptionPane.showOptionDialog(this.ui,
             DetailsArea.message(I18n.f("route.ui.confirmRearmImported", savedArmed.size()), savedArmed),
             I18n.t("route.ui.confirmRearmImportedTitle"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS,
-            TrainControlUI.YES_NO_OPTS[1])
+            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS,
+            WrappingOptionPaneUI.YES_NO_OPTS[1])
             == JOptionPane.YES_OPTION;
 
         final LayoutDiagram before = this.ui.shownDiagram();

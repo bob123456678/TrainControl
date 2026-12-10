@@ -19,6 +19,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
@@ -109,7 +110,7 @@ public class testCancelUndoesAutonomyEdits
             assertNotEquals(directions(fromDisk()), before, "precondition: the arrow did not reach the file, so the"
                 + " per-gesture save that hid it from Cancel did not run and this is not Adam's editor");
 
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             cancel(editor);
 
@@ -151,7 +152,7 @@ public class testCancelUndoesAutonomyEdits
         {
             click(editor, aSquareWithOneRoute());
 
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             cancel(editor);
 
@@ -201,7 +202,7 @@ public class testCancelUndoesAutonomyEdits
             assertTrue(cleared > 0, "precondition: the clear took nothing, so Cancel has nothing to put back");
             assertEquals(session.getStore().getTileLength(square), 0, "precondition: the clear left the length");
 
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             cancel(editor);
 
@@ -319,7 +320,7 @@ public class testCancelUndoesAutonomyEdits
                     + " did not get the length typed for the selection");
             }
 
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             cancel(editor);
 
@@ -363,7 +364,7 @@ public class testCancelUndoesAutonomyEdits
             assertFalse(before.isEmpty(), "precondition: no locomotive stands anywhere on the snapshot, so a bulk"
                 + " clear takes nothing and Cancel has nothing to put back");
 
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             clearAllPlacements(editor);
 
@@ -374,7 +375,7 @@ public class testCancelUndoesAutonomyEdits
             assertTrue(placements().isEmpty(), "precondition: the bulk clear left " + placements() + " on the setup,"
                 + " so there is nothing for Cancel to put back");
 
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
 
             cancel(editor);
 
@@ -422,7 +423,7 @@ public class testCancelUndoesAutonomyEdits
         {
             Map<String, String> before = placements();
             assertFalse(before.isEmpty(), "precondition: no locomotive stands anywhere on the snapshot");
-            answerer = Answerer.start(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            answerer = Answerer.start(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
             clearAllPlacements(editor);
             Components.drain(8);
             answerer.stop();

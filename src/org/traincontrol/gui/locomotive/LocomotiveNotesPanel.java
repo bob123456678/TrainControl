@@ -21,8 +21,8 @@ import javax.swing.text.DocumentFilter;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnTextEdit;
+import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
@@ -80,7 +80,7 @@ final class LocomotiveNotesPanel extends JPanel
             @Override
             public void keyReleased(KeyEvent e)
             {
-                TrainControlUI.limitLength(e, TrainControlUI.MAX_LOC_RAILWAY_NAME);
+                TypedText.limitLength(e, TrainControlUI.MAX_LOC_RAILWAY_NAME);
             }
         });
 
@@ -222,7 +222,7 @@ final class LocomotiveNotesPanel extends JPanel
     /** Four digits, typed or pasted; the whitespace around a paste ("1950" and a line break) is dropped first. */
     private static JTextField yearField()
     {
-        JTextField year = AutonomyEditorPanel.digitsOnlyField(null, 10, 4);
+        JTextField year = TypedText.digitsOnlyField(null, 10, 4);
         AbstractDocument document = (AbstractDocument) year.getDocument();
         DocumentFilter digits = document.getDocumentFilter();
 

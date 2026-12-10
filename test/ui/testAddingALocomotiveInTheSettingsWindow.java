@@ -434,7 +434,7 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         javax.swing.JLabel hint = SettingsWindow.part("settings.addressHint", javax.swing.JLabel.class);
 
         assertEquals(Components.onTheEventThread(hint::getToolTipText),
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(I18n.t("loc.ui.settingsAddressHint")),
+            org.traincontrol.gui.util.TooltipText.wrapped(I18n.t("loc.ui.settingsAddressHint")),
             "the address's (i) does not say how an address is typed");
     }
 

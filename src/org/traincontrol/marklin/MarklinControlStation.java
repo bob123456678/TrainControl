@@ -64,6 +64,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.locomotive.LocomotiveEditRule;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.LogPanel;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.file.UnreadableAnswerException;
 import org.traincontrol.base.udp.CANMessage;
@@ -5638,7 +5639,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // a missing icon must not stop the question (OB-124).
         try
         {
-            org.traincontrol.gui.TrainControlUI.applyWindowIcon(dialog);
+            org.traincontrol.gui.widgets.ApplicationLook.applyWindowIcon(dialog);
         }
         catch (RuntimeException noIcon)
         {
@@ -5691,7 +5692,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // otherwise get Metal dialogs.  Idempotent; on the event thread, as all of start-up's Swing (OB-445).
         if (!java.awt.GraphicsEnvironment.isHeadless()) onTheEventThread(() ->
         {
-            TrainControlUI.installLookAndFeel();
+            ApplicationLook.installLookAndFeel();
 
             return null;
         });

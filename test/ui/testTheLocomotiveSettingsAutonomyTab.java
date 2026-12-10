@@ -20,6 +20,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -743,7 +744,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final java.io.File file = configurationFile(configuration);
         final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
         final String line = refused(configuration);
-        final String yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
+        final String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
         model.newMFXLocomotive(doomed, 0xCE3);
 
         try
@@ -1219,7 +1220,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             final String confirm = I18n.t("autosetup.ui.confirmExitWithoutSaving");
             final java.util.List<String> asked;
             try (Answering answering = Answering.start(m -> m.contains(confirm)
-                ? Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0])) : Answering.pressAt(0)))
+                ? Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0])) : Answering.pressAt(0)))
             {
                 Components.onTheEventThread(() -> support.Reflect.method(LayoutEditor.class, "confirmExit").invoke(editor[0]));
                 Components.settle();
@@ -1634,7 +1635,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String was = "AU damaged was", name = "AU damaged renamed";
         final String why = I18n.f("autosetup.ui.fixUnreadable", second.getPath());
         final String start = renameWarning();
-        final String yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
+        final String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
         final int address = freeAddress(13000);
         final java.io.File csv = rows(name, address);
         final Locomotive loc = model.newMFXLocomotive(was, address);

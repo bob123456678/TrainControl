@@ -90,7 +90,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     public void testAShortTooltipIsNotPaddedToTheWrappingWidth() throws Exception
     {
         java.lang.reflect.Method wrapped =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "wrapped", String.class);
+            Reflect.method(org.traincontrol.gui.util.TooltipText.class, "wrapped", String.class);
 
         String reason = org.traincontrol.util.I18n.t("autolayout.errorCannotEditWhileRunning");
 
@@ -105,7 +105,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         String longer = String.valueOf(wrapped.invoke(null, sentence + "  " + sentence + "  " + sentence));
 
-        int width = (Integer) privateConstant(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "TOOLTIP_WIDTH");
+        int width = (Integer) privateConstant(org.traincontrol.gui.util.TooltipText.class, "TOOLTIP_WIDTH");
 
         assertTrue(longer.contains("width: " + width + "px"), "a tooltip three sentences long no longer wraps: " + longer);
     }

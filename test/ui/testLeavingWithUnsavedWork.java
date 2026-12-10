@@ -12,6 +12,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -243,7 +244,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         File refused = refuseTheSetupFile();
 
         try (Answering answering = Answering.start(pressing(I18n.t("autosetup.ui.confirmExitWithoutSaving"),
-            String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+            String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
         {
             callOnTheEditor(editor, "confirmExit", new Class<?>[0]);
 

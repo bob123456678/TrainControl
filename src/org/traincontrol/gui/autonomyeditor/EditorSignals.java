@@ -25,8 +25,9 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.InfoMark;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 import org.traincontrol.gui.util.UiStyle;
 
@@ -102,7 +103,7 @@ final class EditorSignals
             I18n.t(guard.title),
             java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
-        TrainControlUI.applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
 
         final DefaultListModel<String> model = new DefaultListModel<>();
         final RemovableList list = new RemovableList(model);
@@ -133,7 +134,7 @@ final class EditorSignals
 
             if (paired.isEmpty()) model.addElement(I18n.t("autosetup.ui.signalListEmpty"));
 
-            heading.setText(AutonomyEditorPanel.wrappedAt(paired.isEmpty()
+            heading.setText(TooltipText.wrappedAt(paired.isEmpty()
                 ? I18n.f(guard.how, editor.describeTile(station))
                 : I18n.f(guard.paired, editor.describeTile(station)), headingWidth[0]));
 
@@ -181,7 +182,7 @@ final class EditorSignals
 
         for (String sentence : sentences)
         {
-            heading.setText(AutonomyEditorPanel.wrappedAt(sentence, headingWidth[0]));
+            heading.setText(TooltipText.wrappedAt(sentence, headingWidth[0]));
 
             tallest = Math.max(tallest, heading.getPreferredSize().height);
         }

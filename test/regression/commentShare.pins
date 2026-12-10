@@ -89,7 +89,7 @@ src/org/traincontrol/gui/util/SettledQuestion.java	495	0
 src/org/traincontrol/gui/autonomy/StationCaptionText.java	319	1
 src/org/traincontrol/gui/autonomy/TailCrossedPrompt.java	359	11
 src/org/traincontrol/gui/autonomy/TimetableTab.java	271	0
-src/org/traincontrol/gui/TrainControlUI.java	-	45
+src/org/traincontrol/gui/TrainControlUI.java	-	42
 src/org/traincontrol/gui/autonomy/ArrivalSidePrompt.java	524	4
 src/org/traincontrol/gui/autonomy/AutonomyLocomotiveStatus.java	364	11
 src/org/traincontrol/gui/autonomy/AutonomyBanner.java	401	9
@@ -100,7 +100,7 @@ src/org/traincontrol/gui/layout/DiagramMonitorDriver.java	432	2
 src/org/traincontrol/gui/layout/DiagramTileRegistry.java	515	0
 src/org/traincontrol/gui/autonomy/FacingPrompt.java	534	3
 src/org/traincontrol/gui/autonomy/ManualReversalPrompt.java	541	0
-src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	71
+src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java	299	70
 src/org/traincontrol/gui/autonomyeditor/EditorMassAssign.java	288	8
 src/org/traincontrol/gui/autonomyeditor/EditorPrompts.java	379	6
 src/org/traincontrol/gui/autonomyeditor/EditorSignals.java	265	10
@@ -132,7 +132,7 @@ src/org/traincontrol/gui/layout/AxisRuler.java	453	1
 src/org/traincontrol/gui/app/BackupAction.java	395	3
 src/org/traincontrol/gui/widgets/BusyDialog.java	439	0
 src/org/traincontrol/gui/widgets/DetailsArea.java	257	0
-src/org/traincontrol/gui/layout/LoadingSpinner.java	443	3
+src/org/traincontrol/gui/widgets/LoadingSpinner.java	443	3
 src/org/traincontrol/gui/widgets/PositionAwareJFrame.java	278	0
 src/org/traincontrol/gui/widgets/QuickFileChooser.java	292	8
 src/org/traincontrol/gui/app/RestoreAction.java	-	4

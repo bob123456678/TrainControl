@@ -23,6 +23,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
@@ -41,8 +42,8 @@ import support.Reflect;
  */
 public class testTheRoutesImportDoorAsksByName
 {
-    private static final String NO = String.valueOf(TrainControlUI.YES_NO_OPTS[1]);
-    private static final String YES = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
+    private static final String NO = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
+    private static final String YES = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
 
     /**
      * Answered No: the question named the routes saved with automatic firing on and started on No, the message says

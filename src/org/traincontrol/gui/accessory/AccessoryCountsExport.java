@@ -6,6 +6,7 @@ import java.util.Date;
 import javax.swing.JOptionPane;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.SaveFileChooser;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -32,7 +33,7 @@ public final class AccessoryCountsExport
     {
         if (JOptionPane.showOptionDialog(ui, I18n.t("acc.ui.confirmResetActuations"), I18n.t("ui.dialogConfirm"),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) != 0) return;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
         ui.getModel().resetAccessoryActuations();
         ui.repaintSwitches();
     }

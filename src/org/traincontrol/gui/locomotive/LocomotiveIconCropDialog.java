@@ -28,8 +28,8 @@ import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 
@@ -47,7 +47,7 @@ public class LocomotiveIconCropDialog extends JDialog
     // the class unusable for the process.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** How far the picture may be enlarged beyond the point where it just fills the crop window. */
@@ -77,7 +77,7 @@ public class LocomotiveIconCropDialog extends JDialog
         super(owner, title, ModalityType.APPLICATION_MODAL);
 
         // OB-124.  A dialog does not reliably inherit its owner's icon, so it is asked for.
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         this.cropPanel = new CropPanel(source, outWidth, outHeight);
 

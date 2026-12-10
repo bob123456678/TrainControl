@@ -22,6 +22,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -793,7 +794,7 @@ public class testAutonomySetupInTheApp
             String to = movedByARun();
             setup.setDefaultLocSpeed(speed + 7);
             flag("stagingFlowActive", true);
-            try (Answering answering = Answering.start(message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+            try (Answering answering = Answering.start(message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
             {
                 SwingUtilities.invokeLater(() -> ui.autonomyLifecycle().unloadAutonomy());
                 assertTrue(support.Settle.until(() -> ui.getActiveDiagramConfiguration() == null, 30000),

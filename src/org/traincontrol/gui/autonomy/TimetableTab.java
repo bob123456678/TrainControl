@@ -9,6 +9,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 
@@ -125,9 +126,9 @@ public final class TimetableTab
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No - this clears the whole timetable, not one entry.
-                TrainControlUI.YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
             // Anything but Yes: this wipes the whole captured timetable with no undo.
@@ -194,9 +195,9 @@ public final class TimetableTab
                     JOptionPane.YES_NO_OPTION,
                     JOptionPane.PLAIN_MESSAGE,
                     null,
-                    TrainControlUI.YES_NO_OPTS,
+                    WrappingOptionPaneUI.YES_NO_OPTS,
                     // Index 1 is No, so Enter on this confirmation does not delete the entry, which has no undo.
-                    TrainControlUI.YES_NO_OPTS[1] // default selection = "No"
+                    WrappingOptionPaneUI.YES_NO_OPTS[1] // default selection = "No"
                 );
 
                 // Anything but Yes.
@@ -291,8 +292,8 @@ public final class TimetableTab
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
-                TrainControlUI.YES_NO_OPTS[0]
+                WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[0]
             );
 
             // Anything but Yes.

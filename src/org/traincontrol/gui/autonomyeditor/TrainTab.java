@@ -26,6 +26,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
@@ -301,7 +302,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             ArrivalSidePrompt.labelFor(facts.recordedButGone)), new ButtonGroup(), true,
             false, null);
 
-        gone.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
+        gone.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
 
         arrived.add(gone);
     }

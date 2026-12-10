@@ -441,7 +441,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
             + " hand the Return Home item the sentence it worked out (ADU-C3)");
 
         // AND EACH SENTENCE GOES WHERE IT BELONGS: Start's to Start's tooltip, the hand doors' to Return Home.
-        assertTrue(building.contains("AutonomyEditorPanel.wrapped(why[0])") && menu.contains("String broken = why == null ? null : why[1];"),
+        assertTrue(building.contains("TooltipText.wrapped(why[0])") && menu.contains("String broken = why == null ? null : why[1];"),
             "the right-click menu hands one of the two sentences to the wrong item, or drops it (ADU2-C5)");
 
         assertFalse(item.contains("whyAHandSendIsRefused("), "the Return Home item asks the whole setup check itself, on"

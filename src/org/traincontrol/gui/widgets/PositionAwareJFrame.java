@@ -26,7 +26,7 @@ public class PositionAwareJFrame extends JFrame
     // throws leaves the class unusable.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     public static final String REMEMBER_WINDOW_LOCATION = Preference.REMEMBER_WINDOW_LOCATIONS.key;

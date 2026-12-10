@@ -60,6 +60,7 @@ import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.QuickFileChooser;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -493,8 +494,8 @@ public final class LocomotiveFunctionsTab extends JPanel
             JOptionPane.YES_NO_OPTION,
             JOptionPane.PLAIN_MESSAGE,
             null,
-            TrainControlUI.YES_NO_OPTS,
-            TrainControlUI.YES_NO_OPTS[1]
+            WrappingOptionPaneUI.YES_NO_OPTS,
+            WrappingOptionPaneUI.YES_NO_OPTS[1]
         );
 
         if (answer != JOptionPane.YES_OPTION) return;
