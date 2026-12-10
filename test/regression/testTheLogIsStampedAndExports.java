@@ -205,7 +205,7 @@ public class testTheLogIsStampedAndExports
      * (FR-190).  The text keeps
      * no mark, and Export Log saves exactly it.
      *
-     * MUTATION: in `MarklinControlStation.logf`, `Level.INFO` for `LogPanel.levelOf(key)`; or in its `log(Exception)`
+     * MUTATION: in `MarklinControlStation.logf`, `Level.INFO` for `I18n.levelOf(key)`; or in its `log(Exception)`
      * or `THREAD_ERRORS`, `Level.INFO` for `Level.SEVERE`; or `TrainControlUI.log(String, Level)` passes `Level.INFO`;
      * or its `log(String)` passes `Level.SEVERE`; or in `powerOffOverload`'s, `databaseBadDataFile`'s or `MarklinRoute.setDelay`'s
      * `logf`, drop the level.

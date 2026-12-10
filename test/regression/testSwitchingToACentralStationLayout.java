@@ -944,7 +944,7 @@ public class testSwitchingToACentralStationLayout
      * Start-up shows the notice on its own window (FR-041), and never hides that window on the way in.  Read rather
      * than run: a test that put a start-up notice on the screen would do it on every battery.
      *
-     * MUTATION this catches: putting `connectingFailed()` back in the finally after `latch.countDown()`.
+     * MUTATION this catches: putting `connectingFailed()` back in `Startup.wire`'s finally after `latch.countDown()`.
      */
     @Test
     public void testTheStartupNoticeGoesOnTheWindowAndStaysThere() throws Exception
@@ -981,18 +981,20 @@ public class testSwitchingToACentralStationLayout
             + "exists to cover");
 
         // AND TAKEN DOWN WHEN THE START-UP FAILS: it is on the window now, so that takes the window with it.
-        assertTrue(init.contains("!built.get() && theUI != null) theUI.connectingFailed()"),
+        String wire = SourceOf.declaration("public boolean wire(View window, ViewListener station)");
+
+        assertTrue(wire.contains("if (!built.get()) theUI.connectingFailed()"),
             "a failed window build leaves a window standing that says it is connecting, with the "
             + "error dialog in front of it - which is the symptom FR-041 exists to remove, wearing "
             + "the fix's own clothes");
 
         // AND NOT ON THE WAY IN: the `finally` below runs on every path out of the window build, success included, so
         // anything in it that hides the window hides one `display()` is about to show again.
-        int countDown = init.indexOf("latch.countDown();");
+        int countDown = wire.indexOf("latch.countDown();");
 
         assertTrue(countDown > 0, "the latch has moved, so the region below means nothing");
 
-        String restOfTheFinally = init.substring(countDown, init.indexOf("latch.await()", countDown));
+        String restOfTheFinally = wire.substring(countDown, wire.indexOf("latch.await()", countDown));
 
         assertFalse(restOfTheFinally.contains("connectingFailed()"),
             "the notice is taken down in the finally of the window build, which runs on the SUCCESS "
@@ -1000,12 +1002,13 @@ public class testSwitchingToACentralStationLayout
             + "display(), which is what the operator sees as the window closing and reopening");
 
         // AND NOTHING AFTER display() TAKES IT AWAY EITHER.
-        int displays = init.indexOf("theUI.display();");
+        String shows = SourceOf.declaration("public void display(View window, Runnable shown)");
+        int displays = shows.indexOf(".display();");
 
         assertTrue(displays > 0, "nothing calls display(), so the ordering below means nothing");
 
-        String afterDisplay = init.substring(displays,
-            Math.min(init.length(), init.indexOf("});", displays) + 3));
+        String afterDisplay = shows.substring(displays,
+            Math.min(shows.length(), shows.indexOf("});", displays) + 3));
 
         assertFalse(afterDisplay.contains("connectingFailed"),
             "the window is hidden immediately after being shown.  What follows display(): "

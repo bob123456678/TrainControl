@@ -1,6 +1,5 @@
 # Forbidden edges that exist today; regression.testThePackagesKeepTheirLayers fails on any other, and on a line here
 # that no longer occurs.  Lines only go away.
-automationui.AutonomySession -> gui.TrainControlUI
 gui.autonomy.AutonomyConfigurationsPanel -> gui.EditorWindows
 gui.autonomy.AutonomyConfigurationsPanel -> gui.RunGates
 gui.autonomy.AutonomyConfigurationsPanel -> gui.TrainControlUI
@@ -78,11 +77,5 @@ gui.layouteditor.LayoutEditorAddressPopup -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorContextMenu -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorTrainDrag -> gui.autonomyeditor.AutonomyEditorPanel
 gui.locomotive.LocomotiveSelector -> gui.TrainControlUI
-marklin.MarklinControlStation -> gui.RunGates
-marklin.MarklinControlStation -> gui.TrainControlUI
-marklin.MarklinControlStation -> gui.app.LogPanel
-marklin.MarklinControlStation -> gui.locomotive.LocomotiveEditRule
-marklin.MarklinControlStation -> gui.widgets.ApplicationLook
-marklin.MarklinControlStation -> gui.widgets.BusyDialog
-marklin.MarklinLocomotiveCsv -> gui.locomotive.LocomotiveEditRule
-pin windowNamedOutsideGui 38
+pin windowNamedOutsideGui 36
+allowed marklin.MarklinControlStation -> gui.Startup   (start-up builds the window an API program asks for: D447 design A)

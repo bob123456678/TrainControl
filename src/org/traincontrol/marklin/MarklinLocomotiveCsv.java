@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.locomotive.LocomotiveEditRule;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -404,7 +403,8 @@ public final class MarklinLocomotiveCsv
 
         for (Move move : plan.moves)
         {
-            if (LocomotiveEditRule.hasSpeed(model, model.getLocByName(move.name))) moving.add(move.name);
+            Locomotive l = model.getLocByName(move.name);
+            if (l != null && l.hasSpeedAmong(model.getLocomotives())) moving.add(move.name);
         }
 
         return moving;
@@ -437,7 +437,7 @@ public final class MarklinLocomotiveCsv
             d.here.sort((a, b) -> a.getName().compareTo(b.getName()));
             Locomotive old = d.here.get(0);
             d.whyNotNew = d.here.size() > 1 ? NotNew.SEVERAL : listed.contains(old.getName()) ? NotNew.LISTED
-                : LocomotiveEditRule.hasSpeed(model, old) || model.runningRouteDriving(old.getName()) != null
+                : old.hasSpeedAmong(model.getLocomotives()) || model.runningRouteDriving(old.getName()) != null
                 ? NotNew.RUNNING : null;
             out.add(d);
         }
@@ -629,7 +629,7 @@ public final class MarklinLocomotiveCsv
                 return;
             }
 
-            if (LocomotiveEditRule.hasSpeed(model, loc))
+            if (loc.hasSpeedAmong(model.getLocomotives()))
             {
                 held.add(label(loc.getDecoderType(), loc.getAddress()));
                 result.kept.add(late);

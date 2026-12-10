@@ -22,6 +22,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CSDetect;
+import org.traincontrol.model.StartUpScreen;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Display;
@@ -79,8 +80,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * again, Cancel, and the "no address" box before the exit.  Every one is built and shown on the event thread, and
      * the typed address reaches start-up (the box names it).
      *
-     * MUTATION: in `MarklinControlStation.init`, call `askForTheAddress(typedLastTime)` directly instead of through
-     * `onTheEventThread` and this fails.
+     * MUTATION: in `Startup.askForTheAddress`, call `theAddress(lastIP)` directly instead of through `onTheEventThread`
+     * and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheAddressQuestionAndItsAnswersAreShownOnTheEventThread() throws Exception
@@ -117,7 +118,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * An address that answers but is no Central Station: the warning is built and shown on the event thread.  The
      * stand-in answers only the "are you there" page, so the connection after the warning fails on the address.
      *
-     * MUTATION: make `MarklinControlStation.tellAtStartUp` call `JOptionPane.showMessageDialog` on the calling thread
+     * MUTATION: make `Startup.tell` call `JOptionPane.showMessageDialog` on the calling thread
      * and this fails.
      */
     @Test(timeOut = 120000)
@@ -159,7 +160,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * Start-up installs the look and feel on the event thread.  Metal is put back first, as a cold start finds it, so
      * start-up has one to install.
      *
-     * MUTATION: in `MarklinControlStation.init`, call `ApplicationLook.installLookAndFeel()` directly instead of
+     * MUTATION: in `Startup.installLook`, call `ApplicationLook.installLookAndFeel()` directly instead of
      * through `onTheEventThread` and this fails.
      */
     @Test(timeOut = 120000)
@@ -239,7 +240,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         try
         {
-            java.util.function.Function<BusyDialog.Closer, String> scan = sign ->
+            java.util.function.Function<java.util.function.Consumer<String>, String> scan = sign ->
             {
                 try
                 {
@@ -251,8 +252,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
                 }
             };
 
-            Object found = support.Reflect.method(MarklinControlStation.class, "whileTheSignSays", String.class,
-                java.util.function.Function.class).invoke(null, I18n.t("ui.detectCentralStationAttempt"), scan);
+            Object found = new org.traincontrol.gui.Startup().whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), scan);
 
             assertEquals(found, "found", "the busy sign was not on screen while the scan ran");
 
@@ -268,6 +268,52 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         {
             Toolkit.getDefaultToolkit().removeAWTEventListener(opened);
         }
+    }
+
+    /**
+     * The station's start-up screen is the window's (D447), and a step behind its busy sign rewords the sign through
+     * the screen's own door, as Auto-Detect does for each subnet.
+     *
+     * MUTATION: in `Startup.whileTheSignSays`, hand `slow` a door that drops the words, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testTheStationsScreenRewordsItsSign() throws Exception
+    {
+        StartUpScreen screen = (StartUpScreen) support.Reflect.method(MarklinControlStation.class, "screen").invoke(null);
+        final String reworded = I18n.f("ui.detectCentralStationOnSubnet", "192.0.2");
+
+        List<String> said = screen.whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), sign ->
+        {
+            sign.accept(reworded);
+
+            final List<String> labels = new ArrayList<>();
+
+            try
+            {
+                // Behind the sign's opening and its new words, both queued first
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    for (java.awt.Window w : java.awt.Window.getWindows())
+                    {
+                        if (!(w instanceof BusyDialog) || !w.isShowing()) continue;
+
+                        for (javax.swing.JLabel label : support.Components.all(w, javax.swing.JLabel.class, null))
+                            labels.add(label.getText());
+                    }
+                });
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+
+            return labels;
+        });
+
+        assertTrue(said.contains(reworded), "the start-up screen's sign did not take the station's words: " + said);
+
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(showingBusySigns(), 0, "the busy sign is still up after the step");
     }
 
     /**
@@ -305,7 +351,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     /**
      * OB-480: a search that finds nothing says so, in front of other programs, and asks for the address again.
      *
-     * MUTATION: in `MarklinControlStation.tellAtStartUp`, drop `box.setAlwaysOnTop(true)` and this fails.
+     * MUTATION: in `Startup.tell`, drop `box.setAlwaysOnTop(true)` and this fails.
      */
     @Test(timeOut = 60000)
     public void testASearchThatFindsNothingSaysSoInFront() throws Exception
@@ -480,7 +526,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * next check: an address nobody answers, its "no response" box, the question (the same address typed again), the
      * box again, then Cancel.  Meanwhile the question hangs off no hidden window, and the box after it off the window.
      *
-     * MUTATION: in `MarklinControlStation.init`, drop `showing.connectingFailed()` before the address question, and the
+     * MUTATION: in `MarklinControlStation.init`, drop `screen.connectingFailed(showing, true)` before the address question, and the
      * question is asked over "Connecting...".
      */
     @Test(timeOut = 90000)
@@ -532,6 +578,58 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             {
                 for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
             });
+        }
+    }
+
+    /**
+     * Headless, an API program that asks `init` for a window, or calls `tellAtStartUp`, gets Swing's
+     * `HeadlessException`, not a NullPointerException.  Run in a headless JVM of its own, as this one has a screen.
+     *
+     * MUTATION: drop the `HeadlessException` line in `MarklinControlStation.init` or in `tellAtStartUp` and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAHeadlessStartUpThrowsHeadlessException() throws Exception
+    {
+        String jvm = new java.io.File(new java.io.File(System.getProperty("java.home"), "bin"),
+            java.io.File.separatorChar == '\\' ? "java.exe" : "java").getPath();
+
+        Process headless = new ProcessBuilder(jvm,"-Djava.awt.headless=true", "-cp",
+            System.getProperty("java.class.path"), Headless.class.getName()).redirectErrorStream(true).start();
+
+        headless.getOutputStream().close();
+
+        String said = new java.util.Scanner(headless.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+
+        assertTrue(said.contains("tell: java.awt.HeadlessException"), "tellAtStartUp headless: " + said);
+        assertTrue(said.contains("init: java.awt.HeadlessException"), "init with a window, headless: " + said);
+    }
+
+    /** The headless JVM's side of the claim above: what each call throws. */
+    public static final class Headless
+    {
+        private interface Call
+        {
+            void run() throws Exception;
+        }
+
+        public static void main(String[] args)
+        {
+            System.out.println("tell: " + thrown(() -> MarklinControlStation.tellAtStartUp("x")));
+            System.out.println("init: " + thrown(() -> MarklinControlStation.init(null, true, true, false, false)));
+            System.exit(0);
+        }
+
+        private static String thrown(Call call)
+        {
+            try
+            {
+                call.run();
+                return "nothing";
+            }
+            catch (Throwable t)
+            {
+                return t.getClass().getName();
+            }
         }
     }
 

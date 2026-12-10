@@ -191,7 +191,8 @@ public class testDiagramDrawingSettings
             + "whole purpose is showing every side of every station has lost its answer");
 
         // The editor's code is not one file, so the claim asks the whole program: the accessor is named by its
-        // declaration, the drawing's own read in TrainControlUI and the session's static annotation, and nothing else:
+        // declaration and the drawing's own read in TrainControlUI (the session's static annotation reads the
+        // preference itself, counted below), and nothing else:
         // Station Settings' picture draws every arrow whatever it says (MT-1106).  A fourth place is either legitimate
         // (count it here) or the editor reading the viewer's setting.  Counted place by place (FR-136), so a read that goes and one
         // the editor gains in the same change do not cancel.
@@ -200,13 +201,12 @@ public class testDiagramDrawingSettings
             + " if it is the autonomy editor, that is exactly what Adam asked not to happen: the editor is where these are"
             + " being decided, and it has its own control for them";
 
-        assertEquals(SourceOf.occurrences("diagramShowsRestrictionArrows"), 3, readers);
+        assertEquals(SourceOf.occurrences("diagramShowsRestrictionArrows"), 2, readers);
 
         assertEquals(countsIn("diagramShowsRestrictionArrows",
                 "public static boolean diagramShowsRestrictionArrows()",
-                "public void showStaticAutonomyLayer(boolean show)",
-                "public TileAnnotation staticAnnotationFor(TileKey tile)"),
-            java.util.Arrays.asList(1, 1, 1), readers);
+                "public void showStaticAutonomyLayer(boolean show)"),
+            java.util.Arrays.asList(1, 1), readers);
 
         // The METHOD NAME is not the coupling; the STORED PREFERENCE is: reading DIAGRAM_RESTRICTION_ARROWS out of
         // Preferences directly would couple the two windows while leaving the check above satisfied.
@@ -222,8 +222,11 @@ public class testDiagramDrawingSettings
         assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS",
             "void buildDiagramDrawingMenu()"), java.util.Arrays.asList(1, 1), keyNamed);
 
-        // And the entry that reads it: only the accessor and the menu's tick, beside the window's alias of its key.
-        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 3, keyNamed);
+        // And the entry that reads it: only the accessor, the menu's tick and the session's static annotation, beside
+        // the window's alias of its key.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 4, keyNamed);
+        assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(", "public TileAnnotation staticAnnotationFor(TileKey tile)"),
+            java.util.Arrays.asList(1), keyNamed);
     }
 
     /** How many times a text is in the code of each of these declarations, found wherever the program keeps them. */

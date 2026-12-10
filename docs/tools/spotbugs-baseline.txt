@@ -819,8 +819,8 @@ THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	execute
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout$ConfigurationFile	lambda$readEdge		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	load		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	restoreSetup		1
+THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.Startup	onTheEventThread		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	applyWhy		1
-THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.marklin.MarklinControlStation	onTheEventThread		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.marklin.udp.NetworkProxy	readTcp		1
 UCF_USELESS_CONTROL_FLOW	org.traincontrol.marklin.file.CS2File	parseRoutes		1
 UC_USELESS_CONDITION	org.traincontrol.automation.Layout	bfs		1

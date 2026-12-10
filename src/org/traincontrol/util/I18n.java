@@ -3,6 +3,7 @@ package org.traincontrol.util;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.logging.Level;
 
 /**
  * Centralized internationalization helper.
@@ -108,5 +109,13 @@ public final class I18n
         }
 
         return MessageFormat.format(bundle.getString(key), asText);
+    }
+
+    /** A key's level: SEVERE when its last part starts "error" or "fatalError", WARNING when "warn", else INFO. */
+    public static Level levelOf(String key)
+    {
+        String name = key.substring(key.lastIndexOf('.') + 1);
+        if (name.startsWith("error") || name.startsWith("fatalError")) return Level.SEVERE;
+        return name.startsWith("warn") ? Level.WARNING : Level.INFO;
     }
 }

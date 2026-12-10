@@ -29,7 +29,7 @@ public class testTheMainWindowIsBuiltOnTheEventThread
      * event does), and a watcher records each change to a realized component made from another thread.  Neither may
      * find anything.
      *
-     * MUTATION: make `MarklinControlStation.buildTheWindow` return `new TrainControlUI()` on the calling thread and this
+     * MUTATION: make `Startup.buildWindow` return `new TrainControlUI()` on the calling thread and this
      * fails.
      */
     @Test(timeOut = 120000)
@@ -106,7 +106,7 @@ public class testTheMainWindowIsBuiltOnTheEventThread
 
             try
             {
-                ui = (TrainControlUI) Reflect.method(MarklinControlStation.class, "buildTheWindow").invoke(null);
+                ui = (TrainControlUI) new org.traincontrol.gui.Startup().buildWindow();
             }
             finally
             {

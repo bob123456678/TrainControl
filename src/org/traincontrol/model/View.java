@@ -165,4 +165,10 @@ public interface View
 
     // Tells us which key(s) a locomotive is bound to
     public List<String> getAllLocButtonMappings(Locomotive l);
+
+    /** The autonomy setup's answers with this window open (FR-327); null where the view has none. */
+    default org.traincontrol.automationui.AutonomySetup.Window autonomySetupWindow(ViewListener station)
+    {
+        return null;
+    }
 }

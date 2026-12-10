@@ -988,7 +988,7 @@ public class testControlStationFaults
         assertTrue(found > 0, "precondition: init's construction of the station was not found in the source");
 
         assertTrue(code.contains("if (forgetsTheAddress(simulate, model.getNetworkCommState())) {"
-            + " TrainControlUI.getPrefs().remove(TrainControlUI.IP_PREF); }"),
+            + " Preference.node().remove(Preference.CENTRAL_STATION_IP.key); }"),
             "init does not decide whether to forget the saved address by the rule above (OB-339)");
     }
 
@@ -1086,7 +1086,7 @@ public class testControlStationFaults
         assertTrue(code.contains("asker, MarklinControlStation::exitUnconnected)"),
             "an Exit answer is not wired to the method that forgets the saved address");
         assertTrue(code.contains("private static void exitUnconnected() {"
-            + " exitUnconnected(TrainControlUI.getPrefs(), () -> System.exit(1)); }"),
+            + " exitUnconnected(Preference.node(), () -> System.exit(1)); }"),
             "the method an Exit answer reaches does not forget the address in the operator's preferences and end with"
             + " code 1");
     }

@@ -5,6 +5,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.util.I18n;
+import org.traincontrol.model.ViewListener;
 
 /**
  * The refusal gates: whether a door may send a train, edit a locomotive or the setup, or act while an editor holds the
@@ -193,8 +194,8 @@ public final class RunGates
 
         // NOR WHILE A ROUTE RUNS: a run must not begin under one, or a turn held for the route (`turnsHeldByARoute`) would
         // meet a run that began before it ended.  Adam: *"prevent starting autonomy etc if a route is still running"*
-        if (TrainControlUI.aRouteIsExecuting(ui.getModel())) return TrainControlUI.routeRunningRefusal(
-            TrainControlUI.executingRouteNames(ui.getModel()));
+        if (ViewListener.aRouteIsExecuting(ui.getModel())) return TrainControlUI.routeRunningRefusal(
+            ViewListener.executingRouteNames(ui.getModel()));
 
         String broken = startingAutonomy ? ui.whyAutonomyStartIsRefused() : ui.whyAHandSendIsRefused();
 

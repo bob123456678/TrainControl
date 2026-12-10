@@ -67,7 +67,7 @@ public class testAutonomySetupInTheApp
      * A script's station row and globals are in the editor's session at once; after save the running railway is
      * rebuilt from the setup and carries them (the configuration path, D372 C).
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.saved`, skip the rebuild and the railway keeps its old settings.
+     * MUTATION: in `WindowSetupHost.saved`, skip the rebuild and the railway keeps its old settings.
      */
     @Test(timeOut = 120000)
     public void testASaveCarriesTheSettingsIntoTheRailway() throws Exception
@@ -106,7 +106,7 @@ public class testAutonomySetupInTheApp
      * Renaming the configuration the window runs through the setup leaves the window running it under the new name, as
      * the Autonomy tab's Rename does, so its next fold and save go to the renamed file.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.configurationRenamed`, do nothing and the window keeps the old name.
+     * MUTATION: in `WindowSetupHost.configurationRenamed`, do nothing and the window keeps the old name.
      */
     @Test(timeOut = 120000)
     public void testARenameOfTheRunningConfigurationIsTheWindows() throws Exception
@@ -132,7 +132,7 @@ public class testAutonomySetupInTheApp
      * After a rename through the setup, the Autonomy menu's Save As copies the configuration the window runs, under its
      * new name: the Autonomy tab, whose steps the menu's are, shows the configurations as they are after each step.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.configurationsChanged`, do nothing and Save As copies a configuration
+     * MUTATION: in `WindowSetupHost.configurationsChanged`, do nothing and Save As copies a configuration
      * that is gone: an empty one.
      */
     @Test(timeOut = 120000)
@@ -171,7 +171,7 @@ public class testAutonomySetupInTheApp
      * A write waits while the track diagram's Station Settings is open, with the sentence a run is refused with there:
      * the window counts it a setup edit in progress, as it counts the editor.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.whyAnEditHoldsTheSetup`, answer only for the editor and the write
+     * MUTATION: in `WindowSetupHost.whyAnEditHoldsTheSetup`, answer only for the editor and the write
      * goes through under the open window.
      */
     @Test(timeOut = 120000)
@@ -202,7 +202,7 @@ public class testAutonomySetupInTheApp
      * Save As in the app leaves the configuration the window runs in use, as the Autonomy tab's does: the copy waits to
      * be chosen.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.runningConfiguration`, answer null and the copy takes its place.
+     * MUTATION: in `WindowSetupHost.runningConfiguration`, answer null and the copy takes its place.
      */
     @Test(timeOut = 120000)
     public void testASaveAsInTheAppKeepsTheRunningConfigurationInUse() throws Exception
@@ -301,7 +301,7 @@ public class testAutonomySetupInTheApp
      * Save As in the app folds the railway into the configuration it runs first, as the tab's does: a train taken off
      * the railway is off the setup too.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.captureRunningLayout`, do nothing and the setup still places it.
+     * MUTATION: in `WindowSetupHost.captureRunningLayout`, do nothing and the setup still places it.
      */
     @Test(timeOut = 120000)
     public void testASaveAsInTheAppFoldsTheRailwayFirst() throws Exception
@@ -1382,8 +1382,8 @@ public class testAutonomySetupInTheApp
      * Choosing a configuration through the setup in the app loads it, as the Autonomy tab's choice does: the window
      * runs it.  Deleting the one the window runs then lets the window go, as the tab's Delete does.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.load`, answer false and the window keeps running the old one.
-     * MUTATION: in `MarklinControlStation.SetupHost.configurationDeleted`, do nothing and the window runs the deleted
+     * MUTATION: in `WindowSetupHost.load`, answer false and the window keeps running the old one.
+     * MUTATION: in `WindowSetupHost.configurationDeleted`, do nothing and the window runs the deleted
      * one.
      */
     @Test(timeOut = 120000)
@@ -1510,7 +1510,7 @@ public class testAutonomySetupInTheApp
      * A script's read off the event thread, while a path search holds the railway, waits for it there: the window
      * stays free, and the read comes back with the railway's speed once the search lets go (OB-192).
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, call `settingsAtRest` inside `withTheWindow`, on
+     * MUTATION: in `WindowSetupHost.foldTheRailway`, call `settingsAtRest` inside `withTheWindow`, on
      * the event thread, and the window waits for the search.
      */
     @Test(timeOut = 120000)
@@ -1537,7 +1537,7 @@ public class testAutonomySetupInTheApp
      * A script's read on the event thread while autonomy is busy does not wait for the railway: it reads the saved
      * settings (OB-192).
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, drop the busy event thread from the early return
+     * MUTATION: in `WindowSetupHost.foldTheRailway`, drop the busy event thread from the early return
      * and the read waits for the search.
      */
     @Test(timeOut = 120000)
@@ -1604,7 +1604,7 @@ public class testAutonomySetupInTheApp
     /**
      * A write waits while the editor is on its way, and while a run holds the setup; reading works in both.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.running`, answer false with a window and the write during the run
+     * MUTATION: in `WindowSetupHost.running`, answer false with a window and the write during the run
      * goes through.
      */
     @Test(timeOut = 120000)
@@ -1649,7 +1649,7 @@ public class testAutonomySetupInTheApp
      * event thread is busy the script waits and the session is unchanged; once it is free the write is there.  The
      * latch holds the event thread, not a clock.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.write`, run `task.get()` with the window too and the write lands
+     * MUTATION: in `WindowSetupHost.write`, run `task.get()` with the window too and the write lands
      * while the event thread is busy.
      */
     @Test(timeOut = 120000)
@@ -1663,6 +1663,30 @@ public class testAutonomySetupInTheApp
 
         assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
         c.setPriority(was);
+    }
+
+    /**
+     * With the window open the station's setup is the window's own (FR-327): a program's write is in the session the
+     * window shows.
+     *
+     * MUTATION: drop `TrainControlUI.autonomySetupWindow`, and the station reads a setup of its own from the folder.
+     */
+    @Test(timeOut = 120000)
+    public void testTheStationsSetupIsTheWindowsOwn() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+
+        try
+        {
+            c.setPriority(was + 3);
+
+            assertEquals(priorityInTheWindow("BottomMainC"), was + 3, "the program's write is not in the window's session");
+        }
+        finally
+        {
+            c.setPriority(was);
+        }
     }
 
     /** A station's priority in the window's session, read here, without waiting for a held event thread. */
@@ -1943,7 +1967,7 @@ public class testAutonomySetupInTheApp
      * A script's first `getAutonomySetup` while the window has no session (as between a reset and the next request)
      * builds it on the event thread, never on the script's.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.session`, call `ui.getAutonomySession()` directly, not through
+     * MUTATION: in `WindowSetupHost.session`, call `ui.getAutonomySession()` directly, not through
      * `write`, and the script builds the session while the event thread is held.
      */
     @Test(timeOut = 120000)
@@ -1973,7 +1997,7 @@ public class testAutonomySetupInTheApp
      * Pausing a train through the setup while a run holds it is the window's Is Active door (D423): the train is paused
      * in the run rather than refused, and set going again; an editor on its way refuses it with the window's sentence.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.setActive`, record the setup alone with the window too, and the train
+     * MUTATION: in `WindowSetupHost.setActive`, record the setup alone with the window too, and the train
      * in the run is not paused.
      */
     @Test

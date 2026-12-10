@@ -235,6 +235,7 @@ import org.traincontrol.util.Preference;
 import org.traincontrol.util.SelfUpdate;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
@@ -254,7 +255,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LocomotiveSettingsWindow.Main, UsageChart.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main,
-    LogExport.Main, AccessoryCountsExport.Main
+    LogExport.Main, AccessoryCountsExport.Main, WindowSetupHost.Main
 {
     // External resources
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
@@ -2987,9 +2988,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         // A route begun since the press: the planning and the dialogs leave room for one (an s88 trigger fires).
-        if (aRouteIsExecuting(this.model))
+        if (ViewListener.aRouteIsExecuting(this.model))
         {
-            JOptionPane.showMessageDialog(over, routeRunningRefusal(executingRouteNames(this.model)));
+            JOptionPane.showMessageDialog(over, routeRunningRefusal(ViewListener.executingRouteNames(this.model)));
 
             return true;
         }
@@ -3594,6 +3595,33 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public AutonomyConfigurationsPanel getAutonomyViewerPanel()
     {
         return autonomyViewerPanel;
+    }
+
+    @Override
+    public AutonomySetup.Window autonomySetupWindow(ViewListener station)
+    {
+        return new WindowSetupHost(this, station);
+    }
+
+    @Override
+    public String whyEditingHoldsARun()
+    {
+        return RunGates.whyEditingHoldsARun(this);
+    }
+
+    @Override
+    public void configurationsChanged()
+    {
+        if (getAutonomyViewerPanel() != null) getAutonomyViewerPanel().refresh();
+    }
+
+    /** Loads a configuration quietly, as the Autonomy tab's choice; false without the tab. */
+    @Override
+    public boolean loadConfiguration(String name)
+    {
+        if (getAutonomyViewerPanel() == null) return false;
+        getAutonomyViewerPanel().load(name, false);
+        return true;
     }
 
     public AutonomyConfigurationsPanel autonomyViewerPanel;
@@ -15232,7 +15260,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public boolean aRunHoldsTheSetup()
     {
-        return somethingIsRunning(this.model, this.stagingFlowActive || theAutoTabWaits());
+        return ViewListener.somethingIsRunning(this.model, this.stagingFlowActive || theAutoTabWaits());
     }
 
     /**
@@ -15655,39 +15683,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public static String whyAnUpdateMustWait(ViewListener model, boolean returnHomePlanning)
     {
-        return somethingIsRunning(model, returnHomePlanning) ? I18n.t("ui.update.refusedWhileRunning") : null;
-    }
-
-    /**
-     * Whether autonomy, a timetable, a Return Home run or its planning, or a route is running (FR-129): the one
-     * question an update and Return Home's place-at-home item both ask, so they cannot disagree.
-     */
-    public static boolean somethingIsRunning(ViewListener model, boolean returnHomePlanning)
-    {
-        return returnHomePlanning || (model != null && model.isAutonomyRunning()) || aRouteIsExecuting(model);
-    }
-
-    /** Whether any route is executing, autonomy and the rest aside (`model` may be null). */
-    public static boolean aRouteIsExecuting(ViewListener model)
-    {
-        return !executingRouteNames(model).isEmpty();
-    }
-
-    /** The names of the executing routes in the model's order (MT-760); empty when none or `model` is null. */
-    public static List<String> executingRouteNames(ViewListener model)
-    {
-        List<String> running = new ArrayList<>();
-
-        if (model == null) return running;
-
-        for (String name : model.getRouteList())
-        {
-            Route route = model.getRoute(name);
-
-            if (route != null && route.isExecuting()) running.add(name);
-        }
-
-        return running;
+        return ViewListener.somethingIsRunning(model, returnHomePlanning) ? I18n.t("ui.update.refusedWhileRunning") : null;
     }
 
     /** How many routes the refusal names before it says how many more there are (MT-760). */

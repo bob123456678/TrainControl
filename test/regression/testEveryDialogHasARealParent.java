@@ -21,11 +21,11 @@ public class testEveryDialogHasARealParent
 {
     /** Deliberate cases: {file, text of the call's line, why}. */
     private static final String[][] ALLOWED = {
-        {"src/org/traincontrol/marklin/MarklinControlStation.java",
+        {"src/org/traincontrol/gui/Startup.java",
             ".createDialog(null, javax.swing.UIManager.getString(\"OptionPane.messageDialogTitle\"));",
             "a start-up message (also `TrainControl.main`'s failure), shown before or over the start-up notice,"
             + " set always on top itself (OB-480)"},
-        {"src/org/traincontrol/marklin/MarklinControlStation.java", "optionPane.createDialog(I18n.t(",
+        {"src/org/traincontrol/gui/Startup.java", "optionPane.createDialog(I18n.t(",
             "the start-up address question, shown while the main window is hidden, set always on top itself"
             + " (OB-480)"},
         {"src/org/traincontrol/examples/FeedbackEvents.java", "showMessageDialog(null,",
