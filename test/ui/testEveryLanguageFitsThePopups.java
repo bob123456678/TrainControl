@@ -185,7 +185,7 @@ public class testEveryLanguageFitsThePopups
         java.lang.reflect.Method backupAsks = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
             "askOnEventThread", String.class);
         java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
-            TrainControlUI.class, java.awt.Component.class);
+            Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport$Main"), java.awt.Component.class);
         java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
             "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
         java.lang.reflect.Method clearAll = Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
@@ -525,7 +525,7 @@ public class testEveryLanguageFitsThePopups
             held.getDecoderType().name()).replace("{1}", String.valueOf(held.getAddress())).getBytes("UTF-8"));
 
         java.lang.reflect.Method csvDoor = Reflect.method(Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport"), "open",
-            TrainControlUI.class, java.awt.Component.class);
+            Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport$Main"), java.awt.Component.class);
         Callable<Object> door = later(() -> csvDoor.invoke(null, railway.ui, railway.ui));
         int screen = Components.onTheEventThread(() -> railway.ui.getGraphicsConfiguration().getBounds().width);
 
