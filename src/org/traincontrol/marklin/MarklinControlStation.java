@@ -5437,6 +5437,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     public static void tellAtStartUp(String said) throws InterruptedException
     {
+        if (GraphicsEnvironment.isHeadless()) throw new HeadlessException();
         screen().tell(said);
     }
 
@@ -5462,6 +5463,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         if (screen != null) screen.installLook();
 
         // On the event thread (OB-444)
+        if (showUI && screen == null) throw new HeadlessException();
         if (showUI) ui = screen.buildWindow();
 
         // SOMETHING ON SCREEN while the station is reached (FR-041), from the address check on: a silent station holds

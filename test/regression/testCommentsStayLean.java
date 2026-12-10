@@ -40,7 +40,8 @@ import org.testng.annotations.Test;
  * a percent, and PRIVATE JAVADOC, the javadoc blocks of over 3 lines on a declaration that is neither public nor
  * protected.  The members of a public or protected interface (explicit, or nested in one) are public and enum constants
  * have no modifier to read, so neither counts.  A file not in the pins may carry up to `SHARE_CEILING` and no long
- * private javadoc, and a file under `SHARE_FLOOR` characters is exempt from the share; a pinned file may not rise above
+ * private javadoc, and a file under `SHARE_FLOOR` characters, or a public interface of the API packages (model, base),
+ * whose text is mostly its contract, is exempt from the share; a pinned file may not rise above
  * its pin, and a pin is lowered when its file is trimmed (a file well under its pin is not a failure).
  *
  * The first two count `test/` too, under pins of its own.  Not counted by them: the NetBeans generated regions (from a line holding `//GEN-BEGIN` to the one
@@ -78,6 +79,11 @@ public class testCommentsStayLean
 
     /** A file with fewer characters than this has no share ceiling: a few lines of javadoc are most of it. */
     private static final int SHARE_FLOOR = 1000;
+
+    /** A top-level public interface, in a file of `API_PACKAGES`. */
+    private static final Pattern API_INTERFACE = Pattern.compile("(?m)^public interface ");
+
+    private static final Pattern API_PACKAGES = Pattern.compile("src/org/traincontrol/(?:model|base)/[^/]+\\.java");
 
     /** Javadoc blocks over this many lines on a non-public, non-protected declaration are counted. */
     private static final int PRIVATE_JAVADOC_LINES = 3;
@@ -288,6 +294,23 @@ public class testCommentsStayLean
     }
 
     /**
+     * A public interface of model or base is exempt from the ceiling; a class there, or an interface elsewhere, is not.
+     *
+     * MUTATION: drop the package test or the interface test in `isApiInterface` and this fails.
+     */
+    @Test
+    public void testAnApiInterfaceHasNoShareCeiling() throws Exception
+    {
+        String contract = "package p;\n\n/** A contract. */\npublic interface Shown\n{\n    void shown();\n}\n";
+
+        assertTrue(isApiInterface("src/org/traincontrol/model/Shown.java", contract), "a model interface has a ceiling");
+        assertTrue(isApiInterface("src/org/traincontrol/base/Shown.java", contract), "a base interface has a ceiling");
+        assertFalse(isApiInterface("src/org/traincontrol/gui/Shown.java", contract), "a gui interface has none");
+        assertFalse(isApiInterface("src/org/traincontrol/model/Shown.java", contract.replace("public interface",
+            "public class")), "a model class has none");
+    }
+
+    /**
      * Long javadoc is counted on private and package-private declarations only: not on the members of a public or
      * protected interface, nor on enum constants, and an annotation before the modifiers on the same line is skipped.
      * The fixture holds ten long javadocs; four sit on a declaration without public or protected.
@@ -356,7 +379,12 @@ public class testCommentsStayLean
 
         for (Map.Entry<String, int[]> each : shapes.entrySet())
         {
-            String failure = verdict(share, each.getKey(), each.getValue(), pins.get(each.getKey()));
+            int[] pin = pins.get(each.getKey());
+
+            if (share && pin == null && isApiInterface(each.getKey(),
+                new String(Files.readAllBytes(new File(each.getKey()).toPath()), StandardCharsets.UTF_8))) continue;
+
+            String failure = verdict(share, each.getKey(), each.getValue(), pin);
 
             if (failure != null) failures.add(failure);
         }
@@ -389,6 +417,11 @@ public class testCommentsStayLean
 
         return !share && pinned && now < limit ? what + ": it is down to " + now + ", so lower its pin in "
             + COMMENT_PINS + " to " + now + " to keep the gain." : null;
+    }
+
+    private static boolean isApiInterface(String file, String source)
+    {
+        return API_PACKAGES.matcher(file).matches() && API_INTERFACE.matcher(source).find();
     }
 
     private static String tenths(int tenths)

@@ -8,7 +8,8 @@ import org.traincontrol.util.I18n;
 /**
  * The one rule behind the Locomotive Settings window (FR-048): a locomotive is not edited while it, or a multi-unit it
  * belongs to, is moving with the power on, or while autonomy runs.  Every door opens the window anyway, locked; its
- * controls and every write and delete ask {@link #whyNotEditable}; the quick actions (the presets) do not.
+ * strip, Save, trash can and picture marks, and every write and delete ask {@link #whyNotEditable}; the quick actions
+ * (the presets) do not.
  */
 public final class LocomotiveEditRule
 {
@@ -43,9 +44,8 @@ public final class LocomotiveEditRule
     }
 
     /**
-     * Why a locomotive cannot be edited now (null when it can): autonomy is running, or it, or a multi-unit it belongs
-     * to, is moving with the power on.  A route that drives it is not a reason: its name, address and multi-unit are
-     * refused at Save.
+     * Why a locomotive cannot be edited now, by the class's rule (null when it can).  A route that drives it is not a
+     * reason: its name, address and multi-unit are refused at Save.
      */
     public static Why why(Main ui, Locomotive l)
     {

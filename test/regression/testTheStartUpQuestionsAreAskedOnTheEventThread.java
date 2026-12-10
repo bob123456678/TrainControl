@@ -80,8 +80,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * again, Cancel, and the "no address" box before the exit.  Every one is built and shown on the event thread, and
      * the typed address reaches start-up (the box names it).
      *
-     * MUTATION: in `MarklinControlStation.init`, call `theAddress(lastIP)` directly instead of through
-     * `onTheEventThread` in `Startup.askForTheAddress` and this fails.
+     * MUTATION: in `Startup.askForTheAddress`, call `theAddress(lastIP)` directly instead of through `onTheEventThread`
+     * and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheAddressQuestionAndItsAnswersAreShownOnTheEventThread() throws Exception
@@ -578,6 +578,58 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             {
                 for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof TrainControlUI) w.dispose();
             });
+        }
+    }
+
+    /**
+     * Headless, an API program that asks `init` for a window, or calls `tellAtStartUp`, gets Swing's
+     * `HeadlessException`, not a NullPointerException.  Run in a headless JVM of its own, as this one has a screen.
+     *
+     * MUTATION: drop the `HeadlessException` line in `MarklinControlStation.init` or in `tellAtStartUp` and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAHeadlessStartUpThrowsHeadlessException() throws Exception
+    {
+        String jvm = new java.io.File(new java.io.File(System.getProperty("java.home"), "bin"),
+            java.io.File.separatorChar == '\\' ? "java.exe" : "java").getPath();
+
+        Process headless = new ProcessBuilder(jvm,"-Djava.awt.headless=true", "-cp",
+            System.getProperty("java.class.path"), Headless.class.getName()).redirectErrorStream(true).start();
+
+        headless.getOutputStream().close();
+
+        String said = new java.util.Scanner(headless.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+
+        assertTrue(said.contains("tell: java.awt.HeadlessException"), "tellAtStartUp headless: " + said);
+        assertTrue(said.contains("init: java.awt.HeadlessException"), "init with a window, headless: " + said);
+    }
+
+    /** The headless JVM's side of the claim above: what each call throws. */
+    public static final class Headless
+    {
+        private interface Call
+        {
+            void run() throws Exception;
+        }
+
+        public static void main(String[] args)
+        {
+            System.out.println("tell: " + thrown(() -> MarklinControlStation.tellAtStartUp("x")));
+            System.out.println("init: " + thrown(() -> MarklinControlStation.init(null, true, true, false, false)));
+            System.exit(0);
+        }
+
+        private static String thrown(Call call)
+        {
+            try
+            {
+                call.run();
+                return "nothing";
+            }
+            catch (Throwable t)
+            {
+                return t.getClass().getName();
+            }
         }
     }
 

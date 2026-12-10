@@ -1631,12 +1631,15 @@ public abstract class Locomotive
     public boolean hasSpeedAmong(List<Locomotive> all)
     {
         if (this.getSpeed() > 0) return true;
+
         for (Locomotive other : all)
         {
             if (other == this || other.getSpeed() <= 0) continue;
             if (other.isLinkedTo(this)) return true;
+
             Map<String, Double> held = other.getDecoderType() == decoderType.MULTI_UNIT
                 ? other.getModelMultiUnitLocomotiveNames() : null;
+
             if (held != null && this.stationMemberKeyIn(held, all) != null) return true;
         }
 

@@ -34,6 +34,7 @@ final class WindowSetupHost implements AutonomySetup.Window
         AutonomySession autonomySession();
         String whyTheSetupCannotBeRead();
     }
+
     private final Main ui;
     private final ViewListener station;
 
@@ -42,32 +43,38 @@ final class WindowSetupHost implements AutonomySetup.Window
         this.ui = ui;
         this.station = station;
     }
+
     @Override
     public String whyAnEditHoldsTheSetup()
     {
         return ui.whyEditingHoldsARun();
     }
+
     @Override
     public boolean running()
     {
         return ui.aRunHoldsTheSetup();
     }
+
     @Override
     public String whyNonAtomicRoutesAreRefused()
     {
         return ui.whyNonAtomicRoutesAreRefused();
     }
+
     @Override
     public boolean isLocomotive(String name)
     {
         return station.getLocByName(name) != null;
     }
+
     @Override
     public boolean simulating()
     {
         Layout railway = station.getAutoLayoutIfLoaded();
         return railway != null && railway.isSimulate();
     }
+
     @Override
     public void foldTheRailway()
     {
@@ -77,41 +84,49 @@ final class WindowSetupHost implements AutonomySetup.Window
         String settings = ui.settingsAtRest(railway);
         withTheWindow(window -> window.foldTheRailwaysSettings(railway, settings));
     }
+
     @Override
     public void saved(Set<String> placementsEdited)
     {
         withTheWindow(window -> window.rebuildRunningLayoutFromSetup(false, placementsEdited));
     }
+
     @Override
     public ViewListener model()
     {
         return station;
     }
+
     @Override
     public void captureRunningLayout()
     {
         ui.captureRunningLayout();
     }
+
     @Override
     public String runningConfiguration()
     {
         return ui.getActiveDiagramConfiguration();
     }
+
     @Override
     public void configurationRenamed(String from, String to)
     {
         ui.autonomySetupRenamed(from, to);
     }
+
     @Override
     public void configurationDeleted()
     {
         ui.autonomySetupDeleted();
     }
+
     @Override
     public void configurationsChanged()
     {
         ui.configurationsChanged();
     }
+
     @Override
     public boolean load(String name, boolean imported)
     {
@@ -119,12 +134,14 @@ final class WindowSetupHost implements AutonomySetup.Window
         if (imported) SwingUtilities.invokeLater(ui::repaintLayout);
         return true;
     }
+
     /** The window's Is Active door. */
     @Override
     public void setActive(AutonomySession s, String locomotive, boolean active)
     {
         ui.pressIsActive(s, station.getLocByName(locomotive), active);
     }
+
     /** On the event thread, where the window reads the session. */
     @Override
     public <T> T write(Supplier<T> task)
@@ -139,6 +156,7 @@ final class WindowSetupHost implements AutonomySetup.Window
             throw new IllegalStateException(e);
         }
     }
+
     @Override
     public AutonomySession session()
     {
@@ -151,6 +169,7 @@ final class WindowSetupHost implements AutonomySetup.Window
             return built;
         });
     }
+
     /** Runs `task` on the event thread with the window. */
     private void withTheWindow(Consumer<Main> task)
     {

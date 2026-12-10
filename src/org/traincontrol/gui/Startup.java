@@ -34,34 +34,38 @@ public final class Startup implements StartUpScreen
         catch (java.lang.reflect.InvocationTargetException failed)
         {
             Throwable cause = failed.getCause();
+
             if (cause instanceof Error) throw (Error) cause;
+
             throw cause instanceof RuntimeException ? (RuntimeException) cause : new RuntimeException(cause);
         }
 
         return result.get();
     }
+
     @Override
     public void installLook() throws InterruptedException
     {
         onTheEventThread(() ->
         {
             ApplicationLook.installLookAndFeel();
+
             return null;
         });
     }
-    /** The constructor packs the window, so the rest of the build would race the layout a window event starts there. */
+
     @Override
     public View buildWindow() throws InterruptedException
     {
+        // The constructor packs the window, so the rest of the build would race the layout a window event starts there
         return onTheEventThread(TrainControlUI::new);
     }
-    /**
-     * On the window itself, not a splash of its own (OB-170): a second always-on-top window spends the process's single
-     * chance at the foreground, so the main window would arrive behind it.  On the event thread and waited for.
-     */
+
     @Override
     public void showConnecting(View window, String said)
     {
+        // On the window itself, not a splash of its own (OB-170): a second always-on-top window spends the process's
+        // single chance at the foreground, so the main window would arrive behind it.  On the event thread, waited for.
         final TrainControlUI showing = (TrainControlUI) window;
         try
         {
@@ -82,16 +86,14 @@ public final class Startup implements StartUpScreen
             // the reassurance, and the alternative is refusing to start because it could not be drawn.
         }
     }
+
     @Override
     public void connectingFailed(View window, boolean asking)
     {
         ((TrainControlUI) window).connectingFailed();
         if (asking) JOptionPane.setRootFrame(null);
     }
-    /**
-     * Waited for: what start-up does next (ask again, or exit) must follow it (OB-445).  On top, as no shown window of
-     * ours can bring it back from behind another program's (OB-480).
-     */
+
     @Override
     public void tell(String said) throws InterruptedException
     {
@@ -100,6 +102,7 @@ public final class Startup implements StartUpScreen
             JDialog box = new JOptionPane(said, JOptionPane.INFORMATION_MESSAGE)
                 .createDialog(null, javax.swing.UIManager.getString("OptionPane.messageDialogTitle"));
 
+            // On top, as no shown window of ours can bring it back from behind another program's (OB-480)
             box.setAlwaysOnTop(true);
             box.setVisible(true);
             box.dispose();
@@ -107,10 +110,11 @@ public final class Startup implements StartUpScreen
             return null;
         });
     }
-    /** As nothing else is on screen yet.  The sign's closing is queued ahead of whatever start-up says next. */
+
     @Override
     public <T> T whileTheSignSays(String message, Function<Consumer<String>, T> slow)
     {
+        // No owner, as nothing else is on screen yet; the sign's closing is queued ahead of whatever start-up says next
         BusyDialog.Closer sign = BusyDialog.showUntilClosed(null, message);
 
         try
@@ -122,12 +126,13 @@ public final class Startup implements StartUpScreen
             sign.close();
         }
     }
-    /** On the event thread (OB-445). */
+
     @Override
     public Map.Entry<Integer, String> askForTheAddress(String lastIP) throws InterruptedException
     {
         return onTheEventThread(() -> theAddress(lastIP));
     }
+
     private static Map.Entry<Integer, String> theAddress(String lastIP)
     {
         JTextField ipField = new JTextField();
@@ -193,6 +198,7 @@ public final class Startup implements StartUpScreen
 
         return new java.util.AbstractMap.SimpleImmutableEntry<>(selectedOption, ipField.getText());
     }
+
     @Override
     public boolean wire(View window, ViewListener station) throws InterruptedException
     {
@@ -252,6 +258,7 @@ public final class Startup implements StartUpScreen
 
         return built.get();
     }
+
     @Override
     public void display(View window, Runnable shown)
     {
