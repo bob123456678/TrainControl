@@ -1,7 +1,8 @@
 """Clone scan over src/: runs of code that are identical or the same up to names and literals.
 
 Usage: py -3 dupscan.py <repo> <out.json> [--min 60] [--no-old]
-Comments, NetBeans GEN regions, imports and a type's extends/implements names are skipped.  Each cluster says how alike its copies are (raw-token
+Comments, NetBeans GEN regions, imports, a type's extends/implements names and control holders are skipped.
+Each cluster says how alike its copies are (raw-token
 identity) and how much of each copy's lines already stood in v2_7_0.
 """
 import json, os, re, subprocess, sys
@@ -47,6 +48,10 @@ def tokens(path):
         if out[i][1] in ('import', 'package') and (i == 0 or out[i - 1][1] in (';', '}')):
             while i < len(out) and out[i][1] != ';': i += 1
             i += 1; continue
+        if out[i][1] == 'class' and (i == 0 or out[i - 1][1] != '.'):
+            end = holder_end(out, i)
+            if end >= 0:
+                i = end + 1; continue
         if header and out[i][1] in ('extends', 'implements'):
             while i + 1 < len(out) and out[i + 1][1] != '{': i += 1
             i += 1; continue
@@ -54,6 +59,40 @@ def tokens(path):
         elif out[i][1] in ('class', 'interface', 'enum') and (i == 0 or out[i - 1][1] != '.'): header = True
         res.append(out[i]); i += 1
     return without_type_noise(res)
+
+
+MODIFIERS = {'public', 'protected', 'private', 'static', 'final', 'transient', 'volatile'}
+ASSIGN = ['this', '.', 'I', '=', 'I', ';']
+
+
+def holder_end(out, at):
+    """A holder's closing brace: a class of final fields and one constructor that only assigns them (D445); else -1."""
+    n = [t[0] for t in out]
+    i, fields, constructors = at + 2, 0, 0
+    if i >= len(n) or n[at + 1] != 'I' or n[i] != '{':
+        return -1
+    i += 1
+    while i < len(n) and n[i] != '}':
+        final = False
+        while i < len(n) and n[i] in MODIFIERS:
+            final |= n[i] == 'final'; i += 1
+        end = i
+        while end < len(n) and n[end] not in (';', '(', '{', '=', '}'): end += 1
+        if end >= len(n):
+            return -1
+        if n[end] == ';' and final and end > i + 1:
+            fields += 1; i = end + 1; continue
+        if n[end] != '(' or end != i + 1:
+            return -1
+        while end < len(n) and n[end] != ')': end += 1
+        if end + 1 >= len(n) or n[end + 1] != '{':
+            return -1
+        end += 2
+        while n[end:end + len(ASSIGN)] == ASSIGN: end += len(ASSIGN)
+        if end >= len(n) or n[end] != '}':
+            return -1
+        constructors += 1; i = end + 1
+    return i if i < len(n) and fields > 0 and constructors == 1 else -1
 
 
 TYPE_ARG = {'I', '.', ',', '?', 'extends', 'super', '[', ']', '<', '>', '&'}

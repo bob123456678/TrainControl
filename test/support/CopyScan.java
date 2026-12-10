@@ -22,7 +22,8 @@ import java.util.TreeMap;
  *
  * A token is a keyword, a punctuation mark, or `I` for any name and `L` for any literal, so a copy with other names and
  * numbers is still a copy.  Comments, the NetBeans generated regions, import and package lines, a type's extends and
- * implements names and generic arguments do not count, and a qualified name is one name.  Copies that overlap are one group; a group is named by the classes that
+ * implements names, generic arguments and holders of handed-over controls do not count, and a qualified name is one
+ * name.  Copies that overlap are one group; a group is named by the classes that
  * hold its copies, never by path, so a class moving to another package is the same group.  Files are taken in the
  * order of their class names for the same reason (overlapping copies merge in file order).
  */
@@ -41,6 +42,13 @@ public final class CopyScan
 
     /** The keywords that open a type's header, whose extends and implements names do not count. */
     private static final Set<String> TYPE = new HashSet<>(Arrays.asList("class", "interface", "enum"));
+
+    private static final Set<String> MODIFIERS = new HashSet<>(Arrays.asList(
+        "public", "protected", "private", "static", "final", "transient", "volatile"));
+
+    private static final Set<String> STATEMENT_END = new HashSet<>(Arrays.asList(";", "(", "{", "=", "}"));
+
+    private static final List<String> ASSIGN = Arrays.asList("this", ".", "I", "=", "I", ";");
 
     private static final Set<String> TYPE_ARGUMENT = new HashSet<>(Arrays.asList(
         "I", ".", ",", "?", "extends", "super", "[", "]", "<", ">", "&"));
@@ -507,6 +515,52 @@ public final class CopyScan
         return -1;
     }
 
+    /** A holder's closing brace: a class of final fields and one constructor that only assigns them (D445); else -1. */
+    private static int holderEnd(List<String> raw, int at)
+    {
+        int i = at + 2, fields = 0, constructors = 0;
+
+        if (i >= raw.size() || !raw.get(at + 1).equals("I") || !raw.get(i).equals("{")) return -1;
+
+        for (i++; i < raw.size() && !raw.get(i).equals("}"); i++)
+        {
+            boolean isFinal = false;
+
+            while (i < raw.size() && MODIFIERS.contains(raw.get(i))) isFinal |= raw.get(i++).equals("final");
+
+            int end = i;
+
+            while (end < raw.size() && !STATEMENT_END.contains(raw.get(end))) end++;
+
+            if (end >= raw.size()) return -1;
+
+            if (raw.get(end).equals(";") && isFinal && end > i + 1)
+            {
+                fields++;
+                i = end;
+                continue;
+            }
+
+            if (!raw.get(end).equals("(") || end != i + 1) return -1;
+
+            while (end < raw.size() && !raw.get(end).equals(")")) end++;
+
+            if (end + 1 >= raw.size() || !raw.get(end + 1).equals("{")) return -1;
+
+            end += 2;
+
+            while (end + ASSIGN.size() <= raw.size() && raw.subList(end, end + ASSIGN.size()).equals(ASSIGN))
+                end += ASSIGN.size();
+
+            if (end >= raw.size() || !raw.get(end).equals("}")) return -1;
+
+            constructors++;
+            i = end;
+        }
+
+        return i < raw.size() && fields > 0 && constructors == 1 ? i : -1;
+    }
+
     private static Tokens noise(List<String> raw, List<Integer> rawLines, Map<String, Integer> ids)
     {
         List<String> ts = new ArrayList<>();
@@ -524,6 +578,17 @@ public final class CopyScan
                 while (i < raw.size() && !raw.get(i).equals(";")) i++;
 
                 continue;
+            }
+
+            if (t.equals("class") && (i == 0 || !raw.get(i - 1).equals(".")))
+            {
+                int end = holderEnd(raw, i);
+
+                if (end >= 0)
+                {
+                    i = end;
+                    continue;
+                }
             }
 
             if (header && (t.equals("extends") || t.equals("implements")))
