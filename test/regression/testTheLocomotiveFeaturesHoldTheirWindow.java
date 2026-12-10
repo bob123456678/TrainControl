@@ -87,7 +87,8 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
 
             @SuppressWarnings("unchecked")
             java.util.List<java.util.HashMap<javax.swing.JButton, Locomotive>> pages =
-                (java.util.List<java.util.HashMap<javax.swing.JButton, Locomotive>>) Reflect.get(TrainControlUI.class, ui, "locMapping");
+                (java.util.List<java.util.HashMap<javax.swing.JButton, Locomotive>>)
+                Reflect.get(TrainControlUI.class, ui, "locMapping");
 
             Components.onTheEventThread(() ->
             {
@@ -123,7 +124,8 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
             });
 
             assertTrue(!held[0], "a key on some page still holds the deleted locomotive");
-            assertTrue(Reflect.get(TrainControlUI.class, ui, "activeLoc") == null, "the deleted locomotive is still the window's active one");
+            assertTrue(Reflect.get(TrainControlUI.class, ui, "activeLoc") == null,
+                "the deleted locomotive is still the window's active one");
             assertNull(Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures, "cutLocomotive"),
                 "Control+X still holds the deleted locomotive");
         });

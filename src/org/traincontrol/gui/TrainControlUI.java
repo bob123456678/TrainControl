@@ -2849,11 +2849,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Rails of drivable track with no length: the one question behind the checkbox and the gate
-     * `keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack`.  It asks `Layout.unmeasuredTrackThatCouldBeReleased`,
-     * not the editor's `squaresNeedingALength`, which flags track where the hazard cannot fire.
-     *
-     * @return the rails, empty when none could be released or there is no railway to ask
+     * Unmeasured track a run could release: `Layout.unmeasuredTrackThatCouldBeReleased`, not `squaresNeedingALength`.
      */
     private List<String> unmeasuredTrackAutonomyRunsOver()
     {
@@ -3403,14 +3399,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.coveredTrackView.blockedRoutesAt(square);
     }
 
-    /**
-     * Whether a standing train is lying across this square, so the diagram can mark it.
-     *
-     * @param page the page the tile is drawn on
-     * @param x the column
-     * @param y the row
-     * @return true when covered
-     */
+    /** Whether a standing train is lying across this square of {@code page}, so the diagram can mark it. */
     private boolean isTrackCovered(String page, int x, int y)
     {
         return page != null && this.coveredTrackView.isTrackCovered(new TileGraph.TileKey(page, x, y));
@@ -18865,9 +18854,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }    
     
     /**
-     * Repaints the track diagram
-     * @param showTab - do we focus the layout tab?
-     * @param useCache - display cached version of the layout?
+     * Repaints the track diagram; {@code showTab} focuses the layout tab, {@code useCache} shows the cached layout.
      */
     private synchronized void repaintLayout(boolean showTab, boolean useCache)
     {    
