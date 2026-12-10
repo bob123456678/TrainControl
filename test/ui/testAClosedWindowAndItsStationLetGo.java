@@ -236,6 +236,9 @@ public class testAClosedWindowAndItsStationLetGo
                 if (!threadsBefore.contains(each) && each.getName().matches("Timer-\\d+")) timers.add(each);
             }
 
+            // The station's listener is among them, and a thread object of it would hold the station and the window
+            threadsBefore.clear();
+
             assertTrue(!timers.isEmpty(), "precondition: the window over a connected station started no ping timer");
 
             final WeakReference<TrainControlUI> closed = new WeakReference<>(window[0]);
