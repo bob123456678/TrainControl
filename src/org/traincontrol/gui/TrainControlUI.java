@@ -16860,6 +16860,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this;
     }
 
+    /** The key the shortcut table gives `row`, for the menus that show it. */
     public KeyStroke shortcutKeys(String row)
     {
         return KeyShortcuts.named(row).stroke();
