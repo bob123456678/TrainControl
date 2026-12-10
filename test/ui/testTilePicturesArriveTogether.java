@@ -21,6 +21,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
@@ -157,7 +158,7 @@ public class testTilePicturesArriveTogether
         }
 
         @Override
-        public void addTile(LayoutLabel l)
+        public void addTile(DeviceTile l)
         {
         }
     }

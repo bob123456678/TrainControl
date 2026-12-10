@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RemoteDevice;
-import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.Conversion;
 
@@ -33,7 +33,7 @@ public class MarklinAccessory extends Accessory
     // ConcurrentHashMap-backed set: addTile is called from the EDT as track diagram windows open,
     // while updateTiles iterates and prunes from a Central Station message thread.  A plain HashSet
     // threw ConcurrentModificationException there, silently killing the thread mid-refresh.
-    private final Set<LayoutLabel> tiles;
+    private final Set<DeviceTile> tiles;
 
     // System.nanoTime() of the last echo, so a position the station reported before it does not undo it
     private long lastEchoAt;
@@ -104,11 +104,10 @@ public class MarklinAccessory extends Accessory
      * Adds a UI tile to be updated whenever a CS2 event fires
      */
     @Override
-    public void addTile(LayoutLabel l)//, boolean dynamic)
+    public void addTile(DeviceTile l)//, boolean dynamic)
     {   
-        // The labels this one replaces go now; nothing else can drop them on the main window
-        // (LayoutLabel.forgetReplaced).
-        LayoutLabel.forgetReplaced(this.tiles, l);
+        // The tiles this one replaces go now; nothing else can drop them on the main window.
+        DeviceTile.forgetReplaced(this.tiles, l);
 
         this.tiles.add(l);
     }
@@ -120,10 +119,10 @@ public class MarklinAccessory extends Accessory
     @Override
     public void updateTiles(boolean forceHighlight)
     {        
-        Iterator<LayoutLabel> i = this.tiles.iterator();
+        Iterator<DeviceTile> i = this.tiles.iterator();
         while (i.hasNext())
         {
-            LayoutLabel nxtTile = i.next();
+            DeviceTile nxtTile = i.next();
             nxtTile.updateImage(forceHighlight);
 
             if (!nxtTile.isParentVisible())

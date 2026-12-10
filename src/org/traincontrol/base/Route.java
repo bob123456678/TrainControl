@@ -4,7 +4,6 @@ import java.util.LinkedList;
 import java.util.List;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -409,5 +408,5 @@ abstract public class Route
     abstract public boolean hasS88();
     
     abstract public void execRoute(boolean auto);
-    abstract public void addTile(LayoutLabel l);
+    abstract public void addTile(DeviceTile l);
 }

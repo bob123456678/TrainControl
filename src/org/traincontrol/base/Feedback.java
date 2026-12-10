@@ -1,7 +1,5 @@
 package org.traincontrol.base;
 
-import org.traincontrol.gui.layout.LayoutLabel;
-
 /**
  * Abstract feedback/sensor class
  * @author Adam
@@ -91,5 +89,5 @@ public abstract class Feedback
     // Gets the Unique ID
     abstract public int getUID();
     abstract public void setState(boolean val);
-    abstract public void addTile(LayoutLabel l);
+    abstract public void addTile(DeviceTile l);
 }

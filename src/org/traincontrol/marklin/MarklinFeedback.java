@@ -2,7 +2,7 @@ package org.traincontrol.marklin;
 
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.RemoteDevice;
-import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.base.DeviceTile;
 import java.util.Iterator;
 import java.util.Set;
 import org.traincontrol.marklin.udp.CS2Message;
@@ -25,7 +25,7 @@ public class MarklinFeedback extends Feedback
     // ConcurrentHashMap-backed set: addTile is called from the EDT as track diagram windows open,
     // while updateTiles iterates and prunes from a Central Station message thread.  A plain HashSet
     // threw ConcurrentModificationException there, silently killing the thread mid-refresh.
-    private final Set<LayoutLabel> tiles;
+    private final Set<DeviceTile> tiles;
         
     // Whether the state was last changed by a frame of no change, not by an edge
     private volatile boolean corrected;
@@ -48,11 +48,10 @@ public class MarklinFeedback extends Feedback
      * Adds a UI tile to be updated whenever a CS2 event fires
      */
     @Override
-    public void addTile(LayoutLabel l)
+    public void addTile(DeviceTile l)
     {   
-        // The labels this one replaces go now; nothing else can drop them on the main window
-        // (LayoutLabel.forgetReplaced).
-        LayoutLabel.forgetReplaced(this.tiles, l);
+        // The tiles this one replaces go now; nothing else can drop them on the main window.
+        DeviceTile.forgetReplaced(this.tiles, l);
 
         this.tiles.add(l);
     }
@@ -67,11 +66,11 @@ public class MarklinFeedback extends Feedback
         // non-blocking.  Spawning one per call - potentially per feedback event - only widened the
         // window for concurrent iteration, which is what made the plain HashSet blow up.  The other
         // device classes have always done this inline.
-        Iterator<LayoutLabel> i = this.tiles.iterator();
+        Iterator<DeviceTile> i = this.tiles.iterator();
 
         while (i.hasNext())
         {
-            LayoutLabel nxtTile = i.next();
+            DeviceTile nxtTile = i.next();
             nxtTile.updateImage(false);
 
             if (!nxtTile.isParentVisible())

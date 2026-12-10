@@ -1,9 +1,6 @@
 # Forbidden edges that exist today; regression.testThePackagesKeepTheirLayers fails on any other, and on a line here
 # that no longer occurs.  Lines only go away.
 automationui.AutonomySession -> gui.TrainControlUI
-base.Accessory -> gui.layout.LayoutLabel
-base.Feedback -> gui.layout.LayoutLabel
-base.Route -> gui.layout.LayoutLabel
 gui.accessory.AccessoryCountsExport -> gui.TrainControlUI
 gui.app.AboutPanel -> gui.TrainControlUI
 gui.app.BackupAction -> gui.TrainControlUI
@@ -151,15 +148,12 @@ gui.widgets.InfoMark -> gui.autonomyeditor.AutonomyEditorPanel
 gui.widgets.PositionAwareJFrame -> gui.Preference
 gui.widgets.PositionAwareJFrame -> gui.TrainControlUI
 gui.widgets.SaveFileChooser -> gui.TrainControlUI
-marklin.MarklinAccessory -> gui.layout.LayoutLabel
 marklin.MarklinControlStation -> gui.Preference
 marklin.MarklinControlStation -> gui.RunGates
 marklin.MarklinControlStation -> gui.TrainControlUI
 marklin.MarklinControlStation -> gui.app.LogPanel
 marklin.MarklinControlStation -> gui.locomotive.LocomotiveEditRule
 marklin.MarklinControlStation -> gui.widgets.BusyDialog
-marklin.MarklinFeedback -> gui.layout.LayoutLabel
 marklin.MarklinLocomotiveCsv -> gui.TrainControlUI
 marklin.MarklinLocomotiveCsv -> gui.locomotive.LocomotiveEditRule
-marklin.MarklinRoute -> gui.layout.LayoutLabel
 pin windowNamedOutsideGui 77

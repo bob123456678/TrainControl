@@ -2,7 +2,6 @@ package org.traincontrol.base;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
@@ -481,6 +480,6 @@ abstract public class Accessory
     abstract public accessoryDecoderType getDecoderType();
     
     abstract public void updateTiles(boolean forceHighlight);
-    abstract public void addTile(LayoutLabel l);
+    abstract public void addTile(DeviceTile l);
     abstract public int getThreeWaySwitchingDelay();
 }

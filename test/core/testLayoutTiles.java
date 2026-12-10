@@ -199,6 +199,73 @@ public class testLayoutTiles
             "concurrent updateTiles()/addTile() must not fail - " + captured.get());
     }
 
+    /** A main window square as a grid registers it: on page "tiles", at its component's place. */
+    private static LayoutLabel square(LayoutDiagramComponent c, JPanel window)
+    {
+        LayoutLabel label = new LayoutLabel(c, window, 30, ui, false);
+
+        label.setAutonomySquare("tiles", c.getX(), c.getY());
+        return label;
+    }
+
+    /**
+     * A device given the label of a grid built again drops the label of the same square in the same window that is no
+     * longer displayable, and keeps the labels of the next square, of another window, and one still displayed.
+     *
+     * MUTATION: in `LayoutLabel.replaces`, leave out `sharesWindowWith`, `isSameSquareAs` or `!isDisplayable()`, or
+     * leave out the `DeviceTile.forgetReplaced` call in `MarklinFeedback.addTile`, and this fails.
+     */
+    @Test
+    public void testARebuiltSquareDropsTheLabelItReplaces() throws Exception
+    {
+        MarklinFeedback fb = new MarklinFeedback(model, 8903, null);
+        LayoutDiagramComponent at = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.STRAIGHT, 2, 3, 0, 0,
+            12, 11, MM2);
+        LayoutDiagramComponent next = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.STRAIGHT, 3, 3, 0,
+            0, 13, 11, MM2);
+        JPanel window = new JPanel();
+        AtomicReference<javax.swing.JFrame> screen = new AtomicReference<>();
+        List<LayoutLabel> before = new ArrayList<>();
+        AtomicReference<LayoutLabel> arriving = new AtomicReference<>();
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                before.add(square(at, window));
+                before.add(square(next, window));
+                before.add(square(at, new JPanel()));
+                before.add(square(at, window));
+                screen.set(new javax.swing.JFrame());
+                screen.get().add(before.get(3));
+                screen.get().addNotify();
+
+                for (LayoutLabel l : before) fb.addTile(l);
+
+                arriving.set(square(at, window));
+                fb.addTile(arriving.get());
+            });
+
+            assertTrue(before.get(3).isDisplayable() && !before.get(0).isDisplayable(),
+                "precondition: one label of the square is displayed, the other is not");
+
+            java.util.Collection<?> tiles = (java.util.Collection<?>) Reflect.get(MarklinFeedback.class, fb, "tiles");
+
+            assertFalse(tiles.contains(before.get(0)), "the replaced label of the square was kept");
+            assertTrue(tiles.contains(before.get(1)), "the next square's label was dropped");
+            assertTrue(tiles.contains(before.get(2)), "another window's label of the square was dropped");
+            assertTrue(tiles.contains(before.get(3)), "the displayed label of the square was dropped");
+            assertTrue(tiles.contains(arriving.get()), "the arriving label is not registered");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                if (screen.get() != null) screen.get().dispose();
+            });
+        }
+    }
+
 
     /**
      * The two highlights do not put each other's stale picture back: the accessory highlight in `setImage` (2.25 s) and
