@@ -20,6 +20,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.route.RouteEditorWindow;
@@ -210,10 +211,11 @@ public class testLayoutTiles
 
     /**
      * A device given the label of a grid built again drops the label of the same square in the same window that is no
-     * longer displayable, and keeps the labels of the next square, of another window, and one still displayed.
+     * longer displayable, and keeps the labels of the next square, of another window, one still displayed, and a tile
+     * that is no label.
      *
-     * MUTATION: in `LayoutLabel.replaces`, leave out `sharesWindowWith`, `isSameSquareAs` or `!isDisplayable()`, or
-     * leave out the `DeviceTile.forgetReplaced` call in `MarklinFeedback.addTile`, and this fails.
+     * MUTATION: in `LayoutLabel.replaces`, leave out `sharesWindowWith`, `isSameSquareAs`, `!isDisplayable()` or the
+     * `instanceof` check, or leave out the `DeviceTile.forgetReplaced` call in `MarklinFeedback.addTile`, and this fails.
      */
     @Test
     public void testARebuiltSquareDropsTheLabelItReplaces() throws Exception
@@ -227,6 +229,25 @@ public class testLayoutTiles
         AtomicReference<javax.swing.JFrame> screen = new AtomicReference<>();
         List<LayoutLabel> before = new ArrayList<>();
         AtomicReference<LayoutLabel> arriving = new AtomicReference<>();
+        DeviceTile stranger = new DeviceTile()
+        {
+            @Override
+            public void updateImage(boolean highlight)
+            {
+            }
+
+            @Override
+            public boolean isParentVisible()
+            {
+                return true;
+            }
+
+            @Override
+            public boolean replaces(DeviceTile older)
+            {
+                return false;
+            }
+        };
 
         try
         {
@@ -242,6 +263,8 @@ public class testLayoutTiles
 
                 for (LayoutLabel l : before) fb.addTile(l);
 
+                fb.addTile(stranger);
+
                 arriving.set(square(at, window));
                 fb.addTile(arriving.get());
             });
@@ -255,6 +278,7 @@ public class testLayoutTiles
             assertTrue(tiles.contains(before.get(1)), "the next square's label was dropped");
             assertTrue(tiles.contains(before.get(2)), "another window's label of the square was dropped");
             assertTrue(tiles.contains(before.get(3)), "the displayed label of the square was dropped");
+            assertTrue(tiles.contains(stranger), "a tile that is no label was dropped");
             assertTrue(tiles.contains(arriving.get()), "the arriving label is not registered");
         }
         finally
