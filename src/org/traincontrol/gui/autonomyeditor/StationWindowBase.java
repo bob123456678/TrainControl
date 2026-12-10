@@ -16,9 +16,11 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
+import java.util.function.UnaryOperator;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -572,6 +574,26 @@ abstract class StationWindowBase extends JDialog
     {
         asked.width = 1;
         return asked;
+    }
+
+    /** Ends a list with Another Locomotive... (D415 B) where its picker has rows. */
+    static void endWithAnother(List<String> names, List<String> offered)
+    {
+        if (!offered.isEmpty()) names.add(I18n.t("autosetup.ui.trainsForAnother"));
+    }
+
+    /** Whether that list shows its last row, Another Locomotive... */
+    static boolean anotherShown(JComboBox<?> list, List<String> offered)
+    {
+        return !offered.isEmpty() && list.getSelectedIndex() == list.getItemCount() - 1;
+    }
+
+    /** Its picker over this window, with Find and what `more` adds; null on Cancel or a refusal. */
+    final String pickAnother(String prefix, List<String> offered, UnaryOperator<LocomotivePicker> more)
+    {
+        List<String> picked = more.apply(new LocomotivePicker(prefix, true).group(null, offered).sortedAsRead())
+            .caretInFind().askOver(this, I18n.t("autosetup.ui.trainsForAnotherTitle"));
+        return picked == null || picked.isEmpty() || refused() ? null : picked.get(0);
     }
 
     /**

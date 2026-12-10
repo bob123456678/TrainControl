@@ -625,7 +625,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
     /**
      * Clear Locomotives asks over the window; No lifts nothing and Yes lifts them.  Then, with nothing placed, Home
-     * Locomotive offers none but None.
+     * Locomotive offers no train in its list, only None and Another Locomotive... (FR-338).
      *
      * MUTATION: `dialogOwner` for `((TrainControlUI) dialogOwner).dialogParent()` in `AutonomyEditorPanel.owner`, and
      * they hang off the main window.
@@ -637,8 +637,13 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         StationSettingsWindow settings = settingsFrom(page, station);
 
-        assertEquals(StationDoors.part(settings, "station.home", javax.swing.JComboBox.class).getItemCount(), 1,
-            "Home Locomotive offers a train though none is placed");
+        javax.swing.JComboBox<?> home = StationDoors.part(settings, "station.home", javax.swing.JComboBox.class);
+
+        List<Object> shown = Components.onTheEventThread(() ->
+            java.util.Arrays.<Object>asList(home.getItemCount(), home.getItemAt(0), home.getItemAt(home.getItemCount() - 1)));
+
+        assertEquals(shown, java.util.Arrays.<Object>asList(2, I18n.t("autosetup.ui.labelNone"),
+            I18n.t("autosetup.ui.trainsForAnother")), "Home Locomotive offers a train though none is placed");
 
         StationDoors.close(settings);
     }

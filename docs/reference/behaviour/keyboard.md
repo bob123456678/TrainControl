@@ -13,7 +13,7 @@ names a square on the page before (OB-198).
 | **Control+S** | Names the square: the right-click menu's **Rename**. Asks `canBeNamed`, so it does nothing on plain track (MT-313). |
 | **Control+E** | Opens **Segment Length** on it (FR-066). Adam picked the key: *"let's do E"*, Control+D being taken twice over. |
 | **Control+B** | Opens **Maximum Train Length** on it (OB-197's free letter, for the berth the maximum belongs to). Asks the station menu's own question, so it does nothing on a square that is not a station. |
-| **Control+H** | Sets the home locomotive. |
+| **Control+H** | Opens the station's **Station Settings** with its **Home locomotive** list dropped open (FR-337); a square that is not a station says why on the message strip. |
 | **Control+N** | **Show a Station Name Here** on it (FR-086), asking the menu's own `offersAStationName`. |
 
 **Control+L steps the four caption options, and the text labels are a box of their own** (FR-133, OB-272; Adam:
