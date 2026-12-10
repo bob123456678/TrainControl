@@ -74,11 +74,7 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setEditHi
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setShowAddress	showAddress	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.Locomotive	savePreferredSpeed	preferredSpeed	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.Locomotive	setPreferredSpeed	preferredSpeed	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.DiagramTrainKeys	dropByPaste	dropping	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.EditorWindows	openCarryingTheClick	clickCarried	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	markSpacer	spacer	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareX	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareY	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	answer	answering	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	lambda$rebuildRunningLayoutSoon	setupChangePending	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	say	answering	1
@@ -89,6 +85,10 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyE
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	controlWidth	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	formWidth	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	showAdvanced	advancedOpen	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.DiagramTrainKeys	dropByPaste	dropping	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	markSpacer	spacer	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareX	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareY	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	arriveAt	changingPage	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	arriveAt	lastHoveredX	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	arriveAt	lastHoveredY	1
@@ -160,11 +160,11 @@ BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.Point	setMaxTrainLen
 BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.Point	setPriority		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.automation.Point	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.base.LayoutDiagramComponent	<init>		2
-CT_CONSTRUCTOR_THROW	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>		1
-CT_CONSTRUCTOR_THROW	org.traincontrol.gui.route.RouteEditorWindow	<init>		2
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.autonomy.JsonExportPanel	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	<init>		1
+CT_CONSTRUCTOR_THROW	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.locomotive.UsageChart	<init>		1
+CT_CONSTRUCTOR_THROW	org.traincontrol.gui.route.RouteEditorWindow	<init>		2
 CT_CONSTRUCTOR_THROW	org.traincontrol.marklin.MarklinControlStation	<init>		2
 CT_CONSTRUCTOR_THROW	org.traincontrol.marklin.MarklinControlStation$N	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.marklin.MarklinLocomotive	<init>		2
@@ -173,39 +173,27 @@ DB_DUPLICATE_BRANCHES	org.traincontrol.marklin.MarklinControlStation	getLocAddre
 DB_DUPLICATE_SWITCH_CLAUSES	org.traincontrol.gui.route.RouteEditorWindow	settingWords		1
 DCN_NULLPOINTER_EXCEPTION	org.traincontrol.base.Accessory	stringToAccessoryDecoderType		1
 DCN_NULLPOINTER_EXCEPTION	org.traincontrol.marklin.file.CS2File	parseLocomotives		1
-DE_MIGHT_IGNORE	org.traincontrol.gui.layout.DiagramExport	awaitTiles		1
 DE_MIGHT_IGNORE	org.traincontrol.gui.app.AboutPanel	linkLabel1MouseClicked		2
 DE_MIGHT_IGNORE	org.traincontrol.gui.app.AboutPanel	linkLabelMouseClicked		2
+DE_MIGHT_IGNORE	org.traincontrol.gui.layout.DiagramExport	awaitTiles		1
 DM_BOXED_PRIMITIVE_FOR_COMPARE	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$null		1
-DM_CONVERT_CASE	TrainControl	isPortInUse		1
-DM_CONVERT_CASE	org.traincontrol.automation.Edge	toJSON		1
 DM_CONVERT_CASE	org.traincontrol.automation.Edge	validateConfigCommand		1
 DM_CONVERT_CASE	org.traincontrol.automation.Layout	configureEdge		1
 DM_CONVERT_CASE	org.traincontrol.automation.Layout	handleMisconfiguredPath		1
-DM_CONVERT_CASE	org.traincontrol.automationui.AutonomyBuilder	build		1
 DM_CONVERT_CASE	org.traincontrol.base.Accessory	accessoryTypeToPrettyString		1
 DM_CONVERT_CASE	org.traincontrol.base.Accessory	stringToAccessoryDecoderType		1
-DM_CONVERT_CASE	org.traincontrol.base.Accessory	stringToAccessoryType		1
-DM_CONVERT_CASE	org.traincontrol.base.Accessory	toAccessorySettingString		1
-DM_CONVERT_CASE	org.traincontrol.base.Accessory	toString		1
 DM_CONVERT_CASE	org.traincontrol.base.CommandRow	oneOf		1
-DM_CONVERT_CASE	org.traincontrol.base.LayoutDiagram	readLayoutIndexExtras		1
 DM_CONVERT_CASE	org.traincontrol.base.LayoutDiagram	readLayoutIndexIds		1
 DM_CONVERT_CASE	org.traincontrol.base.LayoutDiagram	readLayoutIndexPageExtras		1
-DM_CONVERT_CASE	org.traincontrol.base.LayoutDiagramComponent	getTypeName		1
-DM_CONVERT_CASE	org.traincontrol.base.RouteCapture	identifyingFieldsOf		1
 DM_CONVERT_CASE	org.traincontrol.base.RouteCommand	parseLine		1
-DM_CONVERT_CASE	org.traincontrol.base.ThreeWaySwitch	wordFor		1
-DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutGrid	<init>		1
-DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutMenus	exportDiagram		1
-DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	lambda$customChoices		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomy.ArrivalSidePrompt	arrivedFrom		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomy.ArrivalSidePrompt	opposite		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	wrapped		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	wrappedIfLong		1
-DM_CONVERT_CASE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel$N	refilter		1
+DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutGrid	<init>		1
+DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutMenus	exportDiagram		1
+DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	lambda$customChoices		1
 DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveSelector	lambda$filterLocList		1
-DM_CONVERT_CASE	org.traincontrol.marklin.MarklinAccessory	parseMessage		1
 DM_CONVERT_CASE	org.traincontrol.marklin.MarklinControlStation	describe		1
 DM_CONVERT_CASE	org.traincontrol.marklin.file.CS2File	parseFileContents		1
 DM_CONVERT_CASE	org.traincontrol.marklin.file.CS2File	parseMags		1
@@ -259,20 +247,19 @@ EI_EXPOSE_REP	org.traincontrol.base.NodeRouteCommand	getRouteCommand	command	1
 EI_EXPOSE_REP	org.traincontrol.base.Route	getRoute	route	1
 EI_EXPOSE_REP	org.traincontrol.base.RouteCommand	getCommandConfig	commandConfig	1
 EI_EXPOSE_REP	org.traincontrol.base.udp.CANMessage	getRawMessage	rawMessage	1
-EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutGrid	getContainer	container	1
-EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutLabel	getComponent	component	1
-EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	getLocomotive	loc	1
-EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	tabsForTest	tabs	1
-EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Answer	getRoad	road	1
-EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Answer	roadToRecord	road	1
-EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Choice	getFarthest	farthest	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyBanner	getActionButton	action	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	getLocomotive	locomotive	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	getRunningLayout	layout	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomy.ReturnHomeController	popup	popup	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Answer	getRoad	road	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Answer	roadToRecord	road	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Choice	getFarthest	farthest	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getBanner	banner	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getExcludePage	excludePage	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsBox	findingsBox	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsPanel	findingsPanel	1
+EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutGrid	getContainer	container	1
+EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutLabel	getComponent	component	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getAutonomyPanel	autonomyPanel	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getMarklinLayout	layout	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getSelection	selection	1
@@ -283,6 +270,8 @@ EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog$CropPanel
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSelector	getClickToAssign	clickToAssign	1
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSelector	getMainLocList	MainLocList	1
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSelector	getUI	parent	1
+EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	getLocomotive	loc	1
+EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	tabsForTest	tabs	1
 EI_EXPOSE_REP	org.traincontrol.marklin.MarklinControlStation	getAutoLayout	autoLayout	1
 EI_EXPOSE_REP	org.traincontrol.marklin.MarklinControlStation	getAutoLayoutIfLoaded	autoLayout	1
 EI_EXPOSE_REP	org.traincontrol.marklin.MarklinLocomotive	getModel	network	1
@@ -318,35 +307,49 @@ EI_EXPOSE_REP2	org.traincontrol.base.NodeGroup	<init>	expressions	1
 EI_EXPOSE_REP2	org.traincontrol.base.NodeRouteCommand	<init>	command	1
 EI_EXPOSE_REP2	org.traincontrol.base.RenameProposals	<init>	proposals	1
 EI_EXPOSE_REP2	org.traincontrol.base.Route	setRoute	route	1
+EI_EXPOSE_REP2	org.traincontrol.gui.TrainControlUI$CustomTableRenderer	<init>	this$0	1
+EI_EXPOSE_REP2	org.traincontrol.gui.app.BackupAction	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.app.RestoreAction	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.app.UpdateFlow	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	<init>	initialSession	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel$FindingRenderer	<init>	severities	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel$FindingRenderer	<init>	tiles	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLifecycle	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	<init>	locomotive	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	<init>	parent	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	showOn	layout	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyMenu	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyOverlayToggle	bindRunButtons	start	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyOverlayToggle	bindRunButtons	stop	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomySettingsTab	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.CaptionVisibility	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.CoveredTrackView	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.JsonExportPanel	<init>	tcui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.ReturnHomeController	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.RunningLayoutSync	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.StationCaptionText	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.TimetableContextMenu	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.TimetableTab	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	<init>	session	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setBanner	messageBanner	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setDialogOwner	dialogOwner	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setMainWindow	mainWindow	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.AddressLabel	answerOnlyOver	square	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	registry	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	bind	boundTo	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramTrainKeys	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutFileActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	builtMaster	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	owner	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	window	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutLabel	<init>	component	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutLabel	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutLabel	<init>	tcUI	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutPopupWindow	<init>	layout	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutPopupWindow	<init>	parent	1
-EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteEditorWindow	<init>	parent	1
-EI_EXPOSE_REP2	org.traincontrol.gui.TrainControlUI$CustomTableRenderer	<init>	this$0	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	<init>	locomotive	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	<init>	parent	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	showOn	layout	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	registry	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	bind	boundTo	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.JsonExportPanel	<init>	tcui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.TimetableContextMenu	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	<init>	session	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setBanner	messageBanner	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setDialogOwner	dialogOwner	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setMainWindow	mainWindow	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditor	<init>	layout	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditor	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditor	beginDrag	dragSource	1
@@ -355,20 +358,25 @@ EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditor	showCaptionDropTar
 EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup	<init>	lc	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup	<init>	tcui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.KeyboardPageContextMenu	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu	<init>	source	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveButtonSlot	<init>	button	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveIconActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog$CropPanel	<init>	source	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveKeyboardPages	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelector	<init>	model	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelector	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	<init>	loc	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	<init>	selector	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>	main	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	aim	loc	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveStats	<init>	tcui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.AddressLabel	answerOnlyOver	square	1
-EI_EXPOSE_REP2	org.traincontrol.gui.app.BackupAction	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.ManualSync	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.ManualSync	asking	only	1
+EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteEditorWindow	<init>	parent	1
+EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.util.DragToScroll	<init>	image	1
-EI_EXPOSE_REP2	org.traincontrol.gui.app.RestoreAction	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.app.UpdateFlow	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.marklin.MarklinAccessory	<init>	network	1
 EI_EXPOSE_REP2	org.traincontrol.marklin.MarklinControlStation	<init>	NetworkInterface	1
 EI_EXPOSE_REP2	org.traincontrol.marklin.MarklinFeedback	<init>	network	1
@@ -415,16 +423,16 @@ JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.marklin.udp.NetworkProxy
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.marklin.udp.NetworkProxy	syncSensors	overtaken	1
 LI_LAZY_INIT_STATIC	org.traincontrol.util.SelfUpdate	letGoOfTheExitLock	exitChannel	1
 LI_LAZY_INIT_STATIC	org.traincontrol.util.SelfUpdate	letGoOfTheExitLock	exitLock	1
-MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>		4
-MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.route.RouteEditorWindow	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.autonomyeditor.StationWindowBase	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.autonomyeditor.StationWindowBase$Choice	<init>		2
+MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LoadingSpinner	<init>		1
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.layouteditor.LayoutEditor	<init>		4
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog	<init>		4
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu	<init>		1
+MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>		4
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.UsageChart	<init>		2
-MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LoadingSpinner	<init>		1
+MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.route.RouteEditorWindow	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.widgets.PositionAwareJFrame	<init>		1
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinControlStation	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinRoute	<init>		2
@@ -432,17 +440,17 @@ MS_CANNOT_BE_FINAL	org.traincontrol.base.Accessory		echoes	1
 MS_CANNOT_BE_FINAL	org.traincontrol.base.Accessory		lastEchoed	1
 MS_CANNOT_BE_FINAL	org.traincontrol.marklin.MarklinControlStation		DEBUG_SIMULATE_PACKETS	1
 MS_EXPOSE_REP	org.traincontrol.base.LayoutDiagram	getUnreadableIndex	unreadableIndex	1
-MS_EXPOSE_REP	org.traincontrol.gui.widgets.InfoMark	icon	ICON	1
 MS_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog	crop	result	1
+MS_EXPOSE_REP	org.traincontrol.gui.widgets.InfoMark	icon	ICON	1
 MS_MUTABLE_COLLECTION_PKGPROTECT	org.traincontrol.util.ImageUtil		RenderingProperties	1
 MS_PKGPROTECT	org.traincontrol.marklin.MarklinLocomotive		COLOR_WHITE	1
 MS_PKGPROTECT	org.traincontrol.marklin.MarklinLocomotive		COLOR_YELLOW	1
 MS_SHOULD_BE_FINAL	org.traincontrol.automation.Layout		PATH_INTEGRITY_VALIDATION	1
 MS_SHOULD_BE_FINAL	org.traincontrol.automation.Layout		PATH_VALIDATION_ALERT_THRESHOLD	1
 MS_SHOULD_BE_FINAL	org.traincontrol.automation.Layout		PATH_VALIDATION_MS	1
+MS_SHOULD_BE_FINAL	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 MS_SHOULD_BE_FINAL	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow		unsavedAnswerForTest	1
 MS_SHOULD_BE_FINAL	org.traincontrol.gui.route.RouteEditorWindow		discardAnswerForTest	1
-MS_SHOULD_BE_FINAL	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 MS_SHOULD_BE_FINAL	org.traincontrol.marklin.MarklinControlStation		DEBUG_LOG_NETWORK	1
 MS_SHOULD_BE_FINAL	org.traincontrol.marklin.MarklinLocomotive		PULSE_FUNCTION_DURATION	1
 NM_CLASS_NAMING_CONVENTION	org.traincontrol.base.Accessory$accessoryDecoderType			1
@@ -475,14 +483,14 @@ NM_METHOD_NAMING_CONVENTION	org.traincontrol.base.RouteCommand	RouteCommandLocom
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.base.RouteCommand	RouteCommandRoute		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.base.RouteCommand	RouteCommandStop		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.layout.LayoutPopupWindow	ExtLayoutPanelMouseClicked		1
-NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.route.RouteListPanel	BulkEnableOrDisable		1
-NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.route.RouteListPanel	RouteListMouseClicked		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.layouteditor.LayoutEditor	ExtLayoutPanelMouseEntered		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelector	LocFilterBoxKeyReleased		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelector	LocFilterBoxKeyTyped		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelector	MainLocListKeyPressed		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelector	SyncWithCSActionPerformed		1
 NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	LocLabelMouseReleased		1
+NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.route.RouteListPanel	BulkEnableOrDisable		1
+NM_METHOD_NAMING_CONVENTION	org.traincontrol.gui.route.RouteListPanel	RouteListMouseClicked		1
 NN_NAKED_NOTIFY	org.traincontrol.base.Locomotive	wakeEveryWait		1
 NP_GUARANTEED_DEREF	org.traincontrol.automation.StandingTrains	walkOneTail		1
 NP_NULL_ON_SOME_PATH	org.traincontrol.gui.layout.LayoutGrid	<init>		1
@@ -519,8 +527,8 @@ RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.AutonomyS
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.AutonomySession	stationRoad		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.AutonomySession	walkFrom		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.examples.FeedbackEvents	lambda$execCode		3
-RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.route.RouteEditorWindow	functionsOffered		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.layouteditor.LayoutEditor	setAutonomyMode		1
+RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.route.RouteEditorWindow	functionsOffered		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.widgets.QuickFileChooser	theDesktops		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.marklin.MarklinControlStation	init		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.marklin.MarklinControlStation	parseAuto		1
@@ -532,22 +540,21 @@ RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	org.traincontrol.gui.TrainControlUI$KeySh
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	org.traincontrol.gui.TrainControlUI$KeyShortcuts$Row	stroke	control	1
 REC_CATCH_EXCEPTION	org.traincontrol.base.RouteCommand	parseLine		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	importLegacyGraph		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	loadPrepared		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.AutonomyLifecycle	getAutonomySession		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.CoveredTrackView	workOutCoveredTrack		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveActions	findSimilarLocs		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	imageKey		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.route.RouteEditorWindow	lambda$testAgainstTheRailway		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.FacingPrompt	askAmong		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.ManualReversalPrompt	ask		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.RunningLayoutSync	captureRunningLayout		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.RunningLayoutSync	noteTheRailwaysSettingsAsBuilt		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.TailCrossedPrompt	reply		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.TailCrossedPrompt$DiagramPick	ask		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.layout.DiagramExport	awaitTiles		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.FacingPrompt	askAmong		1
-REC_CATCH_EXCEPTION	org.traincontrol.gui.autonomy.ManualReversalPrompt	ask		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.layouteditor.LayoutEditor	clear		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveActions	findSimilarLocs		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	imageKey		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveSelector	updateScrollArea		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$refresh		1
+REC_CATCH_EXCEPTION	org.traincontrol.gui.route.RouteEditorWindow	lambda$testAgainstTheRailway		1
 REC_CATCH_EXCEPTION	org.traincontrol.gui.widgets.PositionAwareJFrame	loadWindowBounds		1
 REC_CATCH_EXCEPTION	org.traincontrol.marklin.MarklinControlStation	init		1
 REC_CATCH_EXCEPTION	org.traincontrol.marklin.MarklinLocomotive	getFunctionIconUrl		1
@@ -562,11 +569,11 @@ RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompa
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompanionStore	rememberBeforeEdit		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompanionStore	save		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.base.LayoutDiagram	writeLayoutIndex		1
+RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.app.BackupAction	writeTheBackup		1
+RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.autonomy.TimetableTab	repaintTimetable		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.layout.LayoutFileActions	initializeEmptyLayout		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	loadStandardIcons		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.locomotive.LocomotiveIconActions	deleteLocIconFile		1
-RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.autonomy.TimetableTab	repaintTimetable		1
-RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.app.BackupAction	writeTheBackup		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.marklin.MarklinControlStation	receiveMessage		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.marklin.file.CS2File	downloadCS2Layout		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.util.JarUpdater	update		1
@@ -581,25 +588,16 @@ RpC_REPEATED_CONDITIONAL_TEST	org.traincontrol.base.Feedback	readyForUpdate		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.base.Route	toCSV		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$exportDataActionPerformed		1
 SBSC_USE_STRINGBUFFER_CONCATENATION	org.traincontrol.marklin.MarklinRoute	toCSV		1
+SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyBanner		followingViewport	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		findingRelatedRows	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		findingRows	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel		initialSession	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		layout	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		paths	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyOverlayToggle		firstFinding	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		here	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		session	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		station	1
-SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		autonomyAnnotation	1
-SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		autonomyOverlay	1
-SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		component	1
-SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		square	1
-SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutPopupWindow		grid	1
-SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutPopupWindow		layout	1
-SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		copiedFrom	1
-SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		rows	1
-SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		setAside	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyBanner		followingViewport	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		layout	1
-SE_BAD_FIELD	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus		paths	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		WhyRenderer	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		blockingFor	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		chosenFinding	1
@@ -640,6 +638,12 @@ SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.StationSettingsWindow		pressAwa
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.StationSettingsWindow		several	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.StationSettingsWindow		storedValues	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.StationSettingsWindow		typedDoors	1
+SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		autonomyAnnotation	1
+SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		autonomyOverlay	1
+SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		component	1
+SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		square	1
+SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutPopupWindow		grid	1
+SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutPopupWindow		layout	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		autonomyAsOpened	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		autonomySessionForTheNote	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		choicesAsOpened	1
@@ -662,6 +666,9 @@ SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		trainDrag	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		undoOps	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup		lc	1
 SE_BAD_FIELD	org.traincontrol.gui.locomotive.CurrentKeyRow		content	1
+SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		copiedFrom	1
+SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		rows	1
+SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		setAside	1
 SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog		result	1
 SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog$CropPanel		source	1
 SE_BAD_FIELD	org.traincontrol.gui.locomotive.UsageChartPanel		bars	1
@@ -684,26 +691,16 @@ SE_TRANSIENT_FIELD_NOT_RESTORED	org.traincontrol.gui.autonomyeditor.StationPictu
 SE_TRANSIENT_FIELD_NOT_RESTORED	org.traincontrol.gui.autonomyeditor.StationPicture		nextMarks	1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.automation.Layout$EdgeConfigurationState			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.automation.Layout$PointPath			1
-SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.layout.LayoutLabel$EmptyIcon			1
-SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.route.RouteContextMenu$RightClickMenu			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.autonomy.TimetableContextMenu$RightClickMenu			1
+SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.layout.LayoutLabel$EmptyIcon			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.locomotive.KeyboardPageContextMenu$RightClickMenu			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.locomotive.LocomotiveStats$TimestampString			1
+SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.route.RouteContextMenu$RightClickMenu			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.marklin.MarklinControlStation$CustomObjectInputStream			1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automation.Layout$N	playedBack		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyBuilder$N	build		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyBuilder$N	uniqueNames		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyCompanionStore$N	writeJson		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layout.LayoutGrid$N	<init>		2
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layout.LayoutLabel$N	<init>		3
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layout.LayoutPopupWindow$N	render		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveNotesPanel$N	<init>		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow$N	<init>	strip	1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.MultiUnitPanel$N	buildRow		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	actOnRowMarks		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	build		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	greyWhatCannotBeEdited		1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteListPanel$N	lambda$refreshRouteList		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.TrainControlUI$N			3
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomy.AutonomyBanner$N	floatOver		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomy.AutonomyBanner$N	floatOver	followingViewport	1
@@ -715,9 +712,18 @@ SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomyeditor.AutonomyEdit
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomyeditor.EditorMassAssign$N	askForWholeLength		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomyeditor.EditorMassAssign$N	askInWalkPrompt		2
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.autonomyeditor.StationPicture$N	<init>	art	1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layout.LayoutGrid$N	<init>		2
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layout.LayoutLabel$N	<init>		3
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layout.LayoutPopupWindow$N	render		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layouteditor.LayoutEditor$N	buildPageControl	pageList	1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.layouteditor.LayoutEditor$N	editAddress		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveNotesPanel$N	<init>		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow$N	<init>	strip	1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.LocomotiveStats$N	lambda$refresh		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.locomotive.MultiUnitPanel$N	buildRow		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	actOnRowMarks		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	build		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteEditorWindow$N	greyWhatCannotBeEdited		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.gui.route.RouteListPanel$N	lambda$refreshRouteList		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.marklin.MarklinControlStation$N	<init>		2
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.gui.route.RouteListPanel	lambda$duplicateRoute		1
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinLocomotive	applyLinkedLocomotives		1
@@ -762,11 +768,11 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.LayoutDiagramC
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.NodeExpression	toJSON		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.RouteCommand	intToAccessorySwitched		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.examples.FeedbackEvents	execCode		1
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.TrainControlUI$ExportText	generate		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.AutonomySettingsTab$Setting	write		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.AutonomySettingsTab$ValueSetting	write		1
-THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layout.LayoutFileActions$PageEdit	write		1
-THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.TrainControlUI$ExportText	generate		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layout.DiagramExport	render		1
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layout.LayoutFileActions$PageEdit	write		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layouteditor.LayoutEditorContextMenu$Action	run		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.marklin.MarklinControlStation	requireTheTypeKnown		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.marklin.MarklinControlStation	syncLayoutsFromConfiguredSource		1
@@ -789,7 +795,6 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	configureAndLockPath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	executePath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout$ConfigurationFile	lambda$readEdge		1
-THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	importBundle		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	load		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	restoreSetup		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	applyWhy		1
@@ -810,9 +815,9 @@ UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LayoutMenus
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LayoutMenus	refreshHeadings	centralStationHeading	1
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinLocomotiveCsv$Row	merge	lastRun	1
 UWF_NULL_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		pendingPortal	1
+UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow		unsavedAnswerForTest	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.route.RouteEditorWindow		discardAnswerForTest	1
-UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.marklin.MarklinControlStation		whileParsingForTest	1
 VA_FORMAT_STRING_USES_NEWLINE	org.traincontrol.marklin.MarklinControlStation	exportLocsToCSV		1
 VO_VOLATILE_INCREMENT	org.traincontrol.automationui.GraphReducer	buildPoints	isolatedFeedbackTiles	1
