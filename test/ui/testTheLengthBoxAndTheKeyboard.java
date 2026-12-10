@@ -143,7 +143,7 @@ public class testTheLengthBoxAndTheKeyboard
      * The length box takes digits only, typed or pasted, at most 5 of them, and still shows Any (OB-575, MT-1178): "-5" typed
      * is 5.
      *
-     * MUTATION: build `StationSettingsWindow.maxLength` without `AutonomyEditorPanel.digitsOnlyDocument`, and this fails.
+     * MUTATION: build `StationSettingsWindow.maxLength` without `TypedText.digitsOnlyDocument`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheLengthBoxTakesDigitsOnly() throws Exception

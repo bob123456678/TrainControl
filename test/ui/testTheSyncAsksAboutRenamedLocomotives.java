@@ -29,6 +29,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
@@ -114,7 +115,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         final String old = "D137 old";
         final String route = "D137 route";
-        final String no = String.valueOf(TrainControlUI.YES_NO_OPTS[1]);
+        final String no = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
         inAWindow(StandInStation.cs3("260", INFO), (rig, ui) ->
         {
@@ -364,7 +365,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     @Test(timeOut = 240000)
     public void testARenameOntoAHeldNameTheSetupCannotTakeRetriesTheDeleteFirst() throws Exception
     {
-        final String old = "RV2 onto held", yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
+        final String old = "RV2 onto held", yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
         final String start = heldRefusal();
         final List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
         final List<Boolean> unchanged = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -474,7 +475,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     public void testAnOwedSyncAsksNothingAboutRenames() throws Exception
     {
         final String old = "FR-220 owed";
-        final String no = String.valueOf(TrainControlUI.YES_NO_OPTS[1]);
+        final String no = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
         inAWindow(StandInStation.cs3("260", INFO), (rig, ui) ->
         {
@@ -1117,7 +1118,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             rig.model.newMM2Locomotive(old + " other", 234);
 
             try (Answering answering = Answering.start(m -> Answering.press(String.valueOf(
-                TrainControlUI.YES_NO_OPTS[1]))))
+                WrappingOptionPaneUI.YES_NO_OPTS[1]))))
             {
                 SwingUtilities.invokeLater(() -> ui.deleteLoc(old + " other"));
 
@@ -1140,7 +1141,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             holder.setSpeed(0);
 
             List<Answering.Question> asked = pressSync(rig, ui, SyncTable.answer(old, "RENAME"), m -> m != null
-                && m.contains(old) ? Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1])) : Answering.pressAt(0),
+                && m.contains(old) ? Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1])) : Answering.pressAt(0),
                 testTheSyncAsksAboutRenamedLocomotives::saidDone);
 
             assertTrue(asked.stream().anyMatch(q -> q.message.startsWith(onto)), "the delete question was not asked"

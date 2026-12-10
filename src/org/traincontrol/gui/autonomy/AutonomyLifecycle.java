@@ -9,6 +9,7 @@ import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.app.RestoreAction;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -483,8 +484,8 @@ public final class AutonomyLifecycle
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
-                TrainControlUI.YES_NO_OPTS[1] // default to leaving the running layout alone
+                WrappingOptionPaneUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS[1] // default to leaving the running layout alone
             );
 
             if (result != JOptionPane.YES_OPTION) return false;
@@ -1068,7 +1069,7 @@ public final class AutonomyLifecycle
 
         ui.restoreDataMenuItem = new JMenuItem(I18n.t("ui.main.toolbar.restoreData"));
 
-        ui.restoreDataMenuItem.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
+        ui.restoreDataMenuItem.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
 
         ui.restoreDataMenuItem.addActionListener(e ->
         {

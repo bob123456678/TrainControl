@@ -13,7 +13,9 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 public class LayoutEditorAddressPopup extends javax.swing.JPanel
@@ -296,8 +298,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     boolean ask(Component over)
     {
         while (JOptionPane.showOptionDialog(over, this, I18n.t("layout.ui.editAddress"), JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE, null, TrainControlUI.OK_CANCEL_OPTS, TrainControlUI.OK_CANCEL_OPTS[0])
-            == JOptionPane.OK_OPTION)
+            JOptionPane.PLAIN_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS,
+            WrappingOptionPaneUI.OK_CANCEL_OPTS[0]) == JOptionPane.OK_OPTION)
         {
             String why = refusal();
             if (why == null) return true;
@@ -445,8 +447,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     }// </editor-fold>//GEN-END:initComponents
 
     private void addressKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_addressKeyReleased
-        TrainControlUI.validateInt(evt, false);
-        TrainControlUI.limitLength(evt, 5);
+        TypedText.validateInt(evt, false);
+        TypedText.limitLength(evt, 5);
     }//GEN-LAST:event_addressKeyReleased
 
     private void addressAncestorAdded(javax.swing.event.AncestorEvent evt) {//GEN-FIRST:event_addressAncestorAdded

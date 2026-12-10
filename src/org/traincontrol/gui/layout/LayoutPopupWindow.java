@@ -15,6 +15,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.util.I18n;
 
@@ -38,7 +39,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
         // Window positions are saved under the key users already have (FR-241)
         super("LayoutPopupUI");
         initComponents();
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
         
         this.ExtLayoutPanel.setLayout(new FlowLayout());
         this.parent = ui;

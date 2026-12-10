@@ -1244,7 +1244,7 @@ public class testTheLocomotiveSettingsFunctions
         assertTrue(Components.onTheEventThread(() -> SwingUtilities.getDeepestComponentAt(header,
             (int) info.getCenterX(), (int) info.getCenterY()) == mark), "something covers the (i)");
         assertEquals(Components.onTheEventThread(mark::getToolTipText),
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(I18n.t("loc.ui.settingsFunctionsHint")));
+            org.traincontrol.gui.util.TooltipText.wrapped(I18n.t("loc.ui.settingsFunctionsHint")));
 
         Mouse.click(mark);
 

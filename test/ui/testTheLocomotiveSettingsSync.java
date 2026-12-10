@@ -577,7 +577,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         java.awt.Container pane = SettingsWindow.showing().getContentPane();
 
-        String wrapped = org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(I18n.t("loc.ui.settingsPresetSpeedHint"));
+        String wrapped = org.traincontrol.gui.util.TooltipText.wrapped(I18n.t("loc.ui.settingsPresetSpeedHint"));
 
         assertNotNull(Components.find(pane, JLabel.class, l -> wrapped.equals(l.getToolTipText())),
             "the Preset Speed (i) is missing");

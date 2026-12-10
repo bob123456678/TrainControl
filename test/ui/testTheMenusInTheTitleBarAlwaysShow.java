@@ -14,6 +14,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Display;
@@ -66,7 +67,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
         Display.needed("the main window needs a display");
 
         // Installed first, so the false branch's UI default is not overwritten by the install.
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         barWas = prefs().get(TrainControlUI.MENUBAR_SETTING_PREF, null);
         onTopWas = prefs().get(TrainControlUI.ONTOP_SETTING_PREF, null);

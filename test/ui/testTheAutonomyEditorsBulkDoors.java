@@ -24,6 +24,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -413,7 +414,7 @@ public class testTheAutonomyEditorsBulkDoors
             assertEquals(asked, Collections.singletonList(I18n.f("autosetup.ui.confirmDeleteSetup", names.size())),
                 "the delete did not ask, or asked something else");
 
-            assertEquals(String.valueOf(defaultWas[0]), String.valueOf(TrainControlUI.YES_NO_OPTS[1]),
+            assertEquals(String.valueOf(defaultWas[0]), String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]),
                 "the question's default answer is not No");
 
             assertSetupStands(names);
@@ -692,12 +693,12 @@ public class testTheAutonomyEditorsBulkDoors
 
     private static Answering.Answer yes()
     {
-        return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+        return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
     }
 
     private static Answering.Answer no()
     {
-        return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1]));
+        return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]));
     }
 
     /** Presses the item, answers each question by the rule, and returns what was asked once the click has finished. */

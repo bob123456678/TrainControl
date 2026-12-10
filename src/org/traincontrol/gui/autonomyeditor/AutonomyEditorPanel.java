@@ -88,6 +88,8 @@ import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomy.AutonomyReport;
 import org.traincontrol.gui.autonomy.FacingPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -668,14 +670,14 @@ public class AutonomyEditorPanel extends JPanel
         testButton = toolButton(Tool.TEST, I18n.t("autosetup.ui.toolTest"));
 
         whyButton = toolButton(Tool.WHY, I18n.t("autosetup.ui.toolWhy"));
-        whyButton.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipWhy")));
+        whyButton.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipWhy")));
 
         oneWayButton = toolButton(Tool.ONE_WAY, I18n.t("autosetup.ui.toolOneWay"));
-        oneWayButton.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipOneWay")));
+        oneWayButton.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipOneWay")));
 
         pickButton = toolButton(Tool.STATIONS, I18n.t("autosetup.ui.toolPickStations"));
         pickButton.setName("autonomy.pickStations");
-        pickButton.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipPickStations")));
+        pickButton.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipPickStations")));
 
         nameAll = new JButton(I18n.t("autosetup.ui.btnNameEverything"));
         nameAll.addActionListener(e -> nameEverything());
@@ -683,7 +685,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // Leaving the page out, from the page itself; ticked, it grays at once and waits for Save.
         excludePage = newExcludePage();
-        excludePage.setToolTipText(wrapped(I18n.t("autosetup.ui.hintExcludeThisPage")));
+        excludePage.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintExcludeThisPage")));
         excludePage.setFocusable(false);
         excludePage.addActionListener(e -> setPageExcluded(excludePage.isSelected()));
 
@@ -759,16 +761,16 @@ public class AutonomyEditorPanel extends JPanel
 
         // Not focusable either (OB-019).
         showUnmeasured.setFocusable(false);
-        showUnmeasured.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipShowUnmeasured")));
+        showUnmeasured.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipShowUnmeasured")));
 
         showTrains.setFocusable(false);
-        showTrains.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipShowTrains")));
+        showTrains.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipShowTrains")));
 
         showText.setFocusable(false);
-        showText.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipShowTextLabels")));
+        showText.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipShowTextLabels")));
 
         showIgnored.setFocusable(false);
-        showIgnored.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipShowIgnored")));
+        showIgnored.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipShowIgnored")));
 
         directions.setFocusable(false);
 
@@ -1211,7 +1213,7 @@ public class AutonomyEditorPanel extends JPanel
         // Painted by the look and feel while the box is empty, never part of its text
         findingFilter.putClientProperty("JTextField.placeholderText", I18n.t("autosetup.ui.captionFilterFindings"));
         findingFilter.getAccessibleContext().setAccessibleName(I18n.t("autosetup.ui.captionFilterFindings"));
-        findingFilter.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipFilterFindings")));
+        findingFilter.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipFilterFindings")));
 
         // Inside the field's right end, as a search field has it, and shown while there is text to clear
         JButton clear = new JButton("×");
@@ -1220,7 +1222,7 @@ public class AutonomyEditorPanel extends JPanel
         clear.setFocusable(false);
         clear.putClientProperty("JButton.buttonType", "toolBarButton");
         clear.setMargin(new Insets(0, 6, 0, 6));
-        clear.setToolTipText(wrapped(I18n.t("autosetup.ui.tooltipClearFilterFindings")));
+        clear.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipClearFilterFindings")));
         clear.addActionListener(e -> findingFilter.setText(""));
         clear.setVisible(false);
 
@@ -1388,9 +1390,7 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Takes the gaps out of a menu built in sections (OB-054), repeated until nothing changes: no divider at either
-     * end or twice in a row, no heading over an empty section.  Public so its rules can be tested on menus the real
-     * ones never produce.
-     * @param menu the menu to tidy, in place
+     * end or twice in a row, no heading over an empty section; public to be tested on menus the real ones never make.
      */
     public static void tidy(JPopupMenu menu)
     {
@@ -1496,7 +1496,8 @@ public class AutonomyEditorPanel extends JPanel
                 if (session != null && session.getStore().getExcludedPages().contains(page))
                 {
                     oneWayRun.setEnabled(false);
-                    oneWayRun.setToolTipText(wrapped(I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")));
+                    oneWayRun.setToolTipText(
+                        TooltipText.wrapped(I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")));
                 }
             }
 
@@ -1522,7 +1523,7 @@ public class AutonomyEditorPanel extends JPanel
             massAssign.setEnabled(piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0);
 
             // A page left out says so: its 0 would be vacuously true.
-            massAssign.setToolTipText(wrapped(leftOut
+            massAssign.setToolTipText(TooltipText.wrapped(leftOut
                 ? I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")
                 : piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0
                     ? I18n.f("autosetup.ui.tooltipMassAssignLengths", piecesToMeasure, switchesToMeasure,
@@ -1538,7 +1539,7 @@ public class AutonomyEditorPanel extends JPanel
 
             massAssignMaximum.setEnabled(stationsToLimit > 0);
 
-            massAssignMaximum.setToolTipText(wrapped(leftOut
+            massAssignMaximum.setToolTipText(TooltipText.wrapped(leftOut
                 ? I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")
                 : stationsToLimit > 0
                     ? I18n.f("autosetup.ui.tooltipMassAssignMaxTrainLengths", stationsToLimit)
@@ -1555,7 +1556,7 @@ public class AutonomyEditorPanel extends JPanel
 
             massAssignTrains.setName("massAssignTrainLengths");
 
-            massAssignTrains.setToolTipText(wrapped(trainsToMeasure > 0
+            massAssignTrains.setToolTipText(TooltipText.wrapped(trainsToMeasure > 0
                 ? I18n.f("autosetup.ui.tooltipMassAssignTrainLengths", trainsToMeasure)
                 : trainLengthDoor().trainLengths().isEmpty() ? I18n.t("autosetup.ui.infoNoTrainToMeasure")
                 : I18n.t("autosetup.ui.infoEveryTrainHasALength")));
@@ -1610,7 +1611,7 @@ public class AutonomyEditorPanel extends JPanel
             : homes > 0 ? null : I18n.t("autosetup.ui.infoNoHomesToPlace");
 
         placeHome.setEnabled(placeRefused == null);
-        placeHome.setToolTipText(wrapped(placeRefused == null
+        placeHome.setToolTipText(TooltipText.wrapped(placeRefused == null
             ? I18n.f("autosetup.ui.tipPlaceEveryTrainAtHome", homes)
             : placeRefused));
 
@@ -1643,7 +1644,7 @@ public class AutonomyEditorPanel extends JPanel
         JMenuItem made = item(I18n.f(labelKey, count), action);
 
         made.setEnabled(count > 0);
-        made.setToolTipText(wrapped(count > 0 ? tip.get() : I18n.t(noneKey)));
+        made.setToolTipText(TooltipText.wrapped(count > 0 ? tip.get() : I18n.t(noneKey)));
 
         return made;
     }
@@ -1864,7 +1865,7 @@ public class AutonomyEditorPanel extends JPanel
             I18n.f(confirmKey, homes.size(), homeless),
             I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes.size()),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) != JOptionPane.YES_OPTION)
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != JOptionPane.YES_OPTION)
         {
             return;
         }
@@ -2031,18 +2032,6 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Text wrapped at a width, as `wrapped` wraps a tooltip.
-     * @param width the width in pixels, or 0 or less to leave it on one line
-     */
-    public static String wrappedAt(String text, int width)
-    {
-        if (text == null || width <= 0) return text;
-        return "<html><body style='width: " + width + "px'>"
-            + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            + "</body></html>";
-    }
-
-    /**
      * A compass word inside a menu item: capitalized in English, whose menus are title case (Adam: "now facing East").
      * English is the base bundle, whose locale is the root one; a side that is not N, S, E or W reads as north.
      */
@@ -2065,88 +2054,10 @@ public class AutonomyEditorPanel extends JPanel
         return out.toString();
     }
 
-    /**
-     * A tooltip that wraps instead of running off the screen, which Swing does with a long one.
-     */
+    /** For the generated code alone; the rest call TooltipText. */
     public static String wrapped(String text)
     {
-        if (text == null || text.trim().isEmpty()) return text;
-
-        // Already markup: left as it is
-        if (text.trim().toLowerCase().startsWith("<html")) return text;
-
-        String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-
-        // One line where it fits (MT-613), or a short reason sits in a wide box.
-        if (fitsOnOneLine(text)) return "<html>" + escaped + "</html>";
-
-        return "<html><body style='width: " + TOOLTIP_WIDTH + "px'>" + escaped + "</body></html>";
-    }
-
-    /**
-     * A tooltip wrapped only where too wide for one line; "Control+A" stays plain text (FR-112).
-     * @param text the tooltip, or null
-     */
-    public static String wrappedIfLong(String text)
-    {
-        if (text == null || text.trim().toLowerCase().startsWith("<html") || fitsOnOneLine(text)) return text;
-        return wrapped(text);
-    }
-
-    /**
-     * Wraps every too-wide tooltip on a menu and its submenus (FR-112), for menus set where nobody wraps them.
-     */
-    public static void wrapTheTooltips(Container menu)
-    {
-        Component[] items = menu instanceof JMenu ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
-
-        for (Component item : items)
-        {
-            if (item instanceof JComponent)
-            {
-                JComponent each = (JComponent) item;
-
-                String tip = each.getToolTipText();
-
-                if (tip != null) each.setToolTipText(wrappedIfLong(tip));
-            }
-
-            if (item instanceof JMenu) wrapTheTooltips((JMenu) item);
-        }
-    }
-
-    /** The width a tooltip wraps at, in pixels. */
-    public static final int TOOLTIP_WIDTH = 320;
-
-    /**
-     * TOOLTIP_WIDTH in measuring pixels: a CSS width is drawn at the screen's resolution, so 320 is 400 at 120 dpi
-     * (OB-358).
-     */
-    private static int wrappingWidth()
-    {
-        int dpi = java.awt.GraphicsEnvironment.isHeadless() ? 96 : Toolkit.getDefaultToolkit().getScreenResolution();
-        return dpi > 0 ? (int) Math.round(TOOLTIP_WIDTH * dpi / 96.0) : TOOLTIP_WIDTH;
-    }
-
-    /** Whether a tooltip's text fits one line of the wrapping width, in the tooltip font. */
-    private static boolean fitsOnOneLine(String text)
-    {
-        if (text.indexOf('\n') >= 0) return false;
-
-        Font font = UIManager.getFont("ToolTip.font");
-
-        if (font == null) font = new Font(Font.DIALOG, Font.PLAIN, 12);
-
-        java.awt.Graphics2D scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
-
-        try
-        {
-            return scratch.getFontMetrics(font).stringWidth(text) <= wrappingWidth();
-        }
-        finally
-        {
-            scratch.dispose();
-        }
+        return TooltipText.wrapped(text);
     }
 
     /** @param tooltipKey the graph window's own tooltip for this setting */
@@ -2155,7 +2066,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         final JCheckBoxMenuItem menuItem = new JCheckBoxMenuItem(text, on);
 
-        if (tooltipKey != null) menuItem.setToolTipText(wrapped(I18n.t(tooltipKey)));
+        if (tooltipKey != null) menuItem.setToolTipText(TooltipText.wrapped(I18n.t(tooltipKey)));
 
         menuItem.addActionListener(e ->
         {
@@ -2378,7 +2289,7 @@ public class AutonomyEditorPanel extends JPanel
         // No is the default: Yes takes a name off the diagram.
         return JOptionPane.showOptionDialog(owner(), question,
             I18n.t("autosetup.ui.titleStationLabel"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == 0;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0;
     }
 
     void promptStationLabel(TileKey tile, LayoutDiagramComponent component)
@@ -2394,7 +2305,7 @@ public class AutonomyEditorPanel extends JPanel
                 I18n.f("autosetup.ui.confirmReplaceText", standing),
                 I18n.t("autosetup.ui.titleStationLabel"),
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]);
+                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
             if (answer != 0) return;
         }
@@ -3028,7 +2939,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         JMenuItem menuItem = group == null ? new JMenuItem(text) : new JRadioButtonMenuItem(text, on);
 
-        if (tooltipKey != null) menuItem.setToolTipText(wrapped(I18n.t(tooltipKey)));
+        if (tooltipKey != null) menuItem.setToolTipText(TooltipText.wrapped(I18n.t(tooltipKey)));
 
         if (group != null) group.add(menuItem);
 
@@ -3289,7 +3200,7 @@ public class AutonomyEditorPanel extends JPanel
             I18n.f("autolayout.ui.confirmHomeIsAlreadySet", picked, describeTile(already)),
             I18n.t("autolayout.ui.dialogSetHomeLocomotive"),
             JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[0]) != JOptionPane.YES_OPTION)
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[0]) != JOptionPane.YES_OPTION)
         {
             return;
         }
@@ -3346,7 +3257,7 @@ public class AutonomyEditorPanel extends JPanel
             I18n.f("autolayout.ui.confirmCannotBeHomeHere", locomotive, describeTile(tile)),
             I18n.t("autolayout.ui.dialogSetHomeLocomotive"),
             JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
     }
 
     /** Every locomotive the control station knows about. */
@@ -4112,11 +4023,8 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Where a dialog goes so it does not cover the middle of its window: up and left of center.  Public and static on
-     * rectangles, to be tested without a dialog.
-     * @param parent the bounds of the window the dialog belongs to, in screen coordinates
-     * @param dialog the size the dialog packed to
-     * @return the screen point to put the dialog's top left corner at
+     * Where a dialog of this size goes, its top left on the screen, so it does not cover the middle of the window with
+     * these screen bounds: up and left of center; public so it can be tested without a dialog.
      */
     public static java.awt.Point besideOwner(Rectangle parent, Dimension dialog)
     {
@@ -4188,109 +4096,7 @@ public class AutonomyEditorPanel extends JPanel
     JTextField digitsOnly(String initial)
     {
         // Three digits, 0 to 999 (OB-048).
-        return digitsOnlyField(initial, 8, MAX_LENGTH_DIGITS);
-    }
-
-    /**
-     * A text field that takes only digits, typed or pasted; the route editor's number fields and cells too.
-     * @param initial what it shows to start with, or null; not filtered
-     * @param maxDigits the most digits it holds once an edit is applied, or 0 for no limit
-     */
-    public static JTextField digitsOnlyField(String initial, int columns, final int maxDigits)
-    {
-        JTextField field = new JTextField(initial, columns);
-
-        ((javax.swing.text.AbstractDocument) field.getDocument()).setDocumentFilter(
-            new javax.swing.text.DocumentFilter()
-            {
-                @Override
-                public void insertString(FilterBypass fb, int offset, String text,
-                    AttributeSet attr) throws BadLocationException
-                {
-                    if (fits(fb, 0, text)) super.insertString(fb, offset, text, attr);
-                }
-
-                @Override
-                public void replace(FilterBypass fb, int offset, int length, String text,
-                    AttributeSet attr) throws BadLocationException
-                {
-                    if (fits(fb, length, text)) super.replace(fb, offset, length, text, attr);
-                }
-
-                private boolean fits(FilterBypass fb, int replacing, String text)
-                {
-                    if (!digits(text)) return false;
-
-                    if (maxDigits <= 0) return true;
-
-                    int after = fb.getDocument().getLength() - replacing
-                        + (text == null ? 0 : text.length());
-
-                    return after <= maxDigits;
-                }
-            });
-
-        return field;
-    }
-
-    private static boolean digits(String text)
-    {
-        return text == null || text.chars().allMatch(Character::isDigit);
-    }
-
-    private static final int MAX_TRAIN_LENGTH_DIGITS = 5;
-    /** Set on the event thread while `showAsIs` writes a box, whose document then takes the text unfiltered. */
-    private static volatile boolean asIs;
-
-    /** Whether `text` is `word` or the start of it in any case, as the word is typed letter by letter. */
-    private static boolean spelling(String text, String word)
-    {
-        return word != null && word.regionMatches(true, 0, text, 0, text.length());
-    }
-
-    /** Shows `text` as is: a length box filters only what the user types or pastes, so a stored 123456 still shows. */
-    static void showAsIs(javax.swing.text.JTextComponent box, String text)
-    {
-        asIs = true;
-        try
-        {
-            box.setText(text);
-        }
-        finally
-        {
-            asIs = false;
-        }
-    }
-
-    /**
-     * A train length box's document: at most 5 ASCII digits, typed or pasted (a paste that would pass 5 is refused
-     * whole, MT-1178), or `word`, or the English Any, in any case, typed whole or letter by letter (word null for none);
-     * nothing mixed.  Text written through `showAsIs` is taken as is.
-     */
-    public static javax.swing.text.PlainDocument digitsOnlyDocument(String word)
-    {
-        return new javax.swing.text.PlainDocument()
-        {
-            @Override
-            public void insertString(int offset, String text, AttributeSet attr) throws BadLocationException
-            {
-                if (takes(offset, 0, text)) super.insertString(offset, text, attr);
-            }
-
-            @Override
-            public void replace(int offset, int length, String text, AttributeSet attr) throws BadLocationException
-            {
-                if (takes(offset, length, text)) super.replace(offset, length, text, attr);
-            }
-
-            private boolean takes(int offset, int length, String text) throws BadLocationException
-            {
-                String now = getText(0, getLength());
-                String after = now.substring(0, offset) + (text == null ? "" : text) + now.substring(offset + length);
-                return asIs || (after.length() <= MAX_TRAIN_LENGTH_DIGITS && after.matches("[0-9]*"))
-                    || spelling(after, word) || (word != null && spelling(after, I18n.root(EditorPrompts.ANY)));
-            }
-        };
+        return TypedText.digitsOnlyField(initial, 8, MAX_LENGTH_DIGITS);
     }
 
     /**
@@ -6177,7 +5983,7 @@ public class AutonomyEditorPanel extends JPanel
             nameAll.setEnabled(unnamed > 0 && !ignored);
 
             nameAll.setToolTipText(unnamed > 0
-                ? null : wrapped(I18n.t("autosetup.ui.hintNothingToName")));
+                ? null : TooltipText.wrapped(I18n.t("autosetup.ui.hintNothingToName")));
         }
 
         if (errors > 0)
@@ -6357,7 +6163,7 @@ public class AutonomyEditorPanel extends JPanel
                 I18n.f("autosetup.ui.confirmExcludePage", page),
                 I18n.t("autosetup.ui.btnExcludeThisPage"),
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]);
+                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
             if (answer != 0)
             {
@@ -6733,7 +6539,7 @@ public class AutonomyEditorPanel extends JPanel
 
         return JOptionPane.showOptionDialog(owner(), question.apply(count), I18n.f(titleKey, count),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
     }
 
     /**

@@ -17,7 +17,8 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -106,7 +107,7 @@ public class AutonomyMenu extends JMenu
         // anyway, onto the download or, while the folder is held, one grayed line.
         setEnabled(ui.autonomyMenuIsUsable());
 
-        setToolTipText(AutonomyEditorPanel.wrapped(ui.whyAutonomyIsUnavailable()));
+        setToolTipText(TooltipText.wrapped(ui.whyAutonomyIsUnavailable()));
     }
 
     /** Autonomy Settings as last built, or null: the one item a run leaves live. */
@@ -125,7 +126,7 @@ public class AutonomyMenu extends JMenu
     {
         if (!ui.anEditorIsOpenOrOnItsWay()) return;
 
-        String why = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
+        String why = TooltipText.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
 
         for (int i = 0; i < getMenuComponentCount(); i++)
         {
@@ -180,7 +181,7 @@ public class AutonomyMenu extends JMenu
         // A route too (`TrainControlUI.aRunHoldsTheSetup`); the sentence every item's door refuses with
         if (!ui.aRunHoldsTheSetup()) return;
 
-        String why = AutonomyEditorPanel.wrapped(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING));
+        String why = TooltipText.wrapped(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING));
 
         for (int i = 0; i < getMenuComponentCount(); i++)
         {
@@ -222,7 +223,7 @@ public class AutonomyMenu extends JMenu
 
                 if (!canDownload)
                 {
-                    download.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("autosetup.ui.tooltipNoLayoutToDownload")));
+                    download.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autosetup.ui.tooltipNoLayoutToDownload")));
                 }
 
                 download.addActionListener(event -> ui.downloadCentralStationLayout());
@@ -251,7 +252,7 @@ public class AutonomyMenu extends JMenu
 
             if (unreadable != null)
             {
-                none.setToolTipText(AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
+                none.setToolTipText(TooltipText.wrapped(I18n.f("autosetup.ui.errorSetupUnreadable", unreadable)));
             }
 
             add(none);
@@ -332,7 +333,7 @@ public class AutonomyMenu extends JMenu
 
             settings.setEnabled(loaded);
 
-            settings.setToolTipText(AutonomyEditorPanel.wrapped(loaded
+            settings.setToolTipText(TooltipText.wrapped(loaded
                 ? I18n.t("autosetup.ui.tooltipGlobalSettings")
                 : I18n.t("autosetup.ui.tooltipNeedsLoaded")));
 
@@ -356,14 +357,14 @@ public class AutonomyMenu extends JMenu
             String editReason = editRefusal != null ? I18n.t(editRefusal)
                 : !pagesAvailable ? I18n.t("autosetup.ui.tooltipNeedsLoaded") : null;
 
-            edit.setToolTipText(editReason == null ? null : AutonomyEditorPanel.wrapped(editReason));
+            edit.setToolTipText(editReason == null ? null : TooltipText.wrapped(editReason));
             add(edit);
 
             // Directly under the editor, because it answers the question the editor list raises: a page left out does
             // not appear in the list above.
             JMenu pages = pagesMenu(session);
             pages.setEnabled(chosen);
-            pages.setToolTipText(chosen ? null : AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipNeedsLoaded")));
+            pages.setToolTipText(chosen ? null : TooltipText.wrapped(I18n.t("autosetup.ui.tooltipNeedsLoaded")));
             add(pages);
         }
 
@@ -401,7 +402,7 @@ public class AutonomyMenu extends JMenu
             ui.autonomyMenuActed();
         });
 
-        add.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipAddConfiguration")));
+        add.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipAddConfiguration")));
 
         return add;
     }
@@ -449,7 +450,7 @@ public class AutonomyMenu extends JMenu
     {
         boolean loaded = ui.getActiveDiagramConfiguration() != null;
 
-        String needsLoaded = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipNeedsLoaded"));
+        String needsLoaded = TooltipText.wrapped(I18n.t("autosetup.ui.tooltipNeedsLoaded"));
 
         // New starts blank (no locomotives, no timetable); Save As duplicates the one in use.  Add a Configuration is
         // offered only before there is one.
@@ -460,7 +461,7 @@ public class AutonomyMenu extends JMenu
             ui.autonomyMenuActed();
         });
 
-        copy.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipNewConfiguration")));
+        copy.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipNewConfiguration")));
 
         JMenuItem saveAs = item(I18n.t("autosetup.ui.menuSaveAsConfiguration"), () ->
         {
@@ -468,7 +469,7 @@ public class AutonomyMenu extends JMenu
             ui.autonomyMenuActed();
         });
 
-        saveAs.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipSaveAsConfiguration")));
+        saveAs.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipSaveAsConfiguration")));
 
         JMenuItem rename = item(I18n.t("autosetup.ui.menuRenameConfiguration"), () ->
         {
@@ -513,12 +514,12 @@ public class AutonomyMenu extends JMenu
         JMenuItem unload = item(I18n.t("autosetup.ui.menuUnloadAutonomy"), () -> ui.autonomyLifecycle().unloadAutonomy());
 
         unload.setEnabled(loaded);
-        unload.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintUnloadAutonomy")));
+        unload.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintUnloadAutonomy")));
 
         // The way back out of having set autonomy up at all.
         JMenuItem forget = item(I18n.t("autosetup.ui.menuDeleteSetup"), () -> deleteEverything(ui, session));
 
-        forget.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintDeleteSetup")));
+        forget.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintDeleteSetup")));
 
         for (Component part : new Component[] {copy, new JPopupMenu.Separator(), saveAs, rename, deleteOne,
             new JPopupMenu.Separator(), importItem, exportItem, new JPopupMenu.Separator(),
@@ -546,7 +547,7 @@ public class AutonomyMenu extends JMenu
             I18n.f("autosetup.ui.confirmDeleteSetup", names),
             I18n.t("autosetup.ui.menuDeleteSetup"),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]);
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
         if (answer != 0) return;
 
@@ -582,7 +583,7 @@ public class AutonomyMenu extends JMenu
 
             final JCheckBoxMenuItem box = new JCheckBoxMenuItem(name, used);
 
-            box.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipPageInConfiguration")));
+            box.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipPageInConfiguration")));
 
             box.addActionListener(e ->
             {
@@ -611,7 +612,7 @@ public class AutonomyMenu extends JMenu
                                 String.valueOf(moving.size())),
                             I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION,
                             JOptionPane.WARNING_MESSAGE, null,
-                            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) != 0)
+                            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0)
                     {
                         box.setSelected(!box.isSelected());
                         return;

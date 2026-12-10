@@ -10,7 +10,7 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
@@ -158,7 +158,7 @@ public final class DestinationTable
         // In a cell as wide as a wrapped tooltip: the reasons run to three hundred characters
         if (autonomyWillNotStart != null)
         {
-            out.append("<table cellspacing=0 cellpadding=1><tr><td width=").append(AutonomyEditorPanel.TOOLTIP_WIDTH)
+            out.append("<table cellspacing=0 cellpadding=1><tr><td width=").append(TooltipText.TOOLTIP_WIDTH)
                 .append('>').append(escape(I18n.f("autolayout.ui.whyAutonomyWillNotStart", autonomyWillNotStart)))
                 .append("</td></tr></table>");
         }

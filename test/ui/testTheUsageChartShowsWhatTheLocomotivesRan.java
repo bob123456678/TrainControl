@@ -1541,8 +1541,8 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     /**
      * The window opens in the application's look (FlatLaf's title bar and fonts, not Metal's) and wears its icon.
      *
-     * MUTATION: take `TrainControlUI.applyWindowIcon(this)` out of the constructor, or the look and feel install out of
-     * the static block, and this fails.
+     * MUTATION: take `ApplicationLook.applyWindowIcon(this)` out of the constructor, or the look and feel install out
+     * of the static block, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheWindowWearsTheApplicationsLookAndIcon() throws Exception

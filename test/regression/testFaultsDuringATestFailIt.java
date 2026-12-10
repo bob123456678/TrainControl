@@ -24,7 +24,7 @@ public class testFaultsDuringATestFailIt
     @BeforeClass
     public void wearTheApplicationsLook()
     {
-        org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+        org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
     }
 
     /**

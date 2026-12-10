@@ -31,6 +31,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.DiagramHighlights;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 
@@ -851,7 +852,7 @@ public class TailCrossedPrompt
                 }
             });
 
-            TrainControlUI.applyWindowIcon(prompt);
+            ApplicationLook.applyWindowIcon(prompt);
 
             prompt.setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
             prompt.addWindowListener(new java.awt.event.WindowAdapter()

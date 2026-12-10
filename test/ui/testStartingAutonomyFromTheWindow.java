@@ -24,6 +24,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -135,7 +136,7 @@ public class testStartingAutonomyFromTheWindow
     {
         arm();
 
-        List<String> asked = press(start(), message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1])), 1);
+        List<String> asked = press(start(), message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1])), 1);
 
         assertEquals(asked, java.util.Collections.singletonList(I18n.t("route.ui.confirmConditionalRoutesActiveProceed")),
             "Start did not ask about the armed route, or asked more");
@@ -158,7 +159,7 @@ public class testStartingAutonomyFromTheWindow
     {
         arm();
 
-        press(start(), message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0])), 1);
+        press(start(), message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0])), 1);
 
         Layout layout = model.getAutoLayout();
 
@@ -1443,7 +1444,7 @@ public class testStartingAutonomyFromTheWindow
     private static void stopUsingAutonomy() throws Exception
     {
         try (Answering answering = Answering.start(message ->
-            Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+            Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
         {
             javax.swing.SwingUtilities.invokeLater(() -> ui.autonomyLifecycle().unloadAutonomy());
 
@@ -1834,7 +1835,8 @@ public class testStartingAutonomyFromTheWindow
     {
         List<Boolean> grayed = offerReturnHome();
 
-        assertEquals(control(KeyEvent.VK_H, message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1]))),
+        assertEquals(control(KeyEvent.VK_H,
+            message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]))),
             java.util.Collections.singletonList(I18n.t("autolayout.ui.confirmReturnToHome")),
             "Control+H did not ask first, or asked more");
 
@@ -1878,7 +1880,7 @@ public class testStartingAutonomyFromTheWindow
                 new KeyEvent(keyboard, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK,
                     KeyEvent.VK_H, 'H')));
 
-            return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1]));
+            return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]));
         });
 
         assertEquals(asked, java.util.Collections.singletonList(I18n.t("autolayout.ui.confirmReturnToHome")),
@@ -2318,7 +2320,7 @@ public class testStartingAutonomyFromTheWindow
     private static Object startAnsweredYes()
     {
         try (Answering answering = Answering.start(message ->
-            Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+            Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
         {
             Components.press(start());
 

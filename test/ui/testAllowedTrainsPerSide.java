@@ -24,6 +24,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -270,7 +271,7 @@ public class testAllowedTrainsPerSide
     {
         StationSettingsWindow window = listedEverywhere();
         String lists = grid();
-        String why = AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut", I18n.t("autosetup.ui.sideW"),
+        String why = TooltipText.wrapped(I18n.f("autosetup.ui.stationWhichSideShut", I18n.t("autosetup.ui.sideW"),
             I18n.t("autosetup.ui.menuArrivalsGroup")));
 
         assertTrue(allLive(window, ".stop", true) && allLive(window, ".through", true), "precondition: a row is gray");

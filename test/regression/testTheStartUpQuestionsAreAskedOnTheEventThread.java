@@ -159,8 +159,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * Start-up installs the look and feel on the event thread.  Metal is put back first, as a cold start finds it, so
      * start-up has one to install.
      *
-     * MUTATION: in `MarklinControlStation.init`, call `TrainControlUI.installLookAndFeel()` directly instead of through
-     * `onTheEventThread` and this fails.
+     * MUTATION: in `MarklinControlStation.init`, call `ApplicationLook.installLookAndFeel()` directly instead of
+     * through `onTheEventThread` and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheLookAndFeelIsInstalledOnTheEventThread() throws Exception

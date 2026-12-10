@@ -54,6 +54,8 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
@@ -73,7 +75,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     // A static block, not the constructor: JFrame's constructor creates the root pane before any constructor body here.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** The tabs, in order. */
@@ -220,7 +222,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             }
         });
 
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         strip.setName("settings.strip");
         sharedStrip.setName("settings.sharedStrip");
@@ -1000,8 +1002,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                 @Override
                 public void keyReleased(KeyEvent e)
                 {
-                    TrainControlUI.validateInt(e, true);
-                    TrainControlUI.limitLength(e, 6);
+                    TypedText.validateInt(e, true);
+                    TypedText.limitLength(e, 6);
                 }
             });
             decoder.addActionListener(e ->
@@ -1026,7 +1028,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     @Override
                     public void keyReleased(KeyEvent e)
                     {
-                        TrainControlUI.limitLength(e, TrainControlUI.MAX_LOC_NAME_DATABASE);
+                        TypedText.limitLength(e, TrainControlUI.MAX_LOC_NAME_DATABASE);
                     }
                 });
             }
@@ -1727,7 +1729,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             // Digits only (OB-575), ungrouped so 1000 shows; the value set again moves the formatter onto the new document
             javax.swing.JFormattedTextField typed = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
             ((JSpinner.NumberEditor) length.getEditor()).getFormat().setGroupingUsed(false);
-            typed.setDocument(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.digitsOnlyDocument(null));
+            typed.setDocument(TypedText.digitsOnlyDocument(null, null));
             typed.setValue(typed.getValue());
             reversible.setName("autonomy.reversible");
             active.setName("autonomy.active");

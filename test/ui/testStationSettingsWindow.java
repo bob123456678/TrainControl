@@ -40,10 +40,12 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.PillButton;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -2003,7 +2005,7 @@ public class testStationSettingsWindow
     /**
      * The up arrow stops at the largest length the box holds, 5 digits (FR-234, MT-1178), rather than going past it.
      *
-     * MUTATION: drop the 5-digit cap from `AutonomyEditorPanel.digitsOnlyDocument`, and the step goes on to 100000.
+     * MUTATION: drop the 5-digit cap from `TypedText.digitsOnlyDocument`, and the step goes on to 100000.
      */
     @Test(timeOut = 120000)
     public void testTheUpArrowStopsAtTheLargestLength() throws Exception
@@ -3194,7 +3196,7 @@ public class testStationSettingsWindow
         String warned = I18n.f("autolayout.ui.confirmExcludingHome", train, session.describeTile(square));
 
         List<String> asked = StationDoors.press(window, "station.whichBlack",
-            message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1])));
+            message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1])));
 
         assertEquals(asked, Arrays.asList(warned), "Blacklist over a kept list naming the home did not warn");
 
@@ -7753,7 +7755,7 @@ public class testStationSettingsWindow
 
         assertEquals(Components.onTheEventThread(heading::getText), starred ? plain + " *" : plain, what + ": the heading");
         assertEquals(Components.onTheEventThread(heading::getToolTipText), starred
-            ? AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationAdvancedSet")) : null, what + ": the heading's tooltip");
+            ? TooltipText.wrapped(I18n.t("autosetup.ui.stationAdvancedSet")) : null, what + ": the heading's tooltip");
     }
 
     /** The sides the picture draws a station's way in at, open or shut. */

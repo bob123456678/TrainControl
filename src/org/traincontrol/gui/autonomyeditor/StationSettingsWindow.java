@@ -59,6 +59,8 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.automationui.AutonomyCompanionStore;
@@ -66,6 +68,7 @@ import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -154,8 +157,8 @@ public final class StationSettingsWindow extends StationWindowBase
 
     private final JCheckBox stops = sectionBox("station.stops", "autosetup.ui.stationSectionStop");
     private final JCheckBox fullAutonomy = box("station.fullAutonomy", "autosetup.ui.stationMayChoose");
-    private final JTextField maxLength = styled(new JTextField(AutonomyEditorPanel.digitsOnlyDocument(
-        I18n.t(EditorPrompts.ANY)), null, 5), "station.maxLength", REGULAR);
+    private final JTextField maxLength = styled(new JTextField(TypedText.digitsOnlyDocument(
+        I18n.t(EditorPrompts.ANY), I18n.root(EditorPrompts.ANY)), null, 5), "station.maxLength", REGULAR);
     private final JPanel arrivals = new RoomyPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JLabel exitGuard = setting("station.exitGuard");
     private final JLabel entryGuard = setting("station.entryGuard");
@@ -456,7 +459,7 @@ public final class StationSettingsWindow extends StationWindowBase
         for (int each : columns) whole += each;
         formWidth = whole;
 
-        closedLine.setText(AutonomyEditorPanel.wrappedAt(I18n.t("autosetup.ui.stationNothingCanPass"), wrapWithin(whole - 8)));
+        closedLine.setText(TooltipText.wrappedAt(I18n.t("autosetup.ui.stationNothingCanPass"), wrapWithin(whole - 8)));
     }
 
     /**
@@ -589,7 +592,7 @@ public final class StationSettingsWindow extends StationWindowBase
             JToggleButton button = new org.traincontrol.gui.widgets.PillButton(I18n.t(preset.labelKey));
 
             button.setName("station.preset." + preset.name());
-            button.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t(preset.tipKey)));
+            button.setToolTipText(TooltipText.wrapped(I18n.t(preset.tipKey)));
             button.addActionListener(e -> pressPreset(preset));
 
             if (!presets.isEmpty()) strip.add(Box.createHorizontalStrut(4));
@@ -680,7 +683,7 @@ public final class StationSettingsWindow extends StationWindowBase
         rowOf("autosetup.ui.stationHome", "home", fitted(home, null), null, stopSection);
         stopSection.add(home);
         perStation.addAll(rowsFrom(row - 1));
-        fly("home", AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
+        fly("home", TooltipText.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
         stopSidesAt = row;
         row += TilePorts.Side.values().length;
         throughLine = section(runsThrough, mark("runsThrough"), throughMixed);
@@ -731,7 +734,7 @@ public final class StationSettingsWindow extends StationWindowBase
         whichRow.add(whichMixed);
         otherControls.add(whichMixed);
         whichPerSide.setFocusable(false);
-        whichPerSide.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationWhichPerSideTip")));
+        whichPerSide.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.stationWhichPerSideTip")));
         whichPerSide.addActionListener(e -> pressPerSide());
         // Every side back to one list of All, as a square never set has, writing only what is set; the box unticked
         whichSidesLine = withReset(whichSides, whichSidesReset, otherControls);
@@ -803,7 +806,7 @@ public final class StationSettingsWindow extends StationWindowBase
         {
             name.setToolTipText(AutonomyEditorPanel.SHORTCUT_NAME);
             home.setToolTipText(AutonomyEditorPanel.SHORTCUT_HOME);
-            maxLength.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipMaxTrainLengthKey")));
+            maxLength.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipMaxTrainLengthKey")));
         }
     }
 
@@ -1202,7 +1205,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private boolean asked(String question)
     {
         return JOptionPane.showOptionDialog(editor.owner(), question, getTitle(), JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE, null, TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1])
+            JOptionPane.QUESTION_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1])
             == JOptionPane.YES_OPTION && !refused();
     }
 
@@ -1271,7 +1274,7 @@ public final class StationSettingsWindow extends StationWindowBase
             // Several squares' names, shown, are not a value to put back
             if (!part.isEditable()) return;
 
-            AutonomyEditorPanel.showAsIs(part, shown(part));
+            TypedText.showAsIs(part, shown(part));
             showProblem(part, null);
         }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_FOCUSED);
     }
@@ -1333,7 +1336,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         if (line != null)
         {
-            line.setText(why == null ? "" : AutonomyEditorPanel.wrappedAt(why, wrapWithin(controlWidth - 8)));
+            line.setText(why == null ? "" : TooltipText.wrappedAt(why, wrapWithin(controlWidth - 8)));
             line.setVisible(why != null);
         }
 
@@ -1443,10 +1446,10 @@ public final class StationSettingsWindow extends StationWindowBase
             ? I18n.f("autosetup.ui.stationsPicked", several.size()) : editor.describeTile(tile)));
 
         sayWhichArePicked(many ? I18n.f("autosetup.ui.stationsPickedNamed", namesOf(several, NAMED)) : null,
-            many && several.size() > NAMED ? AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationsPickedNamed",
+            many && several.size() > NAMED ? TooltipText.wrapped(I18n.f("autosetup.ui.stationsPickedNamed",
             namesOf(several))) : null);
 
-        severalLine.setText(many ? AutonomyEditorPanel.wrappedAt(I18n.f("autosetup.ui.stationSeveral", several.size()),
+        severalLine.setText(many ? TooltipText.wrappedAt(I18n.f("autosetup.ui.stationSeveral", several.size()),
             wrapWithin(formWidth - 8)) : "");
 
         StationBoxes boxes = StationBoxes.of(session, tile);
@@ -1566,7 +1569,7 @@ public final class StationSettingsWindow extends StationWindowBase
             || blockers != null;
 
         advanced.setText(I18n.t("autosetup.ui.stationSectionAdvanced") + (altered ? " *" : ""));
-        advanced.setToolTipText(altered ? AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationAdvancedSet")) : null);
+        advanced.setToolTipText(altered ? TooltipText.wrapped(I18n.t("autosetup.ui.stationAdvancedSet")) : null);
 
         enable(stopSection, Boolean.TRUE.equals(stopping) && !readOnly);
         enable(throughSection, !readOnly && Boolean.TRUE.equals(agreed(each ->
@@ -1640,7 +1643,7 @@ public final class StationSettingsWindow extends StationWindowBase
     private static String mixedTip(String blankKey)
     {
         String said = I18n.t("autosetup.ui.stationMixedTip");
-        return AutonomyEditorPanel.wrapped(blankKey == null ? said : said + "  " + I18n.t(blankKey));
+        return TooltipText.wrapped(blankKey == null ? said : said + "  " + I18n.t(blankKey));
     }
 
     /** Leaves none of a row's radios chosen, which a group allows only by being told. */
@@ -1652,7 +1655,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** A value read from the setup, except over a field showing a refusal, which keeps what was typed. */
     private void keepTyping(JTextField part, String stored)
     {
-        if (!problems.get(part).isVisible()) AutonomyEditorPanel.showAsIs(part, stored);
+        if (!problems.get(part).isVisible()) TypedText.showAsIs(part, stored);
     }
 
     private static void enable(List<JComponent> parts, boolean on)
@@ -1702,7 +1705,7 @@ public final class StationSettingsWindow extends StationWindowBase
             allow.setEnabled(live && ways.size() > 1 && (barred.contains(side)
                 || session.arrivalsCanBeClosed(tile, Collections.singleton(side))));
 
-            allow.setToolTipText(ways.size() != 1 ? null : AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.hintOneWayIn", sideName)));
+            allow.setToolTipText(ways.size() != 1 ? null : TooltipText.wrapped(I18n.f("autosetup.ui.hintOneWayIn", sideName)));
 
             if (same) continue;
 
@@ -2099,7 +2102,7 @@ public final class StationSettingsWindow extends StationWindowBase
             // A side trains cannot arrive from grays its stop row, list kept; its run-through list still applies (FR-291)
             boolean shut = !through && editor.session.getBarredArrivals(tile).contains(side);
             boolean live = (through ? throughLive : stopLive) && !shut;
-            String why = shut ? AutonomyEditorPanel.wrapped(I18n.f("autosetup.ui.stationWhichSideShut",
+            String why = shut ? TooltipText.wrapped(I18n.f("autosetup.ui.stationWhichSideShut",
                 I18n.t("autosetup.ui.side" + side.name()), I18n.t("autosetup.ui.menuArrivalsGroup"))) : null;
             label.setToolTipText(why);
             choice.setToolTipText(why);
@@ -2323,7 +2326,7 @@ public final class StationSettingsWindow extends StationWindowBase
         others.removeAll(placed);
         String another = I18n.t("autosetup.ui.trainsForAnother");
         List<String> picked = new LocomotivePicker("trainsFor", false)
-            .prompt(AutonomyEditorPanel.wrappedAt(I18n.f("autosetup.ui.trainsForExplain", another), 270))
+            .prompt(TooltipText.wrappedAt(I18n.f("autosetup.ui.trainsForExplain", another), 270))
             .none(I18n.t("autosetup.ui.trainsForGeneral"))
             .group(I18n.t("autosetup.ui.trainsForPlaced"), placed)
             .group(I18n.t("autosetup.ui.trainsForOthers"), Collections.emptyList())

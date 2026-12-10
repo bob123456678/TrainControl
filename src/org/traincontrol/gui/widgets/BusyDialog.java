@@ -14,8 +14,6 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.layout.LoadingSpinner;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
@@ -36,7 +34,7 @@ public final class BusyDialog extends JDialog
     // the process.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     private final JLabel says;
@@ -46,7 +44,7 @@ public final class BusyDialog extends JDialog
         super(parent, Dialog.ModalityType.APPLICATION_MODAL);
 
         // The window icon (OB-124).
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         setUndecorated(true);
         setResizable(false);

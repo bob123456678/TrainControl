@@ -38,6 +38,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;
@@ -609,7 +610,7 @@ final class StationPicture extends JPanel
         {
             Mark mark = doors == null ? null : at(e.getPoint());
 
-            return mark == null ? null : AutonomyEditorPanel.wrapped(doors.tip(mark));
+            return mark == null ? null : TooltipText.wrapped(doors.tip(mark));
         }
 
         @Override

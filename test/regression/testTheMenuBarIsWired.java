@@ -518,7 +518,7 @@ public class testTheMenuBarIsWired
     {
         java.awt.Font font = javax.swing.UIManager.getFont("ToolTip.font");
 
-        int width = (Integer) Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
+        int width = (Integer) Reflect.field(org.traincontrol.gui.util.TooltipText.class,
             "TOOLTIP_WIDTH").get(null);
 
         java.awt.Graphics2D scratch =

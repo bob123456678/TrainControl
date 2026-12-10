@@ -26,6 +26,7 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.MenuClosingClick;
+import org.traincontrol.gui.widgets.LoadingSpinner;
 import org.traincontrol.util.I18n;
 
 /**

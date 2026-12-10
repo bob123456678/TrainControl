@@ -25,6 +25,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import support.Components;
@@ -1832,7 +1833,7 @@ public class testTheAutonomyEditorsTriageNotes
         List<TileKey> two = signals(2);
         org.traincontrol.base.LayoutDiagramComponent bare = drawnAt(two.get(0));
         org.traincontrol.base.Accessory accessory = bare.getAccessory();
-        String why = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.signalNeedsAnAddress"));
+        String why = TooltipText.wrapped(I18n.t("autosetup.ui.signalNeedsAnAddress"));
 
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));

@@ -21,6 +21,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -878,7 +879,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             asked.add(message);
 
-            return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
+            return Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]));
         }))
         {
             SwingUtilities.invokeLater(button::doClick);

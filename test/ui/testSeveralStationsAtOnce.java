@@ -36,6 +36,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -1112,7 +1113,7 @@ public class testSeveralStationsAtOnce
         assertNotNull(on(triangle::getIcon), "the mark has no triangle");
         assertEquals(on(() -> painted(triangle.getIcon())), on(() -> painted(org.traincontrol.gui.widgets.RowIcons.warning(16))),
             "the mark is not the warning triangle");
-        assertEquals(on(triangle::getToolTipText), AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.stationMixedTip")),
+        assertEquals(on(triangle::getToolTipText), TooltipText.wrapped(I18n.t("autosetup.ui.stationMixedTip")),
             "hovering the triangle does not say they differ and each keeps its own");
 
         javax.swing.JLabel line = StationDoors.part(window, "station.several", javax.swing.JLabel.class);

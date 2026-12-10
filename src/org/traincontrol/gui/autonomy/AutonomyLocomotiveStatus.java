@@ -26,9 +26,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automationui.AutonomySession;
@@ -758,7 +758,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             DestinationTable table = destinationTable();
 
             // WRAPPED: the sentences with a remedy run to two hundred characters, on one line otherwise.
-            if (table.cannotStart != null) return AutonomyEditorPanel.wrapped(table.cannotStart);
+            if (table.cannotStart != null) return TooltipText.wrapped(table.cannotStart);
 
             return table.rows().isEmpty() ? null : "<html>" + table.html(12) + "</html>";
         }

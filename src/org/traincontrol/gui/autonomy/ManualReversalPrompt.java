@@ -10,6 +10,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -195,7 +196,7 @@ public final class ManualReversalPrompt
     }
 
     /**
-     * The index of "No" in `TrainControlUI.YES_NO_OPTS`, which is the only answer that turns a train.
+     * The index of "No" in `WrappingOptionPaneUI.YES_NO_OPTS`, which is the only answer that turns a train.
      *
      * Named rather than written as 1 at the point of use, because what went wrong here was a bare
      * integer comparison quietly changing meaning when the question was reworded.
@@ -248,7 +249,7 @@ public final class ManualReversalPrompt
                     I18n.f("autolayout.ui.confirmManualReversal", train.getName(), where.getName()),
                     I18n.t("autolayout.ui.confirmManualReversalTitle"),
                     JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                    TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[0]);
+                    WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[0]);
 
                 // "KEEP DIRECTION?": YES means do NOT reverse; index 0 is Yes and the default, so a keyboard dismissal
                 // is safe.

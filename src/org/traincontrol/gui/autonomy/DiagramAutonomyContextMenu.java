@@ -10,10 +10,10 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.route.RouteListPanel;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -58,7 +58,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     @Override
     public void show(java.awt.Component invoker, int x, int y)
     {
-        AutonomyEditorPanel.wrapTheTooltips(this);
+        TooltipText.wrapTheTooltips(this);
 
         ui.itemsPressFromWindow(this, javax.swing.SwingUtilities.getWindowAncestor(invoker));
 
@@ -368,7 +368,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             menuItem.setEnabled(canStart);
 
             // Which of the four reasons it is, through the one rule (MT-263).
-            if (!canStart) menuItem.setToolTipText(AutonomyEditorPanel.wrapped(why[0]));
+            if (!canStart) menuItem.setToolTipText(TooltipText.wrapped(why[0]));
 
             menuItem.addActionListener(event ->
             {

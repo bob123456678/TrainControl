@@ -29,6 +29,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.TimetableTab;
 import org.traincontrol.gui.route.RouteListPanel;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 import org.traincontrol.base.RouteCommand;
@@ -462,8 +463,8 @@ public final class LocomotiveActions
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE,
             null,
-            TrainControlUI.OK_CANCEL_OPTS,
-            TrainControlUI.OK_CANCEL_OPTS[0] // default selection
+            WrappingOptionPaneUI.OK_CANCEL_OPTS,
+            WrappingOptionPaneUI.OK_CANCEL_OPTS[0] // default selection
         );
         if (result != JOptionPane.OK_OPTION) return;
 
@@ -565,8 +566,8 @@ public final class LocomotiveActions
                     JOptionPane.OK_CANCEL_OPTION,
                     JOptionPane.PLAIN_MESSAGE,
                     null,
-                    TrainControlUI.OK_CANCEL_OPTS,
-                    TrainControlUI.OK_CANCEL_OPTS[0] // default selection
+                    WrappingOptionPaneUI.OK_CANCEL_OPTS,
+                    WrappingOptionPaneUI.OK_CANCEL_OPTS[0] // default selection
                 );
                 if (mapResult == JOptionPane.OK_OPTION)
                 {
@@ -669,10 +670,10 @@ public final class LocomotiveActions
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No - deleting a locomotive from the database is not recoverable
                 // from this dialog, and should not be one Enter keypress away.
-                TrainControlUI.YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
 
         if (JOptionPane.YES_OPTION == this.answered)

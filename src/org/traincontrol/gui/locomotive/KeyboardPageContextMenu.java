@@ -3,9 +3,9 @@ package org.traincontrol.gui.locomotive;
 import java.awt.event.MouseEvent;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.PopupMenuTrigger;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -40,7 +40,7 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
         @Override
         public void show(java.awt.Component invoker, int x, int y)
         {
-            AutonomyEditorPanel.wrapTheTooltips(this);
+            TooltipText.wrapTheTooltips(this);
 
             super.show(invoker, x, y);
         }
