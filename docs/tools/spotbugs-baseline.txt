@@ -372,7 +372,6 @@ EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	<init>	loc
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	<init>	selector	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>	main	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	aim	loc	1
-EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveStats	<init>	tcui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.ManualSync	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.ManualSync	asking	only	1
 EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel	<init>	ui	1
