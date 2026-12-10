@@ -36,8 +36,7 @@ public abstract class Feedback
     {
         long since = time - this.lastEvent;
 
-        // A backward step of the wall clock (System.currentTimeMillis is not monotonic) is not a reason to ignore a
-        // sensor: it made `since` negative and dropped s88 transitions, leaving the model with the wrong occupancy.
+        // The wall clock can step back (currentTimeMillis is not monotonic); that must not drop an s88 transition.
         if (since >= 0 && since < IGNORE_SUB_INTERVAL)
         {
             return false;
