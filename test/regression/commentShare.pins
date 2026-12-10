@@ -32,13 +32,13 @@ src/org/traincontrol/automationui/TilePorts.java	395	1
 src/org/traincontrol/base/Accessory.java	375	0
 src/org/traincontrol/base/CommandRow.java	413	5
 src/org/traincontrol/base/ConditionOutline.java	303	7
-src/org/traincontrol/base/Feedback.java	346	0
+src/org/traincontrol/base/Feedback.java	321	0
 src/org/traincontrol/base/LayoutDiagram.java	270	5
 src/org/traincontrol/base/LayoutDiagramComponent.java	279	2
 src/org/traincontrol/base/Locomotive.java	343	0
 src/org/traincontrol/base/RemoteDeviceCollection.java	456	0
 src/org/traincontrol/base/RenameProposals.java	587	0
-src/org/traincontrol/base/Route.java	411	1
+src/org/traincontrol/base/Route.java	410	1
 src/org/traincontrol/base/RouteCapture.java	429	1
 src/org/traincontrol/base/RouteCommand.java	-	2
 src/org/traincontrol/base/ThreeWaySwitch.java	454	0

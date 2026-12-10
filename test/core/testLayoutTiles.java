@@ -20,6 +20,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.route.RouteEditorWindow;
@@ -197,6 +198,103 @@ public class testLayoutTiles
 
         assertNull(captured.get(),
             "concurrent updateTiles()/addTile() must not fail - " + captured.get());
+    }
+
+    /** A main window square as a grid registers it: on page "tiles", at its component's place. */
+    private static LayoutLabel square(LayoutDiagramComponent c, JPanel window)
+    {
+        LayoutLabel label = new LayoutLabel(c, window, 30, ui, false);
+
+        label.setAutonomySquare("tiles", c.getX(), c.getY());
+        return label;
+    }
+
+    /**
+     * A device given the label of a grid built again drops every label of the same square in the same window that is no
+     * longer displayable (two here, each registered while still displayed), and keeps the labels of the next square, of
+     * another window, one still displayed, and a tile that is no label.
+     *
+     * MUTATION: in `LayoutLabel.replaces`, leave out `sharesWindowWith`, `isSameSquareAs`, `!isDisplayable()` or the
+     * `instanceof` check; leave out the `DeviceTile.forgetReplaced` call in `MarklinFeedback.addTile`; or `return` after
+     * the first `i.remove()` in `DeviceTile.forgetReplaced`; and this fails.
+     */
+    @Test
+    public void testARebuiltSquareDropsTheLabelItReplaces() throws Exception
+    {
+        MarklinFeedback fb = new MarklinFeedback(model, 8903, null);
+        LayoutDiagramComponent at = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.STRAIGHT, 2, 3, 0, 0,
+            12, 11, MM2);
+        LayoutDiagramComponent next = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.STRAIGHT, 3, 3, 0,
+            0, 13, 11, MM2);
+        JPanel window = new JPanel();
+        AtomicReference<javax.swing.JFrame> screen = new AtomicReference<>();
+        List<LayoutLabel> before = new ArrayList<>();
+        AtomicReference<LayoutLabel> arriving = new AtomicReference<>();
+        DeviceTile stranger = new DeviceTile()
+        {
+            @Override
+            public void updateImage(boolean highlight)
+            {
+            }
+
+            @Override
+            public boolean isParentVisible()
+            {
+                return true;
+            }
+
+            @Override
+            public boolean replaces(DeviceTile older)
+            {
+                return false;
+            }
+        };
+
+        try
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                before.add(square(at, window));
+                before.add(square(at, window));
+                before.add(square(next, window));
+                before.add(square(at, new JPanel()));
+                before.add(square(at, window));
+                screen.set(new javax.swing.JFrame());
+                screen.get().add(before.get(0));
+                screen.get().add(before.get(1));
+                screen.get().add(before.get(4));
+                screen.get().addNotify();
+
+                for (LayoutLabel l : before) fb.addTile(l);
+
+                fb.addTile(stranger);
+                screen.get().remove(before.get(0));
+                screen.get().remove(before.get(1));
+
+                arriving.set(square(at, window));
+                fb.addTile(arriving.get());
+            });
+
+            assertTrue(before.get(4).isDisplayable() && !before.get(0).isDisplayable() && !before.get(1).isDisplayable(),
+                "precondition: one label of the square is displayed, two are not");
+
+            java.util.Collection<?> tiles = (java.util.Collection<?>) Reflect.get(MarklinFeedback.class, fb, "tiles");
+
+            assertFalse(tiles.contains(before.get(0)), "the first replaced label of the square was kept");
+            assertFalse(tiles.contains(before.get(1)), "the second replaced label of the square was kept");
+            assertTrue(tiles.contains(before.get(2)), "the next square's label was dropped");
+            assertTrue(tiles.contains(before.get(3)), "another window's label of the square was dropped");
+            assertTrue(tiles.contains(before.get(4)), "the displayed label of the square was dropped");
+            assertTrue(tiles.contains(stranger), "a tile that is no label was dropped");
+            assertTrue(tiles.contains(arriving.get()), "the arriving label is not registered");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                if (screen.get() != null) screen.get().dispose();
+            });
+        }
     }
 
 

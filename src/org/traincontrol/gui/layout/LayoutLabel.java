@@ -22,6 +22,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.border.Border;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.gui.TrainControlUI;
@@ -37,7 +38,7 @@ import org.traincontrol.util.ImageUtil;
  * Tiles inside track diagrams
  * @author Adam
  */
-public final class LayoutLabel extends JLabel
+public final class LayoutLabel extends JLabel implements DeviceTile
 {
     /**
      * Which square of which page this tile is, so it can ask whether a train is lying across it.
@@ -587,6 +588,7 @@ public final class LayoutLabel extends JLabel
      * Checks if the parent window is visible
      * Used for pruning old label references
      */
+    @Override
     public boolean isParentVisible()
     {
         // No parent counts as not visible, which removes the label from the accessory or feedback that holds it.  A
@@ -604,34 +606,21 @@ public final class LayoutLabel extends JLabel
     }
 
     /**
-     * Drops the labels that a newly registered one replaces; nothing else can (updateTiles' prune asks whether a parent
-     * is visible, which never fails on the main window, so each grid rebuild would leave dead labels).
-     *
-     * A registered label is dropped only when all three hold: SAME SQUARE (one accessory is drawn on several squares,
-     * and LayoutGrid registers every label before attaching the container); SAME WINDOW (the main window caches grids,
-     * so labels are detached but alive); NOT DISPLAYABLE (a replaced grid's labels have no peer).  The arriving label
-     * is never judged; where the square cannot be established the label is kept (a missed prune is a slow leak, a
-     * wrong one a dead tile).
+     * Whether `older` is a label of this square in this window that is no longer displayable.  SAME SQUARE (one accessory
+     * is drawn on several, and LayoutGrid registers every label before attaching it), SAME WINDOW (the main window caches
+     * grids, detached but alive), NOT DISPLAYABLE (a replaced grid's labels have no peer).
      */
-    public static void forgetReplaced(java.util.Collection<LayoutLabel> registered, LayoutLabel arriving)
+    @Override
+    public boolean replaces(DeviceTile older)
     {
-        if (registered == null || arriving == null) return;
-
-        for (java.util.Iterator<LayoutLabel> i = registered.iterator(); i.hasNext();)
-        {
-            LayoutLabel existing = i.next();
-
-            if (existing != arriving && existing.sharesWindowWith(arriving)
-                && existing.isSameSquareAs(arriving) && !existing.isDisplayable())
-            {
-                i.remove();
-            }
-        }
+        if (!(older instanceof LayoutLabel)) return false;
+        LayoutLabel existing = (LayoutLabel) older;
+        return existing.sharesWindowWith(this) && existing.isSameSquareAs(this) && !existing.isDisplayable();
     }
 
     /**
      * Whether two labels are drawn on the same square of the same page; false whenever that cannot be established, so
-     * an unknown square never matches (see forgetReplaced).
+     * an unknown square never matches (see replaces).
      */
     private boolean isSameSquareAs(LayoutLabel other)
     {
@@ -1864,6 +1853,7 @@ public final class LayoutLabel extends JLabel
     }
 
     /** Refreshes the tile's image. */
+    @Override
     public void updateImage(boolean highlight)
     {
         // TODO improve the way highlighting is done, delete global variables
