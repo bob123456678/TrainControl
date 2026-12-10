@@ -29,7 +29,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
@@ -50,8 +49,9 @@ public final class LocomotiveIconActions
         void clearLocIcon(Locomotive l);
         void repaintLoc(boolean force, java.util.List<Locomotive> updatedLocs);
         void repaintMappings(java.util.List<Locomotive> forceUpdateLoc, boolean updateIcon);
+        java.awt.Frame frame();
     }
-    private final TrainControlUI ui;
+    private final Main ui;
 
     // Width of locomotive images
     public static final Integer LOC_ICON_WIDTH = 296;
@@ -93,7 +93,7 @@ public final class LocomotiveIconActions
         }
     }
 
-    public LocomotiveIconActions(TrainControlUI ui)
+    public LocomotiveIconActions(Main ui)
     {
         this.ui = ui;
     }
@@ -262,7 +262,7 @@ public final class LocomotiveIconActions
     /** Lets the user choose a local picture for a locomotive. */
     public void setLocIcon(Locomotive l, MouseEvent evt)
     {
-        Component source = evt != null ? (Component) evt.getSource() : this.ui;
+        Component source = evt != null ? (Component) evt.getSource() : this.ui.frame();
         
         SwingUtilities.invokeLater(() -> 
         {
@@ -332,7 +332,7 @@ public final class LocomotiveIconActions
             {
                 File f = fc.getSelectedFile();
 
-                TrainControlUI.getPrefs().putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, crop.isSelected());
+                Preference.node().putBoolean(Preference.CROP_ICON.key, crop.isSelected());
 
                 // The file the user picked, unless cropping produced a file of our own.  Assigned before the crop is
                 // attempted so every way the crop can fail falls back to it.
@@ -367,7 +367,7 @@ public final class LocomotiveIconActions
                 String superseded = l.getLocalImageURL();
 
                 l.setLocalImageURL(chosenURL);
-                TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_ICON_FOLDER, f.getParent());
+                Preference.node().put(Preference.LAST_USED_ICON_FOLDER.key, f.getParent());
 
                 if (!chosenURL.equals(superseded) && Util.isLocIconFile(superseded)) deleteLocIconFile(superseded);
 

@@ -801,10 +801,10 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         StringBuilder tooLong = new StringBuilder();
 
-        while (tooLong.length() <= TrainControlUI.MAX_LOC_NAME_DATABASE) tooLong.append('x');
+        while (tooLong.length() <= LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE) tooLong.append('x');
 
         assertARefusedName(database, tooLong.toString(),
-            I18n.f("loc.ui.errorLocomotiveNameTooLong", TrainControlUI.MAX_LOC_NAME_DATABASE));
+            I18n.f("loc.ui.errorLocomotiveNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE));
 
         assertARefusedName(page, TWO, I18n.f("loc.ui.errorLocomotiveAlreadyExists", TWO));
 

@@ -17,10 +17,9 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.SyncDifferencesWindow.Answer;
 import org.traincontrol.gui.widgets.BusyDialog;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
@@ -41,16 +40,29 @@ public final class ManualSync
         String renameAsTheStation(Component c, RenameProposals.Row r);
         /** Whether the autonomy setup can take the renames now, asked over c with Retry; false rejects the sync. */
         boolean setupTakesTheRenames(Component c);
+        /** Forgets the setup's unrepaired trains before the answers rename any. */
+        void forgetUnrepaired();
+        /** Says over c what the sync did, and what its renames left for the autonomy setup. */
+        void sayAfterRenames(Component c, String said, List<String> lines, String title, int type);
+        /** Runs the sync under the window's running flag; the sync itself, the flag held. */
+        int holdingTheSync(java.util.function.IntSupplier sync);
+        int syncHolding();
+        boolean refuseALinkOrSyncWhileEditorOpen(Component source);
+        boolean refuseWhileARouteDrivesIt(Component source, String name);
+        /** The operations a rename goes through, and the Locomotive Settings window while one is open. */
+        LocomotiveActions locomotiveActions();
+        LocomotiveSettingsWindow locomotiveSettings();
+        java.awt.Frame frame();
     }
 
-    private final TrainControlUI ui;
+    private final Main ui;
     private final ViewListener model;
     /** askAndApply's answer when the table was canceled. */
     private static final int[] CANCELED = {};
     /** The locomotive whose row alone the table asks about, or null for every row. */
     private Locomotive only;
 
-    public ManualSync(TrainControlUI ui)
+    public ManualSync(Main ui)
     {
         this.ui = ui;
         this.model = ui.getModel();
@@ -65,7 +77,7 @@ public final class ManualSync
         boolean partial = model.wasLastSyncPartial();
         String text = syncSummary(synced - model.getLastSyncRoutes(), model.getLastSyncRoutes(), partial, folder,
             answers);
-        SwingUtilities.invokeLater(() -> ui.autonomyLifecycle.sayAfterRenames(c, text, java.util.Collections.emptyList(),
+        SwingUtilities.invokeLater(() -> ui.sayAfterRenames(c, text, java.util.Collections.emptyList(),
             I18n.t("sync.ui.title"),
             partial || folder != null ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE));
     }
@@ -105,11 +117,11 @@ public final class ManualSync
     }
 
     /** An import that changed an existing locomotive's address marks the menu until the next sync works it out. */
-    static void imported(Main ui, MarklinLocomotiveCsv.Result result)
+    static void imported(ViewListener model, Runnable greyWhatARunRefuses, MarklinLocomotiveCsv.Result result)
     {
         if (result.readdressed.isEmpty() && result.renamed.isEmpty()) return;
-        ui.getModel().setUnsettledCount(-1);
-        ui.greyWhatARunRefuses();
+        model.setUnsettledCount(-1);
+        greyWhatARunRefuses.run();
     }
 
     /** Asks the table about l's row alone (Locomotive Settings' Sync); the rest get an automatic sync's treatment. */
@@ -133,11 +145,11 @@ public final class ManualSync
                 if (n == CANCELED)
                 {
                     model.logf("loc.syncCanceled");
-                    return TrainControlUI.SYNC_REFUSED;
+                    return MarklinControlStation.SYNC_REFUSED;
                 }
-                int synced = RunGates.refuseALinkOrSyncWhileEditorOpen(ui, null) ? TrainControlUI.SYNC_REFUSED
+                int synced = ui.refuseALinkOrSyncWhileEditorOpen(null) ? MarklinControlStation.SYNC_REFUSED
                     : ui.syncHolding();
-                final LocomotiveSettingsWindow open = ui.locomotiveSettings;
+                final LocomotiveSettingsWindow open = ui.locomotiveSettings();
                 if (open != null) SwingUtilities.invokeLater(open::followTheSync);
                 if (n.length == 0 || synced < 0) return synced;
                 int moved = (int) taken.stream().filter(r -> r.loco.getAddress() == r.stationAddress).count();
@@ -169,7 +181,7 @@ public final class ManualSync
             List<Map<RenameProposals.Row, Answer>> answers = new ArrayList<>();
             // Over the window that asked, or this one once that is gone
             SwingUtilities.invokeAndWait(() -> answers.add(SyncDifferencesWindow.ask(asking != null
-                && asking.isShowing() ? asking : ui, asked, only)));
+                && asking.isShowing() ? asking : ui.frame(), asked, only)));
             Map<RenameProposals.Row, Answer> a = answers.get(0);
             if (a == null) return CANCELED;
             if (asked.getRows().isEmpty() && !asked.hasRefusals()) model.logf("loc.ui.infoNoLocomotivesToRename");
@@ -220,7 +232,7 @@ public final class ManualSync
         ViewListener model = ui.getModel();
         // Renames the autonomy setup cannot take reject the whole sync, before anything is taken (OB-537)
         if (answers.containsValue(Answer.RENAME) && !ui.setupTakesTheRenames(c)) return CANCELED;
-        if (ui instanceof TrainControlUI) ((TrainControlUI) ui).autonomyLifecycle.forgetUnrepaired();
+        ui.forgetUnrepaired();
         // A Keep the station no longer offers is forgotten, so nothing is left to hold back a later offer; on a partial
         // read, one with no row is kept, as its record may be what did not read
         Map<Locomotive, RenameProposals.Row> differing = new HashMap<>(), current = new HashMap<>();
@@ -303,26 +315,26 @@ public final class ManualSync
     }
 
     /** Renames r's locomotive to the station's name, through the delete question for a name held here; the log key. */
-    public static String renamed(TrainControlUI ui, Component c, RenameProposals.Row r)
+    public static String renamed(Main ui, Component c, RenameProposals.Row r)
     {
         ViewListener model = ui.getModel();
         String currentName = r.loco.getName(), newName = r.stationName;
         Locomotive l = r.loco;
         // Like the other doors into `renameLoc`, asked of both names just before it: a route may have begun meanwhile
-        if (RunGates.refuseWhileARouteDrivesIt(ui, c, currentName)
-            || RunGates.refuseWhileARouteDrivesIt(ui, c, newName)) return "loc.renameNotApplied";
-        if (model.getLocByName(newName) != null) ui.locomotiveActions.deleteLocBecause(
+        if (ui.refuseWhileARouteDrivesIt(c, currentName)
+            || ui.refuseWhileARouteDrivesIt(c, newName)) return "loc.renameNotApplied";
+        if (model.getLocByName(newName) != null) ui.locomotiveActions().deleteLocBecause(
             I18n.f("loc.ui.confirmRenameOntoLocomotive", currentName, newName), newName, c);
         if (model.getLocByName(newName) != null)
         {
             // Only a No to the delete question is kept, never a refusal the user could not answer
-            int answer = ui.locomotiveActions.answered;
+            int answer = ui.locomotiveActions().answered;
             return answer == JOptionPane.NO_OPTION ? keptAfterNo(l, newName)
                 : answer == JOptionPane.CLOSED_OPTION ? "loc.renameClosed" : "loc.renameNotApplied";
         }
         model.renameLoc(currentName, newName);
         l.setDeclinedStationName(null);
-        ui.locomotiveActions.refreshAfterEdit(java.util.Collections.singletonList(l));
+        ui.locomotiveActions().refreshAfterEdit(java.util.Collections.singletonList(l));
         return "loc.renameApplied";
     }
 

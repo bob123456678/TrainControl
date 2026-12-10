@@ -253,7 +253,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
     /**
      * Locomotive Settings' Autonomy tab takes every length up to forty (OB-294, MT-572), the limit being
-     * `TrainControlUI.ROUTE_TRAIN_LENGTH_MAX`, which the autonomy editor's lists share.
+     * `AutonomySession.ROUTE_TRAIN_LENGTH_MAX`, which the autonomy editor's lists share.
      *
      * MUTATION: leave the limit at 20, or write this list out by hand again, and this fails.
      */
@@ -262,7 +262,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
     {
         assertBuilt();
 
-        assertEquals(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX, 40, "the longest train the length lists offer is not forty -"
+        assertEquals(AutonomySession.ROUTE_TRAIN_LENGTH_MAX, 40, "the longest train the length lists offer is not forty -"
             + " Adam, OB-294: \"increase choosable train lengths up to 40 in the dropdown\"");
 
         if (junction == null) throw new AssertionError("no square here has two ways in");
@@ -283,7 +283,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
             support.Components.onTheEventThread(() ->
             {
                 support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class)
-                    .setValue(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX);
+                    .setValue(AutonomySession.ROUTE_TRAIN_LENGTH_MAX);
                 return null;
             });
 
@@ -291,7 +291,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
             for (int wait = 0; wait < 50 && !Integer.valueOf(40).equals(train.getTrainLength()); wait++) Thread.sleep(100);
 
-            assertEquals(train.getTrainLength(), Integer.valueOf(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX), "40 chosen in"
+            assertEquals(train.getTrainLength(), Integer.valueOf(AutonomySession.ROUTE_TRAIN_LENGTH_MAX), "40 chosen in"
                 + " the Autonomy tab did not give the train a length of 40 (MT-572)");
 
             support.SettingsWindow.closeIfOpen();
@@ -304,11 +304,11 @@ public class testAPlacedTrainRecordsWhereItCameFrom
             javax.swing.JSpinner lengths = support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class);
 
             assertEquals(support.Components.onTheEventThread(lengths::getValue),
-                Integer.valueOf(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX), "a train of "
-                + TrainControlUI.ROUTE_TRAIN_LENGTH_MAX + " units - the longest the locomotive menu offers - opened in the"
+                Integer.valueOf(AutonomySession.ROUTE_TRAIN_LENGTH_MAX), "a train of "
+                + AutonomySession.ROUTE_TRAIN_LENGTH_MAX + " units - the longest the locomotive menu offers - opened in the"
                 + " Autonomy tab as " + support.Components.onTheEventThread(lengths::getValue));
             assertEquals(((javax.swing.SpinnerNumberModel) lengths.getModel()).getMaximum(),
-                Integer.valueOf(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX), "the Autonomy tab's lengths do not run to the"
+                Integer.valueOf(AutonomySession.ROUTE_TRAIN_LENGTH_MAX), "the Autonomy tab's lengths do not run to the"
                 + " menu's longest");
         }
         finally

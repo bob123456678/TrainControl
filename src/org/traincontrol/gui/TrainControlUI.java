@@ -249,7 +249,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LayoutMenus.Main, LayoutFileActions.Main, RunningLayoutSync.Main, EditorWindows.Main,
     ConnectingNotice.Main, ReturnHomeController.Main, ReturnHomeMenuItem.Main,
     LocomotiveKeyboardPages.Keyboard, ManualSync.Main,
-    LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main,
+    LocomotiveSettingsWindow.Main, UsageChart.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main, LogExport.Main, AccessoryCountsExport.Main
 {
@@ -339,8 +339,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Adjustable constants /////////////
     
-    // Maximum allowed length of locomotive names (in characters)
-    public static final Integer MAX_LOC_NAME_DATABASE = 30;
 
     // Maximum displayed locomotive name length
     public static final Integer MAX_LOC_NAME = 30;
@@ -466,9 +464,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * What syncWithCS2 answers when it turned a caller away: a value of its own, since -1 means the sync FAILED.
      */
     public static final int SYNC_ALREADY_RUNNING = -2;
-
-    /** What syncWithCS2 answers when an open editor refused it, having said so. */
-    public static final int SYNC_REFUSED = -3;
 
     /** What syncAfterAnEdit answers when the sync is owed until the editor closes, or another caller took it. */
     public static final int SYNC_OWED = -4;
@@ -4154,6 +4149,72 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
     }
+
+    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
+    {
+        return autonomyLifecycle.setupTakesLocomotiveEdits(c, sync);
+    }
+
+    public void forgetUnrepaired()
+    {
+        autonomyLifecycle.forgetUnrepaired();
+    }
+
+    public void sayAfterRenames(Component c, String said, List<String> lines, String title)
+    {
+        autonomyLifecycle.sayAfterRenames(c, said, lines, title);
+    }
+
+    public void sayAfterRenames(Component c, String said, List<String> lines, String title, int type)
+    {
+        autonomyLifecycle.sayAfterRenames(c, said, lines, title, type);
+    }
+
+    public boolean refuseWhileARouteDrivesIt(Component source, String name)
+    {
+        return RunGates.refuseWhileARouteDrivesIt(this, source, name);
+    }
+
+    public boolean refuseWhileARouteDrivesAny(Component source, Collection<String> names)
+    {
+        return RunGates.refuseWhileARouteDrivesAny(this, source, names);
+    }
+
+    public boolean refuseALinkOrSyncWhileEditorOpen(Component source)
+    {
+        return RunGates.refuseALinkOrSyncWhileEditorOpen(this, source);
+    }
+
+    public void refreshRouteList()
+    {
+        this.routeListPanel.refreshRouteList();
+    }
+
+    public void repaintTimetable()
+    {
+        this.timetableTab.repaintTimetable();
+    }
+
+    public LocomotiveSettingsWindow locomotiveSettings()
+    {
+        return this.locomotiveSettings;
+    }
+
+    /** Forgets a deleted locomotive as the active one, as what Control+X holds, and on every page's keys. */
+    public void forgetDeletedLocomotive(Locomotive l)
+    {
+        if (l.equals(this.activeLoc)) this.activeLoc = null;
+        // The paste would resolve a locomotive no longer in the database
+        this.diagramLocGestures.forgetCut(l);
+        // Every page, not only the one on screen: a key mapped on another page still drives real hardware
+        for (HashMap<JButton, Locomotive> page : this.locMapping)
+        {
+            for (JButton key : new LinkedList<>(page.keySet()))
+            {
+                if (page.get(key) == l) page.put(key, null);
+            }
+        }
+    }
     private void switchKeyboard(int keyboardNum)
     {
         SwingUtilities.invokeLater(() ->
@@ -6143,7 +6204,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public int syncWithCS2()
     {
-        if (RunGates.refuseALinkOrSyncWhileEditorOpen(this, null)) return SYNC_REFUSED;
+        if (RunGates.refuseALinkOrSyncWhileEditorOpen(this, null)) return MarklinControlStation.SYNC_REFUSED;
 
         return syncNow();
     }
@@ -6151,7 +6212,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Whether a sync did not run at all (an editor on its way, or another sync): a switch waiting on it did not read. */
     private static boolean syncTurnedAway(int synced)
     {
-        return synced == SYNC_REFUSED || synced == SYNC_ALREADY_RUNNING;
+        return synced == MarklinControlStation.SYNC_REFUSED || synced == SYNC_ALREADY_RUNNING;
     }
 
     /**
@@ -14114,7 +14175,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // Asked quietly, so that the Retry popup alone says why
         final boolean refused = anEditorIsOpenOrOnItsWay();
-        final int synced = refused ? SYNC_REFUSED : this.syncNow();
+        final int synced = refused ? MarklinControlStation.SYNC_REFUSED : this.syncNow();
         final Runnable retry = () -> { if (!refuseWhileARunHoldsTheSetup(this)) fetchTheStationsPages(putBack, tabWas); };
 
         if (refused) offerSyncRetry(this, I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"), retry);
@@ -17063,9 +17124,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         blockedTrackChanged();
     }
-
-    /** The longest train the length dropdowns offer (OB-294), named so the two dropdowns cannot disagree. */
-    public static final int ROUTE_TRAIN_LENGTH_MAX = 40;
 
     /** Removes the local icon override, so the Central Station's own picture is shown again. */
     public void clearLocIcon(Locomotive l)

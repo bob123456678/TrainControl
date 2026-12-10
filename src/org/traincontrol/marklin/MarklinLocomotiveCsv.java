@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveEditRule;
 import org.traincontrol.model.ViewListener;
 
@@ -687,8 +686,8 @@ public final class MarklinLocomotiveCsv
 
     // ------------------------------------------------------------------------------------------------ reading
 
-    /** Reads the text of an export; never throws for a bad file. */
-    public static MarklinLocomotiveCsv read(String text)
+    /** Reads the text of an export, a name longer than maxName unusable; never throws for a bad file. */
+    public static MarklinLocomotiveCsv read(String text, int maxName)
     {
         MarklinLocomotiveCsv csv = new MarklinLocomotiveCsv();
 
@@ -725,7 +724,7 @@ public final class MarklinLocomotiveCsv
         {
             Record record = records.get(r);
             List<String[]> bad = new ArrayList<>();
-            Row row = record.bad || record.fields.size() != header.size() ? null : toRow(record, column, header, bad);
+            Row row = record.bad || record.fields.size() != header.size() ? null : toRow(record, column, header, bad, maxName);
 
             if (!bad.isEmpty()) csv.badCells.put(record.line, bad);
 
@@ -762,11 +761,12 @@ public final class MarklinLocomotiveCsv
     }
 
     /** The row, or null when it cannot be used; for each number cell that is wrong, `bad` gets its heading and value. */
-    private static Row toRow(Record record, Map<String, Integer> column, List<String> header, List<String[]> bad)
+    private static Row toRow(Record record, Map<String, Integer> column, List<String> header, List<String[]> bad,
+        int maxName)
     {
         String name = field(record, column, "name");
 
-        if (name.trim().isEmpty() || name.length() > TrainControlUI.MAX_LOC_NAME_DATABASE) return null;
+        if (name.trim().isEmpty() || name.length() > maxName) return null;
 
         long address = number(field(record, column, "address"));
         long speed = number(field(record, column, "preferredspeed"));

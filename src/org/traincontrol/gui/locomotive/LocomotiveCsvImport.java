@@ -18,9 +18,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.util.UiStyle;
@@ -30,6 +27,7 @@ import org.traincontrol.marklin.MarklinLocomotiveCsv.Choice;
 import org.traincontrol.marklin.MarklinLocomotiveCsv.Duplicate;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 
 /**
  * Locomotives &gt; Import from CSV (FR-049): the door for a file `Export to CSV` wrote.  Reads the whole file, asks
@@ -47,16 +45,25 @@ public final class LocomotiveCsvImport
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
         javax.swing.JFileChooser getFileChooser(int type, String extension);
-        AutonomyLifecycle autonomyLifecycle();
         LocomotiveActions locomotiveActions();
+        java.awt.Frame frame();
+        boolean isShowing();
+        int getWidth();
+        void forgetUnrepaired();
+        void greyWhatARunRefuses();
+        boolean setupTakesLocomotiveEdits(Component c, boolean sync);
+        void sayAfterRenames(Component c, String said, List<String> lines, String title);
+        boolean refuseWhileAutonomyRunning(Component source);
+        boolean refuseWhileARouteDrivesAny(Component source, java.util.Collection<String> names);
+        boolean refuseALinkOrSyncWhileEditorOpen(Component source);
     }
-    public static void open(TrainControlUI ui, Component source)
+    public static void open(Main ui, Component source)
     {
-        if (RunGates.refuseWhileAutonomyRunning(ui, source)) return;
+        if (ui.refuseWhileAutonomyRunning(source)) return;
 
         JFileChooser fc = ui.getFileChooser(JFileChooser.OPEN_DIALOG, "csv");
 
-        if (fc.showOpenDialog(ui) != JFileChooser.APPROVE_OPTION) return;
+        if (fc.showOpenDialog(ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
         File chosen = fc.getSelectedFile();
         String text;
@@ -67,15 +74,15 @@ public final class LocomotiveCsvImport
         }
         catch (Exception unreadable)
         {
-            JOptionPane.showMessageDialog(ui, I18n.f("loc.ui.errorImportCsvUnreadable", unreadable.getMessage()));
+            JOptionPane.showMessageDialog(ui.frame(), I18n.f("loc.ui.errorImportCsvUnreadable", unreadable.getMessage()));
             return;
         }
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(text);
+        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(text, LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE);
 
         if (!csv.isLocomotiveFile())
         {
-            JOptionPane.showMessageDialog(ui, I18n.t("loc.ui.errorImportCsvNotAnExport"));
+            JOptionPane.showMessageDialog(ui.frame(), I18n.t("loc.ui.errorImportCsvNotAnExport"));
             return;
         }
 
@@ -97,12 +104,12 @@ public final class LocomotiveCsvImport
 
             String said = I18n.f("loc.ui.infoImportCsvNothing", skipped);
 
-            JOptionPane.showMessageDialog(ui, lines.isEmpty() ? said : DetailsArea.message(said, lines));
+            JOptionPane.showMessageDialog(ui.frame(), lines.isEmpty() ? said : DetailsArea.message(said, lines));
             return;
         }
 
         // A route drives one of the locomotives to be merged: the same refusal the other edit doors give.
-        if (RunGates.refuseWhileARouteDrivesAny(ui, ui, existing)) return;
+        if (ui.refuseWhileARouteDrivesAny(ui.frame(), existing)) return;
 
         // The addresses are decided once, here; the question shows the plan and the import carries out exactly it.
         MarklinLocomotiveCsv.Plan plan = csv.plan(model);
@@ -111,7 +118,7 @@ public final class LocomotiveCsvImport
         if (refuseWhileMoving(ui, csv, plan, model)) return;
 
         // A changed address is refused while an editor is open (D125)
-        if (!plan.moves.isEmpty() && RunGates.refuseALinkOrSyncWhileEditorOpen(ui, ui)) return;
+        if (!plan.moves.isEmpty() && ui.refuseALinkOrSyncWhileEditorOpen(ui.frame())) return;
 
         List<MarklinLocomotiveCsv.Move> changing = plan.moves;
         List<MarklinLocomotiveCsv.Shared> shared = csv.sharedAddresses(model, plan);
@@ -154,7 +161,7 @@ public final class LocomotiveCsvImport
             I18n.t("loc.ui.importCsvDuplicatesInfo")), (JComponent) Box.createVerticalStrut(6), table.table);
         JOptionPane pane = new JOptionPane(asked, JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_OPTION, null, options,
             options[0]);
-        javax.swing.JDialog popup = pane.createDialog(ui, I18n.t("loc.ui.importCsvTitle"));
+        javax.swing.JDialog popup = pane.createDialog(ui.frame(), I18n.t("loc.ui.importCsvTitle"));
 
         // No wider than the main window: the table gives up what the popup, as packed, is over it; the rest scrolls
         if (table != null)
@@ -175,31 +182,31 @@ public final class LocomotiveCsvImport
         // A rename the autonomy setup cannot take refuses the whole import, before anything is taken (OB-537)
         Map<MarklinLocomotiveCsv.Row, Choice> picks = table == null ? new HashMap<>() : table.picks();
         if ((picks.containsValue(Choice.MERGE) || picks.containsValue(Choice.REPLACE))
-            && !ui.autonomyLifecycle().setupTakesLocomotiveEdits(ui, false)) return;
+            && !ui.setupTakesLocomotiveEdits(ui.frame(), false)) return;
         // The question was modal; a run or a route may have begun behind it.
-        if (RunGates.refuseWhileAutonomyRunning(ui, source) || RunGates.refuseWhileARouteDrivesAny(ui, ui,
+        if (ui.refuseWhileAutonomyRunning(source) || ui.refuseWhileARouteDrivesAny(ui.frame(),
             csv.existingNames(model)) || refuseWhileMoving(ui, csv, plan, model)
-            || !plan.moves.isEmpty() && RunGates.refuseALinkOrSyncWhileEditorOpen(ui, ui))
+            || !plan.moves.isEmpty() && ui.refuseALinkOrSyncWhileEditorOpen(ui.frame()))
         {
             return;
         }
 
-        ui.autonomyLifecycle().forgetUnrepaired();
+        ui.forgetUnrepaired();
         MarklinLocomotiveCsv.Result result = csv.apply(model, plan, picks);
 
-        TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, chosen.getParent());
+        Preference.node().put(Preference.LAST_USED_FOLDER.key, chosen.getParent());
 
         // Once for the import; only the renamed have their multi-units checked, so a standing train is never swept off
         if (result.readdressed.isEmpty() && result.renamed.isEmpty()) ui.getLocSelector().refreshLocSelectorList();
         else ui.locomotiveActions().refreshAfterEdit(result.renamed.stream().map(model::getLocByName)
             .collect(java.util.stream.Collectors.toList()));
-        ManualSync.imported(ui, result);
+        ManualSync.imported(ui.getModel(), ui::greyWhatARunRefuses, result);
 
         tell(ui, result);
     }
 
     /** What the import did, with the lines it skipped and why in a list under it. */
-    private static void tell(TrainControlUI ui, MarklinLocomotiveCsv.Result result)
+    private static void tell(Main ui, MarklinLocomotiveCsv.Result result)
     {
         String said = I18n.f("loc.ui.infoImportCsvDone", result.added, result.merged);
 
@@ -228,7 +235,7 @@ public final class LocomotiveCsvImport
 
         if (!result.skipped.isEmpty()) said += "\n\n" + I18n.f("loc.ui.infoImportCsvSkipped", result.skipped.size());
 
-        ui.autonomyLifecycle().sayAfterRenames(ui, said, lines, null);
+        ui.sayAfterRenames(ui.frame(), said, lines, null);
     }
 
     /** `n` of something, in the singular key when it is 1. */
@@ -292,14 +299,14 @@ public final class LocomotiveCsvImport
     }
 
     /** Says which train with a speed the file would re-address; true when the import must not go on. */
-    private static boolean refuseWhileMoving(TrainControlUI ui, MarklinLocomotiveCsv csv, MarklinLocomotiveCsv.Plan plan,
+    private static boolean refuseWhileMoving(Main ui, MarklinLocomotiveCsv csv, MarklinLocomotiveCsv.Plan plan,
         ViewListener model)
     {
         List<String> moving = csv.movingToReaddress(plan, model);
 
         if (moving.isEmpty()) return false;
 
-        JOptionPane.showMessageDialog(ui, I18n.f("loc.ui.errorImportCsvMoving", moving.get(0)));
+        JOptionPane.showMessageDialog(ui.frame(), I18n.f("loc.ui.errorImportCsvMoving", moving.get(0)));
 
         return true;
     }

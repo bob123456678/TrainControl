@@ -14,7 +14,6 @@ import javax.swing.JTextField;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
@@ -173,7 +172,7 @@ final class EditorMassAssign
     /**
      * Goes through every locomotive autonomy would run that has no train length, asking for each one's (Mass Assign
      * Train Lengths, FR-094), and where none is missing one, through every train with the length it has, which Skip
-     * keeps (MT-533).  A length is 1 to `TrainControlUI.ROUTE_TRAIN_LENGTH_MAX`, written through `applyTrainLength`; it
+     * keeps (MT-533).  A length is 1 to `AutonomySession.ROUTE_TRAIN_LENGTH_MAX`, written through `applyTrainLength`; it
      * belongs to the locomotive, so the editor's Cancel does not take it back.
      */
     void massAssignTrainLengths()
@@ -241,7 +240,7 @@ final class EditorMassAssign
             {
                 JOptionPane.showMessageDialog(editor.owner(), I18n.f(known != null
                     ? "autosetup.ui.errorTrainLengthOutOfRangeKnown" : "autosetup.ui.errorTrainLengthOutOfRange",
-                    TrainControlUI.ROUTE_TRAIN_LENGTH_MAX));
+                    AutonomySession.ROUTE_TRAIN_LENGTH_MAX));
 
                 units = askForWholeLength(question, AutonomyEditorPanel.TRAINS_TITLE, prefill);
             }

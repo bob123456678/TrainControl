@@ -24,11 +24,6 @@ import org.traincontrol.base.Locomotive.decoderType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.base.Route;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyLifecycle;
-import org.traincontrol.gui.autonomy.TimetableTab;
-import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -39,24 +34,21 @@ import org.traincontrol.base.RouteCommand;
  * locomotive by name, writing a locomotive's name and address, finding similar locomotives and mapping them to a
  * page, and deleting one from the database.
  *
- * Every field stays on `TrainControlUI`; the dialogs are owned by the clicked component or the window.
+ * The window's state is asked through its Main; the dialogs are owned by the clicked component or the window.
  */
 public final class LocomotiveActions
 {
-    /** What the operations ask of the main window; the page and cut fields stay on `TrainControlUI` (FR-259). */
-    public interface Main
+    /** What the operations ask of the main window (FR-259). */
+    public interface Main extends LocomotiveEditRule.Main
     {
-        org.traincontrol.model.ViewListener getModel();
         java.awt.Window dialogParent();
         java.awt.Window stillShowing(java.awt.Window asked);
         void jumpToLocomotive(String s);
-        AutonomyLifecycle autonomyLifecycle();
         void clearCopyTarget();
         void repaintLoc();
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
         void repaintMappings();
         void repaintMappings(List<Locomotive> forceUpdateLoc, boolean updateIcon);
-        RouteListPanel routeListPanel();
         org.traincontrol.gui.locomotive.LocomotiveSelector getLocSelector();
         void locomotiveSettingsClosedFor(Locomotive l);
         void mapLocToCurrentButton(String s, boolean emptyOnly);
@@ -65,12 +57,23 @@ public final class LocomotiveActions
         Map<javax.swing.JButton, Locomotive> currentLocMapping();
         void repaintAutoLocList(boolean external);
         void repaintAutoLocListFull();
-        TimetableTab timetableTab();
         void updateVisiblePoints();
+        void forgetDeletedLocomotive(Locomotive l);
+        void forgetUnrepaired();
+        boolean setupTakesLocomotiveEdits(Component c, boolean sync);
+        void sayAfterRenames(Component c, String said, List<String> lines, String title);
+        void refreshRouteList();
+        void repaintTimetable();
+        boolean refuseWhileAutonomyRunning(Component source);
+        boolean refuseWhileARouteDrivesIt(Component source, String name);
+        boolean refuseWhileARouteDrivesAny(Component source, java.util.Collection<String> names);
+        boolean refuseALinkOrSyncWhileEditorOpen(Component source);
+        int getNumLocMappings();
+        Map<Integer, String> pageNames();
     }
-    private final TrainControlUI ui;
+    private final Main ui;
 
-    public LocomotiveActions(TrainControlUI ui)
+    public LocomotiveActions(Main ui)
     {
         this.ui = ui;
     }
@@ -104,7 +107,7 @@ public final class LocomotiveActions
         try
         {
             boolean renaming = newName != null && !l.getName().equals(newName);
-            this.ui.autonomyLifecycle().forgetUnrepaired();
+            this.ui.forgetUnrepaired();
 
             if (renaming)
             {
@@ -114,11 +117,11 @@ public final class LocomotiveActions
                     return false;
                 }
 
-                if (newName.length() > TrainControlUI.MAX_LOC_NAME_DATABASE)
+                if (newName.length() > LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE)
                 {
                     JOptionPane.showMessageDialog(
                         source,
-                        I18n.f("loc.ui.errorLocomotiveNameTooLong", TrainControlUI.MAX_LOC_NAME_DATABASE)
+                        I18n.f("loc.ui.errorLocomotiveNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE)
                     );
                     return false;
                 }
@@ -139,11 +142,11 @@ public final class LocomotiveActions
             }
 
             // A rename the autonomy setup cannot take is not made (OB-537); its Retry is modal, so the gates come after
-            if (renaming && !this.ui.autonomyLifecycle().setupTakesLocomotiveEdits(source, false)) return false;
+            if (renaming && !this.ui.setupTakesLocomotiveEdits(source, false)) return false;
 
-            if (RunGates.refuseWhileAutonomyRunning(this.ui, source)) return false;
+            if (this.ui.refuseWhileAutonomyRunning(source)) return false;
 
-            if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, l.getName())) return false;
+            if (this.ui.refuseWhileARouteDrivesIt(source, l.getName())) return false;
 
             if (newAddress != null && !"".equals(newAddress.trim()))
             {
@@ -161,7 +164,7 @@ public final class LocomotiveActions
 
                 if (proposedAddress != l.getAddress() || newDecoderType != l.getDecoderType())
                 {
-                    if (RunGates.refuseALinkOrSyncWhileEditorOpen(this.ui, source)) return false;
+                    if (this.ui.refuseALinkOrSyncWhileEditorOpen(source)) return false;
 
                     // A new address or decoder is not written under a train with a stored speed, power on or off
                     if (LocomotiveEditRule.hasSpeed(this.ui, l))
@@ -185,7 +188,7 @@ public final class LocomotiveActions
             if (renaming) this.ui.getModel().renameLoc(l.getName(), newName);
 
             refreshAfterEdit(Collections.singletonList(l));
-            this.ui.autonomyLifecycle().sayAfterRenames(source, null, Collections.emptyList(),
+            this.ui.sayAfterRenames(source, null, Collections.emptyList(),
                 I18n.t("autolayout.ui.tabAutonomy"));
 
             return true;
@@ -206,7 +209,7 @@ public final class LocomotiveActions
         this.ui.clearCopyTarget();
         this.ui.repaintLoc(true, null);
         this.ui.repaintMappings(null, false);
-        this.ui.routeListPanel().refreshRouteList();
+        this.ui.refreshRouteList();
         this.ui.getLocSelector().refreshLocSelectorList();
         if (!this.ui.getModel().hasAutoLayout()) return;
         for (Locomotive l : changed) this.ui.getModel().getAutoLayout().sanitizeMultiUnits(l);
@@ -214,7 +217,7 @@ public final class LocomotiveActions
         // refreshUI leaves the station labels (OB-081) and the timetable (MT-149), which name locomotives too
         this.ui.updateVisiblePoints();
         this.ui.repaintAutoLocList(false);
-        this.ui.timetableTab().repaintTimetable();
+        this.ui.repaintTimetable();
     }
 
     /**
@@ -231,7 +234,7 @@ public final class LocomotiveActions
         }
 
         if (newMembers != null && !l.getLinkedLocomotiveNames().keySet().containsAll(newMembers)
-            && RunGates.refuseALinkOrSyncWhileEditorOpen(this.ui, source)) return true;
+            && this.ui.refuseALinkOrSyncWhileEditorOpen(source)) return true;
 
         Set<String> involved = new java.util.LinkedHashSet<>();
 
@@ -241,7 +244,7 @@ public final class LocomotiveActions
         // Asked again at OK, of every member before and after: a route can start from its s88 while this is open.
         if (newMembers != null) involved.addAll(newMembers);
 
-        return RunGates.refuseWhileARouteDrivesAny(this.ui, source, involved);
+        return this.ui.refuseWhileARouteDrivesAny(source, involved);
     }
 
     /**
@@ -298,7 +301,7 @@ public final class LocomotiveActions
     Locomotive addLocomotive(Component source, String locName, String typedAddress, decoderType type)
     {
         // Asked at Add, whichever door opened the window and whenever: autonomy iterates the database
-        if (RunGates.refuseWhileAutonomyRunning(this.ui, source)) return null;
+        if (this.ui.refuseWhileAutonomyRunning(source)) return null;
 
         if (locName.trim().length() == 0)
         {
@@ -306,9 +309,9 @@ public final class LocomotiveActions
             return null;
         }
 
-        if (locName.length() >= TrainControlUI.MAX_LOC_NAME_DATABASE)
+        if (locName.length() >= LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE)
         {
-            JOptionPane.showMessageDialog(source, I18n.f("loc.errorNameTooLong", TrainControlUI.MAX_LOC_NAME_DATABASE));
+            JOptionPane.showMessageDialog(source, I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE));
             return null;
         }
 
@@ -541,12 +544,12 @@ public final class LocomotiveActions
             {
                 JComboBox<String> pageDropdown = new JComboBox<>();
                 Map<String, Integer> pageNameToIndex = new LinkedHashMap<>();
-                for (int i = 0; i < this.ui.numLocMappings; i++)
+                for (int i = 0; i < this.ui.getNumLocMappings(); i++)
                 {
                     int oneBasedIndex = i + 1;
                     if (oneBasedIndex != this.ui.getLocMappingNumber())
                     {
-                        String name = this.ui.pageNames.getOrDefault(
+                        String name = this.ui.pageNames().getOrDefault(
                             oneBasedIndex,
                             I18n.f("page.ui.labelDefaultPageName", oneBasedIndex)
                         );
@@ -643,7 +646,7 @@ public final class LocomotiveActions
         }
 
         // AND NOT WHILE A ROUTE THAT DRIVES IT IS RUNNING.
-        if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, value)) return false;
+        if (this.ui.refuseWhileARouteDrivesIt(source, value)) return false;
         
         // The routes that drive it, counted before it goes: deleting a locomotive removes every command that drives it
         // from every route (see Route.locomotiveDeleted), and an operator who deletes and re-adds it under the same
@@ -681,34 +684,17 @@ public final class LocomotiveActions
             Locomotive l = this.ui.getModel().getLocByName(value);
 
             // A deletion the autonomy setup cannot take is not made (OB-537)
-            if (l != null && !this.ui.autonomyLifecycle().setupTakesLocomotiveEdits(source, false)) return false;
+            if (l != null && !this.ui.setupTakesLocomotiveEdits(source, false)) return false;
 
             // ASKED AGAIN AT YES AND AFTER THE CHECK'S RETRY, BEFORE ANYTHING IS WRITTEN: the question at the top was put
             // before these opened, and an s88 trigger can start a route that drives the locomotive while one is open.
-            if (RunGates.refuseWhileARouteDrivesIt(this.ui, source, value)) return false;
+            if (this.ui.refuseWhileARouteDrivesIt(source, value)) return false;
 
             if (LocomotiveEditRule.refuseIfNotEditable(this.ui, l, source)) return false;
 
             if (l != null)
             {
-                // Also delete locomotive from active loc list
-                if (l.equals(this.ui.activeLoc)) this.ui.activeLoc = null;
-
-                // What Control+X is holding, if it is this locomotive: cut a train off a square, delete the locomotive,
-                // press Control+V, and the paste resolves a locomotive no longer in the database.  The holder is in the
-                // interface rather than the layout, which the source guard cannot see.
-                this.ui.diagramLocGestures.forgetCut(l);
-
-                // Every PAGE of mappings, not only the one on screen: a button mapped on another page would keep a
-                // reference to a locomotive no longer in the database, on a button that still drives real hardware.
-                for (java.util.HashMap<JButton, Locomotive> page : this.ui.locMapping)
-                {
-                    for (JButton key : new LinkedList<>(page.keySet()))
-                    {
-                        if (page.get(key) == l) page.put(key, null);
-                    }
-                }
-
+                this.ui.forgetDeletedLocomotive(l);
                 this.ui.getModel().deleteLoc(value);
                 this.ui.clearCopyTarget();
                 this.ui.repaintLoc();
@@ -719,7 +705,7 @@ public final class LocomotiveActions
                 // on the track diagram (OB-081), and `repaintTimetable()` is MT-149.  A locomotive leaving the database
                 // changes which name is right, as a rename does.
                 this.ui.updateVisiblePoints();
-                this.ui.timetableTab().repaintTimetable();
+                this.ui.repaintTimetable();
                 
                 // Remove locomotive from graph
                 if (this.ui.getModel().hasAutoLayout())

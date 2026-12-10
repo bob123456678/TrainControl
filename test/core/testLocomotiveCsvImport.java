@@ -23,6 +23,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
@@ -36,6 +37,12 @@ import support.Reflect;
  */
 public class testLocomotiveCsvImport
 {
+    /** An export's text read with the window's name limit, as the Import door reads it. */
+    static MarklinLocomotiveCsv read(String text)
+    {
+        return MarklinLocomotiveCsv.read(text, LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE);
+    }
+
     /** The export before the LastRun column: still a file the import reads. */
     private static final String OLD = "Name,ButtonMappings,DecoderType,Address,PreferredSpeed,TotalRuntime,Start Year,End Year,RailwayName,Notes\n";
 
@@ -131,14 +138,14 @@ public class testLocomotiveCsvImport
     /** The locomotives the file would re-address that have a speed. */
     private static List<String> moving(String text)
     {
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(text);
+        MarklinLocomotiveCsv csv = read(text);
 
         return csv.movingToReaddress(csv.plan(model), model);
     }
 
     private static MarklinLocomotiveCsv.Result importText(String text)
     {
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(text);
+        MarklinLocomotiveCsv csv = read(text);
 
         return csv.apply(model, csv.plan(model));
     }
@@ -258,7 +265,7 @@ public class testLocomotiveCsvImport
 
         byte[] utf8 = (OLD + "FR049 Köf" + ",,MM2,15,0,0:00:00,0,0,Rail2,Note\n").getBytes("UTF-8");
 
-        assertEquals(MarklinLocomotiveCsv.read(MarklinLocomotiveCsv.decode(utf8)).getRows().get(0).name, "FR049 Köf",
+        assertEquals(read(MarklinLocomotiveCsv.decode(utf8)).getRows().get(0).name, "FR049 Köf",
             "a UTF-8 file was not read as UTF-8");
     }
 
@@ -630,7 +637,7 @@ public class testLocomotiveCsvImport
         String name = "FR049 rolling";
         MarklinLocomotive l = make(name, decoderType.MM2, 36);
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + name + ",,DCC,37,0,0:00:00,0,0,,\n");
+        MarklinLocomotiveCsv csv = read(OLD + name + ",,DCC,37,0,0:00:00,0,0,,\n");
 
         // The simulated station starts with the power on and does not echo a stop, so the power is set where the model keeps it.
         java.lang.reflect.Field power = Reflect.field(MarklinControlStation.class, "powerState");
@@ -758,7 +765,7 @@ public class testLocomotiveCsvImport
 
         try
         {
-            MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD
+            MarklinLocomotiveCsv csv = read(OLD
                 + first.getName() + ",,MM2,63,0,0:00:00,0,0,,\n"
                 + second.getName() + ",,MM2,61,0,0:00:00,0,0,,\n");
 
@@ -787,7 +794,7 @@ public class testLocomotiveCsvImport
         make("FR049 sits on 50", decoderType.MM2, 50);
         made.addAll(Arrays.asList("FR049 arrives on 50", "FR249 pair a", "FR249 pair b"));
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + "FR049 arrives on 50,,MM2,50,0,0:00:00,0,0,,\n"
+        MarklinLocomotiveCsv csv = read(OLD + "FR049 arrives on 50,,MM2,50,0,0:00:00,0,0,,\n"
             + "FR249 pair a,,DCC,2041,0,0:00:00,0,0,,\nFR249 pair b,,DCC,2041,0,0:00:00,0,0,,\n");
 
         List<List<String>> named = new ArrayList<>();
@@ -811,7 +818,7 @@ public class testLocomotiveCsvImport
         make("FR249 moves", decoderType.MFX, 15052);
         made.add("FR249 twin");
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + "FR249 moves,,MFX,15051,0,0:00:00,0,0,,\n"
+        MarklinLocomotiveCsv csv = read(OLD + "FR249 moves,,MFX,15051,0,0:00:00,0,0,,\n"
             + "FR249 twin,,MFX,15051,0,0:00:00,0,0,,\n");
         List<List<String>> named = new ArrayList<>();
 
@@ -838,7 +845,7 @@ public class testLocomotiveCsvImport
     {
         made.addAll(Arrays.asList("FR249 gone new", "FR249 gone old", "FR249 gone replace"));
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + "FR249 gone new,,MFX,15061,0,0:00:00,0,0,,\n"
+        MarklinLocomotiveCsv csv = read(OLD + "FR249 gone new,,MFX,15061,0,0:00:00,0,0,,\n"
             + "FR249 gone old,,MFX,15062,0,0:00:00,0,0,,\nFR249 gone replace,,MFX,15063,0,0:00:00,0,0,,\n");
         MarklinLocomotiveCsv.Result result = answered(csv, "FR249 gone new", MarklinLocomotiveCsv.Choice.MERGE,
             "FR249 gone old", MarklinLocomotiveCsv.Choice.IGNORE, "FR249 gone replace", MarklinLocomotiveCsv.Choice.REPLACE);
@@ -880,7 +887,7 @@ public class testLocomotiveCsvImport
             + ok2 + ",,MM2,48,0,0:00:00,0,0,,,not a date\n"                           // line 14
             + "FR049 open quote,,MFX,49,0,0:00:00,0,0,,\"never closed\n";             // line 15 to the end
 
-        MarklinLocomotiveCsv csv0 = MarklinLocomotiveCsv.read(csv);
+        MarklinLocomotiveCsv csv0 = read(csv);
 
         assertTrue(csv0.isLocomotiveFile());
 
@@ -921,7 +928,7 @@ public class testLocomotiveCsvImport
 
         for (String text : new String[] {"", "\n\n", "{\"routes\": []}", "Address,Notes\n1,x\n", "\"Name,unclosed\n"})
         {
-            MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(text);
+            MarklinLocomotiveCsv csv = read(text);
 
             assertFalse(csv.isLocomotiveFile(), "read as a locomotive file: " + text.replace("\n", "\\n"));
             assertTrue(csv.getRows().isEmpty());
@@ -961,7 +968,7 @@ public class testLocomotiveCsvImport
         MarklinLocomotive moving = make("FR049 late mover", decoderType.MM2, 30);
         MarklinLocomotive next = make("FR049 late next", decoderType.MM2, 32);
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + moving.getName() + ",,DCC,31,0,0:00:00,0,0,,\n"
+        MarklinLocomotiveCsv csv = read(OLD + moving.getName() + ",,DCC,31,0,0:00:00,0,0,,\n"
             + next.getName() + ",,MM2,30,0,0:00:00,0,0,,\n");
 
         MarklinLocomotiveCsv.Plan plan = csv.plan(model);
@@ -1269,7 +1276,7 @@ public class testLocomotiveCsvImport
         make("FR249 merged", decoderType.MFX, 15002);
         make("FR249 moves away", decoderType.MFX, 15003);
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + "FR249 twin,,MFX,1501,0,0:00:00,0,0,,\n"
+        MarklinLocomotiveCsv csv = read(OLD + "FR249 twin,,MFX,1501,0,0:00:00,0,0,,\n"
             + "FR249 other type,,DCC,1501,0,0:00:00,0,0,,\nFR249 merged,,MFX,15002,0,0:00:00,0,0,,\n"
             + "FR249 moves away,,MFX,15004,0,0:00:00,0,0,,\nFR249 freed,,MFX,15003,0,0:00:00,0,0,,\n");
 
@@ -1300,7 +1307,7 @@ public class testLocomotiveCsvImport
         assertTrue(head.hasLinkedLocomotives(), "precondition: the multi-unit was not made");
 
         int[] functions = renamed.getFunctionTypes().clone();
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(HEADER + "FR249 both,,MFX,15011,0,0:00:00,0,0,,,\n"
+        MarklinLocomotiveCsv csv = read(HEADER + "FR249 both,,MFX,15011,0,0:00:00,0,0,,,\n"
             + "FR249 old,,MFX,15012,0,0:00:00,0,0,,,\nFR249 new,,MFX,15013,0,0:00:00,1950,0,DB,,\n");
         MarklinLocomotiveCsv.Result result = answered(csv, "FR249 old", MarklinLocomotiveCsv.Choice.IGNORE, "FR249 new",
             MarklinLocomotiveCsv.Choice.MERGE);
@@ -1348,7 +1355,7 @@ public class testLocomotiveCsvImport
         head.setLinkedLocomotives(java.util.Collections.singletonMap(here.getName(), 1.0));
         made.add("FR249 replaced");
 
-        MarklinLocomotiveCsv.Result result = answered(MarklinLocomotiveCsv.read(HEADER
+        MarklinLocomotiveCsv.Result result = answered(read(HEADER
             + "FR249 replaced,,MFX,15015,25,0:00:00,1960,0,,,\n"), "FR249 replaced", MarklinLocomotiveCsv.Choice.REPLACE);
 
         assertTrue(model.getLocByName("FR249 replaced") == here, "Replace did not rename the locomotive here");
@@ -1387,7 +1394,7 @@ public class testLocomotiveCsvImport
 
         made.addAll(Arrays.asList("FR249 s new", "FR249 l new", "FR249 r new", "FR249 t1", "FR249 t2"));
 
-        MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(OLD + "FR249 s new,,MFX,15021,0,0:00:00,0,0,,\n"
+        MarklinLocomotiveCsv csv = read(OLD + "FR249 s new,,MFX,15021,0,0:00:00,0,0,,\n"
             + "FR249 l new,,MFX,15022,0,0:00:00,0,0,,\nFR249 listed,,MFX,15022,0,0:00:00,0,0,,\n"
             + "FR249 r new,,MFX,15023,0,0:00:00,0,0,,\nFR249 t1,,MFX,15024,0,0:00:00,0,0,,\n"
             + "FR249 t2,,MFX,15024,0,0:00:00,0,0,,\n");
