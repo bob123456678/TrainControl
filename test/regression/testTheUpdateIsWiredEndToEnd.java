@@ -173,13 +173,16 @@ public class testTheUpdateIsWiredEndToEnd
 
         String init = bodyOf("public static MarklinControlStation init(String initIP,");
 
-        int display = init.indexOf("theUI.display()");
+        int display = init.indexOf("screen.display(theUI,");
         int report = init.indexOf("SelfUpdate.reportStarted()", display);
 
         assertTrue(display >= 0 && report > display, "init does not report the start after the window is shown");
 
         assertFalse(init.substring(display, report).contains("});"), "the start is not reported in the same step"
             + " that shows the window");
+
+        inOrder(bodyOf("public void display(View window, Runnable shown)"), "the window shown, then the start reported",
+            ".display();", "shown.run()");
 
         int cancelled = init.indexOf("tellAtStartUp(I18n.t(\"ui.noIpEnteredShutdown\"))");
 

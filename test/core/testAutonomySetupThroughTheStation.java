@@ -106,7 +106,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * A locomotive the database lacks is refused by name, and an unknown station likewise.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.isLocomotive`, answer true and the unknown train is taken.
+     * MUTATION: in `MarklinControlStation.StationHost.isLocomotive`, answer true and the unknown train is taken.
      */
     @Test
     public void testAnUnknownLocomotiveOrStationIsRefused() throws Exception
@@ -866,7 +866,7 @@ public class testAutonomySetupThroughTheStation
      * Without a window, pausing a train pauses it and records it in the setup, saved at once; setting it going undoes
      * both.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.setActive`, record the setup alone without a window and the train
+     * MUTATION: in `MarklinControlStation.StationHost.setActive`, record the setup alone without a window and the train
      * itself is not paused.
      */
     @Test

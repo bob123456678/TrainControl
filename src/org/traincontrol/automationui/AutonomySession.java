@@ -9112,7 +9112,7 @@ public class AutonomySession
     /** What the setup says about one square for the track diagram, restriction arrows (FR-037) on plain track too. */
     public TileAnnotation staticAnnotationFor(TileKey tile)
     {
-        return staticAnnotationFor(tile, org.traincontrol.gui.TrainControlUI.diagramShowsRestrictionArrows());
+        return staticAnnotationFor(tile, org.traincontrol.util.Preference.RESTRICTION_ARROWS.flag());
     }
 
     /** The same, with the arrows option read once by a caller describing many squares (it reads Windows settings). */

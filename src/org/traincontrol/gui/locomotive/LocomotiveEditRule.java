@@ -8,8 +8,7 @@ import org.traincontrol.util.I18n;
 /**
  * The one rule behind the Locomotive Settings window (FR-048): a locomotive is not edited while it, or a multi-unit it
  * belongs to, is moving with the power on, or while autonomy runs.  Every door opens the window anyway, locked; its
- * strip, Save, trash can and picture marks, and every write and delete ask {@link #whyNotEditable}; the quick actions
- * (the presets) do not.
+ * controls and every write and delete ask {@link #whyNotEditable}; the quick actions (the presets) do not.
  */
 public final class LocomotiveEditRule
 {
@@ -31,45 +30,22 @@ public final class LocomotiveEditRule
         MOVING, AUTONOMY
     }
 
-    /** Whether the power is on and the locomotive, or a multi-unit it belongs to, has a speed above zero. */
+    /** `hasSpeed` with the power on. */
     public static boolean isMoving(Main ui, Locomotive l)
     {
         return ui != null && ui.powerIsOn() && hasSpeed(ui, l);
     }
 
-    /**
-     * Whether the locomotive, or a multi-unit it belongs to, has a speed above zero, with the power on or off: on Go the
-     * decoder at the old address would resume it.
-     */
+    /** `Locomotive.hasSpeedAmong` the window's locomotives: on Go the decoder at the old address would resume it. */
     public static boolean hasSpeed(Main ui, Locomotive l)
     {
-        return ui != null && hasSpeed(ui.getModel(), l);
-    }
-
-    /** {@link #hasSpeed(Main, Locomotive)} against a model: the CSV import asks it too. */
-    public static boolean hasSpeed(org.traincontrol.model.ViewListener model, Locomotive l)
-    {
-        if (model == null || l == null) return false;
-        if (l.getSpeed() > 0) return true;
-
-        for (Locomotive other : model.getLocomotives())
-        {
-            if (other == l || other.getSpeed() <= 0) continue;
-            if (other.isLinkedTo(l)) return true;
-
-            java.util.Map<String, Double> held = other.getDecoderType() == Locomotive.decoderType.MULTI_UNIT
-                ? other.getModelMultiUnitLocomotiveNames() : null;
-
-            if (held != null && l.stationMemberKeyIn(held, model.getLocomotives()) != null) return true;
-        }
-
-        return false;
+        return ui != null && ui.getModel() != null && l != null && l.hasSpeedAmong(ui.getModel().getLocomotives());
     }
 
     /**
-     * Why a locomotive cannot be edited now (null when it can): autonomy is running (for every locomotive), or it, or a
-     * multi-unit it belongs to, is moving with the power on.  A route that drives it is not a reason: its name, address
-     * and multi-unit are refused at Save.
+     * Why a locomotive cannot be edited now (null when it can): autonomy is running, or it, or a multi-unit it belongs
+     * to, is moving with the power on.  A route that drives it is not a reason: its name, address and multi-unit are
+     * refused at Save.
      */
     public static Why why(Main ui, Locomotive l)
     {
@@ -78,10 +54,7 @@ public final class LocomotiveEditRule
         return ui.getModel().isAutonomyRunning() ? Why.AUTONOMY : null;
     }
 
-    /**
-     * The sentence that says a locomotive cannot be edited now: null when it can be, else "Stop BR 218 to edit it." or
-     * the refusal for autonomy.
-     */
+    /** The refusal's sentence ("Stop BR 218 to edit it.", or autonomy's), or null when the locomotive can be edited. */
     public static String whyNotEditable(Main ui, Locomotive l)
     {
         return say(ui, l, false);
@@ -101,10 +74,7 @@ public final class LocomotiveEditRule
         return I18n.t(strip ? "loc.ui.settingsAutonomyStrip" : "autolayout.ui.errorCannotEditLocomotivesWhileRunning");
     }
 
-    /**
-     * Asks the rule and, when it says no, says so; true when the locomotive cannot be edited and the message has been
-     * shown.
-     */
+    /** Shows the rule's refusal, if any; true when the locomotive cannot be edited. */
     public static boolean refuseIfNotEditable(Main ui, Locomotive l, Component owner)
     {
         String why = whyNotEditable(ui, l);

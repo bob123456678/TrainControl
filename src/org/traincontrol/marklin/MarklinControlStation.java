@@ -4,8 +4,6 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagram;
 import java.awt.GraphicsEnvironment;
 import java.awt.HeadlessException;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,7 +30,6 @@ import java.util.Objects;
 import java.util.Scanner;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
@@ -45,9 +42,6 @@ import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
-import javax.swing.JDialog;
-import javax.swing.JOptionPane;
-import javax.swing.JTextField;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
@@ -61,10 +55,6 @@ import org.traincontrol.base.RemoteDeviceCollection;
 import org.traincontrol.base.RenameProposals;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.locomotive.LocomotiveEditRule;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.app.LogPanel;
-import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.file.UnreadableAnswerException;
 import org.traincontrol.base.udp.CANMessage;
@@ -72,10 +62,12 @@ import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.marklin.udp.CSDetect;
 import org.traincontrol.marklin.udp.NetworkProxy;
 import org.traincontrol.model.ModelListener;
+import org.traincontrol.model.StartUpScreen;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.QueuedLogHandler;
 import org.traincontrol.util.Util;
 import static org.traincontrol.util.Util.escapeCsv;
@@ -580,7 +572,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
             try
             {
-                overrideLayoutPath = org.traincontrol.util.Preference.LAYOUT_FOLDER.text();
+                overrideLayoutPath = Preference.LAYOUT_FOLDER.text();
             }
             catch (Exception e)
             {                
@@ -588,7 +580,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 this.log(e);
             }
             
-            if (!"".equals(overrideLayoutPath) && TrainControlUI.getPrefs() != null)
+            if (!"".equals(overrideLayoutPath) && Preference.node() != null)
             {
                 fileParser.setLayoutDataLoc("file:///" + overrideLayoutPath + "/");
                 this.logf("layout.loadingStaticFiles", overrideLayoutPath);
@@ -1682,7 +1674,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     private static void exitUnconnected()
     {
-        exitUnconnected(TrainControlUI.getPrefs(), () -> System.exit(1));
+        exitUnconnected(Preference.node(), () -> System.exit(1));
     }
 
     /**
@@ -1697,7 +1689,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     {
         try
         {
-            prefs.remove(TrainControlUI.IP_PREF);
+            prefs.remove(Preference.CENTRAL_STATION_IP.key);
         }
         catch (Exception ex)
         {
@@ -2340,7 +2332,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         MarklinRoute driving = this.runningRouteDriving(here.getName());
         return this.isAutonomyRunning() ? I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning")
             : driving != null ? I18n.f("sync.ui.whyRouteDriving", here.getName(), driving.getName())
-            : LocomotiveEditRule.hasSpeed(this, here) ? I18n.f("loc.syncLeftMoving", here.getName()) : null;
+            : here.hasSpeedAmong(this.getLocomotives()) ? I18n.f("loc.syncLeftMoving", here.getName()) : null;
     }
 
     /** The locomotive here by l's name, when it has l's decoder type at another address; else null. */
@@ -3535,7 +3527,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public final void logf(String key, Object... args)
     {
-        log(I18n.f(key, args), LogPanel.levelOf(key));
+        log(I18n.f(key, args), I18n.levelOf(key));
     }
     
     /** Formatted log message at a level the log window marks (FR-190). */
@@ -4872,11 +4864,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     public AutonomySetup getAutonomySetup()
     {
-        if (view instanceof TrainControlUI)
+        AutonomySetup.Window window = view == null ? null : view.autonomySetupWindow(this);
+        if (window != null)
         {
-            SetupHost host = new SetupHost((TrainControlUI) view);
-            host.session();
-            return AutonomySetup.over(host::session, host);
+            window.session();
+            return AutonomySetup.over(window::session, window);
         }
 
         String folder;
@@ -4899,35 +4891,28 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
         session.setTrainLengthSource(name -> getLocByName(name) == null ? null : getLocByName(name).getTrainLength());
         session.setLocomotiveSource(this::getLocByName);
-        return AutonomySetup.over(() -> session, new SetupHost(null));
+        return AutonomySetup.over(() -> session, new StationHost());
     }
 
-    /** The setup's answers: the window's where there is one (`ui` not null), else this station's alone. */
-    private final class SetupHost implements AutonomySetup.Host
+    /** The setup's answers without a window: this station's alone. */
+    private final class StationHost implements AutonomySetup.Host
     {
-        private final TrainControlUI ui;
-
-        SetupHost(TrainControlUI ui)
-        {
-            this.ui = ui;
-        }
-
         @Override
         public String whyAnEditHoldsTheSetup()
         {
-            return ui == null ? null : org.traincontrol.gui.RunGates.whyEditingHoldsARun(ui);
+            return null;
         }
 
         @Override
         public boolean running()
         {
-            return ui != null ? ui.aRunHoldsTheSetup() : TrainControlUI.somethingIsRunning(MarklinControlStation.this, false);
+            return ViewListener.somethingIsRunning(MarklinControlStation.this, false);
         }
 
         @Override
         public String whyNonAtomicRoutesAreRefused()
         {
-            return ui == null ? null : ui.whyNonAtomicRoutesAreRefused();
+            return null;
         }
 
         @Override
@@ -4946,18 +4931,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
         @Override
         public void foldTheRailway()
         {
-            // The railway is read on this thread; never on a busy event thread, where the saved settings stand (OB-192)
-            if (ui == null || ui.anEditorIsOpenOrOnItsWay() || javax.swing.SwingUtilities.isEventDispatchThread() && ui.isAutonomyBusy())
-                return;
-            Layout railway = getAutoLayoutIfLoaded();
-            String settings = ui.settingsAtRest(railway);
-            withTheWindow(window -> window.foldTheRailwaysSettings(railway, settings));
         }
 
         @Override
         public void saved(Set<String> placementsEdited)
         {
-            withTheWindow(window -> window.rebuildRunningLayoutFromSetup(false, placementsEdited));
         }
 
         @Override
@@ -4966,48 +4944,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return MarklinControlStation.this;
         }
 
-        @Override
-        public void captureRunningLayout()
-        {
-            if (ui != null) ui.captureRunningLayout();
-        }
-        @Override
-        public String runningConfiguration()
-        {
-            return ui == null ? null : ui.getActiveDiagramConfiguration();
-        }
-        @Override
-        public void configurationRenamed(String from, String to)
-        {
-            if (ui != null) ui.autonomySetupRenamed(from, to);
-        }
-        @Override
-        public void configurationDeleted()
-        {
-            if (ui != null) ui.autonomySetupDeleted();
-        }
-        @Override
-        public void configurationsChanged()
-        {
-            if (ui != null && ui.getAutonomyViewerPanel() != null) ui.getAutonomyViewerPanel().refresh();
-        }
-        @Override
-        public boolean load(String name, boolean imported)
-        {
-            if (ui == null || ui.getAutonomyViewerPanel() == null) return false;
-            ui.getAutonomyViewerPanel().load(name, false);
-            if (imported) javax.swing.SwingUtilities.invokeLater(ui::repaintLayout);
-            return true;
-        }
-        /** The window's Is Active door; without a window, the train and the setup's record together. */
+        /** The train and the setup's record together. */
         @Override
         public void setActive(AutonomySession s, String locomotive, boolean active)
         {
-            if (ui != null)
-            {
-                ui.pressIsActive(s, getLocByName(locomotive), active);
-                return;
-            }
             try
             {
                 s.setActive(getLocByName(locomotive), active);
@@ -5015,52 +4955,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             catch (java.io.IOException e)
             {
                 throw new java.io.UncheckedIOException(e);
-            }
-        }
-        /** With the window, on the event thread, where the window reads the session. */
-        @Override
-        public <T> T write(Supplier<T> task)
-        {
-            if (ui == null) return task.get();
-            try
-            {
-                return onTheEventThread(task);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(e);
-            }
-        }
-
-        /** The window's session as it is now, built on the event thread where it has none yet; refused where it has none. */
-        AutonomySession session()
-        {
-            AutonomySession now = ui.autonomySession();
-            return now != null ? now : write(() ->
-            {
-                AutonomySession built = ui.getAutonomySession();
-                if (built == null) throw new IllegalStateException(ui.whyTheSetupCannotBeRead() != null
-                    ? ui.whyTheSetupCannotBeRead() : I18n.t("autosetup.ui.errorNoSetupToEdit"));
-                return built;
-            });
-        }
-
-        /** Runs `task` on the event thread with the window; nothing without one. */
-        private void withTheWindow(java.util.function.Consumer<TrainControlUI> task)
-        {
-            if (ui == null) return;
-            try
-            {
-                onTheEventThread(() ->
-                {
-                    task.accept(ui);
-                    return null;
-                });
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
             }
         }
     }
@@ -5531,39 +5425,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
         this.accDB.getItems().forEach(Accessory::resetNumActuations);
     }
 
-    /**
-     * Runs `task` on the event thread, waits for it and returns its result; what it throws is thrown here.  Start-up's
-     * Swing goes through this (OB-444, OB-445).
-     */
-    private static <T> T onTheEventThread(Supplier<T> task) throws InterruptedException
+    /** The start-up screen; the one place the station names the window's package (layer guard: `allowed`). */
+    private static StartUpScreen screen()
     {
-        if (javax.swing.SwingUtilities.isEventDispatchThread()) return task.get();
-
-        final java.util.concurrent.atomic.AtomicReference<T> result = new java.util.concurrent.atomic.AtomicReference<>();
-
-        try
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> result.set(task.get()));
-        }
-        catch (java.lang.reflect.InvocationTargetException failed)
-        {
-            Throwable cause = failed.getCause();
-
-            if (cause instanceof Error) throw (Error) cause;
-
-            throw cause instanceof RuntimeException ? (RuntimeException) cause : new RuntimeException(cause);
-        }
-
-        return result.get();
-    }
-
-    /**
-     * Builds the main window on the event thread (OB-444): the constructor packs it, so the rest of the build would race
-     * the layout a window event starts there.
-     */
-    private static TrainControlUI buildTheWindow() throws InterruptedException
-    {
-        return onTheEventThread(TrainControlUI::new);
+        return java.awt.GraphicsEnvironment.isHeadless() ? null : new org.traincontrol.gui.Startup();
     }
 
     /**
@@ -5572,107 +5437,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     public static void tellAtStartUp(String said) throws InterruptedException
     {
-        onTheEventThread(() ->
-        {
-            JDialog box = new JOptionPane(said, JOptionPane.INFORMATION_MESSAGE)
-                .createDialog(null, javax.swing.UIManager.getString("OptionPane.messageDialogTitle"));
-
-            box.setAlwaysOnTop(true);
-            box.setVisible(true);
-            box.dispose();
-
-            return null;
-        });
-    }
-
-    /**
-     * Runs a slow start-up step behind the busy sign, as nothing else is on screen yet; call it off the event thread.
-     * `slow` may change what the sign says.  Its closing is queued ahead of whatever start-up says next.
-     */
-    private static <T> T whileTheSignSays(String message,
-        java.util.function.Function<org.traincontrol.gui.widgets.BusyDialog.Closer, T> slow)
-    {
-        org.traincontrol.gui.widgets.BusyDialog.Closer sign =
-            org.traincontrol.gui.widgets.BusyDialog.showUntilClosed(null, message);
-
-        try
-        {
-            return slow.apply(sign);
-        }
-        finally
-        {
-            sign.close();
-        }
-    }
-
-    /**
-     * Asks for the Central Station's address; call it on the event thread (OB-445).  Returns the button pressed (0 OK,
-     * 1 Cancel, 2 Auto-Detect, -1 closed) with the text typed.
-     */
-    private static Map.Entry<Integer, String> askForTheAddress(String lastIP)
-    {
-        JTextField ipField = new JTextField();
-        if (lastIP != null) ipField.setText(lastIP);
-
-        Object[] options = {
-            I18n.t("ui.ok"),
-            I18n.t("ui.cancel"),
-            I18n.t("ui.autoDetect")
-        };
-
-        Object[] message = {
-            I18n.t("ui.enterCentralStationIp"),
-            ipField
-        };
-
-        JOptionPane optionPane = new JOptionPane(
-            message,
-            JOptionPane.PLAIN_MESSAGE,
-            JOptionPane.DEFAULT_OPTION,
-            null,
-            options,
-            options[0]
-        );
-
-        JDialog dialog = optionPane.createDialog(I18n.t("ui.ipAddressInputTitle"));
-        // On top, so it is never left behind another program's window (OB-480)
-        dialog.setAlwaysOnTop(true);
-
-        // The application's own icon (OB-105): with no owner window Swing would give it the coffee cup.  Quietly, since
-        // a missing icon must not stop the question (OB-124).
-        try
-        {
-            org.traincontrol.gui.widgets.ApplicationLook.applyWindowIcon(dialog);
-        }
-        catch (RuntimeException noIcon)
-        {
-            // Decoration only - see above.
-        }
-
-        // To ensure the text field is focused
-        dialog.addWindowFocusListener(new WindowAdapter()
-        {
-            @Override
-            public void windowGainedFocus(WindowEvent e)
-            {
-                ipField.requestFocusInWindow();
-            }
-        });
-
-        dialog.setVisible(true);
-
-        int selectedOption = JOptionPane.CLOSED_OPTION;
-        Object selectedValue = optionPane.getValue();
-        for (int i = 0; i < options.length; i++)
-        {
-            if (options[i].equals(selectedValue))
-            {
-                selectedOption = i;
-                break;
-            }
-        }
-
-        return new java.util.AbstractMap.SimpleImmutableEntry<>(selectedOption, ipField.getText());
+        screen().tell(said);
     }
 
     /**
@@ -5689,55 +5454,32 @@ public class MarklinControlStation implements ViewListener, ModelListener
         System.out.println(I18n.f("app.starting", I18n.f("app.title", MarklinControlStation.versionForDisplay())));
         
         // User interface - only initialize if needed
-        TrainControlUI ui = null;
-        
+        View ui = null;
+        final StartUpScreen screen = screen();
+
         // THE LOOK AND FEEL FIRST, whether or not a window is built: a caller passing showUI=false (every test) would
         // otherwise get Metal dialogs.  Idempotent; on the event thread, as all of start-up's Swing (OB-445).
-        if (!java.awt.GraphicsEnvironment.isHeadless()) onTheEventThread(() ->
-        {
-            ApplicationLook.installLookAndFeel();
+        if (screen != null) screen.installLook();
 
-            return null;
-        });
-
-        if (showUI) ui = buildTheWindow();
+        // On the event thread (OB-444)
+        if (showUI) ui = screen.buildWindow();
 
         // SOMETHING ON SCREEN while the station is reached (FR-041), from the address check on: a silent station holds
-        // that check for up to 17 s (OB-538).  Only when a window was asked for: every test passes showUI false.
-        //
-        // ON THE WINDOW ITSELF, not a splash of its own (OB-170): a second always-on-top window spends the process's
-        // single chance at the foreground, so the main window would arrive behind it.  With a spinner, on the event
-        // thread and waited for; showing it again does nothing.
-        final org.traincontrol.gui.TrainControlUI showing = ui;
+        // that check for up to 17 s (OB-538).  Only when a window was asked for: every test passes showUI false.  With
+        // a spinner; showing it again does nothing.
+        final View showing = ui;
         final Runnable showTheNotice = () ->
         {
             if (!showUI || showing == null) return;
 
-            try
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    // Back as the owner of windowless dialogs (OB-522), given up while the address is asked
-                    JOptionPane.setRootFrame(showing);
-                    showing.showConnecting(I18n.t("ui.splashConnecting"));
-                });
-            }
-            catch (InterruptedException interrupted)
-            {
-                Thread.currentThread().interrupt();
-            }
-            catch (java.lang.reflect.InvocationTargetException couldNotShow)
-            {
-                // Nothing here is worth failing a start-up over: the application works perfectly well without
-                // the reassurance, and the alternative is refusing to start because it could not be drawn.
-            }
+            screen.showConnecting(showing, I18n.t("ui.splashConnecting"));
         };
 
         if (initIP == null)
         {
             try
             {
-                initIP = TrainControlUI.getPrefs().get(TrainControlUI.IP_PREF, null);
+                initIP = Preference.node().get(Preference.CENTRAL_STATION_IP.key, null);
             }
             catch (Exception ex)
             {
@@ -5765,14 +5507,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
                             System.out.println(I18n.t("ui.promptIpPopup"));
                             // No notice under the question, nor the question on the hidden window; the next check
                             // puts both back
-                            if (showing != null)
-                            {
-                                showing.connectingFailed();
-                                JOptionPane.setRootFrame(null);
-                            }
+                            if (showing != null) screen.connectingFailed(showing, true);
 
-                            final String typedLastTime = lastIP;
-                            Map.Entry<Integer, String> answer = onTheEventThread(() -> askForTheAddress(typedLastTime));
+                            Map.Entry<Integer, String> answer = screen.askForTheAddress(lastIP);
                             int selectedOption = answer.getKey();
 
                             switch (selectedOption)
@@ -5794,12 +5531,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
                                     // Finding the subnets pings each adapter's gateway, so it too runs behind the sign
                                     final List<String> subnets = new ArrayList<>();
 
-                                    initIP = whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), sign ->
+                                    initIP = screen.whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), sign ->
                                     {
                                         subnets.addAll(CSDetect.getLocalSubnet());
 
                                         return CSDetect.detectCentralStation(subnets, subnet ->
-                                            sign.say(I18n.f("ui.detectCentralStationOnSubnet", subnet)));
+                                            sign.accept(I18n.f("ui.detectCentralStationOnSubnet", subnet)));
                                     });
 
                                     if (initIP == null)
@@ -5870,7 +5607,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
                         
                         try
                         {
-                            TrainControlUI.getPrefs().put(TrainControlUI.IP_PREF, initIP);
+                            Preference.node().put(Preference.CENTRAL_STATION_IP.key, initIP);
                         }
                         catch (Exception ex)
                         {
@@ -5917,12 +5654,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // unknown host, or a second copy of TrainControl, where the bind happens inside NetworkProxy's
             // constructor).  Without this catch the notice would still be standing when the caller's error dialog came
             // up underneath it (FR-041).
-            if (ui != null) ui.connectingFailed();
+            if (ui != null) screen.connectingFailed(ui, false);
 
             throw ex;
         }
 
-        final TrainControlUI theUI = ui;
+        final View theUI = ui;
 
         // WHETHER THIS IS A SIMULATION, before the window starts: the window asks while it builds (Preferences > Debug
         // is offered only in debug and simulation), and `TrainControlUI.isCentralStationConnected` needs false from the
@@ -5934,61 +5671,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             model.logf("ui.initializing");
 
-            final CountDownLatch latch = new CountDownLatch(1);
-
-            // Whether the window was built: invokeLater keeps what the posted lambda throws from the code around it.
-            final java.util.concurrent.atomic.AtomicBoolean built =
-                new java.util.concurrent.atomic.AtomicBoolean(false);
-
-            javax.swing.SwingUtilities.invokeLater(() ->
-            {
-                try
-                {
-                    // null, not the latch: the one release is the finally's, after `built` is set.
-                    theUI.setViewListener(model, null);
-
-                    built.set(true);
-                }
-                catch (Throwable ex)
-                {
-                    model.logf("ui.errorInitializing");
-                    model.log(ex instanceof Exception ? (Exception) ex : new Exception(ex));
-
-                    try
-                    {
-                        Thread.sleep(1000);
-                    } catch (InterruptedException ex1)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-                finally
-                {
-                    // Counted down whatever happened, a failed build too, or the untimed wait below hangs (OB-077).
-                    latch.countDown();
-
-                    // The notice stays: it is on the window, and hiding it here made the window close and reopen.
-                }
-            });
-
-            // await() can throw too, so its catch takes the notice down.
-            try
-            {
-                latch.await();
-            }
-            catch (InterruptedException interrupted)
-            {
-                // Only on the way out: on the ordinary path `display()` replaces the notice.
-                if (theUI != null) theUI.connectingFailed();
-
-                throw interrupted;
-            }
-
-            // A start-up that never built the window takes the notice down; on success `display()` replaces it.
-            if (!built.get() && theUI != null) theUI.connectingFailed();
+            boolean built = screen.wire(theUI, model);
 
             // A failed build stops here, already logged: display() would throw again and leave nothing on screen.
-            if (!built.get())
+            if (!built)
             {
                 model.logf("ui.fatalErrorInitializing");
 
@@ -6000,10 +5686,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             
             try
             {
-                javax.swing.SwingUtilities.invokeLater(() ->
+                screen.display(theUI, () ->
                 {
-                    theUI.display();
-
                     model.logf("ui.initialized");
 
                     // UP: the window is on screen.  An update waiting to hear that this version started is told here,
@@ -6014,7 +5698,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             catch (Exception ex)
             {
                 // Reachable only for a failure to POST the task: the lambda's own exceptions land on the event thread,
-                // which is why the flag above exists.  exit(1) here too, as for the failed build above.
+                // which is why wire's flag exists.  exit(1) here too, as for the failed build above.
                 model.logf("ui.fatalErrorInitializing");
                 model.log(ex);
                 System.exit(1);
@@ -6037,7 +5721,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // Connection failed - ask for IP on next run
         if (forgetsTheAddress(simulate, model.getNetworkCommState()))
         {
-            TrainControlUI.getPrefs().remove(TrainControlUI.IP_PREF);
+            Preference.node().remove(Preference.CENTRAL_STATION_IP.key);
         }
         
         // Make the model think that the power is on

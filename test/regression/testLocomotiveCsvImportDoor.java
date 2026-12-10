@@ -763,7 +763,7 @@ public class testLocomotiveCsvImportDoor
     /**
      * MT-894 step 6: the same train, its speed still showing after the power is switched off, is still refused by name.
      *
-     * MUTATION: in `LocomotiveEditRule.hasSpeed(ViewListener, Locomotive)`, add `&& model.getPowerState()`, and this fails.
+     * MUTATION: in `Locomotive.hasSpeedAmong`, answer false while the power is off, and this fails.
      */
     @Test
     public void testATrainWithASpeedIsRefusedWithThePowerOff() throws Exception

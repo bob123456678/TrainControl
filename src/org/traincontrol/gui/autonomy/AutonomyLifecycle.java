@@ -24,6 +24,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.event.MenuEvent;
 import org.traincontrol.util.I18n;
+import org.traincontrol.model.ViewListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.io.File;
@@ -491,9 +492,9 @@ public final class AutonomyLifecycle
             if (result != JOptionPane.YES_OPTION) return false;
 
             // The autonomy stop below does not stop a route (an s88 route can fire from an autonomy train).
-            if (TrainControlUI.aRouteIsExecuting(ui.getModel()))
+            if (ViewListener.aRouteIsExecuting(ui.getModel()))
             {
-                JOptionPane.showMessageDialog(ui, TrainControlUI.routeRunningRefusal(TrainControlUI.executingRouteNames(ui.getModel())));
+                JOptionPane.showMessageDialog(ui, TrainControlUI.routeRunningRefusal(ViewListener.executingRouteNames(ui.getModel())));
 
                 return false;
             }

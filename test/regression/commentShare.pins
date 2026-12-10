@@ -142,7 +142,7 @@ src/org/traincontrol/gui/layout/StationCaption.java	350	3
 src/org/traincontrol/gui/util/UiStyle.java	307	0
 src/org/traincontrol/gui/app/UpdateFlow.java	261	3
 src/org/traincontrol/marklin/MarklinAccessory.java	284	0
-src/org/traincontrol/marklin/MarklinControlStation.java	353	26
+src/org/traincontrol/marklin/MarklinControlStation.java	353	22
 src/org/traincontrol/marklin/MarklinFeedback.java	351	0
 src/org/traincontrol/marklin/MarklinLocomotive.java	330	2
 src/org/traincontrol/marklin/MarklinLocomotiveCsv.java	-	3

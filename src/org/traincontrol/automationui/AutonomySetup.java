@@ -115,6 +115,13 @@ public final class AutonomySetup
         }
     }
 
+    /** A host with the window open: the setup is the window's own. */
+    public interface Window extends Host
+    {
+        /** The window's session as it is now, built on the event thread where it has none yet; refused where it has none. */
+        AutonomySession session();
+    }
+
     private static final Layout DEFAULTS = Layout.forSettings();
 
     private final Supplier<AutonomySession> sessions;

@@ -51,7 +51,7 @@ import org.traincontrol.util.I18n;
  * The Log tab: the program's messages, newest first, stamped when logged, capped at {@link #MAX_CHARS}.
  *
  * A message's level (FR-190) is passed by its caller: SEVERE an error, WARNING a warning, less a notice; one logged by
- * key takes the level the key names ({@link #levelOf}), so it is the same in every language.  A gutter shows the red
+ * key takes the level the key names ({@link org.traincontrol.util.I18n#levelOf}), so it is the same in every language.  A gutter shows the red
  * or yellow triangle beside an error's or a warning's first line, a blank of the same width beside a notice.  The text
  * stays plain for selection, copy and Export Log.  Three boxes above the text (FR-257) hide the notices, the warnings
  * or the errors: every message stays kept, in order, and shows again when its box is ticked again.  The search box
@@ -257,13 +257,6 @@ public final class LogPanel extends JPanel
             return code == KeyEvent.VK_A || code == KeyEvent.VK_C || code == KeyEvent.VK_V;
         }
         return (held & ~InputEvent.CTRL_DOWN_MASK) == InputEvent.SHIFT_DOWN_MASK && MOVES.contains(code);
-    }
-    /** A key's level: SEVERE when its last part starts "error" or "fatalError", WARNING when "warn", else INFO. */
-    public static Level levelOf(String key)
-    {
-        String name = key.substring(key.lastIndexOf('.') + 1);
-        if (name.startsWith("error") || name.startsWith("fatalError")) return Level.SEVERE;
-        return name.startsWith("warn") ? Level.WARNING : Level.INFO;
     }
 
     /** Puts a message on top, stamped now rather than when the event thread gets to it (FR-051). */

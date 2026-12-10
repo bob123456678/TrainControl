@@ -45,51 +45,51 @@ public class testLogPanel
     /**
      * A key whose last part starts with "error" logs an error, whatever its namespace.
      *
-     * MUTATION: in `LogPanel.levelOf`, drop `name.startsWith("error") ||`, and this fails.
+     * MUTATION: in `I18n.levelOf`, drop `name.startsWith("error") ||`, and this fails.
      */
     @Test
     public void testAnErrorKeyLogsAnError()
     {
-        assertEquals(LogPanel.levelOf("ui.errorSavingUiState"), Level.SEVERE);
-        assertEquals(LogPanel.levelOf("layout.ui.errorLinkedPageGone"), Level.SEVERE);
+        assertEquals(org.traincontrol.util.I18n.levelOf("ui.errorSavingUiState"), Level.SEVERE);
+        assertEquals(org.traincontrol.util.I18n.levelOf("layout.ui.errorLinkedPageGone"), Level.SEVERE);
     }
 
     /**
      * A key whose last part starts with "fatalError" logs an error.
      *
-     * MUTATION: in `LogPanel.levelOf`, drop `|| name.startsWith("fatalError")`, and this fails.
+     * MUTATION: in `I18n.levelOf`, drop `|| name.startsWith("fatalError")`, and this fails.
      */
     @Test
     public void testAFatalErrorKeyLogsAnError()
     {
-        assertEquals(LogPanel.levelOf("ui.fatalErrorInitializing"), Level.SEVERE);
+        assertEquals(org.traincontrol.util.I18n.levelOf("ui.fatalErrorInitializing"), Level.SEVERE);
     }
 
     /**
      * A key whose last part starts with "warn" ("warnX" or "warningX") logs a warning.
      *
-     * MUTATION: in `LogPanel.levelOf`, answer `Level.INFO` in place of `Level.WARNING`, and this fails.
+     * MUTATION: in `I18n.levelOf`, answer `Level.INFO` in place of `Level.WARNING`, and this fails.
      */
     @Test
     public void testAWarnKeyLogsAWarning()
     {
-        assertEquals(LogPanel.levelOf("autolayout.warnAtomicRoutesKeptOn"), Level.WARNING);
-        assertEquals(LogPanel.levelOf("route.warningRouteNotExistCalledFrom"), Level.WARNING);
+        assertEquals(org.traincontrol.util.I18n.levelOf("autolayout.warnAtomicRoutesKeptOn"), Level.WARNING);
+        assertEquals(org.traincontrol.util.I18n.levelOf("route.warningRouteNotExistCalledFrom"), Level.WARNING);
     }
 
     /**
      * Any other key logs a notice: one that only names an error further in, one in the "error." namespace whose last
      * part does not, and an info key.
      *
-     * MUTATION: in `LogPanel.levelOf`, test `key` in place of `name` (the whole key), and "error.prefLoadAdminHint"
+     * MUTATION: in `I18n.levelOf`, test `key` in place of `name` (the whole key), and "error.prefLoadAdminHint"
      * logs an error.
      */
     @Test
     public void testAnyOtherKeyLogsANotice()
     {
-        assertEquals(LogPanel.levelOf("route.ui.autolayoutErrorS88RequiredForAutoFire"), Level.INFO);
-        assertEquals(LogPanel.levelOf("error.prefLoadAdminHint"), Level.INFO);
-        assertEquals(LogPanel.levelOf("ui.infoLogSaved"), Level.INFO);
+        assertEquals(org.traincontrol.util.I18n.levelOf("route.ui.autolayoutErrorS88RequiredForAutoFire"), Level.INFO);
+        assertEquals(org.traincontrol.util.I18n.levelOf("error.prefLoadAdminHint"), Level.INFO);
+        assertEquals(org.traincontrol.util.I18n.levelOf("ui.infoLogSaved"), Level.INFO);
     }
 
     /**

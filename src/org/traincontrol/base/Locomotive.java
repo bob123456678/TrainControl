@@ -1627,6 +1627,22 @@ public abstract class Locomotive
         return null;
     }
 
+    /** Whether this locomotive, or a multi-unit among `all` it belongs to, has a speed above zero, the power aside. */
+    public boolean hasSpeedAmong(List<Locomotive> all)
+    {
+        if (this.getSpeed() > 0) return true;
+        for (Locomotive other : all)
+        {
+            if (other == this || other.getSpeed() <= 0) continue;
+            if (other.isLinkedTo(this)) return true;
+            Map<String, Double> held = other.getDecoderType() == decoderType.MULTI_UNIT
+                ? other.getModelMultiUnitLocomotiveNames() : null;
+            if (held != null && this.stationMemberKeyIn(held, all) != null) return true;
+        }
+
+        return false;
+    }
+
     /**
      * Returns raw notes string (JSON or plain text).
      */

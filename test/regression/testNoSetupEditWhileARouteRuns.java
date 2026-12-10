@@ -35,7 +35,7 @@ import support.Reflect;
 
 /**
  * No setup edit is made while a route runs with autonomy idle, at any door that refuses one while autonomy is busy
- * (Adam: "There should be no setup edit possible during a run").  One question, `TrainControlUI.somethingIsRunning`
+ * (Adam: "There should be no setup edit possible during a run").  One question, `ViewListener.somethingIsRunning`
  * (FR-129), and each door keeps its own way of refusing.  On the live snapshot's window, with a route marked running as
  * `MarklinRoute.execRoute` marks it, so nothing is sent; each door is asked again at rest, where it does not refuse.
  *

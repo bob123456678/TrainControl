@@ -314,4 +314,36 @@ public interface ViewListener
         logf(key, args);
     }
     public Feedback newFeedback(int id, CANMessage message);
+
+    /**
+     * Whether autonomy, a timetable, a Return Home run or its planning, or a route is running (FR-129): the one
+     * question an update and Return Home's place-at-home item both ask, so they cannot disagree.
+     */
+    public static boolean somethingIsRunning(ViewListener model, boolean returnHomePlanning)
+    {
+        return returnHomePlanning || (model != null && model.isAutonomyRunning()) || aRouteIsExecuting(model);
+    }
+
+    /** Whether any route is executing, autonomy and the rest aside (`model` may be null). */
+    public static boolean aRouteIsExecuting(ViewListener model)
+    {
+        return !executingRouteNames(model).isEmpty();
+    }
+
+    /** The names of the executing routes in the model's order (MT-760); empty when none or `model` is null. */
+    public static List<String> executingRouteNames(ViewListener model)
+    {
+        List<String> running = new java.util.ArrayList<>();
+
+        if (model == null) return running;
+
+        for (String name : model.getRouteList())
+        {
+            Route route = model.getRoute(name);
+
+            if (route != null && route.isExecuting()) running.add(name);
+        }
+
+        return running;
+    }
 }
