@@ -189,3 +189,4 @@ not fix it. Name the square.
 - `ui.testTheRouteSquaresMenu`
 - `ui.testChangeRouteIdTakesTheIdAlong`
 - `ui.testChangeRouteIdPaysWhatItCouldNotWrite`
+- `ui.testAClosedWindowAndItsStationLetGo`

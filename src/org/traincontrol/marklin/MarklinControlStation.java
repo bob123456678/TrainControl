@@ -371,7 +371,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private final ExecutorService systemMessageProcessor = messageProcessor("cs2-system-messages");
     
     private static final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
-                    
+
+    /** This station's console line on the shared logger, taken off it again at shutdown (OB-590). */
+    private final QueuedLogHandler console;
     /**
      * Builds the station for a start that is not a simulation, and makes the first sync: the five-argument constructor
      * with simulate false.
@@ -419,7 +421,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
         });
 
         // Through a queue, so that no thread that logs waits on the console (OB-421)
-        log.addHandler(new QueuedLogHandler(consoleHandler));
+        this.console = new QueuedLogHandler(consoleHandler);
+        log.addHandler(this.console);
         
         // Initialize maps
         this.locDB = new RemoteDeviceCollection<>();
@@ -4634,12 +4637,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
     
     /**
-     * Gives back everything this control station holds: the listener, its port, and the three threads that serve
-     * inbound messages.  Not needed to close the application (they are daemons), but a caller that finishes with a
-     * station has no other way to release UDP 15730, which a second init() in the same JVM needs.
+     * Gives back everything this control station holds: the listener, its port, the three threads that serve inbound
+     * messages, and its console line and the thread that writes it.  Not needed to close the application (they are
+     * daemons), but a caller that finishes with a station has no other way to release UDP 15730, which a second init()
+     * in the same JVM needs, or to stop each line printing once more for every station it ever started.
      */
     public void shutdown()
     {
+        log.removeHandler(this.console);
+        this.console.close();
         if (this.NetworkInterface != null) this.NetworkInterface.stopListening();
 
         this.locMessageProcessor.shutdownNow();

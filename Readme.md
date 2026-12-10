@@ -474,6 +474,7 @@ Tab icons provided by Freepik.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
+            - Fixed a bug where each log line was printed once more for every connection started before, and each closed window stayed in memory, when a program that uses the Java API started and stopped the connection several times.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

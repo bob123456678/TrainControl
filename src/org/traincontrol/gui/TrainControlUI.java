@@ -16743,12 +16743,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return showing ? asked : this;
     }
 
-    /** Gives the windowless dialogs' owner back to Swing, so a closed window is neither kept nor reopened by one. */
+    /**
+     * Gives back what the window holds, so a program that opens it again keeps nothing of this one (OB-590): the
+     * windowless dialogs' owner, the selector it packs, the monitor's timer and its pools, which drop work asked later.
+     */
     @Override
     public void dispose()
     {
         if (JOptionPane.getRootFrame() == this) JOptionPane.setRootFrame(null);
         super.dispose();
+        if (selector != null) selector.dispose();
+        if (diagramMonitorDriver != null) diagramMonitorDriver.stop();
+        for (ExecutorService pool : Arrays.asList(LayoutGridRenderer, AutonomyRenderer, MappingRenderer, LocRenderer,
+            ImageLoader, ImageLoaderLoc, TileImageLoader, CoveredTrackRenderer, ReturnHomeTriageRenderer))
+        {
+            ((java.util.concurrent.ThreadPoolExecutor) pool).setRejectedExecutionHandler(
+                new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
+            pool.shutdown();
+        }
     }
 
     private void duplicateLayoutMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_duplicateLayoutMenuItemActionPerformed
