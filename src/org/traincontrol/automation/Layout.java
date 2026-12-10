@@ -1706,7 +1706,6 @@ public class Layout
                 if (loc.equals(e.getEnd().getCurrentLocomotive())) e.getEnd().setLocomotive(null);
             }
 
-            path.get(0).getStart().reserve(loc);
             standBack(path.get(0).getStart(), stood, loc);
         }
 
@@ -3629,7 +3628,6 @@ public class Layout
 
             // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train on
             // several points is not swept down to this one.
-            path.get(0).getStart().reserve(loc);
             standBack(path.get(0).getStart(), stood, loc);
         }
 
@@ -6146,12 +6144,17 @@ public class Layout
         return standing == null || standing == start || setsOffFrom(standing, loc) != start ? null : standing;
     }
 
-    /** Stands a moved train (`stood` non-null) back from `start`, which its caller has just reserved; sends nothing. */
+    /**
+     * Reserves `start` for an unrun train and stands it back there from `stood` if it moved; sends nothing.  Not a train
+     * a program deleted meanwhile: locDeleted took its claim in this monitor (OB-589).
+     */
     private void standBack(Point start, Point stood, Locomotive loc)
     {
-        if (stood != null) synchronized (this)
+        synchronized (this)
         {
-            moveToCopy(start, stood, loc);
+            if (!this.takingPath.containsKey(loc)) return;
+            start.reserve(loc);
+            if (stood != null) moveToCopy(start, stood, loc);
         }
     }
 
@@ -6244,7 +6247,8 @@ public class Layout
 
     /**
      * Locks a path and runs the locomotive from the start to the end, turning it wherever the flags say; `ttp` is
-     * null when not running a timetable route.  Returns whether the train got there.
+     * null when not running a timetable route.  Returns whether the train got there, and true when a program deleted it
+     * before it set off.
      */
     public boolean executePath(List<Edge> path, Locomotive loc, int speed, TimetablePath ttp)
     {

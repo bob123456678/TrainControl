@@ -469,7 +469,8 @@ Tab icons provided by Freepik.
 * v3.1.8
     - Bug Fixes
         - Automation API
-            - Fixed a bug where `Execute Timetable` stopped part way with an error when a program that uses the Java API deleted a locomotive just as its timetable entry was starting.
+            - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
+            - Fixed a bug where a locomotive deleted by a program that uses the Java API stayed on its station, which could keep the layout from loading, when the trains were stopped just as its journey was starting.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
