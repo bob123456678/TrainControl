@@ -2,8 +2,11 @@ package ui;
 
 import java.io.File;
 import static org.testng.Assert.*;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.util.Util;
 import support.Components;
 import support.Reflect;
 import support.Settle;
@@ -20,6 +23,21 @@ import support.SourceOf;
  */
 public class testLocIconCrop
 {
+    /** The icon folder when this class makes it, removed after it: a later class may need the name free (OB-592). */
+    private static File iconsMade;
+
+    @BeforeClass
+    public static void noteTheIconFolder()
+    {
+        if (!Util.locIconFolder().exists()) iconsMade = Util.locIconFolder();
+    }
+
+    @AfterClass(alwaysRun = true)
+    public static void removeTheIconFolderItMade()
+    {
+        Util.deleteTree(iconsMade, 0);
+    }
+
     /**
      * What is written beside a crop comes back, and what has gone does not.
      *
