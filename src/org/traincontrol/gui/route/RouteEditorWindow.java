@@ -1,6 +1,5 @@
 package org.traincontrol.gui.route;
 
-import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -10,22 +9,14 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Deque;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -33,12 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.SortedSet;
-import java.util.TreeSet;
-import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.CellRendererPane;
 import javax.swing.DefaultCellEditor;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -51,7 +38,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -59,12 +45,10 @@ import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
-import javax.swing.text.JTextComponent;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.ConditionOutline;
@@ -76,7 +60,6 @@ import org.traincontrol.gui.layout.DiagramHighlights;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnMouse;
-import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -115,10 +98,10 @@ public class RouteEditorWindow extends JFrame
         DiagramHighlights diagramHighlights();
         RouteListPanel routeListPanel();
     }
-    private final TrainControlUI parent;
+    final TrainControlUI parent;
 
     /** The route being edited, or empty when this is a new one. */
-    private final String originalName;
+    final String originalName;
 
     /**
      * What the route looked like in the database when this window opened, as one string.  Save compares it with the
@@ -142,16 +125,16 @@ public class RouteEditorWindow extends JFrame
     private final JLabel sensorLabel = label(I18n.t("route.ui.frameS88"));
     private final JLabel triggerLabelText = label(I18n.t("route.ui.frameTrigger"));
 
-    private final CommandTable commands = new CommandTable();
-    private final ConditionTable conditions = new ConditionTable();
+    private final CommandTable commands = new CommandTable(this);
+    private final ConditionTable conditions = new ConditionTable(this);
 
     /** The condition expression as loaded, kept when the rows cannot express it. */
     private NodeExpression conditionsAsFound;
 
-    private boolean conditionsEditable = true;
+    boolean conditionsEditable = true;
 
     /** Whether this route came from the Central Station, and so may be read but not changed. */
-    private boolean locked = false;
+    boolean locked = false;
 
     /**
      * @return whether this route belongs to the Central Station and is shown read-only
@@ -1082,7 +1065,7 @@ public class RouteEditorWindow extends JFrame
         return commandActions;
     }
 
-    private void refreshCommandActions()
+    void refreshCommandActions()
     {
         if (addCommandButton == null) return;
 
@@ -1170,7 +1153,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** Grays what does not apply to the selection, and hides the row on a route that cannot be changed. */
-    private void refreshConditionActions()
+    void refreshConditionActions()
     {
         if (addConditionButton == null) return;
 
@@ -1182,13 +1165,13 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** A cell editor that will only accept digits, refused as typed rather than at Save. */
-    private static TableCellEditor digitsOnly()
+    static TableCellEditor digitsOnly()
     {
         return new DefaultCellEditor(AutonomyEditorPanel.digitsOnlyField(null, 0, 0));
     }
 
     /** A cell editor offering exactly these values. */
-    private static TableCellEditor chooseFrom(String[] values)
+    static TableCellEditor chooseFrom(String[] values)
     {
         JComboBox<String> box = new JComboBox<>();
 
@@ -1198,7 +1181,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** A cell editor offering setting words: each is shown in the user's language and committed as the stored word. */
-    private static TableCellEditor chooseSetting(String[] words)
+    static TableCellEditor chooseSetting(String[] words)
     {
         JComboBox<String> box = new JComboBox<>();
 
@@ -1238,7 +1221,7 @@ public class RouteEditorWindow extends JFrame
      * box handed a value it lacks keeps whatever was selected, so a route naming a since-deleted locomotive would be
      * rewritten to the first name by a click, and the Save gate would be satisfied.
      */
-    private static String[] withTheCellsOwn(List<String> names, String has)
+    static String[] withTheCellsOwn(List<String> names, String has)
     {
         List<String> out = names == null ? new ArrayList<>() : new ArrayList<>(names);
 
@@ -1249,7 +1232,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** The number half of a function's setting, which is stored as "3:on". */
-    private static String functionNumberOf(String setting)
+    static String functionNumberOf(String setting)
     {
         if (setting == null) return "";
 
@@ -1259,7 +1242,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** The on-or-off half.  Defaults to off: a function command with no state is not a command. */
-    private static String functionStateOf(String setting)
+    static String functionStateOf(String setting)
     {
         if (setting == null) return "off";
 
@@ -1271,14 +1254,14 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** What a kind's label leaves unsaid, in the dropdown and on its row (FR-264), or null. */
-    private static String kindTip(Object label)
+    static String kindTip(Object label)
     {
         return CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_REVERSE).equals(label)
             ? I18n.t("route.tipReverseDirection") : null;
     }
 
     /** The closed set of words a kind's setting may take, or null when it takes a number or a name. */
-    private String[] settingWords(CommandRow row)
+    String[] settingWords(CommandRow row)
     {
         switch (row.getKind())
         {
@@ -1305,7 +1288,7 @@ public class RouteEditorWindow extends JFrame
      * @param unchanged what to answer when the layout has never heard of that address
      * @return the kind
      */
-    private CommandRow.Kind kindAtAddress(String target, Accessory.accessoryDecoderType protocol,
+    CommandRow.Kind kindAtAddress(String target, Accessory.accessoryDecoderType protocol,
         CommandRow.Kind unchanged)
     {
         if (parent == null || parent.getModel() == null) return unchanged;
@@ -1331,7 +1314,7 @@ public class RouteEditorWindow extends JFrame
      * A stored command as a row, with an accessory named as whatever is at that address: a route file records one
      * accessory command for switch and signal, so of() can only answer ACCESSORY.
      */
-    private CommandRow asShown(CommandRow row)
+    CommandRow asShown(CommandRow row)
     {
         // THREE_WAY as well as ACCESSORY (MT-005): a three-way row given a signal's address would stay a pair of
         // commands aimed at something with no pair.  The reverse is impossible: the model has no isThreeWay, so an
@@ -1389,7 +1372,7 @@ public class RouteEditorWindow extends JFrame
     private static final Color HEADING_BLUE = new Color(0, 0, 155);
 
     /** For a line that says something the rest of its level does not agree with. */
-    private static final Color WRONG = new Color(190, 30, 30);
+    static final Color WRONG = new Color(190, 30, 30);
 
     /** Says how the two halves of this window fit together. */
     private void showHelp()
@@ -1844,7 +1827,7 @@ public class RouteEditorWindow extends JFrame
     /**
      * Writes out how the joins nest, in words, which a flat list cannot show: "a AND b OR c" is AND(a, OR(b, c)).
      */
-    private void updateReadsAs()
+    void updateReadsAs()
     {
         readsAs.setText(readingOfTheConditions());
 
@@ -1934,27 +1917,27 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** The row's number, which is read rather than filled in. */
-    private static final int POSITION = 1;
+    static final int POSITION = 1;
 
     /** The shade a cell takes when its kind has no use for it. */
     private static final Color UNUSABLE = new Color(242, 242, 242);
 
-    private static final int DELETE = 8;
+    static final int DELETE = 8;
 
     /**
      * Copies a row, directly under it, beside the trash because the two are a pair: most of a route is near-repetition.
      */
-    private static final int DUPLICATE = 9;
+    static final int DUPLICATE = 9;
 
     // What a cell holds when it is one of those: values, so the renderer decides what a mark looks like.  The two moves
     // are no cell's (FR-162): they name the menu's Move Up and Move Down to `clickCommandMarkForTest`.
     private static final String MOVE_UP = "up";
     private static final String MOVE_DOWN = "down";
-    private static final String DELETE_ROW = "delete";
-    private static final String COPY_ROW = "copy";
+    static final String DELETE_ROW = "delete";
+    static final String COPY_ROW = "copy";
 
     /** Squeezes a column down to the width of the mark in it. */
-    private static void narrow(JTable table, int column)
+    static void narrow(JTable table, int column)
     {
         TableColumn narrow = table.getColumnModel().getColumn(column);
 
@@ -1967,7 +1950,7 @@ public class RouteEditorWindow extends JFrame
      * Draws the marks and makes them do something when pressed.  Drawn by the table's renderer, not as buttons in the
      * cells, because this table reorders and deletes rows constantly and would have to keep live components in step.
      */
-    private void actOnRowMarks(final HandledTable table, final int... marked)
+    void actOnRowMarks(final HandledTable table, final int... marked)
     {
         final DefaultTableCellRenderer marks = markRenderer(Math.max(12, table.getRowHeight() - 10));
 
@@ -2095,7 +2078,7 @@ public class RouteEditorWindow extends JFrame
      * Grays every cell somebody cannot type into, since a blank cell that will accept a value and one that will not
      * look identical until clicked.
      */
-    private void greyWhatCannotBeEdited(final JTable table)
+    void greyWhatCannotBeEdited(final JTable table)
     {
         final TableCellRenderer was = table.getDefaultRenderer(Object.class);
 
@@ -2214,7 +2197,7 @@ public class RouteEditorWindow extends JFrame
      * Either table's right-click menu (FR-147, FR-162): on a row, inserting beside it, moving the selection, the
      * table's own items, duplicating and deleting; elsewhere, adding one at the end.
      */
-    private void offerRowMenu(final HandledTable table, MouseEvent e)
+    void offerRowMenu(final HandledTable table, MouseEvent e)
     {
         if (!table.handlesWork() || !table.isShowing()) return;
 
@@ -2258,7 +2241,7 @@ public class RouteEditorWindow extends JFrame
         menu.show(table, e.getX(), e.getY());
     }
 
-    private static JMenuItem menuItem(String key, boolean enabled, Runnable action)
+    static JMenuItem menuItem(String key, boolean enabled, Runnable action)
     {
         JMenuItem item = new JMenuItem(I18n.t(key));
 
@@ -2309,7 +2292,7 @@ public class RouteEditorWindow extends JFrame
      * A new command saying the same as this one, so a copy is told from its original by identity (FR-162); one that
      * cannot be rebuilt is shared.
      */
-    private static RouteCommand copied(RouteCommand command)
+    static RouteCommand copied(RouteCommand command)
     {
         try
         {
@@ -2361,7 +2344,7 @@ public class RouteEditorWindow extends JFrame
     /**
      * Text from a route, made safe for the "Reads as" markup.
      */
-    private static String marked(String text)
+    static String marked(String text)
     {
         if (text == null) return "";
 
@@ -2551,7 +2534,7 @@ public class RouteEditorWindow extends JFrame
      * the cell is always offered, even out of range: a combo box handed a value it lacks keeps whatever was selected,
      * so a click would quietly rewrite F32 to F0, the lights.
      */
-    private String[] functionsOffered(CommandRow row)
+    String[] functionsOffered(CommandRow row)
     {
         if (row == null || !CommandRow.isFunction(row.getKind())) return null;
 
@@ -2617,7 +2600,7 @@ public class RouteEditorWindow extends JFrame
      * What is wrong with one row, if anything: a row that cannot be built (the row refuses itself), or one that builds
      * and names something that does not exist (a locomotive nobody owns, an address that cannot be assigned to a decoder).
      */
-    private List<String> problemsWith(CommandRow row)
+    List<String> problemsWith(CommandRow row)
     {
         List<String> wrong = new ArrayList<>();
 
@@ -2753,7 +2736,7 @@ public class RouteEditorWindow extends JFrame
     /**
      * A locomotive to start an autonomy condition off with, or blank where there are none.
      */
-    private String firstLocomotive()
+    String firstLocomotive()
     {
         if (parent == null || parent.getModel() == null) return "";
 
@@ -3094,7 +3077,7 @@ public class RouteEditorWindow extends JFrame
     /**
      * A decoder type from what the user chose, defaulting rather than throwing.
      */
-    private static Accessory.accessoryDecoderType protocolOf(String text)
+    static Accessory.accessoryDecoderType protocolOf(String text)
     {
         for (Accessory.accessoryDecoderType type : Accessory.accessoryDecoderType.values())
         {
@@ -3110,7 +3093,7 @@ public class RouteEditorWindow extends JFrame
      * Zero is left alone: it means no delay asked for.  Applied on the way out as well as in, since a route from an
      * earlier build, a station or a JSON file must show a number the railway will use.
      */
-    private static int delayTheRailwayWillUse(int asked)
+    static int delayTheRailwayWillUse(int asked)
     {
         if (asked > 0 && asked < MarklinRoute.DEFAULT_SLEEP_MS)
         {
@@ -3127,7 +3110,7 @@ public class RouteEditorWindow extends JFrame
      * say it.  Rubbish leaves it as it was, because a mistyped number is not a request to change
      * anything and silently becoming zero would be a timing change nobody asked for.
      */
-    private static int delayOf(String text, int wasBefore)
+    static int delayOf(String text, int wasBefore)
     {
         if (text == null || text.trim().isEmpty()) return 0;
 
@@ -3156,7 +3139,7 @@ public class RouteEditorWindow extends JFrame
      * A kept command is shown, grayed and uneditable, rather than hidden.  A user who cannot see it
      * cannot understand why the route does something the table does not mention.
      */
-    private static final class Entry
+    static final class Entry
     {
         private final CommandRow row;
         private final RouteCommand kept;
@@ -3236,7 +3219,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** One table's Undo and Redo (FR-161, FR-163): its rows before each edit, the latest first, a hundred kept. */
-    private static final class History<T>
+    static final class History<T>
     {
         private final Deque<List<T>> undoable = new ArrayDeque<>();
 
@@ -3291,2562 +3274,12 @@ public class RouteEditorWindow extends JFrame
         }
     }
 
-    /**
-     * What the command and condition tables share (FR-162): a drag handle down the left, a selection that a press on a
-     * handle or a mark keeps, a drag by the handle that moves the selection, marks that act on the selection, and the
-     * right-click menu.  Each table says what its rows are and how they move.
-     */
-    private abstract class HandledTable extends JTable
-    {
-        static final int HANDLE = 0;
-
-        static final int HANDLE_WIDTH = 36;
-
-        /** A row's own height, which the grip is drawn for. */
-        static final int LINE = 24;
-
-        /** The rows a handle drag holds, from its press to its release; null when there is none. */
-        Set<Integer> dragging;
-        private Point pressedAt;
-        private Drop drop;
-
-        /** The line of a press that kept a selection of several for a drag; -1 once the pointer moves off. */
-        private int held = -1;
-
-        /**
-         * An address edit begun by a key replaces the cell's text, as a spreadsheet does, so 7 gives 7 (FR-151), and so
-         * does one on the starting 0 (OB-487); a double-click on other text keeps it, to change part of it.
-         */
-        @Override
-        public boolean editCellAt(int line, int column, java.util.EventObject e)
-        {
-            boolean editing = super.editCellAt(line, column, e);
-
-            if (editing && column == address() && getEditorComponent() instanceof JTextComponent)
-            {
-                JTextComponent field = (JTextComponent) getEditorComponent();
-
-                if (e instanceof KeyEvent || "0".equals(field.getText())) field.selectAll();
-            }
-
-            return editing;
-        }
-
-        private int address()
-        {
-            return this instanceof CommandTable ? CommandTable.TARGET : ConditionTable.TARGET;
-        }
-
-        /**
-         * Selects a line with the keyboard on its address, as one click there does, scrolled into view, so a digit
-         * starts editing it (FR-151): a refresh of the table forgets the column a key edits.
-         */
-        void pick(int line)
-        {
-            changeSelection(line, address(), false, false);
-            requestFocusInWindow();
-        }
-
-        /** @return whether the rows may be changed */
-        abstract boolean handlesWork();
-
-        /** @return whether a cell of a row that can be changed has no use for its kind, so it reads as --- in gray */
-        boolean notUsed(int line, int column)
-        {
-            return handlesWork() && rowOf(line) >= 0 && column != HANDLE && !isMark(column)
-                && !getModel().isCellEditable(line, column);
-        }
-
-        /** @return the row a table line shows, or -1 for a line that shows none */
-        abstract int rowOf(int line);
-
-        /** @return the table line showing a row, or -1 */
-        abstract int lineOf(int row);
-
-        /** @return whether a column holds a mark that acts on its row */
-        abstract boolean isMark(int column);
-
-        /** @return the rows of the selected lines, in order */
-        abstract SortedSet<Integer> chosenRows();
-
-        abstract String handleTip();
-
-        /** @return the menu's message keys for Insert Above, Insert Below and Add, in that order */
-        abstract String[] menuKeys();
-
-        /** @return where a drag would land at a point, or null where the dragged rows can go nowhere */
-        abstract Drop dropAt(Point point);
-
-        /** Moves the dragged rows to where the drag let go, and leaves them selected. */
-        abstract void land(Set<Integer> moving, Drop landing);
-
-        abstract int dropLeft(Drop landing);
-
-        abstract int dropRight(Drop landing);
-
-        /** A new row above or below a row; by is -1 or 1. */
-        abstract void insertBeside(int row, int by);
-
-        abstract boolean canShiftChosen(int by);
-
-        /** The menu's Move Up and Move Down: the selected rows one place together, and still selected. */
-        abstract void shiftChosen(int by);
-
-        /** Copies these rows directly below the last of them, as one run in their order, and selects the copies. */
-        abstract void duplicateRows(SortedSet<Integer> chosen);
-
-        /** @return this table's own Undo and Redo, which no other table's edits reach */
-        abstract History<?> history();
-
-        /** Puts back the rows Undo (true) or Redo holds next, without recording that as an edit, and selects them. */
-        abstract void step(boolean undo);
-
-        boolean canUndo()
-        {
-            return handlesWork() && history().has(true);
-        }
-
-        boolean canRedo()
-        {
-            return handlesWork() && history().has(false);
-        }
-
-        void undo()
-        {
-            if (canUndo()) step(true);
-        }
-
-        void redo()
-        {
-            if (canRedo()) step(false);
-        }
-
-        /** A route loaded starts with nothing to undo. */
-        void forget()
-        {
-            history().forget();
-        }
-
-        /** The Delete key (MT-868): every selected row goes, as the menu's Delete takes them. */
-        void deleteSelected()
-        {
-            if (!handlesWork() || chosenRows().isEmpty()) return;
-
-            removeLines(lineOf(chosenRows().first()));
-        }
-
-        /** A key the table answers while it or its cell editor has the keyboard; an open edit is committed first. */
-        void keys(String stroke, String name, Runnable action)
-        {
-            getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(stroke), name);
-            getActionMap().put(name, new AbstractAction()
-            {
-                @Override
-                public void actionPerformed(ActionEvent e)
-                {
-                    if (isEditing()) getCellEditor().stopCellEditing();
-
-                    action.run();
-                }
-            });
-        }
-
-        abstract void removeAt(int row);
-
-        /** Takes these rows out as one edit, then selects the row nearest a line, unless that is -1. */
-        abstract void removeRows(Set<Integer> chosen, int near);
-
-        /** A right-click off every row: what it leaves selected. */
-        void chooseOffARow(int line)
-        {
-            clearSelection();
-        }
-
-        /** The table's own items in its menu, after Move Down. */
-        void addOwnItems(JPopupMenu menu)
-        {
-        }
-
-        /** Whether a line's handle carries the mark of the last edit. */
-        boolean isMarked(int line)
-        {
-            return false;
-        }
-
-        /** A press the table answers before its handles, as on a caption; true when it did. */
-        boolean pressedBeside(MouseEvent e, int line)
-        {
-            return false;
-        }
-
-        /** @return the pointer over a point, or null to leave the one the marks set */
-        Cursor cursorAt(Point point)
-        {
-            return rowOf(rowAtPoint(point)) >= 0 && columnAtPoint(point) == HANDLE
-                ? Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR) : null;
-        }
-
-        /** Paints over the cells, under where a drag would drop. */
-        void paintOver(Graphics2D g2)
-        {
-        }
-
-        /** Selection paints a row's own cells only (OB-396): never the handle or a mark. */
-        @Override
-        public boolean isCellSelected(int line, int column)
-        {
-            return column != HANDLE && !isMark(column) && rowOf(line) >= 0 && super.isCellSelected(line, column);
-        }
-
-        /**
-         * A press on a handle or a mark inside a selection of several lines keeps it, so the drag, or the mark, takes
-         * them all (MT-868); a drag by the handle moves rows rather than selecting them.
-         */
-        @Override
-        public void changeSelection(int line, int column, boolean toggle, boolean extend)
-        {
-            if (dragging != null && extend) return;
-
-            if ((column == HANDLE || isMark(column)) && !toggle && !extend && getSelectedRowCount() > 1
-                && isRowSelected(line)) return;
-
-            super.changeSelection(line, column, toggle, extend);
-        }
-
-        @Override
-        public void valueChanged(javax.swing.event.ListSelectionEvent e)
-        {
-            super.valueChanged(e);
-
-            repaint();
-        }
-
-        /** The handle column, wide enough to grab (MT-869: 20% wider than its 30 pixels). */
-        void handleColumn()
-        {
-            TableColumn handle = getColumnModel().getColumn(HANDLE);
-
-            handle.setPreferredWidth(HANDLE_WIDTH);
-            handle.setMinWidth(HANDLE_WIDTH);
-            handle.setMaxWidth(HANDLE_WIDTH);
-
-            handle.setCellRenderer(new DefaultTableCellRenderer()
-            {
-                @Override
-                public Component getTableCellRendererComponent(JTable which, Object value,
-                    boolean selected, boolean focused, int line, int column)
-                {
-                    JLabel out = (JLabel) super.getTableCellRendererComponent(which, "", false, false, line, column);
-
-                    boolean movable = rowOf(line) >= 0 && handlesWork();
-
-                    out.setOpaque(true);
-                    out.setBackground(HANDLE_GROUND);
-                    out.setHorizontalAlignment(JLabel.CENTER);
-                    out.setVerticalAlignment(JLabel.TOP);
-                    out.setIcon(movable ? RowIcons.grip(LINE) : null);
-                    out.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 0, 1, HANDLE_EDGE),
-                        BorderFactory.createMatteBorder(0, isMarked(line) ? 3 : 0, 0, 0, CHANGED_MARK)));
-                    out.setToolTipText(movable ? handleTip() : null);
-
-                    return out;
-                }
-            });
-        }
-
-        /**
-         * The right-click menu and the handles' drag, after the table's own listener so a press has selected first; and
-         * the keys both tables answer (FR-163).
-         */
-        void listen()
-        {
-            keys("alt UP", "moveUp", () -> shiftChosen(-1));
-            keys("alt DOWN", "moveDown", () -> shiftChosen(1));
-            keys("ctrl Z", "undo", this::undo);
-            keys("ctrl Y", "redo", this::redo);
-
-            // On the table itself, not its editor: Delete in a cell being edited is the cell's own.
-            getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke("DELETE"), "deleteSelected");
-            getActionMap().put("deleteSelected", new AbstractAction()
-            {
-                // Not taken while a cell is edited, so the key goes on to the editor, even one begun by typing
-                @Override
-                public boolean isEnabled()
-                {
-                    return !isEditing();
-                }
-
-                @Override
-                public void actionPerformed(ActionEvent e)
-                {
-                    if (!isEditing()) deleteSelected();
-                }
-            });
-
-            addMouseListener(new PopupMenuTrigger()
-            {
-                @Override
-                protected void showPopup(MouseEvent e)
-                {
-                    offerRowMenu(HandledTable.this, e);
-                }
-            });
-
-            MouseAdapter hands = new MouseAdapter()
-            {
-                @Override
-                public void mousePressed(MouseEvent e)
-                {
-                    pressed(e);
-                }
-
-                @Override
-                public void mouseDragged(MouseEvent e)
-                {
-                    dragged(e.getPoint());
-                }
-
-                @Override
-                public void mouseReleased(MouseEvent e)
-                {
-                    released();
-                }
-
-                @Override
-                public void mouseMoved(MouseEvent e)
-                {
-                    if (!handlesWork()) return;
-
-                    Cursor over = cursorAt(e.getPoint());
-
-                    if (over != null) setCursor(over);
-                }
-            };
-
-            addMouseListener(hands);
-            addMouseMotionListener(hands);
-        }
-
-        private void pressed(MouseEvent e)
-        {
-            if (!SwingUtilities.isLeftMouseButton(e) || !handlesWork()) return;
-
-            int line = rowAtPoint(e.getPoint());
-
-            if (pressedBeside(e, line)) return;
-
-            if (rowOf(line) < 0 || columnAtPoint(e.getPoint()) != HANDLE) return;
-
-            dragging = chosenRows();
-            pressedAt = e.getPoint();
-            held = dragging.size() > 1 && !e.isShiftDown() && !e.isControlDown() ? line : -1;
-        }
-
-        private void dragged(Point point)
-        {
-            if (dragging == null) return;
-
-            if (drop == null && pressedAt.distance(point) < 4) return;
-
-            held = -1;
-            drop = dropAt(point);
-            repaint();
-        }
-
-        private void released()
-        {
-            Drop landing = drop;
-            Set<Integer> moving = dragging;
-            int clicked = held;
-
-            dragging = null;
-            drop = null;
-            held = -1;
-            repaint();
-
-            // No drag after all: the click selects its line alone, as a click anywhere else on a line does.
-            if (clicked >= 0) super.changeSelection(clicked, HANDLE, false, false);
-
-            if (landing != null && moving != null && !moving.isEmpty()) land(moving, landing);
-        }
-
-        /** The cells, what the table paints over them, and where a drag would drop. */
-        @Override
-        protected void paintComponent(Graphics g)
-        {
-            super.paintComponent(g);
-
-            Graphics2D g2 = (Graphics2D) g.create();
-
-            try
-            {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-                paintOver(g2);
-
-                if (drop != null)
-                {
-                    int left = dropLeft(drop);
-
-                    g2.setColor(getSelectionBackground());
-                    g2.fillRect(left, drop.y - 1, dropRight(drop) - left, 2);
-                    g2.fillOval(left - 3, drop.y - 3, 6, 6);
-                }
-            }
-            finally
-            {
-                g2.dispose();
-            }
-        }
-
-        int columnX(int column)
-        {
-            int x = 0;
-
-            for (int at = 0; at < column; at++) x += getColumnModel().getColumn(at).getWidth();
-
-            return x;
-        }
-
-        /**
-         * The trash, and Delete from the menu (OB-382): inside a selection of several lines, every selected row goes as
-         * one edit, and the line now where the first was is selected; elsewhere, `removeAt`.
-         */
-        void removeLines(int line)
-        {
-            SortedSet<Integer> chosen = chosenRows();
-
-            if (chosen.size() < 2 || !isRowSelected(line))
-            {
-                removeAt(rowOf(line));
-                return;
-            }
-
-            removeRows(chosen, getSelectedRows()[0]);
-        }
-
-        /** The copy mark (FR-162): on a line in the selection, every selected row; elsewhere, its own. */
-        void duplicateLines(int line)
-        {
-            int row = rowOf(line);
-
-            if (row < 0) return;
-
-            duplicateRows(isRowSelected(line) ? chosenRows() : new TreeSet<>(Collections.singleton(row)));
-        }
-    }
-
-    /**
-     * The columns every command shares.  Protocol and delay are columns rather than assumptions: an assumed MM2 is a
-     * DIFFERENT address space from DCC.  A cell the kind cannot use is grayed rather than hidden, so the table stays
-     * one shape.
-     */
-    private final class CommandTable extends HandledTable
-    {
-        static final int KIND = 2;
-        static final int TARGET = 3;
-        static final int NUMBER = 4;
-        static final int SETTING = 5;
-        static final int PROTOCOL = 6;
-        static final int DELAY = 7;
-
-        private final List<Entry> rows = new ArrayList<>();
-
-        /**
-         * Why each row cannot be saved, for the mark beside it (OB-246).  Held, not asked per paint: `problemsWith`
-         * asks the layout about every name, and a renderer runs once per cell.
-         */
-        private final Map<Integer, String> wrongRows = new LinkedHashMap<>();
-
-        private final AbstractTableModel model = new AbstractTableModel()
-        {
-            @Override
-            public int getRowCount()
-            {
-                return rows.size();
-            }
-
-            @Override
-            public int getColumnCount()
-            {
-                return 10;
-            }
-
-            @Override
-            public String getColumnName(int column)
-            {
-                switch (column)
-                {
-                    // The position: order is the whole meaning of a route.
-                    case POSITION: return "#";
-                    case KIND: return I18n.t("route.ui.frameColKind");
-                    case TARGET: return I18n.t("route.ui.frameColTarget");
-
-                    // The function NUMBER, which only one kind has; kept out of the "3:on" cell so on/off can be a
-                    // dropdown.
-                    case NUMBER: return I18n.t("route.ui.frameColNumber");
-
-                    case SETTING: return I18n.t("route.ui.frameColSetting");
-                    case PROTOCOL: return I18n.t("route.ui.frameColProtocol");
-                    case DELAY: return I18n.t("route.ui.frameColDelay");
-                    default: return "";
-                }
-            }
-
-            @Override
-            public Object getValueAt(int row, int column)
-            {
-                Entry entry = rows.get(row);
-
-                // No marks on a route that is not ours to change: a mark that declines reads as a fault.
-                if (column == HANDLE) return "";
-                if (column == DELETE) return locked ? "" : DELETE_ROW;
-                if (column == DUPLICATE) return locked ? "" : COPY_ROW;
-
-                if (column == POSITION) return String.valueOf(row + 1);
-
-                // A kept command has no columns to fill, so it reads as its own stored line in the
-                // first one.  Better an unfamiliar line than a blank row doing something unexplained.
-                if (!entry.isEditable()) return column == KIND ? entry.describe() : "";
-
-                CommandRow at = entry.getRow();
-
-                switch (column)
-                {
-                    case KIND: return CommandRow.labelFor(at.getKind());
-
-                    // Blank where the kind has no such thing: a grayed cell with a stale address reads as a value in
-                    // use.
-                    case TARGET: return CommandRow.hasTarget(at.getKind()) ? at.getTarget() : "";
-
-                    case NUMBER: return CommandRow.isFunction(at.getKind())
-                        ? functionNumberOf(at.getSetting()) : "";
-
-                    case SETTING:
-                        if (!CommandRow.hasSetting(at.getKind())) return "";
-
-                        return CommandRow.isFunction(at.getKind())
-                            ? functionStateOf(at.getSetting()) : at.getSetting();
-
-                    case PROTOCOL:
-                        if (!CommandRow.hasProtocol(at.getKind())) return "";
-                        return (at.getProtocol() == null
-                            ? Accessory.DEFAULT_IMPLICIT_PROTOCOL : at.getProtocol()).toString();
-
-                    default:
-                        if (!CommandRow.hasDelay(at.getKind())) return "";
-
-                        // The number the railway will wait: routes saved before the floor was visible, and imports, can
-                        // hold less.
-                        int shown = delayTheRailwayWillUse(at.getDelay());
-
-                        return shown == 0 ? "" : String.valueOf(shown);
-                }
-            }
-
-            @Override
-            public boolean isCellEditable(int row, int column)
-            {
-                if (locked) return false;
-
-                // The columns that are pressed or read rather than typed in
-                if (row >= rows.size()) return false;
-
-                if (column == HANDLE || column == DELETE || column == DUPLICATE || column == POSITION) return false;
-
-                Entry entry = rows.get(row);
-
-                if (!entry.isEditable()) return false;
-
-                CommandRow at = entry.getRow();
-
-                // A kind the dropdown does not offer (OB-141 excludes FEEDBACK) cannot be edited: a non-editable
-                // JComboBox refuses an item not in its model, so one click would write another kind back.  Read-only,
-                // so the guard and the affordance ask one question.
-                if (column == KIND) return CommandRow.canBeACommand(at.getKind());
-
-                if (column == TARGET) return CommandRow.hasTarget(at.getKind());
-                if (column == NUMBER) return CommandRow.isFunction(at.getKind());
-                if (column == SETTING) return CommandRow.hasSetting(at.getKind());
-                if (column == PROTOCOL) return CommandRow.hasProtocol(at.getKind());
-
-                return column != DELAY || CommandRow.hasDelay(at.getKind());
-            }
-
-            @Override
-            public void setValueAt(Object value, int row, int column)
-            {
-                if (row >= rows.size()) return;
-
-                Entry entry = rows.get(row);
-
-                if (!entry.isEditable()) return;
-
-                CommandRow at = entry.getRow();
-
-                String text = value == null ? "" : value.toString().trim();
-
-                CommandRow.Kind kind = column == KIND ? CommandRow.kindFor(text) : at.getKind();
-
-                // A different kind starts empty: carrying it over would turn "Accessory 3" into a command for a
-                // locomotive called "3".
-                boolean became = column == KIND && kind != at.getKind();
-
-                String target = column == TARGET ? text : at.getTarget();
-
-                // Changing the kind replaces the setting with one the new kind accepts, or Save would refuse a cell the
-                // user never touched.
-                String setting = at.getSetting();
-
-                if (column == KIND && kind != at.getKind()) setting = CommandRow.defaultSettingFor(kind);
-                else if (column == NUMBER) setting = text + ":" + functionStateOf(at.getSetting());
-                else if (column == SETTING) setting = CommandRow.isFunction(kind)
-                    ? functionNumberOf(at.getSetting()) + ":" + text : text;
-
-                // Every rebuild carries protocol and delay forward, or editing a DCC accessory's SETTING would move it
-                // to MM2.
-                Accessory.accessoryDecoderType protocol = at.getProtocol();
-                int delay = at.getDelay();
-
-                if (column == PROTOCOL) protocol = protocolOf(text);
-                if (column == DELAY) delay = delayOf(text, at.getDelay());
-
-                if (became)
-                {
-                    target = CommandRow.hasProtocol(kind) ? "0" : "";
-                    protocol = null;
-                    delay = CommandRow.defaultDelayFor(kind);
-                }
-
-                // The address decides which of the two it is, since only the layout knows which stands there.  Not done
-                // when the user has just chosen the kind by hand, nor for an address the layout has never heard of.
-                if (column == TARGET && (kind == CommandRow.Kind.ACCESSORY
-                    || kind == CommandRow.Kind.SIGNAL))
-                {
-                    CommandRow.Kind resolved = kindAtAddress(target, protocol, kind);
-
-                    if (resolved != kind)
-                    {
-                        kind = resolved;
-                        setting = CommandRow.defaultSettingFor(kind);
-                    }
-                }
-
-                // A kind that takes no target or setting does not keep the ones it had, so the blank
-                // the table shows and the row underneath it say the same thing
-                if (!CommandRow.hasTarget(kind)) target = "";
-                if (!CommandRow.hasSetting(kind)) setting = "";
-
-                // A kind that cannot hold one does not keep it, so changing an accessory into a stop
-                // and back does not smuggle a stale decoder type through
-                if (!CommandRow.hasProtocol(kind)) protocol = null;
-                if (!CommandRow.hasDelay(kind)) delay = 0;
-
-                rows.set(row, Entry.of(new CommandRow(kind, target, setting, protocol, delay)));
-
-                // Judged as it is typed (OB-246), and every row: a locomotive command's target can make a later row
-                // wrong.
-                settle();
-                noteEdit();
-
-                fireTableRowsUpdated(row, row);
-
-                // The whole table repaints: settle may have marked another row, and fireTableRowsUpdated repaints one.
-                CommandTable.this.repaint();
-            }
-        };
-
-        CommandTable()
-        {
-            setModel(model);
-            setRowHeight(24);
-            setBackground(Color.WHITE);
-
-            // Same as the conditions: the marks down either side are controls, not data
-            setShowVerticalLines(false);
-            setGridColor(new Color(228, 228, 228));
-
-            JComboBox<String> kinds = new JComboBox<>();
-
-            // Only what a route can DO; "train at a sensor" is a fact, so only a condition.
-            for (CommandRow.Kind kind : CommandRow.Kind.values())
-            {
-                if (CommandRow.canBeACommand(kind)) kinds.addItem(CommandRow.labelFor(kind));
-            }
-
-            final javax.swing.ListCellRenderer<? super String> plain = kinds.getRenderer();
-            kinds.setRenderer((list, value, index, selected, focused) ->
-            {
-                Component out = plain.getListCellRendererComponent(list, value, index, selected, focused);
-                if (out instanceof JComponent) ((JComponent) out).setToolTipText(kindTip(value));
-                return out;
-            });
-            getColumnModel().getColumn(KIND).setCellEditor(new DefaultCellEditor(kinds));
-
-            JComboBox<String> protocols = new JComboBox<>();
-
-            for (Accessory.accessoryDecoderType type : Accessory.accessoryDecoderType.values())
-            {
-                protocols.addItem(type.toString());
-            }
-
-            getColumnModel().getColumn(PROTOCOL).setCellEditor(new DefaultCellEditor(protocols));
-
-            narrow(this, DELETE);
-            narrow(this, DUPLICATE);
-
-            handleColumn();
-
-            TableColumn positionColumn = getColumnModel().getColumn(POSITION);
-            positionColumn.setPreferredWidth(30);
-            positionColumn.setMaxWidth(40);
-
-            // The open drop-down needs room for its widest kind in this language and its arrow (OB-550)
-            TableColumn kindColumn = getColumnModel().getColumn(KIND);
-            kindColumn.setMinWidth(kinds.getPreferredSize().width + getIntercellSpacing().width);
-            kindColumn.setPreferredWidth(kindColumn.getMinWidth());
-
-            getColumnModel().getColumn(NUMBER).setPreferredWidth(60);
-            getColumnModel().getColumn(PROTOCOL).setPreferredWidth(70);
-            getColumnModel().getColumn(DELAY).setPreferredWidth(70);
-
-            // Both marks in one call: a second would register a second mouse listener, and both would act on every click.
-            actOnRowMarks(this, DELETE, DUPLICATE);
-
-            // Kept commands are drawn grayed, so "you cannot edit this one" is something the table
-            // says rather than something the user discovers by clicking
-            setDefaultRenderer(Object.class, new DefaultTableCellRenderer()
-            {
-                @Override
-                public Component getTableCellRendererComponent(JTable table, Object value,
-                    boolean selected, boolean focused, int row, int column)
-                {
-                    Component c = super.getTableCellRendererComponent(table, value, selected, focused, row, column);
-
-                    // Both kinds of "you cannot type here": a kept command row, and a cell whose kind has no such thing
-                    // (a stop has no address).
-                    boolean editable = row < rows.size() && rows.get(row).isEditable()
-                        && model.isCellEditable(row, column);
-
-                    c.setEnabled(editable);
-
-                    // The refusal mark is not set here (OB-246): greyWhatCannotBeEdited wraps this renderer and would
-                    // overwrite the ink, so the mark lives there.
-                    if (!selected)
-                    {
-                        c.setForeground(editable ? table.getForeground() : Color.GRAY);
-                    }
-
-                    return c;
-                }
-            });
-
-            // Wrapped around the renderer above, after it, because setDefaultRenderer replaces what was set: gray text
-            // in an empty cell shows nothing, so it adds a wash.
-            greyWhatCannotBeEdited(this);
-
-            listen();
-        }
-
-        /**
-         * The words this row's setting may take (turn or straight, on or off, forward or backward), or null for a
-         * number or a name.
-         */
-        @Override
-        public TableCellEditor getCellEditor(int row, int column)
-        {
-            if (row < 0 || row >= rows.size() || !rows.get(row).isEditable()) return super.getCellEditor(row, column);
-
-            if (column == SETTING)
-            {
-                String[] words = settingWords(rows.get(row).getRow());
-
-                if (words != null) return chooseSetting(words);
-            }
-
-            // A number where a number is meant: refused as typed, not at Save.
-            if (column == DELAY) return digitsOnly();
-
-            // And the functions that locomotive actually has (MT-464: "there is no validation of the function count on
-            // mm2 locomotives in the route view, F32 was accepted").  The control that offers a value asks the guard's
-            // question (OB-057, OB-090); a locomotive the database lacks takes a typed number.
-            if (column == NUMBER)
-            {
-                String[] functions = functionsOffered(rows.get(row).getRow());
-
-                return functions == null ? digitsOnly() : chooseFrom(functions);
-            }
-
-            // And the target, wherever the answer comes from a list this application already has: typing invites a typo
-            // found only when the route misbehaves.
-            if (column == TARGET)
-            {
-                CommandRow.Kind kind = rows.get(row).getRow().getKind();
-
-                if (kind == CommandRow.Kind.ACCESSORY || kind == CommandRow.Kind.FEEDBACK) return digitsOnly();
-
-                if (kind == CommandRow.Kind.ROUTE)
-                {
-                    // Not this route: Save refuses a route that calls itself (frameRouteCallsItself).  A cell already
-                    // holding it keeps it (withTheCellsOwn), so the gate still names it.
-                    List<String> others = new ArrayList<>(parent.getModel().getRouteList());
-
-                    others.remove(originalName);
-
-                    return chooseFrom(withTheCellsOwn(others, rows.get(row).getRow().getTarget()));
-                }
-
-                if (kind == CommandRow.Kind.LOCOMOTIVE_SPEED
-                    || kind == CommandRow.Kind.LOCOMOTIVE_DIRECTION
-                    || kind == CommandRow.Kind.LOCOMOTIVE_REVERSE
-                    || kind == CommandRow.Kind.FUNCTION
-                    || CommandRow.asksWhereATrainIs(kind))
-                {
-                    return chooseFrom(withTheCellsOwn(parent.getModel().getLocList(),
-                        rows.get(row).getRow().getTarget()));
-                }
-            }
-
-            return super.getCellEditor(row, column);
-        }
-
-        /** A kept command is copied as it stands, not turned into something shown. */
-        private Entry copyOf(Entry was)
-        {
-            return was.isEditable()
-                ? Entry.of(new CommandRow(was.getRow().getKind(), was.getRow().getTarget(),
-                    was.getRow().getSetting(), was.getRow().getProtocol(), was.getRow().getDelay()))
-                : Entry.of(was.toCommand());
-        }
-
-        @Override
-        void duplicateRows(SortedSet<Integer> chosen)
-        {
-            if (locked || chosen.isEmpty() || chosen.last() >= rows.size()) return;
-
-            List<Entry> copies = new ArrayList<>();
-
-            for (int at : chosen) copies.add(copyOf(rows.get(at)));
-
-            int first = chosen.last() + 1;
-
-            rows.addAll(first, copies);
-            fireTableDataChanged();
-
-            // Selected and scrolled into view, as an added command is (OB-551)
-            setRowSelectionInterval(first, first + copies.size() - 1);
-            scrollRectToVisible(getCellRect(first, 0, true).union(getCellRect(first + copies.size() - 1, 0, true)));
-        }
-
-        @Override
-        boolean handlesWork()
-        {
-            return !locked;
-        }
-
-        @Override
-        boolean notUsed(int line, int column)
-        {
-            return super.notUsed(line, column) && rows.get(line).isEditable();
-        }
-
-        @Override
-        int rowOf(int line)
-        {
-            return line >= 0 && line < rows.size() ? line : -1;
-        }
-
-        @Override
-        int lineOf(int row)
-        {
-            return rowOf(row);
-        }
-
-        @Override
-        boolean isMark(int column)
-        {
-            return column == DELETE || column == DUPLICATE;
-        }
-
-        @Override
-        SortedSet<Integer> chosenRows()
-        {
-            SortedSet<Integer> out = new TreeSet<>();
-
-            for (int line : getSelectedRows())
-            {
-                if (rowOf(line) >= 0) out.add(line);
-            }
-
-            return out;
-        }
-
-        @Override
-        String handleTip()
-        {
-            return I18n.t("route.ui.tooltipCommandHandle");
-        }
-
-        @Override
-        String[] menuKeys()
-        {
-            return new String[]{"route.ui.menuInsertCommandAbove", "route.ui.menuInsertCommandBelow",
-                "route.ui.menuAddCommand"};
-        }
-
-        /** The gap between the rows nearest a point; below the last row, after it. */
-        @Override
-        Drop dropAt(Point point)
-        {
-            if (rows.isEmpty()) return null;
-
-            int gap = rows.size();
-
-            for (int at = 0; at < rows.size(); at++)
-            {
-                Rectangle row = getCellRect(at, POSITION, true);
-
-                if (point.y < row.y + row.height / 2)
-                {
-                    gap = at;
-                    break;
-                }
-            }
-
-            Rectangle edge = getCellRect(Math.min(gap, rows.size() - 1), POSITION, true);
-
-            return new Drop(null, gap, 0, Math.max(1, gap < rows.size() ? edge.y : edge.y + edge.height));
-        }
-
-        /** The dragged rows go, in their order, into the gap the drop names. */
-        @Override
-        void land(Set<Integer> moving, Drop landing)
-        {
-            if (locked) return;
-
-            List<Entry> taken = new ArrayList<>();
-            List<Entry> after = new ArrayList<>();
-            int to = 0;
-
-            for (int at = 0; at < rows.size(); at++)
-            {
-                if (moving.contains(at)) taken.add(rows.get(at));
-                else
-                {
-                    if (at < landing.at) to++;
-
-                    after.add(rows.get(at));
-                }
-            }
-
-            after.addAll(to, taken);
-
-            if (after.equals(rows)) return;
-
-            rows.clear();
-            rows.addAll(after);
-            fireTableDataChanged();
-
-            setRowSelectionInterval(to, to + taken.size() - 1);
-        }
-
-        @Override
-        int dropLeft(Drop landing)
-        {
-            return columnX(POSITION) + 6;
-        }
-
-        @Override
-        int dropRight(Drop landing)
-        {
-            return columnX(DELETE) - 6;
-        }
-
-        /** A new command above or below a row (FR-162), selected. */
-        @Override
-        void insertBeside(int row, int by)
-        {
-            if (locked || row < 0 || row >= rows.size()) return;
-
-            place(by < 0 ? row : row + 1, null, true);
-        }
-
-        /** Whether the selected rows can move one place that way: none moves where the leading one cannot. */
-        @Override
-        boolean canShiftChosen(int by)
-        {
-            SortedSet<Integer> chosen = chosenRows();
-
-            return !locked && !chosen.isEmpty() && (by < 0 ? chosen.first() > 0 : chosen.last() < rows.size() - 1);
-        }
-
-        @Override
-        void shiftChosen(int by)
-        {
-            if (!canShiftChosen(by)) return;
-
-            List<Integer> order = new ArrayList<>(chosenRows());
-
-            // The one leading the way first, so each passes the row beside the run rather than another chosen one.
-            if (by > 0) Collections.reverse(order);
-
-            for (int at : order) rows.add(at + by, rows.remove(at));
-
-            fireTableDataChanged();
-
-            for (int at : order) addRowSelectionInterval(at + by, at + by);
-        }
-
-        @Override
-        void removeRows(Set<Integer> chosen, int near)
-        {
-            List<Integer> going = new ArrayList<>(new TreeSet<>(chosen));
-
-            Collections.reverse(going);
-
-            for (int at : going)
-            {
-                if (at >= 0 && at < rows.size()) rows.remove(at);
-            }
-
-            fireTableDataChanged();
-
-            if (near >= 0 && !rows.isEmpty()) setRowSelectionInterval(Math.min(near, rows.size() - 1),
-                Math.min(near, rows.size() - 1));
-        }
-
-        void addRow()
-        {
-            place(rows.size(), null, true);
-        }
-
-        /** Puts a row in, a fresh one for null, selected as a click on it would; a capture leaves the focus (OB-551). */
-        void place(int at, Entry added, boolean focus)
-        {
-            rows.add(at, added != null ? added : Entry.of(new CommandRow(CommandRow.Kind.ACCESSORY, "0", "straight")));
-            fireTableDataChanged();
-            if (focus) pick(at);
-            else changeSelection(at, TARGET, false, false);
-        }
-
-        void removeAt(int at)
-        {
-            if (at < 0 || at >= rows.size()) return;
-
-            rows.remove(at);
-            fireTableDataChanged();
-        }
-
-        void move(int by)
-        {
-            shift(getSelectedRow(), by);
-        }
-
-        /** Not "move": Component.move(int, int) exists, and overriding it by accident repositions the window. */
-        void shift(int at, int by)
-        {
-            int to = at + by;
-
-            if (at < 0 || at >= rows.size() || to < 0 || to >= rows.size()) return;
-
-            rows.add(to, rows.remove(at));
-            fireTableDataChanged();
-            setRowSelectionInterval(to, to);
-        }
-
-        /**
-         * Works out which rows Save would refuse, and why (OB-246).  A row nobody has filled in yet is not marked: it
-         * would be red before a character was typed; Save still refuses it, naming its number.
-         */
-        private void settle()
-        {
-            wrongRows.clear();
-
-            for (int at = 0; at < rows.size(); at++)
-            {
-                Entry entry = rows.get(at);
-
-                if (!entry.isEditable()) continue;
-
-                CommandRow row = entry.getRow();
-
-                // An address of 0 is how a new row starts (OB-487), so it counts as not filled in
-                boolean named = !CommandRow.hasTarget(row.getKind())
-                    || (row.getTarget() != null && !row.getTarget().trim().isEmpty()
-                    && !(CommandRow.hasProtocol(row.getKind()) && "0".equals(row.getTarget().trim())));
-
-                if (!named) continue;
-
-                List<String> problems = problemsWith(row);
-
-                if (!problems.isEmpty()) wrongRows.put(at, problems.get(0));
-            }
-        }
-
-        /**
-         * @param row which row
-         * @return why Save would refuse it, or null
-         */
-        String whyWrong(int row)
-        {
-            return wrongRows.get(row);
-        }
-
-        void fireTableDataChanged()
-        {
-            settle();
-            noteEdit();
-            model.fireTableDataChanged();
-        }
-
-        /** The rows before each edit, for Undo (FR-163). */
-        private final History<Entry> history = new History<>();
-
-        /** The rows as the last edit left them: every edit tells the table, so what it told last is what Undo restores. */
-        private List<Entry> shown = new ArrayList<>();
-
-        @Override
-        History<?> history()
-        {
-            return history;
-        }
-
-        /** Keeps the rows as they were before an edit that changed them, so Undo can put them back. */
-        private void noteEdit()
-        {
-            boolean same = shown.size() == rows.size();
-
-            for (int at = 0; same && at < rows.size(); at++) same = shown.get(at).sameAs(rows.get(at));
-
-            if (!same) history.remember(shown);
-
-            shown = new ArrayList<>(rows);
-            refreshCommandActions();
-        }
-
-        @Override
-        void forget()
-        {
-            super.forget();
-
-            shown = new ArrayList<>(rows);
-            refreshCommandActions();
-        }
-
-        /** The rows put back that the rows replaced did not hold are selected; where none, those that moved. */
-        @Override
-        void step(boolean undo)
-        {
-            history.step(undo, rows, back ->
-            {
-                Set<Entry> before = Collections.newSetFromMap(new IdentityHashMap<>());
-                List<Entry> was = new ArrayList<>(rows);
-
-                before.addAll(rows);
-                rows.clear();
-                rows.addAll(back);
-                fireTableDataChanged();
-
-                for (int pass = 0; pass < 2 && getSelectedRowCount() == 0; pass++)
-                {
-                    for (int at = 0; at < rows.size(); at++)
-                    {
-                        boolean differs = pass == 0 ? !before.contains(rows.get(at))
-                            : at >= was.size() || was.get(at) != rows.get(at);
-
-                        if (differs) addRowSelectionInterval(at, at);
-                    }
-                }
-            });
-        }
-    }
-
-    /** One line of the condition table: a group's caption (row -1), or the outline row of one condition. */
-    private static final class ConditionLine
-    {
-        final ConditionOutline.Group group;
-        final int row;
-
-        ConditionLine(ConditionOutline.Group group, int row)
-        {
-            this.group = group;
-            this.row = row;
-        }
-    }
-
-    /**
-     * The caption on a group's outline (OB-396): the group's rule, drawn as a small combo box sitting on the outline's
-     * top edge.  Painted, not placed: the table redraws its lines on every edit.
-     */
-    private static final class Caption extends JLabel
-    {
-        Caption()
-        {
-            setFont(new Font("Segoe UI", 0, 12));
-            setBorder(BorderFactory.createEmptyBorder(0, 7, 0, 20));
-            setIconTextGap(4);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g)
-        {
-            Graphics2D g2 = (Graphics2D) g.create();
-
-            try
-            {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Color.WHITE);
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
-                g2.setColor(CAPTION_EDGE);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
-
-                int x = getWidth() - 13;
-                int y = getHeight() / 2 - 1;
-
-                g2.setColor(isEnabled() ? new Color(110, 110, 110) : Color.LIGHT_GRAY);
-                g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.drawPolyline(new int[]{x - 3, x, x + 3}, new int[]{y - 1, y + 2, y - 1}, 3);
-            }
-            finally
-            {
-                g2.dispose();
-            }
-
-            super.paintComponent(g);
-        }
-    }
-
     /** A group's outline, and how far a nested one sits inside it (OB-396). */
-    private static final Color OUTLINE = new Color(0x9DB8D9);
-    private static final Color CAPTION_EDGE = new Color(0xC2C2C2);
+    static final Color OUTLINE = new Color(0x9DB8D9);
+    static final Color CAPTION_EDGE = new Color(0xC2C2C2);
 
     /** The drag handle's ground and edge, and the mark on the lines the last edit changed (OB-396). */
-    private static final Color HANDLE_GROUND = new Color(0xF4F4F4);
-    private static final Color HANDLE_EDGE = new Color(0xE6E6E6);
-    private static final Color CHANGED_MARK = new Color(0xE0A526);
-
-    /** Where a drag would put what it holds. */
-    private static final class Drop
-    {
-        final ConditionOutline.Group group;
-        final int at;
-        final int level;
-        final int y;
-
-        Drop(ConditionOutline.Group group, int at, int level, int y)
-        {
-            this.group = group;
-            this.at = at;
-            this.level = level;
-            this.y = y;
-        }
-    }
-
-    /**
-     * The conditions as outlined groups (OB-396): each group of `ConditionOutline` inside a rounded outline with its
-     * rule on the top edge, a nested group's outline inside its parent's, and no line for a joining word.  The outline
-     * rows stay the model; the table's lines are made from them.
-     */
-    private final class ConditionTable extends HandledTable
-    {
-        static final int KIND = 1;
-        static final int TARGET = 2;
-        static final int SETTING = 3;
-        static final int PROTOCOL = 4;
-        static final int TRASH = 5;
-        static final int COPY = 6;
-
-        /** A line where groups end is taller than LINE by GAP for each, for their bottom edges. */
-        private static final int GAP = 4;
-        private static final int CAPTION_LINE = 22;
-
-        /** How far in a nested outline sits: on the left, and on the right. */
-        private static final int INSET_LEFT = 14;
-        private static final int INSET_RIGHT = 6;
-
-        private final List<ConditionOutline.Row> rows = new ArrayList<>();
-
-        private ConditionOutline.Group top;
-        private final List<ConditionLine> lines = new ArrayList<>();
-        private final Map<ConditionOutline.Group, Integer> captionAt = new IdentityHashMap<>();
-        private final Map<ConditionOutline.Group, Integer> endsAt = new IdentityHashMap<>();
-
-        /** The word chosen for a group with nothing yet to join, by its first condition: it has no row to hold it. */
-        private final Map<RouteCommand, ConditionOutline.Joiner> chosenWord = new IdentityHashMap<>();
-
-        /** The lines whose word disagrees with its level, refreshed whenever anything changes. */
-        private Set<Integer> flagged = new LinkedHashSet<>();
-
-        /** Why each flagged line is flagged, for the warning on its group's caption. */
-        private Map<Integer, ConditionOutline.Problem> why = new LinkedHashMap<>();
-
-        /** The rows the last edit changed, by identity: their handles carry the mark until the next edit (OB-396). */
-        private Set<ConditionOutline.Row> changed = Collections.newSetFromMap(
-            new IdentityHashMap<ConditionOutline.Row, Boolean>());
-
-        private final Caption caption = new Caption();
-        private final CellRendererPane stamp = new CellRendererPane();
-
-        /** Whether a line is a group's caption rather than a condition; asked by the renderers. */
-        boolean isCaptionLine(int line)
-        {
-            return line >= 0 && line < lines.size() && lines.get(line).row < 0;
-        }
-
-        /** @return the outline row a table line shows, or -1 for a caption */
-        @Override
-        int rowOf(int line)
-        {
-            return line >= 0 && line < lines.size() ? lines.get(line).row : -1;
-        }
-
-        /** @return the table line showing an outline row, or -1 for a joining word, which has none */
-        @Override
-        int lineOf(int row)
-        {
-            for (int line = 0; line < lines.size(); line++)
-            {
-                if (lines.get(line).row == row) return line;
-            }
-
-            return -1;
-        }
-
-        @Override
-        boolean handlesWork()
-        {
-            return !locked && conditionsEditable;
-        }
-
-        @Override
-        boolean isMark(int column)
-        {
-            return column == TRASH || column == COPY;
-        }
-
-        @Override
-        String handleTip()
-        {
-            return I18n.t("route.ui.tooltipConditionHandle");
-        }
-
-        @Override
-        String[] menuKeys()
-        {
-            return new String[]{"route.ui.menuInsertConditionAbove", "route.ui.menuInsertConditionBelow",
-                "route.ui.menuAddCondition"};
-        }
-
-        /** On a caption, its group (Add Condition goes into it); below the lines, nothing. */
-        @Override
-        void chooseOffARow(int line)
-        {
-            if (isCaptionLine(line)) selectGroup(line);
-            else clearSelection();
-        }
-
-        @Override
-        void addOwnItems(JPopupMenu menu)
-        {
-            menu.add(menuItem("route.ui.menuGroupSelected", canGroupSelected(), this::groupSelected));
-            menu.add(menuItem("route.ui.menuUngroup", canUngroupSelected(), this::ungroupSelected));
-            menu.add(menuItem("route.ui.menuSplitHere", canSplitHere(), this::splitHere));
-        }
-
-        /** The content of a condition line is its top LINE pixels: a group's bottom edge is drawn in the rest. */
-        @Override
-        public Rectangle getCellRect(int line, int column, boolean includeSpacing)
-        {
-            Rectangle out = super.getCellRect(line, column, includeSpacing);
-
-            if (column != HANDLE && line >= 0 && line < lines.size() && lines.get(line).row >= 0)
-            {
-                out.height = Math.min(out.height, LINE);
-            }
-
-            return out;
-        }
-
-        /**
-         * A condition's cells are filled only inside its group's outline: the gray, or the selection, would otherwise
-         * run past the outline's right edge (OB-396), and down through the gap where a group's bottom edge is drawn
-         * (MT-868).
-         */
-        @Override
-        public Component prepareRenderer(TableCellRenderer renderer, int line, int column)
-        {
-            Component out = super.prepareRenderer(renderer, line, column);
-
-            if (column != HANDLE && line >= 0 && line < lines.size() && lines.get(line).row >= 0
-                && out instanceof JComponent)
-            {
-                JComponent cell = (JComponent) out;
-
-                int beyond = column != PROTOCOL ? 0 : columnX(PROTOCOL) + getColumnModel().getColumn(PROTOCOL).getWidth()
-                    - outlineRight(levelOf(lines.get(line).group)) + 2;
-                int below = Math.max(0, getRowHeight(line) - LINE);
-
-                if (beyond > 0 || below > 0)
-                {
-                    cell.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, below, beyond, getBackground()), cell.getBorder()));
-                }
-            }
-
-            return out;
-        }
-
-        /**
-         * Every repaint takes whole lines: the table paints a line in the rectangle of its first column painted, and
-         * only the handle's is the full line that `prepareRenderer`'s bottom matte is measured for.
-         */
-        @Override
-        public void repaint(long tm, int x, int y, int width, int height)
-        {
-            super.repaint(tm, 0, y, getWidth(), height);
-        }
-
-        /** Every change of the lines resets their heights, so they are set again. */
-        @Override
-        public void tableChanged(javax.swing.event.TableModelEvent e)
-        {
-            super.tableChanged(e);
-
-            if (lines == null) return;
-
-            for (int line = 0; line < lines.size() && line < getRowCount(); line++)
-            {
-                int height = lines.get(line).row < 0 ? CAPTION_LINE : LINE + GAP * endingAt(line);
-
-                if (getRowHeight(line) != height) setRowHeight(line, height);
-            }
-        }
-
-        /** How many groups end on this line. */
-        private int endingAt(int line)
-        {
-            int out = 0;
-
-            for (Integer end : endsAt.values()) if (end == line) out++;
-
-            return out;
-        }
-
-        /**
-         * What a cell shows, where that is more than what it holds (FR-141): a train-at-a-sensor line's setting is the
-         * sensor's address, which a bare number under "Setting" would not say.  Only the painting changes.
-         */
-        Object shownAs(int line, int column, Object value)
-        {
-            return column == SETTING && asksWhereATrainIs(line)
-                ? I18n.f("route.ui.frameSensorAddress", String.valueOf(value)) : value;
-        }
-
-        /** The tooltip a cell carries to say what it means, or null for none (FR-141). */
-        String explains(int line, int column)
-        {
-            return column == SETTING && asksWhereATrainIs(line) ? I18n.t("route.ui.frameSensorAddressTip") : null;
-        }
-
-        private boolean asksWhereATrainIs(int line)
-        {
-            int row = rowOf(line);
-
-            if (row < 0) return false;
-
-            CommandRow term = CommandRow.of(rows.get(row).getCommand());
-
-            return term != null && CommandRow.asksWhereATrainIs(term.getKind());
-        }
-
-        private final AbstractTableModel model = new AbstractTableModel()
-        {
-            @Override
-            public int getRowCount()
-            {
-                return lines.size();
-            }
-
-            @Override
-            public int getColumnCount()
-            {
-                return 7;
-            }
-
-            @Override
-            public String getColumnName(int column)
-            {
-                switch (column)
-                {
-                    case KIND: return I18n.t("route.ui.frameColKind");
-                    case TARGET: return I18n.t("route.ui.frameColTarget");
-                    case SETTING: return I18n.t("route.ui.frameColSetting");
-                    case PROTOCOL: return I18n.t("route.ui.frameColProtocol");
-                    default: return "";
-                }
-            }
-
-            @Override
-            public Object getValueAt(int line, int column)
-            {
-                int at = rowOf(line);
-
-                if (at < 0 || column == HANDLE) return "";
-
-                if (column == TRASH) return conditionsEditable ? DELETE_ROW : "";
-                if (column == COPY) return conditionsEditable ? COPY_ROW : "";
-
-                ConditionOutline.Row row = rows.get(at);
-                CommandRow term = asShown(CommandRow.of(row.getCommand()));
-
-                if (term == null) return column == KIND ? String.valueOf(row.getCommand()) : "";
-
-                if (column == KIND) return CommandRow.labelFor(term.getKind());
-                if (column == TARGET) return CommandRow.hasTarget(term.getKind()) ? term.getTarget() : "";
-                if (column == SETTING) return CommandRow.hasSetting(term.getKind()) ? term.getSetting() : "";
-
-                if (column == PROTOCOL)
-                {
-                    if (!CommandRow.hasProtocol(term.getKind())) return "";
-
-                    return (term.getProtocol() == null
-                        ? Accessory.DEFAULT_IMPLICIT_PROTOCOL : term.getProtocol()).toString();
-                }
-
-                return "";
-            }
-
-            @Override
-            public boolean isCellEditable(int line, int column)
-            {
-                int at = rowOf(line);
-
-                if (!conditionsEditable || at < 0 || column == HANDLE || isMark(column)) return false;
-
-                // As shown, not stored (asShown): a cell whose editability is decided from another kind than the one on
-                // screen argues with itself.
-                CommandRow term = asShown(CommandRow.of(rows.get(at).getCommand()));
-
-                if (term == null) return false;
-
-                if (column == TARGET) return CommandRow.hasTarget(term.getKind());
-                if (column == SETTING) return CommandRow.hasSetting(term.getKind());
-                if (column == PROTOCOL) return CommandRow.hasProtocol(term.getKind());
-
-                return true;
-            }
-
-            @Override
-            public void setValueAt(Object value, int line, int column)
-            {
-                int at = rowOf(line);
-
-                if (at < 0) return;
-
-                ConditionOutline.Row row = rows.get(at);
-
-                String text = value == null ? "" : value.toString();
-
-                // As shown: picking "red" from a signal row must build a signal row, not an accessory row carrying
-                // "red"; what is stored is the same either way.
-                CommandRow term = asShown(CommandRow.of(row.getCommand()));
-
-                if (term == null) return;
-
-                CommandRow edited;
-
-                if (column == KIND)
-                {
-                    CommandRow.Kind became = CommandRow.kindFor(text);
-
-                    if (became == null) return;
-
-                    // Choosing the kind a line already is changes nothing: a drop-down commits on close, and the reset
-                    // below would put the line back to its starting address.
-                    if (became == term.getKind()) return;
-
-                    // A different kind does not keep the old target (a sensor number is a valid address of something
-                    // else).  Reset to something that builds, not blank: this table stores built commands, so an empty
-                    // address would throw in the rebuild below.
-                    String starting = CommandRow.asksWhereATrainIs(became)
-                        ? firstLocomotive() : (CommandRow.hasTarget(became) ? "1" : "");
-
-                    String settingFor = CommandRow.asksWhereATrainIs(became)
-                        ? "1" : CommandRow.defaultSettingFor(became);
-
-                    edited = new CommandRow(became, starting, settingFor,
-                        null, CommandRow.defaultDelayFor(became));
-
-                    // Between at and not at (FR-141), one condition asked either way round: only the question turns.
-                    if (CommandRow.asksWhereATrainIs(became) && CommandRow.asksWhereATrainIs(term.getKind()))
-                    {
-                        edited = new CommandRow(became, term.getTarget(), term.getSetting());
-                    }
-
-                    // Except between switch and signal, one command in two vocabularies: the line keeps its address and
-                    // says the same setting in the other words (turn is red, straight is green).  What it shows is the
-                    // layout's to say (asShown).
-                    boolean switchOrSignal = (became == CommandRow.Kind.ACCESSORY || became == CommandRow.Kind.SIGNAL)
-                        && (term.getKind() == CommandRow.Kind.ACCESSORY || term.getKind() == CommandRow.Kind.SIGNAL);
-
-                    if (switchOrSignal)
-                    {
-                        String said = term.getSetting() == null
-                            ? "" : term.getSetting().trim().toLowerCase(java.util.Locale.ROOT);
-
-                        boolean stop = "turn".equals(said) || "red".equals(said);
-                        boolean go = "straight".equals(said) || "green".equals(said);
-                        boolean signal = became == CommandRow.Kind.SIGNAL;
-
-                        String inOtherWords = stop ? (signal ? "red" : "turn")
-                            : go ? (signal ? "green" : "straight") : CommandRow.defaultSettingFor(became);
-
-                        edited = new CommandRow(became, term.getTarget(), inOtherWords,
-                            term.getProtocol(), term.getDelay());
-                    }
-                }
-                else
-                {
-                    edited = new CommandRow(term.getKind(),
-                        column == TARGET ? text : term.getTarget(),
-                        column == SETTING ? text : term.getSetting(),
-                        column == PROTOCOL ? protocolOf(text) : term.getProtocol(),
-                        term.getDelay());
-
-                    // The address decides which of the two it is, as in the commands table.
-                    if (column == TARGET && (edited.getKind() == CommandRow.Kind.ACCESSORY
-                        || edited.getKind() == CommandRow.Kind.SIGNAL))
-                    {
-                        CommandRow.Kind resolved = kindAtAddress(edited.getTarget(),
-                            edited.getProtocol(), edited.getKind());
-
-                        if (resolved != edited.getKind())
-                        {
-                            edited = new CommandRow(resolved, edited.getTarget(),
-                                CommandRow.defaultSettingFor(resolved),
-                                edited.getProtocol(), edited.getDelay());
-                        }
-                    }
-                }
-
-                List<ConditionOutline.Row> before = new ArrayList<>(rows);
-                RouteCommand built;
-
-                try
-                {
-                    built = edited.toCommand();
-                }
-                catch (IllegalArgumentException e)
-                {
-                    // A value no condition can be built from is refused: the cell shows the condition as it was,
-                    // which is what Save saves
-                    java.awt.Toolkit.getDefaultToolkit().beep();
-
-                    return;
-                }
-
-                // A cell left as it was is no edit, and Undo would have nothing to undo.
-                if (row.getCommand() != null && built.toLine(null).equals(row.getCommand().toLine(null))) return;
-
-                // A one-condition group's rule is kept by its condition, which is now this command; the old one keeps
-                // it too, for an Undo.
-                ConditionOutline.Joiner word = chosenWord.get(row.getCommand());
-
-                if (word != null) chosenWord.put(built, word);
-
-                rows.set(at, row.about(built));
-
-                settle();
-                fireTableRowsUpdated(line, line);
-                showChanges(before);
-            }
-        };
-
-        ConditionTable()
-        {
-            setModel(model);
-            setRowHeight(LINE);
-            setBackground(Color.WHITE);
-
-            // No rules: the outlines are the structure (OB-396).
-            setShowGrid(false);
-            setIntercellSpacing(new Dimension(0, 0));
-
-            add(stamp);
-
-            JComboBox<String> kinds = new JComboBox<>();
-
-            for (CommandRow.Kind kind : CommandRow.Kind.values())
-            {
-                if (CommandRow.canBeACondition(kind)) kinds.addItem(CommandRow.labelFor(kind));
-            }
-
-            this.kindEditor = new DefaultCellEditor(kinds);
-
-            JComboBox<String> protocols = new JComboBox<>();
-
-            for (Accessory.accessoryDecoderType type : Accessory.accessoryDecoderType.values())
-            {
-                protocols.addItem(type.toString());
-            }
-
-            getColumnModel().getColumn(PROTOCOL).setCellEditor(new DefaultCellEditor(protocols));
-
-            handleColumn();
-
-            narrow(this, TRASH);
-            narrow(this, COPY);
-
-            getColumnModel().getColumn(KIND).setPreferredWidth(220);
-
-            getColumnModel().getColumn(KIND).setCellRenderer(new DefaultTableCellRenderer()
-            {
-                @Override
-                public Component getTableCellRendererComponent(JTable which, Object value,
-                    boolean selected, boolean focused, int line, int column)
-                {
-                    JLabel out = (JLabel) super.getTableCellRendererComponent(which, value, selected,
-                        focused, line, column);
-
-                    // Only the kind indents (OB-396): the other columns start at one x at every depth.
-                    int level = line < lines.size() ? levelOf(lines.get(line).group) : 0;
-
-                    out.setBorder(BorderFactory.createEmptyBorder(0, 4 + level * INSET_LEFT + 10, 0, 0));
-                    out.setFont(FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14)));
-                    out.setIcon(null);
-                    out.setToolTipText(null);
-
-                    if (!selected) out.setForeground(which.getForeground());
-
-                    return out;
-                }
-            });
-
-            greyWhatCannotBeEdited(this);
-
-            actOnRowMarks(this, TRASH, COPY);
-
-            listen();
-
-            keys("ctrl G", "group", this::groupSelected);
-            keys("ctrl shift G", "ungroup", this::ungroupSelected);
-            keys("ctrl shift S", "split", this::splitHere);
-        }
-
-        private final TableCellEditor kindEditor;
-
-        @Override
-        public TableCellEditor getCellEditor(int line, int column)
-        {
-            int at = rowOf(line);
-
-            if (at < 0) return super.getCellEditor(line, column);
-
-            if (column == KIND) return kindEditor;
-
-            // As shown, not stored: a dropdown built from the stored kind would offer "straight" and "turn" for a cell
-            // that displays "red", so a click in and out would commit its first entry.
-            CommandRow term = asShown(CommandRow.of(rows.get(at).getCommand()));
-
-            if (term == null) return super.getCellEditor(line, column);
-
-            if (column == SETTING)
-            {
-                String[] words = settingWords(term);
-
-                if (words != null) return chooseSetting(words);
-
-                if (CommandRow.asksWhereATrainIs(term.getKind())) return digitsOnly();
-            }
-
-            if (column == TARGET)
-            {
-                if (CommandRow.asksWhereATrainIs(term.getKind()))
-                {
-                    return chooseFrom(withTheCellsOwn(parent.getModel().getLocList(), term.getTarget()));
-                }
-
-                return digitsOnly();
-            }
-
-            return super.getCellEditor(line, column);
-        }
-
-        /** How many outlines a group sits inside. */
-        private int levelOf(ConditionOutline.Group group)
-        {
-            int out = 0;
-
-            for (ConditionOutline.Group up = group == null ? null : group.getParent(); up != null; up = up.getParent())
-            {
-                out++;
-            }
-
-            return out;
-        }
-
-        /** The word a group joins by: its own, else the one chosen for it, else the other word than its parent's. */
-        ConditionOutline.Joiner wordOf(ConditionOutline.Group group)
-        {
-            if (group == null) return ConditionOutline.Joiner.AND;
-
-            if (group.getWord() != null) return group.getWord();
-
-            List<Integer> inside = group.getConditions();
-            ConditionOutline.Joiner chosen = inside.isEmpty() ? null : chosenWord.get(rows.get(inside.get(0)).getCommand());
-
-            if (chosen != null) return chosen;
-
-            return group.getParent() == null ? ConditionOutline.Joiner.AND
-                : ConditionOutline.opposite(wordOf(group.getParent()));
-        }
-
-        /** The table's lines, from the outline: a caption for each group that holds a condition, then its items. */
-        private void layOut()
-        {
-            lines.clear();
-            captionAt.clear();
-            endsAt.clear();
-
-            top = ConditionOutline.groupsOf(rows);
-
-            if (top != null && top.holdsACondition()) layOut(top);
-        }
-
-        private void layOut(ConditionOutline.Group group)
-        {
-            captionAt.put(group, lines.size());
-            lines.add(new ConditionLine(group, -1));
-
-            for (Object item : group.getItems())
-            {
-                if (item instanceof Integer) lines.add(new ConditionLine(group, (Integer) item));
-                else layOut((ConditionOutline.Group) item);
-            }
-
-            endsAt.put(group, lines.size() - 1);
-        }
-
-        /** The group drawn with a caption that holds an outline row, which a word nested where it joins nothing lacks. */
-        private ConditionOutline.Group shownGroupOf(int row)
-        {
-            ConditionOutline.Group group = ConditionOutline.holding(top, Collections.singleton(row));
-
-            while (group != null && !captionAt.containsKey(group)) group = group.getParent();
-
-            return group;
-        }
-
-        /** What `whatIsWrong` says of a group's words, or null when nothing. */
-        private ConditionOutline.Problem problemOf(ConditionOutline.Group group)
-        {
-            ConditionOutline.Problem out = null;
-
-            for (Map.Entry<Integer, ConditionOutline.Problem> each : why.entrySet())
-            {
-                if (shownGroupOf(each.getKey()) == group && out != ConditionOutline.Problem.DISAGREES)
-                {
-                    out = each.getValue();
-                }
-            }
-
-            return out;
-        }
-
-        /** The caption of a caption line, as it is painted, tooltip included. */
-        JLabel captionFor(int line)
-        {
-            ConditionOutline.Group group = lines.get(line).group;
-            ConditionOutline.Problem problem = problemOf(group);
-
-            caption.setText(captionText(wordOf(group)));
-            caption.setEnabled(conditionsEditable);
-            caption.setForeground(problem != null ? WRONG : conditionsEditable ? Color.BLACK : Color.GRAY);
-            caption.setIcon(problem == null ? null : RowIcons.warning(14));
-            caption.setToolTipText(problem == null ? null : "<html><p style='width:300px'>" + marked(I18n.t(problem == ConditionOutline.Problem.DISAGREES
-                    ? "route.ui.conditionWordDisagrees" : "route.ui.conditionWordJoinsNothing")) + "</p></html>");
-
-            return caption;
-        }
-
-        private String captionText(ConditionOutline.Joiner word)
-        {
-            return I18n.t(word == ConditionOutline.Joiner.OR ? "route.ui.conditionCaptionAny"
-                : "route.ui.conditionCaptionAll");
-        }
-
-        private int outlineLeft(int level)
-        {
-            return columnX(KIND) + 4 + level * INSET_LEFT;
-        }
-
-        private int outlineRight(int level)
-        {
-            return columnX(PROTOCOL) + getColumnModel().getColumn(PROTOCOL).getWidth() - 4 - level * INSET_RIGHT;
-        }
-
-        /** Where a caption line's caption is drawn, on its outline's top edge. */
-        Rectangle captionBounds(int line)
-        {
-            Rectangle row = super.getCellRect(line, KIND, true);
-            Dimension size = captionFor(line).getPreferredSize();
-            int height = 18;
-
-            return new Rectangle(outlineLeft(levelOf(lines.get(line).group)) + 8,
-                row.y + (row.height - height) / 2, size.width, height);
-        }
-
-        /** A caption line picks its group's lines (OB-396), so Ungroup, Add Condition and a drag reach all of it. */
-        void selectGroup(int line)
-        {
-            if (isCaptionLine(line)) setRowSelectionInterval(line, endsAt.get(lines.get(line).group));
-        }
-
-        /** The caption that shows an outline row's word, as painted. */
-        JLabel captionOf(int row)
-        {
-            ConditionOutline.Group group = shownGroupOf(row);
-
-            return group == null ? null : captionFor(captionAt.get(group));
-        }
-
-        /** @return the caption line whose caption is under a point, or -1 */
-        private int captionUnder(Point point)
-        {
-            int line = rowAtPoint(point);
-
-            return isCaptionLine(line) && captionBounds(line).contains(point) ? line : -1;
-        }
-
-        @Override
-        public String getToolTipText(MouseEvent e)
-        {
-            int line = captionUnder(e.getPoint());
-
-            return line >= 0 ? captionFor(line).getToolTipText() : super.getToolTipText(e);
-        }
-
-        /** The outlines and their captions, over the cells. */
-        @Override
-        void paintOver(Graphics2D g2)
-        {
-            for (Map.Entry<ConditionOutline.Group, Integer> each : captionAt.entrySet())
-            {
-                ConditionOutline.Group group = each.getKey();
-                int level = levelOf(group);
-                int last = endsAt.get(group);
-                Rectangle first = super.getCellRect(each.getValue(), KIND, true);
-                Rectangle end = super.getCellRect(last, KIND, true);
-                int left = outlineLeft(level);
-                int topEdge = first.y + first.height / 2;
-
-                // Bottom edges apart where several groups end on one line, the innermost highest.
-                int inner = 0;
-
-                for (Map.Entry<ConditionOutline.Group, Integer> other : endsAt.entrySet())
-                {
-                    if (other.getValue() == last && levelOf(other.getKey()) > level) inner++;
-                }
-
-                int bottom = end.y + LINE + 1 + GAP * inner;
-
-                g2.setColor(OUTLINE);
-                g2.drawRoundRect(left, topEdge, outlineRight(level) - left, bottom - topEdge, 6, 6);
-
-                Rectangle at = captionBounds(each.getValue());
-
-                stamp.paintComponent(g2, captionFor(each.getValue()), this, at.x, at.y, at.width, at.height, true);
-            }
-        }
-
-        @Override
-        int dropLeft(Drop landing)
-        {
-            return outlineLeft(landing.level) + 6;
-        }
-
-        @Override
-        int dropRight(Drop landing)
-        {
-            return outlineRight(landing.level) - 6;
-        }
-
-        /** A press on a caption offers its words; on a caption line, it selects the group. */
-        @Override
-        boolean pressedBeside(MouseEvent e, int line)
-        {
-            if (captionUnder(e.getPoint()) >= 0)
-            {
-                offerWords(line);
-                return true;
-            }
-
-            if (isCaptionLine(line) && !e.isShiftDown() && !e.isControlDown())
-            {
-                selectGroup(line);
-                return true;
-            }
-
-            return false;
-        }
-
-        @Override
-        Cursor cursorAt(Point point)
-        {
-            return captionUnder(point) >= 0 ? HandPointer.cursor() : super.cursorAt(point);
-        }
-
-        @Override
-        void land(Set<Integer> moving, Drop landing)
-        {
-            dropInto(moving, landing.group, landing.at);
-        }
-
-        /**
-         * Where a drag would land at a point (OB-396): the gap between the lines nearest it, and of the groups that
-         * gap is the edge of, the deepest whose outline the pointer is inside, as in an outliner.
-         *
-         * @return the drop, or null where there is nowhere the dragged rows can go
-         */
-        @Override
-        Drop dropAt(Point point)
-        {
-            if (top == null || lines.isEmpty()) return null;
-
-            int gap = lines.size();
-
-            for (int line = 0; line < lines.size(); line++)
-            {
-                Rectangle row = super.getCellRect(line, KIND, true);
-
-                if (point.y < row.y + row.height / 2)
-                {
-                    gap = line;
-                    break;
-                }
-            }
-
-            List<Drop> candidates = new ArrayList<>();
-            int y = gap < lines.size() ? super.getCellRect(gap, KIND, true).y
-                : super.getCellRect(lines.size() - 1, KIND, true).y + LINE + 1;
-
-            if (gap == 0)
-            {
-                candidates.add(new Drop(top, 0, 0, super.getCellRect(1, KIND, true).y));
-            }
-            else
-            {
-                ConditionOutline.Group inner = lines.get(gap - 1).group;
-
-                for (ConditionOutline.Group group = inner; group != null; group = group.getParent())
-                {
-                    if (gap < lines.size() && captionAt.get(group) < gap && endsAt.get(group) >= gap)
-                    {
-                        // The group both sides of the gap are in: before the item that starts after it
-                        int at = 0;
-
-                        for (Object item : group.getItems())
-                        {
-                            int start = item instanceof Integer ? lineOf((Integer) item)
-                                : captionAt.get((ConditionOutline.Group) item);
-
-                            if (start < gap) at++;
-                        }
-
-                        candidates.add(new Drop(group, at, levelOf(group), y));
-                        break;
-                    }
-
-                    candidates.add(new Drop(group, group.getItems().size(), levelOf(group), y));
-                }
-            }
-
-            candidates.removeIf(candidate -> !canLandIn(candidate.group));
-
-            if (candidates.isEmpty()) return null;
-
-            for (Drop candidate : candidates)
-            {
-                if (point.x >= outlineLeft(candidate.level) + 6) return candidate;
-            }
-
-            return candidates.get(candidates.size() - 1);
-        }
-
-        /** A group can take the dragged rows unless it, or a group round it, is among them. */
-        private boolean canLandIn(ConditionOutline.Group group)
-        {
-            for (ConditionOutline.Group at = group; at.getParent() != null; at = at.getParent())
-            {
-                if (dragging.containsAll(at.getConditions())) return false;
-            }
-
-            return true;
-        }
-
-        /**
-         * Moves these conditions into a group before its item `at`, taking its word (OB-396), and leaves them selected.
-         */
-        void dropInto(Set<Integer> moving, ConditionOutline.Group group, int at)
-        {
-            if (locked || !conditionsEditable) return;
-
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            List<RouteCommand> moved = commandsOf(moving);
-            List<ConditionOutline.Row> after = ConditionOutline.dropped(rows, moving, group, at, wordOf(group));
-
-            if (after == null || ConditionOutline.changed(before, after).isEmpty()) return;
-
-            replaceWith(after, moved, before);
-        }
-
-        /** The rows an edit made become the outline, the given conditions are selected, and the change is marked. */
-        private void replaceWith(List<ConditionOutline.Row> after, List<RouteCommand> chosen,
-            List<ConditionOutline.Row> before)
-        {
-            rows.clear();
-            rows.addAll(after);
-
-            settle();
-            model.fireTableDataChanged();
-            select(chosen);
-            showChanges(before);
-        }
-
-        private List<RouteCommand> commandsOf(java.util.Collection<Integer> outline)
-        {
-            List<RouteCommand> out = new ArrayList<>();
-
-            for (int row : outline) out.add(rows.get(row).getCommand());
-
-            return out;
-        }
-
-        /** The caption's menu: the two rules, the group's checked. */
-        private void offerWords(int line)
-        {
-            if (isEditing()) getCellEditor().stopCellEditing();
-
-            final ConditionOutline.Group group = lines.get(line).group;
-            JPopupMenu menu = new JPopupMenu();
-
-            for (final ConditionOutline.Joiner word : ConditionOutline.Joiner.values())
-            {
-                JRadioButtonMenuItem item = new JRadioButtonMenuItem(captionText(word),
-                    problemOf(group) == null && wordOf(group) == word);
-
-                item.addActionListener(e -> reword(group, word));
-                menu.add(item);
-            }
-
-            Rectangle at = captionBounds(line);
-
-            menu.show(this, at.x, at.y + at.height);
-        }
-
-        /**
-         * Every word of a group becomes this one (OB-396), and its conditions are selected.  A group with one item has
-         * no word to change, so the choice is kept for the next condition it takes.
-         */
-        void reword(ConditionOutline.Group group, ConditionOutline.Joiner word)
-        {
-            if (locked || !conditionsEditable) return;
-
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            List<RouteCommand> inside = commandsOf(group.getConditions());
-
-            List<ConditionOutline.Row> after = ConditionOutline.reworded(rows, group, word);
-
-            if (group.getWord() == null && !inside.isEmpty()) chosenWord.put(inside.get(0), word);
-            else if (ConditionOutline.changed(before, after).isEmpty()) return;
-
-            replaceWith(after, inside, before);
-        }
-
-        /** @return the outline rows of the selected conditions, in order */
-        @Override
-        SortedSet<Integer> chosenRows()
-        {
-            SortedSet<Integer> out = new TreeSet<>();
-
-            for (int line : getSelectedRows())
-            {
-                if (rowOf(line) >= 0) out.add(rowOf(line));
-            }
-
-            return out;
-        }
-
-        /** Whether Group Selected applies (OB-396); `ConditionOutline.canGroup` holds the rule. */
-        boolean canGroupSelected()
-        {
-            return !locked && conditionsEditable && ConditionOutline.canGroup(rows, chosenRows());
-        }
-
-        /** Whether Ungroup applies (OB-396): a selected condition is inside a nested group. */
-        boolean canUngroupSelected()
-        {
-            return !locked && conditionsEditable && !ConditionOutline.ungroupables(rows, chosenRows()).isEmpty();
-        }
-
-        void groupSelected()
-        {
-            if (!canGroupSelected()) return;
-
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            SortedSet<Integer> chosen = chosenRows();
-
-            replaceWith(ConditionOutline.grouped(rows, chosen), commandsOf(chosen), before);
-        }
-
-        /** Whether Split Here applies (OB-396); `ConditionOutline.canSplit` holds the rule. */
-        boolean canSplitHere()
-        {
-            return !locked && conditionsEditable && ConditionOutline.canSplit(rows, chosenRows());
-        }
-
-        /** Split Here (OB-396): the selected condition's group cut just above it, the condition kept selected. */
-        void splitHere()
-        {
-            if (!canSplitHere()) return;
-
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            SortedSet<Integer> chosen = chosenRows();
-
-            replaceWith(ConditionOutline.split(rows, chosen), commandsOf(chosen), before);
-        }
-
-        /**
-         * Ungroup (MT-868): every group `ConditionOutline.ungroupables` names is lifted into its parent, by the parent's
-         * word, as one edit, and their conditions are selected.
-         */
-        void ungroupSelected()
-        {
-            if (!canUngroupSelected()) return;
-
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            List<List<RouteCommand>> lifting = new ArrayList<>();
-            List<ConditionOutline.Joiner> words = new ArrayList<>();
-            List<RouteCommand> shown = new ArrayList<>();
-
-            // The words first, from the outline as it stands: a lift moves the lines the next group is found by.
-            for (ConditionOutline.Group group : ConditionOutline.ungroupables(rows, chosenRows()))
-            {
-                lifting.add(commandsOf(group.getConditions()));
-                words.add(wordOf(group.getParent()));
-                shown.addAll(commandsOf(group.getConditions()));
-            }
-
-            List<ConditionOutline.Row> after = new ArrayList<>(rows);
-
-            for (int at = 0; at < lifting.size(); at++)
-            {
-                Set<Integer> lines = new TreeSet<>();
-
-                for (int line = 0; line < after.size(); line++)
-                {
-                    for (RouteCommand command : lifting.get(at))
-                    {
-                        if (after.get(line).getCommand() == command) lines.add(line);
-                    }
-                }
-
-                after = ConditionOutline.ungrouped(after, lines, words.get(at));
-            }
-
-            replaceWith(after, shown, before);
-        }
-
-        /**
-         * Add Condition (OB-396): a new condition at the end of the innermost group holding the selection, by that
-         * group's word; with nothing selected, at the end of the outermost.
-         */
-        void addRow()
-        {
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            RouteCommand fresh = freshCondition();
-            ConditionOutline.Group into = ConditionOutline.holding(top, chosenRows());
-
-            if (into == null) into = top;
-
-            replaceWith(ConditionOutline.appended(rows, into, wordOf(into), fresh),
-                Collections.singletonList(fresh), before);
-        }
-
-        /**
-         * Adds a condition and the word joining it to what is there, at the last condition's level and by that level's
-         * word, as Insert Condition Below does: a capture.
-         */
-        void append(RouteCommand condition)
-        {
-            remember(new ArrayList<>(rows));
-
-            int last = rows.size() - 1;
-
-            while (last >= 0 && rows.get(last).isJoiner()) last--;
-
-            int depth = last < 0 ? 0 : rows.get(last).getDepth();
-
-            if (!rows.isEmpty()) rows.add(ConditionOutline.Row.joining(depth, last < 0 ? ConditionOutline.Joiner.AND
-                : ConditionOutline.wordOfTheLevel(rows, last)));
-
-            rows.add(ConditionOutline.Row.condition(depth, condition));
-        }
-
-        private RouteCommand freshCondition()
-        {
-            return RouteCommand.RouteCommandFeedback(1, true);
-        }
-
-        /** A new condition above or below an outline row (FR-147) as `ConditionOutline.inserted` places it; by is -1 or 1. */
-        @Override
-        void insertBeside(int row, int by)
-        {
-            if (row < 0 || row >= rows.size()) return;
-
-            RouteCommand fresh = freshCondition();
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-
-            replaceWith(ConditionOutline.inserted(rows, row, by, fresh), Collections.singletonList(fresh), before);
-        }
-
-        /**
-         * Duplicate (FR-162): copies directly below the last selected piece, in its group and by that group's word, as
-         * `ConditionOutline.duplicated` places them; a whole selected group is copied as a group.  One edit, for Undo.
-         */
-        @Override
-        void duplicateRows(SortedSet<Integer> chosen)
-        {
-            if (locked || !conditionsEditable) return;
-
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            List<RouteCommand> copies = new ArrayList<>();
-            ConditionOutline.Joiner word = wordOf(ConditionOutline.copiedInto(top, chosen));
-
-            List<ConditionOutline.Row> after = ConditionOutline.duplicated(rows, chosen, word, command ->
-            {
-                RouteCommand copy = copied(command);
-
-                copies.add(copy);
-
-                return copy;
-            });
-
-            if (after != null) replaceWith(after, copies, before);
-        }
-
-        /**
-         * Selects the lines holding these very conditions, the first with the keyboard on its address (FR-151), so an
-         * edit leaves what it changed picked.
-         */
-        private void select(List<RouteCommand> chosen)
-        {
-            boolean first = true;
-
-            for (int line = 0; line < lines.size(); line++)
-            {
-                int row = rowOf(line);
-
-                if (row < 0) continue;
-
-                for (RouteCommand command : chosen)
-                {
-                    if (rows.get(row).getCommand() != command) continue;
-
-                    if (first) pick(line);
-                    else addRowSelectionInterval(line, line);
-
-                    first = false;
-                }
-            }
-        }
-
-        /**
-         * Marks the rows that differ from `before` (OB-396); the marks stay until the next edit.  A changed word marks
-         * its group's caption only where no condition changed: beside a moved or made condition it is noise.
-         */
-        private void showChanges(List<ConditionOutline.Row> before)
-        {
-            if (before.size() != rows.size() || !ConditionOutline.changed(before, rows).isEmpty()) remember(before);
-
-            changed.clear();
-
-            Set<Integer> differ = ConditionOutline.changed(before, rows);
-            boolean conditionsChanged = false;
-
-            for (int at : differ) conditionsChanged |= !rows.get(at).isJoiner();
-
-            for (int at : differ)
-            {
-                if (!conditionsChanged || !rows.get(at).isJoiner()) changed.add(rows.get(at));
-            }
-
-            repaint();
-        }
-
-        /** A condition line whose row the last edit changed, or a caption whose group's words it did. */
-        @Override
-        boolean isMarked(int line)
-        {
-            int row = rowOf(line);
-
-            if (row >= 0) return changed.contains(rows.get(row));
-
-            if (line < 0 || line >= lines.size()) return false;
-
-            ConditionOutline.Group group = lines.get(line).group;
-
-            for (int at = group.getFirst(); at <= group.getLast(); at++)
-            {
-                if (rows.get(at).isJoiner() && changed.contains(rows.get(at)) && shownGroupOf(at) == group) return true;
-            }
-
-            return false;
-        }
-
-        /** The conditions on the selected lines, by identity: two lines can ask the same thing. */
-        Set<RouteCommand> chosenConditions()
-        {
-            Set<RouteCommand> out = Collections.newSetFromMap(new IdentityHashMap<RouteCommand, Boolean>());
-
-            for (int row : chosenRows()) out.add(rows.get(row).getCommand());
-
-            return out;
-        }
-
-        /** Removes one condition, by `removeRows`. */
-        @Override
-        void removeAt(int row)
-        {
-            if (row < 0 || row >= rows.size() || rows.get(row).isJoiner()) return;
-
-            removeRows(Collections.singleton(row), -1);
-        }
-
-        /**
-         * Takes conditions out as `ConditionOutline.removed` does, each with a word of its own group, so no other
-         * group's word changes; then selects the condition nearest a line, unless that is -1.
-         */
-        @Override
-        void removeRows(Set<Integer> conditions, int near)
-        {
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-            List<ConditionOutline.Row> after = ConditionOutline.removed(rows, conditions);
-
-            rows.clear();
-            rows.addAll(after);
-
-            settle();
-            model.fireTableDataChanged();
-
-            if (near >= 0 && !lines.isEmpty()) pickNear(near);
-
-            showChanges(before);
-        }
-
-        /** Picks the condition line at or nearest after a line, or before it at the end. */
-        private void pickNear(int line)
-        {
-            int at = Math.min(Math.max(0, line), lines.size() - 1);
-
-            for (int down = at; down < lines.size(); down++)
-            {
-                if (rowOf(down) >= 0)
-                {
-                    pick(down);
-                    return;
-                }
-            }
-
-            for (int up = at; up >= 0; up--)
-            {
-                if (rowOf(up) >= 0)
-                {
-                    pick(up);
-                    return;
-                }
-            }
-        }
-
-        /**
-         * Alt+Up and Alt+Down, and the menu's Move Up and Move Down: the selected conditions move together, by the rule
-         * `ConditionOutline.movedTogether` holds (MT-868), and stay selected.
-         */
-        @Override
-        void shiftChosen(int by)
-        {
-            if (!canShiftChosen(by)) return;
-
-            SortedSet<Integer> chosen = chosenRows();
-            List<ConditionOutline.Row> before = new ArrayList<>(rows);
-
-            replaceWith(ConditionOutline.movedTogether(rows, chosen, by), commandsOf(chosen), before);
-        }
-
-        @Override
-        boolean canShiftChosen(int by)
-        {
-            return !locked && conditionsEditable && ConditionOutline.movedTogether(rows, chosenRows(), by) != null;
-        }
-
-        /** The outline before each edit, for Undo (FR-161). */
-        private final History<ConditionOutline.Row> history = new History<>();
-
-        @Override
-        History<?> history()
-        {
-            return history;
-        }
-
-        /** Keeps the outline as it was before an edit, so Undo can put it back. */
-        private void remember(List<ConditionOutline.Row> before)
-        {
-            history.remember(before);
-            refreshConditionActions();
-        }
-
-        /** The lines that differ from the outline replaced are marked and their conditions selected, as after any edit. */
-        @Override
-        void step(boolean undo)
-        {
-            history.step(undo, rows, back ->
-            {
-                List<ConditionOutline.Row> before = new ArrayList<>(rows);
-                List<RouteCommand> differ = new ArrayList<>();
-
-                for (int at : ConditionOutline.changed(before, back))
-                {
-                    if (!back.get(at).isJoiner()) differ.add(back.get(at).getCommand());
-                }
-
-                replaceWith(back, differ, before);
-            });
-        }
-
-        /** Works out which lines disagree with their level, lays the lines out, and says what the outline means. */
-        private void settle()
-        {
-            why = ConditionOutline.whatIsWrong(rows);
-            flagged = new LinkedHashSet<>(why.keySet());
-
-            layOut();
-            updateReadsAs();
-            refreshConditionActions();
-        }
-
-        /**
-         * @return whether anything is flagged, so Save can refuse
-         */
-        boolean hasProblems()
-        {
-            return !flagged.isEmpty();
-        }
-
-        void fireTableDataChanged()
-        {
-            settle();
-            model.fireTableDataChanged();
-        }
-    }
+    static final Color HANDLE_GROUND = new Color(0xF4F4F4);
+    static final Color HANDLE_EDGE = new Color(0xE6E6E6);
+    static final Color CHANGED_MARK = new Color(0xE0A526);
 }
