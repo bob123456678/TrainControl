@@ -140,9 +140,17 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     {
         testTheLogIsStampedAndExports.inAWindow(ui ->
         {
-            Locomotive shown = ui.getModel().getLocomotives().get(0);
-            Locomotive other = ui.getModel().getLocomotives().get(1);
-            javax.swing.JButton keyA = SettingsWindow.showOnKeyA(ui, shown);
+            javax.swing.JButton keyA = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+            Locomotive held = Components.onTheEventThread(() -> ui.getButtonLocomotive(keyA));
+            Locomotive other = ui.getModel().getLocomotives().stream().filter(l -> l != held).findFirst().get();
+
+            // The key the keyboard last chose
+            Components.onTheEventThread(() ->
+            {
+                Reflect.set(TrainControlUI.class, ui, "currentButton", keyA);
+
+                return null;
+            });
 
             javax.swing.JPopupMenu menu = Components.onTheEventThread(() ->
                 new LocomotiveSelectorContextMenu(ui.getLocSelector().getUI(), null, other));
