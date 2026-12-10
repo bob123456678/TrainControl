@@ -371,6 +371,78 @@ public class testRestoreFromBackup
     }
 
     /**
+     * A route editor opened with unsaved typing while the restore's question is up is asked about once Restore is
+     * pressed, and No there stops the restore: no backup taken, the locomotive database as it was, TrainControl open.
+     *
+     * MUTATION: have the window's `closeTheEditors` answer true.
+     */
+    @Test
+    public void testAnEditorOpenedDuringTheQuestionCanStopTheRestore() throws Exception
+    {
+        File archive = backUp();
+
+        // Taken before the question, so it is not one the question made
+        made.add(archive);
+        backupsBefore.add(archive.getName());
+
+        byte[] locomotives = Files.readAllBytes(new File(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)).toPath());
+        String discard = I18n.t("route.ui.confirmDiscardChanges");
+        AbstractButton item = Components.withText(ui, I18n.t("ui.main.toolbar.restoreData"));
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.contains(discard)) return Answering.press(I18n.t("ui.no"));
+            if (!message.contains("•")) return Answering.pressAt(0);
+
+            // On the watcher thread: the question stays up while the editor opens and is typed into
+            Components.onTheEventThread(() ->
+            {
+                ui.routeListPanel().addRoute();
+
+                return null;
+            });
+            Components.waitFor(() -> Components.onTheEventThread(() -> ui.routeEditorOpen() != null), 10000);
+            Components.onTheEventThread(() ->
+            {
+                ui.routeEditorOpen().appendCommand("Switch 90,turn");
+
+                return null;
+            });
+
+            return Answering.press(I18n.t("ui.restoreButton"));
+        }).choosing(archive))
+        {
+            Components.press(item);
+
+            assertTrue(answering.awaitAsked(2, 120000), "the restore asked " + answering.asked());
+
+            answering.awaitAsked(3, 1000);
+            Components.settle();
+
+            List<String> said = answering.asked();
+
+            assertTrue(said.get(1).contains(discard), "Restore did not ask about the route editor's unsaved typing: "
+                + said);
+            assertEquals(said.size(), 2, "something was asked after No: " + said);
+            assertEquals(newBackups(), new ArrayList<String>(), "the restore took a backup after No");
+            assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(MarklinControlStation.DATA_FILE_NAME))
+                .toPath()), locomotives), "the restore changed the locomotive database after No");
+            assertTrue(guard.exits().isEmpty(), "the restore closed TrainControl after No");
+            assertTrue(Components.onTheEventThread(() -> ui.routeEditorOpen().hasUnsavedWork()),
+                "the route editor lost its typing");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                if (ui.routeEditorOpen() != null) ui.routeEditorOpen().dispose();
+
+                return null;
+            });
+        }
+    }
+
+    /**
      * While a route runs the restore refuses with the run's sentence before its chooser opens, as Open Layout does.
      *
      * MUTATION: take `refuseWhileARunHoldsTheSetup` out of the Restore from Backup item's listener.

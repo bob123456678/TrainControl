@@ -630,7 +630,7 @@ public class testLocMappingPages
     {
         try
         {
-            return (String) TrainControlUI.class.getField("SHOW_PAGE_NUMBERS").get(null);
+            return (String) Reflect.get(TrainControlUI.class, null, "SHOW_PAGE_NUMBERS");
         }
         catch (ReflectiveOperationException none)
         {

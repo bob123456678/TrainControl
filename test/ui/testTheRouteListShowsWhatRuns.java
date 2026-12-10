@@ -910,9 +910,9 @@ public class testTheRouteListShowsWhatRuns
         final Color atRest = backgroundOf(first);
         final Color secondAtRest = backgroundOf(second);
 
-        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
+        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel(),
             "routesExecuting");
-        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
+        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel(),
             "startedRunningAt");
 
         try
@@ -2323,7 +2323,7 @@ public class testTheRouteListShowsWhatRuns
     {
         try
         {
-            return (Boolean) TrainControlUI.class.getMethod("isRouteMarkTurning").invoke(ui);
+            return (Boolean) Reflect.method(TrainControlUI.class, "isRouteMarkTurning").invoke(ui);
         }
         catch (NoSuchMethodException e)
         {
@@ -2463,9 +2463,9 @@ public class testTheRouteListShowsWhatRuns
 
         final Color atRest = backgroundOf(route);
 
-        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
+        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel(),
             "routesExecuting");
-        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
+        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel(),
             "startedRunningAt");
         final java.lang.reflect.Method release = Reflect.method(org.traincontrol.gui.route.RouteListPanel.class,
             "releaseTheRoutePlayButton", String.class);
