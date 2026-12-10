@@ -47,7 +47,7 @@ public final class RestoreAction
     /** What a restore asks of the main window. */
     public interface Main extends BackupAction.Main
     {
-        BackupAction.BackupOutcome backupData(boolean offerStationLayout);
+        BackupAction.BackupOutcome backupData(boolean askAboutTheStationLayout);
         void captureRunningLayout();
         boolean closeTheEditors();
         void dispose();
