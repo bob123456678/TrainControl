@@ -76,7 +76,6 @@ public final class RouteListPanel
 
     private final Main ui;
     private final Controls controls;
-
     /** A new cell renderer for each column of the list. */
     private final java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers;
 

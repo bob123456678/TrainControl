@@ -38,13 +38,11 @@ public final class TurningArc implements javax.swing.Icon
             ImageUtil.smooth(g2);
 
             float stroke = Math.max(2f, size / 6f);
-
             g2.setStroke(new java.awt.BasicStroke(stroke,
                 java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
             g2.setColor(color);
 
             double inset = stroke / 2.0 + 0.5;
-
             g2.draw(new java.awt.geom.Arc2D.Double(x + inset, y + inset, size - 2 * inset, size - 2 * inset,
                 angle, 270, java.awt.geom.Arc2D.OPEN));
         }

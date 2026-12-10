@@ -16906,7 +16906,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public RouteEditorWindow openRouteEditor(String name, Route route)
     {
         this.routeEditor = new RouteEditorWindow(this, name, route);
-
         return this.routeEditor;
     }
 

@@ -33,8 +33,6 @@ public final class BackupAction
         String saveState(boolean backup, boolean captureSession);
     }
     private final Main ui;
-
-    /** File > Backup TrainControl Data, grayed while a backup runs. */
     private final JMenuItem backupDataMenuItem;
 
     // Data save file name

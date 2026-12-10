@@ -231,13 +231,10 @@ public final class LayoutFileActions
         {
             // The local layout being left comes next, so the one open at start-up, never opened here, is listed too
             String leaving = Preference.LAST_LOCAL_LAYOUT.text();
-
             Preference.node().put(Preference.LAST_LOCAL_LAYOUT.key, path);
 
             List<String> recent = new ArrayList<>(Collections.singletonList(path));
-
             File left = leaving.isEmpty() ? null : new File(leaving).getAbsoluteFile();
-
             if (left != null && !left.equals(new File(path).getAbsoluteFile())) recent.add(leaving);
 
             for (String folder : LayoutMenus.recentLayoutsWithout(path))

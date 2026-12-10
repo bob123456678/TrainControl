@@ -31,8 +31,6 @@ public final class UpdateFlow
         String whyThisUpdateMustWait();
     }
     private final Main ui;
-
-    /** Help > Download Update, which shows a download's progress. */
     private final JMenuItem downloadUpdateMenuItem;
 
     public static String LATEST_VERSION = "";
