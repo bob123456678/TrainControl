@@ -469,7 +469,7 @@ Tab icons provided by Freepik.
 * v3.1.8
     - New Features
         - Autonomy
-            - Ctrl+H over a station in the autonomy editor now opens its `Station Settings` with the `Home locomotive` list already open, so Up, Down and Enter choose its home at once.  The list ends with `Another Locomotive...`, which opens a list of all your locomotives with a `Find` box and the `Use current` and `Use active` buttons.
+            - Ctrl+H over a station in the autonomy editor now opens its `Station Settings` with `Home locomotive` open; its `Another Locomotive...` row opens a list of all your locomotives with `Find`.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

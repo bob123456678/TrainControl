@@ -2450,11 +2450,12 @@ public class testStationSettingsWindow
     /**
      * Home ends with Another Locomotive... (FR-338, as D415 B's Train list): Enter on it opens the picker over Station
      * Settings with Find, every train on the layout and the rest of the roster, the home chosen, and Use current and
-     * Use active for the train standing there and the one being driven (D438 A).  Cancel keeps the home; Use current,
-     * then Use active, set theirs.
+     * Use active for the train standing there and the one being driven (D438 A).  Cancel keeps the home, OK on it asks
+     * nothing and leaves the setup clean; Use current, then Use active, set theirs.
      *
      * MUTATION: drop `endWithAnother` from `fillHome`, leave `allLocomotives` out of `homeOffered`, drop either
-     * `.shortcut(` from `pickHome`, or apply the picker's Cancel as None, and this fails.
+     * `.shortcut(` from `pickHome`, apply the picker's Cancel as None, or apply a pick of the current home, and this
+     * fails.
      */
     @Test(timeOut = 120000)
     public void testHomesAnotherLocomotiveIsThePicker() throws Exception
@@ -2503,6 +2504,17 @@ public class testStationSettingsWindow
             assertEquals(session.getHome(square), home, "Cancel in the picker changed the home");
             assertEquals(Components.onTheEventThread(homeList(window)::getSelectedItem), home, "Cancel in the picker did"
                 + " not put Home back");
+
+            // OK ON THE HOME ALREADY SET: nothing asked, and the setup left clean (the fixture's own write dirtied it)
+            javax.swing.JDialog again = anotherForHome(square);
+            java.lang.reflect.Field dirty = Reflect.field(AutonomySession.class, "dirty");
+            Components.onTheEventThread(() -> { dirty.setBoolean(session, false); return null; });
+            Components.press(Components.onTheEventThread(() -> Components.named(again, "home.ok",
+                AbstractButton.class)));
+            assertTrue(Components.waitFor(() -> !again.isShowing(), 10000), "OK left the picker open");
+            Components.settle();
+            assertNull(aQuestion(), "OK on the home already set asked");
+            assertFalse(panel.isDirty(), "OK on the home already set wrote it again");
 
             // USE CURRENT, THEN USE ACTIVE: each at once
             for (String train : new String[] {standing, driven}) pressForHome(anotherForHome(square), "home.use." + train,
@@ -2563,6 +2575,35 @@ public class testStationSettingsWindow
         assertTrue(Components.waitFor(() -> !support.Mouse.aTooltipShows(), 5000), "the station's tooltip stayed over"
             + " Station Settings");
         StationDoors.close(window);
+    }
+
+    /**
+     * Control+H with no locomotive in the database and none placed says so on the strip, naming the remedy, and still
+     * opens Station Settings, whose Home list then holds only None: no Another Locomotive... with nothing to offer.
+     *
+     * MUTATION: drop the `error.noLocs` line from `promptHomeFor`, or have `endWithAnother` add its row always, and
+     * this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheHomeKeyWithNoLocomotiveAnywhereSaysSoAndOpens() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() ->
+        {
+            session.setPointProperty(square, "home", null);
+            for (TileKey each : session.getReducer().getPoints().keySet()) session.placeLocomotive(each, null);
+            return null;
+        });
+
+        support.AskingWindows.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
+        {
+            javax.swing.JComboBox<?> list = homeList(homeKeyPressed(squareOn(square), "Station Settings", false));
+            assertEquals(Components.onTheEventThread(() -> Arrays.asList(list.getItemCount(), list.getItemAt(0))),
+                Arrays.asList(1, I18n.t("autosetup.ui.labelNone")), "Home offers more than None with no locomotive");
+            Object strip = Reflect.get(AutonomyEditorPanel.class, panel, "messageBanner");
+            assertEquals(Reflect.get(strip.getClass(), strip, "saying"), I18n.t("error.noLocs"), "Control+H did not say"
+                + " that no locomotive exists");
+        });
     }
 
     /**
