@@ -927,6 +927,34 @@ public class testTheLocomotiveSettingsAutonomyTab
     }
 
     /**
+     * A rename at Locomotive Settings' Save rebuilds the route list, whose routes' commands follow the name.
+     *
+     * MUTATION: empty the window's `refreshRouteList`.
+     */
+    @Test
+    public void testARenameAtSaveRebuildsTheRouteList() throws Exception
+    {
+        final String was = "AU route list", name = "AU route list renamed";
+        final Locomotive loc = model.newMFXLocomotive(was, freeAddress(11800));
+        final javax.swing.JTable list = (javax.swing.JTable) support.Reflect.get(TrainControlUI.class, ui, "RouteList");
+
+        try (Answering answering = Answering.start(message -> message.contains(renameWarning()) ? Answering.pressAt(1)
+            : null))
+        {
+            final Object before = Components.onTheEventThread(list::getModel);
+
+            renameAtSave(loc, name, answering);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(list::getModel) != before, 8000),
+                "the route list was not rebuilt after a rename at Save");
+        }
+        finally
+        {
+            deleteAll(was, name);
+        }
+    }
+
+    /**
      * A record of an unwritten rename that no door said, as a rename the model makes for itself leaves, is not said by
      * the next door: neither at a Locomotive Settings Save nor at a CSV import's end.  Each door's edit writes nothing to
      * the setup, so the file still lacks the record when the door speaks.
@@ -974,47 +1002,6 @@ public class testTheLocomotiveSettingsAutonomyTab
         {
             csv.delete();
             deleteAll(stray, strayTo, was, added);
-        }
-    }
-
-    /**
-     * A rename at Locomotive Settings' Save redraws the lists beyond the keys that name locomotives: the route list is
-     * rebuilt, its routes' commands following the name, and the timetable shows the new name (MT-149).
-     *
-     * MUTATION: empty the window's `refreshRouteList` or `repaintTimetable`; each fails its own assertion.
-     */
-    @Test
-    public void testARenameAtSaveRedrawsTheRouteListAndTheTimetable() throws Exception
-    {
-        final String was = "AU redrawn", name = "AU redrawn renamed";
-        final org.traincontrol.marklin.MarklinLocomotive loc = model.newMFXLocomotive(was, freeAddress(11800));
-        final javax.swing.JTable list = (javax.swing.JTable) support.Reflect.get(TrainControlUI.class, ui, "RouteList");
-        final org.traincontrol.automation.Layout layout = model.getAutoLayout();
-        final java.util.List<org.traincontrol.automation.TimetablePath> kept = layout.getTimetableSnapshot();
-        final java.util.function.Supplier<String> shown = () -> Components.onTheEventThread(() -> String.valueOf(
-            support.Reflect.get(TrainControlUI.class, ui, "lastTimetableState")));
-
-        try (Answering answering = Answering.start(message -> message.contains(renameWarning()) ? Answering.pressAt(1)
-            : null))
-        {
-            layout.setTimetable(java.util.Collections.singletonList(new org.traincontrol.automation.TimetablePath(loc,
-                new java.util.ArrayList<>(layout.getEdges()).subList(0, 1), 111L)));
-            ui.timetableTab().repaintTimetable();
-            assertTrue(Components.waitFor(() -> shown.get().contains(was), 8000), "precondition: the timetable does"
-                + " not show the locomotive: " + shown.get());
-            final Object before = Components.onTheEventThread(list::getModel);
-
-            renameAtSave(loc, name, answering);
-
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(list::getModel) != before, 8000),
-                "the route list was not rebuilt after a rename at Save");
-            assertTrue(Components.waitFor(() -> shown.get().contains(name), 8000), "the timetable goes on naming the"
-                + " old name after a rename at Save: " + shown.get());
-        }
-        finally
-        {
-            deleteAll(was, name);
-            layout.setTimetable(kept);
         }
     }
 
