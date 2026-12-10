@@ -81,9 +81,11 @@ public class testTheFeaturesHoldTheirWindow
     }
 
     /**
-     * Add Route opens the editor through the window, which keeps it as its one route editor, with itself as the parent.
+     * Add Route opens the editor through the window, which keeps it as its one route editor, with itself as the parent;
+     * the window is also the frame its features' dialogs hang off.
      *
-     * MUTATION: build the editor in the window's `openRouteEditor` without keeping it in `routeEditor`.
+     * MUTATION: build the editor in the window's `openRouteEditor` without keeping it in `routeEditor`; or have the
+     * window's `frame()` answer null.
      */
     @Test
     public void testTheRouteEditorOpensThroughTheWindow() throws Exception
@@ -100,6 +102,7 @@ public class testTheFeaturesHoldTheirWindow
             try
             {
                 assertSame(ui.routeEditor, editor, "the window keeps another route editor than the one showing");
+                assertSame(ui.frame(), ui, "the features' dialogs hang off another frame than the window");
                 assertSame(Reflect.get(RouteEditorWindow.class, editor, "parent"), ui,
                     "the editor's Main is not the window");
             }
