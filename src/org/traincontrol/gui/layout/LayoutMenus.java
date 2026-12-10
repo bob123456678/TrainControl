@@ -19,7 +19,7 @@ import org.traincontrol.gui.Preference;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -166,7 +166,7 @@ public final class LayoutMenus
      */
     private void sayCloseTheEditor()
     {
-        String why = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
+        String why = TooltipText.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
 
         for (Component child : ui.layoutMenu().getMenuComponents())
         {
@@ -184,7 +184,7 @@ public final class LayoutMenus
     /** Gives each item back what it said before the editor's reason, unless something has set its tooltip since. */
     private void takeBackTheEditorsReason()
     {
-        String why = AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
+        String why = TooltipText.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
 
         for (Component child : ui.layoutMenu().getMenuComponents())
         {
@@ -224,7 +224,7 @@ public final class LayoutMenus
 
             item.setEnabled(false);
 
-            item.setToolTipText(AutonomyEditorPanel.wrapped(why));
+            item.setToolTipText(TooltipText.wrapped(why));
 
             return false;
         }
@@ -275,7 +275,7 @@ public final class LayoutMenus
 
         final JCheckBoxMenuItem echo = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.echoCommands"));
 
-        echo.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("ui.main.toolbar.tooltip.echoCommands")));
+        echo.setToolTipText(TooltipText.wrapped(I18n.t("ui.main.toolbar.tooltip.echoCommands")));
 
         echo.setSelected(MarklinControlStation.DEBUG_SIMULATE_PACKETS);
         echo.setEnabled(false);
@@ -332,7 +332,7 @@ public final class LayoutMenus
     {
         String key = item.isEnabled() ? descriptionKey : whyKey;
 
-        item.setToolTipText(key == null ? null : AutonomyEditorPanel.wrappedIfLong(I18n.t(key)));
+        item.setToolTipText(key == null ? null : TooltipText.wrappedIfLong(I18n.t(key)));
     }
 
     /** Items are looked up, not counted, as everything above the headings moves. */
@@ -465,7 +465,7 @@ public final class LayoutMenus
             I18n.t("autolayout.ui.menuShowInactiveLabels"),
             Preference.INACTIVE_LABELS.flag(prefs));
 
-        show.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels")));
+        show.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels")));
 
         show.addActionListener(event ->
         {
@@ -480,7 +480,7 @@ public final class LayoutMenus
         ui.greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
 
         ui.greyStationLabelsMenuItem.setToolTipText(
-            AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.greyStationLabels")));
+            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.greyStationLabels")));
 
         ui.greyStationLabelsMenuItem.setSelected(TrainControlUI.stationLabelsAreGrey());
 
@@ -498,7 +498,7 @@ public final class LayoutMenus
         ui.restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
 
         ui.restrictionArrowsMenuItem.setToolTipText(
-            AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
+            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
 
         ui.restrictionArrowsMenuItem.setSelected(
             Preference.RESTRICTION_ARROWS.flag(prefs));
@@ -519,7 +519,7 @@ public final class LayoutMenus
         this.allowedDirectionsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.allowedDirections"));
 
         this.allowedDirectionsMenuItem.setToolTipText(
-            AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.allowedDirections")));
+            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.allowedDirections")));
 
         this.allowedDirectionsMenuItem.setSelected(TrainControlUI.diagramShowsAllowedDirections());
 
@@ -546,7 +546,7 @@ public final class LayoutMenus
             I18n.t("ui.main.toolbar.hideRightClickTips"),
             HoverTooltips.hidden());
 
-        hide.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.hideRightClickTips")));
+        hide.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.hideRightClickTips")));
 
         hide.addActionListener(event ->
             TrainControlUI.getPrefs().putBoolean(HoverTooltips.PREF, hide.isSelected()));
@@ -566,7 +566,7 @@ public final class LayoutMenus
         // One item, for the page on screen: a second one asking which page was rarely worth a menu line.
         JMenuItem active = new JMenuItem(I18n.t("layout.ui.menuExportActiveDiagram"));
 
-        active.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("layout.ui.tooltipExportActiveDiagram")));
+        active.setToolTipText(TooltipText.wrappedIfLong(I18n.t("layout.ui.tooltipExportActiveDiagram")));
 
         active.addActionListener(event -> exportDiagram(activeLayoutPage()));
 
@@ -761,7 +761,7 @@ public final class LayoutMenus
         {
             JMenuItem item = new JMenuItem(++number + ". " + recentLabel(path, shown));
 
-            item.setToolTipText(AutonomyEditorPanel.wrappedIfLong(path));
+            item.setToolTipText(TooltipText.wrappedIfLong(path));
 
             item.addActionListener(e -> openRecentLayout(path));
 

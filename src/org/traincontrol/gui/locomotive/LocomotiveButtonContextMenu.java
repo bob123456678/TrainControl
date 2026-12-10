@@ -7,6 +7,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.PopupMenuTrigger;
 import org.traincontrol.util.I18n;
 
@@ -77,7 +78,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     /** Shows on the item the key the window's shortcut table gives this row, display only. */
     private static void keyed(JMenuItem item, String row)
     {
-        TrainControlUI.showShortcut(item, TrainControlUI.KeyShortcuts.named(row).stroke());
+        ControlHints.showShortcut(item, TrainControlUI.KeyShortcuts.named(row).stroke());
     }
 
     final class RightClickMenu extends JPopupMenu

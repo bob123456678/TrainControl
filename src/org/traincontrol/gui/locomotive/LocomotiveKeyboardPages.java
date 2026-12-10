@@ -20,7 +20,8 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
@@ -202,9 +203,9 @@ public final class LocomotiveKeyboardPages
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No: this replaces a page of mappings
-                TrainControlUI.YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
             if (dialogResult == JOptionPane.YES_OPTION) pasteConfirmed();
         }
@@ -297,7 +298,7 @@ public final class LocomotiveKeyboardPages
     public JCheckBoxMenuItem installShowPageNumbersMenuItem()
     {
         JCheckBoxMenuItem item = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.showPageNumbers"));
-        item.setToolTipText(AutonomyEditorPanel.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.showPageNumbers")));
+        item.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.showPageNumbers")));
         item.addActionListener(event ->
         {
             TrainControlUI.getPrefs().putBoolean(TrainControlUI.SHOW_PAGE_NUMBERS, item.isSelected());
@@ -416,9 +417,9 @@ public final class LocomotiveKeyboardPages
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
                 null,
-                TrainControlUI.YES_NO_OPTS,
+                WrappingOptionPaneUI.YES_NO_OPTS,
                 // Default to No: a page's whole set of key mappings is destructive to lose to a stray Enter.
-                TrainControlUI.YES_NO_OPTS[1]
+                WrappingOptionPaneUI.YES_NO_OPTS[1]
             );
             if (dialogResult == JOptionPane.YES_OPTION) doClearCurrentPage();
         });

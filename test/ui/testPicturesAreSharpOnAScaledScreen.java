@@ -575,7 +575,7 @@ public class testPicturesAreSharpOnAScaledScreen
      * one big picture a title bar shrinks without smoothing; and the four windows whose designer code sets the single
      * picture ask for the list too.  On Java 8 it stays the one picture.
      *
-     * MUTATION: in `TrainControlUI.applyWindowIcon`, call `setIconImage` of the one picture on every Java.
+     * MUTATION: in `ApplicationLook.applyWindowIcon`, call `setIconImage` of the one picture on every Java.
      */
     @Test
     public void testTheWindowIconIsAListOfSmoothSizes() throws Exception

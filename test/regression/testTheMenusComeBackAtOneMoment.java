@@ -399,7 +399,7 @@ public class testTheMenusComeBackAtOneMoment
     }
 
     /**
-     * Whether text fits on one tooltip line, by the editor's own rule (`AutonomyEditorPanel.fitsOnOneLine`), so the
+     * Whether text fits on one tooltip line, by the editor's own rule (`TooltipText.fitsOnOneLine`), so the
      * claim and the wrapping cannot disagree.
      */
     private static boolean fitsOnALine(String text)
@@ -407,7 +407,7 @@ public class testTheMenusComeBackAtOneMoment
         try
         {
             java.lang.reflect.Method rule =
-                Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
+                Reflect.method(org.traincontrol.gui.util.TooltipText.class,
                     "fitsOnOneLine", String.class);
 
             return (Boolean) rule.invoke(null, text);

@@ -30,6 +30,7 @@ import org.traincontrol.automation.StandingRules.Cell;
 import org.traincontrol.automation.StandingRules.Limit;
 import org.traincontrol.automation.StandingRules.Row;
 import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.util.UiStyle;
@@ -304,7 +305,7 @@ final class StationMatrixPanel extends JPanel
 
     private String wrapAt(String text)
     {
-        return AutonomyEditorPanel.wrappedAt(text, StationWindowBase.wrapWithin(lineWidth));
+        return TooltipText.wrappedAt(text, StationWindowBase.wrapWithin(lineWidth));
     }
 
     private void heading(GridBagConstraints c, int x, JComponent part)
@@ -369,7 +370,7 @@ final class StationMatrixPanel extends JPanel
         {
             out.add(line(Answer.NO, I18n.t("autosetup.ui.stationAnswerNo")));
 
-            out.setToolTipText(AutonomyEditorPanel.wrapped(error == null ? title : title + ": " + error));
+            out.setToolTipText(TooltipText.wrapped(error == null ? title : title + ": " + error));
 
             tipOnChildren(out);
 
@@ -409,7 +410,7 @@ final class StationMatrixPanel extends JPanel
         boolean bySide = different.size() > 1 || sentences.size() > 1;
 
         out.setToolTipText(different.contains(Answer.SOME) ? conditions(title, cells, sideKey, bySide)
-            : AutonomyEditorPanel.wrapped(title + ": " + String.join("  ", bySide ? sideSentences(sideKey, cells) : sentences)));
+            : TooltipText.wrapped(title + ": " + String.join("  ", bySide ? sideSentences(sideKey, cells) : sentences)));
 
         tipOnChildren(out);
 

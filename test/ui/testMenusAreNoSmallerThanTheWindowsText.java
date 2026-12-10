@@ -10,6 +10,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import support.Display;
 import support.LanguageFit;
 import support.LayoutSandbox;
@@ -46,7 +47,7 @@ public class testMenusAreNoSmallerThanTheWindowsText
 
         System.setProperty("tc.dpi", "96");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
     }
 
     @AfterClass(alwaysRun = true)
@@ -72,7 +73,7 @@ public class testMenusAreNoSmallerThanTheWindowsText
     {
         for (String key : KEYS)
         {
-            assertTrue(UIManager.getFont(key).getSize() >= TrainControlUI.MENU_FONT_MIN,
+            assertTrue(UIManager.getFont(key).getSize() >= ApplicationLook.MENU_FONT_MIN,
                 key + " is " + UIManager.getFont(key).getSize() + ", smaller than the window's text at a scale of 1");
         }
     }
@@ -104,7 +105,7 @@ public class testMenusAreNoSmallerThanTheWindowsText
                     UIManager.put(key, new javax.swing.plaf.FontUIResource(was.get(key).deriveFont((float) size)));
                 }
 
-                Reflect.method(TrainControlUI.class, "enlargeTheMenus").invoke(null);
+                Reflect.method(ApplicationLook.class, "enlargeTheMenus").invoke(null);
 
                 for (String key : KEYS)
                 {

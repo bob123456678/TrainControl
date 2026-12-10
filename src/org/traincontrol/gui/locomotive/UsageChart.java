@@ -27,6 +27,7 @@ import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
@@ -43,7 +44,7 @@ public class UsageChart extends JFrame
     // Headless-guarded because a static initializer that throws leaves the class unusable for the process.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** What one period is, and what one bar is in it. */
@@ -112,7 +113,7 @@ public class UsageChart extends JFrame
         this.model = tcui.getModel();
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         chart.setName("usageChart.panel");
         summary.setName("usageChart.summary");

@@ -1,4 +1,4 @@
-package org.traincontrol.gui.layout;
+package org.traincontrol.gui.widgets;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

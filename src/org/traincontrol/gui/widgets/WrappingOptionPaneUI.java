@@ -13,6 +13,7 @@ import javax.swing.JComponent;
 import javax.swing.UIManager;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicHTML;
+import org.traincontrol.util.I18n;
 
 /**
  * Every popup's text wraps at {@link #CAP}, so no message, exception text or path makes a popup as wide as its longest
@@ -23,6 +24,16 @@ public final class WrappingOptionPaneUI
 {
     /** The widest a line of a popup's text may be, in pixels at 100%; it grows with the UI scale. */
     public static final int CAP = 440;
+
+    public static final Object[] YES_NO_OPTS = {
+        I18n.t("ui.yes"), // localized Yes
+        I18n.t("ui.no")   // localized No
+    };
+
+    public static final Object[] OK_CANCEL_OPTS = {
+        I18n.t("ui.ok"),
+        I18n.t("ui.cancel")
+    };
 
     public static ComponentUI createUI(JComponent pane)
     {

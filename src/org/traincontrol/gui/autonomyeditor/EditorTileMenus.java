@@ -10,6 +10,8 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -172,7 +174,7 @@ final class EditorTileMenus
             // the square being in it (FR-111), which a key opens too.
             JMenuItem settings = settingsItem(target);
 
-            if (!editor.menuOnly) TrainControlUI.showShortcut(settings, AutonomyEditorPanel.SETTINGS_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(settings, AutonomyEditorPanel.SETTINGS_KEY);
 
             menu.add(settings);
 
@@ -387,7 +389,7 @@ final class EditorTileMenus
                 () -> editor.applyLength(editor.squareTheLengthWouldGoOn(tile)));
 
             // OB-214: the item shows Control+E, where Control+E does it
-            if (!editor.menuOnly) TrainControlUI.showShortcut(lengthItem, AutonomyEditorPanel.LENGTH_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(lengthItem, AutonomyEditorPanel.LENGTH_KEY);
 
             menu.add(lengthItem);
         }
@@ -459,7 +461,7 @@ final class EditorTileMenus
         JMenuItem item = editor.item(I18n.f("layout.ui.menuPlaceLocomotive", name),
             () -> editor.placeLocomotive(target, name));
 
-        TrainControlUI.showShortcut(item, LayoutEditor.PASTE_KEY);
+        ControlHints.showShortcut(item, LayoutEditor.PASTE_KEY);
 
         return item;
     }
@@ -470,7 +472,7 @@ final class EditorTileMenus
         JMenuItem item = editor.item(I18n.f("layout.ui.menuRemoveLocomotive", standing),
             () -> editor.removeLocomotive(target));
 
-        TrainControlUI.showShortcut(item, LayoutEditor.DELETE_KEY);
+        ControlHints.showShortcut(item, LayoutEditor.DELETE_KEY);
 
         return item;
     }
@@ -595,11 +597,11 @@ final class EditorTileMenus
 
             // Its key (FR-086) in the editor only: the main window builds this menu with `setMenuOnly`, where Control+N
             // is the notes key.
-            if (!editor.menuOnly) TrainControlUI.showShortcut(name, AutonomyEditorPanel.STATION_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(name, AutonomyEditorPanel.STATION_KEY);
 
             // The only place on this menu that says a caption is a live readout of another square, not a name plate
-            name.setToolTipText(!inTheDrawnArea && !showsItself ? AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.captionOutsideTheDrawnArea"))
-                : AutonomyEditorPanel.wrapped(
+            name.setToolTipText(!inTheDrawnArea && !showsItself ? TooltipText.wrapped(I18n.t("autosetup.ui.captionOutsideTheDrawnArea"))
+                : TooltipText.wrapped(
                 showsItself ? I18n.t("autosetup.ui.tooltipStationShowsItself")
                     : !mine ? I18n.t("autosetup.ui.tooltipTextInTheWay")
                     : I18n.t("autosetup.ui.tooltipShowStationHere")));
@@ -674,7 +676,7 @@ final class EditorTileMenus
 
         JMenu menu = new JMenu(changeArrivedFromLabel(recorded));
 
-        menu.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintArrivedFrom")));
+        menu.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFrom")));
 
         ButtonGroup group = new ButtonGroup();
 
@@ -695,7 +697,7 @@ final class EditorTileMenus
             // Not in the group, and not enabled: it is a statement about the square, not a choice.
             gone.setEnabled(false);
 
-            gone.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
+            gone.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
 
             menu.add(gone);
         }
@@ -847,7 +849,7 @@ final class EditorTileMenus
 
         JMenu list = new JMenu(label);
 
-        list.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintFacing")));
+        list.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintFacing")));
 
         ButtonGroup group = new ButtonGroup();
 
@@ -904,7 +906,7 @@ final class EditorTileMenus
         JMenuItem item = new JMenuItem(label);
 
         item.setEnabled(false);
-        item.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t(reasonKey)));
+        item.setToolTipText(TooltipText.wrapped(I18n.t(reasonKey)));
 
         return item;
     }
@@ -966,7 +968,7 @@ final class EditorTileMenus
 
         JMenu menu = new JMenu(I18n.f("autosetup.ui.menuTailCrossedGroup", standing));
 
-        menu.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintTailCrossed")));
+        menu.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintTailCrossed")));
 
         ButtonGroup group = new ButtonGroup();
 

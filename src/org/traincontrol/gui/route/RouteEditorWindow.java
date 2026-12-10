@@ -58,11 +58,14 @@ import org.traincontrol.base.Route;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.layout.DiagramHighlights;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.DetailsArea;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.NodeAnd;
@@ -84,7 +87,7 @@ public class RouteEditorWindow extends JFrame
     // class unusable.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** What the editor asks of the main window (FR-259). */
@@ -111,7 +114,7 @@ public class RouteEditorWindow extends JFrame
     private Integer loadedId;
 
     private final JTextField nameField = new JTextField(24);
-    private final JTextField s88Field = AutonomyEditorPanel.digitsOnlyField(null, 6, 0);
+    private final JTextField s88Field = TypedText.digitsOnlyField(null, 6, 0);
     private final JComboBox<String> triggerBox = new JComboBox<>();
     private final JCheckBox enabledBox = new JCheckBox(I18n.t("route.ui.frameEnabled"));
 
@@ -225,7 +228,7 @@ public class RouteEditorWindow extends JFrame
             }
         });
 
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         // In words, not constants: CLEAR_THEN_OCCUPIED means nothing to somebody who has not read the code.
         for (Route.s88Triggers trigger : Route.s88Triggers.values()) triggerBox.addItem(triggerLabel(trigger));
@@ -517,7 +520,7 @@ public class RouteEditorWindow extends JFrame
         highlightButton.setFocusable(false);
 
         highlightButton.setToolTipText(
-            AutonomyEditorPanel.wrapped(I18n.t("route.ui.tooltipHighlightOnDiagram")));
+            TooltipText.wrapped(I18n.t("route.ui.tooltipHighlightOnDiagram")));
 
         buttonsOf(conditionSection).add(highlightButton);
 
@@ -696,7 +699,7 @@ public class RouteEditorWindow extends JFrame
             I18n.t("route.ui.confirmDiscardChanges"),
             I18n.t("route.ui.titleDiscardChanges"),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == 0;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0;
     }
     /** Ends a cell edit in either table as Enter would, so what it shows is in the route. */
     private void commitOpenEdits()
@@ -723,7 +726,7 @@ public class RouteEditorWindow extends JFrame
             I18n.t("route.ui.confirmDiscardChanges"),
             I18n.t("route.ui.titleDiscardChanges"),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]);
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
         if (answer == 0) dispose();
     }
@@ -1126,7 +1129,7 @@ public class RouteEditorWindow extends JFrame
     /** A cell editor that will only accept digits, refused as typed rather than at Save. */
     static TableCellEditor digitsOnly()
     {
-        return new DefaultCellEditor(AutonomyEditorPanel.digitsOnlyField(null, 0, 0));
+        return new DefaultCellEditor(TypedText.digitsOnlyField(null, 0, 0));
     }
 
     /** A cell editor offering exactly these values. */
@@ -2933,7 +2936,7 @@ public class RouteEditorWindow extends JFrame
     {
         return JOptionPane.showOptionDialog(this, question, I18n.t("route.ui.titleRouteMoved"),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[preselected]) == 0;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[preselected]) == 0;
     }
 
     /**

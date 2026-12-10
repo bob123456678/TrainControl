@@ -1038,7 +1038,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             int replace = JOptionPane.showOptionDialog(ui, I18n.f(question, name.trim()),
                 I18n.t("autosetup.ui.title"), JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE, null,
-                TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]);
+                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
             if (replace != 0) return;
         }
@@ -1515,7 +1515,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // No is the default; it goes back to the name prompt with the name still typed
             if (JOptionPane.showOptionDialog(ui, I18n.f("autosetup.ui.confirmReplaceConfiguration", name),
                 I18n.t(titleKey), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-                TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == 0)
+                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0)
             {
                 replacing = true;
                 break;
@@ -1622,7 +1622,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             I18n.f("autosetup.ui.confirmDeleteConfiguration", name),
             I18n.t("autosetup.ui.titleDeleteConfiguration"),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) != 0) return;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
 
         boolean wasRunning = name.equals(ui.getActiveDiagramConfiguration());
 

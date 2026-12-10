@@ -17,8 +17,10 @@ import javax.swing.UIManager;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -46,8 +48,8 @@ final class EditorPrompts
             JOptionPane.OK_CANCEL_OPTION);
         pane.setWantsInput(true);
         JTextField field = fieldOf(pane);
-        field.setDocument(AutonomyEditorPanel.digitsOnlyDocument(I18n.t(ANY)));
-        AutonomyEditorPanel.showAsIs(field, current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        field.setDocument(TypedText.digitsOnlyDocument(I18n.t(ANY), I18n.root(ANY)));
+        TypedText.showAsIs(field, current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
         pane.selectInitialValue();
         JDialog dialog = pane.createDialog(editor.owner(), UIManager.getString("OptionPane.inputDialogTitle"));
         dialog.setVisible(true);
@@ -195,7 +197,7 @@ final class EditorPrompts
 
         // Wrapped, because the message names a station and ran off the side of a dialog sized for
         // check boxes (OB-083).
-        panel.add(new javax.swing.JLabel(AutonomyEditorPanel.wrapped(
+        panel.add(new javax.swing.JLabel(TooltipText.wrapped(
             I18n.f("autosetup.ui.promptBlockedByPoints", editor.describeTile(station)))));
 
         panel.add(javax.swing.Box.createVerticalStrut(LayoutEditor.HEADING_GAP));
@@ -383,7 +385,7 @@ final class EditorPrompts
             I18n.f("autolayout.ui.confirmExcludingHome", broken, editor.describeTile(tile)),
             I18n.t("autosetup.ui.labelExcludedLocs"),
             JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
     }
 
     /**

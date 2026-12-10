@@ -9,7 +9,7 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
 import support.Reflect;
 
@@ -60,7 +60,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         Locale was = I18n.getLocale();
 
@@ -99,7 +99,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         assertNotEquals(I18n.t("swing.fileChooser.openTip"), "Open selected file", "precondition: TrainControl's words"
             + " for the tooltip are Swing's, so this cannot tell whose are on show");
@@ -122,7 +122,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         Locale was = I18n.getLocale();
 
@@ -166,7 +166,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         final javax.swing.JFileChooser[] made = new javax.swing.JFileChooser[1];
 
@@ -265,7 +265,7 @@ public class testSwingSpeaksOurLanguage
 
             if (!java.nio.file.Files.isRegularFile(link)) throw new SkipException("no Windows shortcut could be made here");
 
-            TrainControlUI.installLookAndFeel();
+            ApplicationLook.installLookAndFeel();
 
             final java.io.File[] landed = new java.io.File[1];
 
@@ -299,7 +299,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         final String here = new java.io.File("src").getAbsolutePath();
 
@@ -330,7 +330,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         java.lang.reflect.Field counted = Reflect.field(org.traincontrol.gui.widgets.QuickFileChooser.class, "asked");
 
@@ -375,7 +375,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         Class<?> quick = org.traincontrol.gui.widgets.QuickFileChooser.class;
 
@@ -455,7 +455,7 @@ public class testSwingSpeaksOurLanguage
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
 
-        TrainControlUI.installLookAndFeel();
+        ApplicationLook.installLookAndFeel();
 
         final java.io.File file = new java.io.File("build.xml").getAbsoluteFile();
 
@@ -560,10 +560,10 @@ public class testSwingSpeaksOurLanguage
         return null;
     }
 
-    /** TrainControlUI.swingSpeaksOurLanguage, which is the window's. */
+    /** ApplicationLook.swingSpeaksOurLanguage, which is the window's. */
     private static void speak() throws Exception
     {
-        Reflect.method(TrainControlUI.class, "swingSpeaksOurLanguage").invoke(null);
+        Reflect.method(ApplicationLook.class, "swingSpeaksOurLanguage").invoke(null);
     }
 
     /** Deletes a folder and everything in it. */

@@ -634,7 +634,7 @@ public class testMessageBundles
         assertTrue(offenders.isEmpty(),
             "these are plain yes/no confirmations built with showConfirmDialog, whose buttons come "
             + "from the look-and-feel and follow the SYSTEM language rather than the one the user "
-            + "chose.  Use showOptionDialog with TrainControlUI.YES_NO_OPTS - and remember it returns "
+            + "chose.  Use showOptionDialog with WrappingOptionPaneUI.YES_NO_OPTS - and remember it returns "
             + "an index, not YES_OPTION: " + offenders);
     }
 

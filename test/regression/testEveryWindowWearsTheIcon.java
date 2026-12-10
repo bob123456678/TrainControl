@@ -34,7 +34,7 @@ public class testEveryWindowWearsTheIcon
     {
         if (!java.awt.GraphicsEnvironment.isHeadless())
         {
-            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
         }
     }
     /** What makes a file a window. */
@@ -87,7 +87,7 @@ public class testEveryWindowWearsTheIcon
 
         assertTrue(naked.isEmpty(),
             "these windows never ask for the application's icon, so they open with Java's: " + naked
-            + ". One call - TrainControlUI.applyWindowIcon(window) - is all it takes, and the reason "
+            + ". One call - ApplicationLook.applyWindowIcon(window) - is all it takes, and the reason "
             + "this test exists is that four windows were missing it and nobody could see that from "
             + "the code");
     }

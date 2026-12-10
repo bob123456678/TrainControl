@@ -57,7 +57,7 @@ public class testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont
      * font set after it opened, once it is shown again, and not on hiding it.  The look and feel's fonts are Dialog and
      * DialogInput here, as Windows' own are Segoe UI.
      *
-     * MUTATION: in `TrainControlUI.installLookAndFeel`, leave out `FallbackFonts.install()`, and the window keeps its
+     * MUTATION: in `ApplicationLook.installLookAndFeel`, leave out `FallbackFonts.install()`, and the window keeps its
      * written-in fonts (so it does without `if (asked) install()` in `assumeInstalled`, the hook never being added on
      * Windows); in `FallbackFonts.install`, leave out `c.isShowing()`, and hiding the window walks it; walk only on
      * `COMPONENT_ADDED`, and the window shown again keeps the Tahoma.

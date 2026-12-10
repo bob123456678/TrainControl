@@ -25,6 +25,7 @@ import org.traincontrol.base.RemoteDeviceCollection;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 
@@ -40,8 +41,8 @@ public final class AskingWindows
     public static final String ANY_MESSAGE = "(any)";
 
     /** The Yes and No of the program's own questions. */
-    public static final String YES = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
-    public static final String NO = String.valueOf(TrainControlUI.YES_NO_OPTS[1]);
+    public static final String YES = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
+    public static final String NO = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
 
     /** A simulated railway in its window, over a sandbox: what a class's claims stand on. */
     public static final class Railway

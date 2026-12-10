@@ -22,6 +22,7 @@ import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
 import support.AskingWindows;
 import support.Components;
@@ -442,7 +443,7 @@ public class testRightClickMenuTipsCanBeHidden
         {
             Components.onTheEventThread(() ->
             {
-                TrainControlUI.showShortcut(keyed, javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_1,
+                ControlHints.showShortcut(keyed, javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_1,
                     java.awt.event.InputEvent.CTRL_DOWN_MASK));
 
                 menu.add(keyed);
@@ -832,7 +833,7 @@ public class testRightClickMenuTipsCanBeHidden
     /** A window with one button that opens a pop-up of four items, on a right-click or on a left-click as asked. */
     private static javax.swing.JButton standIn(boolean onRightClick, javax.swing.JFrame[] frame) throws Exception
     {
-        org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+        org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
 
         javax.swing.JButton button = new javax.swing.JButton("stand-in");
 

@@ -3,10 +3,9 @@ package org.traincontrol.gui.widgets;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.ToolTipManager;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import org.traincontrol.gui.util.TooltipText;
 
 /**
  * The "there is a reason, hover me" mark, for any window: an image rather than a character, as U+24D8 has no glyph in
@@ -32,7 +31,7 @@ public final class InfoMark
 
     private static ImageIcon load()
     {
-        java.net.URL url = TrainControlUI.class.getResource("resources/info.gif");
+        java.net.URL url = InfoMark.class.getResource("/org/traincontrol/gui/resources/info.gif");
         if (url == null) return null;
 
         try
@@ -92,7 +91,7 @@ public final class InfoMark
     {
         final JLabel mark = new JLabel(ICON);
 
-        mark.setToolTipText(AutonomyEditorPanel.wrapped(text));
+        mark.setToolTipText(TooltipText.wrapped(text));
 
         // A window closed under the pointer sends no exit
         mark.addHierarchyListener(e -> { if (!mark.isShowing()) leave(mark); });

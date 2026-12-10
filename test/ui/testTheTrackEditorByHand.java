@@ -32,6 +32,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
@@ -806,7 +807,7 @@ public class testTheTrackEditorByHand
         given("321", field ->
         {
             pressIn(field, "MM2");
-            pressIn(field, TrainControlUI.OK_CANCEL_OPTS[0]);
+            pressIn(field, WrappingOptionPaneUI.OK_CANCEL_OPTS[0]);
         });
         assertEquals(refusalAnswered(), I18n.t("layout.ui.editAddress") + "|" + javax.swing.JOptionPane.WARNING_MESSAGE
             + "|" + I18n.f("layout.ui.addressOutOfRange", 321, "MM2", 320), "the refusal");

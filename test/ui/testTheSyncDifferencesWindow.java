@@ -35,6 +35,7 @@ import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.locomotive.SyncDifferencesWindow;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -432,7 +433,7 @@ public class testTheSyncDifferencesWindow
             JDialog[] asking = new JDialog[1];
             SwingUtilities.invokeAndWait(() ->
             {
-                TrainControlUI.installLookAndFeel();
+                ApplicationLook.installLookAndFeel();
                 asking[0] = new JDialog(ui, "asking");
                 asking[0].setVisible(true);
             });

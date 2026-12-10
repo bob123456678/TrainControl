@@ -37,6 +37,8 @@ import javax.swing.event.PopupMenuListener;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.util.I18n;
 
@@ -50,7 +52,7 @@ abstract class StationWindowBase extends JDialog
     // A static block, not the constructor: JDialog's constructor creates the root pane before any constructor body here.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** The margin round the content: the route editor's. */
@@ -103,7 +105,7 @@ abstract class StationWindowBase extends JDialog
 
         this.editor = editor;
 
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
@@ -348,7 +350,7 @@ abstract class StationWindowBase extends JDialog
     /** Names the stations picked together in the green banner at the top, `tip` on hover; null takes it down. */
     final void sayWhichArePicked(String said, String tip)
     {
-        picked.setText(said == null ? "" : AutonomyEditorPanel.wrappedAt(said, stripWrapsAt));
+        picked.setText(said == null ? "" : TooltipText.wrappedAt(said, stripWrapsAt));
         picked.setToolTipText(tip);
 
         if (picked.isVisible() != (said != null))
@@ -363,7 +365,7 @@ abstract class StationWindowBase extends JDialog
     {
         String shown = held != null ? held : note;
 
-        strip.setText(shown == null ? "" : AutonomyEditorPanel.wrappedAt(shown, stripWrapsAt));
+        strip.setText(shown == null ? "" : TooltipText.wrappedAt(shown, stripWrapsAt));
 
         if (strip.isVisible() != (shown != null))
         {

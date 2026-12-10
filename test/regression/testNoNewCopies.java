@@ -41,6 +41,7 @@ public class testNoNewCopies
 
     /** Each group: the classes holding its copies with how many each, and the tokens of its longest copy. */
     private static final String[] GROUPS = {
+        "ApplicationLook:2 (209)",
         "AutonomyBuilder:1,AutonomyChecks:1 (75)",
         "AutonomyCompanionStore:2 (65)",
         "AutonomyCompanionStore:2 (64)",
@@ -71,7 +72,6 @@ public class testNoNewCopies
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
         "TileGraph:1,TileSelection:1 (72)",
-        "TrainControlUI:2 (209)",
         "TrainControlUI:5 (193)", // the form-accessor runs the gui collaborators read through, lately AutonomyLifecycle
         "TrainControlUI:2 (81)",
         "TrainControlUI:3 (107)",

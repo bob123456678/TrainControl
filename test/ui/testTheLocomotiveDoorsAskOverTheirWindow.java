@@ -32,6 +32,7 @@ import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
@@ -846,8 +847,8 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testDeleteAsksOverTheWindowItWasPressedIn() throws Exception
     {
-        String no = String.valueOf(TrainControlUI.YES_NO_OPTS[1]);
-        String yes = String.valueOf(TrainControlUI.YES_NO_OPTS[0]);
+        String no = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
+        String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
 
         for (Window window : new Window[] {page, database, ui})
         {

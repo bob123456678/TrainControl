@@ -23,6 +23,7 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -2057,7 +2058,7 @@ public class testATrainDragsFromStationToStation
     private static void cancelTheEditor() throws Exception
     {
         try (Answering answering = Answering.start(
-            message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+            message -> Answering.press(String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
         {
             final java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
 

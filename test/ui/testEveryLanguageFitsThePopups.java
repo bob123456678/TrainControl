@@ -59,7 +59,7 @@ public class testEveryLanguageFitsThePopups
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+        org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
         railway = LanguageFit.Railway.open("live-snapshot");
         files = java.nio.file.Files.createTempDirectory("fit-popups").toFile();
     }
