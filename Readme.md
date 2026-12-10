@@ -470,6 +470,10 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - Ctrl+H over a station in the autonomy editor now opens its `Station Settings` with `Home locomotive` open; its `Another Locomotive...` row opens a list of all your locomotives with `Find`.
+    - Bug Fixes
+        - Automation API
+            - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
+            - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

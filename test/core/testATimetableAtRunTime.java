@@ -419,4 +419,218 @@ public class testATimetableAtRunTime
         // Once its journey is over: a train deleted while its journey is set up is another case, not this claim's.
         deleteDuringTheRun(railway, gone, () -> LOGGED.contains(I18n.f("autolayout.infoTimetablePathFinished")));
     }
+
+    /**
+     * A program deletes a train just as its entry's journey is set up (OB-581): that journey ends without an error, the
+     * next entry runs, and the run ends itself as finished.  The deletion is exact: a hook on the milestones map makes
+     * it from another thread, as a program would, the moment the journey records its start.
+     *
+     * MUTATION: drop the stamp where `Layout.executePathInternal` finds its claim taken by a deletion and this fails:
+     * the next entry waits forever for the deleted train's entry to start.
+     */
+    @Test(timeOut = 150000)
+    public void testAJourneyEndsQuietlyWhenItsTrainIsDeletedAsItIsSetUp() throws Exception
+    {
+        Locomotive gone = scenario.newTrain("Deleted in setup", 2313);
+        String middle = middle();
+
+        Layout railway = saved(entry(gone.getName(), 0, "BranchPlatform", fromTheBranch()),
+            entry(train.getName(), 0, "WestEnd", middle));
+        assertEquals(railway.getTimetable().size(), 2, "the timetable did not load: " + LOGGED);
+
+        railway.getPoint("WestEnd").setLocomotive(train);
+        railway.getPoint("BranchPlatform").setLocomotive(gone);
+
+        java.util.concurrent.atomic.AtomicBoolean deletedInside = deleteAsItsJourneyStarts(railway, gone);
+
+        boolean finished;
+        try
+        {
+            finished = railway.executeTimetable();
+        }
+        finally
+        {
+            railway.stopLocomotives();
+        }
+
+        assertTrue(deletedInside.get(), "precondition: the train was not deleted inside its journey's setup");
+        assertFalse(LOGGED.contains(I18n.f("autolayout.errorRunStoppedByFailure", gone.getName())),
+            "the deleted train's journey failed part way: " + LOGGED);
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoLocomotiveStarted", gone.getName())),
+            "the deleted train set off: " + LOGGED);
+        assertTrue(finished, "the timetable stopped: " + railway.whyTheTimetableStopped() + " " + LOGGED);
+        assertFalse(railway.isRunning(), "the timetable did not finish");
+        assertEquals(railway.getLocomotiveLocation(train).getName(), middle, "the next entry did not run: " + LOGGED);
+        nothingKeptFor(railway, gone);
+    }
+
+    /**
+     * The same deletion under autonomy (OB-581, every send): autonomy goes on for the others, the deleted train never
+     * sets off, and a Graceful Stop ends the run with nothing kept for it.
+     *
+     * MUTATION: skip the deleted train's quiet end in `Layout.executePathInternal` for all but timetable entries
+     * (`... == null && ttp != null`) and this fails: the deleted train sets off.
+     */
+    @Test(timeOut = 150000)
+    public void testAutonomyGoesOnWhenATrainIsDeletedAsItIsSetUp() throws Exception
+    {
+        Locomotive gone = scenario.newTrain("Deleted in autonomy", 2315);
+        Layout railway = saved();
+        railway.getPoint("BranchPlatform").setLocomotive(gone);
+
+        java.util.concurrent.atomic.AtomicBoolean deletedInside = deleteAsItsJourneyStarts(railway, gone);
+        railway.setLocomotivesToRun(java.util.Arrays.asList(gone));
+
+        try
+        {
+            railway.runLocomotives();
+            assertTrue(support.Components.waitFor(deletedInside::get, 60000), "precondition: never deleted " + LOGGED);
+
+            // The failure line comes within moments if it comes at all.
+            support.Components.waitFor(() -> LOGGED.contains(
+                I18n.f("autolayout.errorRunStoppedByFailure", gone.getName())), 5000);
+            assertFalse(LOGGED.contains(I18n.f("autolayout.errorRunStoppedByFailure", gone.getName())),
+                "autonomy stopped by the failure: " + LOGGED);
+            assertTrue(railway.isAutoRunning(), "autonomy is no longer running: " + LOGGED);
+        }
+        finally
+        {
+            railway.stopLocomotives();
+        }
+
+        assertTrue(support.Components.waitFor(() -> !railway.isRunning(), 90000), "the run never ended " + LOGGED);
+        assertFalse(LOGGED.contains(I18n.f("autolayout.infoLocomotiveStarted", gone.getName())),
+            "the deleted train set off: " + LOGGED);
+        nothingKeptFor(railway, gone);
+    }
+
+    /**
+     * A program deletes a train while its route is locked and a Stop overtakes the journey (OB-589): the route is given
+     * back unrun, and the deleted train is not stood back on its square.  Raced, so tried ten times.
+     *
+     * MUTATION: drop the `takingPath` check in `Layout.standBack` and this fails: the deleted train stands at
+     * BranchPlatform again.
+     */
+    @Test(timeOut = 240000)
+    public void testADeletedTrainIsNotStoodBackWhenAStopOvertakesItsRoute() throws Exception
+    {
+        int leftStanding = 0;
+        StringBuilder where = new StringBuilder();
+
+        for (int round = 0; round < 10; round++)
+        {
+            aFreshSetup();
+            Locomotive gone = scenario.newTrain("Deleted and stopped " + round, 2320 + round);
+            Layout railway = saved(entry(gone.getName(), 0, "BranchPlatform", fromTheBranch()));
+            railway.getPoint("BranchPlatform").setLocomotive(gone);
+            final java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+            final Thread[] program = new Thread[1];
+
+            // As the route is locked: the deletion queues on the railway's monitor, then the Stop is ordered.
+            List<Edge> hooked = new ArrayList<Edge>(railway.getTimetable().get(0).getPath())
+            {
+                @Override
+                public java.util.Iterator<Edge> iterator()
+                {
+                    if (calledFrom("configureAndLockPath") && once.compareAndSet(false, true))
+                    {
+                        program[0] = new Thread(() -> railway.locDeleted(gone));
+                        program[0].start();
+
+                        long until = System.currentTimeMillis() + 5000;
+                        while (program[0].getState() != Thread.State.BLOCKED && System.currentTimeMillis() < until)
+                        {
+                            Thread.yield();
+                        }
+
+                        railway.stopEveryTrainWhereItIs();
+                    }
+
+                    return super.iterator();
+                }
+            };
+
+            boolean result = railway.executePath(hooked, gone, gone.getPreferredSpeed(), null);
+            assertNotNull(program[0], "precondition: the hook never ran " + LOGGED);
+            program[0].join(10000);
+
+            Point standing = railway.getLocomotiveLocation(gone);
+            if (standing != null)
+            {
+                leftStanding++;
+                where.append(" round ").append(round).append(": at ").append(standing.getName())
+                    .append(" result ").append(result).append(';');
+            }
+        }
+
+        LOGGED.add("left standing " + leftStanding + " of 10:" + where);
+        assertEquals(leftStanding, 0, "a deleted train was put back on a square:" + where + " " + LOGGED);
+    }
+
+    /** Whether the first frame outside this class, Thread and java.util is `method`. */
+    private static boolean calledFrom(String method)
+    {
+        for (StackTraceElement f : Thread.currentThread().getStackTrace())
+        {
+            String c = f.getClassName();
+            if (!c.startsWith(testATimetableAtRunTime.class.getName()) && !c.equals("java.lang.Thread")
+                && !c.startsWith("java.util.")) return method.equals(f.getMethodName());
+        }
+
+        return false;
+    }
+
+    /** Nothing kept for a deleted train: no track held, no square naming it, which a save could not load. */
+    private static void nothingKeptFor(Layout railway, Locomotive gone)
+    {
+        for (Edge e : railway.getEdges()) assertFalse(e.isLockHeld(null), "track is still held: " + e.getName());
+        for (Point p : railway.getPoints())
+        {
+            assertNotEquals(p.getCurrentLocomotive(), gone, "the deleted train still stands at " + p.getName()
+                + " " + LOGGED);
+        }
+    }
+
+    /**
+     * Has a program delete `gone` from another thread when its journey puts its first milestone, and waits for it; true
+     * once that deletion finished inside the put.
+     */
+    private static java.util.concurrent.atomic.AtomicBoolean deleteAsItsJourneyStarts(Layout railway, Locomotive gone)
+        throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean deletedInside = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+        java.lang.reflect.Field milestones = Layout.class.getDeclaredField("locomotiveMilestones");
+        milestones.setAccessible(true);
+
+        milestones.set(railway, new java.util.concurrent.ConcurrentHashMap<Locomotive, List<Point>>()
+        {
+            @Override
+            public List<Point> put(Locomotive loc, List<Point> reached)
+            {
+                List<Point> before = super.put(loc, reached);
+
+                if (gone.equals(loc) && once.compareAndSet(false, true))
+                {
+                    Thread program = new Thread(() -> railway.locDeleted(gone));
+                    program.start();
+
+                    try
+                    {
+                        program.join(10000);
+                    }
+                    catch (InterruptedException e)
+                    {
+                        Thread.currentThread().interrupt();
+                    }
+
+                    deletedInside.set(!program.isAlive());
+                }
+
+                return before;
+            }
+        });
+
+        return deletedInside;
+    }
 }
