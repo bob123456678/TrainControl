@@ -364,7 +364,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private static final int NUM_KEYBOARDS = AccessoryKeyboard.PAGES;
     
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
-    // Package-private for `LocomotiveActions.findSimilarLocs` (event-thread reads); a plain field, no lock.
+    // Event thread only; a plain field, no lock.
     private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
     // Keyboard colors
@@ -404,7 +404,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Graph viewer instance
     
     // The active locomotive
-    // Package-private for `LocomotiveActions.deleteLoc`, which clears it on the event thread; a plain field, no lock
+    // Event thread only; a plain field, no lock.
     private Locomotive activeLoc;
     
     // The active locomotive button
@@ -420,7 +420,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final HashMap<JButton, JSlider> sliderMapping;
     private final HashMap<JSlider, JButton> rSliderMapping;
     private final JButton[] letterKeys;
-    // Package-private for `LocomotiveActions.deleteLoc`, which walks every page on the event thread to unmap a deleted locomotive; no lock
+    // Event thread only; a plain field, no lock.
     private final List<HashMap<JButton, Locomotive>> locMapping;
     private final HashMap<JToggleButton, Integer> functionMapping;
     private final HashMap<Integer, JToggleButton> rFunctionMapping;
@@ -433,7 +433,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private JCheckBox showCountsBox;
     
     // Custom labels for mapping pages
-    // Package-private for `LocomotiveActions.findSimilarLocs`, which reads it on the event thread to name the pages; no lock
+    // Event thread only; a plain field, no lock.
     private Map<Integer, String> pageNames;
 
     private LayoutGrid trainGrid;
@@ -2849,7 +2849,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Unmeasured track a run could release: `Layout.unmeasuredTrackThatCouldBeReleased`, not `squaresNeedingALength`.
+     * The one question the Atomic Routes checkbox and gate ask; not `squaresNeedingALength`: it flags harmless track.
      */
     private List<String> unmeasuredTrackAutonomyRunsOver()
     {
@@ -3399,7 +3399,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.coveredTrackView.blockedRoutesAt(square);
     }
 
-    /** Whether a standing train is lying across this square of {@code page}, so the diagram can mark it. */
+    /**
+     * Whether a standing train is lying across this square, so the diagram can mark it.
+     *
+     * @param page the page the tile is drawn on
+     * @param x the column
+     * @param y the row
+     * @return true when covered
+     */
     private boolean isTrackCovered(String page, int x, int y)
     {
         return page != null && this.coveredTrackView.isTrackCovered(new TileGraph.TileKey(page, x, y));
@@ -13515,8 +13522,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_OnButtonActionPerformed
 
     /**
-     * Says why a sync failed (`reason`, or else the model's last error; the log has the detail), on the window that
-     * asked, and offers Retry, which runs `retry`.
+     * Says on `c` why a sync failed (`reason`, else the model's last error; the log has more); Retry runs `retry`.
      */
     private void offerSyncRetry(Component c, String reason, Runnable retry)
     {
@@ -17630,8 +17636,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Sorts the cards when the locomotive commands tab is OPENED (FR-126), not from a card's pause button, which leaves
-     * them where the user is pointing.
+     * Sorts the cards as the locomotive commands tab opens (FR-126); a card's pause leaves them under the pointer.
      */
     private void sortTheCommandsTabIfShown()
     {
@@ -18854,7 +18859,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }    
     
     /**
-     * Repaints the track diagram; {@code showTab} focuses the layout tab, {@code useCache} shows the cached layout.
+     * Repaints the track diagram
+     * @param showTab - do we focus the layout tab?
+     * @param useCache - display cached version of the layout?
      */
     private synchronized void repaintLayout(boolean showTab, boolean useCache)
     {    
