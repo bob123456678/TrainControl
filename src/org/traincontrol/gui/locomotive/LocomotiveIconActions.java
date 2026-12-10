@@ -304,9 +304,7 @@ public final class LocomotiveIconActions
 
             crop.setToolTipText(I18n.t("loc.ui.tooltip.cropCheckbox"));
 
-            // Under the file name, not in the accessory panel.  SOUTH, and the constraint is the whole of it: a
-            // JFileChooser's BorderLayout CENTER holds the entire browser, so `fc.add(row)` with no constraint replaced
-            // it.
+            // SOUTH, under the file name: the chooser's CENTER is the whole browser, and a bare `fc.add(row)` replaced it
             JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             row.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 2));
             row.add(crop);
