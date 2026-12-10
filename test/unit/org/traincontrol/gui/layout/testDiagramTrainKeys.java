@@ -74,4 +74,16 @@ public class testDiagramTrainKeys
         assertEquals(keys.lastSeenDirection().get("Keys cut"), Boolean.TRUE, "a direction written was not kept");
         assertSame(keys.lastSeenDirection(), get(keys, "lastSeenDirection"));
     }
+
+    /**
+     * The station's direction listener writes the map while the event thread reads it, so it stays concurrent.
+     *
+     * MUTATION: make `lastSeenDirection` a `HashMap`.
+     */
+    @Test
+    public void testTheDirectionsAreAConcurrentMap()
+    {
+        assertTrue(new DiagramTrainKeys(null).lastSeenDirection() instanceof java.util.concurrent.ConcurrentMap,
+            "the directions are written from the station's thread and read on the event thread, in a map that is not concurrent");
+    }
 }

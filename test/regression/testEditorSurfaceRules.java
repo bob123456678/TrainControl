@@ -536,8 +536,8 @@ public class testEditorSurfaceRules
      * Every door that runs a route asks whether it is already running: the check sits inside `executeRoute` (the GUARD,
      * OB-057); the button graying is only the AFFORDANCE, and the play-button branch must NOT ask again.
      *
-     * MUTATION: moving the check back into the play-button branch fails both halves; putting `routesExecuting` into
-     * `RouteListMouseClicked` fails the last one.
+     * MUTATION: moving the check back into the play-button branch fails both halves; putting `routesExecuting` or
+     * `isRouteExecuting(` into `RouteListMouseClicked` fails the last one.
      */
     @Test
     public void testEveryDoorThatRunsARouteAsksIfItIsAlreadyRunning() throws Exception
@@ -560,7 +560,7 @@ public class testEditorSurfaceRules
         // NOT VACUOUS WHEN THE HANDLER MOVES: this is a NetBeans `//GEN-FIRST` method that gets regenerated, and an
         // empty string contains nothing; `SourceOf.declaration` fails loudly wherever the handler has gone.
 
-        assertFalse(door.contains("routesExecuting"),
+        assertFalse(door.contains("routesExecuting") || door.contains("isRouteExecuting("),
             "the route row's own click handler asks whether the route is already running instead of "
             + "leaving it to executeRoute.  One door asking for itself is how the other two came to "
             + "be missing it.  Body: " + door);
@@ -569,7 +569,7 @@ public class testEditorSurfaceRules
         // it must not take the question back, or the door asks for itself while the panel's copy stays clean.
         String handler = codeOf("private void RouteListMouseClicked(java.awt.event.MouseEvent evt)");
 
-        assertFalse(handler.contains("routesExecuting"),
+        assertFalse(handler.contains("routesExecuting") || handler.contains("isRouteExecuting("),
             "the window's own route-row click handler asks whether the route is already running instead of handing the "
             + "click to the route list and leaving the question to executeRoute.  Body: " + handler);
     }
