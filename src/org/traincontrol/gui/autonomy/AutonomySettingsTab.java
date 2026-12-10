@@ -90,7 +90,7 @@ public final class AutonomySettingsTab
                         // Push back into the model
                         this.ui.getModel().getAutoLayout().setActivateRouteIDs(activateRouteIDs);
                         this.ui.getModel().applyAutonomyRouteActivations();
-                        this.ui.routeListPanel.refreshRouteList();
+                        this.ui.routeListPanel().refreshRouteList();
                     }
                 }
             });
