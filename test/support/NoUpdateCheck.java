@@ -3,6 +3,7 @@ package support;
 import org.testng.ISuite;
 import org.testng.ISuiteListener;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.Util;
 
 /**
@@ -20,7 +21,8 @@ public class NoUpdateCheck implements ISuiteListener
     @Override
     public void onStart(ISuite suite)
     {
-        switchOff(TrainControlUI.CHECK_FOR_UPDATES, "the update check");
+        // Preference's key, not TrainControlUI's copy: reading that field would start the window class, look and all.
+        switchOff(Preference.CHECK_FOR_UPDATES.key, "the update check");
     }
 
     /** Sets `key` false in the run's own node of the window's preferences; false, doing nothing, when there is none. */
