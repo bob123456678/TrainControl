@@ -99,6 +99,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     public static final boolean IS_PRE_RELEASE = true;
 
+    /** What a sync answers when an open editor refused it, having said so. */
+    public static final int SYNC_REFUSED = -3;
+
     /**
      * When the running code was built, for a pre-release: the jar's timestamp, or the class file's from an IDE build
      * directory.  Best-effort and quiet about failing: a version string is not worth an exception.
@@ -2063,7 +2066,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 this.lastSyncError = I18n.t("loc.syncCanceled");
                 this.logf("loc.syncCanceled");
-                return TrainControlUI.SYNC_REFUSED;
+                return SYNC_REFUSED;
             }
             this.lastSyncError = describe(e);
 

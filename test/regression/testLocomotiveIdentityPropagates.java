@@ -685,7 +685,7 @@ public class testLocomotiveIdentityPropagates
 
         doors.add(withoutComments(SourceOf.declaration("    boolean writeNameAndAddress(Component source, Locomotive l,")));
         doors.add(withoutComments(SourceOf.declaration(
-            "static String renamed(TrainControlUI ui, Component c, RenameProposals.Row r)")));
+            "static String renamed(Main ui, Component c, RenameProposals.Row r)")));
 
         int counted = 0;
 
@@ -696,7 +696,7 @@ public class testLocomotiveIdentityPropagates
         // The CSV import renames in `apply`; its door, after `apply`, is where the follow-up the other doors do must be
         String csvApply = withoutComments(SourceOf.declaration(
             "    public Result apply(ViewListener model, Plan plan, Map<Row, Choice> choices)"));
-        String csvDoor = withoutComments(SourceOf.declaration("    public static void open(TrainControlUI ui, Component source)"));
+        String csvDoor = withoutComments(SourceOf.declaration("    public static void open(Main ui, Component source)"));
 
         assertTrue(csvApply.contains("model.renameLoc("), "the CSV import's Merge and Replace are no longer the third renameLoc call");
 

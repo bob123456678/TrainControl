@@ -6238,7 +6238,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Whether a typed train length is one the railway takes: 1 to the locomotive menu's maximum. */
     public static boolean acceptsATrainLength(int units)
     {
-        return units >= 1 && units <= TrainControlUI.ROUTE_TRAIN_LENGTH_MAX;
+        return units >= 1 && units <= AutonomySession.ROUTE_TRAIN_LENGTH_MAX;
     }
 
     /**

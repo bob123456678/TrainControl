@@ -20,7 +20,6 @@ import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -30,12 +29,12 @@ import org.traincontrol.util.I18n;
  */
 public class LocomotiveStats extends javax.swing.JPanel
 {
-    TrainControlUI tcui;
+    UsageChart.Main tcui;
     
     /**
      * Creates new form LocomotiveStats
      */
-    public LocomotiveStats(TrainControlUI tcui)
+    public LocomotiveStats(UsageChart.Main tcui)
     {
         initComponents();
         this.tcui = tcui;
@@ -450,7 +449,7 @@ public class LocomotiveStats extends javax.swing.JPanel
                     try
                     {
                         Files.write(Paths.get(f.getPath()), data.trim().getBytes(StandardCharsets.UTF_8));
-                        TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, f.getParent());
+                        Preference.node().put(Preference.LAST_USED_FOLDER.key, f.getParent());
                         break;
                     }
                     catch (IOException e)

@@ -175,7 +175,7 @@ leg runs over is ordinary track and stays in its piece.
 **The bulk doors on Bulk Tools.**
 - **Mass Assign Train Lengths (N missing)** (FR-094) walks every train autonomy would run that has no length, writing
   each answer to the locomotive itself, so Cancel in the editor does not take it back, and the prompt says so. A length
-  is 1 to 40, the one limit both train-length lists read (`TrainControlUI.ROUTE_TRAIN_LENGTH_MAX`; OB-294). **It is
+  is 1 to 40, the one limit both train-length lists read (`AutonomySession.ROUTE_TRAIN_LENGTH_MAX`; OB-294). **It is
   never grayed, and its label counts the trains missing a length** (MT-533; Adam: *"This option should never be greyed out completely (show the number of missing
   trains in parens)"*); with none missing it goes through every train with the length it has, which Skip keeps. Train
   lengths and station maxima are named apart: *Locomotive* and *Station* in the labels.

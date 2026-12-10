@@ -178,7 +178,7 @@ public class testManualSync
      * Renames the autonomy setup cannot take reject the whole sync before anything is taken (OB-537): no rename, no
      * other answer, no Keep forgotten, and the table's Cancel is answered; with nothing to rename it is not asked.
      *
-     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; and this fails.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesLocomotiveEdits` line; and this fails.
      */
     @Test
     public void testRenamesTheSetupCannotTakeRejectTheSync()
@@ -313,7 +313,7 @@ public class testManualSync
             if (changed.equals("readdressed")) result.readdressed.add("A");
             if (changed.equals("renamed")) result.renamed.add("B");
             result.added = 1;
-            ManualSync.imported(ui, result);
+            ManualSync.imported(ui.getModel(), ui::greyWhatARunRefuses, result);
             said.add(changed + " " + ui.unsettled + " " + ui.greyed);
         }
 
@@ -450,7 +450,7 @@ public class testManualSync
         }
 
         @Override
-        public boolean setupTakesTheRenames(Component c)
+        public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
         {
             this.setupAsked++;
             return !this.setupRefuses;
@@ -464,6 +464,61 @@ public class testManualSync
             if (outcome.equals("loc.renameApplied")) this.byName.put(r.stationName, this.byName.remove(r.loco
                 .getName()));
             return outcome;
+        }
+
+        /** Nothing to forget: no autonomy setup here. */
+        @Override
+        public void forgetUnrepaired()
+        {
+        }
+
+        // The pressed Sync's own steps, which the answers and the rename never take
+        @Override
+        public void sayAfterRenames(Component c, String said, List<String> lines, String title, int type)
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int holdingTheSync(java.util.function.IntSupplier sync)
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int syncHolding()
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean refuseALinkOrSyncWhileEditorOpen(Component source)
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean refuseWhileARouteDrivesIt(Component source, String name)
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public LocomotiveActions locomotiveActions()
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public LocomotiveSettingsWindow locomotiveSettings()
+        {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public java.awt.Frame frame()
+        {
+            throw new UnsupportedOperationException();
         }
     }
 }

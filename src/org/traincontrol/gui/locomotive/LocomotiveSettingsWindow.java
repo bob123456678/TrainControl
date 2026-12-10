@@ -49,8 +49,6 @@ import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.OnTextEdit;
@@ -100,10 +98,12 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /** What a test answers the unsaved-changes question with: 0 Save, 1 Discard, 2 Cancel, or null to ask. */
     public static Integer unsavedAnswerForTest;
 
-    /** What the window asks of the main window; the fields it still reads stay on `TrainControlUI` (FR-259). */
-    public interface Main
+    /** The longest locomotive name, kept on the window side (no limit from the station). */
+    public static final Integer MAX_LOC_NAME_DATABASE = 30;
+
+    /** What the window and its tabs ask of the main window (FR-259). */
+    public interface Main extends LocomotiveEditRule.Main
     {
-        org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
         boolean isCentralStationConnected();
         java.util.concurrent.ExecutorService getImageLoader();
@@ -122,8 +122,14 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         int syncAfterAnEdit();
         void syncLocomotiveFrom(Locomotive l, java.awt.Component asked, Runnable after);
         void applyTrainLength(Locomotive l, int units);
+        boolean isAlwaysOnTop();
+        Locomotive getCopyTarget();
+        ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
+        void fireFunction(Locomotive l, int fn, boolean state);
+        boolean refuseWhileARouteDrivesIt(java.awt.Component source, String name);
+        boolean refuseALinkOrSyncWhileEditorOpen(java.awt.Component source);
     }
-    private final TrainControlUI main;
+    private final Main main;
     private Locomotive loc;
 
     private final JTabbedPane tabs = new JTabbedPane();
@@ -209,7 +215,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /** Asks the rule again every second while the window is open: a run starting or stopping raises no single event. */
     private final Timer watch = new Timer(1000, e -> refresh());
 
-    public LocomotiveSettingsWindow(TrainControlUI main)
+    public LocomotiveSettingsWindow(Main main)
     {
         this.main = main;
 
@@ -523,7 +529,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         keepTheRowsWhole();
 
-        if (first) setLocationRelativeTo(main);
+        if (first) setLocationRelativeTo(main.frame());
     }
 
     /**
@@ -774,7 +780,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
         }
 
-        if (identity && RunGates.refuseWhileARouteDrivesIt(main, this, loc.getName())) return false;
+        if (identity && main.refuseWhileARouteDrivesIt(this, loc.getName())) return false;
 
         if (members && main.locomotiveActions().refuseMultiUnitEdit(this, loc, multiUnitTab.chosen().keySet()))
             return false;
@@ -853,7 +859,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     {
         final Locomotive target = loc;
 
-        if (target == null || RunGates.refuseALinkOrSyncWhileEditorOpen(main, this)) return;
+        if (target == null || main.refuseALinkOrSyncWhileEditorOpen(this)) return;
 
         if (isDirty() && !settleUnsaved()) return;
 
@@ -1029,7 +1035,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     @Override
                     public void keyReleased(KeyEvent e)
                     {
-                        TypedText.limitLength(e, TrainControlUI.MAX_LOC_NAME_DATABASE);
+                        TypedText.limitLength(e, MAX_LOC_NAME_DATABASE);
                     }
                 });
             }
@@ -1716,7 +1722,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         private boolean filling;
 
         final JSpinner length = typedAtOnce(new JSpinner(new SpinnerNumberModel(loadedLength, 0,
-            Math.max(TrainControlUI.ROUTE_TRAIN_LENGTH_MAX, loadedLength), 1)));
+            Math.max(org.traincontrol.automationui.AutonomySession.ROUTE_TRAIN_LENGTH_MAX, loadedLength), 1)));
         final JCheckBox reversible = new JCheckBox(I18n.t("loc.ui.settingsReversibleBox"));
         final JCheckBox active = new JCheckBox(I18n.t("autosetup.ui.trainMayBeMoved"));
         final JComboBox<String> departure = functionChoices(loadedDeparture);

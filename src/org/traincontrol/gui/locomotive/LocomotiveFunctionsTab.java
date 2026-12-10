@@ -52,7 +52,6 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.PopupMenuTrigger;
@@ -112,16 +111,7 @@ public final class LocomotiveFunctionsTab extends JPanel
         }
     }
 
-    /** What the tab asks of the main window (FR-259). */
-    public interface Main
-    {
-        org.traincontrol.model.ViewListener getModel();
-        Locomotive getCopyTarget();
-        java.util.concurrent.ExecutorService getImageLoader();
-        ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
-        void fireFunction(Locomotive l, int fn, boolean state);
-    }
-    private final TrainControlUI ui;
+    private final LocomotiveSettingsWindow.Main ui;
     private final Locomotive loc;
     private final Runnable onChange;
     private final List<Row> rows = new ArrayList<>();
@@ -154,7 +144,7 @@ public final class LocomotiveFunctionsTab extends JPanel
     /** The row whose wrench is under the pointer, drawn rolled over; -1 for none. */
     private int wrenchRow = -1;
 
-    LocomotiveFunctionsTab(TrainControlUI ui, Locomotive loc, Runnable onChange)
+    LocomotiveFunctionsTab(LocomotiveSettingsWindow.Main ui, Locomotive loc, Runnable onChange)
     {
         super(new BorderLayout(0, 6));
 
@@ -954,7 +944,7 @@ public final class LocomotiveFunctionsTab extends JPanel
         {
             File f = fc.getSelectedFile();
 
-            TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_ICON_FOLDER, f.getParent());
+            Preference.node().put(Preference.LAST_USED_ICON_FOLDER.key, f.getParent());
 
             useOwnImage(r.function, Paths.get(f.getAbsolutePath()).toUri().toString());
         }

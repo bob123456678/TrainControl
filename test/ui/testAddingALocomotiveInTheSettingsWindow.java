@@ -13,7 +13,6 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -154,11 +153,11 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
 
         openAdd();
 
-        String tooLong = "AD" + new String(new char[TrainControlUI.MAX_LOC_NAME_DATABASE]).replace('\0', 'x');
+        String tooLong = "AD" + new String(new char[LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE]).replace('\0', 'x');
 
         Object[][] cases = {
             { " ", "x", decoderType.DCC, I18n.t("loc.errorNameMissing") },
-            { tooLong, "12", decoderType.DCC, I18n.f("loc.errorNameTooLong", TrainControlUI.MAX_LOC_NAME_DATABASE) },
+            { tooLong, "12", decoderType.DCC, I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE) },
             { "AD a,b", "12", decoderType.DCC, I18n.t("loc.ui.errorLocomotiveNameUnusable") },
             { MADE, "x12", decoderType.DCC, I18n.t("loc.errorAddressNotNumeric") },
             { MADE, "0x10", decoderType.DCC, I18n.t("loc.errorAddressNotNumeric") },

@@ -268,7 +268,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
      * and the file as they were and no summary.  Retry while held says it again; Retry once it is let go renames, writes
      * the new name and ends in the summary.  A record a rename made elsewhere left unsaid is not said at the next Sync.
      *
-     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; or, there, the `forgetUnrepaired()`
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesLocomotiveEdits` line; or, there, the `forgetUnrepaired()`
      * call; each fails its own assertion.
      */
     @Test(timeOut = 240000)
@@ -360,7 +360,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
      * file is let go writes the deletion before the rename, so the deleted locomotive's place goes and the renamed one
      * keeps its home and timetable row.
      *
-     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; and this fails.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesLocomotiveEdits` line; and this fails.
      */
     @Test(timeOut = 240000)
     public void testARenameOntoAHeldNameTheSetupCannotTakeRetriesTheDeleteFirst() throws Exception

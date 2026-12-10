@@ -1995,7 +1995,7 @@ public class testMassAssignLengths
 
     /**
      * A length of 0, or one past the locomotive menu's own maximum, is refused with a sentence and asked again: 0 is
-     * what a train with no length already holds, and `TrainControlUI.ROUTE_TRAIN_LENGTH_MAX` is the most the dropdown
+     * what a train with no length already holds, and `AutonomySession.ROUTE_TRAIN_LENGTH_MAX` is the most the dropdown
      * can show.
      */
     @Test
@@ -2015,7 +2015,7 @@ public class testMassAssignLengths
 
         javax.swing.JDialog prompt = awaitPrompt(null, TRAINS);
 
-        for (String refused : new String[] { "0", String.valueOf(org.traincontrol.gui.TrainControlUI.ROUTE_TRAIN_LENGTH_MAX + 1) })
+        for (String refused : new String[] { "0", String.valueOf(AutonomySession.ROUTE_TRAIN_LENGTH_MAX + 1) })
         {
             type(prompt, refused);
             answer(prompt, org.traincontrol.util.I18n.t("ui.ok"));
@@ -2042,7 +2042,7 @@ public class testMassAssignLengths
     @Test
     public void testATrainLengthIsOneToTheLocomotiveMenusMaximum()
     {
-        int max = org.traincontrol.gui.TrainControlUI.ROUTE_TRAIN_LENGTH_MAX;
+        int max = AutonomySession.ROUTE_TRAIN_LENGTH_MAX;
 
         assertFalse(AutonomyEditorPanel.acceptsATrainLength(0), "0 is the length a train without one already has");
         assertTrue(AutonomyEditorPanel.acceptsATrainLength(1));
@@ -2205,7 +2205,7 @@ public class testMassAssignLengths
         String refused = refusalText(TRAINS);
 
         assertFalse(refused.contains(org.traincontrol.util.I18n.f("autosetup.ui.errorTrainLengthOutOfRange",
-            org.traincontrol.gui.TrainControlUI.ROUTE_TRAIN_LENGTH_MAX).replaceAll("<[^>]*>", "").substring(60)),
+            AutonomySession.ROUTE_TRAIN_LENGTH_MAX).replaceAll("<[^>]*>", "").substring(60)),
             "0 typed for Charlie, whose prompt says it is 5 long, was answered with the sentence for a train with no"
             + " length - \"which is what it has now\": " + refused);
 

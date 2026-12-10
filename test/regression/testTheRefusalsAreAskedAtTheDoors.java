@@ -209,12 +209,13 @@ public class testTheRefusalsAreAskedAtTheDoors
         {"    boolean writeNameAndAddress(Component source, Locomotive l,", AUTONOMY,
             "renaming or re-addressing a locomotive rewrites the database; the Locomotive Settings window's Save asks"
             + " here, at the write, as a run can begin while the window is open (MT-141)"},
-        {"    public static void open(TrainControlUI ui, Component source)", AUTONOMY,
+        {"    public static void open(Main ui, Component source)", AUTONOMY,
             "Import from CSV adds, merges and re-addresses locomotives (FR-049); asked again after its question, as a"
             + " run can begin behind it"},
         {"    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)",
             AUTONOMY + "|refuseALinkOrSyncWhileEditorOpen(",
-            "a layout folder held since the start is read again here, a reload no run or open editor may have under it"},
+            "a layout folder held since the start is read again here, a reload no run or open editor may have under it",
+            "public final class AutonomyLifecycle"},
         // Not the excluded-page label (`openAutonomyEditorIfItCan`): opening with an editor already open is not refused
         // anywhere (`openLayoutEditor` brings that window forward), and asking the refusal first would show "Close the
         // editor first" in exactly the state that item handles.
@@ -328,7 +329,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             {"    boolean writeNameAndAddress(Component source, Locomotive l,", "renaming or re-addressing a locomotive",
                 "this.ui.getModel().changeLocAddress(", "this.ui.getModel().renameLoc("},
             {"    boolean deleteLoc(String value, Component source)", "deleting a locomotive",
-                "this.ui.activeLoc = null;", "this.ui.diagramLocGestures.forgetCut(l);", "this.ui.getModel().deleteLoc("},
+                "this.ui.forgetDeletedLocomotive(l);", "this.ui.getModel().deleteLoc("},
         };
 
         List<String> wrong = new ArrayList<>();

@@ -53,6 +53,9 @@ import org.traincontrol.automation.Point;
  */
 public class AutonomySession
 {
+    /** The longest train the length dropdowns offer (OB-294), named so the two dropdowns cannot disagree. */
+    public static final int ROUTE_TRAIN_LENGTH_MAX = 40;
+
     final AutonomyCompanionStore store;
 
     private List<LayoutDiagram> pages = new ArrayList<>();

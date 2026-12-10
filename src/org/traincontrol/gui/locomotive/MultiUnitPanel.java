@@ -27,7 +27,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JTextField;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.UiStyle;
@@ -56,7 +55,7 @@ final class MultiUnitPanel extends JPanel
     private Map<String, Double> loaded;
 
     /** @param onChange told whenever a tick or a number changes, or null */
-    MultiUnitPanel(TrainControlUI ui, Locomotive l, Runnable onChange)
+    MultiUnitPanel(LocomotiveSettingsWindow.Main ui, Locomotive l, Runnable onChange)
     {
         super(new GridBagLayout());
 
