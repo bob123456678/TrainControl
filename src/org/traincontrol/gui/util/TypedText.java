@@ -42,9 +42,7 @@ public final class TypedText
                 private boolean fits(FilterBypass fb, int replacing, String text)
                 {
                     if (!digits(text)) return false;
-
                     if (maxDigits <= 0) return true;
-
                     int after = fb.getDocument().getLength() - replacing
                         + (text == null ? 0 : text.length());
 

@@ -31,15 +31,12 @@ public final class TooltipText
     public static String wrapped(String text)
     {
         if (text == null || text.trim().isEmpty()) return text;
-
         // Already markup: left as it is
         if (text.trim().toLowerCase().startsWith("<html")) return text;
 
         String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-
         // One line where it fits (MT-613), or a short reason sits in a wide box.
         if (fitsOnOneLine(text)) return "<html>" + escaped + "</html>";
-
         return "<html><body style='width: " + TOOLTIP_WIDTH + "px'>" + escaped + "</body></html>";
     }
 
@@ -54,15 +51,12 @@ public final class TooltipText
     public static void wrapTheTooltips(Container menu)
     {
         Component[] items = menu instanceof JMenu ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
-
         for (Component item : items)
         {
             if (item instanceof JComponent)
             {
                 JComponent each = (JComponent) item;
-
                 String tip = each.getToolTipText();
-
                 if (tip != null) each.setToolTipText(wrappedIfLong(tip));
             }
 
@@ -86,9 +80,7 @@ public final class TooltipText
         if (text.indexOf('\n') >= 0) return false;
 
         Font font = UIManager.getFont("ToolTip.font");
-
         if (font == null) font = new Font(Font.DIALOG, Font.PLAIN, 12);
-
         java.awt.Graphics2D scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
 
         try
