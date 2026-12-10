@@ -613,9 +613,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     public boolean replaces(DeviceTile older)
     {
         if (!(older instanceof LayoutLabel)) return false;
-
         LayoutLabel existing = (LayoutLabel) older;
-
         return existing.sharesWindowWith(this) && existing.isSameSquareAs(this) && !existing.isDisplayable();
     }
 

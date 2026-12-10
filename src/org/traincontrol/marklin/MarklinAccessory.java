@@ -108,7 +108,6 @@ public class MarklinAccessory extends Accessory
     {   
         // The tiles this one replaces go now; nothing else can drop them on the main window.
         DeviceTile.forgetReplaced(this.tiles, l);
-
         this.tiles.add(l);
     }
             
