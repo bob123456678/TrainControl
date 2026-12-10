@@ -6,6 +6,7 @@ import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteListPanel;
 import support.SourceOf;
 
 /**
@@ -92,7 +93,7 @@ public class testFindRoute
     @Test
     public void testEveryCandidateComesBackWhenThereIsMoreThanOne()
     {
-        List<String> both = TrainControlUI.routesMatchingIn(ROUTES, "depot");
+        List<String> both = RouteListPanel.routesMatchingIn(ROUTES, "depot");
 
         assertEquals(both.size(), 2,
             "a fragment fitting two routes came back as " + both + " - Find Route cannot offer a "
@@ -111,14 +112,14 @@ public class testFindRoute
     @Test
     public void testAnExactNameComesBackAlone()
     {
-        assertEquals(TrainControlUI.routesMatchingIn(ROUTES, "Yard"), Arrays.asList("Yard"),
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Yard"), Arrays.asList("Yard"),
             "typing a route's full name offered a choice, because that name is also part of another "
             + "route's name - so the most definite thing a user can do is answered with a question");
 
-        assertEquals(TrainControlUI.routesMatchingIn(ROUTES, "sidings").size(), 0,
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "sidings").size(), 0,
             "a name no route carries produced candidates");
 
-        assertEquals(TrainControlUI.routesMatchingIn(ROUTES, "  ").size(), 0,
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "  ").size(), 0,
             "a blank search produced candidates - every route contains the empty string, so without "
             + "this the whole list would be offered to somebody who typed nothing");
     }

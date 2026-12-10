@@ -9,6 +9,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.locomotive.KeyboardPageContextMenu;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import support.Components;
 import support.Display;
 import support.Reflect;
@@ -36,22 +37,22 @@ public class testLocMappingPages
     {
         TrainControlUI ui = build();
 
-        assertEquals(TrainControlUI.MAX_LOC_MAPPINGS, 50,
+        assertEquals(LocomotiveKeyboardPages.MAX_LOC_MAPPINGS, 50,
             "Adam asked for fifty, not ninety-nine - the badge can draw more digits than that, but "
             + "what the badge can draw was never the constraint that mattered");
 
-        setPages(ui, TrainControlUI.MAX_LOC_MAPPINGS - 1);
+        setPages(ui, LocomotiveKeyboardPages.MAX_LOC_MAPPINGS - 1);
 
         assertTrue(ui.canAddLocMappingPage(),
             "the last page a person is entitled to is refused, so the ceiling bites one page early");
 
-        setPages(ui, TrainControlUI.MAX_LOC_MAPPINGS);
+        setPages(ui, LocomotiveKeyboardPages.MAX_LOC_MAPPINGS);
 
         assertFalse(ui.canAddLocMappingPage(),
             "a fifty-first page is allowed, so there is no ceiling");
 
         // A state from before the cap existed. Nothing capped it on the way in, and nothing should.
-        setPages(ui, TrainControlUI.MAX_LOC_MAPPINGS + 12);
+        setPages(ui, LocomotiveKeyboardPages.MAX_LOC_MAPPINGS + 12);
 
         assertFalse(ui.canAddLocMappingPage(),
             "an installation that already has more pages than the ceiling is offered another, which "
@@ -70,7 +71,7 @@ public class testLocMappingPages
     {
         TrainControlUI ui = build();
 
-        setPages(ui, TrainControlUI.MAX_LOC_MAPPINGS - 1);
+        setPages(ui, LocomotiveKeyboardPages.MAX_LOC_MAPPINGS - 1);
 
         JMenuItem below = addItemOf(ui);
 
@@ -80,7 +81,7 @@ public class testLocMappingPages
             "Add Page is greyed with room to spare, so the ceiling is being read as one page lower "
             + "than it is - or as no room at any count");
 
-        setPages(ui, TrainControlUI.MAX_LOC_MAPPINGS);
+        setPages(ui, LocomotiveKeyboardPages.MAX_LOC_MAPPINGS);
 
         JMenuItem at = addItemOf(ui);
 
@@ -94,7 +95,7 @@ public class testLocMappingPages
         assertNotNull(at.getToolTipText(),
             "Add Page greys itself at the ceiling and gives no reason, which looks like a fault");
 
-        assertTrue(at.getToolTipText().contains(String.valueOf(TrainControlUI.MAX_LOC_MAPPINGS)),
+        assertTrue(at.getToolTipText().contains(String.valueOf(LocomotiveKeyboardPages.MAX_LOC_MAPPINGS)),
             "the tooltip on the greyed Add Page does not say what the limit is, got: "
             + at.getToolTipText());
     }
@@ -1647,10 +1648,10 @@ public class testLocMappingPages
                     }
 
                     // THE PAGE TAB, and THE PAGE LABEL
-                    assertEquals(p.tab(page), wording(page, name, on, TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB),
+                    assertEquals(p.tab(page), wording(page, name, on, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TAB),
                         "the page tab is not worded by the preference read at start-up" + said);
 
-                    assertEquals(p.label(), wording(page, name, on, TrainControlUI.MAX_PAGE_NAME_LENGTH),
+                    assertEquals(p.label(), wording(page, name, on, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH),
                         "the page label is not worded by the preference read at start-up" + said);
                 }
             });
@@ -1848,7 +1849,7 @@ public class testLocMappingPages
                     String said = " for " + (name == null ? "a page with no name" : "a page called " + name) + " with the numbers "
                         + (on ? "on" : "off");
 
-                    assertEquals(p.tab(page), wording(page, name, on, TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB),
+                    assertEquals(p.tab(page), wording(page, name, on, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TAB),
                         "the page tab is not worded by the rule" + said + ".  Adam, round 7: \"If no name, use Page 5.  If yes"
                         + " name, MMM if show is off, and 5. MMM if show is on.\"");
 
@@ -1901,7 +1902,7 @@ public class testLocMappingPages
 
                     String text = p.label();
 
-                    assertEquals(text, wording(page, name, on, TrainControlUI.MAX_PAGE_NAME_LENGTH),
+                    assertEquals(text, wording(page, name, on, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH),
                         "the page label is not worded by the rule" + said + ".  Adam, round 7: \"If yes name, MMM if show is off,"
                         + " and 5. MMM if show is on.\"");
 
@@ -1915,7 +1916,7 @@ public class testLocMappingPages
                 }
 
                 // the cut is the name's alone: 40 Ms of 44, and the 22 whole
-                assertEquals(TrainControlUI.MAX_PAGE_NAME_LENGTH.intValue(), 40, "the label's cut is not the forty letters it had");
+                assertEquals(LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH.intValue(), 40, "the label's cut is not the forty letters it had");
 
                 // BACK TO NO NAME: where it was
                 p.renameTheShownPage(null);
@@ -1958,10 +1959,10 @@ public class testLocMappingPages
                 String said = " for " + (name == null ? "a page with no name" : "a page called " + name);
 
                 // OFF to begin with, as the preference was set
-                assertEquals(p.tab(page), wording(page, name, false, TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB),
+                assertEquals(p.tab(page), wording(page, name, false, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TAB),
                     "precondition: the tab is not worded for the numbers off" + said);
 
-                assertEquals(p.label(), wording(page, name, false, TrainControlUI.MAX_PAGE_NAME_LENGTH),
+                assertEquals(p.label(), wording(page, name, false, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH),
                     "precondition: the label is not worded for the numbers off" + said);
 
                 // TICK: the tab and the label at once
@@ -1969,10 +1970,10 @@ public class testLocMappingPages
 
                 assertTrue(item.isSelected(), "clicking the item did not tick it" + said);
 
-                assertEquals(ticked[0], wording(page, name, true, TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB),
+                assertEquals(ticked[0], wording(page, name, true, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TAB),
                     "ticking the item did not word the page tab again at once" + said);
 
-                assertEquals(ticked[1], wording(page, name, true, TrainControlUI.MAX_PAGE_NAME_LENGTH),
+                assertEquals(ticked[1], wording(page, name, true, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH),
                     "ticking the item did not word the page label again at once" + said);
 
                 // ... and the line over the name with them
@@ -1994,10 +1995,10 @@ public class testLocMappingPages
 
                 assertFalse(item.isSelected(), "clicking the ticked item did not untick it" + said);
 
-                assertEquals(unticked[0], wording(page, name, false, TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB),
+                assertEquals(unticked[0], wording(page, name, false, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TAB),
                     "unticking the item did not word the page tab again at once" + said);
 
-                assertEquals(unticked[1], wording(page, name, false, TrainControlUI.MAX_PAGE_NAME_LENGTH),
+                assertEquals(unticked[1], wording(page, name, false, LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH),
                     "unticking the item did not word the page label again at once" + said);
             }
         });

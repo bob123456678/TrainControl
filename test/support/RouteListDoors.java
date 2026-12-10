@@ -9,6 +9,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.util.I18n;
 
 /**
@@ -85,7 +86,7 @@ public final class RouteListDoors
         if (cell == null) throw new AssertionError("precondition: the route " + route + " is not in the route list");
 
         final java.awt.Point at = onThePlayButton
-            ? new java.awt.Point((int) TrainControlUI.routePlayButtonBox(cell).getCenterX(), (int) cell.getCenterY())
+            ? new java.awt.Point((int) RouteListPanel.routePlayButtonBox(cell).getCenterX(), (int) cell.getCenterY())
             : new java.awt.Point(cell.x + 6, (int) cell.getCenterY());
 
         final int button = popup ? MouseEvent.BUTTON3 : MouseEvent.BUTTON1;

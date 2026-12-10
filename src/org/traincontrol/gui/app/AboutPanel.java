@@ -13,6 +13,8 @@ import org.traincontrol.marklin.MarklinControlStation;
  */
 public class AboutPanel extends javax.swing.JPanel
 {
+    public static final String USER_GUIDE_URL = "https://github.com/bob123456678/TrainControl/tree/master#readme";
+
     public AboutPanel()
     {
         initComponents();
@@ -103,7 +105,7 @@ public class AboutPanel extends javax.swing.JPanel
     private void linkLabelMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_linkLabelMouseClicked
         try 
         {
-            Desktop.getDesktop().browse(new URI(org.traincontrol.gui.TrainControlUI.USER_GUIDE_URL));
+            Desktop.getDesktop().browse(new URI(USER_GUIDE_URL));
         } catch (IOException | URISyntaxException e1) { }
     }//GEN-LAST:event_linkLabelMouseClicked
 

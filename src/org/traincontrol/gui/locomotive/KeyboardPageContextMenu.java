@@ -113,7 +113,7 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             {
                 menuItem.setEnabled(false);
                 menuItem.setToolTipText(
-                    I18n.f("page.ui.errorTooManyPages", TrainControlUI.MAX_LOC_MAPPINGS));
+                    I18n.f("page.ui.errorTooManyPages", LocomotiveKeyboardPages.MAX_LOC_MAPPINGS));
             }
 
             add(menuItem);

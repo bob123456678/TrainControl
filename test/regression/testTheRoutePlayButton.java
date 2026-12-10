@@ -4,6 +4,7 @@ import java.awt.Rectangle;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteListPanel;
 import support.SourceOf;
 
 /**
@@ -26,7 +27,7 @@ public class testTheRoutePlayButton
         // row height Swing gives a 14pt label.
         Rectangle cell = new Rectangle(0, 0, 180, 22);
 
-        Rectangle button = TrainControlUI.routePlayButtonBox(cell);
+        Rectangle button = RouteListPanel.routePlayButtonBox(cell);
 
         assertTrue(cell.contains(button),
             "the play button is drawn outside its own cell (" + button + " in " + cell + "), so part "
@@ -60,7 +61,7 @@ public class testTheRoutePlayButton
     {
         Rectangle cell = new Rectangle(0, 0, 180, 30);
 
-        Rectangle strip = TrainControlUI.routePlayButtonBox(cell);
+        Rectangle strip = RouteListPanel.routePlayButtonBox(cell);
         Rectangle glyph = TrainControlUI.routePlayGlyphBox(strip);
 
         assertTrue(strip.contains(glyph),
@@ -87,10 +88,10 @@ public class testTheRoutePlayButton
     @Test
     public void testTheButtonMovesWithItsCell()
     {
-        Rectangle first = TrainControlUI.routePlayButtonBox(new Rectangle(0, 0, 180, 30));
-        Rectangle second = TrainControlUI.routePlayButtonBox(new Rectangle(180, 0, 180, 30));
-        Rectangle lower = TrainControlUI.routePlayButtonBox(new Rectangle(0, 30, 180, 30));
-        Rectangle wider = TrainControlUI.routePlayButtonBox(new Rectangle(0, 0, 300, 30));
+        Rectangle first = RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, 180, 30));
+        Rectangle second = RouteListPanel.routePlayButtonBox(new Rectangle(180, 0, 180, 30));
+        Rectangle lower = RouteListPanel.routePlayButtonBox(new Rectangle(0, 30, 180, 30));
+        Rectangle wider = RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, 300, 30));
 
         assertEquals(second.x - first.x, 180,
             "the button in the second column is not 180 pixels right of the one in the first, so it is "
@@ -134,7 +135,7 @@ public class testTheRoutePlayButton
 
         // The third reader of that geometry is the border, which takes the WIDTH and so cannot go through the same
         // method; this holds it to the same number, or a long route name creeps back under the icon (OB-146).
-        assertTrue(code.contains("createEmptyBorder(0, 0, 0, ROUTE_PLAY_STRIP)"),
+        assertTrue(code.contains("createEmptyBorder(0, 0, 0, RouteListPanel.ROUTE_PLAY_STRIP)"),
             "the renderer no longer reserves ROUTE_PLAY_STRIP from the text. Either the reservation "
             + "has gone - and route names will run under the play icon again (OB-146) - or it has "
             + "been given a number of its own, which is the same drift by a slower route");
@@ -152,7 +153,7 @@ public class testTheRoutePlayButton
     {
         String body = SourceOf.declaration("private void RouteListMouseMoved(");
 
-        assertTrue(body.contains("routesExecuting.contains("),
+        assertTrue(body.contains("isRouteExecuting("),
             "the hover no longer asks whether the route is already running, so a greyed button still "
             + "shows a hand - the interface offering an action it will refuse (MT-217)");
 
@@ -177,7 +178,7 @@ public class testTheRoutePlayButton
      * A running route's button is grayed, refuses the click, and shows no hand (MT-217): what it LOOKS like, what the
      * click DOES and what the cursor PROMISES must agree, or the same route could be started twice.
      *
-     * MUTATION: delete any one of the three `routesExecuting.contains(...)` guards and this fails.
+     * MUTATION: delete any one of the four running-route guards and this fails.
      */
     @Test
     public void testARunningRouteIsShownAndTreatedAsDisabled() throws Exception
@@ -185,8 +186,11 @@ public class testTheRoutePlayButton
         // Over the whole program's code, comments blanked.
         String code = SourceOf.allCode();
 
-        assertEquals(SourceOf.occurrences("routesExecuting.contains("), 4,
-            "the running-route check appears " + SourceOf.occurrences("routesExecuting.contains(")
+        int checks = SourceOf.occurrences("isRouteExecuting(") - SourceOf.occurrences("boolean isRouteExecuting(")
+            + SourceOf.occurrences("routesExecuting.contains(route)");
+
+        assertEquals(checks, 4,
+            "the running-route check appears " + checks
             + " times; it should be exactly four - the cell wash, the greyed triangle, the click "
             + "that refuses it, and the cursor that stops promising it. Fewer means one of those "
             + "surfaces disagrees with the rest about whether the button is available");

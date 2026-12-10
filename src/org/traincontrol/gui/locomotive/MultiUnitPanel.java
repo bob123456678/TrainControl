@@ -41,6 +41,8 @@ import org.traincontrol.util.I18n;
  */
 final class MultiUnitPanel extends JPanel
 {
+    private static final Integer MAX_MU_SELECTOR_LOC_NAME_LENGTH = 16;
+
     private final boolean readOnly;
     private final JPanel scrollPanel = new JPanel(new GridBagLayout());
     private final JPanel headingPanel = new JPanel(new GridBagLayout());
@@ -214,8 +216,8 @@ final class MultiUnitPanel extends JPanel
 
         rowPanel.setOpaque(false);
 
-        JCheckBox checkBox = new JCheckBox(loco.getName().length() > TrainControlUI.MAX_MU_SELECTOR_LOC_NAME_LENGTH
-            ? loco.getName().substring(0, TrainControlUI.MAX_MU_SELECTOR_LOC_NAME_LENGTH) + "..."
+        JCheckBox checkBox = new JCheckBox(loco.getName().length() > MAX_MU_SELECTOR_LOC_NAME_LENGTH
+            ? loco.getName().substring(0, MAX_MU_SELECTOR_LOC_NAME_LENGTH) + "..."
             : loco.getName(), key != null);
 
         checkBox.setToolTipText(loco.getName());

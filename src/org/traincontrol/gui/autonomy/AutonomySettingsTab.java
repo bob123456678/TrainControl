@@ -43,6 +43,27 @@ public final class AutonomySettingsTab
     }
     private final TrainControlUI ui;
 
+    /** Set while the routing dropdown is put back by us, so its ActionEvent does not re-enter the listener. */
+    private boolean restoringRoutingLogic = false;
+
+    /** The order the routing rules are offered in, which is also the index the dropdown speaks. */
+    static final Layout.PathPreference[] ROUTING_ORDER =
+    {
+        Layout.PathPreference.RANDOM,
+        Layout.PathPreference.RANDOM_ANY_STATION,
+        Layout.PathPreference.FEWEST_STATIONS,
+        Layout.PathPreference.MOST_STATIONS,
+        Layout.PathPreference.SHORTEST_LENGTH,
+        Layout.PathPreference.LONGEST_LENGTH,
+        Layout.PathPreference.FEWEST_POINTS,
+        Layout.PathPreference.MOST_POINTS,
+        Layout.PathPreference.LEAST_RECENTLY_VISITED,
+        Layout.PathPreference.BALANCED_PRIORITY
+    };
+
+    /** Whether this session has already carried the pre-3.0.0 routing preference across; the state cannot say. */
+    private boolean pathPreferenceCarried = false;
+
     public AutonomySettingsTab(TrainControlUI ui)
     {
         this.ui = ui;
@@ -305,7 +326,7 @@ public final class AutonomySettingsTab
 
         int at = this.ui.algorithmType().getSelectedIndex();
 
-        if (at < 0 || at >= TrainControlUI.ROUTING_ORDER.length)
+        if (at < 0 || at >= ROUTING_ORDER.length)
         {
             ControlHints.setToolTipAtRest(this.ui.algorithmType(), general);
 
@@ -314,7 +335,7 @@ public final class AutonomySettingsTab
 
         // HTML so the two paragraphs wrap.
         ControlHints.setToolTipAtRest(this.ui.algorithmType(), "<html><p width=\"420\">" + general + "<br><br>"
-            + I18n.t("autolayout.ui.tooltip.pathPreference" + TrainControlUI.ROUTING_ORDER[at].name())
+            + I18n.t("autolayout.ui.tooltip.pathPreference" + ROUTING_ORDER[at].name())
             + "</p></html>");
     }
 
@@ -325,13 +346,13 @@ public final class AutonomySettingsTab
 
         Layout.PathPreference now = this.ui.getModel().getAutoLayout().getPathPreference();
 
-        this.ui.restoringRoutingLogic = true;
+        this.restoringRoutingLogic = true;
 
         try
         {
-            for (int at = 0; at < TrainControlUI.ROUTING_ORDER.length; at++)
+            for (int at = 0; at < ROUTING_ORDER.length; at++)
             {
-                if (TrainControlUI.ROUTING_ORDER[at] == now)
+                if (ROUTING_ORDER[at] == now)
                 {
                     this.ui.algorithmType().setSelectedIndex(at);
 
@@ -344,7 +365,7 @@ public final class AutonomySettingsTab
         }
         finally
         {
-            this.ui.restoringRoutingLogic = false;
+            this.restoringRoutingLogic = false;
         }
     }
 
@@ -364,7 +385,7 @@ public final class AutonomySettingsTab
 
         algorithmType.removeAllItems();
 
-        for (Layout.PathPreference option : TrainControlUI.ROUTING_ORDER)
+        for (Layout.PathPreference option : ROUTING_ORDER)
         {
             algorithmType.addItem(I18n.t("autolayout.ui.pathPreference" + option.name()));
         }
@@ -380,7 +401,7 @@ public final class AutonomySettingsTab
         algorithmType.addActionListener(event ->
         {
             // Our own restore, not a person; checked here because setSelectedIndex delivers this synchronously.
-            if (this.ui.restoringRoutingLogic) return;
+            if (this.restoringRoutingLogic) return;
 
             if (this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()
                 || this.ui.getModel().getAutoLayout() == null) return;
@@ -398,9 +419,9 @@ public final class AutonomySettingsTab
                     {
                         int at = algorithmType.getSelectedIndex();
 
-                        if (at < 0 || at >= TrainControlUI.ROUTING_ORDER.length) return;
+                        if (at < 0 || at >= ROUTING_ORDER.length) return;
 
-                        Layout.PathPreference option = TrainControlUI.ROUTING_ORDER[at];
+                        Layout.PathPreference option = ROUTING_ORDER[at];
 
                         // Nothing to do, and saying so would write the setup on every refresh.
                         if (this.ui.getModel().getAutoLayout().getPathPreference() == option) return;
@@ -451,7 +472,7 @@ public final class AutonomySettingsTab
         if (was == null) return;
 
         // A second call cannot tell the user's own rule from the one just written.
-        if (this.ui.pathPreferenceCarried) return;
+        if (this.pathPreferenceCarried) return;
 
         // The field, not getAutonomySession(): this runs from a refresh.
         AutonomySession stored = this.ui.autonomySession();
@@ -478,7 +499,7 @@ public final class AutonomySettingsTab
 
             live.setPathPreference(option);
 
-            this.ui.pathPreferenceCarried = true;
+            this.pathPreferenceCarried = true;
 
             // The old key goes only once the new home has it.
             if (persistPathPreference(option, false)) TrainControlUI.getPrefs().remove(legacy);

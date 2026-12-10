@@ -1164,10 +1164,11 @@ public class testTheGreyAppearsAtIdleToo
             assertNull(railwayTheMarksAsk(), "the marks are worked out from a railway with no setup loaded - Adam,"
                 + " OB-307: \"orange should only be painted with autonomy loaded\"");
 
-            Field covered = Reflect.field(TrainControlUI.class, "coveredTrack");
+            Object view = Reflect.get(TrainControlUI.class, ui, "coveredTrackView");
+            Field covered = Reflect.field(org.traincontrol.gui.autonomy.CoveredTrackView.class, "coveredTrack");
 
-            assertTrue(((java.util.Map<?, ?>) covered.get(ui)).isEmpty(), "a train's line is still marked with no setup"
-                + " loaded (OB-307): " + covered.get(ui));
+            assertTrue(((java.util.Map<?, ?>) covered.get(view)).isEmpty(), "a train's line is still marked with no setup"
+                + " loaded (OB-307): " + covered.get(view));
         }
         finally
         {
@@ -1279,7 +1280,7 @@ public class testTheGreyAppearsAtIdleToo
     /** The railway the last covered-track ask was worked out from, or null. */
     private static Object railwayTheMarksAsk() throws Exception
     {
-        Object ask = Reflect.get(TrainControlUI.class, ui, "coveredTrackSubject");
+        Object ask = Reflect.get(org.traincontrol.gui.autonomy.CoveredTrackView.class, Reflect.get(TrainControlUI.class, ui, "coveredTrackView"), "coveredTrackSubject");
 
         if (ask == null) return null;
 

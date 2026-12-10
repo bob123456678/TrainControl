@@ -21,6 +21,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteListPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import support.Components;
@@ -653,7 +654,7 @@ public class testTheRouteListShowsWhatRuns
     private static int glyphInk(BufferedImage picture, boolean green)
     {
         Rectangle glyph = TrainControlUI.routePlayGlyphBox(
-            TrainControlUI.routePlayButtonBox(new Rectangle(0, 0, CELL_W, CELL_H)));
+            RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, CELL_W, CELL_H)));
 
         int ink = 0;
 
@@ -909,9 +910,9 @@ public class testTheRouteListShowsWhatRuns
         final Color atRest = backgroundOf(first);
         final Color secondAtRest = backgroundOf(second);
 
-        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(TrainControlUI.class, ui,
+        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
             "routesExecuting");
-        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(TrainControlUI.class, ui,
+        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
             "startedRunningAt");
 
         try
@@ -2404,7 +2405,7 @@ public class testTheRouteListShowsWhatRuns
     {
         BufferedImage picture = pictureOf(route);
 
-        Rectangle play = TrainControlUI.routePlayButtonBox(new Rectangle(0, 0, CELL_W, CELL_H));
+        Rectangle play = RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, CELL_W, CELL_H));
 
         int ink = 0;
 
@@ -2462,9 +2463,9 @@ public class testTheRouteListShowsWhatRuns
 
         final Color atRest = backgroundOf(route);
 
-        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(TrainControlUI.class, ui,
+        final java.util.Set<String> running = (java.util.Set<String>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
             "routesExecuting");
-        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(TrainControlUI.class, ui,
+        final java.util.Map<String, Long> since = (java.util.Map<String, Long>) Reflect.get(org.traincontrol.gui.route.RouteListPanel.class, ui.routeListPanel,
             "startedRunningAt");
         final java.lang.reflect.Method release = Reflect.method(org.traincontrol.gui.route.RouteListPanel.class,
             "releaseTheRoutePlayButton", String.class);

@@ -107,13 +107,13 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             // What a user's refused choice leaves behind: a control showing something else, set with the guard held.
             java.lang.reflect.Field guard =
-                Reflect.field(org.traincontrol.gui.TrainControlUI.class, "restoringRoutingLogic");
+                Reflect.field(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, "restoringRoutingLogic");
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
                 try
                 {
-                    guard.set(ui[0], true);
+                    guard.set(ui[0].autonomySettingsTab, true);
                     dropdown.setSelectedIndex(0);
                 }
                 catch (ReflectiveOperationException e)
@@ -122,7 +122,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 }
                 finally
                 {
-                    try { guard.set(ui[0], false); } catch (ReflectiveOperationException ignored) { }
+                    try { guard.set(ui[0].autonomySettingsTab, false); } catch (ReflectiveOperationException ignored) { }
                 }
             });
 
@@ -180,7 +180,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     /** The order the dropdown speaks, read from the window rather than copied. */
     private static org.traincontrol.automation.Layout.PathPreference[] routingOrder() throws Exception
     {
-        java.lang.reflect.Field order = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "ROUTING_ORDER");
+        java.lang.reflect.Field order = Reflect.field(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, "ROUTING_ORDER");
 
         return (org.traincontrol.automation.Layout.PathPreference[]) order.get(null);
     }
@@ -723,7 +723,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             final java.util.List<Object> flagSeen = new java.util.ArrayList<>();
 
             final java.lang.reflect.Field flag =
-                Reflect.field(org.traincontrol.gui.TrainControlUI.class, "restoringRoutingLogic");
+                Reflect.field(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, "restoringRoutingLogic");
 
             flag.setAccessible(true);
 
@@ -731,7 +731,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             {
                 try
                 {
-                    flagSeen.add(flag.get(ui));
+                    flagSeen.add(flag.get(ui.autonomySettingsTab));
                 }
                 catch (ReflectiveOperationException x)
                 {
@@ -743,9 +743,9 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             {
                 try
                 {
-                    flag.set(ui, true);
+                    flag.set(ui.autonomySettingsTab, true);
                     dropdown.setSelectedIndex(0);
-                    flag.set(ui, false);
+                    flag.set(ui.autonomySettingsTab, false);
                     flagSeen.clear();
 
                     Reflect.method(org.traincontrol.gui.TrainControlUI.class, "restoreRoutingLogicSelection").invoke(ui);
@@ -757,7 +757,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             });
 
             assertEquals(flagSeen, java.util.Arrays.asList(true), "the selection event was not delivered under the flag");
-            assertEquals(flag.get(ui), false, "the flag was left held");
+            assertEquals(flag.get(ui.autonomySettingsTab), false, "the flag was left held");
             assertEquals(dropdown.getSelectedIndex(), java.util.Arrays.asList(routingOrder()).indexOf(rule));
 
             assertTrue(dropdown.getToolTipText().contains(

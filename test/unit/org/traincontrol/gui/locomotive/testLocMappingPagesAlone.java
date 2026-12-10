@@ -34,7 +34,7 @@ import static support.Components.onTheEventThread;
  */
 public class testLocMappingPagesAlone
 {
-    /** TrainControlUI.MAX_PAGE_NAME_LENGTH_TOP, _TAB and the label's MAX_PAGE_NAME_LENGTH, which a unit may not name. */
+    /** LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TOP, _TAB and the label's MAX_PAGE_NAME_LENGTH, which a unit may not name. */
     private static final int TOP = 12, TAB = 14, LABEL = 40;
 
     private static final String LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";

@@ -40,6 +40,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.UpdateFlow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
@@ -156,10 +157,10 @@ public class testDownloadAndUpdateFromAJar
 
         TrainControlUI.getPrefs().putBoolean(TrainControlUI.CHECK_FOR_UPDATES, false);
 
-        latestWas = TrainControlUI.LATEST_VERSION;
-        urlWas = TrainControlUI.LATEST_DOWNLOAD_URL;
-        sizeWas = TrainControlUI.LATEST_DOWNLOAD_SIZE;
-        digestWas = TrainControlUI.LATEST_DOWNLOAD_DIGEST;
+        latestWas = UpdateFlow.LATEST_VERSION;
+        urlWas = UpdateFlow.LATEST_DOWNLOAD_URL;
+        sizeWas = UpdateFlow.LATEST_DOWNLOAD_SIZE;
+        digestWas = UpdateFlow.LATEST_DOWNLOAD_DIGEST;
 
         model = support.TestStation.simulatedWithWindow();
 
@@ -177,10 +178,10 @@ public class testDownloadAndUpdateFromAJar
 
         // What the update check sets when a newer release is found; a release that gives no size or checksum, so the
         // jar check alone decides whether a download is whole
-        TrainControlUI.LATEST_VERSION = VERSION;
-        TrainControlUI.LATEST_DOWNLOAD_URL = "http://127.0.0.1:" + server.getAddress().getPort() + "/TrainControl.jar";
-        TrainControlUI.LATEST_DOWNLOAD_SIZE = -1;
-        TrainControlUI.LATEST_DOWNLOAD_DIGEST = null;
+        UpdateFlow.LATEST_VERSION = VERSION;
+        UpdateFlow.LATEST_DOWNLOAD_URL = "http://127.0.0.1:" + server.getAddress().getPort() + "/TrainControl.jar";
+        UpdateFlow.LATEST_DOWNLOAD_SIZE = -1;
+        UpdateFlow.LATEST_DOWNLOAD_DIGEST = null;
     }
 
     /** The update rewrites the run's saved data, which the next classes in the lane read. */
@@ -191,10 +192,10 @@ public class testDownloadAndUpdateFromAJar
     {
         try
         {
-            TrainControlUI.LATEST_VERSION = latestWas;
-            TrainControlUI.LATEST_DOWNLOAD_URL = urlWas;
-            TrainControlUI.LATEST_DOWNLOAD_SIZE = sizeWas;
-            TrainControlUI.LATEST_DOWNLOAD_DIGEST = digestWas;
+            UpdateFlow.LATEST_VERSION = latestWas;
+            UpdateFlow.LATEST_DOWNLOAD_URL = urlWas;
+            UpdateFlow.LATEST_DOWNLOAD_SIZE = sizeWas;
+            UpdateFlow.LATEST_DOWNLOAD_DIGEST = digestWas;
 
             TrainControlUI.getPrefs().putBoolean(TrainControlUI.CHECK_FOR_UPDATES, checkedWas);
 
@@ -856,9 +857,9 @@ public class testDownloadAndUpdateFromAJar
     {
         final int before = requests.get();
 
-        TrainControlUI.updateQuestionForTests((choices, initial) ->
+        UpdateFlow.updateQuestionForTests((choices, initial) ->
         {
-            TrainControlUI.LATEST_VERSION = null;
+            UpdateFlow.LATEST_VERSION = null;
 
             return 1;
         });
@@ -877,9 +878,9 @@ public class testDownloadAndUpdateFromAJar
         }
         finally
         {
-            TrainControlUI.updateQuestionForTests(null);
+            UpdateFlow.updateQuestionForTests(null);
 
-            TrainControlUI.LATEST_VERSION = VERSION;
+            UpdateFlow.LATEST_VERSION = VERSION;
         }
 
         // Java 14 and later word the exception after its name ("...NullPointerException: Cannot invoke ..."); the
@@ -893,9 +894,11 @@ public class testDownloadAndUpdateFromAJar
 
         assertTheJarAndTheProgramAreAsTheyWere();
 
-        assertTrue(ui.updateHandOver.begin(), "the failed update is still under way, which refuses the next one");
+        final SelfUpdate.HandOver handOver = ((UpdateFlow) Reflect.get(TrainControlUI.class, ui, "updateFlow")).updateHandOver;
 
-        ui.updateHandOver.end();
+        assertTrue(handOver.begin(), "the failed update is still under way, which refuses the next one");
+
+        handOver.end();
     }
 
     /**

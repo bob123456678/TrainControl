@@ -8,7 +8,6 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.TrainControlUI.UpdateChoice;
 import static org.traincontrol.marklin.MarklinControlStation.RAW_VERSION;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
@@ -18,12 +17,35 @@ import org.traincontrol.util.Util;
  * Help > Download Update (FR-125): the question, the download with its progress on the menu item, and for Download &
  * Update the check, the data backup and the exit the updater takes over from.
  *
- * What the window owns stays there: the hand-over (`TrainControlUI.updateHandOver`), the refusal it asks
- * (`whyThisUpdateMustWait`) and the exit itself (`closeNowForTheUpdate`).
+ * What the window owns stays there: the refusal (`whyThisUpdateMustWait`) and the exit (`closeNowForTheUpdate`).
  */
 public final class UpdateFlow
 {
     private final TrainControlUI ui;
+
+    public static String LATEST_VERSION = "";
+    public static String LATEST_DOWNLOAD_URL = "";
+
+    // The release download's size and digest, where given, so Download & Update can reject one cut short (FR-125)
+    public static long LATEST_DOWNLOAD_SIZE = -1;
+    public static String LATEST_DOWNLOAD_DIGEST = null;
+
+    // Download & Update from its question to the exit (FR-125): armed by `closeForTheUpdate`, disarmed whatever the
+    // exit does, taken by `WindowClosed`.
+    public final SelfUpdate.HandOver updateHandOver = new SelfUpdate.HandOver();
+
+    public enum UpdateChoice
+    {
+        CANCEL, DOWNLOAD, DOWNLOAD_AND_UPDATE
+    }
+
+    public static volatile java.util.function.BiFunction<Object[], Object, Integer> updateQuestionForTests;
+
+    /** Sets `updateQuestionForTests`: the index pressed, -1 for the window closed, null for the real question. */
+    public static void updateQuestionForTests(java.util.function.BiFunction<Object[], Object, Integer> hook)
+    {
+        updateQuestionForTests = hook;
+    }
 
     public UpdateFlow(TrainControlUI ui)
     {
@@ -31,7 +53,8 @@ public final class UpdateFlow
     }
 
     /**
-     * `TrainControlUI.askAboutTheUpdate`'s body.
+     * Download, Download & Update and Cancel; Download and Cancel without a jar to replace (FR-125).  Download is the
+     * default: Download & Update closes TrainControl, and a reflex Enter must not do that.
      */
     public static UpdateChoice askAboutTheUpdate(Component parent, String latest, String running, boolean canInstall)
     {
@@ -42,10 +65,9 @@ public final class UpdateFlow
             ? new Object[] {download, install, I18n.t("ui.cancel")}
             : new Object[] {download, I18n.t("ui.cancel")};
 
-        // Download, never Download & Update: the default is what a reflex Enter does
         final Object initial = download;
 
-        final java.util.function.BiFunction<Object[], Object, Integer> hook = TrainControlUI.updateQuestionForTests;
+        final java.util.function.BiFunction<Object[], Object, Integer> hook = updateQuestionForTests;
 
         final int chose = hook != null ? hook.apply(choices.clone(), initial) : JOptionPane.showOptionDialog(parent,
             I18n.f("ui.update.available", latest, running)
@@ -60,15 +82,12 @@ public final class UpdateFlow
         return UpdateChoice.CANCEL;
     }
 
-    /**
-     * Help > Download Update: asks what to do with the new version, then does it (FR-125).  Download & Update is
-     * offered only when TrainControl runs from a jar it can replace; otherwise the question offers Download alone.
-     */
+    /** Help > Download Update: asks what to do with the new version, then does it (FR-125). */
     public void offerTheUpdate()
     {
         final File jar = SelfUpdate.runningJar(TrainControlUI.class);
 
-        final UpdateChoice chose = askAboutTheUpdate(this.ui, TrainControlUI.LATEST_VERSION, RAW_VERSION, jar != null);
+        final UpdateChoice chose = askAboutTheUpdate(this.ui, LATEST_VERSION, RAW_VERSION, jar != null);
 
         if (chose == UpdateChoice.DOWNLOAD) downloadTheUpdate(jar, false);
         else if (chose == UpdateChoice.DOWNLOAD_AND_UPDATE) downloadTheUpdate(jar, true);
@@ -86,7 +105,7 @@ public final class UpdateFlow
     {
         if (install)
         {
-            if (!this.ui.updateHandOver.begin())
+            if (!this.updateHandOver.begin())
             {
                 JOptionPane.showMessageDialog(this.ui, I18n.t("ui.update.alreadyUnderWay"));
 
@@ -97,7 +116,7 @@ public final class UpdateFlow
 
             if (wait != null)
             {
-                this.ui.updateHandOver.end();
+                this.updateHandOver.end();
 
                 JOptionPane.showMessageDialog(this.ui, wait);
 
@@ -116,21 +135,21 @@ public final class UpdateFlow
 
             try
             {
-                final File f = SelfUpdate.downloadTarget(jar, TrainControlUI.LATEST_VERSION);
+                final File f = SelfUpdate.downloadTarget(jar, LATEST_VERSION);
 
                 try
                 {
                     // A file of that name that is not the whole release, an earlier download cut short, is fetched
                     // again rather than installed.  Download alone keeps whatever is there.
                     if (install && f.exists()
-                        && SelfUpdate.whyNotAWholeJar(f, TrainControlUI.LATEST_DOWNLOAD_SIZE, TrainControlUI.LATEST_DOWNLOAD_DIGEST) != null)
+                        && SelfUpdate.whyNotAWholeJar(f, LATEST_DOWNLOAD_SIZE, LATEST_DOWNLOAD_DIGEST) != null)
                     {
                         Files.delete(f.toPath());
                     }
 
                     if (!f.exists())
                     {
-                        Util.downloadFile(TrainControlUI.LATEST_DOWNLOAD_URL, f, percent ->
+                        Util.downloadFile(LATEST_DOWNLOAD_URL, f, percent ->
                         {
                             SwingUtilities.invokeLater(() ->
                             {
@@ -188,7 +207,7 @@ public final class UpdateFlow
             }
             finally
             {
-                if (install && !handedOver) this.ui.updateHandOver.end();
+                if (install && !handedOver) this.updateHandOver.end();
 
                 SwingUtilities.invokeLater(() ->
                 {
@@ -211,7 +230,7 @@ public final class UpdateFlow
      */
     private boolean installTheDownload(final File jar, final File download)
     {
-        final String broken = SelfUpdate.whyNotAWholeJar(download, TrainControlUI.LATEST_DOWNLOAD_SIZE, TrainControlUI.LATEST_DOWNLOAD_DIGEST);
+        final String broken = SelfUpdate.whyNotAWholeJar(download, LATEST_DOWNLOAD_SIZE, LATEST_DOWNLOAD_DIGEST);
 
         if (broken != null)
         {
@@ -270,9 +289,7 @@ public final class UpdateFlow
         return true;
     }
 
-    /**
-     * `TrainControlUI.whenNoModalDialog`'s body.
-     */
+    /** `TrainControlUI.whenNoModalDialog`'s body. */
     public static boolean whenNoModalDialog(final Runnable then, final java.util.function.BooleanSupplier dialogShowing,
         int pollMs)
     {

@@ -405,13 +405,16 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         final File jar = new File(sandbox.getFolder(), "TrainControl.jar");
 
+        final org.traincontrol.util.SelfUpdate.HandOver handOver =
+            ((org.traincontrol.gui.app.UpdateFlow) Reflect.get(TrainControlUI.class, ui, "updateFlow")).updateHandOver;
+
         support.NoExit guard;
 
         try (Answering answering = Answering.start(message -> null))
         {
             guard = exitingWith(() ->
             {
-                ui.updateHandOver.exitWith(new org.traincontrol.util.SelfUpdate.Pending(jar, download, "9.9.9"),
+                handOver.exitWith(new org.traincontrol.util.SelfUpdate.Pending(jar, download, "9.9.9"),
                     () ->
                     {
                         try

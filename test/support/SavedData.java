@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Util;
 
@@ -34,7 +34,7 @@ public final class SavedData
     /** What is saved, by name under the data folder: the two data files, then two folders. */
     private static final String[] ROOTS =
     {
-        MarklinControlStation.DATA_FILE_NAME, TrainControlUI.DATA_FILE_NAME, Util.BACKUP_FOLDER, Util.LOC_ICON_FOLDER
+        MarklinControlStation.DATA_FILE_NAME, BackupAction.DATA_FILE_NAME, Util.BACKUP_FOLDER, Util.LOC_ICON_FOLDER
     };
 
     /** Each file's bytes, by path. */

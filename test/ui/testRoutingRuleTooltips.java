@@ -32,7 +32,7 @@ public class testRoutingRuleTooltips
 
         javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
 
-        PathPreference[] rules = (PathPreference[]) Reflect.get(TrainControlUI.class, null, "ROUTING_ORDER");
+        PathPreference[] rules = (PathPreference[]) Reflect.get(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, null, "ROUTING_ORDER");
 
         assertEquals(dropdown.getItemCount(), rules.length,
             "the dropdown does not offer one item per rule, so the indexes below name the wrong ones");
@@ -88,7 +88,7 @@ public class testRoutingRuleTooltips
 
         TrainControlUI ui = build();
 
-        PathPreference[] rules = (PathPreference[]) Reflect.get(TrainControlUI.class, null, "ROUTING_ORDER");
+        PathPreference[] rules = (PathPreference[]) Reflect.get(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, null, "ROUTING_ORDER");
 
         assertEquals(java.util.EnumSet.copyOf(java.util.Arrays.asList(rules)),
             java.util.EnumSet.allOf(PathPreference.class), "a rule of the layout is not offered, or one is offered twice");

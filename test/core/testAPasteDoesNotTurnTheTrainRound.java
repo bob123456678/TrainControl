@@ -592,7 +592,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         assertTrue(flat.contains("if (mayTurnHere(aimed) && ui.getAutonomySession() != null)"),
             "the paste no longer asks the facing question at may-reverse squares (Adam, 2026-09-13)");
 
-        assertTrue(flat.contains("if (ui.facingChosenAtTheLanding == null) return true;"),
+        assertTrue(flat.contains("if (this.facingChosenAtTheLanding == null) return true;"),
             "a dismissed facing question no longer leaves the railway untouched. Adam's rule for the"
             + " question one step above it: \"simply don't place the train, leave it on the clipboard"
             + " as if no paste had been done\"");
@@ -601,7 +601,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         String placement = SourceOf.plain(SourceOf.declaration("private void rememberPlacement(")).replaceAll("\\s+", " ");
 
         assertTrue(placement.contains("final TilePorts.Side facingChosen ="
-            + " ui.facingChosenAtTheLanding;") && placement.contains("session.setFacing(tile, facingChosen != null ? facingChosen"),
+            + " this.facingChosenAtTheLanding;") && placement.contains("session.setFacing(tile, facingChosen != null ? facingChosen"),
             "the operator's answer is no longer what gets written, so the question is asked and then"
             + " overruled by the walk it exists to replace");
     }
@@ -696,12 +696,12 @@ public class testAPasteDoesNotTurnTheTrainRound
             + " heading is then the stale reading this branch exists to avoid, pointing the other way"
             + " (SVV-C5)");
 
-        assertTrue(flat.contains("if (ui.cutFacing != null && placing == ui.cutLocomotive"
+        assertTrue(flat.contains("if (this.cutFacing != null && placing == this.cutLocomotive"
             + " && stillLifted"),
             "the clipboard branch no longer requires all three of a remembered heading, the train"
             + " being the cut one, and that train being off the railway (MT-368, SVV-C5)");
 
-        assertTrue(flat.contains("ui.getAutonomySession().facingsFor(aimed).containsValue(ui.cutFacing)"),
+        assertTrue(flat.contains("ui.getAutonomySession().facingsFor(aimed).containsValue(this.cutFacing)"),
             "the clipboard heading is no longer checked against what the landing can hold, so a paste"
             + " can leave a train facing a way its new square has no rail for (MT-377: \"as long as"
             + " the direction isnt flipped\")");

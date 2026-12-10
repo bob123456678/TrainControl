@@ -39,7 +39,7 @@ public class testUiStateIsNotLostWhenUnreadable
     {
         try
         {
-            return (String) Reflect.get(TrainControlUI.class, null, "DATA_FILE_NAME");
+            return (String) Reflect.get(org.traincontrol.gui.app.BackupAction.class, null, "DATA_FILE_NAME");
         }
         catch (ReflectiveOperationException e)
         {

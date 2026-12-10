@@ -146,7 +146,7 @@ public class testEveryKindOfShortcutOnTheWindow
     /**
      * Alt+V on a train with no saved speed preset does nothing: the speed stays where it was.
      *
-     * MUTATION: in `TrainControlUI.hasSpeedPreset`, drop the `> 0`, and Alt+V sets the speed to 0.
+     * MUTATION: in `LocomotiveButtonContextMenu.hasSpeedPreset`, drop the `> 0`, and Alt+V sets the speed to 0.
      */
     @Test
     public void testAltVDoesNothingWithoutAPreset() throws Exception

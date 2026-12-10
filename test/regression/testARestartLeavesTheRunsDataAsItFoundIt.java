@@ -11,7 +11,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.Util;
@@ -40,7 +40,7 @@ public class testARestartLeavesTheRunsDataAsItFoundIt
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the restart opens the window");
 
         Path locomotives = Paths.get(Util.dataPath(MarklinControlStation.DATA_FILE_NAME));
-        Path window = Paths.get(Util.dataPath(TrainControlUI.DATA_FILE_NAME));
+        Path window = Paths.get(Util.dataPath(BackupAction.DATA_FILE_NAME));
 
         byte[] locomotivesBefore = read(locomotives);
         byte[] windowBefore = read(window);

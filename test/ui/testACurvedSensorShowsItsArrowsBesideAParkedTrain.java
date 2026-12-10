@@ -23,6 +23,7 @@ import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.gui.autonomy.CoveredTrackView;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
@@ -326,6 +327,14 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
 
     private static void setOn(TrainControlUI window, String name, Object value) throws Exception
     {
-        Reflect.set(TrainControlUI.class, window, name, value);
+        Object view = Reflect.get(TrainControlUI.class, window, "coveredTrackView");
+
+        if (view == null)
+        {
+            view = Reflect.unconstructed(CoveredTrackView.class);
+            Reflect.set(TrainControlUI.class, window, "coveredTrackView", view);
+        }
+
+        Reflect.set(CoveredTrackView.class, view, name, value);
     }
 }

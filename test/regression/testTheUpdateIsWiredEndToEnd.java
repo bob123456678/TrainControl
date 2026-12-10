@@ -230,7 +230,7 @@ public class testTheUpdateIsWiredEndToEnd
         String exit = bodyOf("private void WindowClosed(java.awt.event.WindowEvent evt)");
 
         inOrder(exit, "the exit", "everyOpenWindowMaySettle()", "confirmExitAutonomyRunning", "model.saveState(false)",
-            "this.updateHandOver.take()", "SelfUpdate.startUpdater(", "completeExitDiscard()", "System.exit(0)");
+            "this.updateFlow.updateHandOver.take()", "SelfUpdate.startUpdater(", "completeExitDiscard()", "System.exit(0)");
 
         String starting = exit.substring(exit.indexOf("SelfUpdate.startUpdater("), exit.indexOf("completeExitDiscard()"));
 

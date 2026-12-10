@@ -328,7 +328,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             {"    boolean writeNameAndAddress(Component source, Locomotive l,", "renaming or re-addressing a locomotive",
                 "this.ui.getModel().changeLocAddress(", "this.ui.getModel().renameLoc("},
             {"    boolean deleteLoc(String value, Component source)", "deleting a locomotive",
-                "this.ui.activeLoc = null;", "this.ui.cutLocomotive = null;", "this.ui.getModel().deleteLoc("},
+                "this.ui.activeLoc = null;", "this.ui.diagramLocGestures.forgetCut(l);", "this.ui.getModel().deleteLoc("},
         };
 
         List<String> wrong = new ArrayList<>();

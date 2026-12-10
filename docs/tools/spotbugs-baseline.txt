@@ -191,6 +191,7 @@ DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutGrid	<init>		1
 DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutMenus	exportDiagram		1
 DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	lambda$customChoices		1
 DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveSelector	lambda$filterLocList		1
+DM_CONVERT_CASE	org.traincontrol.gui.route.RouteListPanel	routesMatchingIn		1
 DM_CONVERT_CASE	org.traincontrol.gui.util.TooltipText	wrapped		1
 DM_CONVERT_CASE	org.traincontrol.gui.util.TooltipText	wrappedIfLong		1
 DM_CONVERT_CASE	org.traincontrol.marklin.MarklinControlStation	describe		1
@@ -257,6 +258,7 @@ EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getBanner	
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getExcludePage	excludePage	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsBox	findingsBox	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsPanel	findingsPanel	1
+EI_EXPOSE_REP	org.traincontrol.gui.layout.DiagramTrainKeys	lastSeenDirection	lastSeenDirection	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutGrid	getContainer	container	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutLabel	getComponent	component	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getAutonomyPanel	autonomyPanel	1
@@ -339,6 +341,7 @@ EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	registry	
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	bind	boundTo	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramTrainKeys	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramTrainKeys	dropByPaste	cutLocomotive	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutFileActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	builtMaster	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	owner	1
@@ -449,6 +452,10 @@ MS_PKGPROTECT	org.traincontrol.marklin.MarklinLocomotive		COLOR_YELLOW	1
 MS_SHOULD_BE_FINAL	org.traincontrol.automation.Layout		PATH_INTEGRITY_VALIDATION	1
 MS_SHOULD_BE_FINAL	org.traincontrol.automation.Layout		PATH_VALIDATION_ALERT_THRESHOLD	1
 MS_SHOULD_BE_FINAL	org.traincontrol.automation.Layout		PATH_VALIDATION_MS	1
+MS_SHOULD_BE_FINAL	org.traincontrol.gui.app.UpdateFlow		LATEST_DOWNLOAD_DIGEST	1
+MS_SHOULD_BE_FINAL	org.traincontrol.gui.app.UpdateFlow		LATEST_DOWNLOAD_SIZE	1
+MS_SHOULD_BE_FINAL	org.traincontrol.gui.app.UpdateFlow		LATEST_DOWNLOAD_URL	1
+MS_SHOULD_BE_FINAL	org.traincontrol.gui.app.UpdateFlow		LATEST_VERSION	1
 MS_SHOULD_BE_FINAL	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 MS_SHOULD_BE_FINAL	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow		unsavedAnswerForTest	1
 MS_SHOULD_BE_FINAL	org.traincontrol.gui.route.RouteEditorWindow		discardAnswerForTest	1
@@ -499,6 +506,7 @@ NS_DANGEROUS_NON_SHORT_CIRCUIT	org.traincontrol.automationui.TileGraph	sharesAnA
 NS_DANGEROUS_NON_SHORT_CIRCUIT	org.traincontrol.gui.layout.LayoutMenus	guardLayoutMenu		1
 OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE	org.traincontrol.gui.layout.LayoutFileActions	copyResource		1
 OS_OPEN_STREAM_EXCEPTION_PATH	org.traincontrol.gui.layout.LayoutFileActions	copyResource		1
+PA_PUBLIC_PRIMITIVE_ATTRIBUTE	org.traincontrol.gui.app.UpdateFlow		updateQuestionForTests	1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automation.Layout	heldBackAlong		1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automationui.TileAnnotation	centreOf		1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automationui.TileAnnotation	midpoint		1
@@ -825,6 +833,7 @@ URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.util.SelfUpdate$Pending		v
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LayoutMenus	lambda$buildDiagramDrawingMenu	allowedDirectionsMenuItem	1
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LayoutMenus	refreshHeadings	centralStationHeading	1
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinLocomotiveCsv$Row	merge	lastRun	1
+UWF_NULL_FIELD	org.traincontrol.gui.app.UpdateFlow		LATEST_DOWNLOAD_DIGEST	1
 UWF_NULL_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		pendingPortal	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow		unsavedAnswerForTest	1

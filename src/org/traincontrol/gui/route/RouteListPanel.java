@@ -51,9 +51,81 @@ public final class RouteListPanel
     }
     private final TrainControlUI ui;
 
+    /** Routes whose play button is a spinner (FR-043), by name as the table is rebuilt; route threads write, the EDT reads. */
+    private final java.util.Set<String> routesExecuting =
+        java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** When each running route was marked, so the debug line can say how long it lasted. */
+    private final java.util.Map<String, Long> startedRunningAt =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The route Find Route last landed on, highlighted until something else happens (FR-044); a name, as rows move. */
+    private String foundRoute;
+
+    /** How long a pressed play button stays gray at least, in milliseconds, yet short enough not to gate firing routes. */
+    private static final int ROUTE_MINIMUM_VISIBLE_MS = 600;
+
+    // How many columns to show in the route UI
+    private static final int ROUTE_UI_COLS = 3;
+
+    /** The play button's click target: a strip the full height of the row, reserved by the renderer (OB-146). */
+    public static final int ROUTE_PLAY_STRIP = 30;
+
     public RouteListPanel(TrainControlUI ui)
     {
         this.ui = ui;
+    }
+
+    /** Whether the route's play button is a spinner now. */
+    public boolean isRouteExecuting(String name)
+    {
+        return routesExecuting.contains(name);
+    }
+
+    /** Whether Find Route last landed on this route. */
+    public boolean isFoundRoute(String name)
+    {
+        return name.equals(foundRoute);
+    }
+
+    /**
+     * Where the play button sits inside a cell; one answer for the renderer that draws it and the click that hits it,
+     * so they cannot drift.
+     */
+    public static java.awt.Rectangle routePlayButtonBox(java.awt.Rectangle cell)
+    {
+        return new java.awt.Rectangle(cell.x + cell.width - ROUTE_PLAY_STRIP, cell.y,
+            ROUTE_PLAY_STRIP, cell.height);
+    }
+
+    /**
+     * Every route this text could mean, best first: an exact name comes back alone, otherwise the routes whose names
+     * contain the text, in model order (MT-218).  Ambiguity is asked about, not guessed or refused.  Empty when nothing
+     * matches.
+     */
+    public static List<String> routesMatchingIn(List<String> names, String wanted)
+    {
+        List<String> found = new ArrayList<>();
+
+        if (names == null || wanted == null || wanted.trim().isEmpty()) return found;
+
+        // Exact first, and alone: offering a choice would ask somebody to confirm a name they typed in full.
+        for (String name : names)
+        {
+            if (name.equalsIgnoreCase(wanted))
+            {
+                found.add(name);
+
+                return found;
+            }
+        }
+
+        for (String name : names)
+        {
+            if (name.toLowerCase().contains(wanted.toLowerCase())) found.add(name);
+        }
+
+        return found;
     }
 
     /**
@@ -64,7 +136,7 @@ public final class RouteListPanel
         // The same answer at all three doors (the OB-057/OB-090 shape).  A debounce, not a lock: `execRoute` returns
         // once it has spawned the route thread, so the name is cleared 600 ms later.  Logged rather than silent: the
         // operator confirmed a dialog and is owed a reason.
-        if (route != null && this.ui.routesExecuting.contains(route))
+        if (route != null && this.routesExecuting.contains(route))
         {
             this.ui.getModel().log(I18n.f("route.ui.infoAlreadyRunning", route));
 
@@ -212,8 +284,8 @@ public final class RouteListPanel
     {
         if (route == null) return;
 
-        this.ui.routesExecuting.add(route);
-        this.ui.startedRunningAt.put(route, System.currentTimeMillis());
+        this.routesExecuting.add(route);
+        this.startedRunningAt.put(route, System.currentTimeMillis());
 
         // Said in debug: "nothing happens visually" cannot be told from "too quick to see" without a measurement.
         if (this.ui.getModel() != null && this.ui.getModel().isDebug())
@@ -233,9 +305,9 @@ public final class RouteListPanel
         // The later of the route's end and the gray having been on screen long enough.  A floor rather than a fixed
         // hold, which would be wrong if execution ever became synchronous; today `execRoute` returns at once, so the
         // floor is nearly the whole wait.
-        Long since = this.ui.startedRunningAt.get(route);
+        Long since = this.startedRunningAt.get(route);
         long showFor = since == null ? 0
-            : TrainControlUI.ROUTE_MINIMUM_VISIBLE_MS - (System.currentTimeMillis() - since);
+            : ROUTE_MINIMUM_VISIBLE_MS - (System.currentTimeMillis() - since);
 
         if (showFor > 0)
         {
@@ -256,9 +328,9 @@ public final class RouteListPanel
 
     private void clearRunningRoute(String route)
     {
-        this.ui.routesExecuting.remove(route);
+        this.routesExecuting.remove(route);
 
-        Long began = this.ui.startedRunningAt.remove(route);
+        Long began = this.startedRunningAt.remove(route);
 
         if (this.ui.getModel() != null && this.ui.getModel().isDebug())
         {
@@ -276,8 +348,8 @@ public final class RouteListPanel
      */
     public void resetRouteSpinners()
     {
-        this.ui.routesExecuting.clear();
-        this.ui.startedRunningAt.clear();
+        this.routesExecuting.clear();
+        this.startedRunningAt.clear();
     }
 
     /**
@@ -705,7 +777,7 @@ public final class RouteListPanel
 
         Rectangle cell = this.ui.routeList().getCellRect(row, column, true);
 
-        Rectangle button = TrainControlUI.routePlayButtonBox(cell);
+        Rectangle button = routePlayButtonBox(cell);
 
         return button.contains(evt.getPoint());
     }
@@ -725,7 +797,7 @@ public final class RouteListPanel
 
         String wanted = asked.trim();
 
-        List<String> matches = TrainControlUI.routesMatchingIn(this.ui.getModel().getRouteList(), wanted);
+        List<String> matches = routesMatchingIn(this.ui.getModel().getRouteList(), wanted);
 
         if (matches.isEmpty())
         {
@@ -753,7 +825,7 @@ public final class RouteListPanel
     /** Brings the route list up, scrolls to a route (`name`, as the model spells it) and highlights it. */
     void showRouteInTheList(String name)
     {
-        this.ui.foundRoute = name;
+        this.foundRoute = name;
 
         // Found by identity, not by index: the designer's ordering is not a contract.
         int routesAt = this.ui.keyboardTab().indexOfComponent(this.ui.routePanel());
@@ -785,9 +857,9 @@ public final class RouteListPanel
     /** Forgets the found route, so the highlight does not outlive the question it answered. */
     public void clearFoundRoute()
     {
-        if (this.ui.foundRoute == null) return;
+        if (this.foundRoute == null) return;
 
-        this.ui.foundRoute = null;
+        this.foundRoute = null;
         this.ui.routeList().repaint();
     }
 
@@ -796,7 +868,7 @@ public final class RouteListPanel
      */
     public static String routeNamedIn(List<String> names, String wanted)
     {
-        List<String> matches = TrainControlUI.routesMatchingIn(names, wanted);
+        List<String> matches = routesMatchingIn(names, wanted);
 
         return matches.size() == 1 ? matches.get(0) : null;
     }
@@ -818,9 +890,9 @@ public final class RouteListPanel
                 }
             };
 
-            tableModel.setColumnCount(TrainControlUI.ROUTE_UI_COLS);
+            tableModel.setColumnCount(ROUTE_UI_COLS);
 
-            Object[] items = new Object[TrainControlUI.ROUTE_UI_COLS];
+            Object[] items = new Object[ROUTE_UI_COLS];
 
             List<String> names = this.ui.getModel().getRouteList();
 
@@ -838,20 +910,20 @@ public final class RouteListPanel
                 items[i++] = routes.get(0);
                 routes.remove(0);
 
-                if (i == TrainControlUI.ROUTE_UI_COLS || routes.isEmpty())
+                if (i == ROUTE_UI_COLS || routes.isEmpty())
                 {
                     i = 0;
 
                     tableModel.addRow(items);
 
-                    items = new Object[TrainControlUI.ROUTE_UI_COLS];
+                    items = new Object[ROUTE_UI_COLS];
                 }
             }
 
             this.ui.routeList().setModel(tableModel);
             this.ui.routeList().setShowGrid(false);  
 
-            for (int j = 0; j < TrainControlUI.ROUTE_UI_COLS; j++)
+            for (int j = 0; j < ROUTE_UI_COLS; j++)
             {
                 this.ui.routeList().getColumnModel().getColumn(j).setCellRenderer(this.ui.new CustomTableRenderer());
             }
