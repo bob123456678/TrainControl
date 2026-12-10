@@ -48,26 +48,27 @@ public class testDeviceTile
     }
 
     /**
-     * The tile the arriving one replaces goes; the rest stay, and so does the arriving one even when it says it
+     * Every tile the arriving one replaces goes; the rest stay, and so does the arriving one even when it says it
      * replaces itself (a label registered again is already in the set).
      *
      * MUTATION: in `DeviceTile.forgetReplaced`, leave out `existing != arriving`, or the `i.remove()`, or ask
-     * `existing.replaces(arriving)`, and this fails.
+     * `existing.replaces(arriving)`, or `return` after the first `i.remove()`, and this fails.
      */
     @Test
     public void testAReplacedTileGoesAndTheArrivingOneStays()
     {
         Fake older = new Fake();
+        Fake older2 = new Fake();
         Fake elsewhere = new Fake();
         Fake arriving = new Fake();
 
-        arriving.replacing(older, arriving);
+        arriving.replacing(older, older2, arriving);
 
-        Set<DeviceTile> tiles = registered(older, elsewhere, arriving);
+        Set<DeviceTile> tiles = registered(older, older2, elsewhere, arriving);
 
         DeviceTile.forgetReplaced(tiles, arriving);
 
-        assertEquals(tiles, registered(elsewhere, arriving), "only the replaced tile goes");
+        assertEquals(tiles, registered(elsewhere, arriving), "only the replaced tiles go");
     }
 
     /**

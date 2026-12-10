@@ -1,15 +1,15 @@
 package org.traincontrol.base;
 
-/** A device's picture on screen, redrawn when the device changes. */
+/** A device's picture on screen. */
 public interface DeviceTile
 {
-    /** Redraws from the device's state, on any thread. */
+    /** Redraws from the device's state; any thread (the tile moves its Swing work to the event thread). */
     void updateImage(boolean highlight);
 
-    /** False drops it from the device on its next update. */
+    /** False: the device drops it on its next update. */
     boolean isParentVisible();
 
-    /** Whether this tile, arriving, replaces `older`: same square, same window, `older` no longer displayable. */
+    /** Whether this tile, arriving, replaces `older` (same square and window, `older` no longer displayable). */
     boolean replaces(DeviceTile older);
 
     /** Drops what `arriving` replaces; a tile it cannot place stays. */

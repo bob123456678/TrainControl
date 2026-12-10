@@ -606,8 +606,9 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * SAME SQUARE (one accessory is drawn on several, and LayoutGrid registers every label before attaching it), SAME
-     * WINDOW (the main window caches grids, detached but alive), NOT DISPLAYABLE (a replaced grid's labels have no peer).
+     * Whether `older` is a label of this square in this window that is no longer displayable.  SAME SQUARE (one accessory
+     * is drawn on several, and LayoutGrid registers every label before attaching it), SAME WINDOW (the main window caches
+     * grids, detached but alive), NOT DISPLAYABLE (a replaced grid's labels have no peer).
      */
     @Override
     public boolean replaces(DeviceTile older)
