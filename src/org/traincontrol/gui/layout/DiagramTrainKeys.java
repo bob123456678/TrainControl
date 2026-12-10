@@ -38,7 +38,7 @@ public final class DiagramTrainKeys
     }
     private final TrainControlUI ui;
 
-    /** What Control+X took off a square, waiting for a Control+V (not the button clipboard); see `forgetCut`. */
+    /** What Control+X took off a square, for a Control+V (not the button clipboard); the 3 cut fields are event thread only. */
     private Locomotive cutLocomotive;
 
     /** The Point the cut locomotive stood on when taken off the railway; the paste walks from here (OB-270). */

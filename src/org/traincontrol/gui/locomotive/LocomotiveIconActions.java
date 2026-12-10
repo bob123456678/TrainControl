@@ -12,8 +12,8 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.net.URI;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,8 +53,10 @@ public final class LocomotiveIconActions
     }
     private final TrainControlUI ui;
 
+    // Width of locomotive images
     public static final Integer LOC_ICON_WIDTH = 296;
 
+    // Max height of locomotive images
     public static final Integer LOC_ICON_HEIGHT = 114;
 
     /** Names a crop's note (FR-032); not a picture extension, or the note would list as an image. */

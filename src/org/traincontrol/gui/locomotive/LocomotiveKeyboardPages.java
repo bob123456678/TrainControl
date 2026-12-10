@@ -122,6 +122,7 @@ public final class LocomotiveKeyboardPages
         tabbedPane.setPreferredSize(new Dimension(currentSize.width, desiredHeight));
         tabbedPane.revalidate();
     }
+
     /** The page on the page clipboard, or null. */
     private Integer pageToCopy = null;
     /** "Show Page Numbers"; null until `installShowPageNumbersMenuItem` builds it. */
