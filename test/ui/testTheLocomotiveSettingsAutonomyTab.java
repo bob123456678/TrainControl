@@ -928,7 +928,8 @@ public class testTheLocomotiveSettingsAutonomyTab
 
     /**
      * A record of an unwritten rename that no door said, as a rename the model makes for itself leaves, is not said by
-     * the next door's own rename: neither at a Locomotive Settings Save nor at a CSV import's end.
+     * the next door: neither at a Locomotive Settings Save nor at a CSV import's end.  Each door's edit writes nothing to
+     * the setup, so the file still lacks the record when the door speaks.
      *
      * MUTATION: leave out `forgetUnrepaired()` in `LocomotiveActions.writeNameAndAddress` or in
      * `LocomotiveCsvImport`; each fails its own assertion.
@@ -936,17 +937,15 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testARecordNoDoorSaidIsNotSaidAtTheNextDoor() throws Exception
     {
-        final String stray = "AU stray", strayTo = "AU stray renamed", was = "AU next", name = "AU next renamed",
-            was2 = "AU next import here", name2 = "AU next import";
+        final String stray = "AU stray", strayTo = "AU stray renamed", was = "AU next", added = "AU next import";
         final java.io.File file = new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-"
             + session.getStore().getActiveConfiguration() + ".json");
         final String start = renameWarning();
-        final int address2 = freeAddress(12000);
-        final java.io.File csv = rows(name2, address2);
+        final int moved = freeAddress(11500);
+        final java.io.File csv = rows(added, freeAddress(12000));
 
         model.newMFXLocomotive(stray, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
-        model.newMFXLocomotive(was2, address2);
 
         try
         {
@@ -955,10 +954,10 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             try (Answering answering = Answering.start(message -> message.contains(start) ? Answering.pressAt(1) : null))
             {
-                renameAtSave(model.getLocByName(was), name, answering);
+                savedWith(model.getLocByName(was), "settings.address", String.valueOf(moved), answering);
                 Components.settle();
 
-                assertNotNull(model.getLocByName(name), "precondition: Save did not rename");
+                assertEquals(model.getLocByName(was).getAddress(), moved, "precondition: Save did not re-address");
                 assertFalse(answering.asked().stream().anyMatch(message -> message.contains(start)), "a record left"
                     + " elsewhere was said at Save: " + answering.asked());
             }
@@ -967,18 +966,55 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             java.util.List<String> said = importThroughTheMenu(csv, start);
 
-            assertNotNull(model.getLocByName(name2), "precondition: the import's Merge did not rename");
+            assertNotNull(model.getLocByName(added), "precondition: the import did not add");
             assertFalse(said.stream().anyMatch(message -> message.contains(start)), "a record left elsewhere was said"
                 + " at the import's end: " + said);
         }
         finally
         {
             csv.delete();
+            deleteAll(stray, strayTo, was, added);
+        }
+    }
 
-            for (String n : new String[] {stray, strayTo, was, name, was2, name2})
-            {
-                if (model.getLocByName(n) != null) model.deleteLoc(n);
-            }
+    /**
+     * A rename at Locomotive Settings' Save redraws the lists beyond the keys that name locomotives: the route list is
+     * rebuilt, its routes' commands following the name, and the timetable shows the new name (MT-149).
+     *
+     * MUTATION: empty the window's `refreshRouteList` or `repaintTimetable`; each fails its own assertion.
+     */
+    @Test
+    public void testARenameAtSaveRedrawsTheRouteListAndTheTimetable() throws Exception
+    {
+        final String was = "AU redrawn", name = "AU redrawn renamed";
+        final org.traincontrol.marklin.MarklinLocomotive loc = model.newMFXLocomotive(was, freeAddress(11800));
+        final javax.swing.JTable list = (javax.swing.JTable) support.Reflect.get(TrainControlUI.class, ui, "RouteList");
+        final org.traincontrol.automation.Layout layout = model.getAutoLayout();
+        final java.util.List<org.traincontrol.automation.TimetablePath> kept = layout.getTimetableSnapshot();
+        final java.util.function.Supplier<String> shown = () -> Components.onTheEventThread(() -> String.valueOf(
+            support.Reflect.get(TrainControlUI.class, ui, "lastTimetableState")));
+
+        try (Answering answering = Answering.start(message -> message.contains(renameWarning()) ? Answering.pressAt(1)
+            : null))
+        {
+            layout.setTimetable(java.util.Collections.singletonList(new org.traincontrol.automation.TimetablePath(loc,
+                new java.util.ArrayList<>(layout.getEdges()).subList(0, 1), 111L)));
+            ui.timetableTab().repaintTimetable();
+            assertTrue(Components.waitFor(() -> shown.get().contains(was), 8000), "precondition: the timetable does"
+                + " not show the locomotive: " + shown.get());
+            final Object before = Components.onTheEventThread(list::getModel);
+
+            renameAtSave(loc, name, answering);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(list::getModel) != before, 8000),
+                "the route list was not rebuilt after a rename at Save");
+            assertTrue(Components.waitFor(() -> shown.get().contains(name), 8000), "the timetable goes on naming the"
+                + " old name after a rename at Save: " + shown.get());
+        }
+        finally
+        {
+            deleteAll(was, name);
+            layout.setTimetable(kept);
         }
     }
 
@@ -2239,13 +2275,18 @@ public class testTheLocomotiveSettingsAutonomyTab
         Components.settle();
     }
 
-    /** Opens Locomotive Settings on `loc`, types `name` and presses Save. */
+    /** Opens Locomotive Settings on `loc`, types `name` (`text` in `field`) and presses Save. */
     private static void typedAtSave(Locomotive loc, String name) throws Exception
+    {
+        typedAtSave(loc, "settings.name", name);
+    }
+
+    private static void typedAtSave(Locomotive loc, String field, String text) throws Exception
     {
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.values()[0], null),
             "the window did not open");
         assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
-        SettingsWindow.type("settings.name", name);
+        SettingsWindow.type(field, text);
         SettingsWindow.press(SettingsWindow.save());
     }
     /** Forgets what the window's record says its files lack, so one claim's leftovers never reach the next. */
@@ -2356,10 +2397,15 @@ public class testTheLocomotiveSettingsAutonomyTab
         return new java.io.File(ui.localLayoutPath(), "config/autonomy/configuration-" + configuration + ".json");
     }
 
-    /** Renames `loc` to `name` through Locomotive Settings' Save, which closes the window; `answering` answers it. */
+    /** Renames `loc` to `name` (types `text` in `field`) at Save, which closes the window; `answering` answers it. */
     private static void renameAtSave(Locomotive loc, String name, Answering answering) throws Exception
     {
-        typedAtSave(loc, name);
+        savedWith(loc, "settings.name", name, answering);
+    }
+
+    private static void savedWith(Locomotive loc, String field, String text, Answering answering) throws Exception
+    {
+        typedAtSave(loc, field, text);
         assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Save did not close the"
             + " window: " + answering.asked());
     }
