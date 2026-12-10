@@ -6,7 +6,6 @@ import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.PopupMenuTrigger;
 import org.traincontrol.util.I18n;
@@ -18,12 +17,11 @@ import org.traincontrol.util.I18n;
 public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 {    
     /** What the keyboard's buttons, their menu and their drag and drop reach of the main window. */
-    public interface Main
+    public interface Main extends LocomotiveMenuItems.Main
     {
         org.traincontrol.model.ViewListener getModel();
         int getLocMappingNumber();
         void selectLocomotiveActivated(JButton button);
-        boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
         boolean offersTheIconTools();
         LocomotiveIconActions locIconActions();
         Locomotive getButtonLocomotive(JButton b);
@@ -42,7 +40,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
         javax.swing.KeyStroke shortcutKeys(String row);
     }
 
-    protected TrainControlUI ui;
+    protected Main ui;
     protected JButton source;
     
     /** Whether the locomotive has a saved speed preset: what Apply Saved Speed Preset needs, in the menu and on Alt+V. */
@@ -51,7 +49,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
         return l != null && l.getPreferredSpeed() > 0;
     }
 
-    public LocomotiveButtonContextMenu(TrainControlUI u, JButton source)
+    public LocomotiveButtonContextMenu(Main u, JButton source)
     {
         this.ui = u;
         this.source = source;
@@ -107,16 +105,16 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     }
 
     /** Shows on the item the key the window's shortcut table gives this row, display only. */
-    private static void keyed(JMenuItem item, String row)
+    private void keyed(JMenuItem item, String row)
     {
-        ControlHints.showShortcut(item, TrainControlUI.KeyShortcuts.named(row).stroke());
+        ControlHints.showShortcut(item, ui.shortcutKeys(row));
     }
 
     final class RightClickMenu extends JPopupMenu
     {
         JMenuItem menuItem;
 
-        public RightClickMenu(TrainControlUI ui)
+        public RightClickMenu(Main ui)
         {
             addTop(this, ui.getButtonLocomotive(source), null, false);
             addSeparator();

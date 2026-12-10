@@ -30,8 +30,25 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
+    /** What the locomotive database, its tiles and their menu reach of the main window. */
+    public interface Main extends LocomotiveMenuItems.Main
+    {
+        ViewListener getModel();
+        void childWindowKeyEvent(KeyEvent evt);
+        void doSync(Component c);
+        boolean isAlwaysOnTop();
+        boolean openAddLocomotive();
+        List<String> getAllLocButtonMappings(Locomotive l);
+        java.util.concurrent.ExecutorService getImageLoader();
+        javax.swing.ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
+        Integer getKeyForCurrentButton();
+        LocomotiveSelector getLocSelector();
+        void itemsPressFromWindow(Component menu, java.awt.Window from);
+        void mapLocToCurrentButton(String s);
+    }
+
     private final ViewListener model;
-    private final TrainControlUI parent;
+    private final Main parent;
     
     // The padding beween locomotive buttons
     private static final int PADDING = 6;
@@ -42,7 +59,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     /**
      * Creates new form LocomotiveSelector
      */
-    public LocomotiveSelector(ViewListener model, TrainControlUI ui)
+    public LocomotiveSelector(ViewListener model, Main ui)
     {
         this.model = model;
         this.parent = ui;
@@ -70,7 +87,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     /**
      * Returns the main UI
      */
-    public TrainControlUI getUI()
+    public Main getUI()
     {
         return parent;
     }
@@ -164,7 +181,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         setAutoRequestFocus(false);
         setBackground(new java.awt.Color(238, 238, 238));
         setForeground(new java.awt.Color(238, 238, 238));
-        setIconImage(Toolkit.getDefaultToolkit().getImage(LocomotiveSelector.class.getResource("/org/traincontrol/gui/resources/locicon.png")));
+        setIconImage(Toolkit.getDefaultToolkit().getImage(TrainControlUI.class.getResource("resources/locicon.png")));
         setMaximumSize(new java.awt.Dimension(4000, 4000));
         setMinimumSize(new java.awt.Dimension(730, 630));
         addFocusListener(new java.awt.event.FocusAdapter() {

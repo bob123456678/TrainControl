@@ -250,7 +250,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     AutonomyOverlayToggle.Main, RunGates.Main, DiagramAutonomyContextMenu.Main,
     LayoutMenus.Main, LayoutFileActions.Main, RunningLayoutSync.Main, EditorWindows.Main,
     ConnectingNotice.Main, ReturnHomeController.Main, ReturnHomeMenuItem.Main,
-    LocomotiveKeyboardPages.Keyboard, LocomotiveButtonContextMenu.Main, ManualSync.Main,
+    LocomotiveKeyboardPages.Keyboard, LocomotiveButtonContextMenu.Main, LocomotiveSelector.Main, ManualSync.Main,
     LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main, LogExport.Main, AccessoryCountsExport.Main
