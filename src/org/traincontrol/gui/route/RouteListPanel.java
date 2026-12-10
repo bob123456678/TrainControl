@@ -18,7 +18,8 @@ import javax.swing.table.DefaultTableModel;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Route;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.CoalescedWorker;
+import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -32,12 +33,11 @@ import org.traincontrol.util.Util;
  * all come through `executeRoute`), asking about its conflict, holding its button gray while it runs, editing and
  * duplicating one, arming or disarming them in bulk, finding one by name and showing it, and refreshing the list.
  *
- * The list's cell renderer (`TrainControlUI.CustomTableRenderer`) is a public class of the window and stays there, as
- * do the hover handlers and every field.
+ * The list's cell renderer is the window's, handed in as `renderers`; the hover handlers stay there too.
  */
 public final class RouteListPanel
 {
-    /** What the list asks of the main window; its widgets and route fields stay on `TrainControlUI` (FR-259). */
+    /** What the list asks of the main window (FR-259). */
     public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
@@ -48,8 +48,36 @@ public final class RouteListPanel
         int syncAfterAnEdit();
         void updateAutoRouteList();
         void windowAlwaysOnTopAsChosen();
+        java.awt.Frame frame();
+        void setAlwaysOnTop(boolean alwaysOnTop);
+        /** The route editor while it shows, else null. */
+        RouteEditorWindow routeEditorOpen();
+        /** Builds the one route editor; `name` null is a new route. */
+        RouteEditorWindow openRouteEditor(String name, Route route);
     }
-    private final TrainControlUI ui;
+
+    /** The Routes tab's controls, drawn by the window's form and handed over once (D445). */
+    public static final class Controls
+    {
+        final javax.swing.JTable RouteList;
+        final javax.swing.JPanel RoutePanel;
+        final javax.swing.JTabbedPane KeyboardTab;
+        final javax.swing.JMenuItem importRoutesMenuItem;
+
+        public Controls(javax.swing.JTable RouteList, javax.swing.JPanel RoutePanel,
+            javax.swing.JTabbedPane KeyboardTab, javax.swing.JMenuItem importRoutesMenuItem)
+        {
+            this.RouteList = RouteList;
+            this.RoutePanel = RoutePanel;
+            this.KeyboardTab = KeyboardTab;
+            this.importRoutesMenuItem = importRoutesMenuItem;
+        }
+    }
+
+    private final Main ui;
+    private final Controls controls;
+    /** A new cell renderer for each column of the list. */
+    private final java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers;
 
     /** Routes whose play button is a spinner (FR-043), by name as the table is rebuilt; route threads write, the EDT reads. */
     private final java.util.Set<String> routesExecuting =
@@ -71,9 +99,12 @@ public final class RouteListPanel
     /** The play button's click target: a strip the full height of the row, reserved by the renderer (OB-146). */
     public static final int ROUTE_PLAY_STRIP = 30;
 
-    public RouteListPanel(TrainControlUI ui)
+    public RouteListPanel(Main ui, Controls controls,
+        java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers)
     {
         this.ui = ui;
+        this.controls = controls;
+        this.renderers = renderers;
     }
 
     /** Whether the route's play button is a spinner now. */
@@ -165,9 +196,9 @@ public final class RouteListPanel
                 // the operator's own yes overrides anything.
                 if (picked != null)
                 {
-                    TrainControlUI.RouteConflict answer = askAboutRouteConflict(picked, this.ui, null);
+                    RouteConflict answer = askAboutRouteConflict(picked, this.ui.frame(), null);
 
-                    if (answer == TrainControlUI.RouteConflict.OVERRIDE)
+                    if (answer == RouteConflict.OVERRIDE)
                     {
                         picked.execRouteOverridingConflicts();
 
@@ -180,12 +211,12 @@ public final class RouteListPanel
                     // reason.  A REFUSED here happens before the route starts, so not one command goes out, whereas the
                     // midway question is answered inside `MarklinRoute.execRoute`'s command loop, so every earlier
                     // command stands (behaviour/routes.md section 7a carries both halves).
-                    if (answer == TrainControlUI.RouteConflict.REFUSED)
+                    if (answer == RouteConflict.REFUSED)
                     {
                         this.ui.getModel().logf("route.cancelledByOperator", picked.getName());
                     }
 
-                    if (answer == TrainControlUI.RouteConflict.REFUSED)
+                    if (answer == RouteConflict.REFUSED)
                     {
                         refreshRouteList();
 
@@ -231,9 +262,9 @@ public final class RouteListPanel
     }
 
     /** `known` is the accessory and reason key when the caller already has them; null to ask the route itself. */
-    public TrainControlUI.RouteConflict askAboutRouteConflict(MarklinRoute route, java.awt.Component over, String[] known)
+    public RouteConflict askAboutRouteConflict(MarklinRoute route, java.awt.Component over, String[] known)
     {
-        if (route == null) return TrainControlUI.RouteConflict.REFUSED;
+        if (route == null) return RouteConflict.REFUSED;
 
         String[] why = known != null ? known : route.conflictingAccessoryAndReason();
         String conflict = why == null ? null : why[0];
@@ -241,7 +272,7 @@ public final class RouteListPanel
         // No conflict any more is its own answer (autonomy releases accessories from its own threads, so it can clear
         // after the caller's check): false would silently do nothing, true would run the route with every conflict
         // check off.
-        if (conflict == null) return TrainControlUI.RouteConflict.NOTHING_TO_CONFIRM;
+        if (conflict == null) return RouteConflict.NOTHING_TO_CONFIRM;
 
         Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
         final int[] choice = {JOptionPane.CLOSED_OPTION};
@@ -258,7 +289,7 @@ public final class RouteListPanel
                 ? "layout.ui.confirmRouteProtectingReservedSignal" : "layout.ui.confirmRouteActiveRoute";
 
         Runnable ask = () -> choice[0] = JOptionPane.showOptionDialog(
-            over == null || !over.isShowing() ? this.ui : over,
+            over == null || !over.isShowing() ? this.ui.frame() : over,
             I18n.f(question, route.getName(), conflict),
             I18n.t("layout.ui.dialogPleaseConfirm"),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
@@ -272,11 +303,11 @@ public final class RouteListPanel
         {
             this.ui.getModel().log(couldNotAsk);
 
-            return TrainControlUI.RouteConflict.REFUSED;
+            return RouteConflict.REFUSED;
         }
 
         // Only an explicit OK; Escape and the close box mean no.
-        return choice[0] == 0 ? TrainControlUI.RouteConflict.OVERRIDE : TrainControlUI.RouteConflict.REFUSED;
+        return choice[0] == 0 ? RouteConflict.OVERRIDE : RouteConflict.REFUSED;
     }
 
     /** Marks a route as running (`route` is its name) and starts the animation. */
@@ -388,25 +419,27 @@ public final class RouteListPanel
         SwingUtilities.invokeLater(() ->
         {
             // One at a time, asked right before constructing: asked on a worker, two quick clicks opened two
-            if (this.ui.routeEditor != null && this.ui.routeEditor.isVisible())
-            {
-                JOptionPane.showMessageDialog(this.ui, I18n.t("route.ui.errorOnlyOneRouteEditorAllowed"));
+            RouteEditorWindow open = this.ui.routeEditorOpen();
 
-                this.ui.routeEditor.requestFocus();
-                this.ui.routeEditor.toFront();
+            if (open != null)
+            {
+                JOptionPane.showMessageDialog(this.ui.frame(), I18n.t("route.ui.errorOnlyOneRouteEditorAllowed"));
+
+                open.requestFocus();
+                open.toFront();
 
                 return;
             }
 
             // The route itself, not its name to look up again: its read-only behavior is testable without a station.
-            this.ui.routeEditor = new RouteEditorWindow(this.ui, route == null ? null : name, route);
+            RouteEditorWindow editor = this.ui.openRouteEditor(route == null ? null : name, route);
 
             // Offered, not imposed: ordinary text in the box; Save refuses an empty name.
-            if (route == null) this.ui.routeEditor.proposeName(name);
+            if (route == null) editor.proposeName(name);
 
             // Not over a locked route's own title: a Central Station route opens grayed and its title says why.
-            if (!this.ui.routeEditor.isLocked()) this.ui.routeEditor.setTitle(title);
-            this.ui.routeEditor.setVisible(true);
+            if (!editor.isLocked()) editor.setTitle(title);
+            editor.setVisible(true);
         });
     }
 
@@ -465,7 +498,7 @@ public final class RouteListPanel
         // from a thread Swing does not expect and can come up behind the window or not at all.  The thread below stays
         // for what it was really for, a write per route and one station sync.
         String searchString = JOptionPane.showInputDialog(
-            this.ui,
+            this.ui.frame(),
             I18n.f(
                 "route.ui.promptEnterSearchStringWithS88State",
                 enable ? I18n.t("ui.stateEnabled") : I18n.t("ui.stateDisabled")
@@ -527,7 +560,7 @@ public final class RouteListPanel
                 r.getConditions());
     }
 
-    /** `TrainControlUI.deleteRoute`'s body. */
+    /** `deleteRoute`'s body. */
     void deleteRoute(String routeName)
     {
         Route route = this.ui.getModel().getRoute(routeName);
@@ -539,7 +572,7 @@ public final class RouteListPanel
             int calledBy = this.ui.getModel().routesCalling(route.getName()).size();
 
             int dialogResult = JOptionPane.showOptionDialog(
-                this.ui.routePanel(),
+                this.controls.RoutePanel,
                 calledBy > 0
                     ? I18n.f("route.ui.confirmDeleteRouteWithCallers", route.getName(), calledBy)
                     : I18n.f("route.ui.confirmDeleteRoute", route.getName()),
@@ -589,7 +622,7 @@ public final class RouteListPanel
             if (currentRoute != null)
             {
                 String input = JOptionPane.showInputDialog(
-                    this.ui,
+                    this.ui.frame(),
                     I18n.t("route.ui.promptEnterNewRouteId"),
                     currentRoute.getId()
                 );
@@ -605,7 +638,7 @@ public final class RouteListPanel
                         if (!this.ui.getModel().changeRouteId(routeName, newId))
                         {
                             JOptionPane.showMessageDialog(
-                                this.ui,
+                                this.ui.frame(),
                                 I18n.t("route.ui.errorDuplicateRouteId")
                             );
                         }
@@ -627,18 +660,18 @@ public final class RouteListPanel
         catch (HeadlessException | NumberFormatException e)
         {
             JOptionPane.showMessageDialog(
-                this.ui,
+                this.ui.frame(),
                 I18n.t("route.ui.errorIdMustBePositiveInteger")
             );
         }
     }
 
-    /** `TrainControlUI.getRouteAtCursor`'s body. */
+    /** `getRouteAtCursor`'s body. */
     public Route getRouteAtCursor(MouseEvent evt)
     {
         try
         {
-            javax.swing.JTable list = this.ui.routeList();
+            javax.swing.JTable list = this.controls.RouteList;
 
             return (Route) list.getValueAt(list.rowAtPoint(evt.getPoint()), list.columnAtPoint(evt.getPoint()));
         }
@@ -648,7 +681,7 @@ public final class RouteListPanel
         }  
     }
 
-    /** `TrainControlUI.enableOrDisableRoute`'s body. */
+    /** `enableOrDisableRoute`'s body. */
     void enableOrDisableRoute(String routeName, boolean enable)
     {
         new Thread(() ->
@@ -683,7 +716,7 @@ public final class RouteListPanel
             else
             {
                 javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                    this.ui,
+                    this.ui.frame(),
                     I18n.f("route.ui.errorS88RequiredForAutoFire", r.getName())
                 ));
             }
@@ -692,7 +725,7 @@ public final class RouteListPanel
 
     /**
      * A click on the route list: the play button runs its route, and a row asks first - or, with the power off, the
-     * whole cell opens the route's editor and asks nothing (FR-140, FR-164).  `TrainControlUI.RouteListMouseClicked`'s
+     * whole cell opens the route's editor and asks nothing (FR-140, FR-164).  `RouteListMouseClicked`'s
      * body.
      */
     public void RouteListMouseClicked(MouseEvent evt)
@@ -737,7 +770,7 @@ public final class RouteListPanel
         this.ui.setAlwaysOnTop(true);
 
         int dialogResult = JOptionPane.showOptionDialog(
-            this.ui.routePanel(),
+            this.controls.RoutePanel,
             I18n.f("route.ui.confirmExecuteRouteWithId", route.getName(),
                 this.ui.getModel().getRouteId(route.getName())),
             I18n.t("route.ui.dialogExecution"),
@@ -767,15 +800,15 @@ public final class RouteListPanel
      */
     public boolean isOverTheRoutePlayButton(MouseEvent evt)
     {
-        int row = this.ui.routeList().rowAtPoint(evt.getPoint());
-        int column = this.ui.routeList().columnAtPoint(evt.getPoint());
+        int row = this.controls.RouteList.rowAtPoint(evt.getPoint());
+        int column = this.controls.RouteList.columnAtPoint(evt.getPoint());
 
         if (row < 0 || column < 0) return false;
 
         // An empty cell has no button: the last row is padded out to three columns with nulls.
-        if (this.ui.routeList().getValueAt(row, column) == null) return false;
+        if (this.controls.RouteList.getValueAt(row, column) == null) return false;
 
-        Rectangle cell = this.ui.routeList().getCellRect(row, column, true);
+        Rectangle cell = this.controls.RouteList.getCellRect(row, column, true);
 
         Rectangle button = routePlayButtonBox(cell);
 
@@ -788,7 +821,7 @@ public final class RouteListPanel
      */
     public void findRoute()
     {
-        String asked = JOptionPane.showInputDialog(this.ui, I18n.t("route.ui.promptFindRoute"),
+        String asked = JOptionPane.showInputDialog(this.ui.frame(), I18n.t("route.ui.promptFindRoute"),
             I18n.t("route.ui.menuFindRoute"), JOptionPane.PLAIN_MESSAGE);
 
         // Cancel returns null, not an empty search, and neither is worth a "no such route" complaint about an
@@ -801,7 +834,7 @@ public final class RouteListPanel
 
         if (matches.isEmpty())
         {
-            JOptionPane.showMessageDialog(this.ui, I18n.f("route.ui.errorNoSuchRoute", wanted));
+            JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("route.ui.errorNoSuchRoute", wanted));
 
             return;
         }
@@ -811,7 +844,7 @@ public final class RouteListPanel
         // More than one: ask, rather than guess or refuse (MT-218).
         if (matches.size() > 1)
         {
-            found = (String) JOptionPane.showInputDialog(this.ui,
+            found = (String) JOptionPane.showInputDialog(this.ui.frame(),
                 I18n.t("route.ui.promptWhichRoute"), I18n.t("route.ui.menuFindRoute"),
                 JOptionPane.PLAIN_MESSAGE, null, matches.toArray(), matches.get(0));
 
@@ -828,11 +861,11 @@ public final class RouteListPanel
         this.foundRoute = name;
 
         // Found by identity, not by index: the designer's ordering is not a contract.
-        int routesAt = this.ui.keyboardTab().indexOfComponent(this.ui.routePanel());
+        int routesAt = this.controls.KeyboardTab.indexOfComponent(this.controls.RoutePanel);
 
-        if (routesAt >= 0) this.ui.keyboardTab().setSelectedIndex(routesAt);
+        if (routesAt >= 0) this.controls.KeyboardTab.setSelectedIndex(routesAt);
 
-        javax.swing.JTable table = this.ui.routeList();
+        javax.swing.JTable table = this.controls.RouteList;
 
         for (int row = 0; row < table.getRowCount(); row++)
         {
@@ -860,11 +893,11 @@ public final class RouteListPanel
         if (this.foundRoute == null) return;
 
         this.foundRoute = null;
-        this.ui.routeList().repaint();
+        this.controls.RouteList.repaint();
     }
 
     /**
-     * `TrainControlUI.routeNamedIn`'s body.
+     * `routeNamedIn`'s body.
      */
     public static String routeNamedIn(List<String> names, String wanted)
     {
@@ -879,7 +912,7 @@ public final class RouteListPanel
     public void refreshRouteList()
     {
         // singlePass, not invokeLater: joins a pass already running rather than asking for another.
-        TrainControlUI.singlePass(() ->
+        CoalescedWorker.singlePass(() ->
         {
             DefaultTableModel tableModel = new DefaultTableModel()
             {
@@ -920,12 +953,12 @@ public final class RouteListPanel
                 }
             }
 
-            this.ui.routeList().setModel(tableModel);
-            this.ui.routeList().setShowGrid(false);  
+            this.controls.RouteList.setModel(tableModel);
+            this.controls.RouteList.setShowGrid(false);  
 
             for (int j = 0; j < ROUTE_UI_COLS; j++)
             {
-                this.ui.routeList().getColumnModel().getColumn(j).setCellRenderer(this.ui.new CustomTableRenderer());
+                this.controls.RouteList.getColumnModel().getColumn(j).setCellRenderer(this.renderers.get());
             }
 
             // Update autonomy route list
@@ -942,7 +975,7 @@ public final class RouteListPanel
         // from two threads at once.  The slow half (parsing, the Central Station sync) runs off it under BusyDialog.
         JFileChooser fc = this.ui.getFileChooser(JFileChooser.OPEN_DIALOG, "json");
 
-        if (fc.showOpenDialog(this.ui) != JFileChooser.APPROVE_OPTION) return;
+        if (fc.showOpenDialog(this.ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
         final File chosen = fc.getSelectedFile();
 
@@ -952,9 +985,9 @@ public final class RouteListPanel
         String replaces = existing == 1 ? I18n.t("route.ui.confirmReplaceTheOneRoute")
             : I18n.f("route.ui.confirmReplaceAllRoutes", existing);
 
-        if (existing > 0 && JOptionPane.showOptionDialog(this.ui, replaces, I18n.t("route.ui.titleImportRoutes"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1])
+        if (existing > 0 && JOptionPane.showOptionDialog(this.ui.frame(), replaces,
+            I18n.t("route.ui.titleImportRoutes"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1])
             != JOptionPane.YES_OPTION) return;
 
         // Held rather than thrown: the work half must not raise a dialog.
@@ -982,7 +1015,7 @@ public final class RouteListPanel
 
         // No is the default: an import that starts nothing cannot surprise anybody.  Routes by name (MT-496), in a
         // Details list under the question.
-        final boolean arm = !savedArmed.isEmpty() && JOptionPane.showOptionDialog(this.ui,
+        final boolean arm = !savedArmed.isEmpty() && JOptionPane.showOptionDialog(this.ui.frame(),
             DetailsArea.message(I18n.f("route.ui.confirmRearmImported", savedArmed.size()), savedArmed),
             I18n.t("route.ui.confirmRearmImportedTitle"),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS,
@@ -991,9 +1024,9 @@ public final class RouteListPanel
 
         final LayoutDiagram before = this.ui.shownDiagram();
 
-        this.ui.importRoutesMenuItem().setEnabled(false);
+        this.controls.importRoutesMenuItem.setEnabled(false);
 
-        BusyDialog.run(this.ui, I18n.t("ui.busySyncingWithCS"),
+        BusyDialog.run(this.ui.frame(), I18n.t("ui.busySyncingWithCS"),
             () ->
             {
                 if (failed[0] != null) return;
@@ -1011,7 +1044,7 @@ public final class RouteListPanel
                         if (arm && imported != null && imported.isEnabled()) rearmed[0]++;
                     }
 
-                    TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, chosen.getParent());
+                    Preference.node().put(Preference.LAST_USED_FOLDER.key, chosen.getParent());
 
                     this.ui.syncAfterAnEdit();
                 }
@@ -1022,11 +1055,11 @@ public final class RouteListPanel
             },
             () ->
             {
-                this.ui.importRoutesMenuItem().setEnabled(true);
+                this.controls.importRoutesMenuItem.setEnabled(true);
 
                 if (failed[0] != null)
                 {
-                    JOptionPane.showMessageDialog(this.ui,
+                    JOptionPane.showMessageDialog(this.ui.frame(),
                         I18n.t("route.ui.errorFailedToImportRoutesCheckLog"));
 
                     this.ui.getModel().logf("route.errorImportFailedWithMessage", failed[0].getMessage());
@@ -1054,7 +1087,7 @@ public final class RouteListPanel
                     : I18n.f(MarklinControlStation.IMPORTED_ROUTES_NOTICE, added[0],
                         I18n.t("ui.main.bulkEnable"), I18n.t("route.ui.menuEnableAutoExecution"));
 
-                JOptionPane.showMessageDialog(this.ui, split.isEmpty() ? notice
+                JOptionPane.showMessageDialog(this.ui.frame(), split.isEmpty() ? notice
                     : DetailsArea.message(notice + "\n\n" + I18n.t("route.ui.infoImportSplitStopRoutes"), split));
             });
     }

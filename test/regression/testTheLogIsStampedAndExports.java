@@ -29,12 +29,12 @@ public class testTheLogIsStampedAndExports
 {
     private static final DateTimeFormatter HMS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    private interface Claim
+    interface Claim
     {
         void check(TrainControlUI ui) throws Exception;
     }
 
-    private static void inAWindow(Claim claim) throws Exception
+    static void inAWindow(Claim claim) throws Exception
     {
         inAWindow(testTheImportDoorReadsAnOldFile::openTheWindow, claim);
     }

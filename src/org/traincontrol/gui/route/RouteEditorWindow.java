@@ -57,7 +57,6 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.layout.DiagramHighlights;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
@@ -98,8 +97,10 @@ public class RouteEditorWindow extends JFrame
         int syncAfterAnEdit();
         DiagramHighlights diagramHighlights();
         RouteListPanel routeListPanel();
+        java.awt.Frame frame();
+        boolean isAlwaysOnTop();
     }
-    final TrainControlUI parent;
+    final Main parent;
 
     /** The route being edited, or empty when this is a new one. */
     final String originalName;
@@ -193,7 +194,7 @@ public class RouteEditorWindow extends JFrame
      * @param parent the main window, which owns the model and the route list
      * @param routeName the route to edit, or null for a new one
      */
-    public RouteEditorWindow(TrainControlUI parent, String routeName)
+    public RouteEditorWindow(Main parent, String routeName)
     {
         this(parent, routeName,
             parent == null || routeName == null ? null : parent.getModel().getRoute(routeName));
@@ -202,7 +203,7 @@ public class RouteEditorWindow extends JFrame
     /**
      * The same window handed the route, so its read-only behavior can be tested without a station; a null route is new.
      */
-    public RouteEditorWindow(TrainControlUI parent, String routeName, Route route)
+    public RouteEditorWindow(Main parent, String routeName, Route route)
     {
         this.parent = parent;
         this.originalName = routeName == null ? "" : routeName;
@@ -255,7 +256,7 @@ public class RouteEditorWindow extends JFrame
 
         setMinimumSize(new Dimension(width, height));
         setSize(packed.width, Math.max(packed.height, height));
-        setLocationRelativeTo(parent);
+        setLocationRelativeTo(parent == null ? null : parent.frame());
     }
 
     /** The least height at which each table's viewport shows a whole row. */

@@ -216,7 +216,7 @@ public class testEveryLanguageFitsThePopups
             found.addAll(popup("popup-update", language, m -> Answering.pressAt(0), null,
                 later(() -> org.traincontrol.gui.app.UpdateFlow.askAboutTheUpdate(railway.ui, "9.9.9", "3.1.0", true)), null));
             found.addAll(popup("popup-backup", language, m -> Answering.pressAt(1), null,
-                later(() -> backupAsks.invoke(new org.traincontrol.gui.app.BackupAction(railway.ui),
+                later(() -> backupAsks.invoke(new org.traincontrol.gui.app.BackupAction(railway.ui, null),
                     I18n.t("ui.askBackupIncludeCentralStationLayout"))), null));
             found.addAll(popup("popup-restore-refused", language, m -> null, notAnArchive,
                 later(() -> { new org.traincontrol.gui.app.RestoreAction(railway.ui).restoreFromBackup(); return null; }), null));

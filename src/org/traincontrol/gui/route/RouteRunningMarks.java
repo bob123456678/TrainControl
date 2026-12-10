@@ -11,7 +11,7 @@ import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import org.traincontrol.base.Route;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.TurningArc;
 
 /**
  * The turning mark beside every route that is running, on the route tab (FR-137): the same mark as Start's and Return
@@ -38,7 +38,7 @@ public final class RouteRunningMarks
     /** The routes announced as started and not yet seen to have ended. */
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
-    private final TrainControlUI.TurningArc arc = new TrainControlUI.TurningArc(SIZE);
+    private final TurningArc arc = new TurningArc(SIZE);
 
     /** The animation, or null while nothing runs.  Event thread only. */
     private Timer timer;

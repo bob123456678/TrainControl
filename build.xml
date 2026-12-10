@@ -766,6 +766,7 @@
         <test-one-class class="testChangeRouteIdPaysWhatItCouldNotWrite"/>
         <test-one-class class="testThePackagesKeepTheirLayers"/>
         <test-one-class class="testAClosedWindowAndItsStationLetGo"/>
+        <test-one-class class="testTheFeaturesHoldTheirWindow"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

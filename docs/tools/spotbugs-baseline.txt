@@ -309,9 +309,8 @@ EI_EXPOSE_REP2	org.traincontrol.base.NodeRouteCommand	<init>	command	1
 EI_EXPOSE_REP2	org.traincontrol.base.RenameProposals	<init>	proposals	1
 EI_EXPOSE_REP2	org.traincontrol.base.Route	setRoute	route	1
 EI_EXPOSE_REP2	org.traincontrol.gui.TrainControlUI$CustomTableRenderer	<init>	this$0	1
-EI_EXPOSE_REP2	org.traincontrol.gui.app.BackupAction	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.app.RestoreAction	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.app.UpdateFlow	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.app.BackupAction	<init>	backupDataMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.app.UpdateFlow	<init>	downloadUpdateMenuItem	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	<init>	initialSession	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel$FindingRenderer	<init>	severities	1
@@ -376,8 +375,11 @@ EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	aim	loc	
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveStats	<init>	tcui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.ManualSync	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.ManualSync	asking	only	1
-EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteEditorWindow	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel$Controls	<init>	KeyboardTab	1
+EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel$Controls	<init>	RouteList	1
+EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel$Controls	<init>	RoutePanel	1
+EI_EXPOSE_REP2	org.traincontrol.gui.route.RouteListPanel$Controls	<init>	importRoutesMenuItem	1
 EI_EXPOSE_REP2	org.traincontrol.gui.util.DragToScroll	<init>	image	1
 EI_EXPOSE_REP2	org.traincontrol.marklin.MarklinAccessory	<init>	network	1
 EI_EXPOSE_REP2	org.traincontrol.marklin.MarklinControlStation	<init>	NetworkInterface	1
@@ -833,7 +835,6 @@ URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.util.SelfUpdate$Pending		v
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LayoutMenus	lambda$buildDiagramDrawingMenu	allowedDirectionsMenuItem	1
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.gui.layout.LayoutMenus	refreshHeadings	centralStationHeading	1
 UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinLocomotiveCsv$Row	merge	lastRun	1
-UWF_NULL_FIELD	org.traincontrol.gui.app.UpdateFlow		LATEST_DOWNLOAD_DIGEST	1
 UWF_NULL_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		pendingPortal	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.layout.DiagramExport		stumbleForTest	1
 UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow		unsavedAnswerForTest	1

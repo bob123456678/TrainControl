@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileNameExtensionFilter;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutFileActions;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -44,9 +44,19 @@ public final class RestoreAction
     /** Ends the name of the backup taken before a restore. */
     public static final String BEFORE_RESTORE_SUFFIX = "-before-restore.zip";
 
-    private final TrainControlUI ui;
+    /** What a restore asks of the main window. */
+    public interface Main extends BackupAction.Main
+    {
+        BackupAction.BackupOutcome backupData(boolean askAboutTheStationLayout);
+        void captureRunningLayout();
+        boolean closeTheEditors();
+        void dispose();
+        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
+        boolean refuseWhileASyncRuns();
+    }
+    private final Main ui;
 
-    public RestoreAction(TrainControlUI ui)
+    public RestoreAction(Main ui)
     {
         this.ui = ui;
     }
@@ -65,7 +75,7 @@ public final class RestoreAction
         fc.setAcceptAllFileFilterUsed(false);
         fc.setFileFilter(new FileNameExtensionFilter(I18n.t("ui.zipFile"), "zip"));
 
-        if (fc.showOpenDialog(this.ui) != JFileChooser.APPROVE_OPTION) return;
+        if (fc.showOpenDialog(this.ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
         final File chosen = fc.getSelectedFile();
 
@@ -77,7 +87,7 @@ public final class RestoreAction
         }
         catch (Refused refused)
         {
-            JOptionPane.showMessageDialog(this.ui, refused.getMessage(), title, JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this.ui.frame(), refused.getMessage(), title, JOptionPane.ERROR_MESSAGE);
 
             return;
         }
@@ -87,11 +97,12 @@ public final class RestoreAction
 
         Object[] choices = {I18n.t("ui.restoreButton"), I18n.t("ui.cancel")};
 
-        if (JOptionPane.showOptionDialog(this.ui, I18n.f("ui.confirmRestore", chosen.getName(), archive.parts(layoutTo)),
-            title, JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, choices, choices[1]) != 0) return;
+        if (JOptionPane.showOptionDialog(this.ui.frame(),
+            I18n.f("ui.confirmRestore", chosen.getName(), archive.parts(layoutTo)), title,
+            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, choices, choices[1]) != 0) return;
 
         // A route can start while the question is up; the exit's question about unsaved windows, as this ends in one
-        if (this.ui.refuseWhileARunHoldsTheSetup(this.ui) || !this.ui.editorWindows().everyOpenWindowMaySettle()) return;
+        if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame()) || !this.ui.closeTheEditors()) return;
 
         // Where a stopped run left the trains, into the setup before the backup taken first and the exit without saves
         this.ui.captureRunningLayout();
@@ -101,7 +112,7 @@ public final class RestoreAction
         // Whether anything was written, and whether all of it was
         final boolean[] wrote = new boolean[2];
 
-        BusyDialog.run(this.ui, I18n.t("ui.busyRestoring"), () ->
+        BusyDialog.run(this.ui.frame(), I18n.t("ui.busyRestoring"), () ->
         {
             BackupAction.BackupOutcome shadow = this.ui.backupData(false);
 
@@ -124,7 +135,7 @@ public final class RestoreAction
             {
                 archive.writeLayout(layoutTo);
 
-                if (layoutTo != null) TrainControlUI.layoutFolderIs(layoutTo.getPath());
+                if (layoutTo != null) LayoutFileActions.layoutFolderIs(layoutTo.getPath());
 
                 archive.writeData();
 
@@ -141,7 +152,7 @@ public final class RestoreAction
         },
         () ->
         {
-            JOptionPane.showMessageDialog(this.ui, said[0], title,
+            JOptionPane.showMessageDialog(this.ui.frame(), said[0], title,
                 wrote[1] ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
 
             if (wrote[0]) closeWithoutSaving();

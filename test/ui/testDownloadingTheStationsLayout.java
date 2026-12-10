@@ -20,6 +20,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutFileActions;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -785,7 +786,7 @@ public class testDownloadingTheStationsLayout
         assertTrue(new File(empty, "config").mkdirs(), "precondition: no folder for the empty layout");
         Files.write(new File(empty, "config/gleisbild.cs2").toPath(), new byte[0]);
         Trees.copyForTheRun(new File("test/test_layout"), changing);
-        TrainControlUI.layoutFolderIs(empty.getPath());
+        LayoutFileActions.layoutFolderIs(empty.getPath());
 
         final CountDownLatch read = new CountDownLatch(1);
 

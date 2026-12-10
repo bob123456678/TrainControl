@@ -146,7 +146,7 @@ public class testTheUpdateQuestion
     {
         Display.needed("a modal dialog needs a display");
 
-        assertFalse(TrainControlUI.aModalDialogIsShowing(), "precondition: a modal dialog is already open");
+        assertFalse(UpdateFlow.aModalDialogIsShowing(), "precondition: a modal dialog is already open");
 
         final javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
 
@@ -166,9 +166,9 @@ public class testTheUpdateQuestion
 
             long until = System.currentTimeMillis() + 10000;
 
-            while (!TrainControlUI.aModalDialogIsShowing() && System.currentTimeMillis() < until) Thread.sleep(20);
+            while (!UpdateFlow.aModalDialogIsShowing() && System.currentTimeMillis() < until) Thread.sleep(20);
 
-            assertTrue(TrainControlUI.aModalDialogIsShowing(), "an open modal dialog was not seen, so the update's exit"
+            assertTrue(UpdateFlow.aModalDialogIsShowing(), "an open modal dialog was not seen, so the update's exit"
                 + " would run inside it");
         }
         finally
@@ -176,9 +176,9 @@ public class testTheUpdateQuestion
             javax.swing.SwingUtilities.invokeAndWait(() -> dialog[0].dispose());
         }
 
-        Settle.until(() -> !TrainControlUI.aModalDialogIsShowing(), 10000);
+        Settle.until(() -> !UpdateFlow.aModalDialogIsShowing(), 10000);
 
-        assertFalse(TrainControlUI.aModalDialogIsShowing(), "a closed dialog still reads as open, so the update would"
+        assertFalse(UpdateFlow.aModalDialogIsShowing(), "a closed dialog still reads as open, so the update would"
             + " wait for ever");
     }
 

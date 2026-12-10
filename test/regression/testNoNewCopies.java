@@ -64,7 +64,7 @@ public class testNoNewCopies
         "LocomotiveIconCropDialog:2 (66)",
         "LocomotiveButtonSlot:1,MarklinAccessory:1,TimetablePath:1 (105)",
         "MarklinSimpleComponent:2 (88)",
-        "NodeAnd:1,NodeOr:1 (82)",
+        "NodeAnd:1,NodeOr:1 (80)",
         "RouteCommand:2 (105)",
         "RowIcons:2 (64)",
         "TileAnnotation:1,TileOverlay:1 (101)",
@@ -341,6 +341,32 @@ public class testNoNewCopies
         shorter.put("org/x/two/B.java", source("two", "B", "omega", 2, 8, ""));
 
         assertEquals(CopyScan.scan(shorter).size(), 0, "a run under 60 tokens is not a copy");
+    }
+
+    /**
+     * A type's implements names are a list, not code: 40 of them beside an array of 40 names are no copy, while the
+     * method both files hold still is.
+     *
+     * MUTATION: counting the names after `implements` in `CopyScan` fails this.
+     */
+    @Test
+    public void testTheScanSkipsWhatATypeImplements()
+    {
+        StringBuilder names = new StringBuilder("N0");
+
+        for (int i = 1; i < 40; i++) names.append(", N").append(i);
+
+        Map<String, String> sources = new LinkedHashMap<>();
+
+        sources.put("A.java", source("one", "A", "alpha", 1, 12, "").replace("class A", "class A implements " + names));
+        sources.put("B.java", source("two", "B", "omega", 2, 12, "").replace("class B {",
+            "class B {\n    Object[] all = {" + names + "};"));
+
+        List<CopyScan.Group> groups = CopyScan.scan(sources);
+
+        assertEquals(groups.size(), 1, "only the method is a copy: " + groups.size() + " groups");
+        assertEquals(groups.get(0).key(), "A:1,B:1");
+        assertTrue(groups.get(0).tokens >= CopyScan.MIN, "the method is " + groups.get(0).tokens + " tokens");
     }
 
     /**

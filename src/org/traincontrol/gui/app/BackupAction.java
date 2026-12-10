@@ -4,9 +4,9 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -17,19 +17,32 @@ import org.traincontrol.util.Util;
  * (FR-125).  One archive in `tc_backup` holds the locomotive database, the window state, the routes, the layout's folder
  * and the cropped icons.
  *
- * The lock that keeps two backups apart is the window's (`TrainControlUI.backupData`); this writes one inside it.
+ * The lock that keeps two backups apart is the window's (its `backupData`); this writes one inside it.
  */
 public final class BackupAction
 {
-    private final TrainControlUI ui;
+    /** What a backup asks of the main window. */
+    public interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        java.awt.Frame frame();
+        BackupOutcome backupData();
+        Exception foldForABackup();
+        boolean isCentralStationConnected();
+        String localLayoutPath();
+        String saveState(boolean backup, boolean captureSession);
+    }
+    private final Main ui;
+    private final JMenuItem backupDataMenuItem;
 
     // Data save file name
     public static final String DATA_FILE_NAME = "UIState.data";
     public static final String AUTONOMY_FILE_NAME = "autonomy.json";
 
-    public BackupAction(TrainControlUI ui)
+    public BackupAction(Main ui, JMenuItem backupDataMenuItem)
     {
         this.ui = ui;
+        this.backupDataMenuItem = backupDataMenuItem;
     }
 
     /**
@@ -42,7 +55,7 @@ public final class BackupAction
     {
         final boolean[] yes = new boolean[1];
 
-        Runnable ask = () -> yes[0] = JOptionPane.showConfirmDialog(this.ui, question,
+        Runnable ask = () -> yes[0] = JOptionPane.showConfirmDialog(this.ui.frame(), question,
             I18n.t("ui.main.titleBackupData"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
 
         if (SwingUtilities.isEventDispatchThread())
@@ -95,7 +108,7 @@ public final class BackupAction
 
     /**
      * `backupData`'s body, which only `backupData` calls.  It takes no lock of its own: it is called only through
-     * `TrainControlUI.backupData`, which holds `oneBackupAtATime` around it.
+     * the window's `backupData`, which holds `oneBackupAtATime` around it.
      *
      * @param offerStationLayout whether to ask about a Central Station layout: not for the safety backup of a restore
      * @return the archive, or no archive, and what could not be saved
@@ -118,7 +131,7 @@ public final class BackupAction
         // And TrainControl's OWN route database, exported (FR-021). Same treatment.
         File routesExport = null;
 
-        this.ui.backupDataMenuItem().setEnabled(false);
+        this.backupDataMenuItem.setEnabled(false);
 
         // Given back whatever happens.  It is switched off so a second backup cannot start while one is running, and
         // everything between here and the end of the try can throw; left off, the only way to back up again is to
@@ -271,7 +284,7 @@ public final class BackupAction
 
             if (routesExport != null) routesExport.delete();
 
-            this.ui.backupDataMenuItem().setEnabled(true);
+            this.backupDataMenuItem.setEnabled(true);
         }
 
         return new BackupOutcome(made[0], unsaved);
@@ -310,12 +323,12 @@ public final class BackupAction
     }
 
     /**
-     * Folds where a stopped run left the trains into the setup, so a backup holds it (`TrainControlUI.foldForABackup`).
+     * Folds where a stopped run left the trains into the setup, so a backup holds it (the window's `foldForABackup`).
      * On the event thread.
      *
      * @return why the fold could not be written, for the backup to name as a part it could not save; null otherwise
      */
-    public static String foldTheStoppedRun(TrainControlUI ui)
+    public static String foldTheStoppedRun(Main ui)
     {
         Exception failed;
 
@@ -373,7 +386,7 @@ public final class BackupAction
                     I18n.t("ui.showFiles")
                 };
 
-                int chose = JOptionPane.showOptionDialog(this.ui,
+                int chose = JOptionPane.showOptionDialog(this.ui.frame(),
                     unsaved.isEmpty()
                         ? I18n.f("ui.infoBackupCompleteSavedTo", shown)
                         : I18n.f("ui.warnBackupIncomplete", shown, String.join(", ", unsaved)),

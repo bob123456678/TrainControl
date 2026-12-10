@@ -6,7 +6,7 @@ import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.CoalescedWorker;
 import support.SourceOf;
 
 /**
@@ -45,7 +45,7 @@ public class testTheRebuildIsOnePass
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
-            TrainControlUI.singlePass(ran::incrementAndGet);
+            CoalescedWorker.singlePass(ran::incrementAndGet);
 
             // Read the moment the call returns, not afterwards: the question is whether the work is
             // done BY then, which is what "one pass" means.
@@ -70,10 +70,10 @@ public class testTheRebuildIsOnePass
         final StringBuilder order = new StringBuilder();
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            TrainControlUI.singlePass(() ->
+            CoalescedWorker.singlePass(() ->
             {
-                TrainControlUI.singlePass(() -> order.append("a"));
-                TrainControlUI.singlePass(() -> order.append("b"));
+                CoalescedWorker.singlePass(() -> order.append("a"));
+                CoalescedWorker.singlePass(() -> order.append("b"));
 
                 order.append("|");
             }));
@@ -99,7 +99,7 @@ public class testTheRebuildIsOnePass
         assertFalse(javax.swing.SwingUtilities.isEventDispatchThread(),
             "precondition: this test has to be off the event thread, or it asks nothing");
 
-        TrainControlUI.singlePass(() ->
+        CoalescedWorker.singlePass(() ->
         {
             onTheEventThread[0] = javax.swing.SwingUtilities.isEventDispatchThread();
             ran.incrementAndGet();

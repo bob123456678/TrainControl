@@ -381,7 +381,8 @@ public class testTheOldAutonomyTabIsGone
         assertEquals(writers, 1, "a door writes the layout"
             + " folder without going through `layoutFolderIs`, so the folder it names is not remembered (OB-308)");
 
-        final java.lang.reflect.Method folderIs = Reflect.method(TrainControlUI.class, "layoutFolderIs", String.class);
+        final java.lang.reflect.Method folderIs = Reflect.method(org.traincontrol.gui.layout.LayoutFileActions.class,
+            "layoutFolderIs", String.class);
 
         File other = Files.createTempDirectory("ob308").toFile();
 

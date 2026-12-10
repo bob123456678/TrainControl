@@ -1,13 +1,15 @@
 package org.traincontrol.gui.app;
 
 import java.awt.Component;
+import java.awt.Dialog;
+import java.awt.Window;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import org.traincontrol.gui.TrainControlUI;
 import static org.traincontrol.marklin.MarklinControlStation.RAW_VERSION;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
@@ -21,7 +23,15 @@ import org.traincontrol.util.Util;
  */
 public final class UpdateFlow
 {
-    private final TrainControlUI ui;
+    /** What the update asks of the main window, besides its backup. */
+    public interface Main extends BackupAction.Main
+    {
+        void closeNowForTheUpdate(File jar, File download);
+        void showFileExplorer(File path);
+        String whyThisUpdateMustWait();
+    }
+    private final Main ui;
+    private final JMenuItem downloadUpdateMenuItem;
 
     public static String LATEST_VERSION = "";
     public static String LATEST_DOWNLOAD_URL = "";
@@ -47,9 +57,10 @@ public final class UpdateFlow
         updateQuestionForTests = hook;
     }
 
-    public UpdateFlow(TrainControlUI ui)
+    public UpdateFlow(Main ui, JMenuItem downloadUpdateMenuItem)
     {
         this.ui = ui;
+        this.downloadUpdateMenuItem = downloadUpdateMenuItem;
     }
 
     /**
@@ -85,9 +96,9 @@ public final class UpdateFlow
     /** Help > Download Update: asks what to do with the new version, then does it (FR-125). */
     public void offerTheUpdate()
     {
-        final File jar = SelfUpdate.runningJar(TrainControlUI.class);
+        final File jar = SelfUpdate.runningJar(UpdateFlow.class);
 
-        final UpdateChoice chose = askAboutTheUpdate(this.ui, LATEST_VERSION, RAW_VERSION, jar != null);
+        final UpdateChoice chose = askAboutTheUpdate(this.ui.frame(), LATEST_VERSION, RAW_VERSION, jar != null);
 
         if (chose == UpdateChoice.DOWNLOAD) downloadTheUpdate(jar, false);
         else if (chose == UpdateChoice.DOWNLOAD_AND_UPDATE) downloadTheUpdate(jar, true);
@@ -107,7 +118,7 @@ public final class UpdateFlow
         {
             if (!this.updateHandOver.begin())
             {
-                JOptionPane.showMessageDialog(this.ui, I18n.t("ui.update.alreadyUnderWay"));
+                JOptionPane.showMessageDialog(this.ui.frame(), I18n.t("ui.update.alreadyUnderWay"));
 
                 return;
             }
@@ -118,14 +129,14 @@ public final class UpdateFlow
             {
                 this.updateHandOver.end();
 
-                JOptionPane.showMessageDialog(this.ui, wait);
+                JOptionPane.showMessageDialog(this.ui.frame(), wait);
 
                 return;
             }
         }
 
         // Without this, a second click would skip the in-progress download and report the partial file as complete
-        this.ui.downloadUpdateMenuItem().setEnabled(false);
+        this.downloadUpdateMenuItem.setEnabled(false);
         this.ui.getModel().logf("ui.infoDownloadingUpdate");
 
         new Thread(() ->
@@ -153,7 +164,7 @@ public final class UpdateFlow
                         {
                             SwingUtilities.invokeLater(() ->
                             {
-                                this.ui.downloadUpdateMenuItem().setText(percent < 0
+                                this.downloadUpdateMenuItem.setText(percent < 0
                                     ? I18n.t("ui.infoDownloadingUpdate")
                                     : I18n.f("ui.infoDownloadingUpdatePercent", percent)
                                 );
@@ -166,7 +177,7 @@ public final class UpdateFlow
                     SwingUtilities.invokeLater(() ->
                     {
                         JOptionPane.showMessageDialog(
-                            this.ui,
+                            this.ui.frame(),
                             I18n.t("ui.errorDownloadingUpdateFile")
                         );
                     });
@@ -187,7 +198,7 @@ public final class UpdateFlow
 
                 SwingUtilities.invokeLater(() ->
                 {
-                    JOptionPane.showMessageDialog(this.ui,
+                    JOptionPane.showMessageDialog(this.ui.frame(),
                         I18n.f("ui.infoDownloadedUpdateReplaceExistingJar", f.getAbsolutePath()));
 
                     this.ui.showFileExplorer(new File(f.getAbsoluteFile().toString()).getParentFile());
@@ -203,7 +214,7 @@ public final class UpdateFlow
                 this.ui.getModel().logf("ui.update.errorFailed", why);
 
                 SwingUtilities.invokeLater(() ->
-                    JOptionPane.showMessageDialog(this.ui, I18n.f("ui.update.errorFailed", why)));
+                    JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("ui.update.errorFailed", why)));
             }
             finally
             {
@@ -211,8 +222,8 @@ public final class UpdateFlow
 
                 SwingUtilities.invokeLater(() ->
                 {
-                    this.ui.downloadUpdateMenuItem().setText(I18n.t("ui.main.downloadUpdate"));
-                    this.ui.downloadUpdateMenuItem().setEnabled(true);
+                    this.downloadUpdateMenuItem.setText(I18n.t("ui.main.downloadUpdate"));
+                    this.downloadUpdateMenuItem.setEnabled(true);
                 });
             }
         }).start();
@@ -237,13 +248,13 @@ public final class UpdateFlow
             this.ui.getModel().logf("ui.update.errorNotWhole", broken);
 
             SwingUtilities.invokeLater(() ->
-                JOptionPane.showMessageDialog(this.ui, I18n.f("ui.update.errorNotWhole", broken)));
+                JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("ui.update.errorNotWhole", broken)));
 
             return false;
         }
 
         // What it is doing now: the backup takes a while, and the item would otherwise still read "Downloading 100%"
-        SwingUtilities.invokeLater(() -> this.ui.downloadUpdateMenuItem().setText(I18n.t("ui.update.backingUp")));
+        SwingUtilities.invokeLater(() -> this.downloadUpdateMenuItem.setText(I18n.t("ui.update.backingUp")));
 
         // The application's own data backup, and the update goes no further without it.  Incomplete counts as failed: a
         // part of a backup is not what makes an update safe to try.  An Error out of it is a failed backup too.
@@ -277,7 +288,7 @@ public final class UpdateFlow
             this.ui.getModel().logf("ui.update.errorBackup", said);
 
             SwingUtilities.invokeLater(() ->
-                JOptionPane.showMessageDialog(this.ui, I18n.f("ui.update.errorBackup", said)));
+                JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("ui.update.errorBackup", said)));
 
             return false;
         }
@@ -289,7 +300,17 @@ public final class UpdateFlow
         return true;
     }
 
-    /** `TrainControlUI.whenNoModalDialog`'s body. */
+    public static boolean aModalDialogIsShowing()
+    {
+        for (Window window : Window.getWindows())
+        {
+            if (window instanceof Dialog && ((Dialog) window).isModal() && window.isShowing()) return true;
+        }
+
+        return false;
+    }
+
+    /** The window's `whenNoModalDialog`. */
     public static boolean whenNoModalDialog(final Runnable then, final java.util.function.BooleanSupplier dialogShowing,
         int pollMs)
     {
@@ -325,6 +346,6 @@ public final class UpdateFlow
      */
     private void closeForTheUpdate(final File jar, final File download)
     {
-        whenNoModalDialog(() -> this.ui.closeNowForTheUpdate(jar, download), TrainControlUI::aModalDialogIsShowing, 500);
+        whenNoModalDialog(() -> this.ui.closeNowForTheUpdate(jar, download), UpdateFlow::aModalDialogIsShowing, 500);
     }
 }
