@@ -20,7 +20,6 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.util.UiStyle;
@@ -32,6 +31,9 @@ import org.traincontrol.util.I18n;
  */
 final class LocomotiveNotesPanel extends JPanel
 {
+    private static final Integer MAX_LOC_RAILWAY_NAME = 50;
+    private static final Integer MAX_LOC_NOTES_LENGTH = 2000;
+
     private final JTextField startYear;
     private final JTextField endYear;
     private final JComboBox<String> railway;
@@ -80,7 +82,7 @@ final class LocomotiveNotesPanel extends JPanel
             @Override
             public void keyReleased(KeyEvent e)
             {
-                TypedText.limitLength(e, TrainControlUI.MAX_LOC_RAILWAY_NAME);
+                TypedText.limitLength(e, MAX_LOC_RAILWAY_NAME);
             }
         });
 
@@ -277,8 +279,8 @@ final class LocomotiveNotesPanel extends JPanel
         LocomotiveNotes now = l.getStructuredNotes();
 
         String trimmed = railwayText.getText().trim();
-        String rail = trimmed.substring(0, Math.min(trimmed.length(), TrainControlUI.MAX_LOC_RAILWAY_NAME));
-        String text = notes.getText().substring(0, Math.min(notes.getText().length(), TrainControlUI.MAX_LOC_NOTES_LENGTH));
+        String rail = trimmed.substring(0, Math.min(trimmed.length(), MAX_LOC_RAILWAY_NAME));
+        String text = notes.getText().substring(0, Math.min(notes.getText().length(), MAX_LOC_NOTES_LENGTH));
 
         return new LocomotiveNotes(startYear.getText().equals(loadedStart) ? now.getStartYear() : year(startYear),
             endYear.getText().equals(loadedEnd) ? now.getEndYear() : year(endYear),

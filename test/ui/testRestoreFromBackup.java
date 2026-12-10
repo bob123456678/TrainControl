@@ -35,6 +35,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.gui.app.RestoreAction;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
@@ -89,7 +90,7 @@ public class testRestoreFromBackup
         }
 
         locomotivesWere = bytesIfThere(MarklinControlStation.DATA_FILE_NAME);
-        windowStateWas = bytesIfThere(TrainControlUI.DATA_FILE_NAME);
+        windowStateWas = bytesIfThere(BackupAction.DATA_FILE_NAME);
         dataKept = true;
         lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
         recentWas = TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, null);
@@ -106,7 +107,7 @@ public class testRestoreFromBackup
             if (dataKept)
             {
                 putBack(new File(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)), locomotivesWere);
-                putBack(new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)), windowStateWas);
+                putBack(new File(Util.dataPath(BackupAction.DATA_FILE_NAME)), windowStateWas);
             }
 
             putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
@@ -1022,7 +1023,7 @@ public class testRestoreFromBackup
 
         noteTypedInTheSettingsWindow();
 
-        byte[] windowState = Files.readAllBytes(new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)).toPath());
+        byte[] windowState = Files.readAllBytes(new File(Util.dataPath(BackupAction.DATA_FILE_NAME)).toPath());
 
         List<String> said;
 
@@ -1040,7 +1041,7 @@ public class testRestoreFromBackup
         assertTrue(newBackups().stream().noneMatch(name -> name.endsWith(RestoreAction.BEFORE_RESTORE_SUFFIX)), "a backup"
             + " is named as taken before a restore that took none: " + newBackups());
 
-        assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)).toPath()),
+        assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(BackupAction.DATA_FILE_NAME)).toPath()),
             windowState), "the restore changed the window state");
 
         assertTrue(guard.exits().isEmpty() && Components.onTheEventThread(ui::isDisplayable), "TrainControl closed after"
@@ -1601,7 +1602,7 @@ public class testRestoreFromBackup
                 // them (the main one can) skips rather than risk them
                 for (String entry : entriesOf(archive).keySet())
                 {
-                    if (entry.startsWith(Util.LOC_ICON_FOLDER + "/") || entry.equals(TrainControlUI.AUTONOMY_FILE_NAME))
+                    if (entry.startsWith(Util.LOC_ICON_FOLDER + "/") || entry.equals(BackupAction.AUTONOMY_FILE_NAME))
                     {
                         archive.delete();
 
@@ -1623,8 +1624,8 @@ public class testRestoreFromBackup
         assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)).toPath()),
             held.get(MarklinControlStation.DATA_FILE_NAME)), "the locomotive database is not the one in the backup");
 
-        assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)).toPath()),
-            held.get(TrainControlUI.DATA_FILE_NAME)), "the window state is not the one in the backup");
+        assertTrue(Arrays.equals(Files.readAllBytes(new File(Util.dataPath(BackupAction.DATA_FILE_NAME)).toPath()),
+            held.get(BackupAction.DATA_FILE_NAME)), "the window state is not the one in the backup");
 
         String prefix = sandbox.getFolder().getName() + "/config/";
 

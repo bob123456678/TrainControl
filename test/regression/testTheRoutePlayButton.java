@@ -4,6 +4,7 @@ import java.awt.Rectangle;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteListPanel;
 import support.SourceOf;
 
 /**
@@ -26,7 +27,7 @@ public class testTheRoutePlayButton
         // row height Swing gives a 14pt label.
         Rectangle cell = new Rectangle(0, 0, 180, 22);
 
-        Rectangle button = TrainControlUI.routePlayButtonBox(cell);
+        Rectangle button = RouteListPanel.routePlayButtonBox(cell);
 
         assertTrue(cell.contains(button),
             "the play button is drawn outside its own cell (" + button + " in " + cell + "), so part "
@@ -60,7 +61,7 @@ public class testTheRoutePlayButton
     {
         Rectangle cell = new Rectangle(0, 0, 180, 30);
 
-        Rectangle strip = TrainControlUI.routePlayButtonBox(cell);
+        Rectangle strip = RouteListPanel.routePlayButtonBox(cell);
         Rectangle glyph = TrainControlUI.routePlayGlyphBox(strip);
 
         assertTrue(strip.contains(glyph),
@@ -87,10 +88,10 @@ public class testTheRoutePlayButton
     @Test
     public void testTheButtonMovesWithItsCell()
     {
-        Rectangle first = TrainControlUI.routePlayButtonBox(new Rectangle(0, 0, 180, 30));
-        Rectangle second = TrainControlUI.routePlayButtonBox(new Rectangle(180, 0, 180, 30));
-        Rectangle lower = TrainControlUI.routePlayButtonBox(new Rectangle(0, 30, 180, 30));
-        Rectangle wider = TrainControlUI.routePlayButtonBox(new Rectangle(0, 0, 300, 30));
+        Rectangle first = RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, 180, 30));
+        Rectangle second = RouteListPanel.routePlayButtonBox(new Rectangle(180, 0, 180, 30));
+        Rectangle lower = RouteListPanel.routePlayButtonBox(new Rectangle(0, 30, 180, 30));
+        Rectangle wider = RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, 300, 30));
 
         assertEquals(second.x - first.x, 180,
             "the button in the second column is not 180 pixels right of the one in the first, so it is "

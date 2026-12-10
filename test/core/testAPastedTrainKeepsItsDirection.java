@@ -264,7 +264,7 @@ public class testAPastedTrainKeepsItsDirection
     {
         String door = SourceOf.declaration("    public boolean place(");
 
-        int walk = door.indexOf("ui.facingAtTheLanding = ui.getAutonomySession() == null");
+        int walk = door.indexOf("this.facingAtTheLanding = ui.getAutonomySession() == null");
 
         assertTrue(walk > 0,
             "the door no longer works out where the train will be facing. Without it the paste has no"

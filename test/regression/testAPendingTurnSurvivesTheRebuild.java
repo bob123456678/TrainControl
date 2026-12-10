@@ -1346,9 +1346,9 @@ public class testAPendingTurnSurvivesTheRebuild
         });
 
         java.util.concurrent.atomic.AtomicBoolean busy =
-            (java.util.concurrent.atomic.AtomicBoolean) windowField("captionVisibilityInFlight");
+            (java.util.concurrent.atomic.AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityInFlight");
         java.util.concurrent.atomic.AtomicBoolean dirty =
-            (java.util.concurrent.atomic.AtomicBoolean) windowField("captionVisibilityDirty");
+            (java.util.concurrent.atomic.AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityDirty");
 
         Settle.until(() -> !(busy.get() || dirty.get()), 30000);
 

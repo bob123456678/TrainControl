@@ -21,6 +21,8 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
+import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotivePlaceholder;
 import org.traincontrol.gui.layout.StationCaption;
@@ -258,9 +260,9 @@ public class testPicturesAreSharpOnAScaledScreen
     public void testAtScaleOneNothingChanges() throws Exception
     {
         String function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png").toString();
-        Image picture = ui.getLocImage(function, TrainControlUI.BUTTON_ICON_WIDTH);
+        Image picture = ui.getLocImage(function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
-        assertSame(ui.getLocIcon(function, TrainControlUI.BUTTON_ICON_WIDTH).getImage(), picture,
+        assertSame(ui.getLocIcon(function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH).getImage(), picture,
             "the function icon's picture is not the one getLocImage makes");
 
         // As a scaled screen keeps it, with its 48-pixel original
@@ -269,7 +271,7 @@ public class testPicturesAreSharpOnAScaledScreen
 
         Icon[] icons = {square(componentType.SWITCH_LEFT, 1, 30), square(componentType.CURVE, 3, 60),
             square(componentType.SIGNAL, 2, TrainControlUI.MEDIUM_TILE_SIZE), TrainControlUI.TAB_ICON_LAYOUT,
-            functionIcon, LocomotivePlaceholder.icon(TrainControlUI.LOC_ICON_WIDTH)};
+            functionIcon, LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH)};
 
         for (Icon icon : icons)
         {
@@ -429,12 +431,12 @@ public class testPicturesAreSharpOnAScaledScreen
     {
         Image kept = keptOriginal(javax.imageio.ImageIO.read(new java.net.URL(bigPicture())), 1.25);
 
-        assertTrue(kept instanceof BufferedImage && kept.getWidth(null) <= 3 * TrainControlUI.LOC_ICON_WIDTH,
+        assertTrue(kept instanceof BufferedImage && kept.getWidth(null) <= 3 * LocomotiveIconActions.LOC_ICON_WIDTH,
             "kept as a " + kept.getClass().getSimpleName() + " " + kept.getWidth(null) + " wide");
 
         Image tall = keptOriginal(new BufferedImage(800, 6000, BufferedImage.TYPE_INT_ARGB), 1.25);
 
-        assertTrue(tall.getHeight(null) <= 3 * TrainControlUI.LOC_ICON_WIDTH, "kept " + tall.getHeight(null) + " tall");
+        assertTrue(tall.getHeight(null) <= 3 * LocomotiveIconActions.LOC_ICON_WIDTH, "kept " + tall.getHeight(null) + " tall");
     }
 
     /**
@@ -452,7 +454,7 @@ public class testPicturesAreSharpOnAScaledScreen
 
         // As the selector, the locomotive panel and a keyboard button ask for it, where the screen is not scaled
         ui.getLocIcon(url, 142);
-        ui.getLocIcon(url, TrainControlUI.LOC_ICON_WIDTH, TrainControlUI.LOC_ICON_HEIGHT);
+        ui.getLocIcon(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
         ui.getLocIcon(url, 66);
 
         if (org.traincontrol.util.SharpIcon.screenScale(ui) <= 1)
@@ -812,7 +814,7 @@ public class testPicturesAreSharpOnAScaledScreen
     {
         java.net.URL function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png");
         Icon[] icons = {TrainControlUI.TAB_ICON_CONTROL, LocomotivePlaceholder.icon(142), new org.traincontrol.util
-            .SharpIcon(ui.getLocImage(function.toString(), TrainControlUI.BUTTON_ICON_WIDTH),
+            .SharpIcon(ui.getLocImage(function.toString(), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH),
                 javax.imageio.ImageIO.read(function))};
 
         for (Icon icon : icons)

@@ -2,7 +2,6 @@
 # that no longer occurs.  Lines only go away.
 automationui.AutonomySession -> gui.TrainControlUI
 gui.accessory.AccessoryCountsExport -> gui.TrainControlUI
-gui.app.AboutPanel -> gui.TrainControlUI
 gui.app.BackupAction -> gui.TrainControlUI
 gui.app.LogExport -> gui.TrainControlUI
 gui.app.RestoreAction -> gui.TrainControlUI
@@ -100,7 +99,6 @@ gui.locomotive.LocomotiveFunctionsTab -> gui.TrainControlUI
 gui.locomotive.LocomotiveIconActions -> gui.TrainControlUI
 gui.locomotive.LocomotiveKeyboardPages -> gui.TrainControlUI
 gui.locomotive.LocomotiveMenuItems -> gui.TrainControlUI
-gui.locomotive.LocomotiveNotesPanel -> gui.TrainControlUI
 gui.locomotive.LocomotiveSelector -> gui.TrainControlUI
 gui.locomotive.LocomotiveSelectorContextMenu -> gui.TrainControlUI
 gui.locomotive.LocomotiveSelectorItem -> gui.TrainControlUI
@@ -123,4 +121,4 @@ marklin.MarklinControlStation -> gui.widgets.ApplicationLook
 marklin.MarklinControlStation -> gui.widgets.BusyDialog
 marklin.MarklinLocomotiveCsv -> gui.TrainControlUI
 marklin.MarklinLocomotiveCsv -> gui.locomotive.LocomotiveEditRule
-pin windowNamedOutsideGui 67
+pin windowNamedOutsideGui 65

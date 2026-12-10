@@ -697,15 +697,7 @@ public final class LocomotiveActions
                 // What Control+X is holding, if it is this locomotive: cut a train off a square, delete the locomotive,
                 // press Control+V, and the paste resolves a locomotive no longer in the database.  The holder is in the
                 // interface rather than the layout, which the source guard cannot see.
-                if (l.equals(this.ui.cutLocomotive))
-                {
-                    this.ui.cutLocomotive = null;
-
-                    // The heading goes with it, or a later cut of a DIFFERENT train would inherit it.
-                    this.ui.cutFacing = null;
-
-                    this.ui.cutFrom = null;
-                }
+                this.ui.diagramLocGestures.forgetCut(l);
 
                 // Every PAGE of mappings, not only the one on screen: a button mapped on another page would keep a
                 // reference to a locomotive no longer in the database, on a button that still drives real hardware.

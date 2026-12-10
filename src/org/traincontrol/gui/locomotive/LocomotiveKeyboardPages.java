@@ -2,7 +2,9 @@ package org.traincontrol.gui.locomotive;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Collections;
 import java.util.HashSet;
@@ -31,6 +33,14 @@ public final class LocomotiveKeyboardPages
 {
     /** The fewest pages: next/previous, the tab strip and copying between pages mean nothing with one. */
     public static final int MIN_LOC_MAPPINGS = 2;
+
+    /** The most pages that may be ADDED; not applied when LOADING (see `addLocMappingPage`). */
+    public static final int MAX_LOC_MAPPINGS = 50;
+
+    // Maximum page name length
+    public static final Integer MAX_PAGE_NAME_LENGTH = 40;
+    public static final Integer MAX_PAGE_NAME_LENGTH_TAB = 14;
+    public static final Integer MAX_PAGE_NAME_LENGTH_TOP = 12;
 
     /** FlatLightLaf's accent blue, written down because the UIManager key has changed name between FlatLaf releases. */
     private static final Color PAGE_BADGE_BLUE = new Color(0x26, 0x75, 0xBF);
@@ -88,6 +98,30 @@ public final class LocomotiveKeyboardPages
     }
 
     private final Keyboard ui;
+
+    /**
+     * Recalculates the appropriate height of a tabbed pane based on the height of its tabs
+     */
+    public static final void adjustTabbedPaneHeight(JTabbedPane tabbedPane)
+    {
+        int maxTabHeight = 0;
+
+        for (int i = 0; i < tabbedPane.getTabCount(); i++)
+        {
+            Rectangle bounds = tabbedPane.getBoundsAt(i);
+            if (bounds != null)
+            {
+                maxTabHeight = Math.max(maxTabHeight, bounds.height);
+            }
+        }
+
+        // Add padding or trim if needed
+        int desiredHeight = maxTabHeight + 2; // adjust as needed
+
+        Dimension currentSize = tabbedPane.getPreferredSize();
+        tabbedPane.setPreferredSize(new Dimension(currentSize.width, desiredHeight));
+        tabbedPane.revalidate();
+    }
     /** The page on the page clipboard, or null. */
     private Integer pageToCopy = null;
     /** "Show Page Numbers"; null until `installShowPageNumbersMenuItem` builds it. */
@@ -119,7 +153,7 @@ public final class LocomotiveKeyboardPages
         // Refused here too, not only grayed in the menu.
         if (!ui.canAddLocMappingPage())
         {
-            JOptionPane.showMessageDialog(over, I18n.f("page.ui.errorTooManyPages", TrainControlUI.MAX_LOC_MAPPINGS));
+            JOptionPane.showMessageDialog(over, I18n.f("page.ui.errorTooManyPages", MAX_LOC_MAPPINGS));
 
             return;
         }
@@ -128,7 +162,7 @@ public final class LocomotiveKeyboardPages
 
         ui.locKeyTabs().add(getLocMappingPageTabTitle(ui.getNumLocMappings()), new JPanel());
 
-        TrainControlUI.adjustTabbedPaneHeight(ui.locKeyTabs());
+        adjustTabbedPaneHeight(ui.locKeyTabs());
 
         ui.switchLocMapping(ui.getNumLocMappings());
 
@@ -171,7 +205,7 @@ public final class LocomotiveKeyboardPages
             ui.locKeyTabs().setTitleAt(at, getLocMappingPageTabTitle(at + 1));
         }
 
-        TrainControlUI.adjustTabbedPaneHeight(ui.locKeyTabs());
+        adjustTabbedPaneHeight(ui.locKeyTabs());
 
         ui.switchLocMapping(Math.min(going, count - 1));
 
@@ -281,8 +315,8 @@ public final class LocomotiveKeyboardPages
     public String getLocMappingPageTabTitle(int tabNumber)
     {
         return CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
-            name -> name.length() > TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB
-                ? name.substring(0, TrainControlUI.MAX_PAGE_NAME_LENGTH_TAB) : name);
+            name -> name.length() > MAX_PAGE_NAME_LENGTH_TAB
+                ? name.substring(0, MAX_PAGE_NAME_LENGTH_TAB) : name);
     }
 
     /** Sets the name of the currently active mapping page. */
@@ -353,9 +387,9 @@ public final class LocomotiveKeyboardPages
             String name = ui.pageNames().get(mappingNumber);
             if (!raw)
             {
-                if (name.length() > TrainControlUI.MAX_PAGE_NAME_LENGTH_TOP)
+                if (name.length() > MAX_PAGE_NAME_LENGTH_TOP)
                 {
-                    name = name.substring(0, TrainControlUI.MAX_PAGE_NAME_LENGTH_TOP) + "...";
+                    name = name.substring(0, MAX_PAGE_NAME_LENGTH_TOP) + "...";
                 }
                 name = I18n.f("page.ui.plainPageName", mappingNumber, name);
             }
@@ -368,8 +402,8 @@ public final class LocomotiveKeyboardPages
     public String getPageLabelText(int mappingNumber)
     {
         return CurrentKeyRow.pageWords(mappingNumber, getPageName(mappingNumber, true), pageNumbersShown(),
-            name -> name.length() > TrainControlUI.MAX_PAGE_NAME_LENGTH
-                ? name.substring(0, TrainControlUI.MAX_PAGE_NAME_LENGTH) : name);
+            name -> name.length() > MAX_PAGE_NAME_LENGTH
+                ? name.substring(0, MAX_PAGE_NAME_LENGTH) : name);
     }
 
     /** The page names, without the two sentinels `saveState` stores in `pageNames` under negative keys. */

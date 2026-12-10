@@ -12,6 +12,7 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.net.URI;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -51,6 +52,44 @@ public final class LocomotiveIconActions
         void repaintMappings(java.util.List<Locomotive> forceUpdateLoc, boolean updateIcon);
     }
     private final TrainControlUI ui;
+
+    public static final Integer LOC_ICON_WIDTH = 296;
+
+    public static final Integer LOC_ICON_HEIGHT = 114;
+
+    /** Names a crop's note (FR-032); not a picture extension, or the note would list as an image. */
+    public static final String CROP_SOURCE_SUFFIX = ".source";
+
+    /** Starts a crop note's second line (OB-125); a note with anything else there is ignored. */
+    public static final String CROP_VIEW_PREFIX = "view=";
+
+    /** The icon folder's subfolder of Central Station pictures to crop from (FR-104). */
+    public static final String CENTRAL_STATION_PICTURES = "central-station";
+
+    /** Whether Locomotive Settings offers the crop mark: any icon but the placeholder (FR-104). */
+    public static boolean offersACrop(Locomotive l)
+    {
+        return l != null && l.getImageURL() != null && !l.getImageURL().isEmpty();
+    }
+
+    /** The file a stored image URL names, or null; `new File(url)` would keep the scheme. */
+    public static File fileOf(String url)
+    {
+        if (url == null) return null;
+
+        try
+        {
+            URI uri = new URI(url);
+
+            if (!"file".equalsIgnoreCase(uri.getScheme())) return null;
+
+            return new File(uri);
+        }
+        catch (URISyntaxException | IllegalArgumentException notAFileUrl)
+        {
+            return null;
+        }
+    }
 
     public LocomotiveIconActions(TrainControlUI ui)
     {
@@ -232,7 +271,7 @@ public final class LocomotiveIconActions
                 // Through a URI, because that is what the value IS: `new File(String)` on a "file:/..." URI never
                 // exists.  Not opened in tc_loc_icons, where a cropped icon lives: the chooser starts where the current
                 // icon is only when that is somewhere else.
-                File currentIcon = TrainControlUI.fileOf(l.getLocalImageURL());
+                File currentIcon = fileOf(l.getLocalImageURL());
 
                 if (currentIcon != null && currentIcon.exists()
                     && !Util.isLocIconFile(l.getLocalImageURL()))
@@ -423,8 +462,8 @@ public final class LocomotiveIconActions
             return null;
         }
 
-        BufferedImage cropped = LocomotiveIconCropDialog.crop(parent, picture, TrainControlUI.LOC_ICON_WIDTH,
-            TrainControlUI.LOC_ICON_HEIGHT, view);
+        BufferedImage cropped = LocomotiveIconCropDialog.crop(parent, picture, LOC_ICON_WIDTH,
+            LOC_ICON_HEIGHT, view);
 
         // The dialog returns null only when the user said no (Cancel, Escape, or the close box), unlike the failures
         // above, which DO fall back to the picked file.
@@ -486,14 +525,14 @@ public final class LocomotiveIconActions
     {
         final String body = source.getAbsolutePath()
             + (LocomotiveIconCropDialog.CropPanel.viewIsUsable(view)
-                ? "\n" + TrainControlUI.CROP_VIEW_PREFIX + view[0] + "," + view[1] + "," + view[2] + ","
+                ? "\n" + CROP_VIEW_PREFIX + view[0] + "," + view[1] + "," + view[2] + ","
                     + view[3] + "," + view[4]
                     + (view.length >= 6 && view[5] > 0 && !Double.isInfinite(view[5]) ? "," + view[5] : "")
                 : "");
 
         try
         {
-            Util.writeAtomically(new File(crop.getAbsolutePath() + TrainControlUI.CROP_SOURCE_SUFFIX),
+            Util.writeAtomically(new File(crop.getAbsolutePath() + CROP_SOURCE_SUFFIX),
                 out -> out.write(body.getBytes(StandardCharsets.UTF_8)));
         }
         catch (IOException | RuntimeException e)
@@ -505,7 +544,7 @@ public final class LocomotiveIconActions
     /** A crop's noted view, or null. */
     public double[] cropViewOf(String url)
     {
-        String line = cropNoteLine(url, TrainControlUI.CROP_VIEW_PREFIX);
+        String line = cropNoteLine(url, CROP_VIEW_PREFIX);
 
         if (line == null) return null;
 
@@ -539,11 +578,11 @@ public final class LocomotiveIconActions
     {
         if (!Util.isLocIconFile(url)) return null;
 
-        File crop = TrainControlUI.fileOf(url);
+        File crop = fileOf(url);
 
         if (crop == null) return null;
 
-        File note = new File(crop.getAbsolutePath() + TrainControlUI.CROP_SOURCE_SUFFIX);
+        File note = new File(crop.getAbsolutePath() + CROP_SOURCE_SUFFIX);
 
         if (!note.exists()) return null;
 
@@ -585,11 +624,11 @@ public final class LocomotiveIconActions
     {
         if (!Util.isLocIconFile(url)) return null;
 
-        File crop = TrainControlUI.fileOf(url);
+        File crop = fileOf(url);
 
         if (crop == null) return null;
 
-        File note = new File(crop.getAbsolutePath() + TrainControlUI.CROP_SOURCE_SUFFIX);
+        File note = new File(crop.getAbsolutePath() + CROP_SOURCE_SUFFIX);
 
         if (!note.exists()) return null;
 
@@ -613,7 +652,7 @@ public final class LocomotiveIconActions
     public void recropLocIcon(Locomotive l, Component parent)
     {
         // THE CENTRAL STATION'S PICTURE, where there is none of this computer's (FR-104)
-        if (l != null && l.getLocalImageURL() == null && TrainControlUI.offersACrop(l))
+        if (l != null && l.getLocalImageURL() == null && offersACrop(l))
         {
             cropTheCentralStationPicture(l, parent);
 
@@ -632,7 +671,7 @@ public final class LocomotiveIconActions
             // forget where the photograph was, so the icon is still pannable when the drive comes back.
             File remembered = fromOriginal ? null : cropSourceNoteOf(l.getLocalImageURL());
 
-            if (source == null) source = TrainControlUI.fileOf(l.getLocalImageURL());
+            if (source == null) source = fileOf(l.getLocalImageURL());
 
             if (source == null || !source.isFile())
             {
@@ -660,7 +699,7 @@ public final class LocomotiveIconActions
             // coordinates measured on something else (OB-125).
             if (remembered != null)
             {
-                File fresh = TrainControlUI.fileOf(cropped);
+                File fresh = fileOf(cropped);
 
                 if (fresh != null) rememberCropSource(fresh, remembered);
             }
@@ -737,7 +776,7 @@ public final class LocomotiveIconActions
 
             if (picture == null) return null;
 
-            File folder = new File(Util.locIconFolder(), TrainControlUI.CENTRAL_STATION_PICTURES);
+            File folder = new File(Util.locIconFolder(), CENTRAL_STATION_PICTURES);
 
             if (!folder.isDirectory() && !folder.mkdirs()) return null;
 
@@ -776,7 +815,7 @@ public final class LocomotiveIconActions
             File file = new File(new java.net.URI(url));
 
             // The note about where it came from goes with it (FR-032), or nothing would ever remove it.
-            new File(file.getAbsolutePath() + TrainControlUI.CROP_SOURCE_SUFFIX).delete();
+            new File(file.getAbsolutePath() + CROP_SOURCE_SUFFIX).delete();
 
             file.delete();
         }

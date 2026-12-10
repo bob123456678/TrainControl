@@ -936,7 +936,7 @@ public class testATrainCoversTheTrackBehindIt
     public void testTheRefreshRedrawsWhatChanged() throws Exception
     {
         assertTrue(SourceOf.declaration("    void workOutCoveredTrack()")
-            .contains("repaintTheWashWhereItChanged(was, this.ui.coveredTrack, wasBlocked, this.ui.blockedTrack)"),
+            .contains("repaintTheWashWhereItChanged(was, this.coveredTrack, wasBlocked, this.blockedTrack)"),
             "the covered set is recomputed and nothing is redrawn, so a train that moves leaves the"
             + " track behind where it used to be greyed until an unrelated repaint clears it (OB-180)");
 

@@ -26,6 +26,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -1163,7 +1164,7 @@ public class testTheFunctionButtonMenu
         try
         {
             return ui.getLocImage(loc.getFunctionIconUrl(function, loc.getFunctionType(function),
-                model.isCS3() || !model.getNetworkCommState(), true), TrainControlUI.BUTTON_ICON_WIDTH);
+                model.isCS3() || !model.getNetworkCommState(), true), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
         }
         catch (Exception e)
         {

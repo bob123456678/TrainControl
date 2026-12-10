@@ -3,6 +3,8 @@ package org.traincontrol.gui.autonomy;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
@@ -11,15 +13,36 @@ import org.traincontrol.gui.util.SettledQuestion;
 /**
  * The marks a standing train puts on the track diagram, worked out on `CoveredTrackRenderer` and never on the event
  * thread (OB-192), coalesced so the last ask always lands, with a bounded wait for them to have landed.  The marks, the
- * flags and the pool stay on `TrainControlUI`; the ask and the loop are `CoalescedWorker`'s.
+ * flags and the pool are its own; the ask and the loop are `CoalescedWorker`'s.
  */
 public final class CoveredTrackView extends SettledQuestion
 {
     private final TrainControlUI ui;
 
+    /** The squares a standing train is lying across, as of the last refresh; replaced wholesale, from any thread. */
+    private volatile Map<TileGraph.TileKey, Set<TileGraph.RouteId>> coveredTrack = Collections.emptyMap();
+
+    /** The squares standing trains have blocked: those a train's tail claims (OB-280), per road (OB-208), at idle too. */
+    private volatile Map<TileGraph.TileKey, Set<TileGraph.RouteId>> blockedTrack = Collections.emptyMap();
+
+    private volatile TrainControlUI.CoveredTrackAsk coveredTrackSubject = null;
+    private final AtomicBoolean coveredTrackDirty = new AtomicBoolean(false);
+    /** Whether a worker is already on the job, so a burst of asks makes one pass rather than many. */
+    private final AtomicBoolean coveredTrackInFlight = new AtomicBoolean(false);
+    private final Object coveredTrackSettled = new Object();
+
+    /** Its own thread, since `AutonomyRenderer` sleeps `REPAINT_ROUTE_INTERVAL` before every repaint; the captions share it. */
+    final ExecutorService CoveredTrackRenderer = CoalescedWorker.daemon("CoveredTrackRenderer");
+
     public CoveredTrackView(TrainControlUI ui)
     {
         this.ui = ui;
+    }
+
+    /** The worker, for the window to let its idle thread end when it closes. */
+    public ExecutorService pool()
+    {
+        return CoveredTrackRenderer;
     }
 
     /**
@@ -41,9 +64,9 @@ public final class CoveredTrackView extends SettledQuestion
         org.traincontrol.automation.Layout railway = this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
             && this.ui.isAutonomyLoaded() ? this.ui.getModel().getAutoLayout() : null;
 
-        this.ui.coveredTrackSubject = new TrainControlUI.CoveredTrackAsk(railway, railway == null ? null : this.ui.getAutonomySession());
+        this.coveredTrackSubject = new TrainControlUI.CoveredTrackAsk(railway, railway == null ? null : this.ui.getAutonomySession());
 
-        this.ui.coveredTrackDirty.set(true);
+        this.coveredTrackDirty.set(true);
 
         askForCoveredTrack();
     }
@@ -55,7 +78,7 @@ public final class CoveredTrackView extends SettledQuestion
      */
     void askForCoveredTrack()
     {
-        CoalescedWorker.ask(this.ui.coveredTrackInFlight, this.ui.coveredTrackDirty, this.ui.CoveredTrackRenderer,
+        CoalescedWorker.ask(this.coveredTrackInFlight, this.coveredTrackDirty, this.CoveredTrackRenderer,
             this::workOutCoveredTrack, this::settle, this::askForCoveredTrack);
     }
 
@@ -66,15 +89,15 @@ public final class CoveredTrackView extends SettledQuestion
      */
     void workOutCoveredTrack()
     {
-        TrainControlUI.CoveredTrackAsk ask = this.ui.coveredTrackSubject;
+        TrainControlUI.CoveredTrackAsk ask = this.coveredTrackSubject;
 
         Map<TileGraph.TileKey, Set<TileGraph.RouteId>> found = Collections.emptyMap();
 
         Map<TileGraph.TileKey, Set<TileGraph.RouteId>> greyed = Collections.emptyMap();
 
-        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> was = this.ui.coveredTrack;
+        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> was = this.coveredTrack;
 
-        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> wasBlocked = this.ui.blockedTrack;
+        Map<TileGraph.TileKey, Set<TileGraph.RouteId>> wasBlocked = this.blockedTrack;
 
         try
         {
@@ -97,20 +120,56 @@ public final class CoveredTrackView extends SettledQuestion
             greyed = Collections.emptyMap();
         }
 
-        this.ui.coveredTrack = found;
-        this.ui.blockedTrack = greyed;
+        this.coveredTrack = found;
+        this.blockedTrack = greyed;
 
         // And the tiles that changed are redrawn (OB-180): the wash is decided when a tile is DRAWN, and a tile is only
         // drawn when its own accessory, feedback or route changes.  Reached on every path out of the computation above,
         // including the failed one, since ungraying is where the old tiles most need repainting.  Only what CHANGED,
         // because the refresh runs whenever anything about a train changes.
-        this.ui.repaintTheWashWhereItChanged(was, this.ui.coveredTrack, wasBlocked, this.ui.blockedTrack);
+        this.ui.repaintTheWashWhereItChanged(was, this.coveredTrack, wasBlocked, this.blockedTrack);
+    }
+
+    public Set<TileGraph.TileKey> washedSquares()
+    {
+        Set<TileGraph.TileKey> held = new java.util.HashSet<>(coveredTrack.keySet());
+        held.addAll(blockedTrack.keySet());
+        return held;
+    }
+
+    public boolean isTrackBlocked(TileGraph.TileKey square)
+    {
+        return square != null && blockedTrack.containsKey(square);
+    }
+
+    public Set<TileGraph.RouteId> blockedRoutesAt(TileGraph.TileKey square)
+    {
+        return roadsAt(blockedTrack, square);
+    }
+
+    public boolean isTrackCovered(TileGraph.TileKey square)
+    {
+        return square != null && coveredTrack.containsKey(square);
+    }
+
+    public Set<TileGraph.RouteId> coveredRoutesAt(TileGraph.TileKey square)
+    {
+        return roadsAt(coveredTrack, square);
+    }
+
+    /** A square's roads in `track`; never null. */
+    private static Set<TileGraph.RouteId> roadsAt(Map<TileGraph.TileKey, Set<TileGraph.RouteId>> track,
+        TileGraph.TileKey square)
+    {
+        if (square == null) return Collections.emptySet();
+        Set<TileGraph.RouteId> roads = track.get(square);
+        return roads == null ? Collections.<TileGraph.RouteId>emptySet() : roads;
     }
 
     @Override
     protected Object settledLock()
     {
-        return this.ui.coveredTrackSettled;
+        return this.coveredTrackSettled;
     }
 
     /**
@@ -120,12 +179,12 @@ public final class CoveredTrackView extends SettledQuestion
     @Override
     protected boolean outstanding()
     {
-        return this.ui.coveredTrackInFlight.get() || this.ui.coveredTrackDirty.get();
+        return this.coveredTrackInFlight.get() || this.coveredTrackDirty.get();
     }
 
     @Override
     protected void giveUp()
     {
-        this.ui.coveredTrackInFlight.set(false);
+        this.coveredTrackInFlight.set(false);
     }
 }

@@ -21,7 +21,7 @@ import org.traincontrol.util.I18n;
 /** The diagram's keyboard gestures: cutting, pasting and clearing a train on a square, and writing its turns. */
 public final class DiagramTrainKeys
 {
-    /** What the keys ask of the main window; the cut and landing fields stay on `TrainControlUI` (FR-259). */
+    /** What the keys ask of the main window (FR-259). */
     public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
@@ -38,9 +38,49 @@ public final class DiagramTrainKeys
     }
     private final TrainControlUI ui;
 
+    /** What Control+X took off a square, waiting for a Control+V (not the button clipboard); see `forgetCut`. */
+    private Locomotive cutLocomotive;
+
+    /** The Point the cut locomotive stood on when taken off the railway; the paste walks from here (OB-270). */
+    private String cutFrom;
+
+    /** Which way the cut locomotive pointed when taken off the railway (MT-368); a train off it cannot be asked. */
+    private TilePorts.Side cutFacing;
+
+    /** Which side the train being placed came in by, decided before the drop, so a dismissed question changes nothing. */
+    private String tailAtTheLanding;
+    private java.util.List<org.traincontrol.automation.Edge> roadBeforeTheLanding;
+    private String sideBeforeTheLanding;
+    private TileGraph.TileKey squareBeforeTheLanding;
+
+    /** Which way the train being placed will face on its landing square, worked out before the drag moves it. */
+    private TilePorts.Side facingAtTheLanding;
+
+    /** The operator's chosen facing; null where not asked, and the write then uses `facingAfterAPaste`. */
+    private TilePorts.Side facingChosenAtTheLanding;
+
+    /** Which way each locomotive was last seen running, by name; only a CHANGE relates it to the facing. */
+    private final Map<String, Boolean> lastSeenDirection = new java.util.concurrent.ConcurrentHashMap<>();
+
     public DiagramTrainKeys(TrainControlUI ui)
     {
         this.ui = ui;
+    }
+
+    /** The window's direction listener keeps it, by name. */
+    public Map<String, Boolean> lastSeenDirection()
+    {
+        return lastSeenDirection;
+    }
+
+    /** Lets go of the cut train when it is `l`, a locomotive being deleted, so a paste cannot bring it back. */
+    public void forgetCut(Locomotive l)
+    {
+        if (!l.equals(cutLocomotive)) return;
+        cutLocomotive = null;
+        // The heading goes with it, or a later cut of a DIFFERENT train would inherit it.
+        cutFacing = null;
+        cutFrom = null;
     }
 
     /**
@@ -87,14 +127,14 @@ public final class DiagramTrainKeys
      */
     public boolean dropByPaste(Locomotive train, TileGraph.TileKey to)
     {
-        Locomotive cutWas = ui.cutLocomotive;
-        TilePorts.Side facingWas = ui.cutFacing;
-        String fromWas = ui.cutFrom;
+        Locomotive cutWas = this.cutLocomotive;
+        TilePorts.Side facingWas = this.cutFacing;
+        String fromWas = this.cutFrom;
         TileGraph.TileKey hoveredWas = hoveredDiagramTile;
 
-        ui.cutLocomotive = train;
-        ui.cutFacing = null;
-        ui.cutFrom = null;
+        this.cutLocomotive = train;
+        this.cutFacing = null;
+        this.cutFrom = null;
         hoveredDiagramTile = to;
         dropping = true;
 
@@ -108,9 +148,9 @@ public final class DiagramTrainKeys
         {
             TailCrossedPrompt.beQuiet(false);
             dropping = false;
-            ui.cutLocomotive = cutWas;
-            ui.cutFacing = facingWas;
-            ui.cutFrom = fromWas;
+            this.cutLocomotive = cutWas;
+            this.cutFacing = facingWas;
+            this.cutFrom = fromWas;
             hoveredDiagramTile = hoveredWas;
         }
 
@@ -183,7 +223,7 @@ public final class DiagramTrainKeys
             return true;
         }
 
-        if (paste) return place(ui.cutLocomotive != null ? ui.cutLocomotive : ui.getActiveLoc(), aimed, point, false);
+        if (paste) return place(this.cutLocomotive != null ? this.cutLocomotive : ui.getActiveLoc(), aimed, point, false);
 
         return takeOff(point, aimed, cut, false);
     }
@@ -219,12 +259,12 @@ public final class DiagramTrainKeys
                 onto.facingOf(placing.getName(), running), null)) : onto.copyWithNoFacing(aimed, running);
 
             point = kept != null ? kept : firstToSendFrom(aimed, point);
-            ui.facingAtTheLanding = anyWayOut ? onto.facingsFor(aimed).get(point.getName()) : null;
+            this.facingAtTheLanding = anyWayOut ? onto.facingsFor(aimed).get(point.getName()) : null;
         }
         else
         {
             // Where it would end up if it drove there, read before the move takes it off the walk's starting copy.
-            ui.facingAtTheLanding = ui.getAutonomySession() == null ? null
+            this.facingAtTheLanding = ui.getAutonomySession() == null ? null
                 : ui.getAutonomySession().facingByPath(ui.getModel() == null ? null
                     : ui.getModel().getAutoLayout(), placing.getName(), aimed);
 
@@ -238,33 +278,33 @@ public final class DiagramTrainKeys
             // Walked from the square it was cut from, first (OB-270): the cut heading is a compass heading, and a
             // route that loops round arrives the other way.  The cut heading stands only where no route reaches it.
             TilePorts.Side walkedFromTheCut =
-                placing == ui.cutLocomotive && stillLifted && ui.cutFrom != null
+                placing == this.cutLocomotive && stillLifted && this.cutFrom != null
                     && ui.getAutonomySession() != null && ui.getModel() != null
-                ? ui.getAutonomySession().facingByPathFrom(ui.getModel().getAutoLayout(), ui.cutFrom, aimed) : null;
+                ? ui.getAutonomySession().facingByPathFrom(ui.getModel().getAutoLayout(), this.cutFrom, aimed) : null;
 
             if (walkedFromTheCut != null)
             {
-                ui.facingAtTheLanding = walkedFromTheCut;
+                this.facingAtTheLanding = walkedFromTheCut;
             }
-            else if (ui.cutFacing != null && placing == ui.cutLocomotive && stillLifted
+            else if (this.cutFacing != null && placing == this.cutLocomotive && stillLifted
                 && ui.getAutonomySession() != null
-                && ui.getAutonomySession().facingsFor(aimed).containsValue(ui.cutFacing))
+                && ui.getAutonomySession().facingsFor(aimed).containsValue(this.cutFacing))
             {
-                ui.facingAtTheLanding = ui.cutFacing;
+                this.facingAtTheLanding = this.cutFacing;
             }
         }
 
         // Where its tail is, asked BEFORE anything moves: a dismissed prompt refuses the placement and leaves the
         // train on the clipboard, unlike the other two nulls `forPlacement` answers.
-        ui.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
+        this.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
             ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
-            ui.facingAtTheLanding == null ? null : ui.facingAtTheLanding.name(),
+            this.facingAtTheLanding == null ? null : this.facingAtTheLanding.name(),
         // The build's sides, which the model reads too (OB-182): the geometric answer names where the neighboring
         // POINT lies, and a reduced run turns corners.  `Layout.entrySideOf` is what both writes and the walk read.
             mayTurnHere(aimed) && !dropping, ui.dialogParent(),
             ui.getAutonomySession() == null ? null : ui.getAutonomySession().unbarredArrivalSides(aimed));
 
-        if (!dropping && ui.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
+        if (!dropping && this.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
             ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
             mayTurnHere(aimed), ui.getAutonomySession() == null
                 ? null : ui.getAutonomySession().unbarredArrivalSides(aimed)))
@@ -274,7 +314,7 @@ public final class DiagramTrainKeys
 
         // A second question, the way it points (Adam: "If pasting at a 'may reverse' square, ask what direction
         // the train should face."): both headings are reachable there.  Asked before the move.
-        ui.facingChosenAtTheLanding = keepHeading ? ui.facingAtTheLanding : null;
+        this.facingChosenAtTheLanding = keepHeading ? this.facingAtTheLanding : null;
 
         if (mayTurnHere(aimed) && ui.getAutonomySession() != null)
         {
@@ -283,21 +323,21 @@ public final class DiagramTrainKeys
             if (!dropping && !keepHeading && FacingPrompt.wouldAsk(canHold))
             {
                 // Named as the square: a copy's name states a heading, which is what this asks.
-                ui.facingChosenAtTheLanding = FacingPrompt.forPlacement(
-                    canHold, ui.facingAtTheLanding, ui.getAutonomySession().baseNameOf(point.getName()),
+                this.facingChosenAtTheLanding = FacingPrompt.forPlacement(
+                    canHold, this.facingAtTheLanding, ui.getAutonomySession().baseNameOf(point.getName()),
                     ui.dialogParent());
 
-                if (ui.facingChosenAtTheLanding == null) return true;
+                if (this.facingChosenAtTheLanding == null) return true;
             }
         }
 
         // The train goes onto the copy that faces that way (MT-394): direction is which copy a train stands on.  Where
         // nobody was asked, the heading the rule arrives at (OB-270): `point` is any copy, so the train could stand on
         // the opposite-facing copy while the setup recorded the walk's heading.  The kept heading's is chosen above.
-        Point facingThatWay = keepHeading ? null : ui.facingChosenAtTheLanding != null
-            ? copyFacing(aimed, ui.facingChosenAtTheLanding) : !anyWayOut
+        Point facingThatWay = keepHeading ? null : this.facingChosenAtTheLanding != null
+            ? copyFacing(aimed, this.facingChosenAtTheLanding) : !anyWayOut
             ? ui.getAutonomySession().copyWithNoFacing(aimed, ui.getModel().getAutoLayout())
-            : copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed), ui.facingAtTheLanding, null));
+            : copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed), this.facingAtTheLanding, null));
 
         if (facingThatWay != null) point = facingThatWay;
 
@@ -311,9 +351,9 @@ public final class DiagramTrainKeys
             if (each.getCurrentLocomotive() == placing) wasOn = each;
         }
 
-        ui.roadBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedAlong();
-        ui.sideBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedFrom();
-        ui.squareBeforeTheLanding = wasOn == null || ui.getAutonomySession() == null
+        this.roadBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedAlong();
+        this.sideBeforeTheLanding = wasOn == null ? null : wasOn.getArrivedFrom();
+        this.squareBeforeTheLanding = wasOn == null || ui.getAutonomySession() == null
             || ui.getAutonomySession().getStationIndex() == null
             ? null : ui.getAutonomySession().getStationIndex().squareOf(wasOn);
 
@@ -325,9 +365,9 @@ public final class DiagramTrainKeys
 
         if (!keepHeading)
         {
-            ui.cutLocomotive = null;
-            ui.cutFacing = null;
-            ui.cutFrom = null;
+            this.cutLocomotive = null;
+            this.cutFacing = null;
+            this.cutFrom = null;
         }
 
         return remembered(point, aimed, keepHeading);
@@ -341,13 +381,13 @@ public final class DiagramTrainKeys
         if (!byMenu)
         {
             // Remembered before the move, which clears the square.
-            ui.cutLocomotive = cut ? point.getCurrentLocomotive() : null;
+            this.cutLocomotive = cut ? point.getCurrentLocomotive() : null;
 
             // Control+X takes the train off the layout, so its facing is read from the railway, which alone knows
             // where a run left the trains (MT-368); where it stood is kept so the paste can walk from there (OB-270).
-            ui.cutFrom = cut ? point.getName() : null;
+            this.cutFrom = cut ? point.getName() : null;
 
-            ui.cutFacing = !cut || ui.getAutonomySession() == null ? null
+            this.cutFacing = !cut || ui.getAutonomySession() == null ? null
                 : ui.getAutonomySession().facingOf(
                     point.getCurrentLocomotive() == null ? null
                         : point.getCurrentLocomotive().getName(),
@@ -355,8 +395,8 @@ public final class DiagramTrainKeys
 
             // AND THE HEADING FROM THE LAST DRAG GOES WITH IT.  This branch clears a square rather than filling one, so
             // it leaves no heading behind, and a leftover value would be read as this placement's.
-            ui.facingAtTheLanding = null;
-            ui.tailAtTheLanding = null;
+            this.facingAtTheLanding = null;
+            this.tailAtTheLanding = null;
         }
 
         if (!ui.getModel().getAutoLayout().moveLocomotive(null, point.getName(), true)) return true;
@@ -515,7 +555,7 @@ public final class DiagramTrainKeys
 
                 // The baseline is what the window last acted on.  Bringing it level here is what stops
                 // the first idle echo re-following a turn the run already made.
-                ui.lastSeenDirection.put(loc.getName(), loc.goingForward());
+                this.lastSeenDirection.put(loc.getName(), loc.goingForward());
             }
         }
         catch (Exception cannotReconcile)
@@ -549,14 +589,14 @@ public final class DiagramTrainKeys
         {
             // And its tail: a train put down by hand has no arrival to watch, so the side it came in by is worked out,
             // or asked where trains may turn.  Decided before the move and only recorded here.
-            String tail = ui.tailAtTheLanding;
+            String tail = this.tailAtTheLanding;
 
             // Read now, not after the tail question: a second Control+V in that wait (FR-100) overwrites these fields.
-            final java.util.List<org.traincontrol.automation.Edge> roadBefore = ui.roadBeforeTheLanding;
-            final boolean sameSquareAsBefore = tile.equals(ui.squareBeforeTheLanding);
-            final String sideBefore = ui.sideBeforeTheLanding;
-            final TilePorts.Side facingChosen = ui.facingChosenAtTheLanding;
-            final TilePorts.Side facingFound = ui.facingAtTheLanding;
+            final java.util.List<org.traincontrol.automation.Edge> roadBefore = this.roadBeforeTheLanding;
+            final boolean sameSquareAsBefore = tile.equals(this.squareBeforeTheLanding);
+            final String sideBefore = this.sideBeforeTheLanding;
+            final TilePorts.Side facingChosen = this.facingChosenAtTheLanding;
+            final TilePorts.Side facingFound = this.facingAtTheLanding;
 
             // The landing copy's side is not the train's heading (read before the move into `facingAtTheLanding`).  The
             // operator's answer wins, else `facingAfterAPaste` over the copies a train may stand on (OB-270).  Written

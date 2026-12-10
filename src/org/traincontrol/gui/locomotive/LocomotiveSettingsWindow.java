@@ -1444,7 +1444,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                 shownPicture = url;
 
                 // The pill and the marks belong to the picture on screen, so they change with it
-                final boolean crops = TrainControlUI.offersACrop(loc);
+                final boolean crops = LocomotiveIconActions.offersACrop(loc);
                 final boolean reverts = loc.getLocalImageURL() != null;
 
                 if (url == null || url.isEmpty())

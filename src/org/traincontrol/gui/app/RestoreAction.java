@@ -271,7 +271,7 @@ public final class RestoreAction
 
             if (read.windowState != null && !readsAsAList(read.windowState, ObjectInputStream::new))
             {
-                throw unreadable(zip, TrainControlUI.DATA_FILE_NAME);
+                throw unreadable(zip, BackupAction.DATA_FILE_NAME);
             }
 
             if (read.layoutName != null && !read.layout.containsKey("gleisbild.cs2"))
@@ -314,8 +314,8 @@ public final class RestoreAction
             String rest = at.length > 1 ? name.substring(at[0].length() + 1) : "";
 
             if (at.length == 1 && MarklinControlStation.DATA_FILE_NAME.equals(name)) locomotives = content;
-            else if (at.length == 1 && TrainControlUI.DATA_FILE_NAME.equals(name)) windowState = content;
-            else if (at.length == 1 && TrainControlUI.AUTONOMY_FILE_NAME.equals(name)) autonomyFile = content;
+            else if (at.length == 1 && BackupAction.DATA_FILE_NAME.equals(name)) windowState = content;
+            else if (at.length == 1 && BackupAction.AUTONOMY_FILE_NAME.equals(name)) autonomyFile = content;
             else if (at.length == 1 && LAYOUT_FOLDER.equals(name)) layoutFolder = new String(content, StandardCharsets.UTF_8);
             else if (at.length == 1 && "routes.json".equals(name))
             {
@@ -430,9 +430,9 @@ public final class RestoreAction
                 }
             }
 
-            if (autonomyFile != null && keepsWhatIsThere(new File(TrainControlUI.AUTONOMY_FILE_NAME), autonomyFile))
+            if (autonomyFile != null && keepsWhatIsThere(new File(BackupAction.AUTONOMY_FILE_NAME), autonomyFile))
             {
-                kept.add(TrainControlUI.AUTONOMY_FILE_NAME);
+                kept.add(BackupAction.AUTONOMY_FILE_NAME);
             }
 
             if (!kept.isEmpty()) said.append('\n').append(I18n.f("ui.restoreKeptAsNow", String.join(", ", kept)));
@@ -488,10 +488,10 @@ public final class RestoreAction
         void writeData() throws IOException
         {
             if (locomotives != null) atomically(Util.dataPath(MarklinControlStation.DATA_FILE_NAME), locomotives);
-            if (windowState != null) atomically(Util.dataPath(TrainControlUI.DATA_FILE_NAME), windowState);
-            if (autonomyFile != null && !keepsWhatIsThere(new File(TrainControlUI.AUTONOMY_FILE_NAME), autonomyFile))
+            if (windowState != null) atomically(Util.dataPath(BackupAction.DATA_FILE_NAME), windowState);
+            if (autonomyFile != null && !keepsWhatIsThere(new File(BackupAction.AUTONOMY_FILE_NAME), autonomyFile))
             {
-                atomically(TrainControlUI.AUTONOMY_FILE_NAME, autonomyFile);
+                atomically(BackupAction.AUTONOMY_FILE_NAME, autonomyFile);
             }
 
             File iconFolder = Util.locIconFolder().getAbsoluteFile();

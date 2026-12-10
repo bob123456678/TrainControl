@@ -2,6 +2,7 @@ package org.traincontrol.gui.autonomy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
@@ -28,12 +29,30 @@ import org.traincontrol.util.I18n;
  * right-click menu; the press, which plans and runs the trains home; the sentence for each outcome; and the turning
  * mark on a button.
  *
- * The widgets, `stagingFlowActive` and the triage's fields stay on `TrainControlUI`.
+ * The widgets and `stagingFlowActive` stay on `TrainControlUI`.
  */
 public final class ReturnHomeController extends SettledQuestion
 {
     private final TrainControlUI ui;
-    /** What Return Home asks of the main window; its widgets and the triage's fields it reads there itself (FR-259). */
+
+    /** What the railway last said about sending trains home; null means there is work to do. */
+    private volatile HomeStaging.Outcome returnHomeTriage = null;
+
+    /** The paused trains standing away from their homes when the railway last answered (OB-355). */
+    private volatile List<Locomotive> returnHomeTriagePausedAway = new ArrayList<>();
+    private volatile Layout returnHomeTriageSubject = null;
+    /** Whether the answer is out of date - set by an ask, cleared by the pass that answers it. */
+    private final java.util.concurrent.atomic.AtomicBoolean returnHomeTriageDirty
+        = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /** Whether a worker is already on the job, so a burst of asks makes one pass rather than many. */
+    private final java.util.concurrent.atomic.AtomicBoolean returnHomeTriageInFlight
+        = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final Object returnHomeTriageSettled = new Object();
+
+    /** Its own thread: `AutonomyRenderer` sleeps before every route repaint and would delay this answer. */
+    private final ExecutorService ReturnHomeTriageRenderer = CoalescedWorker.daemon("ReturnHomeTriageRenderer");
+    /** What Return Home asks of the main window; its widgets it reads there itself (FR-259). */
     public interface Main
     {
         boolean aRunHoldsTheSetup();
@@ -59,6 +78,12 @@ public final class ReturnHomeController extends SettledQuestion
     public ReturnHomeController(TrainControlUI ui)
     {
         this.ui = ui;
+    }
+
+    /** The worker, for the window to let its idle thread end when it closes. */
+    public ExecutorService pool()
+    {
+        return ReturnHomeTriageRenderer;
     }
 
     /**
@@ -256,21 +281,21 @@ public final class ReturnHomeController extends SettledQuestion
     /** Puts one worker on "is there anything to send home" unless one is on it, coalesced (`CoalescedWorker`). */
     private void askForReturnHomeTriage(final Layout railway)
     {
-        this.ui.returnHomeTriageSubject = railway;
+        this.returnHomeTriageSubject = railway;
 
-        this.ui.returnHomeTriageDirty.set(true);
+        this.returnHomeTriageDirty.set(true);
 
-        CoalescedWorker.ask(this.ui.returnHomeTriageInFlight, this.ui.returnHomeTriageDirty, this.ui.ReturnHomeTriageRenderer,
+        CoalescedWorker.ask(this.returnHomeTriageInFlight, this.returnHomeTriageDirty, this.ReturnHomeTriageRenderer,
             this::workOutReturnHomeTriage, this::settle, () ->
             {
-                if (this.ui.returnHomeTriageSubject != null) askForReturnHomeTriage(this.ui.returnHomeTriageSubject);
+                if (this.returnHomeTriageSubject != null) askForReturnHomeTriage(this.returnHomeTriageSubject);
             });
     }
 
     /** One pass: asks the railway off the event thread and sends the answer back to be painted. */
     private void workOutReturnHomeTriage()
     {
-        Layout asked = this.ui.returnHomeTriageSubject;
+        Layout asked = this.returnHomeTriageSubject;
 
         if (asked == null) return;
 
@@ -288,10 +313,10 @@ public final class ReturnHomeController extends SettledQuestion
         }
 
         // Discarded if the railway moved on: parseAuto replaces the Layout wholesale
-        if (asked != this.ui.returnHomeTriageSubject) return;
+        if (asked != this.returnHomeTriageSubject) return;
 
-        this.ui.returnHomeTriagePausedAway = pausedAway;
-        this.ui.returnHomeTriage = answer;
+        this.returnHomeTriagePausedAway = pausedAway;
+        this.returnHomeTriage = answer;
 
         SwingUtilities.invokeLater(() -> paintReturnHomeFromTheAnswer(asked));
     }
@@ -310,33 +335,33 @@ public final class ReturnHomeController extends SettledQuestion
             return;
         }
 
-        HomeStaging.Outcome nothingToDo = this.ui.returnHomeTriage;
+        HomeStaging.Outcome nothingToDo = this.returnHomeTriage;
 
         this.ui.returnHomeButton().setEnabled(nothingToDo == null);
 
         // Says why it is unavailable; wrapped (MT-756), as a reason can name many trains
         tip(nothingToDo == null ? null
-            : describeStagingOutcome(nothingToDo, this.ui.returnHomeTriagePausedAway));
+            : describeStagingOutcome(nothingToDo, this.returnHomeTriagePausedAway));
     }
 
-    /** The triage's monitor: this window's own object, never the `Layout` monitor a dispatch holds (OB-192). */
+    /** The triage's monitor: this controller's own object, never the `Layout` monitor a dispatch holds (OB-192). */
     @Override
     protected Object settledLock()
     {
-        return this.ui.returnHomeTriageSettled;
+        return this.returnHomeTriageSettled;
     }
 
     /** The triage is outstanding while a worker is on it or an ask has not been picked up. */
     @Override
     protected boolean outstanding()
     {
-        return this.ui.returnHomeTriageInFlight.get() || this.ui.returnHomeTriageDirty.get();
+        return this.returnHomeTriageInFlight.get() || this.returnHomeTriageDirty.get();
     }
 
     @Override
     protected void giveUp()
     {
-        this.ui.returnHomeTriageInFlight.set(false);
+        this.returnHomeTriageInFlight.set(false);
     }
 
     /** Return Home's right-click menu: Run Trains to Their Homes, then Place All Trains at Their Homes (FR-129). */

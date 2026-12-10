@@ -1,6 +1,8 @@
 package org.traincontrol.gui.autonomy;
 
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
@@ -8,16 +10,31 @@ import org.traincontrol.gui.util.CoalescedWorker;
 /**
  * Which station captions autonomy can never choose, worked out on `CoveredTrackRenderer` rather than on the event
  * thread, coalesced as the covered marks are, and painted on the event thread when the answer lands.
- *
- * The answer, the flags and the ask stay on `TrainControlUI`; this holds the machine that drives them.
  */
 public final class CaptionVisibility
 {
     private final TrainControlUI ui;
 
-    public CaptionVisibility(TrainControlUI ui)
+    /** The squares autonomy can NOT choose; null until a pass has answered, read as "show the caption". */
+    private volatile Set<TileGraph.TileKey> captionsAutonomyCannotChoose = null;
+
+    private volatile TrainControlUI.CoveredTrackAsk captionVisibilitySubject = null;
+    private final AtomicBoolean captionVisibilityDirty = new AtomicBoolean(false);
+    /** Whether a worker is already on the job, so a burst of asks makes one pass rather than many. */
+    private final AtomicBoolean captionVisibilityInFlight = new AtomicBoolean(false);
+    private final ExecutorService CoveredTrackRenderer;
+
+    public CaptionVisibility(TrainControlUI ui, CoveredTrackView coveredTrack)
     {
         this.ui = ui;
+        this.CoveredTrackRenderer = coveredTrack.CoveredTrackRenderer;
+    }
+
+    /** Whether a caption on this square shows: hidden only where the last answer says autonomy cannot choose it. */
+    public boolean shows(TileGraph.TileKey station)
+    {
+        Set<TileGraph.TileKey> hidden = this.captionsAutonomyCannotChoose;
+        return hidden == null || !hidden.contains(station);
     }
 
     /**
@@ -36,9 +53,9 @@ public final class CaptionVisibility
         org.traincontrol.automation.Layout railway =
             this.ui.getModel() != null && this.ui.getModel().hasAutoLayout() ? this.ui.getModel().getAutoLayout() : null;
 
-        this.ui.captionVisibilitySubject = new TrainControlUI.CoveredTrackAsk(railway, this.ui.autonomySession());
+        this.captionVisibilitySubject = new TrainControlUI.CoveredTrackAsk(railway, this.ui.autonomySession());
 
-        this.ui.captionVisibilityDirty.set(true);
+        this.captionVisibilityDirty.set(true);
 
         askForCaptionVisibility();
     }
@@ -50,8 +67,8 @@ public final class CaptionVisibility
      */
     void askForCaptionVisibility()
     {
-        CoalescedWorker.ask(this.ui.captionVisibilityInFlight, this.ui.captionVisibilityDirty, this.ui.CoveredTrackRenderer,
-            this::workOutCaptionVisibility, () -> this.ui.captionVisibilityInFlight.set(false), this::askForCaptionVisibility);
+        CoalescedWorker.ask(this.captionVisibilityInFlight, this.captionVisibilityDirty, this.CoveredTrackRenderer,
+            this::workOutCaptionVisibility, () -> this.captionVisibilityInFlight.set(false), this::askForCaptionVisibility);
     }
 
     /**
@@ -65,7 +82,7 @@ public final class CaptionVisibility
      */
     void workOutCaptionVisibility()
     {
-        TrainControlUI.CoveredTrackAsk ask = this.ui.captionVisibilitySubject;
+        TrainControlUI.CoveredTrackAsk ask = this.captionVisibilitySubject;
 
         Set<TileGraph.TileKey> cannot = null;
 
@@ -105,9 +122,9 @@ public final class CaptionVisibility
 
         // DISCARDED IF THE SETUP MOVED ON: `parseAuto` replaces the Layout wholesale, and an answer about the graph
         // just thrown away must not hide captions on the one that replaced it.
-        if (ask != this.ui.captionVisibilitySubject) return;
+        if (ask != this.captionVisibilitySubject) return;
 
-        this.ui.captionsAutonomyCannotChoose = cannot;
+        this.captionsAutonomyCannotChoose = cannot;
 
         javax.swing.SwingUtilities.invokeLater(this.ui::paintCaptionsFromTheAnswer);
     }

@@ -1,6 +1,7 @@
 package core;
 
 import java.io.File;
+import org.traincontrol.gui.app.BackupAction;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
@@ -665,7 +666,7 @@ public class testAtomicWrite
             out.closeEntry();
         }
 
-        File legacy = new File(org.traincontrol.gui.TrainControlUI.AUTONOMY_FILE_NAME).getAbsoluteFile();
+        File legacy = new File(BackupAction.AUTONOMY_FILE_NAME).getAbsoluteFile();
         byte[] was = legacy.exists() ? Files.readAllBytes(legacy.toPath()) : null;
 
         try

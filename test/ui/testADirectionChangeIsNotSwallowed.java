@@ -57,7 +57,7 @@ public class testADirectionChangeIsNotSwallowed
         String body = SourceOf.declaration("private void followDirectionChanges(");
 
         int guard = body.indexOf("isRunning()");
-        int record = body.indexOf("lastSeenDirection.put(");
+        int record = body.indexOf("lastSeenDirection().put(");
 
         assertTrue(guard > 0, "the running guard has gone from followDirectionChanges - the graph must"
             + " not be rewritten under a train that is moving");
@@ -126,7 +126,7 @@ public class testADirectionChangeIsNotSwallowed
     {
         String body = SourceOf.declaration("private void followDirectionChanges(");
 
-        assertTrue(body.contains("lastSeenDirection.putIfAbsent("),
+        assertTrue(body.contains("lastSeenDirection().putIfAbsent("),
             "the guarded branch must still seed a locomotive it has never seen - without it a train"
             + " first met during a journey has no recorded direction, and the first echo after the run"
             + " reads as \"never seen\" and is skipped, which is the reported symptom again. And it must"

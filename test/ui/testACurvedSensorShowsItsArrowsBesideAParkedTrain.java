@@ -326,6 +326,6 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
 
     private static void setOn(TrainControlUI window, String name, Object value) throws Exception
     {
-        Reflect.set(TrainControlUI.class, window, name, value);
+        Reflect.set(org.traincontrol.gui.autonomy.CoveredTrackView.class, Reflect.get(TrainControlUI.class, window, "coveredTrackView"), name, value);
     }
 }

@@ -755,7 +755,7 @@ public class testLocIconCrop
 
             // AND THE MARK IS OFFERED OVER SUCH A PICTURE - and over no picture at all, nothing
             java.lang.reflect.Method offers =
-                Reflect.method(TrainControlUI.class, "offersACrop", org.traincontrol.base.Locomotive.class);
+                Reflect.method(org.traincontrol.gui.locomotive.LocomotiveIconActions.class, "offersACrop", org.traincontrol.base.Locomotive.class);
 
             loc.setLocalImageURL(null);
 

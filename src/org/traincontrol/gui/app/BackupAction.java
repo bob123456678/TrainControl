@@ -23,6 +23,10 @@ public final class BackupAction
 {
     private final TrainControlUI ui;
 
+    // Data save file name
+    public static final String DATA_FILE_NAME = "UIState.data";
+    public static final String AUTONOMY_FILE_NAME = "autonomy.json";
+
     public BackupAction(TrainControlUI ui)
     {
         this.ui = ui;
@@ -128,7 +132,7 @@ public final class BackupAction
             // restore stop on an incomplete backup.
             java.util.Map<String, String> notSaved = new java.util.LinkedHashMap<>();
 
-            notSaved.put(TrainControlUI.DATA_FILE_NAME, this.ui.saveState(false, false));
+            notSaved.put(BackupAction.DATA_FILE_NAME, this.ui.saveState(false, false));
             notSaved.put(MarklinControlStation.DATA_FILE_NAME, this.ui.getModel().saveState(false));
             notSaved.values().removeIf(why -> why == null);
 
@@ -142,7 +146,7 @@ public final class BackupAction
             // silently reattaches every station to the wrong page.  These files are only a backup together.
             java.util.Map<String, File> state = new java.util.LinkedHashMap<>();
 
-            state.put(TrainControlUI.DATA_FILE_NAME, new File(Util.dataPath(TrainControlUI.DATA_FILE_NAME)));
+            state.put(BackupAction.DATA_FILE_NAME, new File(Util.dataPath(BackupAction.DATA_FILE_NAME)));
             state.put(MarklinControlStation.DATA_FILE_NAME,
                 new File(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)));
 
@@ -173,8 +177,8 @@ public final class BackupAction
             // The LEGACY autonomy file, which an operator coming from the hand-authored graph imports their setup from
             // (OB-254): in neither half of the backup otherwise.  Skipped silently when it is not there, like every
             // other source.
-            state.put(TrainControlUI.AUTONOMY_FILE_NAME,
-                new File(TrainControlUI.AUTONOMY_FILE_NAME));
+            state.put(BackupAction.AUTONOMY_FILE_NAME,
+                new File(BackupAction.AUTONOMY_FILE_NAME));
 
             String localLayout = this.ui.localLayoutPath();
 

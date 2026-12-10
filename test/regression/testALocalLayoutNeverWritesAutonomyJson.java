@@ -11,6 +11,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Util;
@@ -148,7 +149,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
         for (String name : written)
         {
             if (name.endsWith("UIState.data")) state = true;
-            if (name.endsWith(TrainControlUI.AUTONOMY_FILE_NAME)) autonomy = true;
+            if (name.endsWith(BackupAction.AUTONOMY_FILE_NAME)) autonomy = true;
         }
 
         assertTrue(state, "control: the backup save wrote no UIState.data, so it did not run: " + written);

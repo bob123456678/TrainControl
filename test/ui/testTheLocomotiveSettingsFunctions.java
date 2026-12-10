@@ -33,6 +33,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.InfoMark;
@@ -1592,7 +1593,7 @@ public class testTheLocomotiveSettingsFunctions
 
         List<String> icons = new java.util.ArrayList<>();
 
-        for (int i = 0; i <= loc.getNumFnIcons(); i++) icons.add(loc.getFunctionIconUrl(i, active, true) + TrainControlUI.BUTTON_ICON_WIDTH);
+        for (int i = 0; i <= loc.getNumFnIcons(); i++) icons.add(loc.getFunctionIconUrl(i, active, true) + LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
         java.util.Set<String> cached = TrainControlUI.getImageCache().keySet();
 

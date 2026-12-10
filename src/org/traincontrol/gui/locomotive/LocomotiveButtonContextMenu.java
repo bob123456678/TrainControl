@@ -20,6 +20,12 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     protected TrainControlUI ui;
     protected JButton source;
     
+    /** Whether the locomotive has a saved speed preset: what Apply Saved Speed Preset needs, in the menu and on Alt+V. */
+    public static boolean hasSpeedPreset(Locomotive l)
+    {
+        return l != null && l.getPreferredSpeed() > 0;
+    }
+
     public LocomotiveButtonContextMenu(TrainControlUI u, JButton source)
     {
         this.ui = u;
@@ -163,7 +169,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
                 menuItem.addActionListener(event -> ui.applyPreferredSpeed(ui.getButtonLocomotive(source)));
                 keyed(menuItem, "apply preferred speed");
 
-                if (!TrainControlUI.hasSpeedPreset(ui.getButtonLocomotive(source)))
+                if (!hasSpeedPreset(ui.getButtonLocomotive(source)))
                 {
                     menuItem.setEnabled(false);
                     menuItem.setToolTipText(I18n.t("loc.ui.tooltip.noSpeedPreset"));

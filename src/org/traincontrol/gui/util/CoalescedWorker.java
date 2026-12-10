@@ -1,6 +1,7 @@
 package org.traincontrol.gui.util;
 
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -12,6 +13,19 @@ public final class CoalescedWorker
 {
     private CoalescedWorker()
     {
+    }
+
+    /** One named daemon thread, so an ask outstanding at close cannot keep the process alive. */
+    public static ExecutorService daemon(String name)
+    {
+        return Executors.newFixedThreadPool(1, runnable ->
+        {
+            Thread worker = new Thread(runnable, name);
+
+            worker.setDaemon(true);
+
+            return worker;
+        });
     }
 
     /**

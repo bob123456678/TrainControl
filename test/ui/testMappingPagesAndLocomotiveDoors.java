@@ -33,6 +33,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
@@ -501,7 +502,7 @@ public class testMappingPagesAndLocomotiveDoors
     public void testThePasteQuestionCutsALongPageName() throws Exception
     {
         String name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        int cut = TrainControlUI.MAX_PAGE_NAME_LENGTH_TOP;
+        int cut = LocomotiveKeyboardPages.MAX_PAGE_NAME_LENGTH_TOP;
 
         assertTrue(name.length() > cut, "precondition: the name is not longer than the cut");
 

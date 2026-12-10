@@ -8,6 +8,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Display;
 import support.Reflect;
@@ -102,7 +103,7 @@ public class testFiftyLocomotiveMappingPages
     @Test(timeOut = 120000)
     public void testTheFiftiethPageIsTheLast() throws Exception
     {
-        final int ceiling = TrainControlUI.MAX_LOC_MAPPINGS;
+        final int ceiling = LocomotiveKeyboardPages.MAX_LOC_MAPPINGS;
 
         // AT THE CEILING BY REFLECTION, NOT BY FILLING: `addLocMappingPage` writes the page count into the user-wide
         // Java Preferences on every successful add.  Setting the count directly touches no preference.  A deliberately
@@ -159,7 +160,7 @@ public class testFiftyLocomotiveMappingPages
         long deadline = System.currentTimeMillis() + ceilingMs;
 
         String refusal = org.traincontrol.util.I18n.f("page.ui.errorTooManyPages",
-            TrainControlUI.MAX_LOC_MAPPINGS);
+            LocomotiveKeyboardPages.MAX_LOC_MAPPINGS);
 
         while (System.currentTimeMillis() < deadline)
         {

@@ -72,6 +72,9 @@ public final class LocomotiveFunctionsTab extends JPanel
     /** Toggle, Momentary, then 1s to 30s. */
     private static final int BEHAVIORS = 32;
 
+    // Width of button images
+    public static final Integer BUTTON_ICON_WIDTH = 34;
+
     /** One function as the table holds it, and as the locomotive held it when the tab was built (its preset: when
      * last read). */
     static final class Row
@@ -194,7 +197,7 @@ public final class LocomotiveFunctionsTab extends JPanel
         });
         table.getTableHeader().add(clearPreset);
         table.getTableHeader().add(presetMark);
-        table.setRowHeight(TrainControlUI.BUTTON_ICON_WIDTH + 8);
+        table.setRowHeight(BUTTON_ICON_WIDTH + 8);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().setFont(UiStyle.LABEL_FONT);
@@ -429,7 +432,7 @@ public final class LocomotiveFunctionsTab extends JPanel
                 try
                 {
                     loaded = ui.getLocIcon(loc.getFunctionIconUrl(which, active, true),
-                        TrainControlUI.BUTTON_ICON_WIDTH);
+                        BUTTON_ICON_WIDTH);
                 }
                 catch (Exception e)
                 {
@@ -825,7 +828,7 @@ public final class LocomotiveFunctionsTab extends JPanel
 
                 try
                 {
-                    loaded = ui.getLocIcon(path, TrainControlUI.BUTTON_ICON_WIDTH);
+                    loaded = ui.getLocIcon(path, BUTTON_ICON_WIDTH);
                 }
                 catch (Exception ex)
                 {
@@ -933,7 +936,7 @@ public final class LocomotiveFunctionsTab extends JPanel
 
         if (r.custom != null)
         {
-            File currentIcon = TrainControlUI.fileOf(r.custom);
+            File currentIcon = LocomotiveIconActions.fileOf(r.custom);
 
             if (currentIcon != null && currentIcon.exists()) currentPath = currentIcon.getParent();
         }
@@ -1077,7 +1080,7 @@ public final class LocomotiveFunctionsTab extends JPanel
     {
         if (!popup.isVisible()) return;
 
-        int cell = TrainControlUI.BUTTON_ICON_WIDTH + 12;
+        int cell = BUTTON_ICON_WIDTH + 12;
         Insets around = scroll.getInsets();
         int across = 6 * cell + cell / 2 + scroll.getVerticalScrollBar().getPreferredSize().width + around.left + around.right;
         Dimension wide = new Dimension(across, scroll.getPreferredSize().height);
@@ -1123,8 +1126,8 @@ public final class LocomotiveFunctionsTab extends JPanel
     {
         list.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         list.setVisibleRowCount(-1);
-        list.setFixedCellWidth(TrainControlUI.BUTTON_ICON_WIDTH + 12);
-        list.setFixedCellHeight(TrainControlUI.BUTTON_ICON_WIDTH + 12);
+        list.setFixedCellWidth(BUTTON_ICON_WIDTH + 12);
+        list.setFixedCellHeight(BUTTON_ICON_WIDTH + 12);
     }
 
     /** The Test column: the play icon, centered, filled when the function is on. */
@@ -1234,7 +1237,7 @@ public final class LocomotiveFunctionsTab extends JPanel
 
         IconCell(boolean editing)
         {
-            combo.setPreferredSize(new Dimension(TrainControlUI.BUTTON_ICON_WIDTH + 34, TrainControlUI.BUTTON_ICON_WIDTH + 6));
+            combo.setPreferredSize(new Dimension(BUTTON_ICON_WIDTH + 34, BUTTON_ICON_WIDTH + 6));
             combo.setFocusable(false);
 
             // The row's own picture whenever the combo shows its value, which is its image when it has one.

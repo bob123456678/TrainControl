@@ -29,6 +29,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
@@ -56,8 +57,8 @@ public class testRecroppingALocomotiveIcon
     private static final long WAIT = 8000;
 
     /** The photograph: twice the icon's size and shape, red on the left half and blue on the right. */
-    private static final int PHOTO_WIDTH = 2 * TrainControlUI.LOC_ICON_WIDTH;
-    private static final int PHOTO_HEIGHT = 2 * TrainControlUI.LOC_ICON_HEIGHT;
+    private static final int PHOTO_WIDTH = 2 * LocomotiveIconActions.LOC_ICON_WIDTH;
+    private static final int PHOTO_HEIGHT = 2 * LocomotiveIconActions.LOC_ICON_HEIGHT;
 
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -208,8 +209,8 @@ public class testRecroppingALocomotiveIcon
 
         BufferedImage kept = ImageIO.read(new File(new java.net.URI(url)));
 
-        assertEquals(kept.getWidth(), TrainControlUI.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
-        assertEquals(kept.getHeight(), TrainControlUI.LOC_ICON_HEIGHT.intValue(), "the crop is not the icon's height");
+        assertEquals(kept.getWidth(), LocomotiveIconActions.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
+        assertEquals(kept.getHeight(), LocomotiveIconActions.LOC_ICON_HEIGHT.intValue(), "the crop is not the icon's height");
 
         assertTrue(isColor(kept.getRGB(4, kept.getHeight() / 2), Color.BLUE) && isColor(kept.getRGB(kept.getWidth() - 5,
             kept.getHeight() / 2), Color.BLUE), "the crop is not the blue half the operator moved the picture to");
@@ -253,7 +254,7 @@ public class testRecroppingALocomotiveIcon
 
         int middle = kept.getHeight() / 2;
 
-        assertEquals(kept.getWidth(), TrainControlUI.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
+        assertEquals(kept.getWidth(), LocomotiveIconActions.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
 
         assertTrue(isColor(kept.getRGB(3, middle), Color.WHITE) && isColor(kept.getRGB(kept.getWidth() - 4, middle), Color.WHITE),
             "the narrower frame was stretched across the icon instead of fitted inside it with white either side");
@@ -421,7 +422,7 @@ public class testRecroppingALocomotiveIcon
 
             CropPanel panel = panelIn(dialog);
 
-            assertEquals(panel.source().getWidth(), TrainControlUI.LOC_ICON_WIDTH.intValue(),
+            assertEquals(panel.source().getWidth(), LocomotiveIconActions.LOC_ICON_WIDTH.intValue(),
                 "with the photograph gone the crop window was not cut from the crop");
 
             press(dialog, I18n.t("ui.ok"));
@@ -595,7 +596,7 @@ public class testRecroppingALocomotiveIcon
     /** The file beside a crop that names the photograph it was cut from. */
     private static File noteOf(File crop) throws Exception
     {
-        java.lang.reflect.Field suffix = Reflect.field(TrainControlUI.class, "CROP_SOURCE_SUFFIX");
+        java.lang.reflect.Field suffix = Reflect.field(org.traincontrol.gui.locomotive.LocomotiveIconActions.class, "CROP_SOURCE_SUFFIX");
 
         return new File(crop.getAbsolutePath() + suffix.get(null));
     }
@@ -610,7 +611,7 @@ public class testRecroppingALocomotiveIcon
                 JLabel picture = (JLabel) field("locIcon");
 
                 return picture.getIcon() instanceof ImageIcon && ((ImageIcon) picture.getIcon()).getImage()
-                    == ui.getLocImageMaxHeight(url, TrainControlUI.LOC_ICON_WIDTH, TrainControlUI.LOC_ICON_HEIGHT);
+                    == ui.getLocImageMaxHeight(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
             }
             catch (Exception e)
             {

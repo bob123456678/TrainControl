@@ -2035,16 +2035,17 @@ public class testTheImportDoorReadsAnOldFile
 
         withTheDeclinedFlag((ui, declined) ->
         {
-            java.lang.reflect.Field covered = Reflect.field(TrainControlUI.class, "coveredTrack");
+            Object view = Reflect.get(TrainControlUI.class, ui, "coveredTrackView");
+            java.lang.reflect.Field covered = Reflect.field(org.traincontrol.gui.autonomy.CoveredTrackView.class, "coveredTrack");
 
             long until = System.currentTimeMillis() + 20000;
 
-            while (((java.util.Map<?, ?>) covered.get(ui)).isEmpty() && System.currentTimeMillis() < until)
+            while (((java.util.Map<?, ?>) covered.get(view)).isEmpty() && System.currentTimeMillis() < until)
             {
                 Thread.sleep(100);
             }
 
-            assertFalse(((java.util.Map<?, ?>) covered.get(ui)).isEmpty(), "precondition: no track is washed as"
+            assertFalse(((java.util.Map<?, ?>) covered.get(view)).isEmpty(), "precondition: no track is washed as"
                 + " covered by a standing train");
 
             declined.set(ui, true);
@@ -2055,12 +2056,12 @@ public class testTheImportDoorReadsAnOldFile
 
             until = System.currentTimeMillis() + 10000;
 
-            while (!((java.util.Map<?, ?>) covered.get(ui)).isEmpty() && System.currentTimeMillis() < until)
+            while (!((java.util.Map<?, ?>) covered.get(view)).isEmpty() && System.currentTimeMillis() < until)
             {
                 Thread.sleep(100);
             }
 
-            assertTrue(((java.util.Map<?, ?>) covered.get(ui)).isEmpty(), "after Unload the diagram still washes the"
+            assertTrue(((java.util.Map<?, ?>) covered.get(view)).isEmpty(), "after Unload the diagram still washes the"
                 + " track the unloaded configuration's trains covered (RLV8-C1)");
 
             // With the power on, the latency ping asked the model for its railway, which makes one where there is none.

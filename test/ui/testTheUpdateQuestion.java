@@ -12,7 +12,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.TrainControlUI.UpdateChoice;
+import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.app.UpdateFlow.UpdateChoice;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
@@ -27,7 +28,7 @@ import support.Settle;
  * while trains are running (FR-125; Adam: *"If no jar in current folder, it shouldn't be offered as a menu option."*).
  *
  * No window and no dialog: the question's buttons go to a hook that answers in place of the user
- * (`TrainControlUI.updateQuestionForTests`), and the refusal is the predicate Download & Update asks before it
+ * (`UpdateFlow.updateQuestionForTests`), and the refusal is the predicate Download & Update asks before it
  * downloads and again before it closes TrainControl, asked of a real model on a sandboxed layout.
  *
  * MUTATIONS, each seen red: the answer read by position alone, Download & Update made the default, or the tooltip
@@ -40,7 +41,7 @@ public class testTheUpdateQuestion
     @AfterMethod(alwaysRun = true)
     public void tearDown()
     {
-        TrainControlUI.updateQuestionForTests(null);
+        UpdateFlow.updateQuestionForTests(null);
     }
 
     /**
@@ -58,7 +59,7 @@ public class testTheUpdateQuestion
         final List<Object> defaults = new ArrayList<>();
         final int[] press = {1};
 
-        TrainControlUI.updateQuestionForTests((choices, initial) ->
+        UpdateFlow.updateQuestionForTests((choices, initial) ->
         {
             shown.add(Arrays.asList(choices));
             defaults.add(initial);

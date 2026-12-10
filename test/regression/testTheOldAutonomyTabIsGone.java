@@ -520,7 +520,7 @@ public class testTheOldAutonomyTabIsGone
         assertFalse(code.contains("resumesFromJsonAtStart"), "the start-up still has a way to load the old JSON graph"
             + " (resumesFromJsonAtStart)");
 
-        assertFalse(code.contains("Paths.get(TrainControlUI.AUTONOMY_FILE_NAME)"), "the start-up still reads"
+        assertFalse(code.contains("Paths.get(BackupAction.AUTONOMY_FILE_NAME)"), "the start-up still reads"
             + " autonomy.json from beside the application");
     }
 }

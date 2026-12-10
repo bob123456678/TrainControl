@@ -87,7 +87,7 @@ public final class RouteRunningMarks
      * Draws the mark in the slot beside a cell's play strip.
      *
      * @param g where the cell is painted
-     * @param strip the play strip of that cell (`TrainControlUI.routePlayButtonBox`)
+     * @param strip the play strip of that cell (`RouteListPanel.routePlayButtonBox`)
      */
     public void paint(Graphics2D g, Rectangle strip)
     {
