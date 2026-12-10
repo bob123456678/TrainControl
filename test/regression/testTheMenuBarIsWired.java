@@ -795,17 +795,22 @@ public class testTheMenuBarIsWired
         return rows;
     }
 
-    /** A constant of the window, by name. */
+    /** A constant of the window or a class above it, by name, private ones included. */
     private static Object constant(String name)
     {
-        try
+        for (Class<?> type = TrainControlUI.class; type != null; type = type.getSuperclass())
         {
-            return Reflect.get(TrainControlUI.class, null, name);
+            try
+            {
+                return Reflect.get(type, null, name);
+            }
+            catch (ReflectiveOperationException notHere)
+            {
+                // A class above may declare it
+            }
         }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException("the window has no constant " + name, e);
-        }
+
+        throw new IllegalStateException("the window has no constant " + name);
     }
 
     /**
