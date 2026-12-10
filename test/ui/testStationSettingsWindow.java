@@ -2578,13 +2578,13 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Control+H with no locomotive in the database and none placed still opens Station Settings, whose Home list then
-     * holds only None: no Another Locomotive... with nothing to offer.
+     * Control+H with no locomotive in the database and none placed says so, as before FR-337, and opens no Station
+     * Settings (D443 A).
      *
-     * MUTATION: have `endWithAnother` add its row always, and this fails.
+     * MUTATION: drop the no-locomotive check from `promptHomeFor`, and this fails.
      */
     @Test(timeOut = 120000)
-    public void testTheHomeKeyWithNoLocomotiveAnywhereOffersOnlyNone() throws Exception
+    public void testTheHomeKeyWithNoLocomotiveAnywhereSaysSoAndOpensNothing() throws Exception
     {
         TileKey square = aStation();
         Components.onTheEventThread(() ->
@@ -2596,9 +2596,15 @@ public class testStationSettingsWindow
 
         support.AskingWindows.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
         {
-            javax.swing.JComboBox<?> list = homeList(homeKeyPressed(squareOn(square), "Station Settings", false));
-            assertEquals(Components.onTheEventThread(() -> Arrays.asList(list.getItemCount(), list.getItemAt(0))),
-                Arrays.asList(1, I18n.t("autosetup.ui.labelNone")), "Home offers more than None with no locomotive");
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                pressControlH(squareOn(square), false);
+                assertTrue(answering.awaitAsked(1, 10000), "Control+H with no locomotive said nothing");
+                Components.settle();
+                assertEquals(answering.asked(), Arrays.asList(I18n.t("error.noLocs")), "Control+H with no locomotive"
+                    + " did not say so");
+            }
+            assertNull(panel.stationSettingsWindow(), "Control+H with no locomotive opened Station Settings");
         });
     }
 
@@ -2609,6 +2615,17 @@ public class testStationSettingsWindow
     private StationSettingsWindow homeKeyPressed(org.traincontrol.gui.layout.LayoutLabel label, String what, boolean tip)
         throws Exception
     {
+        pressControlH(label, tip);
+        assertTrue(Components.waitFor(() -> aQuestion() != null || Components.onTheEventThread(() ->
+            panel.stationSettingsWindow() != null && homeList(panel.stationSettingsWindow()).isPopupVisible()), 10000),
+            "Control+H did not open " + what + " with Home dropped open");
+        assertNull(aQuestion(), "Control+H asked before " + what);
+        return panel.stationSettingsWindow();
+    }
+
+    /** Control+H pressed on the editor over this square, after its tooltip where asked. */
+    private void pressControlH(org.traincontrol.gui.layout.LayoutLabel label, boolean tip) throws Exception
+    {
         Components.onTheEventThread(() ->
         {
             editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED, 0L, 0,
@@ -2617,11 +2634,6 @@ public class testStationSettingsWindow
         });
         if (tip) assertTrue(support.Mouse.restForItsTooltip(label), "precondition: the station shows no tooltip");
         support.Keys.press(editor, java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.CTRL_DOWN_MASK);
-        assertTrue(Components.waitFor(() -> aQuestion() != null || Components.onTheEventThread(() ->
-            panel.stationSettingsWindow() != null && homeList(panel.stationSettingsWindow()).isPopupVisible()), 10000),
-            "Control+H did not open " + what + " with Home dropped open");
-        assertNull(aQuestion(), "Control+H asked before " + what);
-        return panel.stationSettingsWindow();
     }
 
     /** Control+H over the square, Down to Home's last row, Another Locomotive..., and Enter: its picker once showing. */

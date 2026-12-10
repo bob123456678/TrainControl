@@ -3254,6 +3254,13 @@ public class AutonomyEditorPanel extends JPanel
             return;
         }
 
+        // No locomotive anywhere: today's message, and no window (D443 A)
+        if (allLocomotives().isEmpty() && placedLocomotives().isEmpty())
+        {
+            JOptionPane.showMessageDialog(owner(), I18n.t("error.noLocs"));
+            return;
+        }
+
         StationSettingsWindow settings = openStationSettings(tile);
         if (settings != null) settings.dropHomeOpen();
     }
