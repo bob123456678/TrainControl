@@ -795,12 +795,12 @@ public class testTheMenuBarIsWired
         return rows;
     }
 
-    /** A public constant of the window, by name. */
+    /** A constant of the window, by name. */
     private static Object constant(String name)
     {
         try
         {
-            return TrainControlUI.class.getField(name).get(null);
+            return Reflect.get(TrainControlUI.class, null, name);
         }
         catch (ReflectiveOperationException e)
         {

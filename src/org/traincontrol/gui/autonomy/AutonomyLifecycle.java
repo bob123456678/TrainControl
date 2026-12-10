@@ -1100,7 +1100,7 @@ public final class AutonomyLifecycle
 
         ui.findRouteMenuItem = new JMenuItem(I18n.t("route.ui.menuFindRoute"));
 
-        ui.findRouteMenuItem.addActionListener(e -> ui.routeListPanel.findRoute());
+        ui.findRouteMenuItem.addActionListener(e -> ui.routeListPanel().findRoute());
 
         // At the top, above Export and Import, which are about the route list as a file.
         ui.routesMenu().add(newRoute, 0);

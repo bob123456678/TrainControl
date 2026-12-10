@@ -262,15 +262,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String DEMO_LAYOUT_OUTPUT_PATH = "sample_layout/";
     
     // Tab icons
-    public static final Icon TAB_ICON_KEYBOARD = TabIcons.getTabIcon(30, "tabs/signal.png");
-    public static final Icon TAB_ICON_STATS = TabIcons.getTabIcon(30, "tabs/stats.png");
+    private static final Icon TAB_ICON_KEYBOARD = TabIcons.getTabIcon(30, "tabs/signal.png");
+    private static final Icon TAB_ICON_STATS = TabIcons.getTabIcon(30, "tabs/stats.png");
     public static final Icon TAB_ICON_LAYOUT = TabIcons.getTabIcon(30, "tabs/track.png");
-    public static final Icon TAB_ICON_ROUTES = TabIcons.getTabIcon(30, "tabs/route.png");
+    private static final Icon TAB_ICON_ROUTES = TabIcons.getTabIcon(30, "tabs/route.png");
     public static final Icon TAB_ICON_AUTONOMY = TabIcons.getTabIcon(30, "tabs/autonomy.png");
-    public static final Icon TAB_ICON_LOG = TabIcons.getTabIcon(30, "tabs/log.png");
+    private static final Icon TAB_ICON_LOG = TabIcons.getTabIcon(30, "tabs/log.png");
     
     // Repo info
-    public static final String GITHUB_REPO = "bob123456678/TrainControl";
+    private static final String GITHUB_REPO = "bob123456678/TrainControl";
     public static final String README_URL = "https://github.com/bob123456678/TrainControl/blob/master/Automation.md";
     public static String UPDATE_URL = "https://github.com/bob123456678/TrainControl/releases";
     
@@ -283,7 +283,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** The layout folders opened lately, most recent first, one per line (FR-145). */
     public static final String RECENT_LAYOUTS_PREF = Preference.RECENT_LAYOUTS.key;
-    public static final String SLIDER_SETTING_PREF = Preference.SLIDERS_CHANGE_ACTIVE_LOC.key;
+    private static final String SLIDER_SETTING_PREF = Preference.SLIDERS_CHANGE_ACTIVE_LOC.key;
 
     /** Whether station captions are drawn light gray instead of the theme blue (FR-031); app-wide, not per folder. */
     public static final String STATION_LABELS_GREY = Preference.GRAY_STATION_LABELS.key;
@@ -319,20 +319,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** FR-022: whether the icon file chooser offers to crop the picked picture.  Off until asked for. */
     public static final String CROP_LOC_ICON_PREF = Preference.CROP_ICON.key;
 
-    public static final String KEYBOARD_LAYOUT = Preference.KEYBOARD_LAYOUT.key;
+    private static final String KEYBOARD_LAYOUT = Preference.KEYBOARD_LAYOUT.key;
     public static final String SHOW_KEYBOARD_HINTS_PREF = Preference.KEYBOARD_HINTS.key;
-    public static final String ACTIVE_LOC_IN_TITLE = Preference.ACTIVE_LOC_IN_TITLE.key;
+    private static final String ACTIVE_LOC_IN_TITLE = Preference.ACTIVE_LOC_IN_TITLE.key;
     public static final String CHECK_FOR_UPDATES = Preference.CHECK_FOR_UPDATES.key;
-    public static final String AUTO_POWER_ON = Preference.POWER_AT_START.key;
+    private static final String AUTO_POWER_ON = Preference.POWER_AT_START.key;
     public static final String LAYOUT_TITLES_PREF = Preference.PAGE_TITLES.key;
     public static final String AUTO_LOAD_AUTONOMY = Preference.LOAD_AUTONOMY.key;
-    public static final String ENHANCED_PATH_VALIDATION = Preference.PATH_VALIDATION.key;
+    private static final String ENHANCED_PATH_VALIDATION = Preference.PATH_VALIDATION.key;
     public static final String PREFERRED_KEYBOARD_MM2 = Preference.ACCESSORIES_MM2.key;
-    public static final String LAYOUT_SHOW_ADDRESSES = Preference.DIAGRAM_ADDRESSES.key;
+    private static final String LAYOUT_SHOW_ADDRESSES = Preference.DIAGRAM_ADDRESSES.key;
     public static final String TABS_SETTING_PREF = Preference.PAGE_TABS.key;
 
     /** FR-128: whether the page number precedes the page name over the locomotive's name.  Off by default. */
-    public static final String SHOW_PAGE_NUMBERS = Preference.PAGE_NUMBERS.key;
+    private static final String SHOW_PAGE_NUMBERS = Preference.PAGE_NUMBERS.key;
 
     // Keyboard layout constants
     public static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
@@ -342,7 +342,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Adjustable constants /////////////
 
     // Maximum displayed locomotive name length
-    public static final Integer MAX_LOC_NAME = 30;
+    private static final Integer MAX_LOC_NAME = 30;
 
     // Minimum time between possible route repainting in semi-autonmous mode
     public static final Integer REPAINT_ROUTE_INTERVAL = 100;
@@ -351,8 +351,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final Integer PING_INTERVAL = 5000;
     
     // Thresholds at which high ping is highlighted
-    public static final Integer PING_ORANGE = 100;
-    public static final Integer PING_RED = 300;
+    private static final Integer PING_ORANGE = 100;
+    private static final Integer PING_RED = 300;
     
     // How much to increment speed when the arrow keys are pressed
     public static final int SPEED_STEP = 4;
@@ -365,7 +365,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
     // Package-private for `LocomotiveActions.findSimilarLocs` (event-thread reads); a plain field, no lock.
-    public int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
+    private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
     // Keyboard colors
     // The teal the graph outlines a station with when its home locomotive is standing there, shared so
@@ -405,7 +405,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // The active locomotive
     // Package-private for `LocomotiveActions.deleteLoc`, which clears it on the event thread; a plain field, no lock
-    public Locomotive activeLoc;
+    private Locomotive activeLoc;
     
     // The active locomotive button
     private JButton currentButton;
@@ -421,7 +421,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final HashMap<JSlider, JButton> rSliderMapping;
     private final JButton[] letterKeys;
     // Package-private for `LocomotiveActions.deleteLoc`, which walks every page on the event thread to unmap a deleted locomotive; no lock
-    public final List<HashMap<JButton, Locomotive>> locMapping;
+    private final List<HashMap<JButton, Locomotive>> locMapping;
     private final HashMap<JToggleButton, Integer> functionMapping;
     private final HashMap<Integer, JToggleButton> rFunctionMapping;
     private AccessoryKeyboard keyboardKeys;
@@ -434,7 +434,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Custom labels for mapping pages
     // Package-private for `LocomotiveActions.findSimilarLocs`, which reads it on the event thread to name the pages; no lock
-    public Map<Integer, String> pageNames;
+    private Map<Integer, String> pageNames;
 
     private LayoutGrid trainGrid;
     private ExecutorService LayoutGridRenderer = Executors.newFixedThreadPool(1);
@@ -533,10 +533,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // source can tell another railway from the same one chosen again.  Null until the window has its model.
     private String railwaySource;
 
-    public RouteEditorWindow routeEditor;
+    RouteEditorWindow routeEditor;
 
     /** The Locomotive Settings window while it is open, or null (FR-048). */
-    public volatile LocomotiveSettingsWindow locomotiveSettings;
+    volatile LocomotiveSettingsWindow locomotiveSettings;
 
     /**
      * Opens the Locomotive Settings window on a tab.  A locomotive that cannot be edited now opens locked (the window's
@@ -983,7 +983,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Registers a track diagram label as showing the station on a square. */
-    public void addLayoutStation(TileGraph.TileKey station, JLabel value)
+    private void addLayoutStation(TileGraph.TileKey station, JLabel value)
     {
         addLayoutStation(station, value, null);
     }
@@ -2855,7 +2855,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      *
      * @return the rails, empty when none could be released or there is no railway to ask
      */
-    public List<String> unmeasuredTrackAutonomyRunsOver()
+    private List<String> unmeasuredTrackAutonomyRunsOver()
     {
         Layout layout = railwayToAsk();
 
@@ -3411,7 +3411,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * @param y the row
      * @return true when covered
      */
-    public boolean isTrackCovered(String page, int x, int y)
+    private boolean isTrackCovered(String page, int x, int y)
     {
         return page != null && this.coveredTrackView.isTrackCovered(new TileGraph.TileKey(page, x, y));
     }
@@ -3675,7 +3675,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** The Log tab; Export Log reads its text. */
-    public final org.traincontrol.gui.app.LogPanel logView = new org.traincontrol.gui.app.LogPanel();
+    private final org.traincontrol.gui.app.LogPanel logView = new org.traincontrol.gui.app.LogPanel();
 
     /**
      * Logs a message
@@ -3995,7 +3995,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     JMenuItem exportLogMenuItem;
 
-    public int getKeyboardOffset()
+    private int getKeyboardOffset()
     {
         return (this.keyboardNumber - 1) * TrainControlUI.KEYBOARD_KEYS;
     }
@@ -13726,7 +13726,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** A text field that takes the keyboard 50 ms after it is shown, once its dialog has settled. */
-    public static JTextField textFieldTakingFocus()
+    private static JTextField textFieldTakingFocus()
     {
         return new JTextField()
         {
@@ -14930,7 +14930,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Jumps to the layout tab
      */
-    public void jumpToLayoutTab()
+    private void jumpToLayoutTab()
     {
         int currentIndex = this.KeyboardTab.getSelectedIndex();
         
@@ -16750,7 +16750,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.layoutFileActions.combineLinkedPages(pageActionFrom);
     }//GEN-LAST:event_combineMenuPressed
 
-    public final void displayKeyboardHints(boolean visibility)
+    private final void displayKeyboardHints(boolean visibility)
     {
         this.PrimaryControls.setVisible(visibility);
         this.controlsPanel.setVisible(visibility);
@@ -16885,7 +16885,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public final LayoutMenus layoutMenus = new LayoutMenus(this);
 
     /** The route list: running, editing, duplicating, bulk arming, finding and refreshing routes. */
-    public final RouteListPanel routeListPanel;
+    private final RouteListPanel routeListPanel;
 
     public RouteListPanel routeListPanel()
     {
@@ -17786,7 +17786,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         name -> this.model == null ? null : this.model.getRoute(name));
 
     /** Whether the route list's mark is turning, which it does only while a route runs (FR-137). */
-    public boolean isRouteMarkTurning()
+    private boolean isRouteMarkTurning()
     {
         return this.routeMarks.isTurning();
     }
@@ -18619,7 +18619,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Gets the active layout path
      */
-    public String getLayoutPath(boolean showFolder)
+    private String getLayoutPath(boolean showFolder)
     {
         if (!isLocalLayout())
         {
@@ -18859,7 +18859,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Repaints layout from cache - called from UI dropdown/hotkeys
      */
-    public synchronized void repaintLayoutFromCache()
+    private synchronized void repaintLayoutFromCache()
     {
         repaintLayout(false, true);
     }    
@@ -18869,7 +18869,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      * @param showTab - do we focus the layout tab?
      * @param useCache - display cached version of the layout?
      */
-    public synchronized void repaintLayout(boolean showTab, boolean useCache)
+    private synchronized void repaintLayout(boolean showTab, boolean useCache)
     {    
         // The hovered square is cleared only when the pointer leaves one, so replacing the grid under a still pointer
         // left the OLD page's square remembered, and Control+X cut a locomotive from a platform on a page nobody was

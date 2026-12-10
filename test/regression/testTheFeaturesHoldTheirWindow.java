@@ -36,7 +36,7 @@ public class testTheFeaturesHoldTheirWindow
     {
         testTheLogIsStampedAndExports.inAWindow(ui ->
         {
-            Object controls = Reflect.get(RouteListPanel.class, ui.routeListPanel, "controls");
+            Object controls = Reflect.get(RouteListPanel.class, ui.routeListPanel(), "controls");
             int checked = 0;
 
             for (Field field : RouteListPanel.Controls.class.getDeclaredFields())
@@ -54,7 +54,7 @@ public class testTheFeaturesHoldTheirWindow
             }
 
             assertEquals(checked, 4, "the route list holds another number of controls than the four it is handed");
-            assertSame(Reflect.get(RouteListPanel.class, ui.routeListPanel, "ui"), ui,
+            assertSame(Reflect.get(RouteListPanel.class, ui.routeListPanel(), "ui"), ui,
                 "the route list's Main is not the window");
         });
     }
@@ -163,7 +163,7 @@ public class testTheFeaturesHoldTheirWindow
     {
         testTheLogIsStampedAndExports.inAWindow(ui ->
         {
-            ui.routeListPanel.addRoute();
+            ui.routeListPanel().addRoute();
 
             assertTrue(support.Settle.until(() -> ui.routeEditorOpen() != null, 10000),
                 "Add Route opened no route editor that the window keeps");
@@ -172,7 +172,7 @@ public class testTheFeaturesHoldTheirWindow
 
             try
             {
-                assertSame(ui.routeEditor, editor, "the window keeps another route editor than the one showing");
+                assertSame(Reflect.get(TrainControlUI.class, ui, "routeEditor"), editor, "the window keeps another route editor than the one showing");
                 assertSame(ui.frame(), ui, "the features' dialogs hang off another frame than the window");
                 assertSame(Reflect.get(RouteEditorWindow.class, editor, "parent"), ui,
                     "the editor's Main is not the window");
