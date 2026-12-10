@@ -237,7 +237,7 @@ public class testPicturesAreSharpOnAScaledScreen
      * A tab icon at twice the scale is its 512-pixel art area-averaged to 60 pixels, not its 30-pixel picture
      * stretched.
      *
-     * MUTATION: in `TrainControlUI.getTabIcon`, return `new ImageIcon(scaledImage)`.
+     * MUTATION: in `TabIcons.getTabIcon`, return `new ImageIcon(scaledImage)`.
      */
     @Test
     public void testATabIconIsDrawnFromItsLargeArt()
@@ -245,7 +245,7 @@ public class testPicturesAreSharpOnAScaledScreen
         Image art = new ImageIcon(TrainControlUI.class.getResource("resources/tabs/loc.png")).getImage();
 
         // Made into a picture of its own once, then drawn
-        assertEquals(differing(painted(TrainControlUI.TAB_ICON_CONTROL, 2),
+        assertEquals(differing(painted(org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL, 2),
             onClear(onClear(art.getScaledInstance(60, 60, Image.SCALE_SMOOTH)))), 0,
             "the locomotive tab's icon at twice the scale is not its art made 60 pixels across");
     }
@@ -398,7 +398,7 @@ public class testPicturesAreSharpOnAScaledScreen
     /** The locomotive tab's icon with a page badge, as before D191. */
     private static BufferedImage oldBadge(String text)
     {
-        BufferedImage out = onClear(((ImageIcon) TrainControlUI.TAB_ICON_CONTROL).getImage());
+        BufferedImage out = onClear(((ImageIcon) org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL).getImage());
         Graphics2D g = out.createGraphics();
 
         g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
@@ -813,7 +813,7 @@ public class testPicturesAreSharpOnAScaledScreen
     public void testADrawnPictureIsOnePictureAnywhere() throws Exception
     {
         java.net.URL function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png");
-        Icon[] icons = {TrainControlUI.TAB_ICON_CONTROL, LocomotivePlaceholder.icon(142), new org.traincontrol.util
+        Icon[] icons = {org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL, LocomotivePlaceholder.icon(142), new org.traincontrol.util
             .SharpIcon(ui.getLocImage(function.toString(), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH),
                 javax.imageio.ImageIO.read(function))};
 

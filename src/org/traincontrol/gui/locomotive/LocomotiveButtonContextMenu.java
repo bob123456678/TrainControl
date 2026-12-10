@@ -17,6 +17,31 @@ import org.traincontrol.util.I18n;
  */
 public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 {    
+    /** What the keyboard's buttons, their menu and their drag and drop reach of the main window. */
+    public interface Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        int getLocMappingNumber();
+        void selectLocomotiveActivated(JButton button);
+        boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
+        boolean offersTheIconTools();
+        LocomotiveIconActions locIconActions();
+        Locomotive getButtonLocomotive(JButton b);
+        boolean buttonHasLocomotive(JButton b);
+        void setCopyTarget(JButton button, boolean cut);
+        boolean hasCopyTarget();
+        Locomotive getCopyTarget();
+        Locomotive getSwapTarget();
+        void doPaste(JButton b, boolean swap, boolean move);
+        void applyPreferredFunctions(Locomotive l);
+        void applyPreferredSpeed(Locomotive l);
+        void savePreferredFunctions(Locomotive l);
+        void savePreferredSpeed(Locomotive l);
+        void locFunctionsOff(Locomotive l);
+        /** The key the window's shortcut table gives this row. */
+        javax.swing.KeyStroke shortcutKeys(String row);
+    }
+
     protected TrainControlUI ui;
     protected JButton source;
     

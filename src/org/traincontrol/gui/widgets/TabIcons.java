@@ -4,6 +4,7 @@ import com.formdev.flatlaf.util.UIScale;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Image;
 import java.awt.Shape;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
@@ -11,6 +12,8 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import org.traincontrol.util.SharpIcon;
 
 /**
  * Icons for tabs that carry text, in the dark gray of the main window's tab icons.  Drawn, and sized in screen pixels
@@ -20,6 +23,9 @@ public final class TabIcons
 {
     /** The edge of a tab icon at 100%: smaller than the main window's 30, which has no text beside it. */
     public static final int SIZE = 20;
+
+    /** The main window's Locomotive tab icon, which the keyboard's page badges are laid out on. */
+    public static final Icon TAB_ICON_CONTROL = getTabIcon(30, "tabs/loc.png");
 
     private static final Color INK = new Color(51, 51, 51);
 
@@ -217,5 +223,15 @@ public final class TabIcons
     private static float f(String number)
     {
         return Float.parseFloat(number);
+    }
+
+    /**
+     * Fetches and scales a resource icon
+     */
+    public static ImageIcon getTabIcon(int size, String file)
+    {
+        ImageIcon icon = new ImageIcon(TabIcons.class.getResource("/org/traincontrol/gui/resources/" + file));
+        Image scaledImage = icon.getImage().getScaledInstance(-1, size, Image.SCALE_SMOOTH);
+        return new SharpIcon(scaledImage, icon.getImage());
     }
 }

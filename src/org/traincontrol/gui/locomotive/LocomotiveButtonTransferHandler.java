@@ -22,7 +22,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.TransferHandler;
-import org.traincontrol.gui.TrainControlUI;
 
 /**
  * This class enables drag and drop of locomotives between the letter buttons, including across pages.
@@ -41,10 +40,10 @@ public class LocomotiveButtonTransferHandler extends TransferHandler
     // Milliseconds the cursor must rest on a page control before the page is turned
     private static final int PAGE_HOVER_DELAY = 600;
 
-    private final TrainControlUI ui;
+    private final LocomotiveButtonContextMenu.Main ui;
     private final JTabbedPane tabs;
 
-    private LocomotiveButtonTransferHandler(TrainControlUI ui, JTabbedPane tabs)
+    private LocomotiveButtonTransferHandler(LocomotiveButtonContextMenu.Main ui, JTabbedPane tabs)
     {
         this.ui = ui;
         this.tabs = tabs;
@@ -54,7 +53,7 @@ public class LocomotiveButtonTransferHandler extends TransferHandler
      * Makes the given letter button both a drag source and a drop target
      * @param tabs - the page tabs, used to return to the source page if the drag is canceled
      */
-    public static void enable(TrainControlUI ui, JButton button, JTabbedPane tabs)
+    public static void enable(LocomotiveButtonContextMenu.Main ui, JButton button, JTabbedPane tabs)
     {
         button.setTransferHandler(new LocomotiveButtonTransferHandler(ui, tabs));
 

@@ -21,12 +21,13 @@ import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
+import org.traincontrol.util.Preference;
 
 /** The locomotive keyboard's pages: their names and how the tabs and label word them, clearing one, the tab badge. */
 public final class LocomotiveKeyboardPages
@@ -63,14 +64,10 @@ public final class LocomotiveKeyboardPages
         Locomotive getActiveLoc();
         /** Lets go of the locomotive the keyboard drives. */
         void releaseActiveLoc();
-        /** The page label by the arrows. */
-        JLabel locMappingNumberLabel();
-        /** The page tabs. */
-        JTabbedPane locKeyTabs();
-        /** The menu holding the page items. */
-        JMenu locomotiveControlMenu();
-        /** "Show Page Tabs", which "Show Page Numbers" follows. */
-        JCheckBoxMenuItem showPageTabsPreference();
+        /** These pages, which the page menu acts on. */
+        LocomotiveKeyboardPages locMappingPages();
+        /** The frame the page dialogs hang off. */
+        java.awt.Frame frame();
         /** Redraws the active locomotive's controls. */
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
         /** Redraws the keys. */
@@ -97,7 +94,29 @@ public final class LocomotiveKeyboardPages
         void redisplayCurrentKey();
     }
 
+    /** The window's page controls, drawn by its form and handed over once (D445). */
+    public static final class Controls
+    {
+        /** The page label by the arrows. */
+        final JLabel LocMappingNumberLabel;
+        final JTabbedPane locKeyTabs;
+        /** The menu holding the page items. */
+        final JMenu locomotiveControlMenu;
+        /** "Show Page Tabs", which "Show Page Numbers" follows. */
+        final JCheckBoxMenuItem showPageTabsPreference;
+
+        public Controls(JLabel LocMappingNumberLabel, JTabbedPane locKeyTabs, JMenu locomotiveControlMenu,
+            JCheckBoxMenuItem showPageTabsPreference)
+        {
+            this.LocMappingNumberLabel = LocMappingNumberLabel;
+            this.locKeyTabs = locKeyTabs;
+            this.locomotiveControlMenu = locomotiveControlMenu;
+            this.showPageTabsPreference = showPageTabsPreference;
+        }
+    }
+
     private final Keyboard ui;
+    private final Controls controls;
 
     /**
      * Recalculates the appropriate height of a tabbed pane based on the height of its tabs
@@ -128,9 +147,10 @@ public final class LocomotiveKeyboardPages
     /** "Show Page Numbers"; null until `installShowPageNumbersMenuItem` builds it. */
     private JCheckBoxMenuItem numbersItem;
 
-    public LocomotiveKeyboardPages(Keyboard ui)
+    public LocomotiveKeyboardPages(Keyboard ui, Controls controls)
     {
         this.ui = ui;
+        this.controls = controls;
     }
 
     /** Whether the page showing could be deleted: only an EMPTY one (later pages shift up), above the minimum. */
@@ -161,9 +181,9 @@ public final class LocomotiveKeyboardPages
 
         ui.appendPage();
 
-        ui.locKeyTabs().add(getLocMappingPageTabTitle(ui.getNumLocMappings()), new JPanel());
+        controls.locKeyTabs.add(getLocMappingPageTabTitle(ui.getNumLocMappings()), new JPanel());
 
-        adjustTabbedPaneHeight(ui.locKeyTabs());
+        adjustTabbedPaneHeight(controls.locKeyTabs);
 
         ui.switchLocMapping(ui.getNumLocMappings());
 
@@ -199,14 +219,14 @@ public final class LocomotiveKeyboardPages
 
         ui.removePage(going);
 
-        ui.locKeyTabs().remove(count - 1);
+        controls.locKeyTabs.remove(count - 1);
 
         for (int at = 0; at < count - 1; at++)
         {
-            ui.locKeyTabs().setTitleAt(at, getLocMappingPageTabTitle(at + 1));
+            controls.locKeyTabs.setTitleAt(at, getLocMappingPageTabTitle(at + 1));
         }
 
-        adjustTabbedPaneHeight(ui.locKeyTabs());
+        adjustTabbedPaneHeight(controls.locKeyTabs);
 
         ui.switchLocMapping(Math.min(going, count - 1));
 
@@ -325,7 +345,7 @@ public final class LocomotiveKeyboardPages
     {
         if (name == null || "".equals(name.trim())) ui.pageNames().remove(ui.getLocMappingNumber());
         else ui.pageNames().put(ui.getLocMappingNumber(), name.trim());
-        ui.locMappingNumberLabel().setText(getPageLabelText(ui.getLocMappingNumber()));
+        controls.LocMappingNumberLabel.setText(getPageLabelText(ui.getLocMappingNumber()));
         ui.repaintLoc(true, null);
     }
 
@@ -336,18 +356,18 @@ public final class LocomotiveKeyboardPages
         item.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.showPageNumbers")));
         item.addActionListener(event ->
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.SHOW_PAGE_NUMBERS, item.isSelected());
+            Preference.node().putBoolean(Preference.PAGE_NUMBERS.key, item.isSelected());
 
             // Tabs and label are worded only when a page is named or chosen; the name line's render sees the change.
             retitlePages();
             ui.repaintLoc(false, null);
         });
 
-        JMenu menu = ui.locomotiveControlMenu();
+        JMenu menu = controls.locomotiveControlMenu;
         int at = menu.getMenuComponentCount();
         for (int i = 0; i < menu.getMenuComponentCount(); i++)
         {
-            if (menu.getMenuComponent(i) == ui.showPageTabsPreference())
+            if (menu.getMenuComponent(i) == controls.showPageTabsPreference)
             {
                 at = i + 1;
                 break;
@@ -368,15 +388,15 @@ public final class LocomotiveKeyboardPages
     /** Re-words every page tab, and the label unless it is empty, as the setting now has it (FR-128); event thread. */
     void retitlePages()
     {
-        JTabbedPane tabs = ui.locKeyTabs();
+        JTabbedPane tabs = controls.locKeyTabs;
         for (int at = 0; at < tabs.getTabCount(); at++)
         {
             tabs.setTitleAt(at, getLocMappingPageTabTitle(at + 1));
         }
 
-        if (!ui.locMappingNumberLabel().getText().isEmpty())
+        if (!controls.LocMappingNumberLabel.getText().isEmpty())
         {
-            ui.locMappingNumberLabel().setText(getPageLabelText(ui.getLocMappingNumber()));
+            controls.LocMappingNumberLabel.setText(getPageLabelText(ui.getLocMappingNumber()));
         }
     }
 
@@ -490,7 +510,7 @@ public final class LocomotiveKeyboardPages
         g.drawImage(icon, 0, 0, null);
 
         // Laid out at the tab icon's size, then scaled to the picture's, which a sharp copy makes larger
-        double scale = (double) icon.getHeight() / TrainControlUI.TAB_ICON_CONTROL.getIconHeight();
+        double scale = (double) icon.getHeight() / TabIcons.TAB_ICON_CONTROL.getIconHeight();
         g.scale(scale, scale);
         g.setFont(PAGE_BADGE_FONT);
 
@@ -502,8 +522,8 @@ public final class LocomotiveKeyboardPages
         int wide = Math.max(tall, (int) Math.ceil(ink.getWidth()) + 7);
 
         // Clamped at zero: an icon narrower than its badge would start off the left edge.
-        int x = Math.max(0, (TrainControlUI.TAB_ICON_CONTROL.getIconWidth() - wide) / 2);
-        int y = Math.max(0, (TrainControlUI.TAB_ICON_CONTROL.getIconHeight() - tall) / 2);
+        int x = Math.max(0, (TabIcons.TAB_ICON_CONTROL.getIconWidth() - wide) / 2);
+        int y = Math.max(0, (TabIcons.TAB_ICON_CONTROL.getIconHeight() - tall) / 2);
 
         g.setColor(PAGE_BADGE_BLUE);
         g.fillRoundRect(x, y, wide, tall, tall, tall);

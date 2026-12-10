@@ -6,7 +6,6 @@ import java.util.List;
 import javax.swing.ImageIcon;
 import javax.swing.JOptionPane;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;
 
@@ -16,6 +15,9 @@ import org.traincontrol.util.I18n;
  */
 public final class LocomotiveSelectorItem extends javax.swing.JPanel
 {    
+    // Do we load any images?
+    public static final boolean LOAD_IMAGES = true;
+
     private final Locomotive loc;
     private final LocomotiveSelector selector;
     private static final Font NAME_FONT =
@@ -40,7 +42,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         this.refreshToolTip();
                 
         // Set icon
-        if (TrainControlUI.LOAD_IMAGES && loc.getImageURL() != null && loc.getImageURL().length() > 0)
+        if (LOAD_IMAGES && loc.getImageURL() != null && loc.getImageURL().length() > 0)
         {
             this.selector.getUI().getImageLoader().execute(() ->
             {

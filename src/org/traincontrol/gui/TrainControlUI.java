@@ -179,6 +179,7 @@ import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.gui.locomotive.LocomotivePlaceholder;
 import org.traincontrol.gui.locomotive.LocomotiveSelector;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.locomotive.LocomotiveStats;
 import org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu;
@@ -211,6 +212,7 @@ import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.app.UpdateFlow;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.gui.widgets.TurningArc;
+import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.model.View;
@@ -248,7 +250,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     AutonomyOverlayToggle.Main, RunGates.Main, DiagramAutonomyContextMenu.Main,
     LayoutMenus.Main, LayoutFileActions.Main, RunningLayoutSync.Main, EditorWindows.Main,
     ConnectingNotice.Main, ReturnHomeController.Main, ReturnHomeMenuItem.Main,
-    LocomotiveKeyboardPages.Keyboard, ManualSync.Main,
+    LocomotiveKeyboardPages.Keyboard, LocomotiveButtonContextMenu.Main, ManualSync.Main,
     LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main, LogExport.Main, AccessoryCountsExport.Main
@@ -259,13 +261,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String DEMO_LAYOUT_OUTPUT_PATH = "sample_layout/";
     
     // Tab icons
-    public static final Icon TAB_ICON_CONTROL = getTabIcon(30, "tabs/loc.png");
-    public static final Icon TAB_ICON_KEYBOARD = getTabIcon(30, "tabs/signal.png");
-    public static final Icon TAB_ICON_STATS = getTabIcon(30, "tabs/stats.png");
-    public static final Icon TAB_ICON_LAYOUT = getTabIcon(30, "tabs/track.png");
-    public static final Icon TAB_ICON_ROUTES = getTabIcon(30, "tabs/route.png");
-    public static final Icon TAB_ICON_AUTONOMY = getTabIcon(30, "tabs/autonomy.png");
-    public static final Icon TAB_ICON_LOG = getTabIcon(30, "tabs/log.png");
+    public static final Icon TAB_ICON_KEYBOARD = TabIcons.getTabIcon(30, "tabs/signal.png");
+    public static final Icon TAB_ICON_STATS = TabIcons.getTabIcon(30, "tabs/stats.png");
+    public static final Icon TAB_ICON_LAYOUT = TabIcons.getTabIcon(30, "tabs/track.png");
+    public static final Icon TAB_ICON_ROUTES = TabIcons.getTabIcon(30, "tabs/route.png");
+    public static final Icon TAB_ICON_AUTONOMY = TabIcons.getTabIcon(30, "tabs/autonomy.png");
+    public static final Icon TAB_ICON_LOG = TabIcons.getTabIcon(30, "tabs/log.png");
     
     // Repo info
     public static final String GITHUB_REPO = "bob123456678/TrainControl";
@@ -354,9 +355,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Thresholds at which high ping is highlighted
     public static final Integer PING_ORANGE = 100;
     public static final Integer PING_RED = 300;
-
-    // Do we load any images?
-    public static final boolean LOAD_IMAGES = true;
     
     // How much to increment speed when the arrow keys are pressed
     public static final int SPEED_STEP = 4;
@@ -672,6 +670,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             importRoutesMenuItem), CustomTableRenderer::new);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
+        this.locMappingPages = new LocomotiveKeyboardPages(this, new LocomotiveKeyboardPages.Controls(
+            LocMappingNumberLabel, locKeyTabs, locomotiveControlMenu, showPageTabsPreference));
         ApplicationLook.applyWindowIcon(this);
         // A click on the name opens the chooser, with a locomotive or without (MT-1133).
         this.ActiveLocLabel.setCursor(HandPointer.cursor());
@@ -1100,7 +1100,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.numLocMappings;
     }
 
-    private final LocomotiveKeyboardPages locMappingPages = new LocomotiveKeyboardPages(this);
+    private final LocomotiveKeyboardPages locMappingPages;
 
     /** The pages' window, from `LocomotiveKeyboardPages`: the menu's and the tests' door to add and delete pages. */
     public LocomotiveKeyboardPages locMappingPages()
@@ -1134,11 +1134,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.numLocMappings--;
 
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
-    }
-
-    public javax.swing.JTabbedPane locKeyTabs()
-    {
-        return this.locKeyTabs;
     }
 
     /**
@@ -4051,7 +4046,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             );
 
             final int page = this.locMappingNumber;
-            this.KeyboardTab.setIconAt(0, SharpIcon.map((ImageIcon) TAB_ICON_CONTROL,
+            this.KeyboardTab.setIconAt(0, SharpIcon.map((ImageIcon) TabIcons.TAB_ICON_CONTROL,
                 tab -> LocomotiveKeyboardPages.withPageBadge(ImageUtil.toTransparentBufferedImage(tab), page)));
        }
        else 
@@ -4064,11 +4059,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
        repaintMappings();        
     }
     
-    public javax.swing.JLabel locMappingNumberLabel()
-    {
-        return this.LocMappingNumberLabel;
-    }
-
     /** Puts the line over the active name inside the generated label that holds it, with explicit sizes (FR-128). */
     private void installCurrentKeyRow()
     {
@@ -4094,11 +4084,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.locomotiveMenu.getPopupMenu().getComponentIndex(this.exportLocsToCSVMenuItem) + 1);
     }
 
-    public javax.swing.JMenu locomotiveControlMenu()
-    {
-        return this.locomotiveControlMenu;
-    }
-
     private void installShowPageNumbersMenuItem()
     {
         this.showPageNumbersMenuItem = this.locMappingPages.installShowPageNumbersMenuItem();
@@ -4122,11 +4107,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public int getLocMappingNumber()
     {
         return locMappingNumber;
-    }
-
-    public javax.swing.JCheckBoxMenuItem showPageTabsPreference()
-    {
-        return this.showPageTabsPreference;
     }
 
     public Map<Integer, String> pageNames()
@@ -4305,16 +4285,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 .addComponent(jSeparator2, GroupLayout.PREFERRED_SIZE, 23, GroupLayout.PREFERRED_SIZE)
                 .addComponent(BulkEnable).addComponent(BulkDisable))
             .addGap(6));
-    }
-
-    /**
-     * Fetches and scales a resource icon
-     */
-    private static ImageIcon getTabIcon(int size, String file)
-    {
-        ImageIcon icon = new ImageIcon(TrainControlUI.class.getResource("resources/" + file)); 
-        Image scaledImage = icon.getImage().getScaledInstance(-1, size, Image.SCALE_SMOOTH);
-        return new SharpIcon(scaledImage, icon.getImage());
     }
 
     /**
@@ -6048,7 +6018,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     noImageButton(b);
                 }
-                else if (LOAD_IMAGES && l.getImageURL() != null && l.getImageURL().length() > 0)
+                else if (LocomotiveSelectorItem.LOAD_IMAGES && l.getImageURL() != null && l.getImageURL().length() > 0)
                 {
                     try 
                     {
@@ -6610,7 +6580,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     String url = shown.getImageURL();
 
-                                    if (LOAD_IMAGES && url != null)
+                                    if (LocomotiveSelectorItem.LOAD_IMAGES && url != null)
                                     {
                                         try 
                                         {
@@ -6682,7 +6652,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     {
                                         try
                                         {
-                                            if ((hasCustom || functionType > 0) && LOAD_IMAGES)
+                                            if ((hasCustom || functionType > 0) && LocomotiveSelectorItem.LOAD_IMAGES)
                                             {
                                                 Image icon = getLocImage(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
@@ -16887,6 +16857,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public java.awt.Frame frame()
     {
         return this;
+    }
+
+    public KeyStroke shortcutKeys(String row)
+    {
+        return KeyShortcuts.named(row).stroke();
     }
 
     /** Whether every editor holding unsaved work lets go of it (`EditorWindows.everyOpenWindowMaySettle`). */
