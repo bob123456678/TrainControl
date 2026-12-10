@@ -762,6 +762,7 @@
         <test-one-class class="testTheRunDoorsShareOneStart"/>
         <test-one-class class="testTheAutonomyEditorOpensOnItsPage"/>
         <test-one-class class="testTheRouteSquaresMenu"/>
+        <test-one-class class="testThePackagesKeepTheirLayers"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

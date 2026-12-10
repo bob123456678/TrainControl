@@ -13,7 +13,8 @@ root.  A test class is listed when it
   - is a bookkeeping class the change calls for: a new test (testEveryTestIsInTheBattery, plus the census class when it
     builds a window, plus the scenario class when it names one), a comment line touched (testCommentsStayLean,
     testJavadocsAreAttached), a `synchronized` line touched (the railway monitor class), a bundle (testMessageBundles,
-    testEveryMessageKeyIsAskedFor, testEveryLanguageFits), a source file (testNoNewCopies);
+    testEveryMessageKeyIsAskedFor, testEveryLanguageFits), a source file (testNoNewCopies, and with the layer baseline
+    testThePackagesKeepTheirLayers);
   - is paired by CLAUDE.md's standing rules (PAIRINGS below).
 --guards prints only the bookkeeping and pairing classes, plus the classes that read the source of a method a changed
 file declares, and testEveryTestIsInTheBattery when serial-lane.txt or a test using its words changed: the guard set,
@@ -229,6 +230,9 @@ def main(argv):
         for n in ("testCommentsStayLean", "testJavadocsAreAttached"):
             if n in by_simple:
                 add(by_simple[n], "a comment line changed", True)
+    if any(p.startswith("src/") and p.endswith(".java") or p == "test/regression/layers.baseline" for p in changed) \
+            and "testThePackagesKeepTheirLayers" in by_simple:
+        add(by_simple["testThePackagesKeepTheirLayers"], "a source file or the layer baseline changed", True)
     if synchronized_touched and "testNothingOnTheEventThreadTakesTheRailwaysMonitor" in by_simple:
         add(by_simple["testNothingOnTheEventThreadTakesTheRailwaysMonitor"], "a synchronized line changed", True)
     if bundle:
