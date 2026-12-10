@@ -2532,13 +2532,9 @@ public final class CS2File
      */
     private LayoutDiagramComponent.componentType getComponentType(String name, int address) throws Exception
     {
-        for (LayoutDiagramComponent.componentType type : LayoutDiagramComponent.componentType.values())
-        {
-            for (String word : type.getFileWords())
-            {
-                if (name.equals(word)) return address > 0 ? type : unaddressed(type);
-            }
-        }
+        LayoutDiagramComponent.componentType type = LayoutDiagramComponent.componentType.ofFileWord(name);
+
+        if (type != null) return address > 0 ? type : unaddressed(type);
 
         logMessage(I18n.f("layout.warningComponentNotSupported", name));
 
@@ -2592,21 +2588,6 @@ public final class CS2File
         this.pagesThatCouldNotBeRead = 0;
 
         this.pagesTheIndexNamed = 0;
-
-        // How a file word maps to a type, handed to the component class so its export can tell "still what was read"
-        // from "redrawn by the user".  The address is irrelevant to that: the entries that depend on it differ only in
-        // a permanent crossing, which is a different type either way.
-        LayoutDiagramComponent.setFileWordMapping(word ->
-        {
-            try
-            {
-                return getComponentType(word, 1);
-            }
-            catch (Exception e)
-            {
-                return null;
-            }
-        });
 
         List<Map<String, String>> index = this.parseLayoutIndex();
 
