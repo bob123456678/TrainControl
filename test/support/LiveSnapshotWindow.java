@@ -2,6 +2,8 @@ package support;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterMethod;
 import org.traincontrol.base.Accessory;
@@ -10,6 +12,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.util.QueuedLogHandler;
 
 /**
  * The main window over a sandbox's copy of the live snapshot, opened by each class before a claim and closed after it,
@@ -71,18 +74,38 @@ public abstract class LiveSnapshotWindow
             {
                 final TrainControlUI closing = ui;
 
+                // Each of these would hold the window and its railway for the rest of the class (OB-587): the selector
+                // the window packs but never shows stays displayable, and the monitor's timer runs on.
                 Components.onTheEventThread(() ->
                 {
+                    if (closing.getLocSelector() != null) closing.getLocSelector().dispose();
+                    if (closing.diagramMonitorDriver != null) closing.diagramMonitorDriver.stop();
+
                     closing.dispose();
 
                     return null;
                 });
             }
 
-            if (model != null) model.stop();
+            if (model != null)
+            {
+                model.stop();
+                model.shutdown();
+            }
         }
         finally
         {
+            // Every station adds a log handler, writing from a thread of its own, that holds it (OB-587)
+            Logger log = Logger.getLogger(MarklinControlStation.class.getName());
+
+            for (Handler each : log.getHandlers())
+            {
+                if (!(each instanceof QueuedLogHandler)) continue;
+
+                log.removeHandler(each);
+                each.close();
+            }
+
             editor = null;
             ui = null;
             model = null;

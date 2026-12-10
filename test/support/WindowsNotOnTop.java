@@ -73,21 +73,7 @@ public class WindowsNotOnTop implements ISuiteListener
 
             while (true)
             {
-                long now = System.currentTimeMillis();
-
-                for (java.awt.Window window : java.awt.Window.getWindows())
-                {
-                    if (!window.isAlwaysOnTop())
-                    {
-                        onTopSince.remove(window);
-                    }
-                    else if (now - onTopSince.computeIfAbsent(window, w -> now) >= STUCK_MS)
-                    {
-                        onTopSince.remove(window);
-
-                        javax.swing.SwingUtilities.invokeLater(() -> window.setAlwaysOnTop(false));
-                    }
-                }
+                lowerTheStuck(onTopSince);
 
                 try
                 {
@@ -102,6 +88,26 @@ public class WindowsNotOnTop implements ISuiteListener
 
         watching.setDaemon(true);
         watching.start();
+    }
+
+    /** One look at every window; in a method of its own so that no list of windows outlives it (OB-587). */
+    private static void lowerTheStuck(java.util.Map<java.awt.Window, Long> onTopSince)
+    {
+        long now = System.currentTimeMillis();
+
+        for (java.awt.Window window : java.awt.Window.getWindows())
+        {
+            if (!window.isAlwaysOnTop())
+            {
+                onTopSince.remove(window);
+            }
+            else if (now - onTopSince.computeIfAbsent(window, w -> now) >= STUCK_MS)
+            {
+                onTopSince.remove(window);
+
+                javax.swing.SwingUtilities.invokeLater(() -> window.setAlwaysOnTop(false));
+            }
+        }
     }
 
     @Override
