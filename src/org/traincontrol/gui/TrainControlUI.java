@@ -2434,6 +2434,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public DiagramMonitorDriver diagramMonitorDriver;
     /** Set by dispose: a setup loaded into a closed window starts no monitor (OB-590). */
     private volatile boolean disposed;
+    /** Pings the station while connected; dispose cancels it, or it would hold the window and reopen the port. */
+    private volatile Timer pinging;
 
     /** Re-attaches the timetable and status panels: callbacks live on the Layout, which parseAuto replaces (OB-097). */
     void attachAutonomyRefresh(Layout layout)
@@ -2608,11 +2610,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         AutonomySession session = getAutonomySession();
 
         // The Layout was replaced wholesale, so the monitor must follow it.
-        if (!this.disposed)
-        {
-            getDiagramMonitorDriver().bind(session);
-            getDiagramMonitorDriver().start();
-        }
+        getDiagramMonitorDriver().bind(session);
+        if (!this.disposed) getDiagramMonitorDriver().start();
 
         attachAutonomyRefresh(this.model.getAutoLayout());
 
@@ -4965,8 +4964,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 Thread.currentThread().interrupt();
             }
             
+            // Not over a closed window, which would be kept for the dialog (OB-590)
             if (this.model.getNumMessagesProcessed() == 0
-                && this.model.getNetworkCommState()
+                && this.model.getNetworkCommState() && !this.disposed
             )
             {
                 String message = I18n.f(
@@ -5019,8 +5019,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {            
             model.sendPing(true);
             
-            // A daemon timer, never canceled: an ordinary one would keep the JVM alive after the window closes.
-            (new Timer(true)).scheduleAtFixedRate(new TimerTask()
+            // A daemon timer, canceled by dispose: an ordinary one would keep the JVM alive after the window closes.
+            this.pinging = new Timer(true);
+            this.pinging.scheduleAtFixedRate(new TimerTask()
             {
                 @Override
                 public void run()
@@ -16750,8 +16751,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Gives back what the window holds, so a program that opens it again keeps nothing of this one (OB-590): the
-     * windowless dialogs' owner, the selector it packs, the monitor's timer and the window's pools, whose idle threads
-     * end while work asked later still runs: a picture asked of a closed window is one the next window waits on.
+     * windowless dialogs' owner, the selector it packs, the monitor's and the ping's timers and the window's pools,
+     * whose idle threads end while work asked later still runs: a picture asked of a closed window is one the next
+     * window waits on.
      */
     @Override
     public void dispose()
@@ -16761,6 +16763,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         super.dispose();
         if (selector != null) selector.dispose();
         if (diagramMonitorDriver != null) diagramMonitorDriver.stop();
+        if (pinging != null) pinging.cancel();
         for (ExecutorService pool : Arrays.asList(LayoutGridRenderer, AutonomyRenderer, MappingRenderer, LocRenderer,
             ImageLoader, ImageLoaderLoc, TileImageLoader, CoveredTrackRenderer, ReturnHomeTriageRenderer))
         {

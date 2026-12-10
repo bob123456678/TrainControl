@@ -17,10 +17,12 @@ import java.util.concurrent.TimeoutException;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
@@ -50,6 +52,12 @@ public class testAClosedWindowAndItsStationLetGo
 
     /** What the closed window and station left behind, each named; empty when they let go of everything. */
     private final List<String> leftBehind = new ArrayList<>();
+
+    @BeforeMethod
+    public void forgetWhatWasLeft()
+    {
+        leftBehind.clear();
+    }
 
     /**
      * Opens and closes a window and station twice: the closed selector is not displayable, the logger keeps no handler
@@ -190,6 +198,86 @@ public class testAClosedWindowAndItsStationLetGo
         {
             System.setOut(console);
 
+            if (sandbox != null) sandbox.close();
+        }
+    }
+
+    /**
+     * A window opened over a connected station stops pinging it when it closes: its ping timer neither keeps the closed
+     * window nor, after the station's shutdown, reopens the port with a new listener (OB-590).
+     *
+     * MUTATION: in `TrainControlUI.dispose`, drop `pinging.cancel()`, and this fails.
+     */
+    @Test
+    public void testAClosedWindowStopsPingingItsStation() throws Exception
+    {
+        LayoutSandbox sandbox = null;
+        MarklinControlStation station = null;
+        MarklinControlStation next = null;
+        TrainControlUI[] window = new TrainControlUI[1];
+
+        try
+        {
+            sandbox = LayoutSandbox.open();
+            station = TestStation.simulatedInDebug();
+
+            // As a connected station is: the window starts pinging it only then
+            station.setNetworkCommState(true);
+
+            final Set<Thread> threadsBefore = Thread.getAllStackTraces().keySet();
+
+            SwingUtilities.invokeAndWait(() -> window[0] = new TrainControlUI());
+            window[0].setViewListener(station, new CountDownLatch(1));
+
+            final List<Thread> timers = new ArrayList<>();
+
+            for (Thread each : Thread.getAllStackTraces().keySet())
+            {
+                if (!threadsBefore.contains(each) && each.getName().matches("Timer-\\d+")) timers.add(each);
+            }
+
+            assertTrue(!timers.isEmpty(), "precondition: the window over a connected station started no ping timer");
+
+            final WeakReference<TrainControlUI> closed = new WeakReference<>(window[0]);
+
+            Components.onTheEventThread(() ->
+            {
+                window[0].dispose();
+
+                return null;
+            });
+
+            window[0] = null;
+            station.shutdown();
+            station = null;
+
+            // Each tick of a timer left running pings, and a ping after shutdown opens the port again
+            if (!Components.waitFor(() -> timers.stream().noneMatch(Thread::isAlive), PATIENCE_MS))
+                leftBehind.add("the closed window's ping timer still runs");
+
+            if (named("cs2-can-listener") != null) leftBehind.add("a ping after the shutdown started a new listener");
+
+            // The station started last stays reachable through a static of the diagram's squares until another starts
+            next = TestStation.simulated();
+
+            // The window's watch for a silent station holds it for its first CAN_MONITOR_DELAY seconds
+            if (!Components.waitFor(() ->
+            {
+                System.gc();
+
+                return closed.get() == null;
+            }, 2 * PATIENCE_MS))
+            {
+                leftBehind.add("the closed window is still reachable after a garbage collection");
+            }
+
+            assertTrue(leftBehind.isEmpty(), "the closed window kept: " + leftBehind);
+        }
+        finally
+        {
+            if (window[0] != null) SwingUtilities.invokeAndWait(window[0]::dispose);
+            if (station != null) station.shutdown();
+            if (next != null) next.shutdown();
             if (sandbox != null) sandbox.close();
         }
     }
