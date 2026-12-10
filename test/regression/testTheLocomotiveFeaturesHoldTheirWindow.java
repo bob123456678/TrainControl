@@ -56,6 +56,44 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     }
 
     /**
+     * A locomotive deleted through the operations leaves no key holding it on any page, nor the window's active
+     * locomotive: the window forgets it everywhere (`forgetDeletedLocomotive`, which `deleteLoc` calls).
+     *
+     * MUTATION: empty the window's `forgetDeletedLocomotive`, or keep a key on a page other than the first.
+     */
+    @Test
+    public void testADeletedLocomotiveIsForgottenOnEveryPage() throws Exception
+    {
+        testTheLogIsStampedAndExports.inAWindow(ui ->
+        {
+            Locomotive l = ui.getModel().getLocomotives().get(0);
+            boolean[] held = new boolean[1];
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                assertTrue(ui.locMapping.size() > 1, "precondition: the window has more than one page");
+
+                // A key of its own on each page: a page not yet shown holds no keys
+                for (java.util.HashMap<javax.swing.JButton, Locomotive> page : ui.locMapping)
+                {
+                    page.put(new javax.swing.JButton(), l);
+                }
+
+                ui.activeLoc = l;
+                ui.forgetDeletedLocomotive(l);
+
+                for (java.util.HashMap<javax.swing.JButton, Locomotive> page : ui.locMapping)
+                {
+                    held[0] |= page.containsValue(l);
+                }
+            });
+
+            assertTrue(!held[0], "a key on some page still holds the deleted locomotive");
+            assertTrue(ui.activeLoc == null, "the deleted locomotive is still the window's active one");
+        });
+    }
+
+    /**
      * The usage chart, built from the window, stays on top when the window does, and Locomotive Stats holds the window.
      *
      * MUTATION: in `UsageChart`'s constructor, `setAlwaysOnTop(false)`.
