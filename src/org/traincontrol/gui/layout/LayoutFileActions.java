@@ -225,13 +225,13 @@ public final class LayoutFileActions
      */
     public static void layoutFolderIs(String path)
     {
-        Preference.node().put(Preference.LAYOUT_FOLDER.key, path);
+        TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, path);
 
         if (path != null && !path.isEmpty())
         {
             // The local layout being left comes next, so the one open at start-up, never opened here, is listed too
             String leaving = Preference.LAST_LOCAL_LAYOUT.text();
-            Preference.node().put(Preference.LAST_LOCAL_LAYOUT.key, path);
+            TrainControlUI.getPrefs().put(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, path);
 
             List<String> recent = new ArrayList<>(Collections.singletonList(path));
             File left = leaving.isEmpty() ? null : new File(leaving).getAbsoluteFile();
@@ -243,7 +243,7 @@ public final class LayoutFileActions
             }
 
             // One more than are shown, as the open one is not shown
-            Preference.node().put(Preference.RECENT_LAYOUTS.key, String.join("\n",
+            TrainControlUI.getPrefs().put(TrainControlUI.RECENT_LAYOUTS_PREF, String.join("\n",
                 recent.subList(0, Math.min(recent.size(), TrainControlUI.RECENT_LAYOUTS_SHOWN + 1))));
         }
     }
