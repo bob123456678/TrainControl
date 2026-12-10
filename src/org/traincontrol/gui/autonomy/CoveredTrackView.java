@@ -5,6 +5,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
@@ -19,13 +21,13 @@ public final class CoveredTrackView extends SettledQuestion
 {
     private final TrainControlUI ui;
 
-    /** The squares a standing train is lying across, as of the last refresh; replaced wholesale, from any thread. */
+    /** The squares a standing train lies across, cached as the diagram asks per square; replaced wholesale, any thread. */
     private volatile Map<TileGraph.TileKey, Set<TileGraph.RouteId>> coveredTrack = Collections.emptyMap();
 
     /** The squares standing trains have blocked: those a train's tail claims (OB-280), per road (OB-208), at idle too. */
     private volatile Map<TileGraph.TileKey, Set<TileGraph.RouteId>> blockedTrack = Collections.emptyMap();
 
-    private volatile TrainControlUI.CoveredTrackAsk coveredTrackSubject = null;
+    private volatile CoveredTrackAsk coveredTrackSubject = null;
     private final AtomicBoolean coveredTrackDirty = new AtomicBoolean(false);
     /** Whether a worker is already on the job, so a burst of asks makes one pass rather than many. */
     private final AtomicBoolean coveredTrackInFlight = new AtomicBoolean(false);
@@ -64,7 +66,7 @@ public final class CoveredTrackView extends SettledQuestion
         org.traincontrol.automation.Layout railway = this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
             && this.ui.isAutonomyLoaded() ? this.ui.getModel().getAutoLayout() : null;
 
-        this.coveredTrackSubject = new TrainControlUI.CoveredTrackAsk(railway, railway == null ? null : this.ui.getAutonomySession());
+        this.coveredTrackSubject = new CoveredTrackAsk(railway, railway == null ? null : this.ui.getAutonomySession());
 
         this.coveredTrackDirty.set(true);
 
@@ -89,7 +91,7 @@ public final class CoveredTrackView extends SettledQuestion
      */
     void workOutCoveredTrack()
     {
-        TrainControlUI.CoveredTrackAsk ask = this.coveredTrackSubject;
+        CoveredTrackAsk ask = this.coveredTrackSubject;
 
         Map<TileGraph.TileKey, Set<TileGraph.RouteId>> found = Collections.emptyMap();
 
@@ -186,5 +188,20 @@ public final class CoveredTrackView extends SettledQuestion
     protected void giveUp()
     {
         this.coveredTrackInFlight.set(false);
+    }
+
+    /** The railway and setup a refresh runs against, captured together since `parseAuto` replaces the `Layout`. */
+    static final class CoveredTrackAsk
+    {
+        final Layout railway;
+
+        final AutonomySession setup;
+
+        CoveredTrackAsk(Layout railway,
+            AutonomySession setup)
+        {
+            this.railway = railway;
+            this.setup = setup;
+        }
     }
 }

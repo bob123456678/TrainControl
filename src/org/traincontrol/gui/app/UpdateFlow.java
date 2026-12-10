@@ -30,7 +30,8 @@ public final class UpdateFlow
     public static long LATEST_DOWNLOAD_SIZE = -1;
     public static String LATEST_DOWNLOAD_DIGEST = null;
 
-    // Download & Update from its question to the exit (FR-125), armed by `closeForTheUpdate`, taken by `WindowClosed`.
+    // Download & Update from its question to the exit (FR-125): armed by `closeForTheUpdate`, disarmed whatever the
+    // exit does, taken by `WindowClosed`.
     public final SelfUpdate.HandOver updateHandOver = new SelfUpdate.HandOver();
 
     public enum UpdateChoice
@@ -51,7 +52,11 @@ public final class UpdateFlow
         this.ui = ui;
     }
 
-    /** `TrainControlUI.askAboutTheUpdate`'s body. */
+    /**
+     * The update question: Download, Download & Update and Cancel; without a jar to replace (`canInstall` false),
+     * Download and Cancel (FR-125).  Download is the default either way: Download & Update closes TrainControl, and a
+     * reflex Enter must not do that.
+     */
     public static UpdateChoice askAboutTheUpdate(Component parent, String latest, String running, boolean canInstall)
     {
         final String download = I18n.t("ui.update.download");

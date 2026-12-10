@@ -18,7 +18,7 @@ public final class CaptionVisibility
     /** The squares autonomy can NOT choose; null until a pass has answered, read as "show the caption". */
     private volatile Set<TileGraph.TileKey> captionsAutonomyCannotChoose = null;
 
-    private volatile TrainControlUI.CoveredTrackAsk captionVisibilitySubject = null;
+    private volatile CoveredTrackView.CoveredTrackAsk captionVisibilitySubject = null;
     private final AtomicBoolean captionVisibilityDirty = new AtomicBoolean(false);
     /** Whether a worker is already on the job, so a burst of asks makes one pass rather than many. */
     private final AtomicBoolean captionVisibilityInFlight = new AtomicBoolean(false);
@@ -53,7 +53,7 @@ public final class CaptionVisibility
         org.traincontrol.automation.Layout railway =
             this.ui.getModel() != null && this.ui.getModel().hasAutoLayout() ? this.ui.getModel().getAutoLayout() : null;
 
-        this.captionVisibilitySubject = new TrainControlUI.CoveredTrackAsk(railway, this.ui.autonomySession());
+        this.captionVisibilitySubject = new CoveredTrackView.CoveredTrackAsk(railway, this.ui.autonomySession());
 
         this.captionVisibilityDirty.set(true);
 
@@ -82,7 +82,7 @@ public final class CaptionVisibility
      */
     void workOutCaptionVisibility()
     {
-        TrainControlUI.CoveredTrackAsk ask = this.captionVisibilitySubject;
+        CoveredTrackView.CoveredTrackAsk ask = this.captionVisibilitySubject;
 
         Set<TileGraph.TileKey> cannot = null;
 

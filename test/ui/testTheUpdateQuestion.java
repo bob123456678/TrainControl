@@ -67,13 +67,13 @@ public class testTheUpdateQuestion
             return press[0];
         });
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD_AND_UPDATE,
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD_AND_UPDATE,
             "the second button, with a jar, is Download & Update");
 
         assertEquals(shown.get(0), Arrays.<Object>asList(download, install, cancel), "with a jar to replace, the"
             + " question offers Download, Download & Update and Cancel");
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.CANCEL,
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.CANCEL,
             "without a jar the second button is Cancel, and pressing it started an update with nothing to replace");
 
         assertEquals(shown.get(1), Arrays.<Object>asList(download, cancel), "without a jar to replace, Download & Update"
@@ -90,17 +90,17 @@ public class testTheUpdateQuestion
 
         press[0] = 0;
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD);
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.DOWNLOAD);
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD);
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.DOWNLOAD);
 
         press[0] = -1;
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL,
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL,
             "closing the question is Cancel");
 
         press[0] = 2;
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL);
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL);
     }
 
     /**

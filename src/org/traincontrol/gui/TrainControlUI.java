@@ -3469,21 +3469,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     private final CoveredTrackView coveredTrackView = new CoveredTrackView(this);
 
-    /** The railway and setup a refresh runs against, captured together since `parseAuto` replaces the `Layout`. */
-    public static final class CoveredTrackAsk
-    {
-        public final Layout railway;
-
-        public final AutonomySession setup;
-
-        public CoveredTrackAsk(Layout railway,
-            AutonomySession setup)
-        {
-            this.railway = railway;
-            this.setup = setup;
-        }
-    }
-
     /**
      * Redraws the squares whose covered or blocked state changed (OB-180); both marks are diffed since they do not move
      * together (starting autonomy changes every blocked square and no covered one).  Package-private for
@@ -15728,16 +15713,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void downloadUpdateMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_downloadUpdateMenuItemActionPerformed
         this.updateFlow.offerTheUpdate();
     }//GEN-LAST:event_downloadUpdateMenuItemActionPerformed
-
-    /**
-     * The update question: Download, Download & Update and Cancel; without a jar to replace (`canInstall` false),
-     * Download and Cancel (FR-125).  Download is the default either way: Download & Update closes TrainControl, and a
-     * reflex Enter must not do that.
-     */
-    public static UpdateFlow.UpdateChoice askAboutTheUpdate(Component parent, String latest, String running, boolean canInstall)
-    {
-        return UpdateFlow.askAboutTheUpdate(parent, latest, running, canInstall);
-    }
 
     /** The Download Update item's tooltip: with no jar to replace it does not promise an update (FR-125). */
     public static String updateItemTooltip(boolean canInstall)
