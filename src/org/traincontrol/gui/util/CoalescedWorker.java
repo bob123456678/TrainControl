@@ -15,6 +15,26 @@ public final class CoalescedWorker
     {
     }
 
+    /**
+     * Runs a refresh on the event thread in ONE pass: inline when already on it, so a caller can wrap several refreshes
+     * into one event (each `invokeLater` would be a separate layout and paint with the window shown between).  Not
+     * collected: `repaintLayout` and `repaintLoc` go through single-thread renderers, which serialize rebuilds (anyone
+     * widening this pass must preserve that), so they arrive in a later pass.  `body` is the refresh work.
+     */
+    public static void singlePass(Runnable body)
+    {
+        if (body == null) return;
+
+        if (javax.swing.SwingUtilities.isEventDispatchThread())
+        {
+            body.run();
+        }
+        else
+        {
+            javax.swing.SwingUtilities.invokeLater(body);
+        }
+    }
+
     /** One named daemon thread, so an ask outstanding at close cannot keep the process alive. */
     public static ExecutorService daemon(String name)
     {

@@ -11,6 +11,7 @@ import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
 
@@ -88,8 +89,8 @@ public final class LocomotiveSelector extends javax.swing.JFrame
 
     public synchronized void refreshLocSelectorList()
     {
-        // singlePass, not invokeLater: see TrainControlUI.singlePass.
-        TrainControlUI.singlePass(() -> 
+        // singlePass, not invokeLater: see CoalescedWorker.singlePass.
+        CoalescedWorker.singlePass(() -> 
         {
             this.MainLocList.removeAll();
 
@@ -118,7 +119,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     {
         // singlePass, not invokeLater, the other half of the refresh: otherwise a refresh was two events, and with a
         // filter typed (the box is not cleared) the intermediate pass flashed the whole roster.
-        TrainControlUI.singlePass(() ->
+        CoalescedWorker.singlePass(() ->
         {
             String filter = this.LocFilterBox.getText().toLowerCase();
         

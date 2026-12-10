@@ -1,11 +1,6 @@
 # Forbidden edges that exist today; regression.testThePackagesKeepTheirLayers fails on any other, and on a line here
 # that no longer occurs.  Lines only go away.
 automationui.AutonomySession -> gui.TrainControlUI
-gui.accessory.AccessoryCountsExport -> gui.TrainControlUI
-gui.app.BackupAction -> gui.TrainControlUI
-gui.app.LogExport -> gui.TrainControlUI
-gui.app.RestoreAction -> gui.TrainControlUI
-gui.app.UpdateFlow -> gui.TrainControlUI
 gui.autonomy.AutonomyConfigurationsPanel -> gui.EditorWindows
 gui.autonomy.AutonomyConfigurationsPanel -> gui.RunGates
 gui.autonomy.AutonomyConfigurationsPanel -> gui.TrainControlUI
@@ -109,9 +104,6 @@ gui.locomotive.ManualSync -> gui.RunGates
 gui.locomotive.ManualSync -> gui.TrainControlUI
 gui.locomotive.MultiUnitPanel -> gui.TrainControlUI
 gui.locomotive.UsageChart -> gui.TrainControlUI
-gui.route.RouteEditorWindow -> gui.TrainControlUI
-gui.route.RouteListPanel -> gui.TrainControlUI
-gui.route.RouteRunningMarks -> gui.TrainControlUI
 marklin.MarklinControlStation -> gui.RunGates
 marklin.MarklinControlStation -> gui.TrainControlUI
 marklin.MarklinControlStation -> gui.app.LogPanel
@@ -120,4 +112,4 @@ marklin.MarklinControlStation -> gui.widgets.ApplicationLook
 marklin.MarklinControlStation -> gui.widgets.BusyDialog
 marklin.MarklinLocomotiveCsv -> gui.TrainControlUI
 marklin.MarklinLocomotiveCsv -> gui.locomotive.LocomotiveEditRule
-pin windowNamedOutsideGui 65
+pin windowNamedOutsideGui 57

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
@@ -217,7 +218,40 @@ public final class LayoutFileActions
         return null;
     }
 
-    /** The preferences a switch of the layout in use writes (`TrainControlUI.layoutFolderIs`). */
+    /**
+     * Says which layout the application is on (a folder of this computer's, or "" for the Central Station's) and
+     * remembers a folder as the last local one (OB-308); every writer of the layout preference comes through here.  A
+     * folder also heads Recent Layouts (FR-145).
+     */
+    public static void layoutFolderIs(String path)
+    {
+        Preference.node().put(Preference.LAYOUT_FOLDER.key, path);
+
+        if (path != null && !path.isEmpty())
+        {
+            // The local layout being left comes next, so the one open at start-up, never opened here, is listed too
+            String leaving = Preference.LAST_LOCAL_LAYOUT.text();
+
+            Preference.node().put(Preference.LAST_LOCAL_LAYOUT.key, path);
+
+            List<String> recent = new ArrayList<>(Collections.singletonList(path));
+
+            File left = leaving.isEmpty() ? null : new File(leaving).getAbsoluteFile();
+
+            if (left != null && !left.equals(new File(path).getAbsoluteFile())) recent.add(leaving);
+
+            for (String folder : LayoutMenus.recentLayoutsWithout(path))
+            {
+                if (!new File(folder).getAbsoluteFile().equals(left)) recent.add(folder);
+            }
+
+            // One more than are shown, as the open one is not shown
+            Preference.node().put(Preference.RECENT_LAYOUTS.key, String.join("\n",
+                recent.subList(0, Math.min(recent.size(), TrainControlUI.RECENT_LAYOUTS_SHOWN + 1))));
+        }
+    }
+
+    /** The preferences a switch of the layout in use writes (`layoutFolderIs`). */
     private static final String[] SWITCH_PREFS = {TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF,
         TrainControlUI.LAST_LOCAL_LAYOUT_PREF, TrainControlUI.RECENT_LAYOUTS_PREF};
 
@@ -246,7 +280,7 @@ public final class LayoutFileActions
         final Runnable putBack = switchPrefsPutBack();
         final List<LayoutDiagram> pages = everyLoadedPage();
 
-        TrainControlUI.layoutFolderIs(folder);
+        layoutFolderIs(folder);
 
         return () ->
         {

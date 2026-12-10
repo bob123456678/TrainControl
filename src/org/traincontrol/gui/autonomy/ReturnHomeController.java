@@ -21,6 +21,7 @@ import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.SettledQuestion;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.TurningArc;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
@@ -478,8 +479,8 @@ public final class ReturnHomeController extends SettledQuestion
 
         if (timer != null) return timer;
 
-        final TrainControlUI.TurningArc arc
-            = new TrainControlUI.TurningArc(Math.max(10, button.getFontMetrics(button.getFont()).getAscent()));
+        final TurningArc arc
+            = new TurningArc(Math.max(10, button.getFontMetrics(button.getFont()).getAscent()));
 
         button.setIcon(arc);
         button.setDisabledIcon(arc);

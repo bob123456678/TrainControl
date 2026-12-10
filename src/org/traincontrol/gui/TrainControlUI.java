@@ -6,7 +6,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Desktop;
-import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -211,6 +210,9 @@ import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.app.UpdateFlow;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
+import org.traincontrol.gui.widgets.TurningArc;
+import org.traincontrol.gui.util.CoalescedWorker;
+import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
 import org.json.JSONObject;
@@ -249,7 +251,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LocomotiveKeyboardPages.Keyboard, ManualSync.Main,
     LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
-    RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main
+    RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main,
+    LogExport.Main, AccessoryCountsExport.Main
 {
     // External resources
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
@@ -401,13 +404,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // From Start's press until its worker claims or gives up: Return Home stays grayed meanwhile (MT-1168).
     public volatile boolean startPending;
 
-    private final UpdateFlow updateFlow = new UpdateFlow(this);
-
-    /** The Help > Download Update item, which shows a download's progress. */
-    public JMenuItem downloadUpdateMenuItem()
-    {
-        return this.downloadUpdateMenuItem;
-    }
+    private final UpdateFlow updateFlow;
     
     // Graph viewer instance
     
@@ -672,6 +669,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // `PositionAwareJFrame`'s static initializer installs the look and feel before the root pane is created.
         initComponents();
+        this.routeListPanel = new RouteListPanel(this, new RouteListPanel.Controls(RouteList, RoutePanel, KeyboardTab,
+            importRoutesMenuItem), CustomTableRenderer::new);
+        this.backupAction = new BackupAction(this, backupDataMenuItem);
+        this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
         ApplicationLook.applyWindowIcon(this);
         // A click on the name opens the chooser, with a locomotive or without (MT-1133).
         this.ActiveLocLabel.setCursor(HandPointer.cursor());
@@ -1940,7 +1941,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.routesMenu;
     }
 
-    public JTabbedPane keyboardTab()
+    JTabbedPane keyboardTab()
     {
         return this.KeyboardTab;
     }
@@ -13469,16 +13470,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("layout.ui.errorLayoutPageDoesNotExist", page);
     }
         
-    /** What asking about a route's conflict came back with; "nothing to confirm" must not become a full override. */
-    public static enum RouteConflict
-    {
-        NOTHING_TO_CONFIRM,
-
-        OVERRIDE,
-
-        REFUSED
-    }
-
     public RouteConflict askAboutRouteConflict(org.traincontrol.marklin.MarklinRoute route,
         java.awt.Component over, String[] known)
     {
@@ -13604,7 +13595,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 final Integer r = syncResult;
                 // One event-thread pass for everything cheap enough to share one.
-                singlePass(() ->
+                CoalescedWorker.singlePass(() ->
                 {
                     this.routeListPanel.refreshRouteList();
                     this.selector.refreshLocSelectorList();
@@ -13613,7 +13604,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 });
 
                 followIfReadAgain(before);
-                // Left OUT of the pass: both go through their own renderer first.  See singlePass.
+                // Left OUT of the pass: both go through their own renderer first.  See CoalescedWorker.singlePass.
                 this.repaintLoc(true, null);
                 this.repaintLayout();
                 if (c != null && !saidTheSyncDidNotRun(c, r, () -> doSync(c)))
@@ -14043,13 +14034,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private final Object oneBackupAtATime = new Object();
 
     /** File > Backup TrainControl Data, and the backup an update takes (FR-125). */
-    private final BackupAction backupAction = new BackupAction(this);
-
-    /** File > Backup TrainControl Data, which a backup grays while it runs. */
-    public javax.swing.JMenuItem backupDataMenuItem()
-    {
-        return this.backupDataMenuItem;
-    }
+    private final BackupAction backupAction;
 
     /** File &gt; Restore from Backup (FR-124), placed by hand under Backup TrainControl Data. */
     public javax.swing.JMenuItem restoreDataMenuItem;
@@ -14111,7 +14096,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 }
 
                 final Runnable putBack = this.layoutFileActions.switchPrefsPutBack();
-                layoutFolderIs("");
+                LayoutFileActions.layoutFolderIs("");
 
                 // A CS layout has no folder behind it, so there is nothing for Edit or Manage Pages to open (OB-126).
                 this.editorWindows.applyLayoutEditingAvailability();
@@ -15346,70 +15331,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.startAutonomy != null && this.startAutonomy.getIcon() instanceof TurningArc;
     }
 
-    /** A three-quarter circle that turns a step each frame (FR-077). */
-    public static final class TurningArc implements javax.swing.Icon
-    {
-        private final int size;
-        private final java.awt.Color color;
-        private int angle;
-
-        public TurningArc(int size)
-        {
-            this(size, new java.awt.Color(90, 90, 90));
-        }
-
-        TurningArc(int size, java.awt.Color color)
-        {
-            this.size = size;
-            this.color = color;
-        }
-
-        public void advance()
-        {
-            this.angle = (this.angle + 330) % 360;
-        }
-
-        @Override
-        public void paintIcon(Component c, java.awt.Graphics g, int x, int y)
-        {
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-
-            try
-            {
-                // About the arc's own center, exact coordinates and pure strokes, inset by half the stroke so no frame
-                // is clipped (MT-650): whole-pixel `drawArc` made the ring step as it turned.
-                ImageUtil.smooth(g2);
-
-                float stroke = Math.max(2f, size / 6f);
-
-                g2.setStroke(new java.awt.BasicStroke(stroke,
-                    java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
-                g2.setColor(color);
-
-                double inset = stroke / 2.0 + 0.5;
-
-                g2.draw(new java.awt.geom.Arc2D.Double(x + inset, y + inset, size - 2 * inset, size - 2 * inset,
-                    angle, 270, java.awt.geom.Arc2D.OPEN));
-            }
-            finally
-            {
-                g2.dispose();
-            }
-        }
-
-        @Override
-        public int getIconWidth()
-        {
-            return size;
-        }
-
-        @Override
-        public int getIconHeight()
-        {
-            return size;
-        }
-    }
-
     /** Grays the Return Home button and says why.  `ReturnHomeController` calls it. */
     public void disableReturnHome(String reason)
     {
@@ -15681,12 +15602,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.routeListPanel.importRoutes();
     }//GEN-LAST:event_importRoutesMenuItemActionPerformed
 
-    /** Routes &gt; Import Routes, which the route list disables while the import runs. */
-    public javax.swing.JMenuItem importRoutesMenuItem()
-    {
-        return this.importRoutesMenuItem;
-    }
-
     private void changeIPMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_changeIPMenuItemActionPerformed
         // File > Change Central Station IP Address...: Cancel changes nothing; blank forgets it, so the next start
         // asks.
@@ -15829,16 +15744,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public String whyThisUpdateMustWait()
     {
         return whyAnUpdateMustWait(this.model, this.stagingFlowActive || theAutoTabWaits());
-    }
-
-    public static boolean aModalDialogIsShowing()
-    {
-        for (Window window : Window.getWindows())
-        {
-            if (window instanceof Dialog && ((Dialog) window).isModal() && window.isShowing()) return true;
-        }
-
-        return false;
     }
 
     /**
@@ -16986,21 +16891,40 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public final LayoutMenus layoutMenus = new LayoutMenus(this);
 
     /** The route list: running, editing, duplicating, bulk arming, finding and refreshing routes. */
-    public final RouteListPanel routeListPanel = new RouteListPanel(this);
+    public final RouteListPanel routeListPanel;
 
     public RouteListPanel routeListPanel()
     {
         return this.routeListPanel;
     }
 
-    public javax.swing.JTable routeList()
+    public RouteEditorWindow routeEditorOpen()
     {
-        return this.RouteList;
+        return this.routeEditor != null && this.routeEditor.isVisible() ? this.routeEditor : null;
     }
 
-    public javax.swing.JPanel routePanel()
+    public RouteEditorWindow openRouteEditor(String name, Route route)
     {
-        return this.RoutePanel;
+        this.routeEditor = new RouteEditorWindow(this, name, route);
+
+        return this.routeEditor;
+    }
+
+    /** The parent of the dialogs a feature asks over this window. */
+    public java.awt.Frame frame()
+    {
+        return this;
+    }
+
+    /** Whether every editor holding unsaved work lets go of it (`EditorWindows.everyOpenWindowMaySettle`). */
+    public boolean closeTheEditors()
+    {
+        return this.editorWindows.everyOpenWindowMaySettle();
+    }
+
+    public String logText()
+    {
+        return this.logView.text();
     }
 
     /** Puts always-on-top back as Window > Always on Top says. */
@@ -18116,26 +18040,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return autoLocScroll;
     }
     
-    /**
-     * Runs a refresh on the event thread in ONE pass: inline when already on it, so a caller can wrap several refreshes
-     * into one event (each `invokeLater` would be a separate layout and paint with the window shown between).  Not
-     * collected: `repaintLayout` and `repaintLoc` go through single-thread renderers, which serialize rebuilds (anyone
-     * widening this pass must preserve that), so they arrive in a later pass.  `body` is the refresh work.
-     */
-    public static void singlePass(Runnable body)
-    {
-        if (body == null) return;
-
-        if (javax.swing.SwingUtilities.isEventDispatchThread())
-        {
-            body.run();
-        }
-        else
-        {
-            javax.swing.SwingUtilities.invokeLater(body);
-        }
-    }
-
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton AButton;
     private javax.swing.JTextField ALabel;
@@ -18602,39 +18506,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void downloadCentralStationLayout()
     {
         downloadCSLayoutMenuItemActionPerformed(null);
-    }
-
-    /**
-     * Says which layout the application is on (a folder of this computer's, or "" for the Central Station's) and
-     * remembers a folder as the last local one (OB-308); every writer of the layout preference comes through here.  A
-     * folder also heads Recent Layouts (FR-145).
-     */
-    public static void layoutFolderIs(String path)
-    {
-        getPrefs().put(LAYOUT_OVERRIDE_PATH_PREF, path);
-
-        if (path != null && !path.isEmpty())
-        {
-            // The local layout being left comes next, so the one open at start-up, never opened here, is listed too
-            String leaving = Preference.LAST_LOCAL_LAYOUT.text();
-
-            getPrefs().put(LAST_LOCAL_LAYOUT_PREF, path);
-
-            List<String> recent = new ArrayList<>(Collections.singletonList(path));
-
-            File left = leaving.isEmpty() ? null : new File(leaving).getAbsoluteFile();
-
-            if (left != null && !left.equals(new File(path).getAbsoluteFile())) recent.add(leaving);
-
-            for (String folder : LayoutMenus.recentLayoutsWithout(path))
-            {
-                if (!new File(folder).getAbsoluteFile().equals(left)) recent.add(folder);
-            }
-
-            // One more than are shown, as the open one is not shown
-            getPrefs().put(RECENT_LAYOUTS_PREF, String.join("\n", recent.subList(0, Math.min(recent.size(),
-                RECENT_LAYOUTS_SHOWN + 1))));
-        }
     }
 
     /** How many folders Layouts &gt; Recent Layouts lists (FR-145). */

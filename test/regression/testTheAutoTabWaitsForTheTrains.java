@@ -1244,7 +1244,7 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testTheTurningMarkTurnsAboutItsOwnCentre() throws Exception
     {
-        Class<?> arcClass = Class.forName("org.traincontrol.gui.TrainControlUI$TurningArc");
+        Class<?> arcClass = Class.forName("org.traincontrol.gui.widgets.TurningArc");
 
         java.lang.reflect.Constructor<?> make = arcClass.getDeclaredConstructor(int.class);
         make.setAccessible(true);

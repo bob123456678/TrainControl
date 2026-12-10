@@ -31,6 +31,7 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 
@@ -527,17 +528,17 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                 // One question, three answers: a conflict that cleared before the
                                                 // dialog must not come back as "override", which runs the route with
                                                 // every guard off unasked.
-                                                TrainControlUI.RouteConflict answer =
+                                                RouteConflict answer =
                                                     tcUI.askAboutRouteConflict(onTile, tcUI.stillShowing(asked), null);
 
-                                                if (answer == TrainControlUI.RouteConflict.OVERRIDE)
+                                                if (answer == RouteConflict.OVERRIDE)
                                                 {
                                                     onTile.execRouteOverridingConflicts();
 
                                                     return;
                                                 }
 
-                                                if (answer == TrainControlUI.RouteConflict.REFUSED) return;
+                                                if (answer == RouteConflict.REFUSED) return;
 
                                                 component.execSwitching();
                                             }, ROUTE_CONFLICT_THREAD).start();

@@ -1482,9 +1482,10 @@ public class testControlStationFaults
         }
     }
 
-    private static Object outcomeOf(org.traincontrol.gui.TrainControlUI ui)
+    private static Object outcomeOf(org.traincontrol.gui.TrainControlUI ui) throws Exception
     {
-        return new org.traincontrol.gui.app.BackupAction(ui).writeTheBackup(false);
+        return new org.traincontrol.gui.app.BackupAction(ui, (javax.swing.JMenuItem) Reflect.get(
+            org.traincontrol.gui.TrainControlUI.class, ui, "backupDataMenuItem")).writeTheBackup(false);
     }
 
     /** What a backup could not save. */
@@ -1623,7 +1624,7 @@ public class testControlStationFaults
         java.lang.reflect.Method ask = Reflect.method(org.traincontrol.gui.app.BackupAction.class,
             "askOnEventThread", String.class);
 
-        assertEquals(ask.invoke(new org.traincontrol.gui.app.BackupAction(ui), "Fetch the layout?"), false,
+        assertEquals(ask.invoke(new org.traincontrol.gui.app.BackupAction(ui, null), "Fetch the layout?"), false,
             "a question that could not be asked was taken as yes");
         assertEquals(logged.size(), 1, "why it could not be asked was not logged: " + logged);
     }
