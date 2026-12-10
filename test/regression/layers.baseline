@@ -104,7 +104,6 @@ gui.locomotive.LocomotiveSelectorContextMenu -> gui.TrainControlUI
 gui.locomotive.LocomotiveSelectorItem -> gui.TrainControlUI
 gui.locomotive.LocomotiveSettingsWindow -> gui.RunGates
 gui.locomotive.LocomotiveSettingsWindow -> gui.TrainControlUI
-gui.locomotive.LocomotiveSettingsWindow -> gui.autonomyeditor.AutonomyEditorPanel
 gui.locomotive.LocomotiveStats -> gui.TrainControlUI
 gui.locomotive.ManualSync -> gui.RunGates
 gui.locomotive.ManualSync -> gui.TrainControlUI

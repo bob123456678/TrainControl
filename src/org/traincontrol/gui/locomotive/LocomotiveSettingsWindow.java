@@ -52,6 +52,7 @@ import org.traincontrol.base.Locomotive.decoderType;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TypedText;
@@ -1314,7 +1315,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             }
 
             sameAddress.setIcon(also.isEmpty() ? null : RowIcons.warning(16));
-            sameAddress.setToolTipText(also.isEmpty() ? null : org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel
+            sameAddress.setToolTipText(also.isEmpty() ? null : TooltipText
                 .wrapped(I18n.f("loc.ui.settingsAlsoUsedBy", String.join(", ", also))));
             sameAddress.setCursor(also.isEmpty()
                 ? Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR) : HandPointer.cursor());

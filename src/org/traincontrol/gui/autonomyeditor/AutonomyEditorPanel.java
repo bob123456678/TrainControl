@@ -319,12 +319,10 @@ public class AutonomyEditorPanel extends JPanel
     private static final int[] DIRECTIONS_BY_ENTRY = {0, 1, VIEW_ALLOWED, 2, VIEW_ARRIVALS};
 
     /**
-     * The visibility controls, remembered in Preferences: a person's taste, not the railway's, so not exported.  Keyed
-     * by TrainControlUI, so the node stays /org/traincontrol/gui, where users' settings were saved before this class
-     * moved package.
+     * The visibility controls, remembered in Preferences: a person's taste, not the railway's, so not exported.  The
+     * window's node, /org/traincontrol/gui, where users' settings were saved before this class moved package.
      */
-    private static final java.util.prefs.Preferences VIEW_PREFS =
-        org.traincontrol.util.Util.preferencesFor(TrainControlUI.class);
+    private static final java.util.prefs.Preferences VIEW_PREFS = Preference.node();
 
     /**
      * What the captions say, one choice (`Preference.EDITOR_CAPTIONS`), not three switches that could contradict.  This
