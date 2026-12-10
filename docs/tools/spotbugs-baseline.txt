@@ -440,6 +440,7 @@ MS_CANNOT_BE_FINAL	org.traincontrol.marklin.MarklinControlStation		DEBUG_SIMULAT
 MS_EXPOSE_REP	org.traincontrol.base.LayoutDiagram	getUnreadableIndex	unreadableIndex	1
 MS_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog	crop	result	1
 MS_EXPOSE_REP	org.traincontrol.gui.widgets.InfoMark	icon	ICON	1
+MS_EXPOSE_REP	org.traincontrol.util.Preference	node	NODE	1
 MS_MUTABLE_ARRAY	org.traincontrol.gui.widgets.WrappingOptionPaneUI		OK_CANCEL_OPTS	1
 MS_MUTABLE_ARRAY	org.traincontrol.gui.widgets.WrappingOptionPaneUI		YES_NO_OPTS	1
 MS_MUTABLE_COLLECTION_PKGPROTECT	org.traincontrol.util.ImageUtil		RenderingProperties	1
