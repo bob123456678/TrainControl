@@ -55,11 +55,11 @@ public class testLocMappingPagesAlone
             ui.showing = 2;
             ui.put(1, train("Elsewhere"));
             List<Boolean> out = new ArrayList<>();
-            out.add(new LocomotiveKeyboardPages(ui).canDeleteCurrentPage());
+            out.add(ui.pages().canDeleteCurrentPage());
 
             ui.put(2, train("Shunter"));
-            out.add(new LocomotiveKeyboardPages(ui).canDeleteCurrentPage());
-            out.add(new LocomotiveKeyboardPages(new Fake(LocomotiveKeyboardPages.MIN_LOC_MAPPINGS)).canDeleteCurrentPage());
+            out.add(ui.pages().canDeleteCurrentPage());
+            out.add(new Fake(LocomotiveKeyboardPages.MIN_LOC_MAPPINGS).pages().canDeleteCurrentPage());
             return out;
         });
 
@@ -80,7 +80,7 @@ public class testLocMappingPagesAlone
         ui.names.put(5, "Example");
         ui.names.put(6, LETTERS.substring(0, TOP + 1));
         ui.names.put(7, LETTERS.substring(0, TOP));
-        LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+        LocomotiveKeyboardPages pages = ui.pages();
 
         assertEquals(Arrays.asList(pages.getPageName(5, true), pages.getPageName(8, true)), Arrays.asList("Example",
             ""), "raw");
@@ -109,7 +109,7 @@ public class testLocMappingPagesAlone
             ui.menu.add(new JMenuItem("before"));
             ui.menu.add(ui.showTabs);
             ui.menu.add(new JMenuItem("after"));
-            LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+            LocomotiveKeyboardPages pages = ui.pages();
             List<String> out = new ArrayList<>(words(pages));
 
             JCheckBoxMenuItem item = pages.installShowPageNumbersMenuItem();
@@ -120,7 +120,7 @@ public class testLocMappingPagesAlone
 
             Fake without = new Fake(2);
             without.menu.add(new JMenuItem("only"));
-            out.add(new LocomotiveKeyboardPages(without).installShowPageNumbersMenuItem() == without.menu.getMenuComponent(1)
+            out.add(without.pages().installShowPageNumbersMenuItem() == without.menu.getMenuComponent(1)
                 ? "last" : "elsewhere");
             return out;
         });
@@ -143,7 +143,7 @@ public class testLocMappingPagesAlone
         {
             Fake ui = new Fake(3);
             ui.showing = 2;
-            LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+            LocomotiveKeyboardPages pages = ui.pages();
 
             pages.setPageName("  Yard ");
             List<String> out = new ArrayList<>(Arrays.asList(ui.names.toString(), ui.label.getText()));
@@ -171,7 +171,7 @@ public class testLocMappingPagesAlone
         ui.names.put(-1, "4");
         ui.names.put(-2, "1");
 
-        assertEquals(new LocomotiveKeyboardPages(ui).namesOfPages(), new HashSet<>(Arrays.asList("Yard", "Shed")));
+        assertEquals(ui.pages().namesOfPages(), new HashSet<>(Arrays.asList("Yard", "Shed")));
     }
 
     /**
@@ -192,7 +192,7 @@ public class testLocMappingPagesAlone
             ui.put(2, train("Other"));
             ui.active = mine;
             ui.showing = 2;
-            LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+            LocomotiveKeyboardPages pages = ui.pages();
 
             pages.doClearCurrentPage();
             List<String> out = new ArrayList<>(Arrays.asList(ui.pages.get(1).values().toString(), name(ui.active),
@@ -221,7 +221,7 @@ public class testLocMappingPagesAlone
             ui.names.put(2, "Yard");
             ui.showing = 2;
             ui.label.setText("old");
-            LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+            LocomotiveKeyboardPages pages = ui.pages();
 
             pages.retitlePages();
             List<String> out = new ArrayList<>(Arrays.asList(ui.tabs.getTitleAt(0), ui.tabs.getTitleAt(1),
@@ -271,7 +271,7 @@ public class testLocMappingPagesAlone
         {
             Fake ui = new Fake(3);
             ui.names.put(4, "Yard");
-            new LocomotiveKeyboardPages(ui).addLocMappingPage(null);
+            ui.pages().addLocMappingPage(null);
             return Arrays.asList(String.valueOf(ui.pages.size()), String.valueOf(ui.tabs.getTabCount()),
                 ui.tabs.getTitleAt(3), String.join(",", ui.did));
         });
@@ -297,7 +297,7 @@ public class testLocMappingPagesAlone
             ui.showing = 2;
             ui.names.put(2, "Two");
             ui.names.put(4, "Four");
-            LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+            LocomotiveKeyboardPages pages = ui.pages();
             pages.deleteCurrentLocMappingPage(null);
             List<String> out = new ArrayList<>(Arrays.asList(String.valueOf(new TreeMap<>(ui.names)),
                 String.valueOf(ui.pages.size()), String.valueOf(ui.tabs.getTabCount()), ui.tabs.getTitleAt(2),
@@ -329,7 +329,7 @@ public class testLocMappingPagesAlone
         Locomotive first = train("A1"), second = train("B2");
         onTheEventThread(() ->
         {
-            new LocomotiveKeyboardPages(ui).mapLocomotivesToPage(3, Arrays.asList(first, null, second, train("C3")));
+            ui.pages().mapLocomotivesToPage(3, Arrays.asList(first, null, second, train("C3")));
             return null;
         });
         javax.swing.SwingUtilities.invokeAndWait(() -> { });
@@ -356,7 +356,7 @@ public class testLocMappingPagesAlone
         ui.put(1, train("Deleted"));
         onTheEventThread(() ->
         {
-            new LocomotiveKeyboardPages(ui).mapUnassignedLocomotives();
+            ui.pages().mapUnassignedLocomotives();
             return null;
         });
         javax.swing.SwingUtilities.invokeAndWait(() -> { });
@@ -380,7 +380,7 @@ public class testLocMappingPagesAlone
         {
             Fake ui = new Fake(3);
             ui.showing = 2;
-            LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+            LocomotiveKeyboardPages pages = ui.pages();
             List<String> out = new ArrayList<>();
             out.add(String.valueOf(pages.pageCopied()));
             pages.pasteCopiedPage(null);
@@ -410,7 +410,7 @@ public class testLocMappingPagesAlone
         Fake ui = new Fake(3);
         Locomotive copied = train("Copied");
         ui.put(1, copied);
-        LocomotiveKeyboardPages pages = new LocomotiveKeyboardPages(ui);
+        LocomotiveKeyboardPages pages = ui.pages();
         pages.copyCurrentPage();
         ui.showing = 2;
         pages.pasteConfirmed();
@@ -526,28 +526,23 @@ public class testLocMappingPagesAlone
             this.active = null;
         }
 
-        @Override
-        public JLabel locMappingNumberLabel()
+        /** The pages over this window, handed its label, tabs and menu as the window hands over its own. */
+        LocomotiveKeyboardPages pages()
         {
-            return this.label;
+            return new LocomotiveKeyboardPages(this,
+                new LocomotiveKeyboardPages.Controls(this.label, this.tabs, this.menu, this.showTabs));
         }
 
         @Override
-        public JTabbedPane locKeyTabs()
+        public LocomotiveKeyboardPages locMappingPages()
         {
-            return this.tabs;
+            return null;
         }
 
         @Override
-        public JMenu locomotiveControlMenu()
+        public java.awt.Frame frame()
         {
-            return this.menu;
-        }
-
-        @Override
-        public JCheckBoxMenuItem showPageTabsPreference()
-        {
-            return this.showTabs;
+            return null;
         }
 
         @Override

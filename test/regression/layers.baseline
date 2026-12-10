@@ -77,14 +77,7 @@ gui.layouteditor.LayoutEditor -> gui.autonomyeditor.AutonomyEditorPanel
 gui.layouteditor.LayoutEditorAddressPopup -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorContextMenu -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorTrainDrag -> gui.autonomyeditor.AutonomyEditorPanel
-gui.locomotive.KeyboardPageContextMenu -> gui.TrainControlUI
-gui.locomotive.LocomotiveButtonContextMenu -> gui.TrainControlUI
-gui.locomotive.LocomotiveButtonTransferHandler -> gui.TrainControlUI
-gui.locomotive.LocomotiveKeyboardPages -> gui.TrainControlUI
-gui.locomotive.LocomotiveMenuItems -> gui.TrainControlUI
 gui.locomotive.LocomotiveSelector -> gui.TrainControlUI
-gui.locomotive.LocomotiveSelectorContextMenu -> gui.TrainControlUI
-gui.locomotive.LocomotiveSelectorItem -> gui.TrainControlUI
 marklin.MarklinControlStation -> gui.RunGates
 marklin.MarklinControlStation -> gui.TrainControlUI
 marklin.MarklinControlStation -> gui.app.LogPanel
@@ -92,4 +85,4 @@ marklin.MarklinControlStation -> gui.locomotive.LocomotiveEditRule
 marklin.MarklinControlStation -> gui.widgets.ApplicationLook
 marklin.MarklinControlStation -> gui.widgets.BusyDialog
 marklin.MarklinLocomotiveCsv -> gui.locomotive.LocomotiveEditRule
-pin windowNamedOutsideGui 45
+pin windowNamedOutsideGui 38

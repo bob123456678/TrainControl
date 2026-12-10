@@ -370,6 +370,52 @@ public class testNoNewCopies
     }
 
     /**
+     * Two holders of handed-over controls (final fields and one constructor that only assigns them, D445) are no copy,
+     * while the method both files hold still is; a holder whose constructor also does something is code again.
+     *
+     * MUTATION: have `CopyScan.holderEnd` answer -1 always; or accept any constructor body in it.
+     */
+    @Test
+    public void testTheScanSkipsTheControlHolders()
+    {
+        Map<String, String> sources = new LinkedHashMap<>();
+
+        String method = "{\n    void";
+
+        sources.put("A.java", source("one", "A", "alpha", 1, 12, "").replace(method, "{\n" + holder("a", "") + "void"));
+        sources.put("B.java", source("two", "B", "omega", 2, 12, "").replace(method, "{\n" + holder("b", "") + "void"));
+
+        List<CopyScan.Group> groups = CopyScan.scan(sources);
+
+        assertEquals(groups.size(), 1, "only the method is a copy: " + groups.size() + " groups");
+        assertEquals(groups.get(0).key(), "A:1,B:1");
+
+        Map<String, String> working = new LinkedHashMap<>();
+
+        working.put("C.java", "package org.x.one;\npublic class C {\n" + holder("c", "go();") + "}\n");
+        working.put("D.java", "package org.x.two;\npublic class D {\n" + holder("d", "go();") + "}\n");
+
+        assertEquals(CopyScan.scan(working).size(), 1, "a constructor that does more than assign is code");
+    }
+
+    /** A nested holder of six controls named from `prefix`, its constructor ending with `extra`. */
+    private static String holder(String prefix, String extra)
+    {
+        StringBuilder fields = new StringBuilder(), parameters = new StringBuilder(), body = new StringBuilder();
+
+        for (int i = 0; i < 6; i++)
+        {
+            fields.append("        final javax.swing.JLabel ").append(prefix).append(i).append(";\n");
+            parameters.append(i == 0 ? "" : ", ").append("javax.swing.JLabel ").append(prefix).append(i);
+            body.append("            this.").append(prefix).append(i).append(" = ").append(prefix).append(i)
+                .append(";\n");
+        }
+
+        return "    public static final class Controls {\n" + fields + "        public Controls(" + parameters + ") {\n"
+            + body + "            " + extra + "\n        }\n    }\n";
+    }
+
+    /**
      * The failure message names first the group with a copy in a file the branch changed.
      *
      * MUTATION: listing the groups in scan order, not changed ones first, fails this.
