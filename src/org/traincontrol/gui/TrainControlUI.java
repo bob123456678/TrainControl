@@ -4124,25 +4124,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return ManualSync.renamed(this, c, r);
     }
 
-    @Override
-    public boolean setupTakesTheRenames(Component c)
+    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
     {
-        return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
-    }
-
-    public boolean setupTakesLocomotiveEdits(Component asked, boolean sync)
-    {
-        return autonomyLifecycle.setupTakesLocomotiveEdits(asked, sync);
+        return autonomyLifecycle.setupTakesLocomotiveEdits(c, sync);
     }
 
     public void forgetUnrepaired()
     {
         autonomyLifecycle.forgetUnrepaired();
-    }
-
-    public void sayAfterRenames(Component c, String said, List<String> lines, String title)
-    {
-        autonomyLifecycle.sayAfterRenames(c, said, lines, title);
     }
 
     public void sayAfterRenames(Component c, String said, List<String> lines, String title, int type)

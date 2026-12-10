@@ -214,7 +214,8 @@ public class testTheRefusalsAreAskedAtTheDoors
             + " run can begin behind it"},
         {"    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)",
             AUTONOMY + "|refuseALinkOrSyncWhileEditorOpen(",
-            "a layout folder held since the start is read again here, a reload no run or open editor may have under it"},
+            "a layout folder held since the start is read again here, a reload no run or open editor may have under it",
+            "public final class AutonomyLifecycle"},
         // Not the excluded-page label (`openAutonomyEditorIfItCan`): opening with an editor already open is not refused
         // anywhere (`openLayoutEditor` brings that window forward), and asking the refusal first would show "Close the
         // editor first" in exactly the state that item handles.

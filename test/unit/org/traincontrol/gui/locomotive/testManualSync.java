@@ -178,7 +178,7 @@ public class testManualSync
      * Renames the autonomy setup cannot take reject the whole sync before anything is taken (OB-537): no rename, no
      * other answer, no Keep forgotten, and the table's Cancel is answered; with nothing to rename it is not asked.
      *
-     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesTheRenames` line; and this fails.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesLocomotiveEdits` line; and this fails.
      */
     @Test
     public void testRenamesTheSetupCannotTakeRejectTheSync()
@@ -450,7 +450,7 @@ public class testManualSync
         }
 
         @Override
-        public boolean setupTakesTheRenames(Component c)
+        public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
         {
             this.setupAsked++;
             return !this.setupRefuses;

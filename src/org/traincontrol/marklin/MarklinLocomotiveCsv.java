@@ -724,7 +724,8 @@ public final class MarklinLocomotiveCsv
         {
             Record record = records.get(r);
             List<String[]> bad = new ArrayList<>();
-            Row row = record.bad || record.fields.size() != header.size() ? null : toRow(record, column, header, bad, maxName);
+            Row row = record.bad || record.fields.size() != header.size() ? null
+                : toRow(record, column, header, bad, maxName);
 
             if (!bad.isEmpty()) csv.badCells.put(record.line, bad);
 

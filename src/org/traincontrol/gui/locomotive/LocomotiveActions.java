@@ -6,13 +6,11 @@ import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.swing.ButtonGroup;
-import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -61,7 +59,7 @@ public final class LocomotiveActions
         void forgetDeletedLocomotive(Locomotive l);
         void forgetUnrepaired();
         boolean setupTakesLocomotiveEdits(Component c, boolean sync);
-        void sayAfterRenames(Component c, String said, List<String> lines, String title);
+        void sayAfterRenames(Component c, String said, List<String> lines, String title, int type);
         void refreshRouteList();
         void repaintTimetable();
         boolean refuseWhileAutonomyRunning(Component source);
@@ -189,7 +187,7 @@ public final class LocomotiveActions
 
             refreshAfterEdit(Collections.singletonList(l));
             this.ui.sayAfterRenames(source, null, Collections.emptyList(),
-                I18n.t("autolayout.ui.tabAutonomy"));
+                I18n.t("autolayout.ui.tabAutonomy"), JOptionPane.INFORMATION_MESSAGE);
 
             return true;
         }
@@ -311,7 +309,8 @@ public final class LocomotiveActions
 
         if (locName.length() >= LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE)
         {
-            JOptionPane.showMessageDialog(source, I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE));
+            JOptionPane.showMessageDialog(source,
+                I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE));
             return null;
         }
 

@@ -52,7 +52,7 @@ public final class LocomotiveCsvImport
         void forgetUnrepaired();
         void greyWhatARunRefuses();
         boolean setupTakesLocomotiveEdits(Component c, boolean sync);
-        void sayAfterRenames(Component c, String said, List<String> lines, String title);
+        void sayAfterRenames(Component c, String said, List<String> lines, String title, int type);
         boolean refuseWhileAutonomyRunning(Component source);
         boolean refuseWhileARouteDrivesAny(Component source, java.util.Collection<String> names);
         boolean refuseALinkOrSyncWhileEditorOpen(Component source);
@@ -74,7 +74,8 @@ public final class LocomotiveCsvImport
         }
         catch (Exception unreadable)
         {
-            JOptionPane.showMessageDialog(ui.frame(), I18n.f("loc.ui.errorImportCsvUnreadable", unreadable.getMessage()));
+            JOptionPane.showMessageDialog(ui.frame(),
+                I18n.f("loc.ui.errorImportCsvUnreadable", unreadable.getMessage()));
             return;
         }
 
@@ -235,7 +236,7 @@ public final class LocomotiveCsvImport
 
         if (!result.skipped.isEmpty()) said += "\n\n" + I18n.f("loc.ui.infoImportCsvSkipped", result.skipped.size());
 
-        ui.sayAfterRenames(ui.frame(), said, lines, null);
+        ui.sayAfterRenames(ui.frame(), said, lines, null, JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** `n` of something, in the singular key when it is 1. */
