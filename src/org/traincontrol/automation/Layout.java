@@ -6144,10 +6144,8 @@ public class Layout
         return standing == null || standing == start || setsOffFrom(standing, loc) != start ? null : standing;
     }
 
-    /**
-     * Reserves `start` for an unrun train and stands it back there from `stood` if it moved; sends nothing.  Not a train
-     * a program deleted meanwhile: locDeleted took its claim in this monitor (OB-589).
-     */
+    /** Reserves `start` for an unrun train and stands it back there from `stood` if it moved; sends nothing.  Not for
+     * a train a program deleted meanwhile: locDeleted took its claim in this monitor (OB-589). */
     private void standBack(Point start, Point stood, Locomotive loc)
     {
         synchronized (this)
