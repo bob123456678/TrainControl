@@ -57,6 +57,8 @@ public class NetworkProxy
 
     // How long to wait after a recoverable receive error, so that a persistent fault cannot spin
     private static final long RECEIVE_ERROR_BACKOFF_MS = 50;
+    // How long stopListening waits for the listener to end, so its last line is logged before a shutdown goes on
+    private static final long STOP_WAIT_MS = 2000;
 
     /** The receive buffer asked for: about 80,000 frames, minutes of the station's busiest traffic (OB-421). */
     private static final int RECEIVE_BUFFER_BYTES = 1024 * 1024;
@@ -402,17 +404,19 @@ public class NetworkProxy
     private ReadMessages reader;
 
     /**
-     * Closes the socket, which ends the listener, so a caller that finishes with a control station gives the port back.
-     * The TCP connection is closed first, outside the lock a stuck write may hold, and again under it; later sends use
-     * UDP.
+     * Closes the socket, which ends the listener, so a caller that finishes with a control station gives the port back,
+     * and waits a moment for the listener to say so.  The TCP connection is closed first, outside the lock a stuck write
+     * may hold, and again under it; later sends use UDP.
      */
     public void stopListening()
     {
         this.stopRequested = true;
         closeQuietly(this.tcp);
 
+        Thread ending;
         synchronized (this)
         {
+            ending = this.reader;
             closeQuietly(this.tcp);
             this.tcp = null;
             this.replacing = false;
@@ -421,6 +425,14 @@ public class NetworkProxy
             wakeResync();
 
             if (this.socket != null && !this.socket.isClosed()) this.socket.close();
+        }
+        try
+        {
+            if (ending != null && ending != Thread.currentThread()) ending.join(STOP_WAIT_MS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
         }
     }
 
