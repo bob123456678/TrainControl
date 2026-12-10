@@ -104,7 +104,6 @@ public final class LocomotiveKeyboardPages
         final JMenu locomotiveControlMenu;
         /** "Show Page Tabs", which "Show Page Numbers" follows. */
         final JCheckBoxMenuItem showPageTabsPreference;
-
         public Controls(JLabel LocMappingNumberLabel, JTabbedPane locKeyTabs, JMenu locomotiveControlMenu,
             JCheckBoxMenuItem showPageTabsPreference)
         {

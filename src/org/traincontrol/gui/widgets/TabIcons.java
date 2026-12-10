@@ -26,7 +26,6 @@ public final class TabIcons
 
     /** The main window's Locomotive tab icon, which the keyboard's page badges are laid out on. */
     public static final Icon TAB_ICON_CONTROL = getTabIcon(30, "tabs/loc.png");
-
     private static final Color INK = new Color(51, 51, 51);
 
     private static final String LOCOMOTIVE_BOXES =
