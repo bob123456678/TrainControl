@@ -33,9 +33,8 @@ import static org.traincontrol.gui.route.RouteEditorWindow.HANDLE_EDGE;
 import static org.traincontrol.gui.route.RouteEditorWindow.HANDLE_GROUND;
 
 /**
- * What the command and condition tables share (FR-162): a drag handle down the left, a selection that a press on a
- * handle or a mark keeps, a drag by the handle that moves the selection, marks that act on the selection, and the
- * right-click menu.  Each table says what its rows are and how they move.
+ * What the command and condition tables share (FR-162): the drag handle, a selection that a press on a handle or a mark
+ * keeps, marks that act on the selection, and the right-click menu.
  */
 abstract class HandledTable extends JTable
 {
@@ -61,8 +60,8 @@ abstract class HandledTable extends JTable
     }
 
     /**
-     * An address edit begun by a key replaces the cell's text, as a spreadsheet does, so 7 gives 7 (FR-151), and so
-     * does one on the starting 0 (OB-487); a double-click on other text keeps it, to change part of it.
+     * A key begins an address edit by replacing the text, so 7 gives 7 (FR-151), also on the starting 0 (OB-487); a
+     * double-click keeps it.
      */
     @Override
     public boolean editCellAt(int line, int column, java.util.EventObject e)
@@ -84,10 +83,7 @@ abstract class HandledTable extends JTable
         return this instanceof CommandTable ? CommandTable.TARGET : ConditionTable.TARGET;
     }
 
-    /**
-     * Selects a line with the keyboard on its address, as one click there does, scrolled into view, so a digit
-     * starts editing it (FR-151): a refresh of the table forgets the column a key edits.
-     */
+    /** Selects a line on its address, scrolled into view, so a digit edits it (FR-151): a refresh forgets the column. */
     void pick(int line)
     {
         changeSelection(line, address(), false, false);
@@ -246,8 +242,8 @@ abstract class HandledTable extends JTable
     }
 
     /**
-     * A press on a handle or a mark inside a selection of several lines keeps it, so the drag, or the mark, takes
-     * them all (MT-868); a drag by the handle moves rows rather than selecting them.
+     * A press on a handle or a mark inside a selection of several lines keeps it, so the drag or the mark takes them
+     * all (MT-868).
      */
     @Override
     public void changeSelection(int line, int column, boolean toggle, boolean extend)
@@ -302,7 +298,7 @@ abstract class HandledTable extends JTable
     }
 
     /**
-     * The right-click menu and the handles' drag, after the table's own listener so a press has selected first; and
+     * The right-click menu and the handles' drag, after the table's own listener so a press has selected first, and
      * the keys both tables answer (FR-163).
      */
     void listen()
@@ -456,8 +452,8 @@ abstract class HandledTable extends JTable
     }
 
     /**
-     * The trash, and Delete from the menu (OB-382): inside a selection of several lines, every selected row goes as
-     * one edit, and the line now where the first was is selected; elsewhere, `removeAt`.
+     * The trash and the menu's Delete (OB-382): in a selection of several lines, every selected row as one edit;
+     * elsewhere `removeAt`.
      */
     void removeLines(int line)
     {

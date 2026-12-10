@@ -74,16 +74,14 @@ import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.ImageUtil;
 
 /**
- * Edits a route as two tables of dropdowns (commands; conditions) instead of text lines that have to be right.
- * The conversions live in CommandRow and ConditionOutline.  A command of a kind with no controls yet, and a
- * condition with a real bracket in it, are kept exactly as found and shown read-only: rendering them as something
- * that nearly means the same would rewrite somebody's railway on Save.
+ * Edits a route as two tables of dropdowns, commands and conditions.  A command of a kind with no controls, and a
+ * condition with a real bracket, are kept as found and shown read-only, so Save never rewrites them.
  */
 public class RouteEditorWindow extends JFrame
 {
-    // A static block, not the constructor: JFrame's constructor creates the root pane before any constructor body
-    // here, so a look and feel installed later leaves a cold-built window (a test's) with Metal's title bar instead
-    // of FlatLaf's.  Headless-guarded: a static initializer that throws leaves the class unusable.
+    // Static, not in the constructor: JFrame's constructor builds the root pane first, so a look and feel installed
+    // later leaves a test's window with Metal's title bar.  Headless-guarded: a throwing static initializer leaves the
+    // class unusable.
     static
     {
         if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
@@ -104,16 +102,12 @@ public class RouteEditorWindow extends JFrame
     final String originalName;
 
     /**
-     * What the route looked like in the database when this window opened, as one string.  Save compares it with the
-     * route as it stands now, since Enable/Disable, a delete, an import or another editor can change it underneath.
-     * Null for a new route.
+     * The route as stored when this window opened, for Save to compare with now, since others can change it underneath;
+     * null for a new route.
      */
     private final String loadedFromDatabase;
 
-    /**
-     * The id of the route this window opened on, or null for a new one: the id is what the route is, a name only what
-     * it is called.
-     */
+    /** The id of the route this window opened on, or null for a new one: the id is what the route is. */
     private Integer loadedId;
 
     private final JTextField nameField = new JTextField(24);
@@ -144,12 +138,7 @@ public class RouteEditorWindow extends JFrame
         return this.locked;
     }
 
-    /**
-     * Whether this window will let the route be changed.  Asked before a mark is drawn and again before it acts:
-     * the marks are painted values, and their click listener ignores a disabled table.
-     *
-     * @return true when the route is this window's to change
-     */
+    /** @return true when the route is this window's to change; asked before a mark is drawn and again before it acts */
     public boolean isEditable()
     {
         return !locked;
@@ -165,8 +154,8 @@ public class RouteEditorWindow extends JFrame
     private final JCheckBox captureBox = new JCheckBox(I18n.t("route.ui.frameCapture"));
 
     /**
-     * Where a captured accessory goes: the command list, or the conditions.  Asked rather than guessed.  s88 is
-     * deliberately absent: a layout with trains on it reports sensors constantly, so feedback would fill the table.
+     * Where a captured accessory goes: the commands or the conditions.  No s88: a running layout reports sensors
+     * constantly.
      */
     private final JComboBox<String> captureTarget = new JComboBox<>();
 
@@ -205,8 +194,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The same window, handed the route rather than sent to look it up, so its read-only behavior can be exercised
-     * without a running control station.  A null `route` is a new one.
+     * The same window handed the route, so its read-only behavior can be tested without a station; a null route is new.
      */
     public RouteEditorWindow(TrainControlUI parent, String routeName, Route route)
     {
@@ -249,14 +237,12 @@ public class RouteEditorWindow extends JFrame
         // What closeIfThrowingNothingAway compares against.
         loadedSignature = stateSignature();
 
-        // Above the main window if it is, as every child window is: capture is ticked here and the switches are thrown
-        // there.  Null-checked: test classes build this window with a null parent.
+        // On top when the main window is, as every child window; the parent is null in some tests.
         if (parent != null) setAlwaysOnTop(parent.isAlwaysOnTop());
 
         pack();
 
-        // No narrower than the top line in full, the Trigger dropdown's longest choice included (OB-396), and no
-        // shorter than shows a whole row in each table (MT-869).
+        // No narrower than the top line (OB-396), no shorter than a whole row in each table (MT-869).
         Dimension packed = getSize();
         int width = narrowest();
         int height = tallEnoughForARowInEachTable(width);
@@ -266,10 +252,7 @@ public class RouteEditorWindow extends JFrame
         setLocationRelativeTo(parent);
     }
 
-    /**
-     * The least height, from the layout's own minimum, at which the commands' and the conditions' viewports each show
-     * a whole row: laid out, measured, and raised by what the shorter one lacks, twice since the two share the extra.
-     */
+    /** The least height at which each table's viewport shows a whole row. */
     private int tallEnoughForARowInEachTable(int width)
     {
         int height = getMinimumSize().height;
@@ -298,8 +281,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The window's width with the top line side by side at its preferred width, every field grayed or not, and no
-     * narrower than the conditions' actions in one row: a FlowLayout would wrap the last of them out of sight.
+     * The window's width with the top line at its preferred width, and no narrower than the conditions' actions in one
+     * row, which a FlowLayout would wrap out of sight.
      */
     private int narrowest()
     {
@@ -319,8 +302,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * A section's heading with a notice at the right of its line, and the reading on a line of its own under them
-     * (OB-396).  Where the line is too narrow for both, the notice goes under the heading, still at the right.
+     * A section's heading with a notice at its right and the reading under them (OB-396); the notice drops under the
+     * heading when the line is too narrow.
      */
     private static final class HeadingLine extends JPanel
     {
@@ -405,9 +388,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Fills in a name for a route that does not exist yet.  Not the constructor's routeName: a non-empty originalName
-     * makes Save an edit of an existing route, not an add.  The signature is re-taken so that closing straight away
-     * still throws nothing away.
+     * Fills in a name for a new route: not the constructor's routeName, which would make Save an edit.  The signature
+     * is re-taken so closing at once throws nothing away.
      */
     public void proposeName(String name)
     {
@@ -472,8 +454,8 @@ public class RouteEditorWindow extends JFrame
 
         captureBox.setToolTipText(I18n.t("route.ui.tooltipCapture"));
 
-        // Not in the tab order (OB-271, from MT-446): clicking one of these mid-typing would take the keyboard, so the next Enter
-        // would press it.  Save stays focusable: it is the button Enter should reach.
+        // Not in the tab order (OB-271): a click mid-typing would take the keyboard and Enter would press it.  Save
+        // stays focusable.
         captureBox.setFocusable(false);
         captureTarget.setFocusable(false);
 
@@ -557,8 +539,7 @@ public class RouteEditorWindow extends JFrame
 
         content.add(middle, BorderLayout.CENTER);
 
-        // Save, then Cancel, at the bottom right (OB-018): a right-aligned FlowLayout lays out left to right, so
-        // Cancel, added last, sits in the corner.
+        // Save, then Cancel, at the bottom right (OB-018).
         JPanel buttons = new JPanel(new BorderLayout());
 
         buttons.setBackground(Color.WHITE);
@@ -625,9 +606,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Whether the route this window is editing has changed in the database since it opened.  Renamed is not gone:
-     * looking up by name alone would offer save as new, leaving a second route with a fresh id that no route tile or
-     * autonomy selection follows.
+     * Whether the route has changed in the database since this window opened, found by id: renamed is not gone, and
+     * saving as new would leave a second route no tile follows.
      *
      * @return "gone", "renamed", "changed", or null
      */
@@ -658,8 +638,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Which name a save onto a renamed route should use.  The name field still holds the opening name unless the
-     * operator typed in it; passing that would rename the route back over somebody else's rename.
+     * The name a save onto a renamed route uses: the typed one, else the route's new name, so a save never renames it
+     * back.
      */
     public String nameToSaveAs(String typed, String nowCalled)
     {
@@ -668,10 +648,7 @@ public class RouteEditorWindow extends JFrame
         return typed != null && typed.equals(originalName) ? nowCalled : typed;
     }
 
-    /**
-     * What the route this window opened on is called now, or null if no route carries that id (found by walking the
-     * list; the view interface has no lookup by id).
-     */
+    /** What the route this window opened on is called now, or null if no route carries its id. */
     public String nameNowHeldById()
     {
         if (loadedId == null || parent == null || parent.getModel() == null) return null;
@@ -686,10 +663,7 @@ public class RouteEditorWindow extends JFrame
         return null;
     }
 
-    /**
-     * Whether closing this window now would throw away work: the question `closeIfThrowingNothingAway` asks, without
-     * a dialog.  Compared against what was loaded, not a flag, since six paths change things here.
-     */
+    /** Whether closing now would throw away work, compared against what was loaded rather than a flag. */
     public boolean hasUnsavedWork()
     {
         return !locked && !stateSignature().equals(loadedSignature);
@@ -698,10 +672,7 @@ public class RouteEditorWindow extends JFrame
     /** What a test answers the discard question with, or null to ask the operator (the dialog is modal). */
     public static Boolean discardAnswerForTest;
 
-    /**
-     * Asked by the application's exit, which is a door out of this window too (OB-070).  Answering No leaves the
-     * application open.
-     */
+    /** Asked by the application's exit (OB-070); No leaves the application open. */
     public boolean maySettleBeforeExit()
     {
         commitOpenEdits();
@@ -732,9 +703,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Closes, asking first only if there is something to lose, compared against what was loaded rather than a flag:
-     * a flag must be set by every path that changes anything, and a prompt that does not appear teaches that closing
-     * is safe.
+     * Closes, asking first only when there is something to lose, compared with what was loaded: a flag misses a path.
      */
     private void closeIfThrowingNothingAway()
     {
@@ -756,10 +725,7 @@ public class RouteEditorWindow extends JFrame
         if (answer == 0) dispose();
     }
 
-    /**
-     * Everything the window is currently saying, as one string.  Tolerant: it is compared, never parsed, so a
-     * half-typed row still contributes its text.
-     */
+    /** Everything the window says, as one string: compared, never parsed. */
     private String stateSignature()
     {
         StringBuilder out = head(nameField.getText(), s88Field.getText(), String.valueOf(triggerBox.getSelectedItem()),
@@ -804,8 +770,7 @@ public class RouteEditorWindow extends JFrame
     private String loadedSignature = "";
 
     /**
-     * Whether any route in the database was imported from the Central Station.  Without one, a new route's id cannot
-     * collide with the station's, which is all the sync after a save checks.
+     * Whether any route came from the Central Station; without one a new route's id cannot collide with the station's.
      */
     private boolean anyRouteCameFromTheStation()
     {
@@ -847,10 +812,7 @@ public class RouteEditorWindow extends JFrame
             ? I18n.t("route.ui.triggerLeaves") : I18n.t("route.ui.triggerArrives");
     }
 
-    /**
-     * The trigger behind a line of words, matched against the labels so the two directions cannot disagree; falls
-     * back to the arrival trigger, which every older route had.
-     */
+    /** The trigger behind a label, falling back to the arrival trigger every older route had. */
     private static Route.s88Triggers triggerFor(String label)
     {
         return I18n.t("route.ui.triggerLeaves").equals(label)
@@ -869,9 +831,7 @@ public class RouteEditorWindow extends JFrame
         row.add(nameField);
         row.add(Box.createHorizontalStrut(8));
 
-        // The tick first, and the sensor only when ticked: a sensor box beside an unticked box asks a question with
-        // no bearing yet.
-        // Out of the tab order, as Capture is: clicked, not typed into
+        // The sensor box shows only when ticked; out of the tab order, as Capture is.
         enabledBox.setFocusable(false);
 
         row.add(enabledBox);
@@ -938,8 +898,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The conditions' white area (OB-396): the table, and white to the bottom, where a press selects nothing and a
-     * right-click offers Add Condition.
+     * The conditions' white area (OB-396): the table, white to the bottom, where a right-click offers Add Condition.
      */
     private JPanel conditionArea()
     {
@@ -1008,8 +967,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Add Condition, a divider, Group Selected, Ungroup and Split Here (OB-396), a divider, Undo and Redo (FR-161), flat
-     * as the table is, so they do not read as the buttons under the section.
+     * Add Condition, grouping (OB-396), Undo and Redo (FR-161), flat as the table is so they do not read as the
+     * section's buttons.
      */
     private JPanel conditionActions()
     {
@@ -1089,10 +1048,7 @@ public class RouteEditorWindow extends JFrame
         return out;
     }
 
-    /**
-     * A row of actions at the foot of a section's frame, inside its border, under the table: it stays put as rows come
-     * and go, and in sight when they scroll.
-     */
+    /** Actions at the foot of a section, under its table, so they stay in sight as rows come, go and scroll. */
     private static void footed(JPanel section, JPanel foot)
     {
         JScrollPane scroll = (JScrollPane) ((BorderLayout) section.getLayout()).getLayoutComponent(BorderLayout.CENTER);
@@ -1217,9 +1173,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The names to offer in a locomotive or route cell: the database's, and the name already in the cell.  A combo
-     * box handed a value it lacks keeps whatever was selected, so a route naming a since-deleted locomotive would be
-     * rewritten to the first name by a click, and the Save gate would be satisfied.
+     * The names a locomotive or route cell offers, the cell's own included: a combo box lacking its value would rewrite
+     * a deleted locomotive's name on a click.
      */
     static String[] withTheCellsOwn(List<String> names, String has)
     {
@@ -1280,14 +1235,7 @@ public class RouteEditorWindow extends JFrame
         }
     }
 
-    /**
-     * Which of Switch and Signal the layout says is at an address.
-     *
-     * @param target the address as typed
-     * @param protocol the row's decoder type, or null for the default
-     * @param unchanged what to answer when the layout has never heard of that address
-     * @return the kind
-     */
+    /** Which of Switch and Signal the layout says is at an address, or `unchanged` when it has never heard of it. */
     CommandRow.Kind kindAtAddress(String target, Accessory.accessoryDecoderType protocol,
         CommandRow.Kind unchanged)
     {
@@ -1310,15 +1258,10 @@ public class RouteEditorWindow extends JFrame
         }
     }
 
-    /**
-     * A stored command as a row, with an accessory named as whatever is at that address: a route file records one
-     * accessory command for switch and signal, so of() can only answer ACCESSORY.
-     */
+    /** A stored command as a row, named as whatever is at its address: a route file has one accessory kind for both. */
     CommandRow asShown(CommandRow row)
     {
-        // THREE_WAY as well as ACCESSORY (MT-005): a three-way row given a signal's address would stay a pair of
-        // commands aimed at something with no pair.  The reverse is impossible: the model has no isThreeWay, so an
-        // ACCESSORY row becomes THREE_WAY only by being chosen.
+        // THREE_WAY too (MT-005): a three-way row given a signal's address would command a pair that is not there.
         if (row == null
             || (row.getKind() != CommandRow.Kind.ACCESSORY
                 && row.getKind() != CommandRow.Kind.THREE_WAY)) return row;
@@ -1329,16 +1272,14 @@ public class RouteEditorWindow extends JFrame
             return row;
         }
 
-        // And the setting with it: a signal row still carrying "turn" would hold a value its dropdown lacks, which one
-        // click in and out commits as the first entry.
+        // The setting too: a combo box lacking its value commits its first entry.
         String said = row.getSetting();
 
         if ("turn".equalsIgnoreCase(said)) said = "red";
         else if ("straight".equalsIgnoreCase(said)) said = "green";
         else if (!"red".equalsIgnoreCase(said) && !"green".equalsIgnoreCase(said))
         {
-        // Any word a THREE_WAY row can carry becomes red (MT-089: a combo lacking its value commits its first entry);
-        // red because a wrong guess that stops a train cannot cause a collision.
+        // Red (MT-089): a wrong guess that stops a train cannot cause a collision.
             said = "red";
         }
 
@@ -1346,10 +1287,7 @@ public class RouteEditorWindow extends JFrame
             row.getProtocol(), row.getDelay());
     }
 
-    /**
-     * The row of buttons under a section's table, asked of the layout rather than counted by index, which breaks when
-     * a heading is added above the table.
-     */
+    /** The row of buttons under a section's table, found by layout rather than by index. */
     private static JPanel buttonsOf(JPanel section)
     {
         return (JPanel) ((BorderLayout) section.getLayout())
@@ -1415,8 +1353,7 @@ public class RouteEditorWindow extends JFrame
 
         for (int at = 0; at < stored.size(); at++)
         {
-            // Two lines that are one point come in as one row: read, and only when the pair matches a shape exactly,
-            // since a guess would write a different pair back.
+            // A point's two lines come in as one row only when they match a shape exactly.
             ThreeWaySwitch point = ThreeWaySwitch.read(stored, at);
 
             if (point != null)
@@ -1431,8 +1368,7 @@ public class RouteEditorWindow extends JFrame
                 continue;
             }
 
-            // A kind with no controls becomes a read-only row, not a remembered index: deleting an earlier row would
-            // move the editable rows under an index.  One list, one order.
+            // A kind with no controls stays in the one list as a read-only row, so the order holds.
             Entry loaded = Entry.of(stored.get(at));
 
             commands.rows.add(loaded.isEditable()
@@ -1463,10 +1399,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The commands this route would be saved as, in order.
-     *
-     * The order IS the route, so this is the one thing about the editor most worth being able to look
-     * at directly: kept commands and edited rows come out interleaved exactly as the table shows them.
+     * The commands this route would be saved as, kept and edited rows in the table's order.
      *
      * @throws IllegalArgumentException when a row cannot be made into a command
      */
@@ -1507,10 +1440,7 @@ public class RouteEditorWindow extends JFrame
         return captureBox.isSelected();
     }
 
-    /**
-     * Adds a command that was captured from the layout: the accessory's own setting line, parsed as the old editor
-     * parsed it.  A line this frame has no controls for is kept rather than dropped.
-     */
+    /** Adds a command captured from the layout; a line with no controls is kept, not dropped. */
     public void appendCommand(String command)
     {
         // Capture is grayed on a locked route, but this is a public way into the list, and the rule belongs with it.
@@ -1539,9 +1469,7 @@ public class RouteEditorWindow extends JFrame
 
         if (capturingIntoConditions())
         {
-            // Only into a condition list rows can express.  A bracketed expression is kept exactly
-            // as found and its table is read-only, so appending to it would be building something
-            // that Save is going to throw away.
+            // A bracketed condition list is read-only, and Save would throw an append away.
             if (!conditionsEditable) return;
 
             // Joined by the word of the last condition's level, as Add Condition joins one
@@ -1558,8 +1486,7 @@ public class RouteEditorWindow extends JFrame
 
         added.capturedAs = parsed.toLine(null).trim();
 
-        // The same accessory thrown twice leaves ONE row, with the value it ended on (a turnout thrown the wrong
-        // way and back), by RouteCapture's rule.  Only captured rows settle: a row the user made stays (OB-529).
+        // One row per accessory thrown, by RouteCapture's rule; only captured rows settle (OB-529).
         commands.rows.removeIf(earlier -> earlier.capturedAs != null && !org.traincontrol.base.RouteCapture
             .filterConfigCommands(earlier.capturedAs + "\n" + added.capturedAs).contains("\n"));
 
@@ -1646,10 +1573,7 @@ public class RouteEditorWindow extends JFrame
         return commands.rows.size();
     }
 
-    /**
-     * The marks at the end of a command row, driven the way a click drives them (MT-029); MOVE_UP and MOVE_DOWN move
-     * the one row, as the menu's Move Up and Move Down do (FR-162).
-     */
+    /** The marks of a command row, as a click drives them (MT-029); MOVE_UP and MOVE_DOWN as the menu's (FR-162). */
     public void clickCommandMarkForTest(int row, String mark)
     {
         if (MOVE_UP.equals(mark)) moveRow(commands, row, -1);
@@ -1659,11 +1583,7 @@ public class RouteEditorWindow extends JFrame
         else throw new IllegalArgumentException("no such mark: " + mark);
     }
 
-    /**
-     * For tests: the condition outline as the table holds it.
-     *
-     * @return the live list, so a caller can read what an edit left behind
-     */
+    /** For tests: the live condition outline the table holds. */
     public List<ConditionOutline.Row> conditionRowsForTest()
     {
         return conditions.rows;
@@ -1682,32 +1602,19 @@ public class RouteEditorWindow extends JFrame
         conditions.fireTableDataChanged();
     }
 
-    /**
-     * For tests: delete one condition row, as the trash does on a line outside a selection.
-     *
-     * @param row which row
-     */
+    /** For tests: deletes one condition row, as the trash does outside a selection. */
     public void deleteConditionForTest(int row)
     {
         conditions.removeAt(row);
     }
 
-    /**
-     * The "Reads as" line exactly as the label holds it, markup included - for tests.
-     *
-     * @return the label's text
-     */
+    /** For tests: the "Reads as" label's text, markup included. */
     public String readsAsForTest()
     {
         return readsAs.getText();
     }
 
-    /**
-     * For tests: choose a kind in a condition's Kind cell, as closing its drop-down does (through the model).
-     *
-     * @param line which outline row
-     * @param kind what was chosen
-     */
+    /** For tests: chooses a kind in a condition's Kind cell, as its drop-down does. */
     public void setConditionKindForTest(int line, CommandRow.Kind kind)
     {
         conditions.getModel().setValueAt(CommandRow.labelFor(kind), conditions.lineOf(line), ConditionTable.KIND);
@@ -1727,14 +1634,7 @@ public class RouteEditorWindow extends JFrame
         commands.clearSelection();
     }
 
-    /**
-     * For tests: a command row's cell as the table paints it, color and tooltip included (OB-246).  Through the
-     * renderer, since the claim is what the user sees.
-     *
-     * @param row which row
-     * @param column which column
-     * @return the rendered component
-     */
+    /** For tests: a command cell as the table paints it, color and tooltip included (OB-246). */
     public Component commandCellForTest(int row, int column)
     {
         return commands.prepareRenderer(commands.getCellRenderer(row, column), row, column);
@@ -1746,25 +1646,15 @@ public class RouteEditorWindow extends JFrame
         return WRONG;
     }
 
-    /**
-     * For tests: a condition's Kind cell as the table paints it, icon and tooltip included; for a joining word, the
-     * caption of its group, where the word is shown (OB-396).
-     *
-     * @param line which outline row
-     * @return the rendered label
-     */
+    /** For tests: a condition's Kind cell as painted; for a joining word, its group's caption (OB-396). */
     public JLabel conditionCellForTest(int line)
     {
         return conditionCellForTest(line, ConditionTable.KIND);
     }
 
     /**
-     * For tests: any cell of a condition as the table paints it, tooltip included (FR-141); for a joining word, its
-     * group's caption whatever the column.
-     *
-     * @param line which outline row
-     * @param column which column: handle 0, Kind 1, Name/Address 2, Setting 3, Protocol 4, trash 5, copy 6
-     * @return the rendered label
+     * For tests: a condition cell as painted (FR-141).  Columns: handle 0, Kind 1, Name/Address 2, Setting 3, Protocol
+     * 4, trash 5, copy 6.
      */
     public JLabel conditionCellForTest(int line, int column)
     {
@@ -1866,8 +1756,7 @@ public class RouteEditorWindow extends JFrame
 
         if (conditionCount() == 0) return " ";
 
-        // A run of rows joined by the same word is a group, and a change of word starts a new one.  Bold operators and
-        // colored settings are markup, so everything the conditions carry is escaped on the way in.
+        // Each run of one joining word is a group; what the conditions carry is escaped, as the reading is markup.
         return "<html>" + I18n.f("route.ui.frameReadsAs",
             describe(ConditionOutline.toExpression(conditions.rows), conditions.chosenConditions())) + "</html>";
     }
@@ -1929,8 +1818,7 @@ public class RouteEditorWindow extends JFrame
      */
     static final int DUPLICATE = 9;
 
-    // What a cell holds when it is one of those: values, so the renderer decides what a mark looks like.  The two moves
-    // are no cell's (FR-162): they name the menu's Move Up and Move Down to `clickCommandMarkForTest`.
+    // Values, so the renderer draws the mark; MOVE_UP and MOVE_DOWN are for `clickCommandMarkForTest` (FR-162).
     private static final String MOVE_UP = "up";
     private static final String MOVE_DOWN = "down";
     static final String DELETE_ROW = "delete";
@@ -1947,8 +1835,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Draws the marks and makes them do something when pressed.  Drawn by the table's renderer, not as buttons in the
-     * cells, because this table reorders and deletes rows constantly and would have to keep live components in step.
+     * Draws the marks and acts on presses: painted by the renderer, not live buttons, since the rows reorder
+     * constantly.
      */
     void actOnRowMarks(final HandledTable table, final int... marked)
     {
@@ -2032,8 +1920,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The selection fill of a cell that cannot be edited: a dark selection lightened halfway to white, a light one
-     * darkened by 36 levels, so dark gray text reads on it and it differs from the selection and the unusable wash.
+     * The selection fill of a cell that cannot be edited, lighter or darker than the selection so dark gray text reads
+     * on it.
      */
     static Color mutedSelection(Color selection)
     {
@@ -2047,10 +1935,7 @@ public class RouteEditorWindow extends JFrame
             Math.max(0, selection.getBlue() - 36));
     }
 
-    /**
-     * A cell with no wash on it (OB-121).  A renderer hands back one recycled component, which may already have been
-     * painted gray for the cell before; a selected row is left as super made it.
-     */
+    /** A cell with no wash (OB-121): the recycled renderer may have been painted gray for the cell before. */
     private static Component unshaded(Component out, JTable which, boolean selected)
     {
         // And no tooltip: the recycled component would otherwise wear the refusal of the row drawn before it (OB-246).
@@ -2109,9 +1994,8 @@ public class RouteEditorWindow extends JFrame
                     return unshaded(out, which, selected);
                 }
 
-                // Why Save would refuse this row, said as it is typed (OB-246): the target column offers locomotive
-                // names that Save refuses, so the row is marked and the choice stays.  Set on every cell, never
-                // skipped: the recycled component would otherwise wear the tooltip of the marked row drawn before it.
+                // Why Save would refuse this row, shown as it is typed (OB-246); set on every cell, as the renderer is
+                // recycled.
                 String refused = which instanceof CommandTable
                     ? ((CommandTable) which).whyWrong(row) : null;
 
@@ -2145,8 +2029,7 @@ public class RouteEditorWindow extends JFrame
                         : editable ? which.getForeground()
                         : unused ? UIManager.getColor("Label.disabledForeground") : Color.GRAY);
 
-                    // A background, not only gray text: most of these cells are empty, and gray text in an empty cell
-                    // shows nothing.  Not the position column, which is the row's number.
+                    // A background, as most of these cells are empty; not the position column, the row's number.
                     boolean position = which instanceof CommandTable && column == POSITION;
 
                     if (!editable && !position && !unused && out instanceof JComponent)
@@ -2178,9 +2061,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The right-click menu on the conditions (FR-147): inserting beside a condition, moving it, grouping (OB-396),
-     * duplicating and deleting, each enabled exactly when it would do something.  On a caption, Add Condition into its
-     * group; below the lines, Add Condition at the end of the outermost.
+     * The conditions' right-click menu (FR-147, OB-396), each item enabled when it would do something; on a caption or
+     * below the lines, Add Condition there.
      */
     private void offerConditionMenu(MouseEvent e)
     {
@@ -2193,10 +2075,7 @@ public class RouteEditorWindow extends JFrame
         offerRowMenu(commands, e);
     }
 
-    /**
-     * Either table's right-click menu (FR-147, FR-162): on a row, inserting beside it, moving the selection, the
-     * table's own items, duplicating and deleting; elsewhere, adding one at the end.
-     */
+    /** Either table's right-click menu (FR-147, FR-162): on a row, its actions; elsewhere, adding one at the end. */
     void offerRowMenu(final HandledTable table, MouseEvent e)
     {
         if (!table.handlesWork() || !table.isShowing()) return;
@@ -2251,10 +2130,7 @@ public class RouteEditorWindow extends JFrame
         return item;
     }
 
-    /**
-     * Nothing in either table moves, goes or arrives on a route that is not ours to change.  Checked here as well as
-     * where the marks are drawn, since the keyboard and later additions reach these too.
-     */
+    /** Nothing moves on a route that is not ours; checked here too, as the keyboard reaches this. */
     private void moveRow(JTable table, int row, int by)
     {
         if (locked) return;
@@ -2269,10 +2145,7 @@ public class RouteEditorWindow extends JFrame
         table.removeLines(row);
     }
 
-    /**
-     * Puts a copy of a row directly under it: a route's order is its meaning, and the copy is nearly always wanted
-     * next.  On a row in a selection, of the selection (FR-162); a condition into its own group (FR-163).
-     */
+    /** Puts a copy of a row, or of the selection (FR-162), under it; a condition into its own group (FR-163). */
     private void duplicateRow(HandledTable table, int line)
     {
         if (locked) return;
@@ -2305,8 +2178,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Turns the whole window into something to read: everything that could change the route goes quiet except Cancel
-     * and Help.  The title says why, since a window full of grayed controls otherwise reads as broken software.
+     * Makes the window read-only but Cancel and Help, the title saying why: grayed controls otherwise read as broken.
      */
     private void becomeReadOnly()
     {
@@ -2432,8 +2304,7 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The s88 the user typed, with an empty field meaning none (OB-178).  One reader for the check and the save, so
-     * relaxing one cannot turn a refusal into an exception.
+     * The s88 typed, empty meaning none (OB-178); one reader for the check and the save.
      *
      * @return the sensor address, 0 for none, or -1 when what is there is not a number
      */
@@ -2455,10 +2326,7 @@ public class RouteEditorWindow extends JFrame
             return -1;
         }
     }
-    /**
-     * Everything wrong with the window, in the order a reader would work through it.  Most of these catch a row that
-     * looks right and builds but does nothing when run (a locomotive called "3", say): no error leads back to it.
-     */
+    /** Everything wrong with the window, in reading order; most catch a row that builds but does nothing when run. */
     private List<String> everythingWrong()
     {
         List<String> wrong = new ArrayList<>();
@@ -2530,9 +2398,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The function numbers a row's locomotive has, or null where nothing can be said (MT-464).  A number already in
-     * the cell is always offered, even out of range: a combo box handed a value it lacks keeps whatever was selected,
-     * so a click would quietly rewrite F32 to F0, the lights.
+     * The function numbers a row's locomotive has, or null (MT-464); the cell's own is always offered, or a click would
+     * rewrite F32 to F0.
      */
     String[] functionsOffered(CommandRow row)
     {
@@ -2596,10 +2463,7 @@ public class RouteEditorWindow extends JFrame
         return out;
     }
 
-    /**
-     * What is wrong with one row, if anything: a row that cannot be built (the row refuses itself), or one that builds
-     * and names something that does not exist (a locomotive nobody owns, an address that cannot be assigned to a decoder).
-     */
+    /** What is wrong with one row: it cannot be built, or it names something that does not exist. */
     List<String> problemsWith(CommandRow row)
     {
         List<String> wrong = new ArrayList<>();
@@ -2698,8 +2562,7 @@ public class RouteEditorWindow extends JFrame
             }
         }
 
-        // A speed the decoder cannot be given is clipped quietly further down.  A negative speed is not a mistake:
-        // RouteCommand.parseLine documents it as an instant stop (MarklinRoute calls instantStop()).
+        // An unsendable speed is clipped below; a negative one is an instant stop (RouteCommand.parseLine).
         if (row.getKind() == CommandRow.Kind.LOCOMOTIVE_SPEED)
         {
             int speed = numberOr(row.getSetting(), Integer.MIN_VALUE);
@@ -2761,8 +2624,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * Lights this route on the track diagram: what it commands in yellow, what it checks in orange.  Read off the
-     * window, not the saved route, so rows typed a moment ago count.  Held five seconds, so nothing has to be cleared.
+     * Lights this route on the diagram for five seconds, commands in yellow and checks in orange, from the window's
+     * rows.
      */
     private void highlightOnDiagram()
     {
@@ -2813,8 +2676,8 @@ public class RouteEditorWindow extends JFrame
 
         if (trigger > 0) checkedSensors.add(trigger);
 
-        // A square both commanded and checked is drawn as commanded, the stronger statement.  Asked within a kind and
-        // a decoder: an accessory and a sensor numbered alike, or MM2 5 and DCC 5, are different squares.
+        // Commanded beats checked, by kind and decoder: a sensor and an accessory, or MM2 5 and DCC 5, are different
+        // squares.
         for (Map.Entry<Integer, Set<Accessory.accessoryDecoderType>>
             both : commanded.entrySet())
         {
@@ -2827,9 +2690,8 @@ public class RouteEditorWindow extends JFrame
             if (alsoChecked.isEmpty()) checked.remove(both.getKey());
         }
 
-        // And the same for the sensors, before either is painted: canBeACommand blocks a new FEEDBACK row, but an older
-        // route can hold one, and a sensor the route writes to must not be washed as checked.  The case this is for is
-        // the route's own trigger, always in checkedSensors.  The removal comes before the paint calls.
+        // The same for the sensors, before painting: a sensor the route writes to, such as an older route's trigger, is
+        // not washed as checked.
         checkedSensors.removeAll(commandedSensors);
 
         int lit = parent.diagramHighlights().highlightAccessories(commanded, ImageUtil.HIGHLIGHT, HIGHLIGHT_HOLD_MS,
@@ -2859,10 +2721,8 @@ public class RouteEditorWindow extends JFrame
     private JButton highlightButton;
 
     /**
-     * Answers "would this route fire right now", off the event thread: an autoloc condition is evaluated by the
-     * static `Route.evaluate`, which can wait three seconds (`Layout.waitForS88Reached`) and would freeze the window.
-     * The trigger sensor and the conditions are asked separately so a single "no" does not leave the user guessing.
-     * The button is disabled meanwhile, since a second press would start a second wait.
+     * Answers "would this route fire now" off the event thread, as an autoloc condition can wait three seconds; the
+     * trigger and the conditions are asked apart, and the button stays disabled meanwhile.
      */
     private void testAgainstTheRailway()
     {
@@ -2874,9 +2734,8 @@ public class RouteEditorWindow extends JFrame
 
         final String s88;
 
-        // Read on the event thread (the rows are its to read) and still inside a try: what is known to throw is read
-        // inside the worker's try, and what is left is a belt, so the operator gets the sentence the single-threaded
-        // version gave instead of a stack trace.
+        // Rows are read on the event thread, still inside a try, so the operator gets a sentence rather than a stack
+        // trace.
         try
         {
             conditions = conditionsEditable
@@ -2936,8 +2795,7 @@ public class RouteEditorWindow extends JFrame
 
         if (!wrong.isEmpty())
         {
-            // The window stays open on Fix.  Discard is offered beside it: a row somebody was experimenting with, in a
-            // route they no longer want changed, should not have to be corrected just to close the window.
+            // The window stays open on Fix; Discard lets an unwanted experiment close without fixing it.
             String[] answers = { I18n.t("route.ui.frameGoAndFixIt"), I18n.t("route.ui.frameDiscard") };
 
             int answer = JOptionPane.showOptionDialog(this,
@@ -2982,15 +2840,13 @@ public class RouteEditorWindow extends JFrame
             }
             else
             {
-                // The route may have moved under this window: it is not modal, and Save is a delete-and-re-add of
-                // everything it holds, so it would write over Enable/Disable, a delete or an import silently.  Asked
-                // rather than refused, because what to do is the operator's to decide.
+                // The route may have moved underneath (this window is not modal, and Save rewrites all of it): asked,
+                // not refused.
                 String moved = howTheRouteMoved();
 
                 if ("renamed".equals(moved))
                 {
-                    // Renamed is not deleted: saving onto the route under its new name keeps its id, and with it every
-                    // route tile and autonomy selection bound to it.
+                    // Renamed is not deleted: saving under the new name keeps the id every tile and selection follows.
                     String nowCalled = nameNowHeldById();
 
                     // Asked twice, and it can answer differently: if the route has gone since, the message would say
@@ -3046,11 +2902,10 @@ public class RouteEditorWindow extends JFrame
             parent.routeListPanel().refreshRouteList();
             parent.repaintLayout();
 
-            // No diagram edit to complete: a tile follows its route by number (rebindRouteTiles), and
-            // layoutEditingComplete would reset autonomy and re-read every page.
+            // No diagram edit to complete: a tile follows its route by number (rebindRouteTiles).
 
-            // A sync only when the route is NEW and its id could collide with one the station issued (OB-155); read
-            // back from the database, because newRoute picks the id.
+            // A sync only for a NEW route whose id could collide with the station's (OB-155), read back as newRoute
+            // picks it.
             Route saved = parent.getModel().getRoute(name);
 
             boolean couldCollide = saved == null
@@ -3088,10 +2943,8 @@ public class RouteEditorWindow extends JFrame
     }
 
     /**
-     * The delay the railway will actually wait for, given the one somebody asked for.  MarklinRoute sleeps
-     * `max(delay, DEFAULT_SLEEP_MS)` between commands, so a delay of 1 to 150 would be stored, shown and never used.
-     * Zero is left alone: it means no delay asked for.  Applied on the way out as well as in, since a route from an
-     * earlier build, a station or a JSON file must show a number the railway will use.
+     * The delay the railway will wait: MarklinRoute sleeps at least DEFAULT_SLEEP_MS, so 1 to 150 would never be used;
+     * zero means none.  Applied on the way in and out.
      */
     static int delayTheRailwayWillUse(int asked)
     {
@@ -3103,13 +2956,7 @@ public class RouteEditorWindow extends JFrame
         return asked;
     }
 
-    /**
-     * A delay from what the user typed.
-     *
-     * A BLANK clears it - emptying the cell is how a delay is removed, and there is no other way to
-     * say it.  Rubbish leaves it as it was, because a mistyped number is not a request to change
-     * anything and silently becoming zero would be a timing change nobody asked for.
-     */
+    /** A delay from typed text: blank clears it, rubbish leaves it as it was. */
     static int delayOf(String text, int wasBefore)
     {
         if (text == null || text.trim().isEmpty()) return 0;
@@ -3131,13 +2978,8 @@ public class RouteEditorWindow extends JFrame
     // ================================================================ the tables
 
     /**
-     * One line of the command list: either a row the user can edit, or a command kept as found.
-     *
-     * Both live in the same list because the ORDER is the route, and an order kept in two places is an
-     * order that comes apart.
-     *
-     * A kept command is shown, grayed and uneditable, rather than hidden.  A user who cannot see it
-     * cannot understand why the route does something the table does not mention.
+     * One line of the command list: an editable row or a command kept as found, in one list because the order is the
+     * route.  A kept command is shown grayed, not hidden.
      */
     static final class Entry
     {
@@ -3197,10 +3039,7 @@ public class RouteEditorWindow extends JFrame
             return out;
         }
 
-        /**
-         * How a kept command reads in the table: its own stored line, which is what the old text
-         * editor showed and what the file holds.
-         */
+        /** How a kept command reads: its stored line, as the file holds it. */
         String describe()
         {
             return kept == null ? "" : kept.toLine(null);
