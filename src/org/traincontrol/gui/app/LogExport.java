@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import javax.swing.JFileChooser;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.SaveFileChooser;
 import org.traincontrol.util.I18n;
@@ -23,7 +24,8 @@ public final class LogExport
 
         String name = "TrainControl-log-" + new SimpleDateFormat("yyyy-MM-dd-HHmm").format(new Date()) + ".txt";
 
-        File saved = SaveFileChooser.save(ui, text.getBytes(StandardCharsets.UTF_8), "txt", name,
+        File saved = SaveFileChooser.save(ui, ui.getFileChooser(JFileChooser.SAVE_DIALOG, "txt"), ui.getModel(),
+            text.getBytes(StandardCharsets.UTF_8), "txt", name,
             (file, e) -> I18n.f("ui.errorLogNotSaved", file.getAbsolutePath(), SaveFileChooser.reason(file, e)));
 
         if (saved != null) ui.log(I18n.f("ui.infoLogSaved", saved.getAbsolutePath()));

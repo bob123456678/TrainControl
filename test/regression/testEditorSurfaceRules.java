@@ -1383,7 +1383,7 @@ public class testEditorSurfaceRules
             "the caption choice is not remembered between opens, which Adam asked for explicitly");
 
         assertTrue(panel.contains(
-                "EDITOR_CAPTIONS(\"autonomyEditorCaptionMode\", AutonomyEditorPanel.CAPTIONS_STATIONS,")
+                "EDITOR_CAPTIONS(\"autonomyEditorCaptionMode\", 0,")
             && panel.contains("rememberedMode = Preference.EDITOR_CAPTIONS.number(VIEW_PREFS)"),
             "the caption choice does not default to Station Names. This window is where a railway is"
             + " named, and Adam asked for that default by name");

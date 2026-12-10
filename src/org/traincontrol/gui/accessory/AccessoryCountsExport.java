@@ -3,6 +3,7 @@ package org.traincontrol.gui.accessory;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.SaveFileChooser;
@@ -23,7 +24,8 @@ public final class AccessoryCountsExport
     {
         String csv = ui.getModel().exportAccessoryActuationsToCSV();
 
-        SaveFileChooser.save(ui, csv.getBytes(StandardCharsets.UTF_8), "csv",
+        SaveFileChooser.save(ui, ui.getFileChooser(JFileChooser.SAVE_DIALOG, "csv"), ui.getModel(),
+            csv.getBytes(StandardCharsets.UTF_8), "csv",
             "TC_actuations_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date()) + ".csv",
             (file, e) -> I18n.t("error.writingToFile"));
     }

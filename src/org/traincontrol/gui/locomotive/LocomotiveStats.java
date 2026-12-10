@@ -19,7 +19,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.util.Conversion;

@@ -8,7 +8,6 @@ gui.app.LogExport -> gui.TrainControlUI
 gui.app.RestoreAction -> gui.TrainControlUI
 gui.app.UpdateFlow -> gui.TrainControlUI
 gui.autonomy.AutonomyConfigurationsPanel -> gui.EditorWindows
-gui.autonomy.AutonomyConfigurationsPanel -> gui.Preference
 gui.autonomy.AutonomyConfigurationsPanel -> gui.RunGates
 gui.autonomy.AutonomyConfigurationsPanel -> gui.TrainControlUI
 gui.autonomy.AutonomyConfigurationsPanel -> gui.autonomyeditor.AutonomyEditorPanel
@@ -41,7 +40,6 @@ gui.autonomy.TailCrossedPrompt -> gui.TrainControlUI
 gui.autonomy.TimetableContextMenu -> gui.RunGates
 gui.autonomy.TimetableContextMenu -> gui.TrainControlUI
 gui.autonomy.TimetableTab -> gui.TrainControlUI
-gui.autonomyeditor.AutonomyEditorPanel -> gui.Preference
 gui.autonomyeditor.AutonomyEditorPanel -> gui.RunGates
 gui.autonomyeditor.AutonomyEditorPanel -> gui.TrainControlUI
 gui.autonomyeditor.EditorMassAssign -> gui.TrainControlUI
@@ -61,7 +59,6 @@ gui.layout.DiagramTrainKeys -> gui.autonomy.AutonomyReport
 gui.layout.DiagramTrainKeys -> gui.autonomy.FacingPrompt
 gui.layout.DiagramTrainKeys -> gui.autonomy.StationCaptionText
 gui.layout.DiagramTrainKeys -> gui.autonomy.TailCrossedPrompt
-gui.layout.LayoutFileActions -> gui.Preference
 gui.layout.LayoutFileActions -> gui.TrainControlUI
 gui.layout.LayoutFileActions -> gui.layouteditor.LayoutEditor
 gui.layout.LayoutGrid -> gui.TrainControlUI
@@ -74,14 +71,12 @@ gui.layout.LayoutLabel -> gui.autonomy.TailCrossedPrompt
 gui.layout.LayoutLabel -> gui.layouteditor.LayoutEditor
 gui.layout.LayoutMenus -> gui.EditorWindows
 gui.layout.LayoutMenus -> gui.HoverTooltips
-gui.layout.LayoutMenus -> gui.Preference
 gui.layout.LayoutMenus -> gui.RunGates
 gui.layout.LayoutMenus -> gui.TrainControlUI
 gui.layout.LayoutMenus -> gui.autonomy.AutonomyMenu
 gui.layout.LayoutPopupWindow -> gui.TrainControlUI
 gui.layout.LayoutPopupWindow -> gui.autonomy.DiagramAutonomyContextMenu
 gui.layout.StationCaption -> gui.TrainControlUI
-gui.layouteditor.LayoutEditor -> gui.Preference
 gui.layouteditor.LayoutEditor -> gui.RunGates
 gui.layouteditor.LayoutEditor -> gui.TrainControlUI
 gui.layouteditor.LayoutEditor -> gui.autonomy.AutonomyBanner
@@ -101,9 +96,7 @@ gui.locomotive.LocomotiveCsvImport -> gui.RunGates
 gui.locomotive.LocomotiveCsvImport -> gui.TrainControlUI
 gui.locomotive.LocomotiveCsvImport -> gui.autonomy.AutonomyLifecycle
 gui.locomotive.LocomotiveEditRule -> gui.TrainControlUI
-gui.locomotive.LocomotiveFunctionsTab -> gui.Preference
 gui.locomotive.LocomotiveFunctionsTab -> gui.TrainControlUI
-gui.locomotive.LocomotiveIconActions -> gui.Preference
 gui.locomotive.LocomotiveIconActions -> gui.TrainControlUI
 gui.locomotive.LocomotiveKeyboardPages -> gui.TrainControlUI
 gui.locomotive.LocomotiveMenuItems -> gui.TrainControlUI
@@ -114,20 +107,14 @@ gui.locomotive.LocomotiveSelectorItem -> gui.TrainControlUI
 gui.locomotive.LocomotiveSettingsWindow -> gui.RunGates
 gui.locomotive.LocomotiveSettingsWindow -> gui.TrainControlUI
 gui.locomotive.LocomotiveSettingsWindow -> gui.autonomyeditor.AutonomyEditorPanel
-gui.locomotive.LocomotiveStats -> gui.Preference
 gui.locomotive.LocomotiveStats -> gui.TrainControlUI
 gui.locomotive.ManualSync -> gui.RunGates
 gui.locomotive.ManualSync -> gui.TrainControlUI
 gui.locomotive.MultiUnitPanel -> gui.TrainControlUI
 gui.locomotive.UsageChart -> gui.TrainControlUI
 gui.route.RouteEditorWindow -> gui.TrainControlUI
-gui.route.RouteListPanel -> gui.Preference
 gui.route.RouteListPanel -> gui.TrainControlUI
 gui.route.RouteRunningMarks -> gui.TrainControlUI
-gui.widgets.PositionAwareJFrame -> gui.Preference
-gui.widgets.PositionAwareJFrame -> gui.TrainControlUI
-gui.widgets.SaveFileChooser -> gui.TrainControlUI
-marklin.MarklinControlStation -> gui.Preference
 marklin.MarklinControlStation -> gui.RunGates
 marklin.MarklinControlStation -> gui.TrainControlUI
 marklin.MarklinControlStation -> gui.app.LogPanel
@@ -136,4 +123,4 @@ marklin.MarklinControlStation -> gui.widgets.ApplicationLook
 marklin.MarklinControlStation -> gui.widgets.BusyDialog
 marklin.MarklinLocomotiveCsv -> gui.TrainControlUI
 marklin.MarklinLocomotiveCsv -> gui.locomotive.LocomotiveEditRule
-pin windowNamedOutsideGui 69
+pin windowNamedOutsideGui 67

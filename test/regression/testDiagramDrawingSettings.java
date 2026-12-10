@@ -55,8 +55,7 @@ public class testDiagramDrawingSettings
 
         int defaults = 0;
 
-        for (int at = ui.indexOf("DIAGRAM_RESTRICTION_ARROWS,"); at >= 0;
-            at = ui.indexOf("DIAGRAM_RESTRICTION_ARROWS,", at + 1))
+        for (int at = ui.indexOf("RESTRICTION_ARROWS(\""); at >= 0; at = ui.indexOf("RESTRICTION_ARROWS(\"", at + 1))
         {
             int end = ui.indexOf(')', at);
 
@@ -216,14 +215,15 @@ public class testDiagramDrawingSettings
             + "diagramShowsRestrictionArrows() rather than calling it, that is the coupling Adam asked to "
             + "avoid, reached by a different door";
 
-        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 3, keyNamed);
+        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 2, keyNamed);
+        assertEquals(SourceOf.occurrences("\"DiagramRestrictionArrows\""), 1, keyNamed);
 
-        // Place by place as well: the declaration and the menu's write (the registry entry is the third).
+        // Place by place as well: the declaration and the menu's write (the registry entry spells the key).
         assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS",
             "void buildDiagramDrawingMenu()"), java.util.Arrays.asList(1, 1), keyNamed);
 
-        // And the entry that reads it: only the accessor and the menu's tick.
-        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 2, keyNamed);
+        // And the entry that reads it: only the accessor and the menu's tick, beside the window's alias of its key.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 3, keyNamed);
     }
 
     /** How many times a text is in the code of each of these declarations, found wherever the program keeps them. */

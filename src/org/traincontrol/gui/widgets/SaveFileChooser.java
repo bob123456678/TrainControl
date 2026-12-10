@@ -6,8 +6,10 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
-import org.traincontrol.gui.TrainControlUI;
+import java.awt.Component;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import java.util.function.BiFunction;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -47,14 +49,12 @@ public final class SaveFileChooser
      * @param whyNot the message for a write of this file that failed
      * @return the file written, or null when the user canceled
      */
-    public static File save(TrainControlUI ui, byte[] bytes, String extension, String suggestedName,
-        BiFunction<File, IOException, String> whyNot)
+    public static File save(Component parent, JFileChooser fc, ViewListener model, byte[] bytes, String extension,
+        String suggestedName, BiFunction<File, IOException, String> whyNot)
     {
-        JFileChooser fc = ui.getFileChooser(JFileChooser.SAVE_DIALOG, extension);
-
         fc.setSelectedFile(new File(suggestedName));
 
-        while (fc.showSaveDialog(ui) == JFileChooser.APPROVE_OPTION)
+        while (fc.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION)
         {
             File chosen = fc.getSelectedFile();
 
@@ -64,15 +64,15 @@ public final class SaveFileChooser
             {
                 Files.write(chosen.toPath(), bytes);
 
-                if (chosen.getParent() != null) TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, chosen.getParent());
+                if (chosen.getParent() != null) Preference.node().put(Preference.LAST_USED_FOLDER.key, chosen.getParent());
 
                 return chosen;
             }
             catch (IOException e)
             {
-                ui.getModel().log(e);
+                model.log(e);
 
-                JOptionPane.showMessageDialog(ui, whyNot.apply(chosen, e));
+                JOptionPane.showMessageDialog(parent, whyNot.apply(chosen, e));
             }
         }
 
