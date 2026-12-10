@@ -16,8 +16,8 @@ import javax.swing.ImageIcon;
 import org.traincontrol.util.SharpIcon;
 
 /**
- * Icons for tabs that carry text, in the dark gray of the main window's tab icons.  Drawn, and sized in screen pixels
- * from {@code size} at 100%, so they keep their proportion at any interface scale.
+ * Tab icons: drawn ones for tabs with text, in the main window's dark gray and sized in screen pixels from {@code size}
+ * at 100% to keep their proportion at any scale; the window's bitmaps by {@link #getTabIcon}; its TAB_ICON_CONTROL.
  */
 public final class TabIcons
 {

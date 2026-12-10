@@ -11,13 +11,16 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.DiagramTrainKeys;
 import org.traincontrol.gui.locomotive.LocomotiveActions;
 import org.traincontrol.gui.locomotive.LocomotiveIconActions;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.locomotive.LocomotiveStats;
 import org.traincontrol.gui.locomotive.UsageChart;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Reflect;
+import support.SettingsWindow;
 
 /** The locomotive features reach the window only as their `Main` (FR-339): each holds the window itself. */
 public class testTheLocomotiveFeaturesHoldTheirWindow
@@ -82,17 +85,23 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
 
             Locomotive l = ((MarklinControlStation) ui.getModel()).newMFXLocomotive(GONE, address);
 
-            SwingUtilities.invokeAndWait(() ->
+            @SuppressWarnings("unchecked")
+            java.util.List<java.util.HashMap<javax.swing.JButton, Locomotive>> pages =
+                (java.util.List<java.util.HashMap<javax.swing.JButton, Locomotive>>)
+                Reflect.get(TrainControlUI.class, ui, "locMapping");
+
+            Components.onTheEventThread(() ->
             {
-                assertTrue(ui.locMapping.size() > 1, "precondition: the window has more than one page");
+                assertTrue(pages.size() > 1, "precondition: the window has more than one page");
 
                 // A key of its own on each page: a page not yet shown holds no keys
-                for (java.util.HashMap<javax.swing.JButton, Locomotive> page : ui.locMapping)
+                for (java.util.HashMap<javax.swing.JButton, Locomotive> page : pages)
                 {
                     page.put(new javax.swing.JButton(), l);
                 }
 
-                ui.activeLoc = l;
+                Reflect.set(TrainControlUI.class, ui, "activeLoc", l);
+                return null;
             });
             // As Control+X on the diagram leaves it
             Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures, "cutLocomotive", l);
@@ -108,16 +117,58 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
 
             SwingUtilities.invokeAndWait(() ->
             {
-                for (java.util.HashMap<javax.swing.JButton, Locomotive> page : ui.locMapping)
+                for (java.util.HashMap<javax.swing.JButton, Locomotive> page : pages)
                 {
                     held[0] |= page.containsValue(l);
                 }
             });
 
             assertTrue(!held[0], "a key on some page still holds the deleted locomotive");
-            assertTrue(ui.activeLoc == null, "the deleted locomotive is still the window's active one");
+            assertTrue(Reflect.get(TrainControlUI.class, ui, "activeLoc") == null,
+                "the deleted locomotive is still the window's active one");
             assertNull(Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures, "cutLocomotive"),
                 "Control+X still holds the deleted locomotive");
+        });
+    }
+
+    /**
+     * The locomotive database's Assign item, as the database's Main builds it, names the window's active key and maps
+     * the locomotive to that key.
+     *
+     * MUTATION: have the window's `getKeyForCurrentButton` answer -1 when the locomotive database asks.
+     */
+    @Test
+    public void testTheDatabasesAssignItemMapsTheActiveKey() throws Exception
+    {
+        testTheLogIsStampedAndExports.inAWindow(ui ->
+        {
+            javax.swing.JButton keyA = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+            Locomotive held = Components.onTheEventThread(() -> ui.getButtonLocomotive(keyA));
+            Locomotive other = ui.getModel().getLocomotives().stream().filter(l -> l != held).findFirst().get();
+
+            // The key the keyboard last chose
+            Components.onTheEventThread(() ->
+            {
+                Reflect.set(TrainControlUI.class, ui, "currentButton", keyA);
+
+                return null;
+            });
+
+            javax.swing.JPopupMenu menu = Components.onTheEventThread(() ->
+                new LocomotiveSelectorContextMenu(ui.getLocSelector().getUI(), null, other));
+            javax.swing.AbstractButton assign = Components.withText(menu, I18n.f("loc.ui.menuAssignToButton", "A"));
+
+            assertNotNull(assign, "the locomotive database offers no Assign to the active key A");
+
+            Components.onTheEventThread(() ->
+            {
+                assign.doClick(0);
+
+                return null;
+            });
+
+            assertSame(Components.onTheEventThread(() -> ui.getButtonLocomotive(keyA)), other,
+                "Assign did not put the locomotive on the active key");
         });
     }
 

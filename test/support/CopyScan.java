@@ -23,9 +23,9 @@ import java.util.TreeMap;
  * A token is a keyword, a punctuation mark, or `I` for any name and `L` for any literal, so a copy with other names and
  * numbers is still a copy.  Comments, the NetBeans generated regions, import and package lines, a type's extends and
  * implements names, generic arguments and holders of handed-over controls do not count, and a qualified name is one
- * name.  Copies that overlap are one group; a group is named by the classes that
- * hold its copies, never by path, so a class moving to another package is the same group.  Files are taken in the
- * order of their class names for the same reason (overlapping copies merge in file order).
+ * name.  Copies that overlap are one group; a group is named by the classes that hold its copies, never by path, so a
+ * class moving to another package is the same group.  Files are taken in the order of their class names for the same
+ * reason (overlapping copies merge in file order).
  */
 public final class CopyScan
 {

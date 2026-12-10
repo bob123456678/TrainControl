@@ -1,9 +1,8 @@
 """Clone scan over src/: runs of code that are identical or the same up to names and literals.
 
 Usage: py -3 dupscan.py <repo> <out.json> [--min 60] [--no-old]
-Comments, NetBeans GEN regions, imports, a type's extends/implements names and control holders are skipped.
-Each cluster says how alike its copies are (raw-token
-identity) and how much of each copy's lines already stood in v2_7_0.
+Comments, NetBeans GEN regions, imports, a type's extends/implements names and control holders are skipped. Each cluster
+says how alike its copies are (raw-token identity) and how much of each copy's lines already stood in v2_7_0.
 """
 import json, os, re, subprocess, sys
 from collections import defaultdict
