@@ -601,6 +601,29 @@ public class testTheTrainWindow
             + " on the setup although a run began while its picker was open; asked: " + said);
     }
 
+    /**
+     * With every locomotive of the roster placed, Another Locomotive... would offer nothing, so the Train list does not
+     * end with it (the Home list shares the rule).
+     *
+     * MUTATION: have `StationWindowBase.endWithAnother` add its row always, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheTrainListLeavesOutAnotherWhenEveryLocomotiveIsPlaced() throws Exception
+    {
+        TileKey square = anEmptyStation();
+        java.util.List<String> placed = new java.util.ArrayList<>(session.placementsAutonomyWillWrite().values());
+
+        AskingWindows.withOnlyTheseLocomotives(model, placed, () ->
+        {
+            StationSettingsWindow window = StationDoors.openTrain(theEditorsPanel(), square);
+            javax.swing.JComboBox<?> list = StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
+            assertFalse(Components.onTheEventThread(() -> I18n.t("autosetup.ui.trainsForAnother").equals(
+                list.getItemAt(list.getItemCount() - 1))), "the Train list ends with Another Locomotive... though every"
+                + " locomotive is placed");
+            StationDoors.close(window);
+        });
+    }
+
     /** The Train list's short list, its Another Locomotive... by the keyboard and canceled, then a train chosen in it. */
     private static void anotherLocomotive(StationSettingsWindow window, TileKey square) throws Exception
     {

@@ -43,3 +43,9 @@ date	commit	class	outcome	first failure
 2026-12-09	cb1ba7318	regression.testNoSetupEditDuringARun	flaky	regression.testNoSetupEditDuringARun: Total tests run: 51, Failures: 2, Skips: 0 (testTheDiagramsDestinationsSendNoTrainWhileTheEditorIsOpen,testTheDiagramsEditLocomotiveRefusesOnceTrainsRun)
 2026-12-09	cb1ba7318	regression.testTheDebugMenuSwitchesTheEcho	flaky	regression.testTheDebugMenuSwitchesTheEcho: Total tests run: 7, Failures: 1, Skips: 0 (testSyncFullFunctionStateAnsweredYesAsksTheStation)
 2026-12-09	cb1ba7318	ui.testTheEditorsDoorsAskOverThem	flaky	ui.testTheEditorsDoorsAskOverThem: RAN OUT OF MEMORY - split the class, or raise TC_JAVA_HEAP
+2026-12-09	40880e1a6	core.testATrainMustStopAndCannotPassThrough	flaky	core.testATrainMustStopAndCannotPassThrough: Total tests run: 20, Failures: 4, Skips: 0 (testReturnHomeRunsThroughIt,testTheParityAuditAgreesAboutTheSameTrips,testTheTimetableKeepsTheRule,testWhyNotMovingSaysWhy)
+2026-12-09	40880e1a6	regression.testNoSetupEditDuringARun	flaky	regression.testNoSetupEditDuringARun: Total tests run: 51, Failures: 2, Skips: 0 (testTheDiagramsDestinationsSendNoTrainWhileTheEditorIsOpen,testTheDiagramsEditLocomotiveRefusesOnceTrainsRun)
+2026-12-09	40880e1a6	regression.testTheDebugMenuSwitchesTheEcho	flaky	regression.testTheDebugMenuSwitchesTheEcho: Total tests run: 7, Failures: 1, Skips: 0 (testSyncFullFunctionStateAnsweredYesAsksTheStation)
+2026-12-09	40880e1a6	ui.testTheAutonomyEditorsTriageNotes	flaky	ui.testTheAutonomyEditorsTriageNotes: Total tests run: 34, Failures: 1, Skips: 0 (testTheFilterCrossIsInsideTheBox)
+2026-12-09	40880e1a6	ui.testTheLengthPromptHasTheKeyboard	flaky	ui.testTheLengthPromptHasTheKeyboard: Total tests run: 8, Failures: 1, Skips: 0 (testNameEverythingRebuildsTheRailwayOnce)
+2026-12-09	40880e1a6	org.traincontrol.gui.app.testLogPanel	flaky	org.traincontrol.gui.app.testLogPanel: Total tests run: 24, Failures: 1, Skips: 0 (testAKeystrokeAtTheCapIsQuick)

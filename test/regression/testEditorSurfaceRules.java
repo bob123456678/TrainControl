@@ -91,7 +91,7 @@ public class testEditorSurfaceRules
                 "the rename dialog and the Locomotive Settings window"},
             {"private RenameProposals differences(List<MarklinLocomotive> parsedLocs, boolean partial, boolean log)",
                 "the Central Station name"},
-            {"private List<String> problemsWith(CommandRow row)", "the route editor"},
+            {"    List<String> problemsWith(CommandRow row)", "the route editor"},
         };
 
         final java.util.List<String> silent = new java.util.ArrayList<>();
@@ -1100,12 +1100,12 @@ public class testEditorSurfaceRules
      * locomotive is in the list, not twice for one train (`LocomotivePicker.shortcut`, held by the unit
      * `testLocomotivePicker.testShortcutsAnswerARowAtOnce`).  Source-level: the picker is modal.
      *
-     * MUTATION: drop either `.shortcut(` from `promptHome`, or ask it nothing about the parked train.
+     * MUTATION: drop either `.shortcut(` from `pickHome`, or ask it nothing about the parked train.
      */
     @Test
     public void testTheHomePickerOffersBothTrains() throws Exception
     {
-        String picker = codeOf("    void promptHome(TileKey tile)");
+        String picker = codeOf("    private String pickHome()");
 
         assertTrue(picker.contains("btnUseParkedLocomotive"),
             "the picker offers no way to choose the train parked at the station, which is the button"
@@ -2085,7 +2085,7 @@ public class testEditorSurfaceRules
             + "as not asking");
 
         // And the other side of the same pair, which is where the rule is shared from.
-        String home = codeOf("    void promptHome(");
+        String home = codeOf("    private void fillHome()");
 
         assertTrue(home.contains("homeChoices("),
             "the home prompt builds its list some other way than homeChoices, so the two sides of "

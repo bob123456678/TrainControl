@@ -177,7 +177,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         if (standing != null && !names.contains(standing)) names.add(1, standing);
 
         leftOut = standing == null || station ? editor.trainsLeftOut(tile) : java.util.Collections.<String>emptyList();
-        if (!leftOut.isEmpty()) names.add(I18n.t("autosetup.ui.trainsForAnother"));
+        StationWindowBase.endWithAnother(names, leftOut);
 
         train.setModel(new DefaultComboBoxModel<>(names.toArray(new String[0])));
         train.setSelectedItem(standing == null ? names.get(0) : standing);
@@ -387,7 +387,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             return;
         }
 
-        if (at == train.getItemCount() - 1 && !leftOut.isEmpty())
+        if (StationWindowBase.anotherShown(train, leftOut))
         {
             // Asked after the refusals; Cancel places nothing, and the reload puts the list back
             window.actAlone(this::placeAnother);
@@ -402,11 +402,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** Another Locomotive...: the picker, with Find, over the window; the choice is placed as the list's would be. */
     private void placeAnother()
     {
-        List<String> picked = new LocomotivePicker("train.another", true).group(null, leftOut).sortedAsRead()
-            .caretInFind().askOver(window, I18n.t("autosetup.ui.trainsForAnotherTitle"));
-        // A run may have begun while the modal picker was open
-        if (picked == null || picked.isEmpty() || window.refused()) return;
-        editor.placeLocomotive(window.tile, picked.get(0));
+        String picked = window.pickAnother("train.another", leftOut, picker -> picker);
+        if (picked != null) editor.placeLocomotive(window.tile, picked);
     }
 
     private void pressSettings()

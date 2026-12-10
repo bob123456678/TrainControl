@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -163,6 +164,8 @@ public final class StationSettingsWindow extends StationWindowBase
     private final JButton exitGuardReset = cross("station.exitGuardReset"), entryGuardReset = cross("station.entryGuardReset"),
         whichReset = cross("station.whichReset"), unavailableReset = cross("station.unavailableReset");
     private final String noneShown = I18n.t("autosetup.ui.labelNone");
+    /** What Home's Another Locomotive... offers: the list's trains and the rest of the roster (FR-338). */
+    private List<String> homeOffered = Collections.emptyList();
     private final Choice home = new Choice(at -> pressHome())
     {
         @Override
@@ -1758,6 +1761,10 @@ public final class StationSettingsWindow extends StationWindowBase
         String current = editor.session.getHome(tile);
 
         List<String> names = AutonomyEditorPanel.homeChoices(I18n.t("autosetup.ui.labelNone"), editor.placedLocomotives(), current);
+        Set<String> offered = new LinkedHashSet<>(names.subList(1, names.size()));
+        offered.addAll(editor.allLocomotives());
+        homeOffered = new ArrayList<>(offered);
+        endWithAnother(names, homeOffered);
 
         home.setModel(new DefaultComboBoxModel<>(names.toArray(new String[0])));
         home.setSelectedItem(current == null ? names.get(0) : current);
@@ -1930,12 +1937,42 @@ public final class StationSettingsWindow extends StationWindowBase
 
     private void pressHome()
     {
-        final String chosen = (String) home.getSelectedItem();
-        final String picked = home.getSelectedIndex() <= 0 ? null : chosen;
+        final boolean another = anotherShown(home, homeOffered);
+        final String chosen = home.getSelectedIndex() <= 0 ? null : (String) home.getSelectedItem();
 
-        if (Objects.equals(picked, editor.session.getHome(tile))) return;
+        if (!another && Objects.equals(chosen, editor.session.getHome(tile))) return;
 
-        act(() -> { editor.applyHome(tile, picked); return true; });
+        // Cancel in the picker changes nothing, and the reload puts the list back
+        act(() ->
+        {
+            String picked = another ? pickHome() : chosen;
+            if (another && (picked == null || picked.equals(editor.session.getHome(tile)))) return false;
+            editor.applyHome(tile, picked);
+            return true;
+        });
+    }
+
+    /** Home's picker (D438 A): the home chosen, and Use current and Use active for the trains here and in hand. */
+    private String pickHome()
+    {
+        String current = editor.session.getHome(tile);
+        String parked = editor.locomotiveAt(tile);
+        TrainControlUI main = editor.parentWindow();
+        String driving = main == null || main.getActiveLoc() == null ? null : main.getActiveLoc().getName();
+
+        return pickAnother("home", homeOffered, picker -> picker.prompt(I18n.t("autosetup.ui.promptHomeFor"))
+            .chosen(current == null ? Collections.<String>emptyList() : Collections.singletonList(current))
+            .shortcut(I18n.f("autosetup.ui.btnUseParkedLocomotive", parked), parked)
+            .shortcut(I18n.f("autosetup.ui.btnUseActiveLocomotive", driving), driving));
+    }
+
+    /** Control+H (FR-337): Home's list dropped open, so Up, Down and Enter pick at once. */
+    void dropHomeOpen()
+    {
+        if (!home.isEnabled() || !home.isShowing()) return;
+
+        home.requestFocusInWindow();
+        SwingUtilities.invokeLater(() -> home.setPopupVisible(home.isShowing()));
     }
 
     private void pressTurning()
