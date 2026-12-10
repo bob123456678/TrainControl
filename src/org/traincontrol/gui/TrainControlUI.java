@@ -2432,6 +2432,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     public DiagramMonitorDriver diagramMonitorDriver;
+    /** Set by dispose: a setup loaded into a closed window starts no monitor (OB-590). */
+    private volatile boolean disposed;
 
     /** Re-attaches the timetable and status panels: callbacks live on the Layout, which parseAuto replaces (OB-097). */
     void attachAutonomyRefresh(Layout layout)
@@ -2606,8 +2608,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         AutonomySession session = getAutonomySession();
 
         // The Layout was replaced wholesale, so the monitor must follow it.
-        getDiagramMonitorDriver().bind(session);
-        getDiagramMonitorDriver().start();
+        if (!this.disposed)
+        {
+            getDiagramMonitorDriver().bind(session);
+            getDiagramMonitorDriver().start();
+        }
 
         attachAutonomyRefresh(this.model.getAutoLayout());
 
@@ -16745,11 +16750,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Gives back what the window holds, so a program that opens it again keeps nothing of this one (OB-590): the
-     * windowless dialogs' owner, the selector it packs, the monitor's timer and its pools, which drop work asked later.
+     * windowless dialogs' owner, the selector it packs, the monitor's timer and the window's pools, whose idle threads
+     * end while work asked later still runs: a picture asked of a closed window is one the next window waits on.
      */
     @Override
     public void dispose()
     {
+        this.disposed = true;
         if (JOptionPane.getRootFrame() == this) JOptionPane.setRootFrame(null);
         super.dispose();
         if (selector != null) selector.dispose();
@@ -16757,9 +16764,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         for (ExecutorService pool : Arrays.asList(LayoutGridRenderer, AutonomyRenderer, MappingRenderer, LocRenderer,
             ImageLoader, ImageLoaderLoc, TileImageLoader, CoveredTrackRenderer, ReturnHomeTriageRenderer))
         {
-            ((java.util.concurrent.ThreadPoolExecutor) pool).setRejectedExecutionHandler(
-                new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
-            pool.shutdown();
+            java.util.concurrent.ThreadPoolExecutor threads = (java.util.concurrent.ThreadPoolExecutor) pool;
+            threads.setKeepAliveTime(1, java.util.concurrent.TimeUnit.SECONDS);
+            threads.allowCoreThreadTimeOut(true);
         }
     }
 

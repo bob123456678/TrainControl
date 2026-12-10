@@ -10,16 +10,29 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 import org.testng.annotations.Test;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.AskingWindows;
 import support.Components;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.Reflect;
+import support.TestStation;
 
 /**
  * A Java API program that opens and closes the window and its station more than once keeps nothing of a closed one,
@@ -40,39 +53,29 @@ public class testAClosedWindowAndItsStationLetGo
 
     /**
      * Opens and closes a window and station twice: the closed selector is not displayable, the logger keeps no handler
-     * of a stopped station, a line logs once, no thread of the first window and station runs on, its pools drop work
-     * asked later, and the first window can be collected.
+     * of a stopped station and every handler it did not add, a line logs once, work asked of the closed window still
+     * runs, a setup loaded into it starts no monitor, no thread of the first window and station runs on, and the first
+     * window can be collected.
      *
-     * MUTATION: drop any one release in `TrainControlUI.dispose` (the selector, the pools or their DiscardPolicy, the
-     * monitor's timer) or in `MarklinControlStation.shutdown` (the log handler's removal or its close), and this fails.
+     * MUTATION: drop any one release in `TrainControlUI.dispose` (the selector, the pools' core timeout, the monitor's
+     * timer, the `disposed` mark) or in `MarklinControlStation.shutdown` (the log handler's removal or its close), or
+     * remove the oldest handler instead of its own, and this fails.
      */
     @Test
     public void testASecondWindowFindsNothingOfTheFirst() throws Exception
     {
-        final PrintStream console = System.out;
         final ByteArrayOutputStream printed = new ByteArrayOutputStream();
-        final Set<Handler> handlersBefore = new HashSet<>(Arrays.asList(LOG.getHandlers()));
+        final PrintStream console = teeTheConsoleInto(printed);
+        final Handler ours = LogTap.messagesInto(new ArrayList<>());
 
-        // Each station's console handler writes to the System.out of its start, so both must start with this one
-        System.setOut(new PrintStream(new OutputStream()
-        {
-            @Override
-            public void write(int b) throws IOException
-            {
-                console.write(b);
-
-                synchronized (printed)
-                {
-                    printed.write(b);
-                }
-            }
-        }, true));
+        LOG.addHandler(ours);
 
         AskingWindows.Railway second = null;
 
         try
         {
-            WeakReference<TrainControlUI> first = openAndCloseTheFirst(handlersBefore);
+            final Set<Handler> handlersBefore = new HashSet<>(Arrays.asList(LOG.getHandlers()));
+            final WeakReference<TrainControlUI> first = openAndCloseTheFirst(handlersBefore, ours);
 
             second = AskingWindows.openRailway("live-snapshot", null);
 
@@ -82,12 +85,7 @@ public class testAClosedWindowAndItsStationLetGo
 
             for (Handler each : LOG.getHandlers()) each.flush();
 
-            int times;
-
-            synchronized (printed)
-            {
-                times = printed.toString().split(Pattern.quote(marker), -1).length - 1;
-            }
+            int times = timesIn(printed, marker);
 
             if (times != 1) leftBehind.add("a line logged through the second station printed " + times + " times");
 
@@ -112,13 +110,92 @@ public class testAClosedWindowAndItsStationLetGo
         finally
         {
             System.setOut(console);
+            LOG.removeHandler(ours);
 
             if (second != null) close(second);
         }
     }
 
+    /**
+     * A picture asked of a window after it closed is still decoded, so the next window that asks for it gets it: the
+     * decodes under way are shared by every window in the JVM (OB-590).
+     *
+     * MUTATION: in `TrainControlUI.dispose`, shut the pools down with a DiscardPolicy, and this fails.
+     */
+    @Test
+    public void testAPictureAskedOfAClosedWindowReachesTheNext() throws Exception
+    {
+        AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
+        AskingWindows.Railway second = null;
+
+        try
+        {
+            final LayoutDiagramComponent picture = aPictureIn(first.ui);
+            final int size = 31;
+            final String key = picture.getImageKey(picture.getImageName(size, false), size);
+
+            assertNull(TrainControlUI.getImageCache().get(key), "precondition: the picture is already decoded at " + size);
+
+            closeTheWindow(first);
+            decode(picture, size, first.ui);
+            first.model.shutdown();
+            first.sandbox.close();
+            first = null;
+
+            second = AskingWindows.openRailway("live-snapshot", null);
+
+            try
+            {
+                decode(picture, size, second.ui).get(PATIENCE_MS, TimeUnit.MILLISECONDS);
+            }
+            catch (TimeoutException never)
+            {
+                fail("a picture asked of the closed window never reached the next window");
+            }
+
+            assertNotNull(TrainControlUI.getImageCache().get(key), "the next window's decode did not cache the picture");
+        }
+        finally
+        {
+            if (first != null) close(first);
+            if (second != null) close(second);
+        }
+    }
+
+    /**
+     * A station's own last line, that its listener closed, still reaches the console at shutdown (OB-590).
+     *
+     * MUTATION: in `MarklinControlStation.shutdown`, take its log handler off before `stopListening`, and this fails.
+     */
+    @Test
+    public void testTheStationsLastLineReachesTheConsole() throws Exception
+    {
+        final ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        final PrintStream console = teeTheConsoleInto(printed);
+
+        LayoutSandbox sandbox = null;
+
+        try
+        {
+            sandbox = LayoutSandbox.open();
+
+            MarklinControlStation station = TestStation.simulated();
+
+            station.shutdown();
+
+            assertTrue(timesIn(printed, I18n.t("network.canListenerClosed")) > 0,
+                "the station's last line did not reach the console at shutdown");
+        }
+        finally
+        {
+            System.setOut(console);
+
+            if (sandbox != null) sandbox.close();
+        }
+    }
+
     /** Opens the first window, closes it and its station, says what they left, and lets go of all but a weak reference. */
-    private WeakReference<TrainControlUI> openAndCloseTheFirst(Set<Handler> handlersBefore) throws Exception
+    private WeakReference<TrainControlUI> openAndCloseTheFirst(Set<Handler> handlersBefore, Handler ours) throws Exception
     {
         final Set<Thread> threadsBefore = Thread.getAllStackTraces().keySet();
         final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
@@ -142,21 +219,41 @@ public class testAClosedWindowAndItsStationLetGo
             if (!threadsBefore.contains(each) && THEIR_THREADS.matcher(each.getName()).matches()) theirs.add(each);
         }
 
-        close(first);
-
         try
         {
-            first.ui.getTileImageLoader().execute(Thread::yield);
+            closeTheWindow(first);
+
+            // A program that keeps the station may load a setup into the closed window
+            Components.onTheEventThread(() ->
+            {
+                first.ui.autonomyLoadedFromDiagram(first.ui.getActiveDiagramConfiguration(), true);
+
+                return null;
+            });
+
+            first.model.shutdown();
         }
-        catch (RejectedExecutionException refused)
+        finally
         {
-            leftBehind.add("a pool of the closed window refuses work with an error instead of dropping it");
+            first.sandbox.close();
         }
+
+        final CountDownLatch ran = new CountDownLatch(1);
+
+        first.ui.getTileImageLoader().execute(ran::countDown);
+
+        if (!ran.await(PATIENCE_MS, TimeUnit.MILLISECONDS)) leftBehind.add("work asked of the closed window never ran");
 
         if (first.ui.getLocSelector().isDisplayable()) leftBehind.add("the closed window's locomotive selector is displayable");
 
+        if (!Arrays.asList(LOG.getHandlers()).contains(ours))
+            leftBehind.add("the first station's shutdown took off a handler it did not add");
+
         if (!handlersBefore.equals(new HashSet<>(Arrays.asList(LOG.getHandlers()))))
             leftBehind.add("the logger still holds a handler of the first station after it stopped");
+
+        if (!Components.waitForThreadsNamed("DiagramMonitor", PATIENCE_MS))
+            leftBehind.add("a setup loaded into the closed window started its monitor again");
 
         if (!Components.waitFor(() -> theirs.stream().noneMatch(Thread::isAlive), PATIENCE_MS))
         {
@@ -173,23 +270,79 @@ public class testAClosedWindowAndItsStationLetGo
         return new WeakReference<>(first.ui);
     }
 
+    /** A picture a square of this window draws. */
+    private static LayoutDiagramComponent aPictureIn(TrainControlUI ui) throws Exception
+    {
+        for (LayoutLabel each : Components.all(ui, LayoutLabel.class, null))
+        {
+            LayoutDiagramComponent c = each.getComponent();
+
+            if (c != null && !c.isText() && c.getImageName(31, false) != null) return c;
+        }
+
+        throw new AssertionError("precondition: the window draws no picture");
+    }
+
+    /** `LayoutLabel.decodeOnce`, as a square of this window asks it. */
+    @SuppressWarnings("unchecked")
+    private static CompletableFuture<Void> decode(LayoutDiagramComponent c, int size, TrainControlUI ui) throws Exception
+    {
+        return (CompletableFuture<Void>) Reflect.method(LayoutLabel.class, "decodeOnce", LayoutDiagramComponent.class,
+            int.class, boolean.class, TrainControlUI.class).invoke(null, c, size, false, ui);
+    }
+
     /** Closes the window and its station as a program does, then the sandbox. */
     private static void close(AskingWindows.Railway railway) throws Exception
     {
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                railway.ui.dispose();
-
-                return null;
-            });
+            closeTheWindow(railway);
 
             railway.model.shutdown();
         }
         finally
         {
             railway.sandbox.close();
+        }
+    }
+
+    private static void closeTheWindow(AskingWindows.Railway railway) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            railway.ui.dispose();
+
+            return null;
+        });
+    }
+
+    /** Sends the console to `printed` as well, for the stations started from now on; returns the console to put back. */
+    private static PrintStream teeTheConsoleInto(final ByteArrayOutputStream printed)
+    {
+        final PrintStream console = System.out;
+
+        System.setOut(new PrintStream(new OutputStream()
+        {
+            @Override
+            public void write(int b) throws IOException
+            {
+                console.write(b);
+
+                synchronized (printed)
+                {
+                    printed.write(b);
+                }
+            }
+        }, true));
+
+        return console;
+    }
+
+    private static int timesIn(ByteArrayOutputStream printed, String line)
+    {
+        synchronized (printed)
+        {
+            return printed.toString().split(Pattern.quote(line), -1).length - 1;
         }
     }
 

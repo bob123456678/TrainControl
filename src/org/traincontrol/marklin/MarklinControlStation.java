@@ -374,6 +374,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
     /** This station's console line on the shared logger, taken off it again at shutdown (OB-590). */
     private final QueuedLogHandler console;
+
     /**
      * Builds the station for a start that is not a simulation, and makes the first sync: the five-argument constructor
      * with simulate false.
@@ -4638,14 +4639,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
     
     /**
      * Gives back everything this control station holds: the listener, its port, the three threads that serve inbound
-     * messages, and its console line and the thread that writes it.  Not needed to close the application (they are
-     * daemons), but a caller that finishes with a station has no other way to release UDP 15730, which a second init()
-     * in the same JVM needs, or to stop each line printing once more for every station it ever started.
+     * messages, and last its console line and the thread that writes it, once the listener's last line is written.  Not
+     * needed to close the application (they are daemons), but a caller that finishes with a station has no other way to
+     * release UDP 15730, which a second init() in the same JVM needs, or to stop each line printing once more for every
+     * station it ever started.  Lines logged through it afterwards reach the log window but not the console.
      */
     public void shutdown()
     {
-        log.removeHandler(this.console);
-        this.console.close();
         if (this.NetworkInterface != null) this.NetworkInterface.stopListening();
 
         this.locMessageProcessor.shutdownNow();
@@ -4653,6 +4653,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
         this.systemMessageProcessor.shutdownNow();
 
         if (reporter == this) reporter = null;
+        log.removeHandler(this.console);
+        this.console.close();
     }
 
     /**
