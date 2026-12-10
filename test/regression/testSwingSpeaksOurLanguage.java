@@ -10,6 +10,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Reflect;
 
@@ -48,6 +49,41 @@ public class testSwingSpeaksOurLanguage
         {"FileChooser.renameErrorTitleText", "swing.fileChooser.renameErrorTitle"},
         {"FileChooser.renameErrorText", "swing.fileChooser.renameError"},
         {"FileChooser.renameErrorFileExistsText", "swing.fileChooser.renameErrorExists"}};
+
+    /**
+     * The popups' Yes, No, OK and Cancel are built as the look and feel is installed, in the start-up language: a first
+     * popup shown in German does not leave German buttons on every later popup.  It runs first in its class, before
+     * any popup; in a JVM that has shown one already it proves nothing.
+     *
+     * MUTATION: drop the use of `WrappingOptionPaneUI.YES_NO_OPTS` at the top of `installLookAndFeel`, and this fails.
+     */
+    @Test
+    public void testAFirstPopupInGermanLeavesThePopupsButtonsInOurLanguage() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a look and feel needs a display");
+
+        ApplicationLook.installLookAndFeel();
+
+        Locale was = I18n.getLocale();
+        String yes = I18n.t("ui.yes");
+
+        try
+        {
+            I18n.setLocale(Locale.GERMAN);
+
+            assertNotEquals(I18n.t("ui.yes"), yes, "precondition: German's Yes is the one on show");
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> new javax.swing.JOptionPane("A first popup").getUI());
+        }
+        finally
+        {
+            I18n.setLocale(was);
+        }
+
+        assertEquals(WrappingOptionPaneUI.YES_NO_OPTS[0], I18n.t("ui.yes"), "the popups' Yes is the first popup's");
+        assertEquals(WrappingOptionPaneUI.OK_CANCEL_OPTS[1], I18n.t("ui.cancel"), "the popups' Cancel is the first"
+            + " popup's");
+    }
 
     /**
      * In Danish, which Swing has no words for, a popup and a file chooser say TrainControl's Danish whatever language the

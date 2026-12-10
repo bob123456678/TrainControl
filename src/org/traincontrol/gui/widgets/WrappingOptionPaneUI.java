@@ -25,6 +25,7 @@ public final class WrappingOptionPaneUI
     /** The widest a line of a popup's text may be, in pixels at 100%; it grows with the UI scale. */
     public static final int CAP = 440;
 
+    // Text strings
     public static final Object[] YES_NO_OPTS = {
         I18n.t("ui.yes"), // localized Yes
         I18n.t("ui.no")   // localized No

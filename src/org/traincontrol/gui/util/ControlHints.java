@@ -4,16 +4,14 @@ import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
 
-/**
- * Keys shown on a menu item, and the tooltip a grayed control gives back.
- */
+/** Keys shown on a menu item, and the tooltip a grayed control gives back. */
 public final class ControlHints
 {
     private ControlHints()
     {
     }
 
-    /** Shows these keys on a menu item, bound to nothing: the window's own key handling acts on them. */
+    /** Shows keys on a menu item, unbound: the window's keys act; Hide Hover Tooltips takes them off an open menu. */
     public static void showShortcut(JMenuItem item, KeyStroke keys)
     {
         item.setAccelerator(keys);
@@ -24,10 +22,9 @@ public final class ControlHints
         item.setToolTipText(null);
     }
 
-    /** A grayed control's tooltip at rest, and whether it was grayed here. */
     private static final String TOOLTIP_AT_REST = "TrainControl.tooltipAtRest";
 
-    /** Grays a control while the trains run, saying why, or gives back only what it grayed. */
+    /** Grays a control while trains run, saying why, or gives back only what it grayed, not Execute Timetable's. */
     public static void greyWhileTheTrainsRun(javax.swing.JComponent control, boolean busy, String why)
     {
         if (control == null) return;

@@ -1,7 +1,11 @@
 package unit;
 
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.UIManager;
 import org.traincontrol.gui.util.TooltipText;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -30,6 +34,28 @@ public class testTooltipText
         assertEquals(TooltipText.wrappedIfLong("Control+A"), "Control+A", "a short tooltip was made html");
         assertNull(TooltipText.wrapped(null));
         assertEquals(TooltipText.wrapped("  "), "  ", "blank text was changed");
+    }
+
+    /**
+     * A medium tooltip, wider than a third of `TOOLTIP_WIDTH` in the tooltip font and well inside it, stays one line:
+     * it is measured against TOOLTIP_WIDTH at the screen's resolution (OB-358).
+     *
+     * MUTATION: make `wrappingWidth` return `TOOLTIP_WIDTH / 3`, and the medium tooltip wraps.
+     */
+    @Test
+    public void testAMediumTooltipStaysOneLine()
+    {
+        String medium = "Stops the train at the next station it reaches";
+        Font font = UIManager.getFont("ToolTip.font") != null ? UIManager.getFont("ToolTip.font")
+            : new Font(Font.DIALOG, Font.PLAIN, 12);
+        Graphics2D scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        int width = scratch.getFontMetrics(font).stringWidth(medium);
+        scratch.dispose();
+
+        assertTrue(width > TooltipText.TOOLTIP_WIDTH / 3 && width < TooltipText.TOOLTIP_WIDTH * 3 / 4,
+            "precondition: the medium tooltip is " + width + " pixels wide");
+        assertEquals(TooltipText.wrappedIfLong(medium), medium, "a medium tooltip was wrapped");
+        assertEquals(TooltipText.wrapped(medium), "<html>" + medium + "</html>", "a medium tooltip got the full width");
     }
 
     /**

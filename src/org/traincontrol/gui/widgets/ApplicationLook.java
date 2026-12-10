@@ -39,7 +39,7 @@ public final class ApplicationLook
     /** The smallest menu font: the window's main text is 14, and FlatLaf's own menu font is 12 at a scale of 1. */
     public static final int MENU_FONT_MIN = 14;
 
-    /** The UI_SCALE override, else dpi / 96, or 1 with no dpi or where Java 9 scales the window on Windows (FR-236). */
+    /** UI_SCALE, else dpi / 96 (a Mac's points too), or 1 with no dpi or where Java 9 scales on Windows (FR-236). */
     static String uiScaleFor(int dpi, boolean javaScales, boolean windows)
     {
         return !UI_SCALE.isEmpty() ? UI_SCALE
@@ -52,6 +52,9 @@ public final class ApplicationLook
      */
     public static void installLookAndFeel()
     {
+        // A real use, which `.class` is not: builds the popups' Yes/No and OK/Cancel now, in the start-up language.
+        java.util.Objects.requireNonNull(WrappingOptionPaneUI.YES_NO_OPTS);
+
         // Already installed is done: re-installing mid-session would replace the UIManager defaults under open windows.
         if (UIManager.getLookAndFeel() instanceof FlatLightLaf) return;
 
@@ -76,6 +79,7 @@ public final class ApplicationLook
         FlatLightLaf.setup();
         UIManager.put("OptionPaneUI", org.traincontrol.gui.widgets.WrappingOptionPaneUI.class.getName());
         FallbackFonts.install();
+        //FlatIntelliJLaf.setup();
 
         // Also as a UI default: a re-installed look and feel consults this key, not the system properties above.
         UIManager.put("TitlePane.menuBarEmbedded", MENUS_IN_THE_TITLE_BAR);
@@ -143,6 +147,7 @@ public final class ApplicationLook
             {"FileChooser.renameErrorFileExistsText", "swing.fileChooser.renameErrorExists"}
         };
 
+        // Swing has none of its own in Danish, Dutch or Polish.
         for (String[] word : words) UIManager.put(word[0], I18n.t(word[1]));
 
         UIManager.put("OptionPane.okButtonText", I18n.t("ui.ok"));

@@ -1390,7 +1390,7 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Takes the gaps out of a menu built in sections (OB-054), repeated until nothing changes: no divider at either
-     * end or twice in a row, no heading over an empty section.
+     * end or twice in a row, no heading over an empty section; public to be tested on menus the real ones never make.
      */
     public static void tidy(JPopupMenu menu)
     {
@@ -4024,7 +4024,7 @@ public class AutonomyEditorPanel extends JPanel
 
     /**
      * Where a dialog of this size goes, its top left on the screen, so it does not cover the middle of the window with
-     * these screen bounds: up and left of center.
+     * these screen bounds: up and left of center; public so it can be tested without a dialog.
      */
     public static java.awt.Point besideOwner(Rectangle parent, Dimension dialog)
     {

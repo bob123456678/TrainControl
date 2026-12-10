@@ -1729,7 +1729,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             // Digits only (OB-575), ungrouped so 1000 shows; the value set again moves the formatter onto the new document
             javax.swing.JFormattedTextField typed = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
             ((JSpinner.NumberEditor) length.getEditor()).getFormat().setGroupingUsed(false);
-            typed.setDocument(org.traincontrol.gui.util.TypedText.digitsOnlyDocument(null, null));
+            typed.setDocument(TypedText.digitsOnlyDocument(null, null));
             typed.setValue(typed.getValue());
             reversible.setName("autonomy.reversible");
             active.setName("autonomy.active");

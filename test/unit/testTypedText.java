@@ -111,7 +111,7 @@ public class testTypedText
 
     /**
      * A key let go in a number box takes back what is not a digit, or for a hex box not a hex digit or x, and a minus
-     * sign; a box cut to its length keeps its start.
+     * sign.
      *
      * MUTATION: in `validateInt`, leave out the hex letters, and a hex address loses its A to F.
      */
@@ -122,8 +122,20 @@ public class testTypedText
         assertEquals(afterAKey("0x1Fg", e -> TypedText.validateInt(e, true)), "0x1F");
         assertEquals(afterAKey("-12", e -> TypedText.validateInt(e, false)), "12", "a minus sign was kept");
         assertEquals(afterAKey("123", e -> TypedText.validateInt(e, false)), "123", "a number was changed");
+    }
 
-        assertEquals(afterAKey("1234567", e -> TypedText.limitLength(e, 6)), "123456");
+    /**
+     * A key let go in a box with a length cuts it to that length, keeping its start, from one character over on; a text
+     * at the length or shorter is left alone.
+     *
+     * MUTATION: in `limitLength`, cut only past `maxLength + 1`, and a text one over its length is kept.
+     */
+    @Test
+    public void testABoxIsCutToItsLength()
+    {
+        assertEquals(afterAKey("1234567", e -> TypedText.limitLength(e, 6)), "123456", "one over the length was kept");
+        assertEquals(afterAKey("123456789", e -> TypedText.limitLength(e, 6)), "123456");
+        assertEquals(afterAKey("123456", e -> TypedText.limitLength(e, 6)), "123456", "a text at the length was cut");
         assertEquals(afterAKey("12", e -> TypedText.limitLength(e, 6)), "12", "a short text was changed");
     }
 }
