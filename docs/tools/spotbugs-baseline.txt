@@ -161,7 +161,6 @@ BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.Point	setPriority		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.automation.Point	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.base.LayoutDiagramComponent	<init>		2
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.autonomy.JsonExportPanel	<init>		1
-CT_CONSTRUCTOR_THROW	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.locomotive.UsageChart	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.route.RouteEditorWindow	<init>		2
@@ -188,12 +187,12 @@ DM_CONVERT_CASE	org.traincontrol.base.LayoutDiagram	readLayoutIndexPageExtras		1
 DM_CONVERT_CASE	org.traincontrol.base.RouteCommand	parseLine		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomy.ArrivalSidePrompt	arrivedFrom		1
 DM_CONVERT_CASE	org.traincontrol.gui.autonomy.ArrivalSidePrompt	opposite		1
-DM_CONVERT_CASE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	wrapped		1
-DM_CONVERT_CASE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	wrappedIfLong		1
 DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutGrid	<init>		1
 DM_CONVERT_CASE	org.traincontrol.gui.layout.LayoutMenus	exportDiagram		1
 DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab	lambda$customChoices		1
 DM_CONVERT_CASE	org.traincontrol.gui.locomotive.LocomotiveSelector	lambda$filterLocList		1
+DM_CONVERT_CASE	org.traincontrol.gui.util.TooltipText	wrapped		1
+DM_CONVERT_CASE	org.traincontrol.gui.util.TooltipText	wrappedIfLong		1
 DM_CONVERT_CASE	org.traincontrol.marklin.MarklinControlStation	describe		1
 DM_CONVERT_CASE	org.traincontrol.marklin.file.CS2File	parseFileContents		1
 DM_CONVERT_CASE	org.traincontrol.marklin.file.CS2File	parseMags		1
@@ -400,7 +399,6 @@ ICAST_IDIV_CAST_TO_DOUBLE	org.traincontrol.gui.autonomy.AutonomySettingsTab	load
 ICAST_INTEGER_MULTIPLY_CAST_TO_LONG	org.traincontrol.automation.Layout	checkForSlowerLoc		1
 ICAST_INTEGER_MULTIPLY_CAST_TO_LONG	org.traincontrol.automation.Layout	lambda$runLocomotive		1
 ICAST_INTEGER_MULTIPLY_CAST_TO_LONG	org.traincontrol.base.Locomotive	blockUntilMotion		1
-IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	org.traincontrol.gui.widgets.PositionAwareJFrame	<clinit>		1
 IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	org.traincontrol.automationui.TileAnnotation	centreOf		1
 IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	org.traincontrol.automationui.TileAnnotation	trackCentre		1
 IS2_INCONSISTENT_SYNC	org.traincontrol.automation.Layout		defaultLocSpeed	1
@@ -426,13 +424,13 @@ LI_LAZY_INIT_STATIC	org.traincontrol.util.SelfUpdate	letGoOfTheExitLock	exitLock
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.autonomyeditor.StationWindowBase	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.autonomyeditor.StationWindowBase$Choice	<init>		2
-MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.widgets.LoadingSpinner	<init>		1
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.layouteditor.LayoutEditor	<init>		4
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog	<init>		4
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu	<init>		1
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>		4
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.locomotive.UsageChart	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.route.RouteEditorWindow	<init>		2
+MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.widgets.LoadingSpinner	<init>		1
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.gui.widgets.PositionAwareJFrame	<init>		1
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinControlStation	<init>		2
 MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	org.traincontrol.marklin.MarklinRoute	<init>		2
@@ -442,6 +440,8 @@ MS_CANNOT_BE_FINAL	org.traincontrol.marklin.MarklinControlStation		DEBUG_SIMULAT
 MS_EXPOSE_REP	org.traincontrol.base.LayoutDiagram	getUnreadableIndex	unreadableIndex	1
 MS_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog	crop	result	1
 MS_EXPOSE_REP	org.traincontrol.gui.widgets.InfoMark	icon	ICON	1
+MS_MUTABLE_ARRAY	org.traincontrol.gui.widgets.WrappingOptionPaneUI		OK_CANCEL_OPTS	1
+MS_MUTABLE_ARRAY	org.traincontrol.gui.widgets.WrappingOptionPaneUI		YES_NO_OPTS	1
 MS_MUTABLE_COLLECTION_PKGPROTECT	org.traincontrol.util.ImageUtil		RenderingProperties	1
 MS_PKGPROTECT	org.traincontrol.marklin.MarklinLocomotive		COLOR_WHITE	1
 MS_PKGPROTECT	org.traincontrol.marklin.MarklinLocomotive		COLOR_YELLOW	1
