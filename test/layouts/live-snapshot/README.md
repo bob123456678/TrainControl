@@ -187,3 +187,5 @@ not fix it. Name the square.
 - `core.testTheLoaderReadsEveryFileAsBefore`
 - `ui.testTheAutonomyEditorOpensOnItsPage`
 - `ui.testTheRouteSquaresMenu`
+- `ui.testChangeRouteIdTakesTheIdAlong`
+- `ui.testChangeRouteIdPaysWhatItCouldNotWrite`
