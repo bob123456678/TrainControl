@@ -37,8 +37,8 @@ import org.traincontrol.util.Util;
  */
 public final class RouteListPanel
 {
-    /** What the list asks of the main window (FR-259), which also parents the route editor. */
-    public interface Main extends RouteEditorWindow.Main
+    /** What the list asks of the main window (FR-259). */
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         javax.swing.JFileChooser getFileChooser(int type, String extension);

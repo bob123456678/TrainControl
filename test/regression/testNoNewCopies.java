@@ -64,7 +64,7 @@ public class testNoNewCopies
         "LocomotiveIconCropDialog:2 (66)",
         "LocomotiveButtonSlot:1,MarklinAccessory:1,TimetablePath:1 (105)",
         "MarklinSimpleComponent:2 (88)",
-        "NodeAnd:1,NodeOr:1 (82)",
+        "NodeAnd:1,NodeOr:1 (80)",
         "RouteCommand:2 (105)",
         "RowIcons:2 (64)",
         "TileAnnotation:1,TileOverlay:1 (101)",
