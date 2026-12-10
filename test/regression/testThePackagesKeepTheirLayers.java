@@ -13,6 +13,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -226,16 +227,17 @@ public class testThePackagesKeepTheirLayers
 
         src = new Scan();
 
+        List<Path> files;
+
         try (Stream<Path> walk = Files.walk(new File("src").toPath()))
         {
-            List<Path> files = new ArrayList<>();
-
-            walk.filter(p -> p.toString().endsWith(".java")).sorted().forEach(files::add);
-            assertFalse(files.isEmpty(), "no .java file under src: run from the project folder");
-
-            for (Path file : files)
-                src.file(file.toString().replace('\\', '/'), new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+            files = walk.filter(p -> p.toString().endsWith(".java")).collect(Collectors.toList());
         }
+
+        assertFalse(files.isEmpty(), "no .java file under src: run from the project folder");
+
+        for (Path file : files)
+            src.file(file.toString().replace('\\', '/'), new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
 
         return src;
     }
