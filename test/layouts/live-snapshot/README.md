@@ -190,4 +190,3 @@ not fix it. Name the square.
 - `ui.testChangeRouteIdTakesTheIdAlong`
 - `ui.testChangeRouteIdPaysWhatItCouldNotWrite`
 - `ui.testAClosedWindowAndItsStationLetGo`
-- `regression.testTheFeaturesHoldTheirWindow`

@@ -251,8 +251,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LocomotiveKeyboardPages.Keyboard, ManualSync.Main,
     LocomotiveSettingsWindow.Main, LocomotiveFunctionsTab.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
-    RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main,
-    LogExport.Main, AccessoryCountsExport.Main
+    TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main, LogExport.Main, AccessoryCountsExport.Main
 {
     // External resources
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
@@ -1941,7 +1940,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.routesMenu;
     }
 
-    JTabbedPane keyboardTab()
+    public JTabbedPane keyboardTab()
     {
         return this.KeyboardTab;
     }

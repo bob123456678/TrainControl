@@ -6,7 +6,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
@@ -21,29 +20,6 @@ import support.Reflect;
  */
 public class testTheFeaturesHoldTheirWindow
 {
-    private interface Claim
-    {
-        void check(TrainControlUI ui) throws Exception;
-    }
-
-    private static void inAWindow(Claim claim) throws Exception
-    {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        try
-        {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            claim.check(sandboxed.hold(testTheImportDoorReadsAnOldFile.openTheWindow()));
-        }
-        finally
-        {
-            sandboxed.close();
-        }
-    }
-
     /**
      * Every control the route list holds is the window's control of the same name, so a stray one cannot gray, select
      * or fill the wrong thing.
@@ -53,7 +29,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheRouteListHoldsTheWindowsOwnControls() throws Exception
     {
-        inAWindow(ui ->
+        testTheLogIsStampedAndExports.inAWindow(ui ->
         {
             Object controls = Reflect.get(RouteListPanel.class, ui.routeListPanel, "controls");
             int checked = 0;
@@ -86,7 +62,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheBackupAndTheUpdateHoldTheirMenuItems() throws Exception
     {
-        inAWindow(ui ->
+        testTheLogIsStampedAndExports.inAWindow(ui ->
         {
             Object backup = Reflect.get(TrainControlUI.class, ui, "backupAction");
             Object update = Reflect.get(TrainControlUI.class, ui, "updateFlow");
@@ -112,7 +88,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheRouteEditorOpensThroughTheWindow() throws Exception
     {
-        inAWindow(ui ->
+        testTheLogIsStampedAndExports.inAWindow(ui ->
         {
             ui.routeListPanel.addRoute();
 
