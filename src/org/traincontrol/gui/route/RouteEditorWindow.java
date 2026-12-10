@@ -90,12 +90,13 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** What the editor asks of the main window (FR-259). */
-    public interface Main extends RouteContextMenu.Main
+    public interface Main
     {
         org.traincontrol.model.ViewListener getModel();
         void repaintLayout();
         int syncAfterAnEdit();
         DiagramHighlights diagramHighlights();
+        RouteListPanel routeListPanel();
         java.awt.Frame frame();
         boolean isAlwaysOnTop();
     }

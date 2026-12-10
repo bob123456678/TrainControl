@@ -21,8 +21,8 @@ import java.util.TreeMap;
  * and `main` prints the numbers dupscan prints so the two can be compared).
  *
  * A token is a keyword, a punctuation mark, or `I` for any name and `L` for any literal, so a copy with other names and
- * numbers is still a copy.  Comments, the NetBeans generated regions, import and package lines and generic arguments do
- * not count, and a qualified name is one name.  Copies that overlap are one group; a group is named by the classes that
+ * numbers is still a copy.  Comments, the NetBeans generated regions, import and package lines, a type's extends and
+ * implements names and generic arguments do not count, and a qualified name is one name.  Copies that overlap are one group; a group is named by the classes that
  * hold its copies, never by path, so a class moving to another package is the same group.  Files are taken in the
  * order of their class names for the same reason (overlapping copies merge in file order).
  */
@@ -38,6 +38,9 @@ public final class CopyScan
         + "final finally float for goto if implements import instanceof int interface long native new package private "
         + "protected public return short static strictfp super switch synchronized this throw throws transient try void "
         + "volatile while true false null").split(" ")));
+
+    /** The keywords that open a type's header, whose extends and implements names do not count. */
+    private static final Set<String> TYPE = new HashSet<>(Arrays.asList("class", "interface", "enum"));
 
     private static final Set<String> TYPE_ARGUMENT = new HashSet<>(Arrays.asList(
         "I", ".", ",", "?", "extends", "super", "[", "]", "<", ">", "&"));
@@ -509,6 +512,8 @@ public final class CopyScan
         List<String> ts = new ArrayList<>();
         List<Integer> ls = new ArrayList<>();
 
+        boolean header = false;
+
         for (int i = 0; i < raw.size(); i++)
         {
             String t = raw.get(i);
@@ -520,6 +525,16 @@ public final class CopyScan
 
                 continue;
             }
+
+            if (header && (t.equals("extends") || t.equals("implements")))
+            {
+                while (i + 1 < raw.size() && !raw.get(i + 1).equals("{")) i++;
+
+                continue;
+            }
+
+            if (t.equals("{")) header = false;
+            else if (TYPE.contains(t) && (i == 0 || !raw.get(i - 1).equals("."))) header = true;
 
             ts.add(t);
             ls.add(rawLines.get(i));
