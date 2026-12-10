@@ -1,9 +1,9 @@
 package org.traincontrol.marklin;
 
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.layout.LayoutLabel;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -35,7 +35,7 @@ public class MarklinRoute extends Route
     // ConcurrentHashMap-backed set: addTile is called from the EDT as track diagram windows open,
     // while updateTiles iterates and prunes from a Central Station message thread.  A plain HashSet
     // threw ConcurrentModificationException there, silently killing the thread mid-refresh.
-    private final Set<LayoutLabel> tiles;
+    private final Set<DeviceTile> tiles;
     
     // Extra delay between route commands
     // Floor under any delay a command carries; public so the editor can raise a smaller typed value to it.
@@ -243,10 +243,10 @@ public class MarklinRoute extends Route
      */
     public void updateTiles()
     {        
-        Iterator<LayoutLabel> i = this.tiles.iterator();
+        Iterator<DeviceTile> i = this.tiles.iterator();
         while (i.hasNext())
         {
-            LayoutLabel nxtTile = i.next();
+            DeviceTile nxtTile = i.next();
             nxtTile.updateImage(false);
 
             if (!nxtTile.isParentVisible())
@@ -260,12 +260,10 @@ public class MarklinRoute extends Route
      * Adds a UI tile to be updated whenever a CS2 event fires
      */
     @Override
-    public void addTile(LayoutLabel l)//, boolean dynamic)
+    public void addTile(DeviceTile l)//, boolean dynamic)
     {   
-        // The labels this one replaces go now; nothing else can drop them on the main window
-        // (LayoutLabel.forgetReplaced).
-        LayoutLabel.forgetReplaced(this.tiles, l);
-
+        // The tiles this one replaces go now; nothing else can drop them on the main window.
+        DeviceTile.forgetReplaced(this.tiles, l);
         this.tiles.add(l);
     }
     

@@ -1,7 +1,7 @@
 package core;
 
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
-import org.traincontrol.gui.layout.LayoutLabel;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 
@@ -37,7 +37,7 @@ public class testFeedback
         }
 
         @Override
-        public void addTile(LayoutLabel l)
+        public void addTile(DeviceTile l)
         {
         }
 

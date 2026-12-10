@@ -19,6 +19,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
@@ -283,7 +284,7 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
             }
 
             @Override
-            public void addTile(LayoutLabel l)
+            public void addTile(DeviceTile l)
             {
             }
         };

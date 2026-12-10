@@ -4,7 +4,6 @@ import java.util.LinkedList;
 import java.util.List;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -331,9 +330,8 @@ abstract public class Route
         {
             // TODO rc should maintain the accessory type
 
-            // Asked without registering: getAccessoryState creates a switch on a miss, and conditions are evaluated on
-            // a timer while a route waits, so one typo made a permanent accessory.  An absent accessory reads as not
-            // switched.
+            // Not getAccessoryState, which creates a switch on a miss: conditions are asked on a timer, so a typo would
+            // stay as an accessory.  One absent reads as not switched.
             return control.getAccessoryStateIfPresent(rc.getAddress(), rc.getProtocol())
                 == rc.getSetting();
         }
@@ -409,5 +407,5 @@ abstract public class Route
     abstract public boolean hasS88();
     
     abstract public void execRoute(boolean auto);
-    abstract public void addTile(LayoutLabel l);
+    abstract public void addTile(DeviceTile l);
 }
