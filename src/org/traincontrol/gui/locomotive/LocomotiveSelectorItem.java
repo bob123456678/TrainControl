@@ -17,7 +17,6 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
 {    
     // Do we load any images?
     public static final boolean LOAD_IMAGES = true;
-
     private final Locomotive loc;
     private final LocomotiveSelector selector;
     private static final Font NAME_FONT =
