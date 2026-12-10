@@ -67,6 +67,9 @@ public class testRecroppingALocomotiveIcon
     private static File folder;
     private static File photograph;
 
+    /** The icon folder when this class makes it, removed after it: a later class may need the name free (OB-592). */
+    private static File iconsMade;
+
     /** The crops of this locomotive that exist before a claim, so that the claim's own can be told from them. */
     private List<String> before;
 
@@ -76,6 +79,8 @@ public class testRecroppingALocomotiveIcon
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the crop mark is on a window");
 
         sandbox = support.LayoutSandbox.open();
+
+        if (!Util.locIconFolder().exists()) iconsMade = Util.locIconFolder();
 
         model = support.TestStation.simulatedWithWindowInDebug();
 
@@ -139,6 +144,8 @@ public class testRecroppingALocomotiveIcon
 
                 folder.delete();
             }
+
+            Util.deleteTree(iconsMade, 0);
 
             if (sandbox != null) sandbox.close();
         }

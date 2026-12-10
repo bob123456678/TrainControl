@@ -1130,18 +1130,20 @@ public class testRestoreFromBackup
     @Test(timeOut = 180000)
     public void testARestoreThatStopsHalfwayNamesTheBackupItKept() throws Exception
     {
-        File archive = backUp();
+        File blocker = Util.locIconFolder().getAbsoluteFile();
+        File aside = new File(blocker.getPath() + "-aside");
 
-        Map<String, byte[]> entries = entriesOf(archive);
-
-        entries.put(Util.LOC_ICON_FOLDER + "/sub/crop.png", new byte[] {1});
+        // An icon folder another class left is moved aside until the end, so its name is free for the blocker (OB-592)
+        if (blocker.exists()) Files.move(blocker.toPath(), aside.toPath());
 
         Path folder = Files.createTempDirectory("tc-restore-halfway");
 
-        File blocker = Util.locIconFolder().getAbsoluteFile();
-
         try
         {
+            Map<String, byte[]> entries = entriesOf(backUp());
+
+            entries.put(Util.LOC_ICON_FOLDER + "/sub/crop.png", new byte[] {1});
+
             File zip = new File(folder.toFile(), "halfway.zip");
 
             writeZip(zip, entries);
@@ -1165,6 +1167,8 @@ public class testRestoreFromBackup
         finally
         {
             Files.deleteIfExists(blocker.toPath());
+
+            if (aside.exists()) Files.move(aside.toPath(), blocker.toPath());
 
             Util.deleteTree(folder.toFile(), 0);
         }
