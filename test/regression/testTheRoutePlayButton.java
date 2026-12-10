@@ -178,7 +178,7 @@ public class testTheRoutePlayButton
      * A running route's button is grayed, refuses the click, and shows no hand (MT-217): what it LOOKS like, what the
      * click DOES and what the cursor PROMISES must agree, or the same route could be started twice.
      *
-     * MUTATION: delete any one of the `isRouteExecuting(...)` guards and this fails.
+     * MUTATION: delete any one of the four running-route guards and this fails.
      */
     @Test
     public void testARunningRouteIsShownAndTreatedAsDisabled() throws Exception
@@ -186,7 +186,8 @@ public class testTheRoutePlayButton
         // Over the whole program's code, comments blanked.
         String code = SourceOf.allCode();
 
-        int checks = SourceOf.occurrences("isRouteExecuting(") - SourceOf.occurrences("boolean isRouteExecuting(");
+        int checks = SourceOf.occurrences("isRouteExecuting(") - SourceOf.occurrences("boolean isRouteExecuting(")
+            + SourceOf.occurrences("routesExecuting.contains(route)");
 
         assertEquals(checks, 4,
             "the running-route check appears " + checks

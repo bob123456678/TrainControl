@@ -131,7 +131,7 @@ public final class RouteListPanel
         // The same answer at all three doors (the OB-057/OB-090 shape).  A debounce, not a lock: `execRoute` returns
         // once it has spawned the route thread, so the name is cleared 600 ms later.  Logged rather than silent: the
         // operator confirmed a dialog and is owed a reason.
-        if (route != null && isRouteExecuting(route))
+        if (route != null && this.routesExecuting.contains(route))
         {
             this.ui.getModel().log(I18n.f("route.ui.infoAlreadyRunning", route));
 

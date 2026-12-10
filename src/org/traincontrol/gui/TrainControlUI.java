@@ -251,7 +251,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main
 {
-    
     // External resources
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
     public static final String RESOURCE_PATH = "resources/";
