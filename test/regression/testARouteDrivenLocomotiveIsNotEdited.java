@@ -170,12 +170,13 @@ public class testARouteDrivenLocomotiveIsNotEdited
 
             final Class<?> listenerClass = Class.forName("org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu");
 
-            final Object listener = listenerClass.getConstructor(TrainControlUI.class, javax.swing.JButton.class)
-                .newInstance(window, button);
+            final Class<?> main = Class.forName("org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu$Main");
+
+            final Object listener = listenerClass.getConstructor(main, javax.swing.JButton.class).newInstance(window, button);
 
             final java.lang.reflect.Constructor<?> make = Class.forName(
                 "org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu$RightClickMenu").getDeclaredConstructor(listenerClass,
-                TrainControlUI.class);
+                main);
 
             make.setAccessible(true);
 
