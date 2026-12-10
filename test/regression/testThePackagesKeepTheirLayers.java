@@ -3,7 +3,6 @@ package regression;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -13,29 +12,29 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.SourceOf;
 
 /**
  * The packages keep their layers (FR-339): each package of `src/` sits on a layer of `LAYERS` and may use only the
- * layers below it; a class always may use its own package, and the entry (the default package) everything.  The scan
- * reads every `.java` file of `src/` with its comments, strings and chars stripped.  An edge is a token
- * `org.traincontrol.<package>.<Class>` (an import, an import static or a qualified name in code), from the file's
- * top-level class to the first capitalized segment; simple names are not resolved, since without an import they can
- * only reach their own package.
+ * layers below it; a class always may use its own package, and the entry (the default package) everything else.  The
+ * scan reads every `.java` file of `src/` with its comments, strings and chars blanked.  An edge is a token
+ * `org.traincontrol.<package>.<Class>` (an import, an import static or a qualified name in code, spaces and line breaks
+ * between its segments allowed), from the file's top-level class to the first capitalized segment; simple names are not
+ * resolved, since without an import they can only reach their own package.
  *
- * `BASELINE` holds the forbidden edges that exist today, `from -> to` without the `org.traincontrol.` prefix.  Any
- * other forbidden edge fails, and so does a line that no longer occurs, so every fix lowers the baseline in its own
+ * `BASELINE` holds the forbidden edges that exist today, sorted, `from -> to` without the `org.traincontrol.` prefix.
+ * Any other forbidden edge fails, and so does a line that no longer occurs, so every fix lowers the baseline in its own
  * commit.  Its `pin windowNamedOutsideGui N` line is the number of classes outside `gui` whose text names
- * TrainControlUI, held exactly; an `allowed from -> to   (reason)` line is an edge kept on purpose, and fails once gone.
+ * TrainControlUI, held exactly; an `allowed from -> to   (reason)` line is an edge kept on purpose, and fails once
+ * gone.
  */
 public class testThePackagesKeepTheirLayers
 {
     private static final String BASELINE = "test/regression/layers.baseline";
 
-    /** Layer 1 (the model, and the API samples nothing else may use) up to layer 6 (the window). */
+    /** Layer 1 (the model) up to layer 6 (the window); `examples` is on layer 1, but no package may use the samples. */
     private static final String[] LAYERS = {
         "automation automationui base base.udp marklin marklin.file marklin.udp model util resources examples",
         "gui.util",
@@ -56,9 +55,13 @@ public class testThePackagesKeepTheirLayers
 
     private static final List<String> EDITOR_USES = Arrays.asList("gui.autonomy", "gui.layouteditor");
 
-    private static final Pattern TOKEN = Pattern.compile("\\borg\\.traincontrol((?:\\.[a-z]\\w*)*)\\.([A-Z]\\w*)");
+    private static final Pattern TOKEN = Pattern.compile(
+        "\\borg\\s*\\.\\s*traincontrol((?:\\s*\\.\\s*[a-z]\\w*)*)\\s*\\.\\s*([A-Z]\\w*)");
 
-    private static final Pattern WILDCARD = Pattern.compile("\\bimport\\s+org\\.traincontrol(?:\\.[a-z]\\w*)*\\.\\*");
+    private static final Pattern WILDCARD = Pattern.compile(
+        "\\bimport\\s+org\\s*\\.\\s*traincontrol(?:\\s*\\.\\s*[a-z]\\w*)*\\s*\\.\\s*\\*");
+
+    private static final Pattern LITERAL = Pattern.compile("\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'");
 
     private static final Pattern WINDOW = Pattern.compile("\\bTrainControlUI\\b");
 
@@ -157,29 +160,33 @@ public class testThePackagesKeepTheirLayers
     }
 
     /**
-     * The scan itself, on a fixture: comments, strings and chars are stripped (an escaped quote and a quote char
-     * included), an import static and a qualified name in a nested class count from the file's class, and an allowed
-     * import does not count.
+     * The scan itself, on a fixture: comments, strings and chars are blanked (an escaped quote and a quote char
+     * included), an import static and a qualified name in a nested class count from the file's class, spaces, a comment
+     * and a line break between a name's segments do not hide it, and an allowed import does not count.
      *
-     * MUTATION: stop `strip` skipping an escaped character in a literal, or make `Scan.file` name the edge after the
-     * token's last capitalized segment, and this fails.
+     * MUTATION: stop `LITERAL` skipping an escaped character, take the `\s*` out of `TOKEN`, or make `Scan.file` name
+     * the edge after the token's last capitalized segment, and this fails.
      */
     @Test
     public void testTheScanReadsOnlyCode()
     {
         Scan fixture = new Scan();
 
-        fixture.file("src/org/traincontrol/gui/widgets/Fixture.java", "package org.traincontrol.gui.widgets;\n"
+        fixture.file("src/org/traincontrol/gui/widgets/Fixture.java", SourceOf.withoutComments(
+            "package org.traincontrol.gui.widgets;\n"
             + "import org.traincontrol.gui.util.TooltipText;\n"
             + "import static org.traincontrol.gui.TrainControlUI.KeyShortcuts.go;\n"
+            + "import org . traincontrol . gui . app . /* a */ AppMain;\n"
             + "/* org.traincontrol.gui.app.InComment */ // org.traincontrol.gui.app.InLineComment\n"
             + "class Fixture\n{\n    char quote = '\"';\n    String s = \"a\\\" org.traincontrol.gui.app.InString\";\n"
-            + "    class Inner\n    {\n        Object o = org.traincontrol.gui.route.RouteTable.Row.KEY;\n    }\n}\n");
+            + "    class Inner\n    {\n        Object o = org.traincontrol.gui.route\n"
+            + "            .RouteTable.Row.KEY;\n    }\n}\n"));
 
         assertEquals(fixture.edges.keySet(), new TreeSet<>(Arrays.asList("gui.widgets.Fixture -> gui.TrainControlUI",
-            "gui.widgets.Fixture -> gui.route.RouteTable")), "the fixture's forbidden edges");
+            "gui.widgets.Fixture -> gui.app.AppMain", "gui.widgets.Fixture -> gui.route.RouteTable")),
+            "the fixture's forbidden edges");
         assertEquals(fixture.edges.get("gui.widgets.Fixture -> gui.route.RouteTable"), "src/org/traincontrol/gui/"
-            + "widgets/Fixture.java:11: org.traincontrol.gui.route.RouteTable (gui.widgets may use only gui.util and the "
+            + "widgets/Fixture.java:12: org.traincontrol.gui.route.RouteTable (gui.widgets may use only gui.util and the "
             + "model)");
         assertEquals(fixture.windowNamers, new TreeSet<>(Arrays.asList("gui.widgets.Fixture")));
         assertTrue(fixture.unlisted.isEmpty() && fixture.wildcards.isEmpty(), fixture.unlisted + " " + fixture.wildcards);
@@ -194,6 +201,7 @@ public class testThePackagesKeepTheirLayers
     private Baseline readBaseline() throws Exception
     {
         Baseline baseline = new Baseline();
+        String last = "";
 
         for (String line : Files.readAllLines(new File(BASELINE).toPath(), StandardCharsets.UTF_8))
         {
@@ -213,31 +221,26 @@ public class testThePackagesKeepTheirLayers
             else
             {
                 assertTrue(EDGE_LINE.matcher(line).matches(), BASELINE + " has a malformed line: " + line);
-                assertTrue(baseline.edges.add(line), BASELINE + " holds a line twice: " + line);
+                assertTrue(line.compareTo(last) > 0, BASELINE + " is out of order or holds a line twice at: " + line);
+                baseline.edges.add(line);
+                last = line;
             }
         }
+
+        for (String line : baseline.allowed)
+            assertFalse(baseline.edges.contains(line), BASELINE + " holds an allowed edge as an edge line too: " + line);
 
         assertTrue(baseline.pin >= 0, BASELINE + " has no '" + PIN + "N' line");
         return baseline;
     }
 
-    private Scan scan() throws Exception
+    private Scan scan()
     {
         if (src != null) return src;
 
         src = new Scan();
 
-        List<Path> files;
-
-        try (Stream<Path> walk = Files.walk(new File("src").toPath()))
-        {
-            files = walk.filter(p -> p.toString().endsWith(".java")).collect(Collectors.toList());
-        }
-
-        assertFalse(files.isEmpty(), "no .java file under src: run from the project folder");
-
-        for (Path file : files)
-            src.file(file.toString().replace('\\', '/'), new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+        for (Map.Entry<String, String> file : SourceOf.code().entrySet()) src.file(file.getKey(), file.getValue());
 
         return src;
     }
@@ -249,33 +252,44 @@ public class testThePackagesKeepTheirLayers
         final List<String> unlisted = new ArrayList<>(), wildcards = new ArrayList<>();
         final Set<String> windowNamers = new TreeSet<>();
 
-        /** One file of `src/`, at `path`. */
-        void file(String path, String source)
+        /** One file of `src/`, at `path`, its comments already blanked (`SourceOf.code()`). */
+        void file(String path, String code)
         {
             String dir = path.substring("src/".length(), path.lastIndexOf('/') + 1).replace('/', '.');
             String pkg = shortName(dir.isEmpty() ? "" : dir.substring(0, dir.length() - 1));
             String from = (pkg.isEmpty() ? "" : pkg + ".") + path.substring(path.lastIndexOf('/') + 1, path.length() - 5);
-            String text = strip(source);
+            String text = LITERAL.matcher(code).replaceAll("\"\"");
 
             if (!pkg.isEmpty() && layer(pkg) == 0) unlisted.add(path + ": " + pkg);
             if (!pkg.equals("gui") && WINDOW.matcher(text).find()) windowNamers.add(from);
 
             Matcher wildcard = WILDCARD.matcher(text);
 
-            while (wildcard.find()) wildcards.add(path + ":" + lineOf(text, wildcard.start()) + ": " + wildcard.group());
+            while (wildcard.find())
+            {
+                String name = squeeze(wildcard.group().substring("import".length()));
+
+                wildcards.add(path + ":" + lineOf(text, wildcard.start()) + ": import " + name);
+            }
 
             Matcher token = TOKEN.matcher(text);
 
             while (token.find())
             {
-                String to = token.group(1).isEmpty() ? "org.traincontrol" : token.group(1).substring(1);
-                String where = path + ":" + lineOf(text, token.start()) + ": " + token.group();
+                String to = token.group(1).isEmpty() ? "org.traincontrol" : squeeze(token.group(1)).substring(1);
+                String where = path + ":" + lineOf(text, token.start()) + ": " + squeeze(token.group());
 
                 if (layer(to) == 0) unlisted.add(where + ": " + to);
                 else if (layer(pkg) > 0 && !allowed(pkg, to))
                     edges.putIfAbsent(from + " -> " + to + "." + token.group(2), where + " (" + rule(pkg) + ")");
             }
         }
+    }
+
+    /** A qualified name without the spaces and line breaks between its segments. */
+    private static String squeeze(String name)
+    {
+        return name.replaceAll("\\s", "");
     }
 
     private static String shortName(String pkg)
@@ -296,12 +310,13 @@ public class testThePackagesKeepTheirLayers
 
     private static boolean allowed(String from, String to)
     {
-        if (from.isEmpty() || from.equals(to)) return true;
+        if (from.equals(to)) return true;
+        if (to.equals("examples")) return false;
+        if (from.isEmpty()) return true;
 
         int f = layer(from), t = layer(to);
 
         if (f == FEATURE && t == FEATURE) return from.equals(EDITOR) && EDITOR_USES.contains(to);
-        if (to.equals("examples")) return false;
         return t < f || f == MODEL && t == MODEL;
     }
 
@@ -320,47 +335,5 @@ public class testThePackagesKeepTheirLayers
         for (int i = 0; i < at; i++) if (text.charAt(i) == '\n') line++;
 
         return line;
-    }
-
-    /** The source with comments, string literals and char literals blanked; line breaks are kept, for line numbers. */
-    private static String strip(String source)
-    {
-        StringBuilder out = new StringBuilder(source.length());
-        int i = 0, n = source.length();
-
-        while (i < n)
-        {
-            char c = source.charAt(i);
-
-            if (source.startsWith("//", i))
-            {
-                int end = source.indexOf('\n', i);
-                i = end < 0 ? n : end;
-            }
-            else if (source.startsWith("/*", i))
-            {
-                int end = source.indexOf("*/", i + 2);
-                int stop = end < 0 ? n : end + 2;
-
-                out.append(' ');
-                for (; i < stop; i++) if (source.charAt(i) == '\n') out.append('\n');
-            }
-            else if (c == '"' || c == '\'')
-            {
-                int j = i + 1;
-
-                while (j < n && source.charAt(j) != c && source.charAt(j) != '\n') j += source.charAt(j) == '\\' ? 2 : 1;
-
-                out.append(c).append(c);
-                i = Math.min(j + 1, n);
-            }
-            else
-            {
-                out.append(c);
-                i++;
-            }
-        }
-
-        return out.toString();
     }
 }
