@@ -10,7 +10,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.Util;
 
@@ -52,6 +52,22 @@ public class testPreference
                 || each.fallback instanceof String, each + "'s default is a " + each.fallback.getClass());
             assertFalse(each.reason.trim().isEmpty(), each + " gives no reason for its default");
         }
+    }
+
+    /**
+     * The settings live in the windows' node, /org/traincontrol/gui, where every release stored them, or in a test
+     * run's own copy of it.
+     *
+     * MUTATION: build `Preference.node()` with `Util.preferencesFor(Preference.class)`, and this fails.
+     */
+    @Test
+    public void testTheSettingsStayInTheWindowsNode()
+    {
+        String run = System.getProperty(Util.PREFERENCES_PROPERTY);
+        String root = run == null || run.trim().isEmpty() ? "" : "/" + Util.ISOLATED_PREFERENCES_ROOT + "/" + run.trim();
+
+        assertEquals(Preference.node().absolutePath(), root + "/org/traincontrol/gui", "the settings moved to another"
+            + " node, so every choice a user stored is lost");
     }
 
     /**

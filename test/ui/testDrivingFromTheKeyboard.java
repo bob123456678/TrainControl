@@ -26,7 +26,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.accessory.AccessoryKeyboard;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinAccessory;

@@ -20,7 +20,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;

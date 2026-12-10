@@ -78,7 +78,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;

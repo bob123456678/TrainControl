@@ -315,7 +315,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         final java.util.prefs.Preferences prefs =
             TrainControlUI.getPrefs();
 
-        final boolean was = org.traincontrol.gui.Preference.INACTIVE_LABELS.flag();
+        final boolean was = org.traincontrol.util.Preference.INACTIVE_LABELS.flag();
 
         prefs.putBoolean(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, false);
 

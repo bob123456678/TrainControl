@@ -23,8 +23,11 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.util.Preference;
 import org.traincontrol.model.ViewListener;
+import support.Reflect;
 import support.SourceOf;
 
 /**
@@ -87,7 +90,7 @@ public class testTheDefaultsAgree
             String code = SourceOf.withoutComments(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
             String owner = file.toString().replace('\\', '/').replaceAll("^src/|\\.java$", "").replace('/', '.');
 
-            List<String> receivers = new ArrayList<>(Collections.singletonList("getPrefs()"));
+            List<String> receivers = new ArrayList<>(java.util.Arrays.asList("getPrefs()", "node()"));
 
             for (Matcher d = DECLARED.matcher(code); d.find(); ) receivers.add(d.group(1));
 
@@ -180,6 +183,31 @@ public class testTheDefaultsAgree
 
         assertTrue(checked >= 10, "only " + checked + " checkboxes are set from Preference, so this says little");
         assertTrue(wrong.isEmpty(), "ticked in the GUI builder other than their default: " + wrong);
+    }
+
+    /**
+     * The autonomy editor's caption default, written as a number in `Preference` (util cannot name the editor), is still
+     * Station Names.
+     *
+     * MUTATION: set `AutonomyEditorPanel.CAPTIONS_STATIONS` to 2, and this fails.
+     */
+    @Test
+    public void testTheEditorsCaptionDefaultIsStationNames()
+    {
+        assertEquals(Preference.EDITOR_CAPTIONS.fallback, AutonomyEditorPanel.CAPTIONS_STATIONS, "the editor's captions"
+            + " start on another mode than Station Names");
+    }
+
+    /**
+     * The main diagram's square size default, written as a number in `Preference`, is still the window's Small size.
+     *
+     * MUTATION: set `TrainControlUI.SMALL_TILE_SIZE` to 31, and this fails.
+     */
+    @Test
+    public void testTheDiagramStartsAtTheSmallSquare() throws Exception
+    {
+        assertEquals(Preference.DIAGRAM_SQUARE_SIZE.fallback, Reflect.get(TrainControlUI.class, null, "SMALL_TILE_SIZE"),
+            "the main diagram starts at another square size than Small");
     }
 
     /**

@@ -805,7 +805,7 @@ public class testStationSettingsWindow
         TileKey square = aStation();
         List<java.util.function.Supplier<Runnable>> doors = doorsIntoTheEditor(square);
         final java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
-        String opensAutonomy = org.traincontrol.gui.Preference.EDIT_OPENS_AUTONOMY.key;
+        String opensAutonomy = org.traincontrol.util.Preference.EDIT_OPENS_AUTONOMY.key;
         boolean had = TrainControlUI.getPrefs().getBoolean(opensAutonomy, false);
 
         // Edit opens the autonomy editor here: the track editor's Cancel loads a new setup under the class's session

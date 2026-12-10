@@ -28,19 +28,19 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     /**
      * Gives this class its own preference node, so nothing it writes can reach the operator: a TrainControl started
      * DURING a battery run read the key from TrainControlUI's node and stored it into the operator's live
-     * configuration.  So the field is swapped, not the value: `prefs` is private static final, so it is written through
-     * Reflect.setStatic; if that stops working this asserts rather than falling back (a guard that silently stops
-     * guarding is worse).
+     * configuration.  So the field is swapped, not the value: `Preference.NODE` is private static final, so it is
+     * written through Reflect.setStatic; if that stops working this asserts rather than falling back (a guard that
+     * silently stops guarding is worse).
      */
     @BeforeClass
     public void useOurOwnPreferences() throws Exception
     {
-        realPrefs = (java.util.prefs.Preferences) Reflect.get(org.traincontrol.gui.TrainControlUI.class, null, "prefs");
+        realPrefs = (java.util.prefs.Preferences) Reflect.get(org.traincontrol.util.Preference.class, null, "NODE");
 
         ourPrefs = java.util.prefs.Preferences.userRoot()
             .node("org/traincontrol/test/routingChoice");
 
-        Reflect.setStatic(org.traincontrol.gui.TrainControlUI.class, "prefs", ourPrefs);
+        Reflect.setStatic(org.traincontrol.util.Preference.class, "NODE", ourPrefs);
 
         assertSame(org.traincontrol.gui.TrainControlUI.getPrefs(), ourPrefs,
             "the preference node could not be swapped, so this class would write the operator's own "
@@ -53,7 +53,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @AfterClass(alwaysRun = true)
     public void giveThePreferencesBack() throws Exception
     {
-        if (realPrefs != null) Reflect.setStatic(org.traincontrol.gui.TrainControlUI.class, "prefs", realPrefs);
+        if (realPrefs != null) Reflect.setStatic(org.traincontrol.util.Preference.class, "NODE", realPrefs);
 
         // Emptied, not removed: compiled code may still read the swapped-in node as a constant (the field is final) and
         // a window's queued events read it after this method, so removing it made them throw "Node has been removed" on

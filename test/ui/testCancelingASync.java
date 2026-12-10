@@ -897,7 +897,7 @@ public class testCancelingASync
             }
 
             return "on " + ((javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui, "KeyboardTab")).getSelectedIndex()
-                + " " + org.traincontrol.gui.Preference.LAYOUT_FOLDER.text() + " " + rig.model.getLayoutList() + " listed "
+                + " " + org.traincontrol.util.Preference.LAYOUT_FOLDER.text() + " " + rig.model.getLayoutList() + " listed "
                 + listed + " windows " + windows + " tab "
                 + ((javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui, "KeyboardTab")).isEnabledAt(1);
         });

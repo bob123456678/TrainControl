@@ -9,9 +9,8 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import org.traincontrol.gui.Preference;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 
 /**
  * Frame that remembers where it was located using Preferences
@@ -33,8 +32,7 @@ public class PositionAwareJFrame extends JFrame
     public static boolean remembersWindowLocations() { return Preference.REMEMBER_WINDOW_LOCATIONS.flag(); }
 
     // Preferences store - can be changed
-    // TODO - could be replaced and de-coupled by an abstract method call
-    private final Preferences prefs = TrainControlUI.getPrefs();
+    private final Preferences prefs = Preference.node();
     
     // The key saved positions are kept under, and the index that tells windows of one class apart
     private final String thisWindowName;

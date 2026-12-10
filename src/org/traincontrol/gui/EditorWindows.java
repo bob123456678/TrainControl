@@ -8,6 +8,7 @@ import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Frame;
 import java.util.List;

@@ -15,7 +15,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.HoverTooltips;
-import org.traincontrol.gui.Preference;
+import org.traincontrol.util.Preference;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
