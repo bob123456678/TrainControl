@@ -53,6 +53,7 @@ public final class ReturnHomeController extends SettledQuestion
 
     /** Its own thread: `AutonomyRenderer` sleeps before every route repaint and would delay this answer. */
     private final ExecutorService ReturnHomeTriageRenderer = CoalescedWorker.daemon("ReturnHomeTriageRenderer");
+
     /** What Return Home asks of the main window; its widgets it reads there itself (FR-259). */
     public interface Main
     {

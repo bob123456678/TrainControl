@@ -12,8 +12,8 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.net.URI;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,8 +53,10 @@ public final class LocomotiveIconActions
     }
     private final TrainControlUI ui;
 
+    // Width of locomotive images
     public static final Integer LOC_ICON_WIDTH = 296;
 
+    // Max height of locomotive images
     public static final Integer LOC_ICON_HEIGHT = 114;
 
     /** Names a crop's note (FR-032); not a picture extension, or the note would list as an image. */
@@ -302,9 +304,7 @@ public final class LocomotiveIconActions
 
             crop.setToolTipText(I18n.t("loc.ui.tooltip.cropCheckbox"));
 
-            // Under the file name, not in the accessory panel.  SOUTH, and the constraint is the whole of it: a
-            // JFileChooser's BorderLayout CENTER holds the entire browser, so `fc.add(row)` with no constraint replaced
-            // it.
+            // SOUTH, under the file name: the chooser's CENTER is the whole browser, and a bare `fc.add(row)` replaced it
             JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             row.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 2));
             row.add(crop);

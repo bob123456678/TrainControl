@@ -40,7 +40,8 @@ public final class UpdateFlow
     public static long LATEST_DOWNLOAD_SIZE = -1;
     public static String LATEST_DOWNLOAD_DIGEST = null;
 
-    // Download & Update from its question to the exit (FR-125), armed by `closeForTheUpdate`, taken by `WindowClosed`.
+    // Download & Update from its question to the exit (FR-125): armed by `closeForTheUpdate`, disarmed whatever the
+    // exit does, taken by `WindowClosed`.
     public final SelfUpdate.HandOver updateHandOver = new SelfUpdate.HandOver();
 
     public enum UpdateChoice
@@ -62,7 +63,10 @@ public final class UpdateFlow
         this.downloadUpdateMenuItem = downloadUpdateMenuItem;
     }
 
-    /** The window's `askAboutTheUpdate`. */
+    /**
+     * Download, Download & Update and Cancel; Download and Cancel without a jar to replace (FR-125).  Download is the
+     * default: Download & Update closes TrainControl, and a reflex Enter must not do that.
+     */
     public static UpdateChoice askAboutTheUpdate(Component parent, String latest, String running, boolean canInstall)
     {
         final String download = I18n.t("ui.update.download");
@@ -72,7 +76,6 @@ public final class UpdateFlow
             ? new Object[] {download, install, I18n.t("ui.cancel")}
             : new Object[] {download, I18n.t("ui.cancel")};
 
-        // Download, never Download & Update: the default is what a reflex Enter does
         final Object initial = download;
 
         final java.util.function.BiFunction<Object[], Object, Integer> hook = updateQuestionForTests;
@@ -90,10 +93,7 @@ public final class UpdateFlow
         return UpdateChoice.CANCEL;
     }
 
-    /**
-     * Help > Download Update: asks what to do with the new version, then does it (FR-125).  Download & Update is
-     * offered only when TrainControl runs from a jar it can replace; otherwise the question offers Download alone.
-     */
+    /** Help > Download Update: asks what to do with the new version, then does it (FR-125). */
     public void offerTheUpdate()
     {
         final File jar = SelfUpdate.runningJar(UpdateFlow.class);

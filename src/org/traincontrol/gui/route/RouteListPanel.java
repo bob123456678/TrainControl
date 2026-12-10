@@ -79,7 +79,7 @@ public final class RouteListPanel
     /** A new cell renderer for each column of the list. */
     private final java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers;
 
-    /** Routes whose play button is a spinner (FR-043), by name, as the table is rebuilt; written from route threads. */
+    /** Routes whose play button is a spinner (FR-043), by name as the table is rebuilt; route threads write, the EDT reads. */
     private final java.util.Set<String> routesExecuting =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -137,20 +137,25 @@ public final class RouteListPanel
     public static List<String> routesMatchingIn(List<String> names, String wanted)
     {
         List<String> found = new ArrayList<>();
+
         if (names == null || wanted == null || wanted.trim().isEmpty()) return found;
+
         // Exact first, and alone: offering a choice would ask somebody to confirm a name they typed in full.
         for (String name : names)
         {
             if (name.equalsIgnoreCase(wanted))
             {
                 found.add(name);
+
                 return found;
             }
         }
+
         for (String name : names)
         {
             if (name.toLowerCase().contains(wanted.toLowerCase())) found.add(name);
         }
+
         return found;
     }
 
