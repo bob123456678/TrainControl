@@ -138,7 +138,10 @@ public class RouteEditorWindow extends JFrame
         return this.locked;
     }
 
-    /** @return true when the route is this window's to change; asked before a mark is drawn and again before it acts */
+    /**
+     * Whether this window will let the route be changed: asked before a mark is drawn and again before it acts, as the
+     * marks are painted values and their click listener ignores a disabled table.
+     */
     public boolean isEditable()
     {
         return !locked;
@@ -1235,7 +1238,7 @@ public class RouteEditorWindow extends JFrame
         }
     }
 
-    /** Which of Switch and Signal the layout says is at an address, or `unchanged` when it has never heard of it. */
+    /** Switch or Signal, as the layout has at an address (null protocol: the default), else `unchanged`. */
     CommandRow.Kind kindAtAddress(String target, Accessory.accessoryDecoderType protocol,
         CommandRow.Kind unchanged)
     {
@@ -1261,7 +1264,8 @@ public class RouteEditorWindow extends JFrame
     /** A stored command as a row, named as whatever is at its address: a route file has one accessory kind for both. */
     CommandRow asShown(CommandRow row)
     {
-        // THREE_WAY too (MT-005): a three-way row given a signal's address would command a pair that is not there.
+        // THREE_WAY too (MT-005): a three-way row given a signal's address would command a pair that is not there.  No
+        // reverse: the model has no isThreeWay, so a row becomes THREE_WAY only by being chosen.
         if (row == null
             || (row.getKind() != CommandRow.Kind.ACCESSORY
                 && row.getKind() != CommandRow.Kind.THREE_WAY)) return row;
@@ -1353,7 +1357,8 @@ public class RouteEditorWindow extends JFrame
 
         for (int at = 0; at < stored.size(); at++)
         {
-            // A point's two lines come in as one row only when they match a shape exactly.
+            // A point's two lines come in as one row only when they match a shape exactly: a guess would write a
+            // different pair back.
             ThreeWaySwitch point = ThreeWaySwitch.read(stored, at);
 
             if (point != null)
@@ -2690,8 +2695,8 @@ public class RouteEditorWindow extends JFrame
             if (alsoChecked.isEmpty()) checked.remove(both.getKey());
         }
 
-        // The same for the sensors, before painting: a sensor the route writes to, such as an older route's trigger, is
-        // not washed as checked.
+        // The same for the sensors, before painting: an older route can command a sensor (its own trigger, say), and a
+        // commanded sensor is not washed as checked.
         checkedSensors.removeAll(commandedSensors);
 
         int lit = parent.diagramHighlights().highlightAccessories(commanded, ImageUtil.HIGHLIGHT, HIGHLIGHT_HOLD_MS,
@@ -2722,7 +2727,8 @@ public class RouteEditorWindow extends JFrame
 
     /**
      * Answers "would this route fire now" off the event thread, as an autoloc condition can wait three seconds; the
-     * trigger and the conditions are asked apart, and the button stays disabled meanwhile.
+     * trigger and the conditions are asked apart, and the button stays disabled meanwhile, as a second press would
+     * start a second wait.
      */
     private void testAgainstTheRailway()
     {
@@ -2902,7 +2908,8 @@ public class RouteEditorWindow extends JFrame
             parent.routeListPanel().refreshRouteList();
             parent.repaintLayout();
 
-            // No diagram edit to complete: a tile follows its route by number (rebindRouteTiles).
+            // No diagram edit to complete: a tile follows its route by number (rebindRouteTiles), and
+            // layoutEditingComplete would reset autonomy and re-read every page.
 
             // A sync only for a NEW route whose id could collide with the station's (OB-155), read back as newRoute
             // picks it.

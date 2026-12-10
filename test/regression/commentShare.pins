@@ -79,7 +79,7 @@ src/org/traincontrol/gui/HoverTooltips.java	260	0
 src/org/traincontrol/gui/route/CommandTable.java	-	4
 src/org/traincontrol/gui/route/ConditionTable.java	-	13
 src/org/traincontrol/gui/route/HandledTable.java	-	3
-src/org/traincontrol/gui/route/RouteEditorWindow.java	255	19
+src/org/traincontrol/gui/route/RouteEditorWindow.java	257	19
 src/org/traincontrol/gui/route/RouteListPanel.java	389	1
 src/org/traincontrol/gui/route/RouteRunningMarks.java	452	0
 src/org/traincontrol/gui/RunGates.java	477	6

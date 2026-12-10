@@ -243,7 +243,7 @@ abstract class HandledTable extends JTable
 
     /**
      * A press on a handle or a mark inside a selection of several lines keeps it, so the drag or the mark takes them
-     * all (MT-868).
+     * all (MT-868); a drag by the handle moves rows rather than selecting them.
      */
     @Override
     public void changeSelection(int line, int column, boolean toggle, boolean extend)
