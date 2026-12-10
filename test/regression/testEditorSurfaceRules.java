@@ -91,7 +91,7 @@ public class testEditorSurfaceRules
                 "the rename dialog and the Locomotive Settings window"},
             {"private RenameProposals differences(List<MarklinLocomotive> parsedLocs, boolean partial, boolean log)",
                 "the Central Station name"},
-            {"private List<String> problemsWith(CommandRow row)", "the route editor"},
+            {"    List<String> problemsWith(CommandRow row)", "the route editor"},
         };
 
         final java.util.List<String> silent = new java.util.ArrayList<>();
