@@ -382,8 +382,8 @@ public class testNoNewCopies
 
         String method = "{\n    void";
 
-        sources.put("A.java", source("one", "A", "alpha", 1, 12, "").replace(method, "{\n" + holder("a", "") + "    void"));
-        sources.put("B.java", source("two", "B", "omega", 2, 12, "").replace(method, "{\n" + holder("b", "") + "    void"));
+        sources.put("A.java", source("one", "A", "alpha", 1, 12, "").replace(method, "{\n" + holder("a", "") + "void"));
+        sources.put("B.java", source("two", "B", "omega", 2, 12, "").replace(method, "{\n" + holder("b", "") + "void"));
 
         List<CopyScan.Group> groups = CopyScan.scan(sources);
 
