@@ -2578,14 +2578,13 @@ public class testStationSettingsWindow
     }
 
     /**
-     * Control+H with no locomotive in the database and none placed says so on the strip, naming the remedy, and still
-     * opens Station Settings, whose Home list then holds only None: no Another Locomotive... with nothing to offer.
+     * Control+H with no locomotive in the database and none placed still opens Station Settings, whose Home list then
+     * holds only None: no Another Locomotive... with nothing to offer.
      *
-     * MUTATION: drop the `error.noLocs` line from `promptHomeFor`, or have `endWithAnother` add its row always, and
-     * this fails.
+     * MUTATION: have `endWithAnother` add its row always, and this fails.
      */
     @Test(timeOut = 120000)
-    public void testTheHomeKeyWithNoLocomotiveAnywhereSaysSoAndOpens() throws Exception
+    public void testTheHomeKeyWithNoLocomotiveAnywhereOffersOnlyNone() throws Exception
     {
         TileKey square = aStation();
         Components.onTheEventThread(() ->
@@ -2600,9 +2599,6 @@ public class testStationSettingsWindow
             javax.swing.JComboBox<?> list = homeList(homeKeyPressed(squareOn(square), "Station Settings", false));
             assertEquals(Components.onTheEventThread(() -> Arrays.asList(list.getItemCount(), list.getItemAt(0))),
                 Arrays.asList(1, I18n.t("autosetup.ui.labelNone")), "Home offers more than None with no locomotive");
-            Object strip = Reflect.get(AutonomyEditorPanel.class, panel, "messageBanner");
-            assertEquals(Reflect.get(strip.getClass(), strip, "saying"), I18n.t("error.noLocs"), "Control+H did not say"
-                + " that no locomotive exists");
         });
     }
 

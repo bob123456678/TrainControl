@@ -3254,9 +3254,6 @@ public class AutonomyEditorPanel extends JPanel
             return;
         }
 
-        // No locomotive anywhere: the remedy on the strip, and the window opens all the same
-        if (allLocomotives().isEmpty() && placedLocomotives().isEmpty()) say(hint, I18n.t("error.noLocs"));
-
         StationSettingsWindow settings = openStationSettings(tile);
         if (settings != null) settings.dropHomeOpen();
     }
@@ -3352,8 +3349,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * The locomotives placed on this layout, which the Home list holds; its picker offers the whole roster, and a home
-     * on an unplaced train is kept and takes effect once it is placed.
+     * The layout's trains, for the Home list; its picker has the roster, and an unplaced train's home acts once placed.
      */
     List<String> placedLocomotives()
     {
