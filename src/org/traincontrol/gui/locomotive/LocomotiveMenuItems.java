@@ -3,7 +3,6 @@ package org.traincontrol.gui.locomotive;
 import java.awt.event.MouseEvent;
 import javax.swing.JMenuItem;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -14,12 +13,19 @@ import org.traincontrol.util.I18n;
  */
 final class LocomotiveMenuItems
 {
+    /** What the items reach of the main window. */
+    interface Main
+    {
+        boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
+        LocomotiveActions locomotiveActions();
+    }
+
     private LocomotiveMenuItems()
     {
     }
 
     /** The item that opens the window on its first tab, under this label; a locomotive that cannot be edited opens locked. */
-    static JMenuItem settings(TrainControlUI ui, Locomotive loc, String label)
+    static JMenuItem settings(Main ui, Locomotive loc, String label)
     {
         JMenuItem item = new JMenuItem(label);
 
@@ -29,7 +35,7 @@ final class LocomotiveMenuItems
         return item;
     }
 
-    static JMenuItem deleteFromDatabase(TrainControlUI ui, Locomotive loc, MouseEvent evt)
+    static JMenuItem deleteFromDatabase(Main ui, Locomotive loc, MouseEvent evt)
     {
         JMenuItem item = new JMenuItem(I18n.t("loc.ui.menuDeleteFromDatabase"));
 
@@ -47,7 +53,7 @@ final class LocomotiveMenuItems
      * @param loc the locomotive
      * @return the item
      */
-    static JMenuItem multiUnit(TrainControlUI ui, Locomotive loc)
+    static JMenuItem multiUnit(Main ui, Locomotive loc)
     {
         String text = loc.getDecoderType() == Locomotive.decoderType.MULTI_UNIT
             ? I18n.t("loc.ui.menuViewMultiUnitLocomotives")

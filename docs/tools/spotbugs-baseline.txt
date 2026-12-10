@@ -270,7 +270,6 @@ EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveButtonSlot	getButton	but
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog$CropPanel	source	source	1
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSelector	getClickToAssign	clickToAssign	1
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSelector	getMainLocList	MainLocList	1
-EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSelector	getUI	parent	1
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	getLocomotive	loc	1
 EI_EXPOSE_REP	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	tabsForTest	tabs	1
 EI_EXPOSE_REP	org.traincontrol.marklin.MarklinControlStation	getAutoLayout	autoLayout	1
@@ -366,8 +365,11 @@ EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveButtonSlot	<init>	butto
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveIconActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveIconCropDialog$CropPanel	<init>	source	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveKeyboardPages	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveKeyboardPages$Controls	<init>	LocMappingNumberLabel	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveKeyboardPages$Controls	<init>	locKeyTabs	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveKeyboardPages$Controls	<init>	locomotiveControlMenu	1
+EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveKeyboardPages$Controls	<init>	showPageTabsPreference	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelector	<init>	model	1
-EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelector	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	<init>	loc	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSelectorItem	<init>	selector	1
 EI_EXPOSE_REP2	org.traincontrol.gui.locomotive.LocomotiveSettingsWindow	<init>	main	1
