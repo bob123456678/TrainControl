@@ -50,13 +50,11 @@ public final class LocomotiveEditRule
     public static boolean hasSpeed(org.traincontrol.model.ViewListener model, Locomotive l)
     {
         if (model == null || l == null) return false;
-
         if (l.getSpeed() > 0) return true;
 
         for (Locomotive other : model.getLocomotives())
         {
             if (other == l || other.getSpeed() <= 0) continue;
-
             if (other.isLinkedTo(l)) return true;
 
             java.util.Map<String, Double> held = other.getDecoderType() == Locomotive.decoderType.MULTI_UNIT
@@ -76,9 +74,7 @@ public final class LocomotiveEditRule
     public static Why why(Main ui, Locomotive l)
     {
         if (ui == null || l == null || ui.getModel() == null) return null;
-
         if (isMoving(ui, l)) return Why.MOVING;
-
         return ui.getModel().isAutonomyRunning() ? Why.AUTONOMY : null;
     }
 
@@ -100,11 +96,8 @@ public final class LocomotiveEditRule
     private static String say(Main ui, Locomotive l, boolean strip)
     {
         Why why = why(ui, l);
-
         if (why == null) return null;
-
         if (why == Why.MOVING) return I18n.f(strip ? "loc.ui.settingsMovingStrip" : "loc.ui.stopToEdit", l.getName());
-
         return I18n.t(strip ? "loc.ui.settingsAutonomyStrip" : "autolayout.ui.errorCannotEditLocomotivesWhileRunning");
     }
 
@@ -115,11 +108,8 @@ public final class LocomotiveEditRule
     public static boolean refuseIfNotEditable(Main ui, Locomotive l, Component owner)
     {
         String why = whyNotEditable(ui, l);
-
         if (why == null) return false;
-
         JOptionPane.showMessageDialog(owner == null ? ui.frame() : owner, why);
-
         return true;
     }
 }

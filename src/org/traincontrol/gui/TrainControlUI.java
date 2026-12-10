@@ -339,7 +339,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
     
     // Adjustable constants /////////////
-    
 
     // Maximum displayed locomotive name length
     public static final Integer MAX_LOC_NAME = 30;
@@ -4151,9 +4150,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return autonomyLifecycle.setupTakesLocomotiveEdits(c, true);
     }
 
-    public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
+    public boolean setupTakesLocomotiveEdits(Component asked, boolean sync)
     {
-        return autonomyLifecycle.setupTakesLocomotiveEdits(c, sync);
+        return autonomyLifecycle.setupTakesLocomotiveEdits(asked, sync);
     }
 
     public void forgetUnrepaired()

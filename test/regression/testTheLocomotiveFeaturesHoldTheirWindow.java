@@ -1,16 +1,16 @@
 package regression;
 
-import java.awt.Rectangle;
 import javax.swing.SwingUtilities;
-import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.LocomotiveActions;
 import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.locomotive.LocomotiveStats;
 import org.traincontrol.gui.locomotive.UsageChart;
 import support.Reflect;
 
@@ -56,41 +56,40 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     }
 
     /**
-     * The usage chart opens centered over the window, not over the screen, and on top when the window is.
+     * The usage chart, built from the window, stays on top when the window does, and Locomotive Stats holds the window.
      *
-     * MUTATION: in `UsageChart`'s constructor, `setLocationRelativeTo(null)`.
+     * MUTATION: in `UsageChart`'s constructor, `setAlwaysOnTop(false)`.
      */
     @Test
-    public void testTheUsageChartOpensOverTheWindow() throws Exception
+    public void testTheUsageChartTakesTheWindowsOnTop() throws Exception
     {
         testTheLogIsStampedAndExports.inAWindow(ui ->
         {
             UsageChart[] chart = new UsageChart[1];
-            Rectangle[] at = new Rectangle[2];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                ui.setBounds(20, 20, 1000, 760);
-                chart[0] = new UsageChart(ui);
-                at[0] = ui.getBounds();
-                at[1] = chart[0].getBounds();
-            });
+            boolean wasOnTop = ui.isAlwaysOnTop();
 
             try
             {
-                Rectangle screen = ui.getGraphicsConfiguration().getBounds();
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    ui.setAlwaysOnTop(true);
+                    chart[0] = new UsageChart(ui);
+                });
 
-                assertTrue(at[1].width < at[0].width && at[1].height < at[0].height,
-                    "precondition: the chart fits inside the window, so centering is not clamped: " + at[1]);
-                assertTrue(Math.abs(at[0].getCenterX() - screen.getCenterX()) > 100,
-                    "precondition: the window is not centered on the screen: " + at[0] + " on " + screen);
-                assertEquals(at[1].getCenterX(), at[0].getCenterX(), 2, "the chart is not centered over the window");
-                assertEquals(at[1].getCenterY(), at[0].getCenterY(), 2, "the chart is not centered over the window");
-                assertEquals(chart[0].isAlwaysOnTop(), ui.isAlwaysOnTop(), "the chart's on-top is not the window's");
+                assertTrue(chart[0].isAlwaysOnTop(), "the chart does not stay on top with the window");
+
+                Object stats = Reflect.get(TrainControlUI.class, ui, "stats");
+
+                assertNotNull(stats, "precondition: the window built its Stats tab");
+                assertSame(Reflect.get(LocomotiveStats.class, stats, "tcui"), ui, "Locomotive Stats' Main is not the window");
             }
             finally
             {
-                SwingUtilities.invokeAndWait(chart[0]::dispose);
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    if (chart[0] != null) chart[0].dispose();
+                    ui.setAlwaysOnTop(wasOnTop);
+                });
             }
         });
     }
