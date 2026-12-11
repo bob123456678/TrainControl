@@ -281,6 +281,19 @@ public class testEveryLanguageFitsTheEditors
             railway.ui.autonomyRenderer().submit(() -> { }).get();
         }
 
+        // The warnings line is built when the checks last ran, in the language then spoken: the claims before this one
+        // left the last of them in it.  Rebuilt here, so the window is measured and drawn with its own language's text.
+        Components.onTheEventThread(() ->
+        {
+            railway.ui.autonomyLifecycle().refreshAutonomyFindings();
+            return null;
+        });
+        JLabel line = (JLabel) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class,
+            railway.ui.autonomyOverlayToggle, "findings");
+
+        assertTrue(line.getText().contains(I18n.f("autosetup.ui.countOnThisPage", 5)), "the warnings line reads \""
+            + line.getText() + "\", not in " + language);
+
         LanguageFit.assertNothingClipped("main-window", java.util.Collections.singletonMap(language,
             LanguageFit.measureNow(LEDGER, "main-window", language, railway.ui, 30)));
     }
