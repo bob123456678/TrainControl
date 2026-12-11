@@ -2564,6 +2564,167 @@ public class testStationSettingsWindow
     }
 
     /**
+     * With no home set, Another Locomotive... opens its picker with no row chosen and OK gray, so OK cannot make the
+     * first row the home by accident; a row pressed lights OK, which makes it the home (OB-599).
+     *
+     * MUTATION: drop `showTicks`'s `ok.setEnabled`, or the nothing-set exception from `LocomotivePicker.fill`, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testHomesPickerWithNoHomeChoosesNothingUntilARowIs() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", null); return null; });
+
+        try
+        {
+            javax.swing.JDialog picker = anotherForHome(square);
+            AbstractButton ok = Components.onTheEventThread(() -> Components.named(picker, "home.ok", AbstractButton.class));
+            List<AbstractButton> rows = Components.onTheEventThread(() -> Components.all(picker, AbstractButton.class,
+                b -> b.getName() != null && b.getName().startsWith("home.train.")));
+            assertFalse(rows.isEmpty(), "precondition: the picker offers no row");
+            assertFalse(Components.onTheEventThread(() -> rows.stream().anyMatch(AbstractButton::isSelected)),
+                "the picker opened with a row chosen though no home is set");
+            assertFalse(Components.onTheEventThread(ok::isEnabled), "OK is not gray with no row chosen");
+
+            String first = rowsOf(picker).get(0);
+            Components.onTheEventThread(() ->
+            {
+                Components.named(picker, "home.train." + first, AbstractButton.class).doClick();
+                return null;
+            });
+            assertTrue(Components.onTheEventThread(ok::isEnabled), "OK stayed gray after a row was chosen");
+            pressForHome(picker, "home.ok", square, first);
+        }
+        finally
+        {
+            noHomeAndClosed(square);
+        }
+    }
+
+    /**
+     * The picker holds a least size: asked smaller, it keeps its prompt whole, Find, every button and about three rows
+     * (OB-600).
+     *
+     * MUTATION: drop the `setMinimumSize` from `LocomotivePicker.ask`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheLocomotivePickerHoldsItsLeastSize() throws Exception
+    {
+        TileKey square = aStation();
+
+        try
+        {
+            javax.swing.JDialog picker = anotherForHome(square);
+            List<String> cut = Components.onTheEventThread(() ->
+            {
+                java.awt.Dimension least = picker.getMinimumSize();
+                picker.setSize(200, 150);
+                picker.validate();
+                List<String> out = new java.util.ArrayList<>();
+                if (!picker.getSize().equals(least)) out.add("asked 200x150, it is " + picker.getSize() + ", least " + least);
+                for (JComponent part : Components.all(picker, JComponent.class, c -> (c instanceof javax.swing.JButton
+                    && !(c.getParent() instanceof javax.swing.JScrollBar)) || c instanceof JTextField
+                    || String.valueOf(c.getName()).endsWith(".prompt")))
+                {
+                    if (!part.isShowing() || part.getVisibleRect().width < part.getPreferredSize().width
+                        || part.getVisibleRect().height < part.getHeight())
+                    {
+                        out.add(part.getName() + " cut: " + part.getVisibleRect() + " of " + part.getPreferredSize());
+                    }
+                }
+                javax.swing.JScrollPane scroll = Components.inside(StationDoors.picker(picker.getContentPane()),
+                    javax.swing.JScrollPane.class);
+                AbstractButton row = Components.find(picker, AbstractButton.class,
+                    b -> b.getName() != null && b.getName().startsWith("home.train."));
+                if (scroll.getViewport().getHeight() < 3 * row.getHeight() - 2)
+                {
+                    out.add("the list shows " + scroll.getViewport().getHeight() + " px, rows of " + row.getHeight());
+                }
+                return out;
+            });
+            assertTrue(cut.isEmpty(), "the picker made small cuts its parts: " + cut);
+            Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel", AbstractButton.class)));
+            assertTrue(Components.waitFor(() -> !picker.isShowing(), 10000), "Cancel left the picker open");
+        }
+        finally
+        {
+            noHomeAndClosed(square);
+        }
+    }
+
+    /**
+     * The Exit and Entry guard rows keep their pencils and Xs in one column, whatever the signals' widths: 81 against
+     * 107, and against None (OB-601).
+     *
+     * MUTATION: drop the widths from `fillGuard`'s loop, or its `setMaximumSize`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheGuardRowsPencilsAndXsLineUp() throws Exception
+    {
+        TileKey square = aStation();
+        Components.onTheEventThread(() ->
+        {
+            assertNull(session.addGuard(square, false, new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(
+                81, null, null)), "precondition: exit guard 81 refused");
+            assertNull(session.addGuard(square, true, new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(
+                107, null, null)), "precondition: entry guard 107 refused");
+            return null;
+        });
+        StationSettingsWindow window = StationDoors.open(panel, square);
+
+        try
+        {
+            assertEquals(guardColumns(window), Arrays.asList(0, 0), "the Entry row's pencil and X against the Exit row's,"
+                + " 81 and 107");
+            Components.onTheEventThread(() ->
+            {
+                session.setEntrySignals(square, java.util.Collections.emptyList());
+                panel.refresh();
+                return null;
+            });
+            Components.settle();
+            StationDoors.current(window);
+            assertEquals(StationDoors.text(window, "station.entryGuard"), I18n.t("autosetup.ui.labelNone"),
+                "precondition: the Entry guard row does not show None");
+            assertEquals(guardColumns(window), Arrays.asList(0, 0), "the Entry row's pencil and X against the Exit row's,"
+                + " 81 and None");
+        }
+        finally
+        {
+            Components.onTheEventThread(() ->
+            {
+                session.setProtectingSignals(square, java.util.Collections.emptyList());
+                session.setEntrySignals(square, java.util.Collections.emptyList());
+                return null;
+            });
+            StationDoors.close(window);
+        }
+    }
+
+    /** How far the Entry row's pencil and X (its room, which a hidden X keeps) sit right of the Exit row's. */
+    private static List<Integer> guardColumns(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<Integer> out = new java.util.ArrayList<>();
+            for (String part : new String[] {"GuardChange", "GuardReset"})
+            {
+                java.awt.Component exit = Components.named(window, "station.exit" + part, JComponent.class);
+                java.awt.Component entry = Components.named(window, "station.entry" + part, JComponent.class);
+                if (part.endsWith("Reset"))
+                {
+                    exit = exit.getParent();
+                    entry = entry.getParent();
+                }
+                out.add(javax.swing.SwingUtilities.convertPoint(entry, 0, 0, window).x
+                    - javax.swing.SwingUtilities.convertPoint(exit, 0, 0, window).x);
+            }
+            return out;
+        });
+    }
+
+    /**
      * Control+A's twin in the autonomy editor: Control+H over a station showing its tooltip opens Station Settings
      * with no tooltip left over it (OB-584).
      *

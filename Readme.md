@@ -471,6 +471,11 @@ Tab icons provided by Freepik.
         - Autonomy
             - Ctrl+H over a station in the autonomy editor now opens its `Station Settings` with `Home locomotive` open; its `Another Locomotive...` row opens a list of all your locomotives with `Find`.
     - Bug Fixes
+        - Autonomy
+            - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.  No row is chosen now, and `OK` stays grayed until you choose one.
+            - Fixed a bug where the `Another Locomotive` window and the other lists of locomotives could be made so small that their buttons and words were cut off when you resized them from `Station Settings`.
+            - Fixed a bug where the pencil and red X of `Exit guard signal` and `Entry guard signal` did not line up when their signal numbers had different lengths in `Station Settings`.
+            - Fixed a bug where the question for choosing a home locomotive named `Return Home` differently from its button when you used TrainControl in Danish, Dutch, French, German, Italian, Polish or Spanish.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
