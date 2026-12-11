@@ -484,7 +484,7 @@ Tab icons provided by Freepik.
         - Central Station
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
             - Fixed a bug where there was no busy sign, and no message when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
-            - Fixed a bug where a failed sync with the Central Station was said only in the log, not with the `Sync failed` message that `Sync Database w/ Central Station` shows, when TrainControl synced on its own after you changed a route or a locomotive or closed the track diagram editor.
+            - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

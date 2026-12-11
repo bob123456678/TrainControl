@@ -643,6 +643,56 @@ public class testASyncOwedWaitsForTheEditor
         });
     }
 
+    /**
+     * Retry on a failed owed sync's message runs a pressed Sync, which reads the station's locomotives for the Sync
+     * table before it syncs, fails again and says so again over the main window.
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, make Retry `() -> { }`, and no second sync runs.
+     */
+    @Test(timeOut = 120000)
+    public void testRetryOnAFailedOwedSyncRunsAPressedSync() throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
+            Reflect.get(TrainControlUI.class, ui, "syncOwed");
+        final java.util.concurrent.atomic.AtomicInteger owedRead = new java.util.concurrent.atomic.AtomicInteger(-1);
+
+        asAStation(() ->
+        {
+            // Connected for the Retry alone: a pressed Sync reads the station's locomotives only then
+            try (Answering answering = Answering.start(message ->
+            {
+                if (!owedRead.compareAndSet(-1, station.log().size()))
+                    return Answering.press(I18n.t("ui.syncFailedCloseButton"));
+                model.setNetworkCommState(true);
+                return Answering.press(I18n.t("ui.syncFailedRetryButton"));
+            }))
+            {
+                owed.set(true);
+
+                SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+                assertTrue(answering.awaitAsked(2, 30000), "Retry did not fail and say so again: " + answering.asked()
+                    + "; the station saw: " + station.log());
+
+                Components.settle();
+
+                final String why = model.getLastSyncError();
+                final String said = I18n.f("ui.syncFailedRetry", why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why);
+                final List<String> log = station.log();
+
+                assertEquals(syncs(), 2, "the syncs: " + log);
+                assertEquals(answering.asked(), java.util.Arrays.asList(said, said), "not the same failure, twice");
+                for (Answering.Question q : answering.questions()) assertEquals(q.owner, ui, "not over the main window");
+                assertFalse(log.subList(0, owedRead.get()).containsAll(log.subList(owedRead.get(), log.size())),
+                    "the Retry read nothing the owed sync did not, so it was not a pressed Sync: " + log);
+            }
+            finally
+            {
+                model.setNetworkCommState(false);
+            }
+        });
+    }
+
     /** Runs `claim` with the session taken for a station's: a simulation's failed syncs are expected and said nowhere. */
     private static void asAStation(Claim claim) throws Exception
     {
