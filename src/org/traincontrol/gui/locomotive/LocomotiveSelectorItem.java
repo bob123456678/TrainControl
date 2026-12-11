@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.util.List;
 import javax.swing.ImageIcon;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;
@@ -48,17 +49,18 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
                 try 
                 {
                     ImageIcon ic = this.selector.getUI().getLocIcon(loc.getImageURL(), 142);
-                    
-                    locIcon.setIcon(ic);      
-                    locIcon.setText("");
+
+                    // Fetched here, shown on the event thread (OB-598)
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        locIcon.setIcon(ic);
+                        locIcon.setText("");
+                    });
                 }
                 catch (java.io.IOException | RuntimeException e)
                 {
-                    this.selector.getUI().getModel().logf(
-                        "loc.ui.errorImageLoad",
-                        loc.getImageURL()
-                    );                    
-                    locIcon.setIcon(null);
+                    this.selector.getUI().getModel().logf("loc.ui.errorImageLoad", loc.getImageURL());
+                    SwingUtilities.invokeLater(() -> locIcon.setIcon(null));
                 }
             });
         }

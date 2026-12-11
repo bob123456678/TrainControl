@@ -486,6 +486,9 @@ Tab icons provided by Freepik.
             - Fixed a bug where the track diagram kept outdated switch addresses and protocols when you used `Sync Database w/ Central Station` on the Central Station's layout.
             - Fixed a bug where there was no busy sign, and no message when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
             - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
+        - Locomotive Control
+            - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.
+            - Fixed a bug where a locomotive picture on a key kept the old letter's shadow when you changed the keyboard layout in the main window.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
