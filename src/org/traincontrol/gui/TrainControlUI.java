@@ -6031,71 +6031,56 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void repaintIcon(JButton b, Locomotive l, Integer correspondingLocMappingNumber)
     {
         noImageButton(b); // makes icons appear consistent on slow networks
-        
+
+        if (l == null || !LocomotiveSelectorItem.LOAD_IMAGES || l.getImageURL() == null || l.getImageURL().isEmpty()) return;
+
+        final String text = b.getText();
+        final Font plain = b.getFont();
+
         ImageLoader.execute(() -> 
         {
-            if (b != null)
+            ImageIcon ic = null;
+            try 
             {
-                if (l == null)
+                ic = SharpIcon.map(getLocIcon(l.getImageURL(), 66), picture ->
                 {
-                    noImageButton(b);
-                }
-                else if (LocomotiveSelectorItem.LOAD_IMAGES && l.getImageURL() != null && l.getImageURL().length() > 0)
-                {
-                    try 
-                    {
-                        final String text = b.getText();
-                        final Font plain = b.getFont();
-                        ImageIcon ic = SharpIcon.map(getLocIcon(l.getImageURL(), 66), picture ->
-                        {
-                            BufferedImage locImage = (BufferedImage) picture;
-                            // Generate shadow images, at the picture's scale
-                            float scale = locImage.getWidth() / 66f;
-                            Font font = plain.deriveFont(plain.getSize2D() * scale);
+                    BufferedImage locImage = (BufferedImage) picture;
+                    // Generate shadow images, at the picture's scale
+                    float scale = locImage.getWidth() / 66f;
+                    Font font = plain.deriveFont(plain.getSize2D() * scale);
 
-                            int w = locImage.getWidth(), h = locImage.getHeight();
-                            BufferedImage textImage = ImageUtil.generateImageWithText(text, Color.BLACK, font, w, h,
-                                Math.round(2 * scale), Math.round(scale));
-                            BufferedImage textImage2 = ImageUtil.generateImageWithText(text, Color.BLACK, font, w, h,
-                                Math.round(scale), -Math.round(scale));
-                            return ImageUtil.mergeImages(ImageUtil.mergeImages(locImage, textImage), textImage2);
-                        });
-                        
-                        // The active page has changed since this thread was called.  No need to update the UI.
-                        if (this.locMappingNumber != correspondingLocMappingNumber)
-                        {
-                            return;
-                        }
-                        
-                        // Check that the locomotive hasn't changed - only a sanity check if the latency is high
-                        // l is known to be non-null, but the button may have been cleared while the image loaded
-                        if (l.equals(this.getButtonLocomotive(b)))
-                        {                     
-                            b.setIcon(ic);  
-
-                            b.setHorizontalTextPosition(SwingConstants.CENTER);
-
-                            b.setForeground(Color.WHITE);
-                            b.setContentAreaFilled(false);
-                        }
-                    } 
-                    catch (Exception e)
-                    {
-                        noImageButton(b);
-
-                        this.model.logf(
-                            "ui.errorFailedToLoadImage",
-                            l.getImageURL()
-                        );
-
-                        this.model.log(e);
-                    }
-                }
-                else
-                {
-                    noImageButton(b);
-                }
+                    int w = locImage.getWidth(), h = locImage.getHeight();
+                    BufferedImage textImage = ImageUtil.generateImageWithText(text, Color.BLACK, font, w, h,
+                        Math.round(2 * scale), Math.round(scale));
+                    BufferedImage textImage2 = ImageUtil.generateImageWithText(text, Color.BLACK, font, w, h,
+                        Math.round(scale), -Math.round(scale));
+                    return ImageUtil.mergeImages(ImageUtil.mergeImages(locImage, textImage), textImage2);
+                });
+            } 
+            catch (Exception e)
+            {
+                this.model.logf("ui.errorFailedToLoadImage", l.getImageURL());
+                this.model.log(e);
             }
+
+            final ImageIcon shown = ic;
+
+            // On the event thread (OB-598), and only while the page and the button's locomotive are the same
+            SwingUtilities.invokeLater(() ->
+            {
+                if (this.locMappingNumber != correspondingLocMappingNumber || !l.equals(this.getButtonLocomotive(b))) return;
+
+                if (shown == null)
+                {
+                    noImageButton(b);
+                    return;
+                }
+
+                b.setIcon(shown);
+                b.setHorizontalTextPosition(SwingConstants.CENTER);
+                b.setForeground(Color.WHITE);
+                b.setContentAreaFilled(false);
+            });
         });
     }
     
@@ -6607,52 +6592,37 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     if (shown == null) return;
 
                                     String url = shown.getImageURL();
+                                    // A placeholder (FR-054): a blank panel reads as an icon that failed to load.
+                                    ImageIcon icon = LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH);
 
                                     if (LocomotiveSelectorItem.LOAD_IMAGES && url != null)
                                     {
                                         try 
                                         {
-                                            Image picture = getLocImageMaxHeight(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
-
                                             // A picture that will not decode shows the placeholder, as no picture does
-                                            ImageIcon icon = picture == null
-                                                ? LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH)
-                                                : getLocIcon(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
-                                            
-                                            // If the network is laggy, this could show an icon even though no loc is selected
-                                            // Check to ensure there is still an active loc and it hasn't changed
-                                            if (this.activeLoc != null && url != null && url.equals(this.activeLoc.getImageURL()))
-                                            {
-                                                locIcon.setIcon(icon);      
-                                                locIcon.setText("");
-                                                locIcon.setVisible(true);
-
-                                                // Show the mark only for THIS locomotive.  On the EDT because
-                                                // getMousePosition takes the AWT tree lock and can throw
-                                                // HeadlessException, which would kill this pool task.
-                                                SwingUtilities.invokeLater(() -> showIconWrench());
-                                            }
+                                            if (getLocImageMaxHeight(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT) != null)
+                                                icon = getLocIcon(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
                                         }
                                         catch (IOException e)
                                         {
                                             this.model.logf("loc.ui.errorImageLoad", url);
-
-                                            if (this.activeLoc != null && url != null && url.equals(this.activeLoc.getImageURL()))
-                                            {
-                                                locIcon.setIcon(null);
-                                                locIcon.setVisible(false);
-                                            }
+                                            icon = null;
                                         }
                                     }
-                                    else
-                                    {
-                                        // A placeholder (FR-054): a blank panel reads as an icon that failed to load.
-                                        locIcon.setIcon(LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH));
 
+                                    final ImageIcon picture = icon;
+
+                                    // On the event thread while this locomotive is shown (OB-598), as is the wrench:
+                                    // getMousePosition takes the AWT tree lock and can throw HeadlessException
+                                    SwingUtilities.invokeLater(() ->
+                                    {
+                                        if (this.activeLoc == null || !java.util.Objects.equals(url, this.activeLoc.getImageURL())) return;
+
+                                        locIcon.setIcon(picture);
                                         locIcon.setText("");
-                                        locIcon.setVisible(true);
-                                        SwingUtilities.invokeLater(() -> showIconWrench());
-                                    }
+                                        locIcon.setVisible(picture != null);
+                                        showIconWrench();
+                                    });
                                 });
 
                                 this.ActiveLocLabel.setText(name);
@@ -6673,26 +6643,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     final boolean drawn = (this.activeLoc.getLocalFunctionImageURL(i) != null || functionType > 0)
                                         && LocomotiveSelectorItem.LOAD_IMAGES;
-                                    // Only the newest request lands, not a slow one for the last locomotive (OB-598)
-                                    final Object request = new Object();
 
                                     bt.setHorizontalTextPosition(JButton.CENTER);
                                     bt.setVerticalTextPosition(JButton.CENTER);
-                                    bt.putClientProperty(FUNCTION_ICON_REQUEST, request);
+                                    bt.setText("");
+
+                                    // Blank until its own icon lands, and if that fails; never another's (OB-598)
+                                    if (!targetURL.equals(bt.getClientProperty(FUNCTION_ICON_REQUEST))) bt.setIcon(null);
+                                    bt.putClientProperty(FUNCTION_ICON_REQUEST, targetURL);
+
+                                    if (!drawn) continue;
 
                                     ImageLoaderLoc.execute(() ->
                                     {
                                         try
                                         {
                                             int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
-                                            if (drawn && getLocImage(targetURL, width) == null) return;
-                                            final ImageIcon icon = drawn ? getLocIcon(targetURL, width) : null;
+                                            if (getLocImage(targetURL, width) == null) return;
+                                            final ImageIcon icon = getLocIcon(targetURL, width);
 
                                             SwingUtilities.invokeLater(() ->
                                             {
-                                                if (bt.getClientProperty(FUNCTION_ICON_REQUEST) != request) return;
-                                                bt.setIcon(icon);
-                                                bt.setText("");
+                                                if (targetURL.equals(bt.getClientProperty(FUNCTION_ICON_REQUEST))) bt.setIcon(icon);
                                             });
                                         }
                                         catch (Exception e)

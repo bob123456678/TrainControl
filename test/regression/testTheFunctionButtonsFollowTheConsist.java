@@ -284,6 +284,114 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * A new icon leaves the button blank while it loads, not showing the last locomotive's meanwhile (OB-598).
+     *
+     * MUTATION: drop the `bt.setIcon(null)` that blanks a button whose icon request changed, and this goes red.
+     */
+    @Test
+    public void testAButtonIsBlankWhileItsNewIconLoads() throws Exception
+    {
+        MarklinLocomotive next = model.newMM2Locomotive("Held icon UI", 85);
+
+        try
+        {
+            assertTrue(next.setLocalFunctionImageURL(0, picture("slow", 40, 10)), "precondition: an MM2 locomotive has no f0");
+
+            asked = new CountDownLatch(1);
+            release = new CountDownLatch(1);
+
+            assertEquals(f0After(next, () ->
+            {
+                SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
+
+                assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the next locomotive's f0 icon was never asked for");
+
+                Components.drain(2);
+            }), -1, "f0's button shows the last locomotive's icon while the next one's is loading (OB-598)");
+        }
+        finally
+        {
+            release.countDown();
+            Components.waitForTheLocRender(ui);
+
+            model.deleteLoc("Held icon UI");
+        }
+    }
+
+    /**
+     * An f0 picture that will not decode leaves the button blank, not showing the last locomotive's (OB-598).
+     *
+     * MUTATION: drop the `bt.setIcon(null)` that blanks a button whose icon request changed, and this goes red.
+     */
+    @Test
+    public void testAnIconThatWillNotDecodeLeavesTheButtonBlank() throws Exception
+    {
+        MarklinLocomotive next = model.newMM2Locomotive("Bad icon UI", 83);
+
+        try
+        {
+            assertTrue(next.setLocalFunctionImageURL(0, picture("bad", 1, 1)), "precondition: an MM2 locomotive has no f0");
+
+            assertEquals(f0After(next, () -> show(next)), -1,
+                "f0's button kept the last locomotive's icon when the next one's would not decode (OB-598)");
+        }
+        finally
+        {
+            model.deleteLoc("Bad icon UI");
+        }
+    }
+
+    /**
+     * A function with no icon leaves the button blank after a locomotive whose f0 had one (OB-598).
+     *
+     * MUTATION: drop the `bt.setIcon(null)` that blanks a button whose icon request changed, and this goes red.
+     */
+    @Test
+    public void testAFunctionWithNoIconLeavesTheButtonBlank() throws Exception
+    {
+        MarklinLocomotive next = model.newMM2Locomotive("No icon UI", 82);
+
+        try
+        {
+            next.setFunctionType(0, 0, next.getFunctionTriggerTypes()[0]);
+
+            assertTrue(next.getFunctionType(0) == 0 && next.getLocalFunctionImageURL(0) == null,
+                "precondition: f0 still has an icon");
+
+            assertEquals(f0After(next, () -> show(next)), -1,
+                "f0's button kept the last locomotive's icon for a function that has none (OB-598)");
+        }
+        finally
+        {
+            model.deleteLoc("No icon UI");
+        }
+    }
+
+    /**
+     * The picture of the locomotive being driven is set on the event thread (OB-598).
+     *
+     * MUTATION: also set `locIcon`'s icon in `renderActiveLoc`'s picture task, before its `invokeLater`: red.
+     */
+    @Test
+    public void testTheDrivenLocomotivesPictureIsShownOnTheEventThread() throws Exception
+    {
+        assertFalse(threadsShowing("locIcon", "Driven UI", 81).contains(false),
+            "the picture of the locomotive being driven was set on its loader thread, where Swing must not be touched");
+    }
+
+    /**
+     * A keyboard key's locomotive picture is set on the event thread (OB-598).
+     *
+     * MUTATION: also set the button's icon in `repaintIcon`'s loader task, before its `invokeLater`: red.
+     */
+    @Test
+    public void testTheKeyboardsPictureIsShownOnTheEventThread() throws Exception
+    {
+        assertFalse(threadsShowing("currentButton", "Keyed UI", 80).contains(false),
+            "a keyboard key's locomotive picture was set on its loader thread, where Swing must not be touched");
+    }
+
+    /**
      * The chooser's picture of a locomotive is fetched off the event thread and shown on it (OB-598).
      *
      * MUTATION: set `locIcon`'s icon in `LocomotiveSelectorItem`'s loader task, not through `invokeLater`: red.
@@ -478,7 +586,7 @@ public class testTheFunctionButtonsFollowTheConsist
         Components.waitForTheLocRender(ui);
     }
 
-    /** A PNG of this size served on this computer, at a URL no other call returns (the picture cache keys on it). */
+    /** A PNG of this size served on this computer ("bad": bytes that are no picture), at a URL no other call returns (the picture cache keys on it). */
     private static synchronized String picture(String name, int width, int height) throws Exception
     {
         if (pictures == null)
@@ -509,7 +617,8 @@ public class testTheFunctionButtonsFollowTheConsist
 
                 java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
 
-                javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(Integer.parseInt(size[1]),
+                if (size[0].endsWith("bad")) png.write("not a picture".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                else javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(Integer.parseInt(size[1]),
                     Integer.parseInt(size[2]), java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
 
                 exchange.sendResponseHeaders(200, png.size());
@@ -522,6 +631,85 @@ public class testTheFunctionButtonsFollowTheConsist
 
         return "http://127.0.0.1:" + pictures.getAddress().getPort() + "/" + name + "-" + width + "-" + height + "-"
             + System.nanoTime() + ".png";
+    }
+
+    /** A step that can throw. */
+    private interface Step
+    {
+        void run() throws Exception;
+    }
+
+    /** f0's icon height after a locomotive with a custom f0 icon is shown, `next` made active and `shown` run. */
+    private static int f0After(Locomotive next, Step shown) throws Exception
+    {
+        MarklinLocomotive last = model.newMM2Locomotive("Icon before UI", 84);
+
+        try
+        {
+            String lasts = picture("quick", 10, 40);
+
+            assertTrue(last.setLocalFunctionImageURL(0, lasts), "precondition: an MM2 locomotive has no f0");
+
+            show(last);
+
+            assertEquals(iconHeight(0), ui.getLocIcon(lasts, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH).getIconHeight(),
+                "precondition: the first locomotive's f0 icon never reached its button");
+
+            Reflect.set(TrainControlUI.class, ui, "activeLoc", next);
+            shown.run();
+
+            return iconHeight(0);
+        }
+        finally
+        {
+            model.deleteLoc("Icon before UI");
+        }
+    }
+
+    /** For each picture a window field is given once a new locomotive with one is put on the current key: on the event thread? */
+    private static List<Boolean> threadsShowing(String field, String name, int address) throws Exception
+    {
+        MarklinLocomotive pictured = model.newMM2Locomotive(name, address);
+        javax.swing.JComponent shown = (javax.swing.JComponent) Reflect.get(TrainControlUI.class, ui, field);
+        List<Boolean> onTheEventThread = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.beans.PropertyChangeListener heard = e ->
+        {
+            if (e.getNewValue() != null) onTheEventThread.add(SwingUtilities.isEventDispatchThread());
+        };
+
+        try
+        {
+            pictured.setImageURL(picture("quick", 40, 30));
+            Components.waitForTheLocRender(ui);
+            shown.addPropertyChangeListener("icon", heard);
+
+            Components.onTheEventThread(() ->
+            {
+                ui.mapLocToCurrentButton(name);
+
+                return null;
+            });
+
+            assertTrue(Components.waitFor(() -> !onTheEventThread.isEmpty(), 10000), "precondition: no picture reached " + field);
+
+            Components.waitForTheLocRender(ui);
+
+            return onTheEventThread;
+        }
+        finally
+        {
+            shown.removePropertyChangeListener("icon", heard);
+
+            // The key is given back: mapping the same locomotive again takes it off
+            Components.onTheEventThread(() ->
+            {
+                ui.mapLocToCurrentButton(name);
+
+                return null;
+            });
+
+            model.deleteLoc(name);
+        }
     }
 
     /**

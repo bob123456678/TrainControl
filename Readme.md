@@ -487,7 +487,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where there was no busy sign, and no message when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
             - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
         - Locomotive Control
-            - Fixed a bug where a function button kept the icon of the locomotive you drove before when you changed locomotives while its icons were still loading in the main window.
+            - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
