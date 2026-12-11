@@ -847,10 +847,9 @@ public class testNoSetupEditDuringARun
 
             java.lang.reflect.Method gather = menuClass.getDeclaredMethod("gatherPathOptions", TrainControlUI.class,
                 org.traincontrol.automation.Point.class);
-            final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructors()[0];
+            final java.lang.reflect.Constructor<?> make = theStationMenusConstructor();
 
             gather.setAccessible(true);
-            make.setAccessible(true);
 
             org.traincontrol.automation.Point at = null;
             TileKey square = null;
@@ -1343,15 +1342,22 @@ public class testNoSetupEditDuringARun
         return said[0];
     }
 
+    /** The diagram menu's station constructor, by its signature: the class has two, in no order reflection keeps. */
+    private static java.lang.reflect.Constructor<?> theStationMenusConstructor() throws Exception
+    {
+        Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
+        java.lang.reflect.Constructor<?> make = menu.getDeclaredConstructor(TrainControlUI.class, TileKey.class,
+            TileKey.class, Class.forName(menu.getName() + "$PathOptions"));
+
+        make.setAccessible(true);
+        return make;
+    }
+
     /** The Edit Locomotive item of the diagram's menu at the square, built as showFor builds it. */
     private static javax.swing.JMenuItem theEditLocomotiveItem(final TrainControlUI ui, final TileKey square,
         org.traincontrol.automation.Point at) throws Exception
     {
-        java.lang.reflect.Constructor<?> make = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu")
-            .getDeclaredConstructors()[0];
-
-        make.setAccessible(true);
-
+        final java.lang.reflect.Constructor<?> make = theStationMenusConstructor();
         final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
         SwingUtilities.invokeAndWait(() ->
