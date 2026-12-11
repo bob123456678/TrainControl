@@ -295,6 +295,12 @@ final class LocomotivePicker extends JPanel
         scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, tall + 4));
         list.revalidate();
         list.repaint();
+        // The choice stays in sight as Find changes
+        if (single) for (AbstractButton row : shown) if (row.isSelected())
+        {
+            scroll.validate();
+            list.scrollRectToVisible(row.getBounds());
+        }
     }
 
     private JPanel rows(String typed)

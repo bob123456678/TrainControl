@@ -561,22 +561,116 @@ public class testTheTrainWindow
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveOpensWithNoRowChosen() throws Exception
     {
+        java.util.List<Boolean> seen = new java.util.ArrayList<>();
+
+        throughAnotherLocomotive(dialog -> Components.onTheEventThread(() ->
+        {
+            AbstractButton ok = Components.named(dialog, "train.another.ok", AbstractButton.class);
+            java.util.List<AbstractButton> rows = pickerRows(dialog);
+            seen.add(rows.stream().anyMatch(AbstractButton::isSelected));
+            seen.add(ok.isEnabled());
+            rows.get(0).doClick();
+            return seen.add(ok.isEnabled());
+        }));
+
+        assertEquals(seen, java.util.Arrays.asList(false, false, true), "[a row chosen on opening, OK lit on opening, OK"
+            + " lit after a row was pressed]");
+    }
+
+    /**
+     * In that picker, Tab from a row while nothing is chosen, so OK is gray, reaches Cancel.
+     *
+     * MUTATION: drop `cancel = ...` from `LocomotivePicker.ask`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTabFromARowWithNothingChosenReachesCancel() throws Exception
+    {
+        java.util.List<Object> seen = new java.util.ArrayList<>();
+
+        throughAnotherLocomotive(dialog ->
+        {
+            AbstractButton first = Components.onTheEventThread(() -> pickerRows(dialog).get(0));
+            seen.add(Components.onTheEventThread(() -> Components.named(dialog, "train.another.ok",
+                AbstractButton.class).isEnabled()));
+            support.Keys.press(first, java.awt.event.KeyEvent.VK_TAB);
+            java.awt.Component owner = support.Keys.focusOwnerOf(dialog);
+            seen.add(owner == null ? null : owner.getName());
+        });
+
+        assertEquals(seen, java.util.Arrays.asList(false, "train.another.cancel"), "[OK lit, where Tab from the first"
+            + " row sends the keyboard]");
+    }
+
+    /**
+     * In that picker, a row far down typed into Find and Find emptied again: the row stays chosen and the list scrolls
+     * so it is in sight (Adam's D465 C).
+     *
+     * MUTATION: drop the `scrollRectToVisible` from `LocomotivePicker.fill`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testFindEmptiedKeepsTheChosenRowInSight() throws Exception
+    {
+        java.util.List<Object> seen = new java.util.ArrayList<>();
+
+        throughAnotherLocomotive(dialog ->
+        {
+            javax.swing.JTextField find = Components.named(dialog, "train.another.find", javax.swing.JTextField.class);
+            // The lowest row whose name no row above it holds, so typing its name chooses it
+            String far = Components.onTheEventThread(() ->
+            {
+                java.util.List<AbstractButton> rows = pickerRows(dialog);
+                for (int at = rows.size() - 1; at > 0; at--)
+                {
+                    String name = rows.get(at).getText().toLowerCase(java.util.Locale.ROOT);
+                    if (rows.subList(0, at).stream().noneMatch(r -> r.getText().toLowerCase(java.util.Locale.ROOT)
+                        .contains(name))) return rows.get(at).getText();
+                }
+                return null;
+            });
+            for (String typed : new String[] {far, ""})
+            {
+                Components.onTheEventThread(() ->
+                {
+                    find.setText(typed);
+                    return null;
+                });
+                Components.settle();
+            }
+            seen.add(Components.onTheEventThread(() ->
+            {
+                AbstractButton row = Components.named(dialog, "train.another.train." + far, AbstractButton.class);
+                java.awt.Rectangle inSight = ((javax.swing.JViewport) row.getParent().getParent()).getViewRect();
+                return java.util.Arrays.asList(row.isSelected(), row.getY() >= inSight.height,
+                    inSight.contains(row.getBounds()));
+            }));
+        });
+
+        assertEquals(seen, java.util.Arrays.asList(java.util.Arrays.asList(true, true, true)), "[the row typed is still"
+            + " chosen, it lies below the list's first screenful, it is in sight]");
+    }
+
+    /** Train Placement's Another Locomotive... on an empty station, its picker given to `look` off the event thread. */
+    private void throughAnotherLocomotive(java.util.function.Consumer<javax.swing.JDialog> look) throws Exception
+    {
         TileKey square = anEmptyStation();
         StationSettingsWindow window = StationDoors.openTrain(theEditorsPanel(), square);
         javax.swing.JComboBox<?> list = StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
-        java.util.List<Boolean> seen = new java.util.ArrayList<>();
+        javax.swing.JDialog[] picker = new javax.swing.JDialog[1];
+        Throwable[] failed = new Throwable[1];
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(I18n.t("ui.cancel")))
-            .looking(dialog ->
+        // The look runs before Cancel is pressed and must not throw there, or the picker would stay open
+        try (support.Answering answering = support.Answering.start(message ->
+        {
+            try
             {
-                AbstractButton ok = Components.named(dialog, "train.another.ok", AbstractButton.class);
-                java.util.List<AbstractButton> rows = Components.all(dialog, AbstractButton.class,
-                    b -> b.getName() != null && b.getName().startsWith("train.another.train."));
-                seen.add(rows.stream().anyMatch(AbstractButton::isSelected));
-                seen.add(ok.isEnabled());
-                rows.get(0).doClick();
-                seen.add(ok.isEnabled());
-            }))
+                look.accept(picker[0]);
+            }
+            catch (Throwable t)
+            {
+                failed[0] = t;
+            }
+            return support.Answering.press(I18n.t("ui.cancel"));
+        }).looking(dialog -> picker[0] = dialog))
         {
             int steps = Components.onTheEventThread(() -> list.getItemCount() - 1 - list.getSelectedIndex());
             for (int i = 0; i < steps; i++) support.Keys.press(list, java.awt.event.KeyEvent.VK_DOWN);
@@ -588,9 +682,14 @@ public class testTheTrainWindow
             StationDoors.close(window);
         }
 
-        assertEquals(seen, java.util.Arrays.asList(false, false, true), "[a row chosen on opening, OK lit on opening, OK"
-            + " lit after a row was pressed]");
+        if (failed[0] != null) throw new AssertionError("looking at the picker failed", failed[0]);
         assertNull(session.getLocomotiveNameAt(square), "Cancel in the picker placed a train");
+    }
+
+    private static java.util.List<AbstractButton> pickerRows(java.awt.Container dialog)
+    {
+        return Components.all(dialog, AbstractButton.class,
+            b -> b.getName() != null && b.getName().startsWith("train.another.train."));
     }
 
     /**

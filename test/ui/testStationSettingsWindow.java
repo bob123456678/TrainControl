@@ -28,7 +28,9 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.automation.StandingRules;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -2774,9 +2776,9 @@ public class testStationSettingsWindow
         try
         {
             List<Integer> at81 = guardSpots(window);
-            for (Integer address : new Integer[] {null, org.traincontrol.base.Accessory.MAX_DCC_ADDRESS})
+            for (Integer address : new Integer[] {null, Accessory.MAX_DCC_ADDRESS})
             {
-                exitGuardAt(square, address, org.traincontrol.base.Accessory.accessoryDecoderType.DCC);
+                exitGuardAt(square, address, Accessory.accessoryDecoderType.DCC);
                 Components.onTheEventThread(() ->
                 {
                     panel.refresh();
@@ -2800,15 +2802,14 @@ public class testStationSettingsWindow
     }
 
     /** The Exit guard row at the one signal `address` on `protocol`, or none when it is null; the Entry row at none. */
-    private static void exitGuardAt(TileKey square, Integer address,
-        org.traincontrol.base.Accessory.accessoryDecoderType protocol)
+    private static void exitGuardAt(TileKey square, Integer address, Accessory.accessoryDecoderType protocol)
     {
         Components.onTheEventThread(() ->
         {
             session.setProtectingSignals(square, java.util.Collections.emptyList());
             session.setEntrySignals(square, java.util.Collections.emptyList());
-            if (address != null) assertNull(session.addGuard(square, false, new org.traincontrol.automationui
-                .AutonomyCompanionStore.GuardSignal(address, protocol, null)), "precondition: exit guard " + address + " refused");
+            if (address != null) assertNull(session.addGuard(square, false, new AutonomyCompanionStore.GuardSignal(
+                address, protocol, null)), "precondition: exit guard " + address + " refused");
             return null;
         });
     }
