@@ -14068,8 +14068,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 // A CS layout has no folder behind it, so there is nothing for Edit or Manage Pages to open (OB-126).
                 this.editorWindows.applyLayoutEditingAvailability();
-                // Cleared first: with no page in use a station read that fails fails the sync, which puts the
-                // layout left back; a refusal after the clear is said out loud.
+                // Cleared first, so a station read that fails fails the sync and offers Retry rather than keeping
+                // the folder's pages as the station's; a refusal after the clear is said out loud.
                 this.model.clearLayouts();
 
                 this.editorWindows.updateLayoutLoaded();
