@@ -566,9 +566,14 @@ public class testTheLengthPromptHasTheKeyboard
             assertTrue(support.Components.waitFor(() -> namesOnTheEventThread().values().containsAll(java.util.Arrays.asList(
                 "OB578 Walk 1", "OB578 Walk 2", "OB578 Walk 3")), 20000), "Name Everything did not store the three names: "
                 + answering.asked());
+
+            // The page has more unnamed sensors, so the walk ends at a fourth prompt the answering thread cancels in
+            // its own time; the walk's rebuild follows that
+            String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", ui.getActiveDiagramConfiguration());
+            support.Components.waitFor(() -> new ArrayList<>(said).stream().anyMatch(line -> line.contains(loaded)),
+                20000);
             support.Components.settle();
 
-            String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", ui.getActiveDiagramConfiguration());
             List<String> rebuilds = new ArrayList<>(said);
             rebuilds.removeIf(line -> !line.contains(loaded));
 
