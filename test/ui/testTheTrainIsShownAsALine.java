@@ -164,7 +164,7 @@ public class testTheTrainIsShownAsALine
 
         Components.drain(1);
 
-        assertFalse(ui.isTrackCovered(covered),
+        assertFalse(covered(ui, covered),
             "the square is still reported as covered with the train's length cleared, so the second "
             + "picture is of the same state as the first");
 
@@ -336,7 +336,7 @@ public class testTheTrainIsShownAsALine
     {
         for (TileKey square : support.TileLengths.onTheEdges(session))
         {
-            if (!ui.isTrackCovered(square)) continue;
+            if (!covered(ui, square)) continue;
 
             org.traincontrol.base.LayoutDiagram page = model.getLayout(square.getPage());
 
@@ -399,7 +399,7 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            assertTrue(ui.isTrackCovered(covered), "precondition: the train's length back, the square is not covered");
+            assertTrue(covered(ui, covered), "precondition: the train's length back, the square is not covered");
 
             int alone = orangePixels(support.Pixels.paint(tile, TILE));
 
@@ -453,7 +453,7 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            assertTrue(ui.isTrackCovered(covered), "precondition: the train's length back, the square is not covered");
+            assertTrue(covered(ui, covered), "precondition: the train's length back, the square is not covered");
 
             int standing = commonestOrange(support.Pixels.paint(tile, TILE));
 
@@ -504,7 +504,7 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            assertTrue(ui.isTrackCovered(covered), "precondition: the train's length back, the square is not covered");
+            assertTrue(covered(ui, covered), "precondition: the train's length back, the square is not covered");
 
             BufferedImage once = support.Pixels.paint(tile, TILE);
 
@@ -702,7 +702,7 @@ public class testTheTrainIsShownAsALine
 
         for (TileKey square : support.TileLengths.onTheEdges(session))
         {
-            if (!ui.isTrackCovered(square)) continue;
+            if (!covered(ui, square)) continue;
 
             java.util.List<org.traincontrol.automationui.TilePorts.Side> open = new java.util.ArrayList<>();
 
@@ -714,7 +714,7 @@ public class testTheTrainIsShownAsALine
 
                 if (beside == null) continue;
 
-                if (ui.isTrackCovered(beside)) runsOn = true;
+                if (covered(ui, beside)) runsOn = true;
                 else open.add(side);
             }
 
@@ -918,7 +918,7 @@ public class testTheTrainIsShownAsALine
 
         for (TileKey square : squares)
         {
-            if (ui.isTrackCovered(square)) out.put(square, new LinkedHashSet<>(ui.coveredRoutesAt(square)));
+            if (covered(ui, square)) out.put(square, new LinkedHashSet<>(ui.coveredRoutesAt(square)));
         }
 
         return out;
@@ -1020,5 +1020,11 @@ public class testTheTrainIsShownAsALine
         });
 
         return shot[0];
+    }
+
+    /** Whether the window draws a standing train across `square`. */
+    private static boolean covered(TrainControlUI ui, Object square)
+    {
+        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
     }
 }

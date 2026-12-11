@@ -226,7 +226,7 @@ public class testTheShadingFollowsTheTrain
         // THE MODEL: the old squares are no longer covered.
         for (TileKey wasCovered : atHome)
         {
-            assertFalse(ui.isTrackCovered(wasCovered),
+            assertFalse(Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", wasCovered),
                 "the square " + wasCovered + " is still reported as covered although " + train.getName()
                 + " has driven from " + home.getName() + " to " + next.getName() + ". The tail is being"
                 + " left behind on the track it used to lie across");

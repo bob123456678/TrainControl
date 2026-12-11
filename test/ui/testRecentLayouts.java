@@ -1,5 +1,6 @@
 package ui;
 
+import support.Reflect;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -153,7 +154,7 @@ public class testRecentLayouts
             assertFalse(window.isShowing(), "the page window of the layout left is still open");
 
             // What a start does with the page windows remembered
-            SwingUtilities.invokeAndWait(ui::restoreLayoutTitles);
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "restoreLayoutTitles"));
             Components.settle();
 
             assertEquals(pageWindows(), new ArrayList<String>(), "a start reopens the page windows of the layout left");

@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -230,7 +231,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         Layout rebuilt = emptied();
 
-        org.traincontrol.gui.TrainControlUI.putTheTrainsBack(rebuilt, standing, null);
+        RunningLayoutSync.putTheTrainsBack(rebuilt, standing, null);
 
         assertBAndCAreClosed(rebuilt, "after a rebuild");
     }

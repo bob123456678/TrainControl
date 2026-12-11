@@ -6,7 +6,7 @@ import java.lang.reflect.Method;
 /**
  * A declared member of the program, whatever its visibility, for a test to read, write or call.  Each throws exactly
  * what the `getDeclaredField` / `getDeclaredMethod` and `setAccessible(true)` it stands for throw, so a caller's catch
- * keeps its meaning.
+ * keeps its meaning; `call` alone throws unchecked, for a lambda.
  */
 public final class Reflect
 {
@@ -46,6 +46,49 @@ public final class Reflect
         method.setAccessible(true);
 
         return method;
+    }
+
+    /**
+     * Calls the one method `owner` declares with this name and as many parameters as `args`, on `target` (null for a
+     * static one), where a lambda cannot throw.  A missing or ambiguous name is an error; what the method throws passes
+     * through unwrapped.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T call(Class<?> owner, Object target, String name, Object... args)
+    {
+        Method found = null;
+
+        for (Method each : owner.getDeclaredMethods())
+        {
+            if (!each.getName().equals(name) || each.getParameterCount() != args.length || each.isSynthetic()) continue;
+            if (found != null) throw new AssertionError(owner.getName() + "." + name + " has two overloads of that size");
+
+            found = each;
+        }
+
+        if (found == null) throw new AssertionError(owner.getName() + "." + name + " is not there to be called");
+
+        found.setAccessible(true);
+
+        try
+        {
+            return (T) found.invoke(target, args);
+        }
+        catch (java.lang.reflect.InvocationTargetException e)
+        {
+            throw Reflect.<RuntimeException>unchecked(e.getCause());
+        }
+        catch (IllegalAccessException e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Throws `thrown` as it is, checked or not. */
+    @SuppressWarnings("unchecked")
+    private static <E extends Throwable> E unchecked(Throwable thrown) throws E
+    {
+        throw (E) thrown;
     }
 
     /** Posts `owner`'s handler `name(ActionEvent)` on `target` to the event thread with no event, as its press runs it. */

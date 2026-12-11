@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.TrainControlUI;
 import java.io.File;
 import java.util.*;
 import static org.testng.Assert.*;
@@ -299,7 +300,7 @@ public class testSwitchingToACentralStationLayout
                     + " menu offering what the handler refuses (REG-C3)");
 
                 // AND THE GRAYED ITEM SAYS THE REFUSAL'S OWN REASON: its tooltip is this sentence.
-                assertEquals(ui.whyAutonomyWillNotStart(),
+                assertEquals(Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"),
                     org.traincontrol.util.I18n.t("autosetup.ui.menuNoSetupPossible"), "the greyed Start explains"
                     + " itself with a reason that is not the refusal's: over a Central Station layout it is that"
                     + " autonomy needs a layout on this computer, which is what pressing Start says (REG2-C2)");
@@ -905,26 +906,26 @@ public class testSwitchingToACentralStationLayout
         java.io.File uiState = new java.io.File(dir, "UIState.data");
         java.io.File locos = new java.io.File(dir, "LocDB.data");
 
-        assertTrue(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertTrue(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "neither database file exists and this is not being treated as a first launch, so a new "
             + "user is asked whether to create the track diagram they have not seen yet");
 
         // ANY of them present means somebody has been here before.
         write(locos, "not really a database");
 
-        assertFalse(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertFalse(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "a locomotive database is present and this still reports a first launch - a track "
             + "diagram would be created without asking on a machine that already has a setup, and "
             + "an UNREADABLE database is exactly the case where that is most destructive");
 
         write(uiState, "not really a state file");
 
-        assertFalse(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertFalse(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "both database files are present and this reports a first launch");
 
         assertTrue(locos.delete(), "could not remove the fixture database");
 
-        assertFalse(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertFalse(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "saved window state is present and this reports a first launch, so the application has "
             + "run here before and is being treated as though it had not");
 

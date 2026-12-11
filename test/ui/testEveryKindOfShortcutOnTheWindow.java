@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.lang.reflect.Method;
@@ -83,7 +84,7 @@ public class testEveryKindOfShortcutOnTheWindow
             {
                 Components.onTheEventThread(() ->
                 {
-                    ui.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, ui, "stopDrivingTrainsFromTheWholeWindow");
                     ui.dispose();
 
                     return null;
@@ -284,7 +285,7 @@ public class testEveryKindOfShortcutOnTheWindow
 
         assertSame(settled(), before, "Control+J chose a button");
 
-        String[] layouts = {TrainControlUI.KEYBOARD_QWERTZ, TrainControlUI.KEYBOARD_AZERTY, TrainControlUI.KEYBOARD_QWERTY};
+        String[] layouts = {((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_QWERTZ")), ((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_AZERTY")), ((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_QWERTY"))};
 
         JButton buttonZ = field("ZButton");
         JButton buttonY = field("YButton");
@@ -317,7 +318,7 @@ public class testEveryKindOfShortcutOnTheWindow
 
             int chosen = Components.onTheEventThread(() -> (Integer) selected.invoke(ui));
 
-            applyLayout(TrainControlUI.KEYBOARD_TYPES[Math.max(chosen, 0)]);
+            applyLayout(((String[]) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_TYPES"))[Math.max(chosen, 0)]);
         }
     }
 

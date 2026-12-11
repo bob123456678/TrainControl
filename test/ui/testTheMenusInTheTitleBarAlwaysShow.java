@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.InputEvent;
@@ -69,8 +70,8 @@ public class testTheMenusInTheTitleBarAlwaysShow
         // Installed first, so the false branch's UI default is not overwritten by the install.
         ApplicationLook.installLookAndFeel();
 
-        barWas = prefs().get(TrainControlUI.MENUBAR_SETTING_PREF, null);
-        onTopWas = prefs().get(TrainControlUI.ONTOP_SETTING_PREF, null);
+        barWas = prefs().get(Preference.MENU_BAR.key, null);
+        onTopWas = prefs().get(Preference.ALWAYS_ON_TOP.key, null);
 
         sandbox = support.LayoutSandbox.open();
     }
@@ -84,8 +85,8 @@ public class testTheMenusInTheTitleBarAlwaysShow
         }
         finally
         {
-            putBack(TrainControlUI.MENUBAR_SETTING_PREF, barWas);
-            putBack(TrainControlUI.ONTOP_SETTING_PREF, onTopWas);
+            putBack(Preference.MENU_BAR.key, barWas);
+            putBack(Preference.ALWAYS_ON_TOP.key, onTopWas);
         }
     }
 
@@ -131,7 +132,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
             Seen after = seen(ui);
 
             assertEquals(after.toString(), before.toString(), "Control+M changed the window");
-            assertEquals(prefs().get(TrainControlUI.MENUBAR_SETTING_PREF, null), "true",
+            assertEquals(prefs().get(Preference.MENU_BAR.key, null), "true",
                 "Control+M stored the menu bar preference");
         });
     }
@@ -145,9 +146,9 @@ public class testTheMenusInTheTitleBarAlwaysShow
     @Test(timeOut = 180000)
     public void testBothAlwaysOnTopCheckboxesAreOneSwitch() throws Exception
     {
-        String onTopBefore = prefs().get(TrainControlUI.ONTOP_SETTING_PREF, null);
+        String onTopBefore = prefs().get(Preference.ALWAYS_ON_TOP.key, null);
 
-        prefs().putBoolean(TrainControlUI.ONTOP_SETTING_PREF, true);
+        prefs().putBoolean(Preference.ALWAYS_ON_TOP.key, true);
 
         MarklinControlStation model = null;
         TrainControlUI ui = null;
@@ -183,7 +184,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
 
                     assertEquals(Components.onTheEventThread(tab::isSelected), (Boolean) on, which + ": the tab's tick");
                     assertEquals(Components.onTheEventThread(menu::isSelected), (Boolean) on, which + ": the menu's tick");
-                    assertEquals(prefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF, !on), on, which + ": stored");
+                    assertEquals(prefs().getBoolean(Preference.ALWAYS_ON_TOP.key, !on), on, which + ": stored");
                     assertEquals(Components.onTheEventThread(window::isAlwaysOnTop), (Boolean) on, which + ": the window");
                 }
             }
@@ -191,7 +192,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
         finally
         {
             // Off the top and the setting back before the next claim's window: it would sit above the operator's work.
-            putBack(TrainControlUI.ONTOP_SETTING_PREF, onTopBefore);
+            putBack(Preference.ALWAYS_ON_TOP.key, onTopBefore);
 
             try
             {
@@ -237,7 +238,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
             assertTrue(on.bar, "Control+M did not show the menus outside the title bar: " + on);
             assertTrue(on.size.height > off.size.height, "the window did not grow by the menu bar: off " + off
                 + "; on " + on);
-            assertEquals(prefs().get(TrainControlUI.MENUBAR_SETTING_PREF, null), "true",
+            assertEquals(prefs().get(Preference.MENU_BAR.key, null), "true",
                 "Control+M did not store the menu bar shown");
         });
     }
@@ -255,7 +256,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
 
         try
         {
-            prefs().putBoolean(TrainControlUI.MENUBAR_SETTING_PREF, barOn);
+            prefs().putBoolean(Preference.MENU_BAR.key, barOn);
 
             if (!embedded) UIManager.put(EMBEDDED, false);
 

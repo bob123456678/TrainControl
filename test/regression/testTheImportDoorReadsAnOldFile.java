@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Container;
 import java.io.File;
@@ -69,7 +70,7 @@ public class testTheImportDoorReadsAnOldFile
         String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
 
         // His own preference: put back whatever the import does to it.
-        String loadAutonomyWas = TrainControlUI.getPrefs().get(TrainControlUI.AUTO_LOAD_AUTONOMY, null);
+        String loadAutonomyWas = TrainControlUI.getPrefs().get(Preference.LOAD_AUTONOMY.key, null);
 
         try
         {
@@ -91,7 +92,7 @@ public class testTheImportDoorReadsAnOldFile
             String directionsBefore = directionsHeld(session);
 
             // Read as found: an untick on a machine where it is already off would pass.  Put back in the finally.
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.AUTO_LOAD_AUTONOMY, true);
+            TrainControlUI.getPrefs().putBoolean(Preference.LOAD_AUTONOMY.key, true);
 
             List<String> said = importFromTheMenu(ui[0], MT491, "MT-491 import");
 
@@ -163,7 +164,7 @@ public class testTheImportDoorReadsAnOldFile
                 session.getStore().setActiveConfiguration(inUse);
             }
 
-            assertTrue(TrainControlUI.getPrefs().getBoolean(TrainControlUI.AUTO_LOAD_AUTONOMY, false), "the import"
+            assertTrue(TrainControlUI.getPrefs().getBoolean(Preference.LOAD_AUTONOMY.key, false), "the import"
                 + " unticked Preferences > Startup > Load Autonomy (MT-582)");
 
             String loadAutonomy = I18n.t("ui.main.toolbar.loadAutonomy");
@@ -175,8 +176,8 @@ public class testTheImportDoorReadsAnOldFile
         {
             putTheFolderBack(folderWas);
 
-            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.AUTO_LOAD_AUTONOMY);
-            else TrainControlUI.getPrefs().put(TrainControlUI.AUTO_LOAD_AUTONOMY, loadAutonomyWas);
+            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
 
             if (ui[0] != null)
             {
@@ -1850,7 +1851,7 @@ public class testTheImportDoorReadsAnOldFile
 
             declined.set(ui[0], true);
 
-            SwingUtilities.invokeAndWait(() -> ui[0].initializeTrackDiagram(false));
+            SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -1888,7 +1889,7 @@ public class testTheImportDoorReadsAnOldFile
 
             try
             {
-                SwingUtilities.invokeAndWait(() -> ui[0].initializeTrackDiagram(false));
+                SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
 
                 for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -1915,7 +1916,7 @@ public class testTheImportDoorReadsAnOldFile
 
                 TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, source);
 
-                SwingUtilities.invokeAndWait(() -> ui[0].initializeTrackDiagram(false));
+                SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
 
                 for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -2282,7 +2283,7 @@ public class testTheImportDoorReadsAnOldFile
 
             declined.set(ui, true);
 
-            SwingUtilities.invokeAndWait(() -> ui.initializeTrackDiagram(false));
+            SwingUtilities.invokeAndWait(() -> redraw(ui));
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -5035,5 +5036,11 @@ public class testTheImportDoorReadsAnOldFile
         }
 
         return count;
+    }
+
+    /** Rebuilds the track diagram without bringing its tab forward. */
+    private static void redraw(TrainControlUI ui)
+    {
+        Reflect.call(TrainControlUI.class, ui, "initializeTrackDiagram", false);
     }
 }

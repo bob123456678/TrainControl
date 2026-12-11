@@ -777,7 +777,7 @@ public class testEditorSurfaceRules
 
             // The FIELD's own initializer is not a reset - there is nothing to hand back yet
             if (!line.contains("layoutCache = new HashMap")) continue;
-            if (line.contains("public HashMap")) continue;
+            if (line.contains("private HashMap")) continue;
 
             // Somewhere in the handful of lines above it, the hand-back
             boolean handedBack = false;

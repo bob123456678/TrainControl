@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -2675,7 +2676,7 @@ public class testTheActiveTickPausesATrain
 
             railway().refreshUI();
 
-            Thread.sleep(TrainControlUI.REPAINT_ROUTE_INTERVAL * 5);
+            Thread.sleep(ProgramConstants.integer(TrainControlUI.class, "REPAINT_ROUTE_INTERVAL") * 5);
 
             settleTheCards();
 

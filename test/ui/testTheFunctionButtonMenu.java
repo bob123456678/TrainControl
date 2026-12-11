@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -89,7 +90,7 @@ public class testTheFunctionButtonMenu
         if (stationWasUnset) support.TestStationAddress.set(support.TestStationAddress.NOWHERE);
 
         // The chooser remembers the folder it was last used in, in the operator's preferences: put back after
-        iconFolderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_ICON_FOLDER, null);
+        iconFolderWas = TrainControlUI.getPrefs().get(Preference.LAST_USED_ICON_FOLDER.key, null);
 
         folder = java.nio.file.Files.createTempDirectory("fmenu").toFile();
 
@@ -115,7 +116,7 @@ public class testTheFunctionButtonMenu
 
                 SwingUtilities.invokeAndWait(() ->
                 {
-                    closing.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
                     closing.dispose();
                 });
             }
@@ -128,8 +129,8 @@ public class testTheFunctionButtonMenu
         {
             if (stationWasUnset) support.TestStationAddress.set(null);
 
-            if (iconFolderWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_ICON_FOLDER);
-            else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_ICON_FOLDER, iconFolderWas);
+            if (iconFolderWas == null) TrainControlUI.getPrefs().remove(Preference.LAST_USED_ICON_FOLDER.key);
+            else TrainControlUI.getPrefs().put(Preference.LAST_USED_ICON_FOLDER.key, iconFolderWas);
 
             if (folder != null)
             {
@@ -406,7 +407,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testChangeIconWaitsForThePowerOff() throws Exception
     {
-        boolean cropWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
+        boolean cropWas = TrainControlUI.getPrefs().getBoolean(Preference.CROP_ICON.key, false);
         boolean powerWas = model.getPowerState();
         File unreadable = new File(folder, "unreadable.png");
 
@@ -414,7 +415,7 @@ public class testTheFunctionButtonMenu
 
         try
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
+            TrainControlUI.getPrefs().putBoolean(Preference.CROP_ICON.key, false);
 
             SettingsWindow.power(ui, model, true);
 
@@ -461,7 +462,7 @@ public class testTheFunctionButtonMenu
         }
         finally
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, cropWas);
+            TrainControlUI.getPrefs().putBoolean(Preference.CROP_ICON.key, cropWas);
 
             SettingsWindow.power(ui, model, powerWas);
 
@@ -1163,7 +1164,7 @@ public class testTheFunctionButtonMenu
     {
         try
         {
-            return ui.getLocImage(loc.getFunctionIconUrl(function, loc.getFunctionType(function),
+            return Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", loc.getFunctionIconUrl(function, loc.getFunctionType(function),
                 model.isCS3() || !model.getNetworkCommState(), true), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
         }
         catch (Exception e)

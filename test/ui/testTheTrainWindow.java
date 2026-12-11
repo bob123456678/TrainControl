@@ -5996,7 +5996,7 @@ public class testTheTrainWindow
                         + " the square under " + train.name + " and a reversal left it on disk facing as before");
 
                     // As the restart reads the pages
-                    Components.onTheEventThread(() -> { ui.layoutEditingComplete(); return null; });
+                    Components.onTheEventThread(() -> { ui.layoutEditingComplete(null); return null; });
                 }
 
                 reloaded(was);
@@ -6355,7 +6355,7 @@ public class testTheTrainWindow
             Reflect.set(MarklinControlStation.class, model, "simulation", simulated);
             model.setNetworkCommState(on);
 
-            assertEquals(saidAfter(() -> ui.syncWithCS2()), refusedForTheEditor(),
+            assertEquals(saidAfter(() -> Reflect.<Integer>call(TrainControlUI.class, ui, "syncWithCS2")), refusedForTheEditor(),
                 "the sync the other doors run through was not refused with the editor open");
         }
         finally

@@ -1,5 +1,7 @@
 package ui;
 
+import support.ProgramConstants;
+import org.traincontrol.util.Preference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
@@ -139,11 +141,11 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     "the station's layout does not stand in: " + rig.model.getLayoutList());
 
                 // The exit
-                titles = TrainControlUI.LAYOUT_TITLES_PREF + "_" + ((java.util.Map<String, Integer>) Reflect.get(
+                titles = Preference.PAGE_TITLES.key + "_" + ((java.util.Map<String, Integer>) Reflect.get(
                     TrainControlUI.class, ui, "layoutSizes")).values().iterator().next();
                 prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
                 prefs.put(titles, "1 - Main");
-                SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+                SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, ui, "saveState", false));
 
                 assertEquals(prefs.get(titles, null), "1 - Main", "the exit forgot the folder's page windows");
                 assertEquals(prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, ""), folder, "the exit let the folder"
@@ -206,7 +208,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     + " (gray)"), "the Autonomy menu, the folder held, offers a second copy of the layout or a tooltip"
                     + " the bar's already gives (OB-558)");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused), held, "Start, held");
-                assertEquals(Components.onTheEventThread(ui::whyAutonomyWillNotStart), held, "Start's tip, held");
+                assertEquals(Components.onTheEventThread(() -> Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart")), held, "Start's tip, held");
                 ui.repaintPathLabel();
                 Components.settle();
                 assertEquals(Components.onTheEventThread(door::getToolTipText), I18n.t(
@@ -275,10 +277,10 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 
                 // Somebody there is asked, and answers No
                 no[0] = I18n.f("layout.ui.confirmDemoLayoutFolderUnread", folder,
-                    new java.io.File(TrainControlUI.DEMO_LAYOUT_OUTPUT_PATH).getAbsolutePath());
+                    new java.io.File(((String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH"))).getAbsolutePath());
                 int before = answering.asked().size();
                 TrainControlUI.setUnattended(false);
-                SwingUtilities.invokeLater(() -> ui.createAndApplyEmptyLayout(TrainControlUI.DEMO_LAYOUT_OUTPUT_PATH,
+                SwingUtilities.invokeLater(() -> ui.createAndApplyEmptyLayout(((String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH")),
                     true));
                 assertTrue(answering.awaitAsked(before + 1, 30000), "nothing was asked");
                 assertEquals(answering.asked().get(before), no[0], "the question does not name the folder");

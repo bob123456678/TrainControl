@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.awt.Container;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -64,7 +65,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
         final TrainControlUI[] ui = new TrainControlUI[1];
 
-        String loadAutonomyWas = TrainControlUI.getPrefs().get(TrainControlUI.AUTO_LOAD_AUTONOMY, null);
+        String loadAutonomyWas = TrainControlUI.getPrefs().get(Preference.LOAD_AUTONOMY.key, null);
 
         Dismisser dialogs = null;
 
@@ -97,7 +98,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             Files.write(file.toPath(), configuration.toString(4).getBytes(StandardCharsets.UTF_8));
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.AUTO_LOAD_AUTONOMY, true);
+            TrainControlUI.getPrefs().putBoolean(Preference.LOAD_AUTONOMY.key, true);
 
             int logBefore = loggedEntries().size();
 
@@ -219,8 +220,8 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
         {
             if (dialogs != null) dialogs.stop();
 
-            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.AUTO_LOAD_AUTONOMY);
-            else TrainControlUI.getPrefs().put(TrainControlUI.AUTO_LOAD_AUTONOMY, loadAutonomyWas);
+            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
 
             if (ui[0] != null)
             {

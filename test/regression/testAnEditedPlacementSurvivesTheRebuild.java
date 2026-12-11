@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import static org.testng.Assert.*;
@@ -107,7 +108,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         standing.put(MOVED, new String[]{"PLATFORM", null});
 
         // The door names the train it has just written into the setup, which tells this case apart from the one below.
-        TrainControlUI.putTheTrainsBack(built, standing, null,
+        RunningLayoutSync.putTheTrainsBack(built, standing, null,
             java.util.Collections.singleton(MOVED));
 
         Point platform = built.getPoint("PLATFORM");
@@ -143,7 +144,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         standing.put(STAYER, new String[]{"PLATFORM", "north"});
 
-        TrainControlUI.putTheTrainsBack(built, standing, null);
+        RunningLayoutSync.putTheTrainsBack(built, standing, null);
 
         Point platform = built.getPoint("PLATFORM");
 
@@ -179,7 +180,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         java.util.List<String> said = new java.util.ArrayList<>();
 
-        java.util.Set<String> notBack = TrainControlUI.putTheTrainsBack(built, standing, said::add);
+        java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(built, standing, said::add);
 
         Point passing = built.getPoint("PASSING");
 
@@ -200,7 +201,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             there.put(STAYER, new String[]{"OTHER", "north"});
 
-            java.util.Set<String> refused = TrainControlUI.putTheTrainsBack(running, there, said::add);
+            java.util.Set<String> refused = RunningLayoutSync.putTheTrainsBack(running, there, said::add);
 
             Point other = running.getPoint("OTHER");
 
@@ -238,7 +239,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         standing.put(MOVED, new String[]{"SIDING", "north"});
 
-        TrainControlUI.putTheTrainsBack(built, standing, null);
+        RunningLayoutSync.putTheTrainsBack(built, standing, null);
 
         Point platform = built.getPoint("PLATFORM");
         Point siding = built.getPoint("SIDING");
@@ -305,7 +306,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Layout built = model.getAutoLayout();
 
-            TrainControlUI.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
 
             String renamed = "Bravo" + atBeta.substring("Beta".length());
 
@@ -383,7 +384,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertNotNull(built.getPoint("Beta (eastbound)"), "precondition: Beta did not split: " + namesOf(built));
 
-            TrainControlUI.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
 
             Point back = built.getPoint("Beta (eastbound)");
 
@@ -483,7 +484,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         Layout built = model.getAutoLayout();
 
-        TrainControlUI.putTheTrainsBack(built, standing, null, null, next::pointNamedNow);
+        RunningLayoutSync.putTheTrainsBack(built, standing, null, null, next::pointNamedNow);
 
         return built;
     }
@@ -564,7 +565,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertNotNull(built.getPoint("Alfa"), "precondition: no Point Alfa after the rename: " + namesOf(built));
 
-            TrainControlUI.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
 
             Point back = built.getPoint("Alfa");
 
@@ -612,7 +613,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertNotNull(built.getPoint("Gamma (2) (eastbound)"), "precondition: main 5,1 is not Gamma (2): "
                 + namesOf(built));
 
-            TrainControlUI.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
 
             Point renamed = built.getPoint("Gamma (eastbound)");
             Point other = built.getPoint("Gamma (2) (eastbound)");
@@ -1499,7 +1500,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Layout rebuilt = model.getAutoLayout();
 
-            java.util.Set<String> notBack = TrainControlUI.putTheTrainsBack(rebuilt, standing, line -> { }, null,
+            java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(rebuilt, standing, line -> { }, null,
                 session::pointNamedNow);
 
             Point on = null;
@@ -1580,13 +1581,13 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Layout rebuilt = model.getAutoLayout();
 
-            java.util.Set<String> notBack = TrainControlUI.putTheTrainsBack(rebuilt, standing, line -> { }, null,
+            java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(rebuilt, standing, line -> { }, null,
                 session::pointNamedNow);
 
             assertTrue(notBack.contains(MOVED), MOVED + " could not be put back - no copy of Beta faces its way - and the"
                 + " put-back did not say so: " + notBack + ", " + standingOn(rebuilt));
 
-            TrainControlUI.recordTheTrainsNotPutBack(rebuilt, standing, notBack, session, line -> { });
+            RunningLayoutSync.recordTheTrainsNotPutBack(rebuilt, standing, notBack, session, line -> { });
 
             assertEquals(session.getLocomotiveNameAt(beta), MOVED, MOVED + " is not recorded on Beta, where it stands");
 

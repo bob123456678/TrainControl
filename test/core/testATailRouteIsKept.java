@@ -1,5 +1,6 @@
 package core;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -99,7 +100,7 @@ public class testATailRouteIsKept
 
         assertTrue(built.isValid(), "precondition: the regenerated layout does not load: " + built.getInvalidReason());
 
-        TrainControlUI.putTheTrainsBack(built, standing, null);
+        RunningLayoutSync.putTheTrainsBack(built, standing, null);
 
         Map<Edge, Locomotive> covered = built.edgesCoveredByStandingTrains();
 

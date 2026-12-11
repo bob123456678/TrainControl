@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.image.BufferedImage;
 import javax.swing.Icon;
 import javax.swing.JLabel;
@@ -109,10 +110,10 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
         int w = tab.getIconWidth();
         int h = tab.getIconHeight();
 
-        BufferedImage sidebar = new BufferedImage(TrainControlUI.TAB_ICON_AUTONOMY.getIconWidth(),
-            TrainControlUI.TAB_ICON_AUTONOMY.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        BufferedImage sidebar = new BufferedImage(((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY")).getIconWidth(),
+            ((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY")).getIconHeight(), BufferedImage.TYPE_INT_ARGB);
 
-        TrainControlUI.TAB_ICON_AUTONOMY.paintIcon(null, sidebar.getGraphics(), 0, 0);
+        ((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_AUTONOMY")).paintIcon(null, sidebar.getGraphics(), 0, 0);
 
         BufferedImage expected = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D g = expected.createGraphics();

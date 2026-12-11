@@ -84,19 +84,19 @@ public class testReturnHomeShowsItIsWorking
 
         assertTrue(model.getPowerState(), "precondition: the power is off, so Return Home refuses before planning");
 
-        assertTrue(!ui.isReturnHomeShowingWork(), "precondition: the button was already turning before it was pressed");
+        assertTrue(!Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), "precondition: the button was already turning before it was pressed");
 
         synchronized (layout)
         {
             SwingUtilities.invokeLater(() -> ui.requestReturnToHome());
 
-            assertTrue(until(() -> ui.isReturnHomeShowingWork(), 10000),
+            assertTrue(until(() -> Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), 10000),
                 "Return Home was pressed and its plan is still being worked out - this test holds the"
                 + " railway the plan must read - and the button shows nothing. Adam, FR-077: \"there needs"
                 + " to be a spinner on the return home button while it is calculating\"");
         }
 
-        assertTrue(until(() -> !ui.isReturnHomeShowingWork(), 60000),
+        assertTrue(until(() -> !Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), 60000),
             "the plan was released and the button is still turning a minute later, so the mark outlives"
             + " the calculation it was put up for");
     }

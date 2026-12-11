@@ -1,5 +1,6 @@
 package regression;
 
+import support.ProgramConstants;
 import java.awt.event.ActionEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -163,20 +164,20 @@ public class testTheToolbarButtonsHonourTheirTooltips
 
             press(up, "UpArrowLetterButtonPressed", ActionEvent.ALT_MASK);
 
-            assertTrue(awaitSpeed(up.loc, TrainControlUI.SPEED_STEP * 2),
+            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2),
                 "Alt plus Increase Speed moved " + up.loc.getSpeed() + " instead of "
-                + (TrainControlUI.SPEED_STEP * 2) + "; the tooltip on that button promises a 2x"
+                + (ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2) + "; the tooltip on that button promises a 2x"
                 + " increment, and the keyboard's Alt+Up has always given one");
 
             press(up, "DownArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            assertTrue(awaitSpeed(up.loc, TrainControlUI.SPEED_STEP * 2 - 1),
+            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2 - 1),
                 "Control plus Decrease Speed moved to " + up.loc.getSpeed() + " rather than one step"
                 + " down; the tooltip promises fine-tuning");
 
             press(up, "UpArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            assertTrue(awaitSpeed(up.loc, TrainControlUI.SPEED_STEP * 2),
+            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2),
                 "Control plus Increase Speed did not move by one");
 
             press(up, "DownArrowLetterButtonPressed", ActionEvent.ALT_MASK);
@@ -199,7 +200,7 @@ public class testTheToolbarButtonsHonourTheirTooltips
         {
             press(up, "UpArrowLetterButtonPressed", 0);
 
-            assertTrue(awaitSpeed(up.loc, TrainControlUI.SPEED_STEP),
+            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP")),
                 "a plain click on Increase Speed no longer moves one step");
 
             press(up, "DownArrowLetterButtonPressed", null);

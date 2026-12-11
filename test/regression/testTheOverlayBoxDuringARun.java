@@ -207,7 +207,7 @@ public class testTheOverlayBoxDuringARun
 
             for (TileKey square : everyTile())
             {
-                if (!ui.isTrackCovered(square) && !ui.isTrackBlocked(square)) continue;
+                if (!covered(ui, square) && !ui.isTrackBlocked(square)) continue;
 
                 for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(square))
                 {
@@ -255,7 +255,7 @@ public class testTheOverlayBoxDuringARun
 
             for (TileKey square : everyTile())
             {
-                if (ui.isTrackCovered(square) || !ui.isTrackBlocked(square)) continue;
+                if (covered(ui, square) || !ui.isTrackBlocked(square)) continue;
 
                 for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(square))
                 {
@@ -458,7 +458,7 @@ public class testTheOverlayBoxDuringARun
                 + " it stands, " + to.getName());
         }
 
-        if (!ui.isTrackCovered(before))
+        if (!covered(ui, before))
         {
             for (LayoutLabel tile : ui.getDiagramTileRegistry().labelsFor(before))
             {
@@ -642,7 +642,7 @@ public class testTheOverlayBoxDuringARun
 
         for (TileKey square : everyTile())
         {
-            if (ui.isTrackCovered(square)) out.addAll(ui.getDiagramTileRegistry().labelsFor(square));
+            if (covered(ui, square)) out.addAll(ui.getDiagramTileRegistry().labelsFor(square));
         }
 
         return out;
@@ -661,5 +661,11 @@ public class testTheOverlayBoxDuringARun
         }
 
         return out;
+    }
+
+    /** Whether the window draws a standing train across `square`. */
+    private static boolean covered(TrainControlUI ui, Object square)
+    {
+        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
     }
 }

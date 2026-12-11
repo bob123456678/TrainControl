@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.Dimension;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -149,7 +150,7 @@ public class testTheWindowShowsTheConnection
     /** The tooltip while the station is not answering, naming the ping interval. */
     private static String notAnsweringTip()
     {
-        return org.traincontrol.util.I18n.f("ui.main.tooltip.stationNotAnswering", TrainControlUI.PING_INTERVAL / 1000);
+        return org.traincontrol.util.I18n.f("ui.main.tooltip.stationNotAnswering", ProgramConstants.integer(TrainControlUI.class, "PING_INTERVAL") / 1000);
     }
 
     /**
@@ -175,7 +176,7 @@ public class testTheWindowShowsTheConnection
             notAnswering(true);
             assertEquals(iconKind(), "TurningArc", "no spinner while not answering");
             assertTrue(spin.isRunning(), "the spinner does not turn while not answering");
-            assertEquals(mark()[1], "Connection lost. TrainControl retries every " + TrainControlUI.PING_INTERVAL / 1000
+            assertEquals(mark()[1], "Connection lost. TrainControl retries every " + ProgramConstants.integer(TrainControlUI.class, "PING_INTERVAL") / 1000
                 + " seconds; Power OFF still uses any working connection.", "the tooltip while not answering");
 
             shown(false);

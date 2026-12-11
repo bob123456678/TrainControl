@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.TrainControlUI;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -384,7 +385,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             assertNull(active.get(ui[0]),
                 "precondition: this test is about a layout with NO diagram configuration active");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].refreshAutonomyTabState());
+            javax.swing.SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui[0], "refreshAutonomyTabState"));
 
             java.lang.reflect.Field tabs = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "KeyboardTab");
 
@@ -407,7 +408,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 "building a session set an active diagram configuration, so this is no longer the "
                 + "legacy state");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].refreshAutonomyTabState());
+            javax.swing.SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui[0], "refreshAutonomyTabState"));
 
             assertFalse(pane.isEnabledAt(2),
                 "the Auto tab is OPEN on a layout whose autonomy is an autonomy.json and which has no"

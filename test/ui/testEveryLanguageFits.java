@@ -1,5 +1,6 @@
 package ui;
 
+import support.Reflect;
 import java.awt.Dimension;
 import java.io.File;
 import java.util.ArrayList;
@@ -795,7 +796,7 @@ public class testEveryLanguageFits
                 ui[0] = new TrainControlUI();
 
                 // The sidebar as the app shows it (OB-528): the form's titles are a narrower strip
-                ui[0].showTabIcons();
+                Reflect.call(TrainControlUI.class, ui[0], "showTabIcons");
 
                 // PACKED, which makes the window displayable; without it nothing is laid out and eight identical blank
                 // pictures come out.

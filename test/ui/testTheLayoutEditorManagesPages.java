@@ -1370,7 +1370,7 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
 
                     javax.swing.JTextField box = new javax.swing.JTextField(offered);
 
-                    TrainControlUI.validateLayoutName(new java.awt.event.KeyEvent(box,
+                    Reflect.call(TrainControlUI.class, null, "validateLayoutName", new java.awt.event.KeyEvent(box,
                         java.awt.event.KeyEvent.KEY_RELEASED, 0, 0, java.awt.event.KeyEvent.VK_END,
                         java.awt.event.KeyEvent.CHAR_UNDEFINED));
 

@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Container;
 import java.nio.charset.StandardCharsets;
@@ -139,7 +140,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         Settle.theDiagram(ui);
 
         final Component left = Components.onTheEventThread(() -> shownPage());
-        final JPanel cachedTarget = Components.onTheEventThread(() -> ui.layoutCache.get(cacheKey(target)));
+        final JPanel cachedTarget = Components.onTheEventThread(() -> ((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache")).get(cacheKey(target)));
 
         assertNotNull(cachedTarget, "precondition: " + target + " is not cached after being shown");
 
@@ -154,7 +155,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             "the link drew " + target + " afresh instead"
             + " of showing it from the cache");
 
-        assertSame(Components.onTheEventThread(() -> ui.layoutCache.get(cacheKey(PAGE))), left,
+        assertSame(Components.onTheEventThread(() -> ((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache")).get(cacheKey(PAGE))), left,
             "following the link threw away"
             + " the cached " + PAGE);
     }
@@ -628,7 +629,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
         final boolean rememberWas = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, false);
-        final String key = TrainControlUI.LAYOUT_TITLES_PREF + "_" + aTileSize();
+        final String key = Preference.PAGE_TITLES.key + "_" + aTileSize();
 
         prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
         prefs.put(key, RENAMED_FROM);
@@ -640,7 +641,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             final java.util.Set<java.awt.Window> before =
                 new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
 
-            SwingUtilities.invokeAndWait(ui::restoreLayoutTitles);
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "restoreLayoutTitles"));
 
             window = AskingWindows.theNewPageWindow(before, "precondition: no page window was restored for "
                 + RENAMED_FROM);
@@ -745,7 +746,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             }
         });
 
-        TrainControlUI.beforeARenderIsPosted = renders::incrementAndGet;
+        Reflect.set(TrainControlUI.class, null, "beforeARenderIsPosted", (Runnable) renders::incrementAndGet);
         log.addHandler(tap);
 
         try
@@ -770,7 +771,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             log.removeHandler(tap);
-            TrainControlUI.beforeARenderIsPosted = null;
+            Reflect.set(TrainControlUI.class, null, "beforeARenderIsPosted", null);
             Reflect.set(TrainControlUI.class, ui, "diagramMonitorDriver", driver);
 
             closeAll(windows);
@@ -1785,7 +1786,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             assertSame(Components.onTheEventThread(() -> shownPage()), shown, door + " drew the diagram afresh");
 
-            Map<String, JPanel> now = Components.onTheEventThread(() -> new HashMap<>(ui.layoutCache));
+            Map<String, JPanel> now = Components.onTheEventThread(() -> new HashMap<>(((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache"))));
 
             for (Map.Entry<String, JPanel> page : cached.entrySet())
             {
@@ -1802,7 +1803,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), PAGE);
         Settle.theDiagram(ui);
 
-        Map<String, JPanel> cached = Components.onTheEventThread(() -> new HashMap<>(ui.layoutCache));
+        Map<String, JPanel> cached = Components.onTheEventThread(() -> new HashMap<>(((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache"))));
 
         assertTrue(cached.size() > 1, "precondition: no other page is cached: " + cached.keySet());
 

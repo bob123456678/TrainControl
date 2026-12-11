@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.Color;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -263,7 +264,7 @@ public class testARunsCaptionsSpeakInItsColours
             {
                 Color badge = ((JLabel) badgeField.get(card)).getBackground();
 
-                if (badge.equals(Color.LIGHT_GRAY) || badge.equals(TrainControlUI.COLOR_AT_HOME)) continue;
+                if (badge.equals(Color.LIGHT_GRAY) || badge.equals(ProgramConstants.colour(TrainControlUI.class, "COLOR_AT_HOME"))) continue;
 
                 blueBadges++;
 

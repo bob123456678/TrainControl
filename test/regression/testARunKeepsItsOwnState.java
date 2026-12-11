@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import java.util.prefs.Preferences;
 import static org.testng.Assert.assertEquals;
@@ -111,7 +112,7 @@ public class testARunKeepsItsOwnState
     {
         runnerOnly(Util.PREFERENCES_PROPERTY);
 
-        assertFalse(TrainControlUI.getPrefs().getBoolean(TrainControlUI.CHECK_FOR_UPDATES, true), "Check for Updates is"
+        assertFalse(TrainControlUI.getPrefs().getBoolean(Preference.CHECK_FOR_UPDATES.key, true), "Check for Updates is"
             + " on in this run's preference node, so every window the run opens asks api.github.com for the latest"
             + " release");
     }

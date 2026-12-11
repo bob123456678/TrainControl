@@ -255,7 +255,7 @@ public class testTheLocomotiveSettingsMovingRule
 
         assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
         {
-            ui.deleteLoc(NAME);
+            ui.locomotiveActions().deleteLoc(NAME, (java.awt.event.MouseEvent) null);
 
             return null;
         })), Arrays.asList(stop(NAME)), "Control+Delete's path did not refuse a moving train");
@@ -641,7 +641,7 @@ public class testTheLocomotiveSettingsMovingRule
 
             assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
             {
-                ui.deleteLoc(NAME);
+                ui.locomotiveActions().deleteLoc(NAME, (java.awt.event.MouseEvent) null);
 
                 return null;
             })), Arrays.asList(I18n.t(AUTONOMY)), "Delete did not refuse while autonomy runs");

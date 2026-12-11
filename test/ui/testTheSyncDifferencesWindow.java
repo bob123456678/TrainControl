@@ -1,5 +1,7 @@
 package ui;
 
+import support.Reflect;
+import support.ProgramConstants;
 import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -339,7 +341,7 @@ public class testTheSyncDifferencesWindow
                 Components.settle();
 
                 assertEquals(table.shown().size(), 1, "a second table opened");
-                assertEquals(owed.get(), TrainControlUI.SYNC_OWED, "the edit's sync did not wait");
+                assertEquals(owed.get(), ProgramConstants.integer(TrainControlUI.class, "SYNC_OWED"), "the edit's sync did not wait");
                 assertEquals(during.get(), syncs, "a sync ran while the table was open");
                 assertTrue(syncEnded(ui), "a sync never ended");
                 assertEquals(rig.station.requests("/config/geraet.vrs"), syncs + 1, "not the pressed sync alone");
@@ -1331,7 +1333,7 @@ public class testTheSyncDifferencesWindow
     /** An automatic sync, as a door's own edit runs, until it has ended. */
     private static void autoSync(TrainControlUI ui) throws Exception
     {
-        assertTrue(ui.syncWithCS2() >= 0, "the sync failed");
+        assertTrue(Reflect.<Integer>call(TrainControlUI.class, ui, "syncWithCS2") >= 0, "the sync failed");
         assertTrue(syncEnded(ui), "a sync never ended");
     }
 

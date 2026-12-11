@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -190,10 +191,10 @@ public class testTheSandboxPutsThePreferenceBack
     @Test
     public void testATestRunsWindowsAreNotOnTop()
     {
-        assertEquals(support.WindowsNotOnTop.ON_TOP_KEY, TrainControlUI.ONTOP_SETTING_PREF,
+        assertEquals(support.WindowsNotOnTop.ON_TOP_KEY, Preference.ALWAYS_ON_TOP.key,
             "the listener turns off a key the window does not read");
 
-        assertFalse(TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF, true),
+        assertFalse(TrainControlUI.getPrefs().getBoolean(Preference.ALWAYS_ON_TOP.key, true),
             "this run's windows read Always on Top as on, so they open over whatever Adam is using");
     }
 }

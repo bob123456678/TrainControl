@@ -305,7 +305,7 @@ public class testCancelingASync
                 String before = state(rig.model);
 
                 hang(LOCOS);
-                FutureTask<Integer> sync = new FutureTask<>(ui::syncWithCS2);
+                FutureTask<Integer> sync = new FutureTask<>(() -> Reflect.<Integer>call(TrainControlUI.class, ui, "syncWithCS2"));
                 new Thread(sync, "claim's sync").start();
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the sync never asked for the locomotives");
 
@@ -854,7 +854,7 @@ public class testCancelingASync
             TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
             assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the folder's sync failed");
-            SwingUtilities.invokeAndWait(() -> ui.initializeTrackDiagram(false));
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "initializeTrackDiagram", false));
             Components.drain(3);
             support.AskingWindows.openThePage(ui);
             Components.settle();

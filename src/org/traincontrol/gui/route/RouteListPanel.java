@@ -897,7 +897,8 @@ public final class RouteListPanel
     }
 
     /**
-     * `routeNamedIn`'s body.
+     * The route `wanted` (already trimmed) names, or null for none and for several; Find Route on a plain list, for
+     * tests.  EXACT MATCHES FIRST: with "Yard" and "Yard Bypass", a substring rule would call a typed "Yard" ambiguous.
      */
     public static String routeNamedIn(List<String> names, String wanted)
     {

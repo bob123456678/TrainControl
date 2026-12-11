@@ -310,7 +310,7 @@ public final class UpdateFlow
         return false;
     }
 
-    /** The window's `whenNoModalDialog`. */
+    /** Runs `then` once no modal dialog shows (FR-125); true when it ran at once. */
     public static boolean whenNoModalDialog(final Runnable then, final java.util.function.BooleanSupplier dialogShowing,
         int pollMs)
     {

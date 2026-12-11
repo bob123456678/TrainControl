@@ -157,7 +157,7 @@ public class testTheLocomotiveUsageStats
 
                 SwingUtilities.invokeAndWait(() ->
                 {
-                    closing.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
                     closing.dispose();
                 });
             }

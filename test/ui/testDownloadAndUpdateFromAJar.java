@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -153,9 +154,9 @@ public class testDownloadAndUpdateFromAJar
         server.start();
 
         // NO CHECK AGAINST THE INTERNET: off before the window is built, in this run's preferences, and put back
-        checkedWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.CHECK_FOR_UPDATES, true);
+        checkedWas = TrainControlUI.getPrefs().getBoolean(Preference.CHECK_FOR_UPDATES.key, true);
 
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.CHECK_FOR_UPDATES, false);
+        TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, false);
 
         latestWas = UpdateFlow.LATEST_VERSION;
         urlWas = UpdateFlow.LATEST_DOWNLOAD_URL;
@@ -197,7 +198,7 @@ public class testDownloadAndUpdateFromAJar
             UpdateFlow.LATEST_DOWNLOAD_SIZE = sizeWas;
             UpdateFlow.LATEST_DOWNLOAD_DIGEST = digestWas;
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.CHECK_FOR_UPDATES, checkedWas);
+            TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, checkedWas);
 
             if (ui != null)
             {

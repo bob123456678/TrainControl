@@ -1,5 +1,6 @@
 package regression;
 
+import support.Reflect;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import support.SourceOf;
@@ -30,7 +31,7 @@ public class testDiagramDrawingSettings
         {
             prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
 
-            assertTrue(TrainControlUI.diagramShowsRestrictionArrows(),
+            assertTrue(Reflect.<Boolean>call(TrainControlUI.class, null, "diagramShowsRestrictionArrows"),
                 "with nothing stored, the travel restrictions are off - so a new installation shows "
                 + "none of them, which is what Adam asked to change");
         }
@@ -68,7 +69,7 @@ public class testDiagramDrawingSettings
         assertEquals(defaults, 1, split);
 
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(",
-            "public static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
+            "private static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
             java.util.Arrays.asList(1, 1), split);
     }
 
@@ -204,7 +205,7 @@ public class testDiagramDrawingSettings
         assertEquals(SourceOf.occurrences("diagramShowsRestrictionArrows"), 2, readers);
 
         assertEquals(countsIn("diagramShowsRestrictionArrows",
-                "public static boolean diagramShowsRestrictionArrows()",
+                "private static boolean diagramShowsRestrictionArrows()",
                 "public void showStaticAutonomyLayer(boolean show)"),
             java.util.Arrays.asList(1, 1), readers);
 

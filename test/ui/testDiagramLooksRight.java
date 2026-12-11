@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import static org.testng.Assert.*;
@@ -3079,7 +3080,7 @@ public class testDiagramLooksRight
 
         for (String name : new String[] {"s88_active", "s88_curve_active", "s88_double_curve_active"})
         {
-            for (int size : new int[] {30, TrainControlUI.MEDIUM_TILE_SIZE, 60})
+            for (int size : new int[] {30, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), 60})
             {
                 BufferedImage art = icon(org.traincontrol.base.LayoutDiagramComponent.artSize(size), name);
                 BufferedImage drawn = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
@@ -4519,10 +4520,10 @@ public class testDiagramLooksRight
                 seen[1] = pane.getHorizontalScrollBar().getUnitIncrement(1);
             });
 
-            assertEquals(seen[0], TrainControlUI.MEDIUM_TILE_SIZE / 2, "the Medium pop-up scrolls down " + seen[0]
+            assertEquals(seen[0], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE") / 2, "the Medium pop-up scrolls down " + seen[0]
                 + " pixels a step, not half a square");
 
-            assertEquals(seen[1], TrainControlUI.MEDIUM_TILE_SIZE / 2, "the Medium pop-up scrolls across " + seen[1]
+            assertEquals(seen[1], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE") / 2, "the Medium pop-up scrolls across " + seen[1]
                 + " pixels a step, not half a square");
         }
         finally

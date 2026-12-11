@@ -1,5 +1,7 @@
 package ui;
 
+import support.Reflect;
+import support.ProgramConstants;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -260,7 +262,7 @@ public class testPicturesAreSharpOnAScaledScreen
     public void testAtScaleOneNothingChanges() throws Exception
     {
         String function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png").toString();
-        Image picture = ui.getLocImage(function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
+        Image picture = Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
         assertSame(ui.getLocIcon(function, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH).getImage(), picture,
             "the function icon's picture is not the one getLocImage makes");
@@ -270,7 +272,7 @@ public class testPicturesAreSharpOnAScaledScreen
             javax.imageio.ImageIO.read(new java.net.URL(function)));
 
         Icon[] icons = {square(componentType.SWITCH_LEFT, 1, 30), square(componentType.CURVE, 3, 60),
-            square(componentType.SIGNAL, 2, TrainControlUI.MEDIUM_TILE_SIZE), TrainControlUI.TAB_ICON_LAYOUT,
+            square(componentType.SIGNAL, 2, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE")), ((javax.swing.Icon) ProgramConstants.get(TrainControlUI.class, "TAB_ICON_LAYOUT")),
             functionIcon, LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH)};
 
         for (Icon icon : icons)
@@ -290,7 +292,7 @@ public class testPicturesAreSharpOnAScaledScreen
     @Test
     public void testAtScaleOneThePicturesAreTheOldOnes() throws Exception
     {
-        for (int size : new int[] {30, TrainControlUI.MEDIUM_TILE_SIZE, 60})
+        for (int size : new int[] {30, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), 60})
         {
             for (int turn = 0; turn < 4; turn++)
             {
@@ -340,7 +342,7 @@ public class testPicturesAreSharpOnAScaledScreen
             assertTrue(support.Components.waitFor(() -> button.getIcon() instanceof ImageIcon, 10000),
                 "the button never showed its picture");
 
-            BufferedImage old = (BufferedImage) ui.getLocImage(url, 66);
+            BufferedImage old = (BufferedImage) Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", url, 66);
             BufferedImage shadow = ImageUtil.generateImageWithText("BR 218", java.awt.Color.BLACK, button.getFont(),
                 old.getWidth(), old.getHeight(), 2, 1);
             BufferedImage shadow2 = ImageUtil.generateImageWithText("BR 218", java.awt.Color.BLACK, button.getFont(),
@@ -814,7 +816,7 @@ public class testPicturesAreSharpOnAScaledScreen
     {
         java.net.URL function = TrainControlUI.class.getResource("resources/functions/FktIcon_a_ge_01.png");
         Icon[] icons = {org.traincontrol.gui.widgets.TabIcons.TAB_ICON_CONTROL, LocomotivePlaceholder.icon(142), new org.traincontrol.util
-            .SharpIcon(ui.getLocImage(function.toString(), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH),
+            .SharpIcon(Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", function.toString(), LocomotiveFunctionsTab.BUTTON_ICON_WIDTH),
                 javax.imageio.ImageIO.read(function))};
 
         for (Icon icon : icons)

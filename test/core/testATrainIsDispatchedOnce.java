@@ -1,5 +1,6 @@
 package core;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -1033,7 +1034,7 @@ public class testATrainIsDispatchedOnce
             // THE CARRY onto a railway rebuilt with the same squares
             Layout built = aSplitSquare();
 
-            org.traincontrol.gui.TrainControlUI.putTheTrainsBack(built, read, line -> { }, null);
+            RunningLayoutSync.putTheTrainsBack(built, read, line -> { }, null);
 
             String said = "kept A@" + nameOf(keptAt.get(a)) + " | carry A@" + at(read, nA) + " Z@" + at(read, nZ)
                 + " | fold A@" + written.get(nA) + " Z@" + written.get(nZ) + " | after the carry A@"
@@ -1091,7 +1092,7 @@ public class testATrainIsDispatchedOnce
 
             Layout built = aSplitSquareWithTwoWaysOut();
 
-            org.traincontrol.gui.TrainControlUI.putTheTrainsBack(built, read, line -> { }, null);
+            RunningLayoutSync.putTheTrainsBack(built, read, line -> { }, null);
 
             org.traincontrol.automation.Point keptA = keptAt.get(a);
             org.traincontrol.automation.Point keptB = keptAt.get(b);

@@ -1,5 +1,6 @@
 package regression;
 
+import support.Reflect;
 import java.awt.Rectangle;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -62,7 +63,7 @@ public class testTheRoutePlayButton
         Rectangle cell = new Rectangle(0, 0, 180, 30);
 
         Rectangle strip = RouteListPanel.routePlayButtonBox(cell);
-        Rectangle glyph = TrainControlUI.routePlayGlyphBox(strip);
+        Rectangle glyph = Reflect.<java.awt.Rectangle>call(TrainControlUI.class, null, "routePlayGlyphBox", strip);
 
         assertTrue(strip.contains(glyph),
             "the play triangle is drawn outside the strip that presses it (" + glyph + " in " + strip

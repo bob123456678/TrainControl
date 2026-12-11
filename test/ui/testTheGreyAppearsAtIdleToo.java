@@ -848,7 +848,7 @@ public class testTheGreyAppearsAtIdleToo
 
             for (TileKey square : support.TileLengths.onTheEdges(session))
             {
-                if (ui.isTrackCovered(square) && drawable(square))
+                if (covered(ui, square) && drawable(square))
                 {
                     onTheTrain = square;
 
@@ -869,7 +869,7 @@ public class testTheGreyAppearsAtIdleToo
 
             for (TileKey square : support.TileLengths.onTheEdges(session))
             {
-                if (ui.isTrackCovered(square) || blocked.contains(square)) continue;
+                if (covered(ui, square) || blocked.contains(square)) continue;
 
                 if (drawable(square))
                 {
@@ -934,7 +934,7 @@ public class testTheGreyAppearsAtIdleToo
 
             for (TileKey square : support.TileLengths.onTheEdges(session))
             {
-                if (ui.isTrackCovered(square))
+                if (covered(ui, square))
                 {
                     if (onTheTrain == null && drawable(square)) onTheTrain = square;
                 }
@@ -950,7 +950,7 @@ public class testTheGreyAppearsAtIdleToo
 
             for (TileKey square : support.TileLengths.onTheEdges(session))
             {
-                if (ui.isTrackCovered(square) || blocked.contains(square)) continue;
+                if (covered(ui, square) || blocked.contains(square)) continue;
 
                 if (drawable(square))
                 {
@@ -1493,5 +1493,11 @@ public class testTheGreyAppearsAtIdleToo
 
             if (c instanceof java.awt.Container) keysNamedIn((java.awt.Container) c, named, texts);
         }
+    }
+
+    /** Whether the window draws a standing train across `square`. */
+    private static boolean covered(TrainControlUI ui, Object square)
+    {
+        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
     }
 }

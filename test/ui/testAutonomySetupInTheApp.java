@@ -1141,7 +1141,7 @@ public class testAutonomySetupInTheApp
         {
             aProgramsPriorityOutlives("the exit's fold", () -> null, () ->
             {
-                SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+                SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, ui, "saveState", false));
                 Components.settle();
                 return null;
             });
@@ -1190,7 +1190,7 @@ public class testAutonomySetupInTheApp
             written.put("FIX317E", "fix317e page not downloaded");
             station.setPriority(priority + 6);
             at.addHandler(tap);
-            SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+            SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, ui, "saveState", false));
             Components.settle();
             at.removeHandler(tap);
 

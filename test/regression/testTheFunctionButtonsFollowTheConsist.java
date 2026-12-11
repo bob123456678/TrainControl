@@ -144,7 +144,7 @@ public class testTheFunctionButtonsFollowTheConsist
         final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
 
-        TrainControlUI.beforeARenderIsPosted = () ->
+        Reflect.set(TrainControlUI.class, null, "beforeARenderIsPosted", (Runnable) () ->
         {
             held.countDown();
 
@@ -156,7 +156,7 @@ public class testTheFunctionButtonsFollowTheConsist
             {
                 Thread.currentThread().interrupt();
             }
-        };
+        });
 
         try
         {
@@ -174,7 +174,7 @@ public class testTheFunctionButtonsFollowTheConsist
         }
         finally
         {
-            TrainControlUI.beforeARenderIsPosted = null;
+            Reflect.set(TrainControlUI.class, null, "beforeARenderIsPosted", null);
 
             release.countDown();
         }

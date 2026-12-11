@@ -97,7 +97,7 @@ public class testSidebarIcons
     @Test
     public void testEachTabIconIsOnTheTabItNames() throws Exception
     {
-        String table = SourceOf.withoutComments(SourceOf.declaration("public void showTabIcons("));
+        String table = SourceOf.withoutComments(SourceOf.declaration("private void showTabIcons("));
         java.util.Map<String, String> icons = new java.util.TreeMap<>();
         java.util.regex.Matcher pair = java.util.regex.Pattern.compile("\\{this\\.(\\w+), (TAB_ICON_\\w+),").matcher(table);
 
