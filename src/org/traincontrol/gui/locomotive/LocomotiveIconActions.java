@@ -54,7 +54,7 @@ public final class LocomotiveIconActions
     }
     private final Main ui;
 
-    /** Whether a Central Station picture is being fetched, so a second press waits for it; event thread only. */
+    /** Whether a Central Station picture is being fetched; a press meanwhile does nothing.  Event thread only. */
     private boolean fetchingAPicture;
 
     // Width of locomotive images

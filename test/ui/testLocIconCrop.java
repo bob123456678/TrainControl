@@ -803,8 +803,8 @@ public class testLocIconCrop
      * Fetching the Central Station's picture shows the busy sign, a second press while it waits fetches nothing more,
      * and a failure is said in front of the window rather than only in the log (OB-597).
      *
-     * MUTATION: drop the `fetchingAPicture` check, fetch on a thread of its own again, or only log the failure, and
-     * this fails.
+     * MUTATION: drop the `fetchingAPicture` check, or never clear `fetchingAPicture`, fetch on a thread of its own again,
+     * or only log the failure or say it over another window, and this fails.
      */
     @Test
     public void testFetchingACentralStationPictureShowsTheBusySignOnce() throws Exception
@@ -847,16 +847,25 @@ public class testLocIconCrop
             model = support.TestStation.simulated();
             ui = windowOver(model);
 
-            final TrainControlUI window = ui;
             final String url = "http://127.0.0.1:" + station.getAddress().getPort() + "/ob597.png";
             final String busy = org.traincontrol.util.I18n.t("ui.busySyncingWithCS");
             final org.traincontrol.marklin.MarklinLocomotive loc = new org.traincontrol.marklin.MarklinLocomotive(model,
                 87, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "OB-597 slow picture");
 
+            // PRESSED IN LOCOMOTIVE SETTINGS, opened before the picture is set so that it fetches nothing itself
+            assertTrue(support.SettingsWindow.open(ui, loc, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab
+                .LOCOMOTIVE, null), "the settings window did not open");
+
+            final org.traincontrol.gui.locomotive.LocomotiveSettingsWindow window = support.SettingsWindow.awaited();
+            final TrainControlUI actions = ui;
+            final Runnable press = () -> actions.locIconActions().recropLocIcon(loc, window);
+
+            assertNotNull(window, "the settings window is not on screen");
+
             loc.setImageURL(url);
 
-            // THE FIRST PRESS: the fetch waits on the station behind the busy sign
-            javax.swing.SwingUtilities.invokeLater(() -> window.locIconActions().recropLocIcon(loc, window));
+            // THE FIRST PRESS: the fetch waits on the station behind the busy sign, over the settings window
+            javax.swing.SwingUtilities.invokeLater(press);
 
             assertTrue(Settle.until(() -> asked.get() == 1, 10000), "the crop mark did not fetch the picture");
 
@@ -867,8 +876,18 @@ public class testLocIconCrop
                 return says != null && says.contains(busy);
             }, 5000), "no busy sign while the Central Station's picture is fetched, so the window looks idle (OB-597)");
 
+            assertSame(Components.onTheEventThread(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows())
+                {
+                    if (w instanceof org.traincontrol.gui.widgets.BusyDialog && w.isShowing()) return w.getOwner();
+                }
+
+                return null;
+            }), window, "the busy sign is not over the settings window whose crop mark was pressed");
+
             // THE SECOND PRESS while it waits; the busy sign answering means the press has run
-            javax.swing.SwingUtilities.invokeLater(() -> window.locIconActions().recropLocIcon(loc, window));
+            javax.swing.SwingUtilities.invokeLater(press);
 
             assertNotNull(Components.busySignsIfAnswering(5000), "the event thread stopped answering");
 
@@ -878,8 +897,8 @@ public class testLocIconCrop
             // THE FAILURE, said in front of the window
             letGo.countDown();
 
-            final javax.swing.JDialog said = awaitADialogTitled(javax.swing.UIManager.getString(
-                "OptionPane.messageDialogTitle", ui.getLocale()), 20000);
+            final String title = javax.swing.UIManager.getString("OptionPane.messageDialogTitle", ui.getLocale());
+            final javax.swing.JDialog said = awaitADialogTitled(title, 20000);
 
             assertNotNull(said, "a picture the Central Station did not send is only logged; the user is not told"
                 + " (OB-597)");
@@ -887,7 +906,7 @@ public class testLocIconCrop
             assertTrue(String.valueOf(Components.inside(said.getContentPane(), javax.swing.JOptionPane.class)
                 .getMessage()).contains(url), "the message does not name the picture that could not be read");
 
-            assertSame(said.getOwner(), ui, "the failure is not said in front of the window that asked");
+            assertSame(said.getOwner(), window, "the failure is not said in front of the settings window that asked");
 
             javax.swing.SwingUtilities.invokeAndWait(said::dispose);
 
@@ -895,7 +914,15 @@ public class testLocIconCrop
 
             assertNull(loc.getLocalImageURL(), "a failed fetch set an icon");
 
-            assertEquals(asked.get(), 1, "the picture was fetched more than once");
+            // A LATER PRESS fetches again: the guard ends with the fetch
+            javax.swing.SwingUtilities.invokeLater(press);
+
+            assertTrue(Settle.until(() -> asked.get() == 2, 10000), "a press after a failed fetch fetched nothing: the"
+                + " crop mark stays dead once a fetch has ended (OB-597)");
+
+            final javax.swing.JDialog again = awaitADialogTitled(title, 20000);
+
+            if (again != null) javax.swing.SwingUtilities.invokeAndWait(again::dispose);
         }
         finally
         {
@@ -904,6 +931,8 @@ public class testLocIconCrop
             station.stop(0);
 
             pool.shutdownNow();
+
+            support.SettingsWindow.closeIfOpen();
 
             closeTheWindow(ui);
 

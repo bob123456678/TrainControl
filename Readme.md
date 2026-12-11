@@ -483,7 +483,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where each log line was printed several times, and closed windows were kept in memory, when a program that uses the Java API closed and reopened the connection more than once.
         - Central Station
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
-            - Fixed a bug where TrainControl showed no sign of being busy, a second click read the picture again, and a picture that could not be read was only noted in the log, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
+            - Fixed a bug where there was no busy sign, and no message when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
