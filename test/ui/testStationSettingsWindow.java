@@ -2699,7 +2699,7 @@ public class testStationSettingsWindow
      * The Exit and Entry guard rows keep their pencils and Xs in one column, whatever the signals' widths: 81 against
      * 107, against None, and against three signals (OB-601).
      *
-     * MUTATION: drop the widths from `fillGuard`'s loop, or the wider of the two from its caller, and this fails.
+     * MUTATION: drop the wider of the two from `fillGuard`'s caller, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheGuardRowsPencilsAndXsLineUp() throws Exception
@@ -2756,6 +2756,77 @@ public class testStationSettingsWindow
             });
             StationDoors.close(window);
         }
+    }
+
+    /**
+     * In one open window, both guard rows' pencils and Xs stay where they are as the Exit signal changes from 81 to None
+     * to 2047 DCC, the widest one address, beside an Entry row at None (OB-601).
+     *
+     * MUTATION: drop the widths from `fillGuard`'s loop, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheGuardRowsPencilsHoldStillAsTheSignalsChange() throws Exception
+    {
+        TileKey square = aStation();
+        exitGuardAt(square, 81, null);
+        StationSettingsWindow window = StationDoors.open(panel, square);
+
+        try
+        {
+            List<Integer> at81 = guardSpots(window);
+            for (Integer address : new Integer[] {null, org.traincontrol.base.Accessory.MAX_DCC_ADDRESS})
+            {
+                exitGuardAt(square, address, org.traincontrol.base.Accessory.accessoryDecoderType.DCC);
+                Components.onTheEventThread(() ->
+                {
+                    panel.refresh();
+                    return null;
+                });
+                Components.settle();
+                StationDoors.current(window);
+                String shown = StationDoors.text(window, "station.exitGuard");
+
+                assertEquals(shown, address == null ? I18n.t("autosetup.ui.labelNone") : address + " DCC",
+                    "precondition: the Exit guard row's signal");
+                assertEquals(guardSpots(window), at81, "[Exit pencil, Entry pencil, Exit X, Entry X] moved from 81 to "
+                    + shown);
+            }
+        }
+        finally
+        {
+            exitGuardAt(square, null, null);
+            StationDoors.close(window);
+        }
+    }
+
+    /** The Exit guard row at the one signal `address` on `protocol`, or none when it is null; the Entry row at none. */
+    private static void exitGuardAt(TileKey square, Integer address,
+        org.traincontrol.base.Accessory.accessoryDecoderType protocol)
+    {
+        Components.onTheEventThread(() ->
+        {
+            session.setProtectingSignals(square, java.util.Collections.emptyList());
+            session.setEntrySignals(square, java.util.Collections.emptyList());
+            if (address != null) assertNull(session.addGuard(square, false, new org.traincontrol.automationui
+                .AutonomyCompanionStore.GuardSignal(address, protocol, null)), "precondition: exit guard " + address + " refused");
+            return null;
+        });
+    }
+
+    /** Where the Exit and Entry rows' pencils and Xs (their room, which a hidden X keeps) sit across the window. */
+    private static List<Integer> guardSpots(StationSettingsWindow window)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<Integer> out = new java.util.ArrayList<>();
+            for (String part : new String[] {"exitGuardChange", "entryGuardChange", "exitGuardReset", "entryGuardReset"})
+            {
+                java.awt.Component shown = Components.named(window, "station." + part, JComponent.class);
+                if (part.endsWith("Reset")) shown = shown.getParent();
+                out.add(javax.swing.SwingUtilities.convertPoint(shown, 0, 0, window).x);
+            }
+            return out;
+        });
     }
 
     /** How far the Entry row's pencil and X (its room, which a hidden X keeps) sit right of the Exit row's. */
