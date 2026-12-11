@@ -1072,6 +1072,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Which grid a caption label was built into: a client property, not a map, so it cannot outlive the label. */
     private static final String LAYOUT_STATION_OWNER = "tcLayoutStationOwner";
 
+    /** A function button's newest icon request, which alone may set its icon (OB-598). */
+    private static final String FUNCTION_ICON_REQUEST = "tcFunctionIconRequest";
+
     /** Which build of a grid a caption label came from, so a build never evicts its own; a client property too. */
     public static final String LAYOUT_STATION_BUILD = "tcLayoutStationBuild";
 
@@ -6663,41 +6666,39 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     bt.setHorizontalTextPosition(JButton.CENTER);
                                     bt.setVerticalTextPosition(JButton.CENTER);
 
-                                    ImageLoaderLoc.execute(() -> 
+                                    // Only the newest request lands, not a slow one for the last locomotive (OB-598)
+                                    final Object request = new Object();
+
+                                    bt.putClientProperty(FUNCTION_ICON_REQUEST, request);
+
+                                    ImageLoaderLoc.execute(() ->
                                     {
                                         try
                                         {
+                                            ImageIcon icon = null;
+
                                             if ((hasCustom || functionType > 0) && LocomotiveSelectorItem.LOAD_IMAGES)
                                             {
-                                                Image icon = getLocImage(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
+                                                if (getLocImage(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH) == null) return;
 
-                                                if (icon != null && this.activeLoc != null)
-                                                {
-                                                    bt.setIcon(getLocIcon(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH));
-
-                                                    bt.setText("");                                    
-                                                }
-                                                else
-                                                {
-                                                    //bt.setText("F" + Integer.toString(fNo));
-                                                }
+                                                icon = getLocIcon(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
                                             }
-                                            else
+
+                                            final ImageIcon shown = icon;
+
+                                            SwingUtilities.invokeLater(() ->
                                             {
-                                                bt.setIcon(null);
-                                                bt.setText("");                                    
-                                                //bt.setText("F" + Integer.toString(fNo));
-                                            }
+                                                if (bt.getClientProperty(FUNCTION_ICON_REQUEST) != request) return;
+
+                                                bt.setIcon(shown);
+                                                bt.setText("");
+                                            });
                                         }
                                         catch (Exception e)
                                         {
-                                            this.model.logf(
-                                                "ui.errorIconNotFound",
-                                                targetURL
-                                            );                  
-                                            //bt.setText("F" + Integer.toString(fNo));
-                                        } 
-                                    });         
+                                            this.model.logf("ui.errorIconNotFound", targetURL);
+                                        }
+                                    });
                                 }
 
                                 // Past the head's own range, the consist's (MT-359): `setF` accepts the whole consist's
@@ -6716,6 +6717,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     this.rFunctionMapping.get(i).setText("");
                                     this.rFunctionMapping.get(i).setIcon(null);
+                                    this.rFunctionMapping.get(i).putClientProperty(FUNCTION_ICON_REQUEST, null);
                                 }
 
                                 // Remember the active tab

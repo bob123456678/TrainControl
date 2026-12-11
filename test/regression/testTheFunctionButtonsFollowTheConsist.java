@@ -1,8 +1,16 @@
 package regression;
 
+import com.sun.net.httpserver.HttpServer;
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import javax.swing.JLabel;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
@@ -12,6 +20,8 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import support.Components;
@@ -35,6 +45,11 @@ public class testTheFunctionButtonsFollowTheConsist
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
+
+    /** Pictures served on this computer; one whose name starts "slow" is held until `release` opens. */
+    private static HttpServer pictures;
+    private static ExecutorService picturesThreads;
+    private static volatile CountDownLatch asked = new CountDownLatch(0), release = new CountDownLatch(0);
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -62,6 +77,11 @@ public class testTheFunctionButtonsFollowTheConsist
         }
         finally
         {
+            release.countDown();
+
+            if (pictures != null) pictures.stop(0);
+            if (picturesThreads != null) picturesThreads.shutdownNow();
+
             Teardown.close(sandbox, null, ui);
         }
     }
@@ -185,6 +205,118 @@ public class testTheFunctionButtonsFollowTheConsist
             "the mixed consist was asked for while a render was in flight, and the window still shows the"
             + " all-MM2 consist's buttons - f6 greyed for a consist that can drive it. The request was not kept"
             + " and run when that render finished (TDR-B5, FTN-B1)");
+    }
+
+    /**
+     * A function icon still loading for the locomotive that was active stays off the button of the one chosen since
+     * (OB-598): once the late icon arrives, the button still shows its own locomotive's.
+     *
+     * MUTATION: drop the `FUNCTION_ICON_REQUEST` check in `renderActiveLoc`'s icon task and this goes red.
+     */
+    @Test
+    public void testALateIconForTheLastLocomotiveStaysOffTheNextOnesButton() throws Exception
+    {
+        MarklinLocomotive last = model.newMM2Locomotive("Late icon UI", 96);
+        MarklinLocomotive next = model.newMM2Locomotive("Next icon UI", 97);
+
+        try
+        {
+            String nexts = picture("quick", 40, 10);
+
+            assertTrue(last.setLocalFunctionImageURL(0, picture("slow", 10, 40)) && next.setLocalFunctionImageURL(0, nexts),
+                "precondition: an MM2 locomotive has no f0 to give a custom icon");
+
+            int nextsHeight = ui.getLocIcon(nexts, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH).getIconHeight();
+
+            Components.waitForTheLocRender(ui);
+
+            asked = new CountDownLatch(1);
+            release = new CountDownLatch(1);
+
+            try
+            {
+                Reflect.set(TrainControlUI.class, ui, "activeLoc", last);
+                SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
+
+                assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the last locomotive's f0 icon was never asked for");
+
+                Reflect.set(TrainControlUI.class, ui, "activeLoc", next);
+                SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
+
+                // The next one's render painted and the loader's free thread past its icons, the late one still held
+                assertTrue(Components.waitFor(() -> !(Boolean) Components.onTheEventThread(() ->
+                    Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")), 10000), "precondition: the render never ended");
+
+                ((ExecutorService) Reflect.get(TrainControlUI.class, ui, "ImageLoaderLoc")).submit(() -> null)
+                    .get(10, TimeUnit.SECONDS);
+
+                Components.drain(2);
+
+                assertEquals(button(0).getIcon() == null ? -1 : button(0).getIcon().getIconHeight(), nextsHeight,
+                    "precondition: the next locomotive's own f0 icon never reached its button");
+            }
+            finally
+            {
+                release.countDown();
+            }
+
+            Components.waitForTheLocRender(ui);
+
+            assertEquals(button(0).getIcon() == null ? -1 : button(0).getIcon().getIconHeight(), nextsHeight,
+                "f0's button shows the icon of the locomotive that was active before: its fetch was slow, and it landed"
+                + " on the button after another locomotive was chosen (OB-598)");
+        }
+        finally
+        {
+            release.countDown();
+
+            model.deleteLoc("Late icon UI");
+            model.deleteLoc("Next icon UI");
+        }
+    }
+
+    /**
+     * The chooser's picture of a locomotive is fetched off the event thread and shown on it (OB-598).
+     *
+     * MUTATION: set `locIcon`'s icon in `LocomotiveSelectorItem`'s loader task, not through `invokeLater`: red.
+     */
+    @Test
+    public void testTheChoosersPictureIsShownOnTheEventThread() throws Exception
+    {
+        MarklinLocomotive pictured = model.newMM2Locomotive("Pictured UI", 98);
+
+        asked = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+
+        try
+        {
+            pictured.setImageURL(picture("slow", 40, 30));
+
+            LocomotiveSelectorItem item =
+                Components.onTheEventThread(() -> new LocomotiveSelectorItem(pictured, ui.getLocSelector()));
+
+            JLabel shown = (JLabel) Reflect.get(LocomotiveSelectorItem.class, item, "locIcon");
+            List<Boolean> onTheEventThread = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+            // Listening before the held picture is let go, so the set it waits on is seen
+            shown.addPropertyChangeListener("icon", e -> onTheEventThread.add(SwingUtilities.isEventDispatchThread()));
+
+            assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the chooser never asked for the picture");
+
+            release.countDown();
+
+            assertTrue(Components.waitFor(() -> !onTheEventThread.isEmpty(), 10000),
+                "precondition: the picture never reached the chooser");
+
+            assertEquals(onTheEventThread, java.util.Collections.singletonList(true),
+                "the chooser's picture was set on its loader thread, where Swing must not be touched (OB-598)");
+        }
+        finally
+        {
+            release.countDown();
+
+            model.deleteLoc("Pictured UI");
+        }
     }
 
     /**
@@ -336,6 +468,52 @@ public class testTheFunctionButtonsFollowTheConsist
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
 
         Components.waitForTheLocRender(ui);
+    }
+
+    /** A PNG of this size served on this computer, at a URL no other call returns (the picture cache keys on it). */
+    private static synchronized String picture(String name, int width, int height) throws Exception
+    {
+        if (pictures == null)
+        {
+            pictures = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+
+            // A thread per request, so a held picture does not hold the others
+            picturesThreads = java.util.concurrent.Executors.newCachedThreadPool();
+            pictures.setExecutor(picturesThreads);
+
+            pictures.createContext("/", exchange ->
+            {
+                String[] size = exchange.getRequestURI().getPath().split("[-.]");
+
+                if (size[0].endsWith("slow"))
+                {
+                    asked.countDown();
+
+                    try
+                    {
+                        release.await(10, TimeUnit.SECONDS);
+                    }
+                    catch (InterruptedException e)
+                    {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+
+                java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+
+                javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(Integer.parseInt(size[1]),
+                    Integer.parseInt(size[2]), java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+
+                exchange.sendResponseHeaders(200, png.size());
+                exchange.getResponseBody().write(png.toByteArray());
+                exchange.close();
+            });
+
+            pictures.start();
+        }
+
+        return "http://127.0.0.1:" + pictures.getAddress().getPort() + "/" + name + "-" + width + "-" + height + "-"
+            + System.nanoTime() + ".png";
     }
 
     /** The button for a function number, out of the window's own map. */
