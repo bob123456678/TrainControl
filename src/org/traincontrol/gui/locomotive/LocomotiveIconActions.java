@@ -29,6 +29,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
+import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
@@ -52,6 +53,9 @@ public final class LocomotiveIconActions
         java.awt.Frame frame();
     }
     private final Main ui;
+
+    /** Whether a Central Station picture is being fetched; a press meanwhile does nothing.  Event thread only. */
+    private boolean fetchingAPicture;
 
     // Width of locomotive images
     public static final Integer LOC_ICON_WIDTH = 296;
@@ -651,16 +655,16 @@ public final class LocomotiveIconActions
     /** Re-crops a locomotive's icon from its source. */
     public void recropLocIcon(Locomotive l, Component parent)
     {
-        // THE CENTRAL STATION'S PICTURE, where there is none of this computer's (FR-104)
-        if (l != null && l.getLocalImageURL() == null && offersACrop(l))
-        {
-            cropTheCentralStationPicture(l, parent);
-
-            return;
-        }
-
         SwingUtilities.invokeLater(() ->
         {
+            // THE CENTRAL STATION'S PICTURE, where there is none of this computer's (FR-104)
+            if (l != null && l.getLocalImageURL() == null && offersACrop(l))
+            {
+                cropTheCentralStationPicture(l, parent);
+
+                return;
+            }
+
             if (l == null || l.getLocalImageURL() == null) return;
 
             File source = cropSourceOf(l.getLocalImageURL());
@@ -719,22 +723,26 @@ public final class LocomotiveIconActions
 
     /**
      * Crops a locomotive's Central Station picture into an icon of this computer's (FR-104).  The picture is fetched
-     * off the event thread and kept outside the crops proper (`Util.isLocIconFile`), so replacing a crop does not
-     * delete it.
+     * behind the busy sign, one fetch at a time (OB-597), and kept outside the crops proper (`Util.isLocIconFile`), so
+     * replacing a crop does not delete it.
      */
     private void cropTheCentralStationPicture(Locomotive l, Component parent)
     {
         final String url = l.getImageURL();
+        final File[] kept = {null};
 
-        Thread fetching = new Thread(() ->
-        {
-            final File kept = keepTheCentralStationPicture(l, url);
+        if (fetchingAPicture) return;
+        fetchingAPicture = true;
 
-            SwingUtilities.invokeLater(() ->
+        BusyDialog.run(LocomotiveIconCropDialog.ownerOf(parent), I18n.t("ui.busySyncingWithCS"),
+            () -> kept[0] = keepTheCentralStationPicture(l, url), () ->
             {
-                if (kept == null)
+                fetchingAPicture = false;
+
+                if (kept[0] == null)
                 {
                     this.ui.getModel().logf("ui.errorFailedToLoadImage", String.valueOf(url));
+                    JOptionPane.showMessageDialog(parent, I18n.f("ui.errorFailedToLoadImage", String.valueOf(url)));
 
                     return;
                 }
@@ -745,7 +753,7 @@ public final class LocomotiveIconActions
                 // Two slots, as the other call sites
                 boolean[] cancelled = {false, false};
 
-                String cropped = cropLocIcon(parent, l, kept, cancelled, null);
+                String cropped = cropLocIcon(parent, l, kept[0], cancelled, null);
 
                 if (cancelled[0] || cropped == null) return;
 
@@ -757,11 +765,6 @@ public final class LocomotiveIconActions
                 this.ui.repaintMappings(Collections.singletonList(l), true);
                 this.ui.getLocSelector().refreshLocSelectorList();
             });
-        }, "Central Station picture of " + l.getName());
-
-        fetching.setDaemon(true);
-
-        fetching.start();
     }
 
     /**
