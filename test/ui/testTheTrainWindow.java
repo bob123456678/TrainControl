@@ -552,6 +552,48 @@ public class testTheTrainWindow
     }
 
     /**
+     * Train Placement's Another Locomotive... opens its picker with no row chosen and OK gray; a row pressed lights OK
+     * (OB-599).
+     *
+     * MUTATION: drop `showTicks`'s `ok.setEnabled`, or the nothing-set exception from `LocomotivePicker.fill`, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveOpensWithNoRowChosen() throws Exception
+    {
+        TileKey square = anEmptyStation();
+        StationSettingsWindow window = StationDoors.openTrain(theEditorsPanel(), square);
+        javax.swing.JComboBox<?> list = StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
+        java.util.List<Boolean> seen = new java.util.ArrayList<>();
+
+        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(I18n.t("ui.cancel")))
+            .looking(dialog ->
+            {
+                AbstractButton ok = Components.named(dialog, "train.another.ok", AbstractButton.class);
+                java.util.List<AbstractButton> rows = Components.all(dialog, AbstractButton.class,
+                    b -> b.getName() != null && b.getName().startsWith("train.another.train."));
+                seen.add(rows.stream().anyMatch(AbstractButton::isSelected));
+                seen.add(ok.isEnabled());
+                rows.get(0).doClick();
+                seen.add(ok.isEnabled());
+            }))
+        {
+            int steps = Components.onTheEventThread(() -> list.getItemCount() - 1 - list.getSelectedIndex());
+            for (int i = 0; i < steps; i++) support.Keys.press(list, java.awt.event.KeyEvent.VK_DOWN);
+            support.Keys.press(list, java.awt.event.KeyEvent.VK_ENTER);
+            assertEquals(answering.questions().size(), 1, "Enter on Another Locomotive... opened no picker");
+        }
+        finally
+        {
+            StationDoors.close(window);
+        }
+
+        assertEquals(seen, java.util.Arrays.asList(false, false, true), "[a row chosen on opening, OK lit on opening, OK"
+            + " lit after a row was pressed]");
+        assertNull(session.getLocomotiveNameAt(square), "Cancel in the picker placed a train");
+    }
+
+    /**
      * Another Locomotive... places nothing once a run began while its picker was open, as the other picker doors ask the
      * run gate again: a route's s88 sensor or a program can start one without a click.
      *

@@ -81,6 +81,9 @@ public final class StationSettingsWindow extends StationWindowBase
 {
     private static final Color GRAY_ICON = new Color(170, 170, 170);
     private static final Font REGULAR = new Font("Segoe UI", Font.PLAIN, 14);
+    /** The widest one guard signal, as `GuardSignal.label` writes it. */
+    private static final String GUARD_WIDEST = org.traincontrol.base.Accessory.MAX_DCC_ADDRESS + " "
+        + org.traincontrol.base.Accessory.accessoryDecoderType.DCC;
 
     /** How to set every station where a blank, which leaves them as they are, cannot. */
     private static final String LENGTH_BLANK = "autosetup.ui.stationMixedLengthTip";
@@ -1508,6 +1511,13 @@ public final class StationSettingsWindow extends StationWindowBase
 
             fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getGuards(tile, false), true);
             fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getGuards(tile, true), false);
+            // Both at the wider, so several or long signals still line up (OB-601)
+            int wide = Math.max(exitGuard.getPreferredSize().width, entryGuard.getPreferredSize().width);
+            for (JLabel shown : new JLabel[] {exitGuard, entryGuard})
+            {
+                shown.setPreferredSize(new Dimension(wide, shown.getPreferredSize().height));
+                shown.revalidate();
+            }
 
             fillHome();
 
@@ -1753,6 +1763,15 @@ public final class StationSettingsWindow extends StationWindowBase
         List<String> rows = new ArrayList<>();
         for (AutonomyCompanionStore.GuardSignal one : signals) rows.add(editor.signalPairing.describe(one, tile));
         shown.setText(addresses == null ? noneShown : addresses);
+        // At the widest one address or None, so both rows' pencils and Xs line up (OB-601)
+        shown.setPreferredSize(null);
+        Dimension wide = shown.getPreferredSize();
+        for (String each : new String[] {GUARD_WIDEST, noneShown})
+        {
+            wide.width = Math.max(wide.width, shown.getFontMetrics(shown.getFont()).stringWidth(each)
+                + shown.getInsets().left + shown.getInsets().right);
+        }
+        shown.setPreferredSize(wide);
         // Where each is, on every page or none (FR-326)
         shown.setToolTipText(rows.isEmpty() ? null : String.join("; ", rows));
         reset.setVisible(addresses != null);

@@ -1328,4 +1328,38 @@ public class testMessageBundles
 
         assertTrue(wrong.isEmpty(), "the end-of-line finding names a control that does not exist: " + wrong);
     }
+
+    /**
+     * Every sentence that names Return Home names it as its button says it, in every language (OB-602), whatever the
+     * case.
+     *
+     * MUTATION: put back "Nachhauseschicken" in the German autosetup.ui.promptHomeFor, and this fails.
+     */
+    @Test
+    public void testEverySentenceNamesReturnHomeAsItsButton() throws Exception
+    {
+        java.util.Properties english = null;
+        for (File bundle : bundles()) if (bundle.getName().equals(ENGLISH_BUNDLE)) english = valuesOf(bundle);
+        assertNotNull(english, "no English bundle");
+        List<String> keys = new ArrayList<>();
+        for (String key : english.stringPropertyNames()) if (english.getProperty(key).contains("Return Home")) keys.add(key);
+        assertTrue(keys.contains("autosetup.ui.promptHomeFor"), "precondition: the Home picker's prompt names Return Home");
+
+        List<String> wrong = new ArrayList<>();
+        for (File bundle : bundles())
+        {
+            java.util.Properties values = valuesOf(bundle);
+            String button = values.getProperty("ui.main.returnHome").toLowerCase(java.util.Locale.ROOT);
+            for (String key : keys)
+            {
+                String text = values.getProperty(key);
+                if (text == null || !text.toLowerCase(java.util.Locale.ROOT).contains(button))
+                {
+                    wrong.add(bundle.getName() + " " + key + " does not name \"" + button + "\": " + text);
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a sentence names Return Home in words its button does not carry: " + wrong);
+    }
 }

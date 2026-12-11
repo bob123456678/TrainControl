@@ -235,6 +235,41 @@ public class testLocomotivePicker
     }
 
     /**
+     * A single choice with nothing set and no None row opens with no row chosen and OK answering nothing (OB-599);
+     * typing in Find then chooses the first match, and a row pressed is chosen.  One with a choice opens on it.
+     *
+     * MUTATION: drop the nothing-set exception from `fill`'s move, and this fails.
+     */
+    @Test
+    public void testASingleChoiceWithNothingSetOpensWithNoRowChosen()
+    {
+        LocomotivePicker picker = on(() -> new LocomotivePicker("home", true).group(null, PLACED).laidOut());
+
+        assertEquals(picker.chosen(), Collections.emptyList(), "a row was chosen on opening with nothing set");
+        for (String name : PLACED) assertFalse(ticked(picker, "home.train." + name), name + " shows chosen");
+        assertNull(on(picker::okAnswer), "OK answered with nothing chosen");
+
+        type(picker, "en");
+
+        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "typing did not choose the first match");
+
+        type(picker, "");
+
+        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "clearing Find let go of the choice");
+
+        LocomotivePicker pressed = on(() -> new LocomotivePicker("home", true).group(null, PLACED).laidOut());
+
+        press(pressed, "home.train.ICE 3");
+
+        assertEquals(on(pressed::okAnswer), Arrays.asList("ICE 3"), "a row pressed is not OK's answer");
+
+        LocomotivePicker homed = on(() -> new LocomotivePicker("home", true).group(null, PLACED)
+            .chosen(Collections.singletonList("ICE 3")).laidOut());
+
+        assertTrue(ticked(homed, "home.train.ICE 3"), "the choice set is not chosen on opening");
+    }
+
+    /**
      * Find shows only the trains whose names hold what is typed, whatever its case, and keeps the ticks of those it
      * hides.
      *

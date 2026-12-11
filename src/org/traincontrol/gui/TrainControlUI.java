@@ -361,8 +361,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Event thread only; a plain field, no lock.
     private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
-    // Keyboard colors
-
     public JCheckBoxMenuItem greyStationLabelsMenuItem;
 
     private JCheckBoxMenuItem showPageNumbersMenuItem;
