@@ -732,7 +732,6 @@ public final class LocomotiveIconActions
         final File[] kept = {null};
 
         if (fetchingAPicture) return;
-
         fetchingAPicture = true;
 
         BusyDialog.run(LocomotiveIconCropDialog.ownerOf(parent), I18n.t("ui.busySyncingWithCS"),
