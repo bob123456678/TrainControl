@@ -370,7 +370,9 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
-        final java.lang.reflect.Constructor<?> build = menu.getDeclaredConstructors()[0];
+        // By its signature: the class has two constructors, in no order reflection keeps
+        final java.lang.reflect.Constructor<?> build = menu.getDeclaredConstructor(TrainControlUI.class,
+            occupied.getClass(), occupied.getClass(), Class.forName(menu.getName() + "$PathOptions"));
 
         assertEquals(build.getParameterCount(), 4,
             "the menu's constructor no longer takes the gathered answers as its fourth argument, so"

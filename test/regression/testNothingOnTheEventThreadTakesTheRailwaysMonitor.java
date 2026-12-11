@@ -207,6 +207,10 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " RunningLayoutSync.java#rebuildRunningLayoutFromSetup, and a script there only while autonomy is not"
             + " busy, so the window can wait for one search, as at LayoutEditor.java#undoAutonomyEdits");
 
+        ALLOWED.put("WindowSetupHost.java#foldTheRailway",
+            "OFF THE EVENT THREAD: the caller of the fold listed at TrainControlUI.java#settingsAtRest; its early"
+            + " return keeps it off a busy event thread");
+
         ALLOWED.put("RunningLayoutSync.java#recordTheTrainsNotPutBack",
             "ON THE EVENT THREAD: the put-back's own step (RSA17-A1), over the layout the rebuild has just built and"
             + " nothing else holds yet, as putTheTrainsBack");
