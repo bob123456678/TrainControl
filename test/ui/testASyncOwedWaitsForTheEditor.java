@@ -606,13 +606,15 @@ public class testASyncOwedWaitsForTheEditor
     }
 
     /**
-     * A failed owed sync says nothing once the main window no longer shows, as when the application closes.
+     * A failed owed sync says nothing once the main window is closed, as when the application exits.
      *
-     * MUTATION: in `TrainControlUI.runTheOwedSync`, drop `isShowing()`, and the failure is said over a hidden window.
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, drop `!this.disposed`, and the failure is said over a closed window.
      */
     @Test(timeOut = 120000)
     public void testAnOwedSyncThatFailsSaysNothingOnceTheWindowIsGone() throws Exception
     {
+        // Only the flag dispose sets: the claims share this window, and a closed one would hold the sync's spinner
+        final java.lang.reflect.Field disposed = Reflect.field(TrainControlUI.class, "disposed");
         final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
             Reflect.get(TrainControlUI.class, ui, "syncOwed");
 
@@ -620,7 +622,7 @@ public class testASyncOwedWaitsForTheEditor
         {
             try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
             {
-                SwingUtilities.invokeAndWait(() -> ui.setVisible(false));
+                disposed.setBoolean(ui, true);
                 owed.set(true);
 
                 SwingUtilities.invokeLater(() -> ui.doSync(null));
@@ -633,8 +635,7 @@ public class testASyncOwedWaitsForTheEditor
             }
             finally
             {
-                SwingUtilities.invokeAndWait(() -> ui.setVisible(true));
-                Components.settle();
+                disposed.setBoolean(ui, false);
             }
         });
     }
