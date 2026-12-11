@@ -625,14 +625,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
             else
             {
-                // No folder set, none held: Switch to CS Layout lets a held one go
+                // No folder set, none held: Switch to CS Layout lets a held one go.  The station's pages are read
+                // again each time, as a folder's are (OB-595)
                 this.layoutFolderHeld = null;
-                if (this.layoutDB.getItemNames().isEmpty())
-                {
-                    requireTheTypeKnown();
-
-                    syncLayouts();
-                }  
+                requireTheTypeKnown();
+                syncLayouts();
             }
         }
     }
