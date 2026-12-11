@@ -1438,7 +1438,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 + " drawn stopped the others asked for with it; open: " + openedSince(before));
 
             Components.settle();
-            support.FaultWatch.takeExpected("threw java.lang.IllegalStateException");
+            support.FaultWatch.takeExpected("threw java.lang.IllegalStateException: cannot be drawn");
         }
         finally
         {
