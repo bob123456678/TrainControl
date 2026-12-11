@@ -1511,6 +1511,13 @@ public final class StationSettingsWindow extends StationWindowBase
 
             fillGuard(exitGuard, exitGuardReset, "exitGuard", session.getGuards(tile, false), true);
             fillGuard(entryGuard, entryGuardReset, "entryGuard", session.getGuards(tile, true), false);
+            // Both at the wider, so several or long signals still line up (OB-601)
+            int wide = Math.max(exitGuard.getPreferredSize().width, entryGuard.getPreferredSize().width);
+            for (JLabel shown : new JLabel[] {exitGuard, entryGuard})
+            {
+                shown.setPreferredSize(new Dimension(wide, shown.getPreferredSize().height));
+                shown.revalidate();
+            }
 
             fillHome();
 

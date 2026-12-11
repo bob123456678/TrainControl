@@ -451,10 +451,7 @@ final class LocomotivePicker extends JPanel
                 find.requestFocusInWindow();
             }
         });
-        // Held at its packed width and about three rows, so the prompt and every button stay whole (OB-600)
-        dialog.pack();
-        dialog.setMinimumSize(new Dimension(dialog.getWidth(),
-            dialog.getHeight() - scroll.getPreferredSize().height + threeRows));
+        holdAtLeast(dialog, scroll.getPreferredSize().height - threeRows);
         show(dialog, where);
         dialog = null;
         return answer == null ? null : new ArrayList<>(answer);
@@ -516,14 +513,18 @@ final class LocomotivePicker extends JPanel
         box.setBorder(BorderFactory.createLineBorder(new Color(204, 204, 204)));
         JLabel explanation = new JLabel(explain);
         explanation.setFont(UiStyle.TEXT_FONT);
+        JPanel top = new JPanel(new BorderLayout(0, 6));
+        top.add(explanation, BorderLayout.NORTH);
+        top.add(findRow(typed, filter), BorderLayout.CENTER);
+        // The list takes what the window gives or takes, so the words and Find stay whole
         JPanel body = new JPanel(new BorderLayout(0, 6));
         body.setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
-        body.add(explanation, BorderLayout.NORTH);
-        body.add(findRow(typed, filter), BorderLayout.CENTER);
-        body.add(box, BorderLayout.SOUTH);
+        body.add(top, BorderLayout.NORTH);
+        body.add(box, BorderLayout.CENTER);
         boolean[] ok = {false};
         dialog.getContentPane().add(body, BorderLayout.CENTER);
         dialog.getContentPane().add(buttons(dialog, prefix, () -> ok[0] = true, null), BorderLayout.SOUTH);
+        holdAtLeast(dialog, names.getPreferredScrollableViewportSize().height * 5 / 8);
         show(dialog, size -> new Point(owner.getX() + 40, owner.getY() + 60));
         List<String> out = new ArrayList<>();
         if (ok[0])
@@ -575,6 +576,13 @@ final class LocomotivePicker extends JPanel
         if (left != null) out.add(left, BorderLayout.WEST);
         out.add(okCancel, BorderLayout.EAST);
         return out;
+    }
+
+    /** Held at its packed size less `spare` of its list's height, so words and buttons stay whole (OB-600). */
+    private static void holdAtLeast(JDialog dialog, int spare)
+    {
+        dialog.pack();
+        dialog.setMinimumSize(new Dimension(dialog.getWidth(), dialog.getHeight() - spare));
     }
 
     /** Sizes, places and shows a modal window. */

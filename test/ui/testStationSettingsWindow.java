@@ -2616,33 +2616,8 @@ public class testStationSettingsWindow
         try
         {
             javax.swing.JDialog picker = anotherForHome(square);
-            List<String> cut = Components.onTheEventThread(() ->
-            {
-                java.awt.Dimension least = picker.getMinimumSize();
-                picker.setSize(200, 150);
-                picker.validate();
-                List<String> out = new java.util.ArrayList<>();
-                if (!picker.getSize().equals(least)) out.add("asked 200x150, it is " + picker.getSize() + ", least " + least);
-                for (JComponent part : Components.all(picker, JComponent.class, c -> (c instanceof javax.swing.JButton
-                    && !(c.getParent() instanceof javax.swing.JScrollBar)) || c instanceof JTextField
-                    || String.valueOf(c.getName()).endsWith(".prompt")))
-                {
-                    if (!part.isShowing() || part.getVisibleRect().width < part.getPreferredSize().width
-                        || part.getVisibleRect().height < part.getHeight())
-                    {
-                        out.add(part.getName() + " cut: " + part.getVisibleRect() + " of " + part.getPreferredSize());
-                    }
-                }
-                javax.swing.JScrollPane scroll = Components.inside(StationDoors.picker(picker.getContentPane()),
-                    javax.swing.JScrollPane.class);
-                AbstractButton row = Components.find(picker, AbstractButton.class,
-                    b -> b.getName() != null && b.getName().startsWith("home.train."));
-                if (scroll.getViewport().getHeight() < 3 * row.getHeight() - 2)
-                {
-                    out.add("the list shows " + scroll.getViewport().getHeight() + " px, rows of " + row.getHeight());
-                }
-                return out;
-            });
+            List<String> cut = cutWhenSmall(picker, Components.onTheEventThread(() -> Components.find(picker,
+                AbstractButton.class, b -> b.getName() != null && b.getName().startsWith("home.train.")).getHeight()));
             assertTrue(cut.isEmpty(), "the picker made small cuts its parts: " + cut);
             Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel", AbstractButton.class)));
             assertTrue(Components.waitFor(() -> !picker.isShowing(), 10000), "Cancel left the picker open");
@@ -2654,10 +2629,77 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The Exit and Entry guard rows keep their pencils and Xs in one column, whatever the signals' widths: 81 against
-     * 107, and against None (OB-601).
+     * Information For's Another... list (FR-325) holds the same least size: asked smaller, its words, Find, both
+     * buttons and about three rows stay whole (OB-600).
      *
-     * MUTATION: drop the widths from `fillGuard`'s loop, and this fails.
+     * MUTATION: drop the `holdAtLeast` from `LocomotivePicker.several`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testInformationForsAnotherListHoldsItsLeastSize() throws Exception
+    {
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        javax.swing.JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        javax.swing.JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+
+        try
+        {
+            List<String> cut = cutWhenSmall(another, Components.onTheEventThread(() ->
+                Components.named(another, "trainsFor.anotherList", JList.class).getCellBounds(0, 0).height));
+            assertTrue(cut.isEmpty(), "the Another... list made small cuts its parts: " + cut);
+        }
+        finally
+        {
+            for (javax.swing.JDialog each : new javax.swing.JDialog[] {another, popup})
+            {
+                Components.onTheEventThread(() ->
+                {
+                    Components.named(each, "trainsFor.cancel", AbstractButton.class).doClick();
+                    return null;
+                });
+                assertTrue(Components.waitFor(() -> !each.isShowing(), 10000), "Cancel left " + each.getTitle() + " open");
+            }
+            StationDoors.close(window);
+        }
+    }
+
+    /**
+     * What a picker asked for 200x150 cuts: a size other than its least, a button, Find or words outside its list, or a
+     * list under about three rows of `row` px.
+     */
+    private static List<String> cutWhenSmall(javax.swing.JDialog picker, int row)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.awt.Dimension least = picker.getMinimumSize();
+            picker.setSize(200, 150);
+            picker.validate();
+            List<String> out = new java.util.ArrayList<>();
+            if (!picker.getSize().equals(least)) out.add("asked 200x150, it is " + picker.getSize() + ", least " + least);
+            for (JComponent part : Components.all(picker, JComponent.class, c -> (c instanceof javax.swing.JButton
+                && !(c.getParent() instanceof javax.swing.JScrollBar)) || c instanceof JTextField
+                || (c instanceof javax.swing.JLabel && c.isVisible()
+                && javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, c) == null)))
+            {
+                if (!part.isShowing() || part.getVisibleRect().width < part.getPreferredSize().width
+                    || part.getVisibleRect().height < part.getHeight())
+                {
+                    out.add(part.getName() + " cut: " + part.getVisibleRect() + " of " + part.getPreferredSize());
+                }
+            }
+            javax.swing.JScrollPane scroll = Components.inside(picker.getContentPane(), javax.swing.JScrollPane.class);
+            if (scroll.getViewport().getHeight() < 3 * row - 2)
+            {
+                out.add("the list shows " + scroll.getViewport().getHeight() + " px, rows of " + row);
+            }
+            return out;
+        });
+    }
+
+    /**
+     * The Exit and Entry guard rows keep their pencils and Xs in one column, whatever the signals' widths: 81 against
+     * 107, against None, and against three signals (OB-601).
+     *
+     * MUTATION: drop the widths from `fillGuard`'s loop, or the wider of the two from its caller, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheGuardRowsPencilsAndXsLineUp() throws Exception
@@ -2689,6 +2731,20 @@ public class testStationSettingsWindow
                 "precondition: the Entry guard row does not show None");
             assertEquals(guardColumns(window), Arrays.asList(0, 0), "the Entry row's pencil and X against the Exit row's,"
                 + " 81 and None");
+            Components.onTheEventThread(() ->
+            {
+                for (int address : new int[] {107, 200, 300})
+                {
+                    assertNull(session.addGuard(square, true, new org.traincontrol.automationui.AutonomyCompanionStore
+                        .GuardSignal(address, null, null)), "precondition: entry guard " + address + " refused");
+                }
+                panel.refresh();
+                return null;
+            });
+            Components.settle();
+            StationDoors.current(window);
+            assertEquals(guardColumns(window), Arrays.asList(0, 0), "the Entry row's pencil and X against the Exit row's,"
+                + " 81 and three signals " + StationDoors.text(window, "station.entryGuard"));
         }
         finally
         {
