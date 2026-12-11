@@ -811,10 +811,6 @@ public class testLocIconCrop
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        TrainControlUI ui = null;
-
         // A STATION THAT HOLDS ITS ANSWER until let go, then has no such picture; a pool, so a second fetch is counted
         final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
@@ -840,6 +836,10 @@ public class testLocIconCrop
             exchange.close();
         });
         station.start();
+
+        support.LayoutSandbox sandbox = null;
+        org.traincontrol.marklin.MarklinControlStation model = null;
+        TrainControlUI ui = null;
 
         try
         {
@@ -930,10 +930,6 @@ public class testLocIconCrop
         {
             letGo.countDown();
 
-            station.stop(0);
-
-            pool.shutdownNow();
-
             support.SettingsWindow.closeIfOpen();
 
             closeTheWindow(ui);
@@ -941,6 +937,10 @@ public class testLocIconCrop
             if (model != null) model.stop();
 
             if (sandbox != null) sandbox.close();
+
+            station.stop(0);
+
+            pool.shutdownNow();
         }
     }
 
